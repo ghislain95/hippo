@@ -19,7 +19,18 @@ export default function TabLayout({ segment }: { segment: string }) {
         ? // An array, not a fragment: the stack reads its screens from its direct children.
           [
             <Stack.Screen key="index" name="index" options={{ title: "Aujourd'hui" }} />,
-            <Stack.Screen key="review" name="review" options={{ title: 'Revue de la nuit' }} />,
+            // One card fills the screen: a large title would take its height.
+            <Stack.Screen
+              key="review"
+              name="review"
+              options={{
+                title: 'Revue de la nuit',
+                headerLargeTitleEnabled: false,
+                // Since iOS 26, a swipe to the right anywhere goes back: here it passes a card
+                // (review-deck design D8). The one from the left edge stays.
+                fullScreenGestureEnabled: false,
+              }}
+            />,
             <Stack.Screen
               key="editions"
               name="editions/index"

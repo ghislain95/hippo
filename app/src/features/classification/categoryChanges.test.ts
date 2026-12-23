@@ -98,6 +98,12 @@ describe('changedMembers', () => {
     const initial = fieldsOf(aCategory(7, 'Infra\ncloud'));
     expect(changedMembers(initial, { ...initial, color: '#2F7D4A' })).toEqual({ color: '#2F7D4A' });
   });
+
+  test('a member sent without an answer is sent again, changed or not', () => {
+    expect(
+      changedMembers(cuisine, { ...cuisine, icon: 'cup' }, new Set(['color', 'parent_id'])),
+    ).toEqual({ parent_id: null, color: '#C2571A', icon: 'cup' });
+  });
 });
 
 describe('creationBody', () => {

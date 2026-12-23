@@ -14,6 +14,11 @@ export function idsOf(param: string | string[] | undefined): number[] {
 
 const TYPE_KEY = /^[a-z][a-z0-9_]{1,30}$/;
 
+/** A type key of a route, null unless it has the contract's form. */
+export function typeKeyOf(param: string | string[] | undefined): string | null {
+  return typeof param === 'string' && TYPE_KEY.test(param) ? param : null;
+}
+
 /** The source of a merge sheet: a category or tag id, or a type key (contract's pattern). */
 export function mergeRouteOf(
   kind: string | string[] | undefined,
@@ -23,8 +28,9 @@ export function mergeRouteOf(
     const parsed = idOf(id);
     return parsed === null ? null : { kind, id: String(parsed) };
   }
-  if (kind === 'type' && typeof id === 'string' && TYPE_KEY.test(id)) {
-    return { kind, id };
+  if (kind === 'type') {
+    const key = typeKeyOf(id);
+    return key === null ? null : { kind, id: key };
   }
   return null;
 }

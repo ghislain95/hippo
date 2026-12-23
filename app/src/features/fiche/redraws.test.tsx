@@ -1,0 +1,113 @@
+// What a scroll draws again (RG-41, RG-75, fiche-redesign design D7): the progress bar, the
+// percentage of the header, the title of the native bar; never a part of the fiche. And the whole
+// of a very long fiche, drawn at its opening.
+import { screen } from 'expo-router/testing-library';
+
+import { anAnalysedItem, genericExample, openFiche } from '@/features/fiche/__fixtures__/fiche';
+import type { Item } from '@/features/offline/__fixtures__/builders';
+import { tearDown } from '@/features/offline/__fixtures__/harness';
+import { writeAnswers } from '@/testing/fakeWrites';
+import {
+  ficheProgress,
+  layOutFiche,
+  press,
+  screenText,
+  scrollFiche,
+  topTitle,
+  within,
+} from '@/testing/renderApp';
+
+/** Each drawing of a part of the fiche: a section of its template, its annotations, its header. */
+const mockDrawn = jest.fn<void, [string]>();
+
+jest.mock('./templates/FicheSection', () => {
+  const actual = jest.requireActual<typeof import('./templates/FicheSection')>(
+    './templates/FicheSection',
+  );
+  return {
+    FicheSection: (props: Parameters<typeof actual.FicheSection>[0]) => {
+      mockDrawn(props.section.heading);
+      return <actual.FicheSection {...props} />;
+    },
+  };
+});
+
+jest.mock('./Annotations', () => {
+  const actual = jest.requireActual<typeof import('./Annotations')>('./Annotations');
+  return {
+    Annotations: (props: Parameters<typeof actual.Annotations>[0]) => {
+      mockDrawn('annotations');
+      return <actual.Annotations {...props} />;
+    },
+  };
+});
+
+afterEach(tearDown);
+
+const sections = (count: number, length = 40) =>
+  Array.from({ length: count }, (_, index) => ({
+    heading: `Partie ${index + 1}`,
+    body: `Texte ${index + 1} `.padEnd(length, 'mot '),
+  }));
+
+const reading = (fiche: unknown, overrides: Partial<Item> = {}) =>
+  anAnalysedItem(fiche, {
+    title: 'Conférence Go',
+    read_status: 'in_progress',
+    read_progress: 0.01,
+    read_progress_at: '2026-12-01T08:00:00Z',
+    ...overrides,
+  });
+
+const accepted = {
+  writes: (writes: { fallback: unknown }) => {
+    writes.fallback = () => writeAnswers.ok({});
+  },
+};
+
+describe('A scroll does not redraw the fiche', () => {
+  test('Scrolling redraws no section', async () => {
+    await openFiche([reading({ ...genericExample(), sections: sections(15) })], accepted);
+    await layOutFiche({ templateBottom: 3_000, titleBottom: 120 });
+    expect(mockDrawn).toHaveBeenCalledWith('Partie 15');
+    mockDrawn.mockClear();
+
+    const step = (index: number) =>
+      scrollFiche((index / 60) * (3_000 - 800), { drag: index === 1 });
+    // The first steps take the offer « Reprendre » away and pass the title: neither draws a part.
+    for (let index = 1; index <= 54; index += 1) {
+      await step(index);
+    }
+    expect(ficheProgress()).toBe(90);
+    expect(topTitle('library')).toBe('Conférence Go');
+    expect(within(screen.getByTestId('fiche-header')).getByLabelText(/lu à 90 %/)).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Sommaire, .* lu à 90 %$/ })).toBeVisible();
+    expect(mockDrawn).not.toHaveBeenCalled();
+
+    // Read at 95 %: « Lu ✓ » comes, the sections stay as they are drawn.
+    for (let index = 55; index <= 60; index += 1) {
+      await step(index);
+    }
+    expect(ficheProgress()).toBe(100);
+    expect(screen.getByLabelText('Lu')).toBeVisible();
+    expect(mockDrawn).not.toHaveBeenCalledWith(expect.stringMatching(/^Partie/));
+  });
+
+  test('A fiche of 40,000 characters is whole', async () => {
+    const thirty = sections(30, 1_334);
+    await openFiche([reading({ ...genericExample(), sections: thirty })], accepted);
+
+    const shown = screenText(screen.getByTestId('fiche-template'));
+    expect(thirty.reduce((sum, { body }) => sum + body.length, 0)).toBeGreaterThan(40_000);
+    for (const { heading, body } of thirty) {
+      expect(shown).toContain(heading);
+      expect(shown).toContain(body);
+    }
+
+    await press(screen.getByRole('button', { name: /^Sommaire, 31 sections, / }));
+    const listed = screenText(screen.getByTestId('contents-scroll')).split('\n');
+    for (const { heading } of thirty) {
+      expect(listed).toContain(heading);
+    }
+  });
+});

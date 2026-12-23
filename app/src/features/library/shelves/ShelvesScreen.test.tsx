@@ -858,6 +858,29 @@ describe('Types are listed under their row', () => {
         .map((shown) => shown.props.accessibilityLabel),
     ).toEqual(['Guide vidéo, proposé, 1 élément', 'Tuto, 2 éléments']);
   });
+
+  test('Nouveau type comes last and opens the creation sheet', async () => {
+    const app = await showShelves({
+      content: {
+        contentTypes: [aContentType('recipe', 'Recette'), aContentType('tutorial', 'Tuto')],
+      },
+    });
+    expect(shelves().queryByRole('button', { name: 'Nouveau type' })).toBeNull();
+
+    await unfold('Types');
+
+    const shown = texts();
+    expect(shown.slice(shown.indexOf('Tuto'))).toEqual(['Tuto', '0', 'Nouveau type', HELP]);
+    // Set in as the types above it, and as easy to touch.
+    expect(styleOf(button('Nouveau type'))).toMatchObject({
+      paddingLeft: styleOf(row('Tuto')).paddingLeft,
+      minHeight: tokens.sizes.subshelf,
+    });
+
+    await press(button('Nouveau type'));
+    expect(app.pathname()).toBe('/type/new');
+    expect(headerTitles()).toContain('Nouveau type');
+  });
 });
 
 describe('Tags are listed under their row with their numbers', () => {

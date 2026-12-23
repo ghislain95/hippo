@@ -26,7 +26,8 @@ linters:
     - usestdlibvars
   settings:
     misspell:
-      # French words of the domain (docs/metier.md section 6, the starting categories) and of
+      # French words of the domain (docs/metier.md section 6, the starting categories and
+      # their descriptions) and of
       # the scenarios (read-api, « A private item is found »), and the unaccented French words of
       # internal/edition/words.go (decembre), the text of a topic in
       # internal/news/catalogue.go (industriels) and the wordings of an investment advice in
@@ -39,6 +40,8 @@ linters:
         - conteneurs
         - confidentiel
         - plantes
+        - construits
+        - continus
         - decembre
         - industriels
         - recommande
@@ -248,6 +251,17 @@ linters:
           deny:
             - pkg: github.com/ghislain95/hippo/backend/internal/assetfs
               desc: capture consumes its capture.Image interface; httpapi hands it an assetfs.Upload
+        extraction-knows-no-file-store:
+          # The worker keeps the cover of a link through the CoverFiles it declares, and no path leads
+          # from it to the AI (RG-12, RG-147, item-covers design D6).
+          files:
+            - "**/internal/extraction/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/ghislain95/hippo/backend/internal/assetfs
+              desc: extraction declares the CoverFiles it needs; cmd/hippo wires *assetfs.Dir
+            - pkg: github.com/ghislain95/hippo/backend/internal/analysis
+              desc: nothing in the extraction talks to the AI
         assetfs-is-a-leaf:
           files:
             - "**/internal/assetfs/**"

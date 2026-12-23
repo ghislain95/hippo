@@ -42,7 +42,10 @@ import {
   topTitle,
   typeSearch,
   within,
+  styleOf,
+  type App,
 } from '@/testing/renderApp';
+import tokens from '@/ui/theme/tokens.json';
 
 /** Two presses in a row, before the app has drawn anything, as a finger does. */
 const pressEvent = { stopPropagation: () => undefined, nativeEvent: {} };
@@ -105,6 +108,36 @@ describe('The fiche shows what the item is', () => {
     });
 
     expect(fiche().getByText('Tech › Dev › Java & Spring › Spring Boot')).toBeVisible();
+  });
+
+  test('The header names the other categories', async () => {
+    const item = anAnalysedItem(techArticleFiche(), {
+      category_id: 2,
+      secondary_category_ids: [3, 4],
+    });
+    await openFiche([item], {
+      content: {
+        categories: [
+          aCategory(9, 'Tech'),
+          aCategory(2, 'IA', { parent_id: 9 }),
+          aCategory(3, 'Dev', { parent_id: 9, position: 2 }),
+          aCategory(4, 'Infra', { parent_id: 9, position: 1 }),
+        ],
+      },
+    });
+
+    expect(fiche().getByText('Tech › IA')).toBeVisible();
+    expect(fiche().getByText('Aussi dans Infra, Dev')).toBeVisible();
+  });
+
+  test('the two lines of the header that open a sheet are 44 points high', async () => {
+    const item = anAnalysedItem(techArticleFiche(), { category_id: 2, content_type: null });
+    await openFiche([item], { content: { categories: [aCategory(2, 'IA')] } });
+
+    for (const name of [/^Ranger, /, /^Type, /]) {
+      const { minHeight } = styleOf(fiche().getByRole('button', { name }));
+      expect(Number(minHeight)).toBeGreaterThanOrEqual(tokens.sizes.target);
+    }
   });
 
   test('A private item shows its lock', async () => {
@@ -260,6 +293,23 @@ describe('An image item shows its image, loaded on demand', () => {
       site_name: null,
       assets: [{ id: 'A1', mime_type: 'image/png', width: 800, height: 600, size_bytes: 5_000 }],
     });
+  const MISSING = 'Image disponible avec le réseau';
+  const failToLoad = async () => {
+    await fireEvent(fiche().getByTestId('item-image'), 'error', { nativeEvent: {} });
+    expect(fiche().getByText(MISSING)).toBeVisible();
+  };
+  /** A sync that succeeds a minute after the last one: the clock of the tests stands still. */
+  const syncsLater = async (app: App) => {
+    app.clock.ms += 60_000;
+    await app.syncs({});
+  };
+  const failsToSync = async (app: App) => {
+    app.clock.ms += 60_000;
+    app.server.answer(answers.status(500));
+    await act(() => app.engine.sync());
+    await settle();
+    expect(app.engine.getState().kind).toBe('failed');
+  };
 
   test('The image is asked with the token', async () => {
     await openFiche([imageItem()]);
@@ -274,9 +324,7 @@ describe('An image item shows its image, loaded on demand', () => {
   test('An image that does not load says so', async () => {
     await openFiche([imageItem()]);
 
-    await fireEvent(fiche().getByTestId('item-image'), 'error', { nativeEvent: {} });
-
-    expect(fiche().getByText('Image disponible avec le réseau')).toBeVisible();
+    await failToLoad();
   });
 
   test('an image that did not load offline is asked again once the network is back', async () => {
@@ -286,13 +334,45 @@ describe('An image item shows its image, loaded on demand', () => {
         server.fallback = () => answers.noAnswer();
       },
     });
-    await fireEvent(fiche().getByTestId('item-image'), 'error', { nativeEvent: {} });
-    expect(fiche().getByText('Image disponible avec le réseau')).toBeVisible();
+    await failToLoad();
 
-    await app.syncs({});
+    await syncsLater(app);
 
     expect(fiche().getByTestId('item-image')).toBeVisible();
-    expect(fiche().queryByText('Image disponible avec le réseau')).toBeNull();
+    expect(fiche().queryByText(MISSING)).toBeNull();
+  });
+
+  test('an image that failed while the app was not offline is asked again', async () => {
+    const app = await openFiche([imageItem()]);
+    expect(app.engine.getState().kind).toBe('upToDate');
+    await failToLoad();
+
+    await syncsLater(app);
+
+    expect(fiche().getByTestId('item-image')).toBeVisible();
+  });
+
+  test('an image that failed after a 500 waits for a sync that succeeds', async () => {
+    const app = await openFiche([imageItem()]);
+    await failsToSync(app);
+    await failToLoad();
+
+    await failsToSync(app);
+    expect(fiche().getByText(MISSING)).toBeVisible();
+
+    await syncsLater(app);
+    expect(fiche().getByTestId('item-image')).toBeVisible();
+  });
+
+  test('an image asked again that fails again is asked after the next sync', async () => {
+    const app = await openFiche([imageItem()]);
+    await failToLoad();
+    await syncsLater(app);
+    await failToLoad();
+
+    await syncsLater(app);
+
+    expect(fiche().getByTestId('item-image')).toBeVisible();
   });
 
   test('Pressing the image shows it full screen', async () => {
@@ -609,5 +689,31 @@ describe('The screens log nothing', () => {
 
     expect(printed()).not.toMatch(/tatin/i);
     expect(printed()).not.toContain('marker.example.com');
+  });
+});
+
+describe('A sheet of the fiche opens once', () => {
+  test.each([
+    ['Ranger', /^Ranger, /, '/filing/'],
+    ['the type', /^Type, /, '/item-type/'],
+    ['the annotations', 'Ajouter une annotation', '/annotations/'],
+    ['Annoter in the menu', 'Annoter', '/annotations/'],
+    ['Corriger in the menu', 'Corriger…', '/correct/'],
+  ])('two presses in a row on %s open one sheet', async (_sheet, name, path) => {
+    const item = anAnalysedItem(genericExample(), { category_id: 1, content_type: 'note' });
+    const app = await openFiche([item], {
+      content: { categories: [aCategory(1, 'Dev')], contentTypes: [aContentType('note', 'Note')] },
+    });
+    const opener = screen.getByRole('button', { name });
+
+    await act(async () => {
+      opener.props.onClick(pressEvent);
+      opener.props.onClick(pressEvent);
+    });
+    await settle();
+    expect(app.pathname()).toContain(path);
+    await goBack();
+
+    expect(app.pathname()).toBe(`/item/${item.id}`);
   });
 });

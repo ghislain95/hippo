@@ -39,9 +39,9 @@ type Capturer interface {
 	CaptureImage(ctx context.Context, userID string, req capture.ImageRequest) (capture.Result, error)
 }
 
-// AssetStore reads the asset rows of a user (internal/store).
+// AssetStore finds the image files of a user, the covers included (internal/store).
 type AssetStore interface {
-	Asset(ctx context.Context, userID, id string) (store.Asset, error)
+	ServedImage(ctx context.Context, userID, id string) (store.ServedImage, error)
 }
 
 // ItemEditor changes the items of a user (internal/editing, *editing.Service): the handlers map
@@ -50,6 +50,7 @@ type ItemEditor interface {
 	Edit(ctx context.Context, userID, itemID string, patch editing.Patch) (store.Item, error)
 	UpdateReading(ctx context.Context, userID, itemID string, progress editing.Progress) (store.Item, error)
 	Delete(ctx context.Context, userID, itemID string, files editing.AssetRemover) error
+	RemoveRelation(ctx context.Context, userID, itemID, otherID string) error
 }
 
 // Library reads the library of a user: the list, the search, the detail of an item and the
@@ -142,8 +143,10 @@ type Categories interface {
 	Merge(ctx context.Context, userID string, id, targetID int64) (store.SyncCategory, error)
 	Arrange(ctx context.Context, userID string, a store.CategoryArrangement) error
 	ListContentTypes(ctx context.Context, userID string) ([]store.SyncContentType, error)
+	CreateContentType(ctx context.Context, userID string, c classification.TypeCreation) (store.SyncContentType, error)
 	EditContentType(ctx context.Context, userID, key string, e classification.TypeEdit) (store.SyncContentType, error)
 	MergeContentType(ctx context.Context, userID, key, targetKey string) (store.SyncContentType, error)
+	DeleteContentType(ctx context.Context, key string) error
 	ListTags(ctx context.Context, userID string) ([]store.SyncTag, error)
 	RenameTag(ctx context.Context, userID string, id int64, name string) (store.SyncTag, error)
 	MergeTag(ctx context.Context, userID string, id, targetID int64) (store.SyncTag, error)

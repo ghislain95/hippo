@@ -59,7 +59,7 @@ Every live content type SHALL be answered to every user, a proposed type's `prop
 - **THEN** the type `recipe` is answered with `item_count` 2
 
 ### Requirement: Categories and tags carry their counts and colours
-A category's `item_count` SHALL count the user's live items in it and in every category below it; a tag's `item_count` the user's live items carrying it. A category's `display_color` SHALL be its own colour, else that of the nearest category above it that has one, else the default category colour `#3F71D3`, the Dev blue of the category palette (RG-51, RG-58, RG-59, ADR-0035).
+A category's `item_count` SHALL count the user's live items in it, as their main category or another one, and in every category below it, each item once; a tag's `item_count` the user's live items carrying it. A category's `display_color` SHALL be its own colour, else that of the nearest category above it that has one, else the default category colour `#3F71D3`, the Dev blue of the category palette (RG-50, RG-51, RG-58, RG-59, ADR-0035).
 
 #### Scenario: A category counts the items of its subcategories
 - **GIVEN** a root category with one live item, its subcategory with two live items and one deleted item
@@ -90,6 +90,11 @@ A category's `item_count` SHALL count the user's live items in it and in every c
 - **GIVEN** a root coloured `#3A7D44`, a category without colour under it, and one without colour under that one
 - **WHEN** the user sends a full sync
 - **THEN** the last is answered with `color` null and `display_color` `#3A7D44`
+
+#### Scenario: An item in several categories counts once in each and above them
+- **GIVEN** « Tech » holding « Dev » and « IA », « Cuisine », and one live item in « Dev », and in « IA » and « Cuisine » as other categories
+- **WHEN** the user sends a full sync
+- **THEN** « Tech », « Dev », « IA » and « Cuisine » are each answered with `item_count` 1
 
 ### Requirement: An incremental sync returns what changed since its token
 With `sync_token`, a sync SHALL answer every row of the user, and every content type, written since the sync that returned the token: live rows complete, deleted rows as tombstones `{id, deleted_at}` without any other member (a content type by its key). Nothing changed SHALL answer one empty last page with a new token (RG-79, RG-97, ADR-0035).
@@ -301,7 +306,7 @@ Every page of a sync SHALL carry `last_review_at`, the date of the authenticated
 - **THEN** every page carries the date of the first review
 
 ### Requirement: A change of the categories comes with the rows it changes
-An incremental sync SHALL answer every category created, edited, accepted, moved or given another position, every item moved by a merge, and the tombstone of every category deleted or merged since its token; it MUST NOT answer a category for a change of its `item_count` only, nor for an edit that changed nothing (RG-72, RG-74, RG-97, ADR-0018, ADR-0035).
+An incremental sync SHALL answer every category created, edited, accepted, moved or given another position, every item whose main or other categories a merge changed, and the tombstone of every category deleted or merged since its token; it MUST NOT answer a category for a change of its `item_count` only, nor for an edit that changed nothing (RG-72, RG-74, RG-97, ADR-0018, ADR-0035).
 
 #### Scenario: A created, an edited and a deleted category come
 - **GIVEN** a full sync done, then a category created, one renamed, one deleted, and one edited with its current values
@@ -317,6 +322,11 @@ An incremental sync SHALL answer every category created, edited, accepted, moved
 - **GIVEN** a proposed root, a full sync done, then an active category merged into the root
 - **WHEN** the user sends a sync with the token
 - **THEN** the answer holds the root, `active`
+
+#### Scenario: A merge comes with the items it is another category of
+- **GIVEN** an item in « IA », and in « K8s » as another category, a full sync done, then « K8s » merged into « Kubernetes »
+- **WHEN** the user sends a sync with the token
+- **THEN** the answer holds the item with « Kubernetes » among its other categories, the tombstone of « K8s », and no other row
 
 ### Requirement: A merge is answered after what left the category
 The rows a merge moves or makes active SHALL come, in the order of a sync, before the tombstones it leaves, the tombstone of a category before that of the one it was under, so that a copy that applied some pages only does not lack the category of a row it holds, as long as nothing wrote these rows again since the merge (RG-97, ADR-0035).
@@ -371,7 +381,7 @@ When the displayed colour of a category changes, the category SHALL be answered 
 
 #### Scenario: A database without categories migrates without writing
 - **GIVEN** a database at version 13 without any category
-- **WHEN** the backend migrates it
+- **WHEN** the backend applies every migration before that of the starting descriptions
 - **THEN** the sequence is unchanged and no row is written
 
 #### Scenario: A recoloured category comes with every level that inherits from it
@@ -395,7 +405,7 @@ When the displayed colour of a category changes, the category SHALL be answered 
 - **THEN** the answer holds « Argentique » and « Labo » with the `display_color` of « Dev », the tombstone of « Photo », and no other row
 
 ### Requirement: A change of the types and tags comes with the rows it changes
-An incremental sync SHALL answer every type accepted, renamed or merged, to every user, every tag of the user renamed or merged, every item of the user a merge moved, and the tombstone of every merged type or tag since its token. It MUST NOT answer an item for a tag rename, a row for a change of its `item_count` only, nor anything for an edit that changed nothing (RG-72, RG-74, RG-97, ADR-0018, ADR-0035).
+An incremental sync SHALL answer every type created, accepted, renamed or described, to every user, every tag of the user renamed or merged, every item of the user a merge moved, and the tombstone of every merged or deleted type and merged tag since its token. It MUST NOT answer an item for a tag rename, a row for a change of its `item_count` only, nor anything for an edit that changed nothing (RG-72, RG-74, RG-97, ADR-0018, ADR-0035).
 
 #### Scenario: An accepted and a renamed type come to every user
 - **GIVEN** a full sync done by the user, then another user accepting the proposed `podcast` and renaming `tip`
@@ -427,6 +437,16 @@ An incremental sync SHALL answer every type accepted, renamed or merged, to ever
 - **WHEN** the user sends a sync with the token
 - **THEN** the answer is an empty last page
 
+#### Scenario: A created type comes to every user with its description
+- **GIVEN** a full sync done by the user, then another user creating « Podcast » with a description
+- **WHEN** the user sends a sync with the token
+- **THEN** the answer holds `podcast` `active` with its description and `item_count` 0, and no other row
+
+#### Scenario: A type deleted then created again comes alive only
+- **GIVEN** a full sync done holding `podcast`, then `podcast` deleted, a second sync, then « Podcast » created again
+- **WHEN** the user sends a sync with the first token, then with the second
+- **THEN** the second sync held the tombstone of `podcast` only, and each of these two answers holds `podcast` live and no tombstone
+
 ### Requirement: A type or tag merge is answered after what left it
 The items a type or tag merge moves SHALL come, in the order of a sync, before the tombstone it leaves, so that a copy that applied some pages only does not lack the type or tag of an item it holds, as long as nothing wrote these items again since the merge (RG-97, ADR-0035).
 
@@ -446,7 +466,7 @@ The items a type or tag merge moves SHALL come, in the order of a sync, before t
 - **THEN** the first answer is `410 sync-expired`, and the full sync holds the new `podcast`, `proposed`, with `item_count` 1
 
 ### Requirement: A category whose displayed icon changes comes with it
-When the displayed icon of a category changes, the category SHALL be answered by the next incremental sync with the new `display_icon` and a later `updated_at`: a category given another icon, or none, moved, or given another parent by a merge, with every live category below it whose displayed icon changes, at any level, each after the one above it; a category whose displayed icon and colour both change is answered once. A category whose displayed icon and colour do not change MUST NOT be answered for it. When a database is migrated from version 15, every live category of each user that then displays another icon than `folder`, its own or inherited, SHALL be answered, and no other row: the migration advances the modification sequence by one value per such category, in the order of their ids (RG-90, RG-130, ADR-0032, ADR-0035).
+When the displayed icon of a category changes, the category SHALL be answered by the next incremental sync with the new `display_icon` and a later `updated_at`: a category given another icon, or none, moved, or given another parent by a merge, with every live category below it whose displayed icon changes, at any level, each after the one above it; a category whose displayed icon and colour both change is answered once. A category whose displayed icon and colour do not change MUST NOT be answered for it. When a database is migrated from version 15, every live category of each user that then displays another icon than `folder`, its own or inherited, SHALL be answered, and no other row but those the starting descriptions change (RG-52): the migration of the icons advances the modification sequence by one value per such category, in the order of their ids (RG-90, RG-130, ADR-0032, ADR-0035).
 
 #### Scenario: A new icon comes with every level that inherits it
 - **GIVEN** a root, a category without icon under it and one without icon under that one; another under the root with the icon `film`, with one without icon under it; and a full sync done
@@ -476,11 +496,11 @@ When the displayed icon of a category changes, the category SHALL be answered by
 #### Scenario: The starting icons come at the update
 - **GIVEN** a database at version 15 where the user created « Desserts » under « Cuisine », a root « Tech » and « Cloud » under it, and merged « Jeux vidéo »
 - **WHEN** the backend migrates it and the user sends an incremental sync from the sequence the database had before
-- **THEN** the answer holds each starting category still live with its icon and « Desserts » with the `display_icon` of « Cuisine », and neither « Tech », the « Cloud » under it, a tombstone, nor any item, type or tag
+- **THEN** the answer holds each starting category still live with its icon and « Desserts » with the `display_icon` of « Cuisine », the seven starting types with their description, and neither « Tech », the « Cloud » under it, a tombstone, nor any item, other type or tag
 
 #### Scenario: The starting icons advance the sequence once per category
 - **GIVEN** the same database at version 15, with a second user holding its starting « Cuisine » and a root of its own
-- **WHEN** the backend migrates it
+- **WHEN** the backend applies every migration before that of the starting descriptions
 - **THEN** the categories that display an icon other than the folder, both users', take the values following the previous sequence, one each, in the order of their ids; the sequence advanced by their count; the epoch and the purge horizon are unchanged; and every other row of every table, and every other member of these categories, is as before
 
 #### Scenario: The starting icons end on a loop of categories
@@ -490,7 +510,7 @@ When the displayed icon of a category changes, the category SHALL be answered by
 
 #### Scenario: A database without categories gets its icons without writing
 - **GIVEN** a database at version 15 without any category
-- **WHEN** the backend migrates it
+- **WHEN** the backend applies every migration before that of the starting descriptions
 - **THEN** the sequence is unchanged and no row is written
 
 ### Requirement: An arrangement comes with the categories it changes, from the top down

@@ -1,0 +1,34 @@
+{
+  "what": "Deux bibliothèques du même langage, pour deux besoins voisins.",
+  "subjects": [
+    "Kelvo"
+  ],
+  "older": {
+    "title": "Pirouel, une bibliothèque Kelvo pour lire des fichiers CSV",
+    "text": [
+      "Pirouel",
+      "Une bibliothèque Kelvo qui lit de gros fichiers CSV ligne par ligne, sans les charger en mémoire.",
+      "Importer un export de tableur dans une application Kelvo.",
+      "Installation",
+      "kelvo add pirouel",
+      "Kelvo 1.8 au minimum."
+    ]
+  },
+  "newer": {
+    "title": "Mirebel, valider des données JSON en Kelvo",
+    "text": [
+      "Mirebel",
+      "Une bibliothèque Kelvo qui vérifie des données JSON contre un schéma et dit quel champ est faux.",
+      "Contrôler ce qu'une application Kelvo reçoit avant de l'enregistrer.",
+      "Installation",
+      "kelvo add mirebel",
+      "Kelvo 1.9 au minimum. 40 000 objets vérifiés par seconde selon son auteur."
+    ]
+  },
+  "expected": {
+    "link": false,
+    "any": [],
+    "never": [],
+    "look": "same_subject vaut false."
+  }
+}

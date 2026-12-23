@@ -6,6 +6,7 @@ import (
 )
 
 func TestMicroUSD(t *testing.T) {
+	t.Parallel()
 	for costUSD, want := range map[float64]int64{
 		0: 0, 0.0143: 14_300, 0.0286: 28_600, 0.0021: 2_100, 0.0000014: 1, 0.0000016: 2, 0.0000004: 0, 1.234567: 1_234_567,
 	} {
@@ -16,6 +17,7 @@ func TestMicroUSD(t *testing.T) {
 }
 
 func TestRaiseItemCost(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	st, err := Open(ctx, filepath.Join(t.TempDir(), "hippo.db"))
 	if err != nil {

@@ -1,7 +1,8 @@
 // Renaming a proposal from the review accepts it (mockup S1, review design D9, RG-72). Pure.
 import { NAME_MAX } from '@/features/classification/categoryChanges';
 import { lengthOf, oneLine } from '@/features/classification/names';
-import { TYPE_NAME_MAX, type RenamePrompt } from '@/features/classification/renamePrompt';
+import type { RenamePrompt } from '@/features/classification/renamePrompt';
+import { TYPE_NAME_MAX } from '@/features/classification/typeChanges';
 
 import type { ProposalRef } from './treated';
 

@@ -77,11 +77,13 @@ func (r Run) Totals(model, folder string) Totals {
 	return t
 }
 
-// Comparison are the figures of one model by which two reports compare: the rejected answers, then,
+// Comparison are the figures of one model by which two reports compare: the rejected answers, those
+// whose fiche was written as a text, then,
 // over the Valid results, the facts missing from the fiches, and the types and categories that are not
 // the expected ones.
 type Comparison struct {
-	Plays, Valid, RejectedAnswers         int
+	Plays, Valid                          int
+	RejectedAnswers, FichesAsText         int
 	MissingBefore, MissingAfter           int // before the second pass, then in the fiche kept
 	UnexpectedTypes, UnexpectedCategories int
 	SecondPasses, Completed               int
@@ -100,6 +102,7 @@ func (r Run) Comparison(model string, n int, folder string) Comparison {
 		}
 		c.Plays++
 		c.RejectedAnswers += result.RejectedAnswers
+		c.FichesAsText += result.FichesAsText
 		c.CostUSD += result.CostUSD
 		for _, d := range result.Durations {
 			c.Calls++
@@ -163,7 +166,7 @@ func (r Run) title(result Result) string {
 }
 
 // WriteReport writes the report, in French, of the cases of folder (design D6 of prompt-eval):
-// the summary per model, the figures to compare with another report, the table of the cases, the detail of the failures, the rejected answers
+// the summary per model, the figures to compare with another report, those of what the answers give beside their fiches, the table of the cases, the detail of the failures, the rejected answers
 // asked again, the removed links, the missing passages of each fiche and its second pass, and the fiches for the human reading. Only the cases of folder are
 // named: the report of the public cases says nothing of the personal ones.
 func (r Run) WriteReport(w io.Writer, folder string, day time.Time) error {
@@ -217,14 +220,14 @@ func (r Run) WriteReport(w io.Writer, folder string, day time.Time) error {
 	}
 
 	line("\n## Comparaison\n")
-	line("Les chiffres à comparer d'un rapport à l'autre. Faits manquants : ceux des fiches valides, avant → après la seconde passe.\n")
-	line("| Modèle | Essai | Fiches valides | Réponses rejetées | Faits manquants | Types inattendus | Catégories inattendues | Secondes passes | Durée des appels | Appel le plus long | Coût |")
-	line("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+	line("Les chiffres à comparer d'un rapport à l'autre. Faits manquants : ceux des fiches valides, avant → après la seconde passe. Fiches écrites en texte : toutes les réponses dont la fiche est arrivée comme un texte, relues par Hippo ou rejetées ; leur hausse dit que le schéma est trop lourd pour le modèle.\n")
+	line("| Modèle | Essai | Fiches valides | Réponses rejetées | Fiches écrites en texte | Faits manquants | Types inattendus | Catégories inattendues | Secondes passes | Durée des appels | Appel le plus long | Coût |")
+	line("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
 	for _, model := range r.Models {
 		compared := func(name string, n int) {
 			c := r.Comparison(model.Name, n, folder)
-			line("| %s | %s | %d sur %d | %d | %d → %d | %d | %d | %d, dont %d complétée%s | %s | %s | %s |", model.Name, name, c.Valid, c.Plays,
-				c.RejectedAnswers, c.MissingBefore, c.MissingAfter, c.UnexpectedTypes, c.UnexpectedCategories,
+			line("| %s | %s | %d sur %d | %d | %d | %d → %d | %d | %d | %d, dont %d complétée%s | %s | %s | %s |", model.Name, name, c.Valid, c.Plays,
+				c.RejectedAnswers, c.FichesAsText, c.MissingBefore, c.MissingAfter, c.UnexpectedTypes, c.UnexpectedCategories,
 				c.SecondPasses, c.Completed, plural(c.Completed), seconds(c.Duration), seconds(c.Longest), dollars(c.CostUSD))
 		}
 		if r.Runs > 1 {
@@ -233,6 +236,15 @@ func (r Run) WriteReport(w io.Writer, folder string, day time.Time) error {
 			}
 		}
 		compared("tous", 0)
+	}
+
+	line("\n## Catégories secondaires, sujets et questions\n")
+	line("Visé : une fiche sur cinq au plus avec une catégorie secondaire, un lien sur trois au plus avec une question, gardée ou écartée. Ces deux parts laissent de côté les cas où l'une ou l'autre est voulue (`also_in`, `web_question`). Les autres colonnes comptent toutes les fiches valides.\n")
+	line("| Modèle | Fiches avec une secondaire | Liens avec une question | Secondaires ignorées | Fiches sans sujet | Questions écartées |")
+	line("| --- | --- | --- | --- | --- | --- |")
+	for _, model := range r.Models {
+		b := r.Beside(model.Name, folder)
+		line("| %s | %s | %s | %d | %d | %d |", model.Name, share(b.WithSecondary, b.Fiches), share(b.WithQuestion, b.Links), b.LeftOut, b.WithoutSubject, b.Dropped)
 	}
 
 	line("\n## Cas\n")
@@ -344,6 +356,9 @@ func (r Run) WriteReport(w io.Writer, folder string, day time.Time) error {
 		line("\n### Fiche %s\n", r.title(result))
 		line("- Titre : %s", code(a.Title))
 		line("- Type : %s, catégorie : %s", code(proposal(a.TypeKey, a.TypeProposed)), code(proposal(a.CategoryPath, a.CategoryProposed)))
+		for _, text := range besideLines(a) {
+			line("%s", text)
+		}
 		line("- Tags : %s", code(strings.Join(a.Tags, ", ")))
 		line("- `content_ok` : %t, `freshness` : %s", a.ContentOK, code(a.Freshness))
 		if a.ContentIssue != "" {

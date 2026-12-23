@@ -29,12 +29,17 @@ const noExtraction = "aucune"
 // the texts of a link, each nil when it has none; they are not read for a note nor an image.
 //
 //   - link: forme, url (without its user info), site, titre_original (unless it is still the
-//     provisional title, the host, RG-26), extraction, contenu_tronqué, note_de_capture;
-//   - note: forme, extraction "aucune"; the note text is the content;
-//   - image: forme, extraction "aucune", note_de_capture; its image follows the text block.
+//     provisional title, the host, RG-26), extraction, contenu_tronqué, then the choices of the
+//     user and note_de_capture;
+//   - note: forme, extraction "aucune", the choices of the user; the note text is the content;
+//   - image: forme, extraction "aucune", the choices of the user, note_de_capture; its image
+//     follows the text block.
 //
-// The site and the title are written on one line; the note de capture stays as written, last
-// line of the block. Nothing is escaped: the prompt treats the block as data.
+// The choices of the user are type_choisi, the key of the type, and catégorie_choisie, the id of
+// the main category, each only when they corrected it by hand (RG-60).
+//
+// The site and the title are written on one line, so that a page cannot write a line of its own; the
+// note de capture stays as written, last of the block. Nothing is escaped: the prompt treats the block as data.
 func elementText(item store.AnalysisQueueItem, src store.ItemSources) (string, error) {
 	var b strings.Builder
 	line := func(key, value string) {
@@ -42,6 +47,14 @@ func elementText(item store.AnalysisQueueItem, src store.ItemSources) (string, e
 		b.WriteString(": ")
 		b.WriteString(value)
 		b.WriteByte('\n')
+	}
+	chosen := func() {
+		if item.ChosenType != nil {
+			line("type_choisi", *item.ChosenType)
+		}
+		if item.ChosenCategoryID != nil {
+			line("catégorie_choisie", strconv.FormatInt(*item.ChosenCategoryID, 10))
+		}
 	}
 	captureNote := func() {
 		if item.UserNote != nil && *item.UserNote != "" {
@@ -70,15 +83,18 @@ func elementText(item store.AnalysisQueueItem, src store.ItemSources) (string, e
 			}
 		}
 		line("contenu_tronqué", map[bool]string{true: "oui", false: "non"}[item.ContentTruncated])
+		chosen()
 		captureNote()
 		body, spoken, written, shown = src.Content, src.Transcript, src.ScreenText, src.ScreenShown
 	case capture.KindNote:
 		line("forme", capture.KindNote)
 		line("extraction", noExtraction)
+		chosen()
 		body = item.UserNote
 	case capture.KindImage:
 		line("forme", capture.KindImage)
 		line("extraction", noExtraction)
+		chosen()
 		captureNote()
 	default:
 		// Fail closed: a form the prompt does not describe is not sent.

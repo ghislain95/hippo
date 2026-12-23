@@ -16,6 +16,9 @@ import {
   asVersion6,
   asVersion7,
   asVersion8,
+  asVersion9,
+  asVersion10,
+  asVersion11,
 } from './olderCopy';
 
 afterEach(tearDown);
@@ -69,6 +72,9 @@ describe.each([
   [6, asVersion6],
   [7, asVersion7],
   [8, asVersion8],
+  [9, asVersion9],
+  [10, asVersion10],
+  [11, asVersion11],
 ])('asVersion%d', (version, asVersion) => {
   test('leaves the tables and the columns the entries up to it create', async () => {
     const h = await setUp();

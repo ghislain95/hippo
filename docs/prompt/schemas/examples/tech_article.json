@@ -1,7 +1,9 @@
 {
   "type": { "key": "tech_article" },
   "category": { "id": 2 },
+  "secondary_category_ids": [],
   "tags": ["spring-boot", "virtual-threads", "java"],
+  "subjects": ["Spring Boot", "virtual threads"],
   "title": "Spring Boot 3.2 active les virtual threads en une propriété",
   "fiche": {
     "template": "tech_article",
@@ -33,5 +35,6 @@
   "language": "en",
   "freshness": "dated",
   "content_ok": true,
-  "content_issue": null
+  "content_issue": null,
+  "web_question": null
 }

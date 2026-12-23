@@ -1,0 +1,19 @@
+{
+  "kind": "link",
+  "url": "https://foulee-tranquille.example/etirements",
+  "site_name": "Foulée tranquille",
+  "title": "Cinq étirements après une course, et combien de temps les tenir",
+  "extraction": "full",
+  "truncated": false,
+  "content": "Cinq étirements après une course, et combien de temps les tenir\n\nAttendez 10 minutes de marche avant de vous étirer : un muscle encore essoufflé se défend. Tenez chaque position 30 secondes, deux fois de chaque côté, sans à-coups.\n\n1. Mollets : mains au mur, jambe arrière tendue, talon au sol.\n2. Cuisses : debout, talon vers la fesse, genoux serrés.\n3. Arrière des cuisses : talon posé sur une marche, dos droit, penchez-vous à peine.\n4. Hanches : un genou au sol, bassin vers l'avant.\n5. Bas du dos : allongé, genoux contre la poitrine.\n\nUne tension est normale, une douleur vive ne l'est pas : arrêtez. Après une course de plus de 90 minutes, remettez les étirements au lendemain.",
+  "shelves": [
+    {
+      "category": "Santé",
+      "proposed": true,
+      "description": "Sommeil, sport, alimentation et prévention.",
+      "titles": [
+        "S'endormir plus vite en comptant ses respirations"
+      ]
+    }
+  ]
+}

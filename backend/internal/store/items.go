@@ -107,8 +107,11 @@ type Item struct {
 	BatchID *string
 	// TypeKey is the key of the item's content type, nil until analysed or sorted.
 	TypeKey *string
-	// CategoryID is the item's category, nil for À trier.
+	// CategoryID is the item's main category, nil for À trier (RG-50, ADR-0052).
 	CategoryID *int64
+	// SecondaryCategoryIDs are its other categories, ascending, never the main one; none without a
+	// main one; never nil.
+	SecondaryCategoryIDs []int64
 	// TagIDs are the ids of the item's non-deleted tags, ascending; never nil.
 	TagIDs []int64
 	// FicheJSON is the stored fiche, nil until analysed.
@@ -116,6 +119,11 @@ type Item struct {
 	// EnvelopeVersion is the envelope version of the batch that wrote the fiche (RG-64).
 	EnvelopeVersion *int64
 	Assets          []Asset // never nil
+	// Cover is the cover of a link, nil without one (RG-147). It never holds the path of its file.
+	Cover *Cover
+	// Related are its links with other items, the one captured last first (RG-144), nil without any. The
+	// review and the lists, which show none, do not read them.
+	Related []RelatedItem
 }
 
 // CaptureItem stores a capture of userID, in one write transaction (RG-04, RG-08, RG-90):
@@ -226,8 +234,8 @@ func (s *Store) resolveCapture(ctx context.Context, tx *sql.Tx, userID string, i
 }
 
 // mergeDuplicate applies a duplicate capture to the existing item: the note merge, and the
-// privacy that only tightens (RG-04, RG-15), which cancels a queued reanalysis as SetPrivate
-// does (design D6 of analyze-and-retry). Nothing is written when neither changes.
+// privacy that only tightens (RG-04, RG-15), which cancels a queued reanalysis and removes the links
+// of the item as SetPrivate does (madePrivate). Nothing is written when neither changes.
 func (s *Store) mergeDuplicate(ctx context.Context, tx *sql.Tx, existing Item, in NewItem, merge NoteMerge, now time.Time) (Item, error) {
 	note, noteChanged := existing.UserNote, false
 	if merge != nil {
@@ -244,8 +252,8 @@ func (s *Store) mergeDuplicate(ctx context.Context, tx *sql.Tx, existing Item, i
 	}
 	if noteChanged {
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE items SET user_note = ?, updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ?`,
-			note, now.Format(TimeLayout), seq, existing.UserID, existing.ID); err != nil {
+			`UPDATE items SET `+replaceNote+`updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ?`,
+			note, note, note, now.Format(TimeLayout), seq, existing.UserID, existing.ID); err != nil {
 			return Item{}, fmt.Errorf("update item note: %w", err)
 		}
 	}
@@ -253,9 +261,7 @@ func (s *Store) mergeDuplicate(ctx context.Context, tx *sql.Tx, existing Item, i
 		if err := setPrivate(ctx, tx, existing.UserID, existing.ID, true, now, seq); err != nil {
 			return Item{}, err
 		}
-		// Checked Privé, a queued reanalysis goes back to its fiche, as through SetPrivate
-		// (RG-14, design D6 of analyze-and-retry).
-		if err := cancelQueuedReanalysis(ctx, tx, existing.UserID, []string{existing.ID}); err != nil {
+		if err := madePrivate(ctx, tx, existing.UserID, existing.ID, now); err != nil {
 			return Item{}, fmt.Errorf("merge duplicate: %w", err)
 		}
 	}
@@ -304,7 +310,8 @@ func recordClientID(ctx context.Context, tx *sql.Tx, userID string, clientID *st
 // the status and the fiche alone: making an analysed item private keeps its fiche, and the flag
 // alone prevents any re-analysis (RG-12, RG-14). One exception: checked Privé, an extracted item
 // that has a fiche (a queued reanalysis) goes back to analyzed with its fiche and its counters
-// reset, so that it is never reanalysed (decision Q9, design D6 of analyze-and-retry). No
+// reset, so that it is never reanalysed (decision Q9, design D6 of analyze-and-retry). Its links go
+// with the flag, on both sides, and do not come back when it is made public again (RG-144). No
 // requeue is needed when an item is made public: the queue of the nightly batch is the
 // extracted items that are not private, so an extracted item is back in it, while an analysed
 // item keeps its fiche without reanalysis and a failed one waits for « Relancer » (RG-14 as made
@@ -329,7 +336,7 @@ func (s *Store) SetPrivate(ctx context.Context, userID, id string, private bool)
 			return Item{}, err
 		}
 		if private {
-			if err := cancelQueuedReanalysis(ctx, tx, userID, []string{id}); err != nil {
+			if err := madePrivate(ctx, tx, userID, id, s.now()); err != nil {
 				return Item{}, fmt.Errorf("set item privacy: %w", err)
 			}
 		}
@@ -440,7 +447,7 @@ const itemsFrom = ` FROM items i LEFT JOIN content_types ct ON ct.id = i.type_id
 func itemByID(ctx context.Context, db querier, userID, id string) (Item, error) {
 	row := db.QueryRowContext(ctx,
 		`SELECT `+itemColumns+itemsFrom+` WHERE i.user_id = ? AND i.id = ? AND i.deleted_at IS NULL`, userID, id)
-	return withAssetsAndTags(ctx, db, row)
+	return withParts(ctx, db, row)
 }
 
 // itemByClientID returns the item a capture of userID with clientID resolved to. Both tables
@@ -450,7 +457,7 @@ func itemByClientID(ctx context.Context, db querier, userID, clientID string) (I
 		`SELECT `+itemColumns+itemsFrom+`
 		 WHERE i.user_id = ? AND i.deleted_at IS NULL
 		   AND i.id = (SELECT item_id FROM capture_ids WHERE user_id = ? AND client_id = ?)`, userID, userID, clientID)
-	return withAssetsAndTags(ctx, db, row)
+	return withParts(ctx, db, row)
 }
 
 // itemByNormalizedURL returns the item of userID with this normalised URL (RG-04). The
@@ -459,12 +466,12 @@ func itemByClientID(ctx context.Context, db querier, userID, clientID string) (I
 func itemByNormalizedURL(ctx context.Context, db querier, userID, normalizedURL string) (Item, error) {
 	row := db.QueryRowContext(ctx,
 		`SELECT `+itemColumns+itemsFrom+` WHERE i.user_id = ? AND i.normalized_url = ?`, userID, normalizedURL)
-	return withAssetsAndTags(ctx, db, row)
+	return withParts(ctx, db, row)
 }
 
-// withAssetsAndTags reads the item of row, its assets and its tags, so that every item read back
-// carries them.
-func withAssetsAndTags(ctx context.Context, db querier, row *sql.Row) (Item, error) {
+// withParts reads the item of row, its assets, its tags, its other categories, its cover and its links
+// with other items, so that every item read back carries them.
+func withParts(ctx context.Context, db querier, row *sql.Row) (Item, error) {
 	item, err := scanItem(row.Scan)
 	if err != nil {
 		return Item{}, err
@@ -475,7 +482,17 @@ func withAssetsAndTags(ctx context.Context, db querier, row *sql.Row) (Item, err
 	if item.TagIDs, err = tagsOfItem(ctx, db, item.UserID, item.ID); err != nil {
 		return Item{}, fmt.Errorf("read item %s: %w", item.ID, err)
 	}
-	return item, nil
+	if item.SecondaryCategoryIDs, err = secondaryCategoriesOf(ctx, db, item.UserID, item.ID); err != nil {
+		return Item{}, fmt.Errorf("read item %s: %w", item.ID, err)
+	}
+	one := []Item{item}
+	if err := loadCovers(ctx, db, item.UserID, one); err != nil {
+		return Item{}, fmt.Errorf("read item %s: %w", item.ID, err)
+	}
+	if err := loadLinks(ctx, db, item.UserID, one); err != nil {
+		return Item{}, fmt.Errorf("read item %s: %w", item.ID, err)
+	}
+	return one[0], nil
 }
 
 // scanItem reads a row of itemColumns through scan (a *sql.Row or *sql.Rows Scan); a missing

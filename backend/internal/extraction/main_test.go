@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/ghislain95/hippo/backend/internal/extraction"
+	"github.com/ghislain95/hippo/backend/internal/imagecopy"
 )
 
 // Modes of the test binary when a test runs it as the child that reads a page.
@@ -35,6 +36,9 @@ func TestMain(m *testing.M) {
 			// syscall.Exit, not os.Exit: under -race, a test binary that exits with 0 through
 			// os.Exit waits a second for the race detector, which every reading would pay.
 			syscall.Exit(extraction.RunChild(os.Stdin, os.Stdout))
+		case imagecopy.ChildCommand:
+			// The child that copies an image, as `hippo copy-image`: the covers (RG-147).
+			syscall.Exit(imagecopy.RunChild(os.Stdin, os.Stdout))
 		case hangChild:
 			if fifo, err := os.OpenFile(os.Args[2], os.O_WRONLY, 0); err == nil {
 				_, _ = fifo.WriteString("started\n")

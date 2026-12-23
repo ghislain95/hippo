@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "relate_fiches",
+  "description": "Dit si deux fiches parlent de la même chose, compare leurs faits, puis dit ce que la nouvelle apporte de plus.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["same_subject", "compared", "adds"],
+  "properties": {
+    "same_subject": {
+      "type": "boolean",
+      "description": "Les deux fiches parlent de la même chose précise. Dans le doute, false."
+    },
+    "compared": {
+      "type": "array",
+      "maxItems": 4,
+      "description": "Les faits les plus utiles de la nouvelle, chacun cherché dans l'ancienne. Liste vide si same_subject vaut false.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["fact", "older", "status"],
+        "properties": {
+          "fact": {
+            "type": "string",
+            "description": "Un fait de la nouvelle, recopié en quelques mots."
+          },
+          "older": {
+            "type": "string",
+            "description": "Ce que l'ancienne dit de ce fait, recopié en quelques mots. Vide si elle n'en dit rien."
+          },
+          "status": {
+            "enum": ["same", "different", "absent"],
+            "description": "same : l'ancienne le dit aussi. different : elle dit autre chose du même point. absent : elle n'en dit rien. Dans le doute, same."
+          }
+        }
+      }
+    },
+    "adds": {
+      "type": "string",
+      "description": "Une phrase, 160 caractères au plus, tirée des faits different ou absent : ce que dit la nouvelle, sans parler de l'ancienne. Vide si tous les faits sont same, ou si same_subject vaut false."
+    }
+  }
+}

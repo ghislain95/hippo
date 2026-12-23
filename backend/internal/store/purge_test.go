@@ -44,7 +44,23 @@ func afterEveryTombstone() time.Time {
 // purged after 30 days » of specs/item-deletion: the tombstones older than the cutoff go for
 // good, unless a row still references them; the purge horizon rises with them.
 func TestPurgeTombstones(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
+
+	t.Run("the subjects left on a tombstone go with it", func(t *testing.T) {
+		e := newEditEnv(t)
+		gone, kept := e.aboutSomething(t, "Rome"), e.aboutSomething(t, "Ostie")
+		storetest.DeleteItem(t, e.path, e.owner, gone) // by SQL: its rows stay
+		if got := storetest.Subjects(t, e.path, e.owner, gone); len(got) != 1 {
+			t.Fatalf("set-up: subjects %q left on the tombstone, want one", got)
+		}
+		if counts := e.purge(t, afterEveryTombstone()); counts.Items != 1 {
+			t.Errorf("purged %d items, want 1", counts.Items)
+		}
+		if left := len(storetest.Subjects(t, e.path, e.owner, gone)); left != 0 || len(storetest.Subjects(t, e.path, e.owner, kept)) != 1 {
+			t.Errorf("%d subjects of the purged item, want none, and that of the other kept", left)
+		}
+	})
 
 	t.Run("A tombstone of 31 days is purged", func(t *testing.T) {
 		e := newEditEnv(t)
@@ -147,6 +163,27 @@ func TestPurgeTombstones(t *testing.T) {
 			if !store.RowExistsForTest(t, e.st, table, value) {
 				t.Errorf("%s lost a referenced tombstone", table)
 			}
+		}
+	})
+
+	t.Run("a category tombstone that is another category of an item is kept", func(t *testing.T) {
+		// The store never leaves such a row: a merge replaces the category, a deletion is refused.
+		e := newEditEnv(t)
+		item := e.link(t, e.owner)
+		ids := e.newCategories(t, "Principale fictive", "Autre fictive")
+		storetest.SetItemCategory(t, e.path, e.owner, item.ID, &ids[0])
+		storetest.SetSecondaryCategories(t, e.path, e.owner, item.ID, ids[1])
+		storetest.DeleteCategory(t, e.path, e.owner, ids[1])
+		if counts := e.purge(t, afterEveryTombstone()); counts.Categories != 0 || !store.RowExistsForTest(t, e.st, "categories", ids[1]) {
+			t.Errorf("purged %+v, want the category's tombstone kept", counts)
+		}
+		// It goes with the item, whose tombstone written by SQL keeps its rows.
+		storetest.DeleteItem(t, e.path, e.owner, item.ID)
+		if counts := e.purge(t, afterEveryTombstone()); counts.Items != 1 || counts.Categories != 1 {
+			t.Errorf("purged %+v, want the item and its other category", counts)
+		}
+		if store.RowExistsForTest(t, e.st, "categories", ids[1]) || storetest.IntegrityCheck(t, e.path) != "ok" {
+			t.Error("the category's tombstone is left, or the database fails its integrity check")
 		}
 	})
 
@@ -392,6 +429,7 @@ func categoryByID(t *testing.T, e *editEnv, id int64) store.Category {
 // TestAssetPaths follows design D9 of edit-and-delete: the paths of every user's assets, for
 // the start-up removal of orphan files.
 func TestAssetPaths(t *testing.T) {
+	t.Parallel()
 	t.Run("every user's asset paths, and none of a deleted item", func(t *testing.T) {
 		e := newEditEnv(t)
 		mine, theirs, gone := image(t, e.st, e.owner, nil), image(t, e.st, e.other, nil), image(t, e.st, e.owner, nil)

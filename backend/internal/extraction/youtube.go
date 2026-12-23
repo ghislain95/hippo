@@ -116,10 +116,11 @@ type videoDetails struct {
 	Author           json.RawMessage `json:"author"`
 	LengthSeconds    json.RawMessage `json:"lengthSeconds"`
 	ShortDescription json.RawMessage `json:"shortDescription"`
+	Thumbnail        json.RawMessage `json:"thumbnail"`
 }
 
 // readYouTube reads the player data of a watch page for the video id: its title, channel,
-// description and duration (RG-22). The first block of player data naming id with a title
+// description, duration (RG-22) and largest thumbnail (RG-147). The first block of player data naming id with a title
 // wins; none gives the fallback of l, reason no_metadata. Its memory follows the page: it runs
 // only in the reading process (RunChild), never in the service.
 func readYouTube(body []byte, id string, l link) outcome {
@@ -175,7 +176,7 @@ func videoOutcome(block []byte, id string, l link) (outcome, bool) {
 		return outcome{}, false
 	}
 	description, truncated := truncate(cleanDescription(jsonString(details.ShortDescription)))
-	return outcome{Reason: reasonOK, Extraction: store.Extraction{
+	return outcome{Reason: reasonOK, Cover: widestThumbnail(details.Thumbnail), Extraction: store.Extraction{
 		Mode:             ModeFallback, // no transcript: the description stands for the content (RG-22, RG-23)
 		Title:            &title,
 		SiteName:         optional(cutTitle(firstOf(clean(jsonString(details.Author)), l.host))),

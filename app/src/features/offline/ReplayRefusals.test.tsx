@@ -35,7 +35,7 @@ describe('A refused write is dropped and said once', () => {
     await syncLast(h, content, 'T1');
     h.server.fallback = () => answers.page(lastPage({ deletedCategories: [9] }, 'T2'));
     h.writes.networkOff = true;
-    await createItemWrites(h.engine).setCategory(item.id, 9);
+    await createItemWrites(h.engine).setFiling(item.id, { main: 9, others: [] });
     await h.engine.idle();
     expect((await listItems(h.db, { categoryId: 9 })).map((e) => e.summary.id)).toEqual([item.id]);
     h.writes.networkOff = false;

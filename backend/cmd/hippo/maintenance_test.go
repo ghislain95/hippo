@@ -146,6 +146,38 @@ func writeAsset(t *testing.T, env map[string]string, rel string) {
 	}
 }
 
+// coveredLink writes, in the database and the assets folder of env, an extracted link of the owner of
+// testToken with a cover whose file holds content (RG-147), before the service starts. It returns the
+// path of the file, relative to the assets folder.
+func coveredLink(t *testing.T, env map[string]string, content string) (rel string) {
+	t.Helper()
+	ctx := context.Background()
+	st := storetest.OpenAt(t, filepath.Join(env["DATA_DIR"], "hippo.db"), time.Now)
+	userID, err := st.EnsureSingleUser(ctx, auth.HashToken(testToken))
+	if err != nil {
+		t.Fatal(err)
+	}
+	url := "https://example.com/couverture"
+	item, _, err := st.CaptureItem(ctx, userID, store.NewItem{
+		Kind: "link", Source: "share", Status: "queued", Title: "example.com", URL: &url, NormalizedURL: &url,
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if written, err := st.WriteExtraction(ctx, userID, item.ID, store.Extraction{Mode: "full", ContentText: &content}); err != nil || !written {
+		t.Fatalf("WriteExtraction = %t, %v", written, err)
+	}
+	rel = storetest.GiveCover(t, st, userID, item.ID).Path
+	path := filepath.Join(env["DATA_DIR"], "assets", filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	return rel
+}
+
 func TestOrphanImages(t *testing.T) {
 	t.Run("A file left by a crash during a capture is removed", func(t *testing.T) {
 		env := serviceEnv(t)
@@ -164,6 +196,20 @@ func TestOrphanImages(t *testing.T) {
 		}
 		if strings.Contains(logs.String(), orphan) || strings.Contains(logs.String(), kept) {
 			t.Error("the logs name a file")
+		}
+	})
+
+	t.Run("The file of a cover is not an orphan", func(t *testing.T) {
+		env := serviceEnv(t)
+		cover := coveredLink(t, env, "octets")
+		orphan := filepath.Dir(cover) + "/" + ulid.Make().String() + ".jpg"
+		writeAsset(t, env, orphan)
+		_, logs := startServiceWithLogs(t, env)
+		if files := assetFiles(t, env); files[orphan] || !files[cover] {
+			t.Errorf("files %v, want %s removed and the cover %s kept", files, orphan, cover)
+		}
+		if entry := logEntry(t, logs.String(), "removed orphan images"); entry["count"] != 1.0 {
+			t.Errorf("log line %v, want one removed file counted", entry)
 		}
 	})
 

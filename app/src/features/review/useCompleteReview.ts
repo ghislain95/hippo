@@ -31,7 +31,8 @@ const sendCompletion: Send<string, components['schemas']['ReviewDone']> = (
  */
 export function useCompleteReview(): {
   pending: boolean;
-  complete: (reviewedUntil: string | null) => Promise<void>;
+  /** Whether the review is completed: its place is then forgotten (RG-148). */
+  complete: (reviewedUntil: string | null) => Promise<boolean>;
 } {
   const queryClient = useQueryClient();
   const requestSync = useRequestSync();
@@ -51,13 +52,13 @@ export function useCompleteReview(): {
         (mutationKey) => queryClient.isMutating({ mutationKey }) > 0,
       );
       if (waiting) {
-        return;
+        return false;
       }
       if (reviewedUntil === null) {
         // Nothing was analysed and no review was ever done: no date to record.
         void requestSync();
         close();
-        return;
+        return true;
       }
       let outcome = await mutateAsync(reviewedUntil);
       void requestSync();
@@ -67,12 +68,13 @@ export function useCompleteReview(): {
       }
       if (outcome.kind === 'done') {
         close();
-        return;
+        return true;
       }
       const text = completionAlertOf(outcome);
       if (text !== null) {
         tell(text);
       }
+      return false;
     },
     [close, mutateAsync, queryClient, requestSync],
   );

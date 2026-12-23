@@ -358,34 +358,37 @@ func (p *SyncPage) load(ctx context.Context, tx *sql.Tx, userID string, entries 
 	return nil
 }
 
-// The reads of a page's content types, categories and tags, followed by the placeholders of
-// their ids: only placeholders are added to the text, the ids are bound.
-//
-// The count of a category starts from the ids of the live categories at or below it. UNION, never
-// UNION ALL, and no column for the depth: a row already seen is dropped, so a loop ends
-// (category-levels design D1).
+// The reads of a page's content types, tags and items, followed by the placeholders of their ids:
+// only placeholders are added to the text, the ids are bound.
 const (
-	syncContentTypesSelect = `SELECT ct.id, ct.key, ct.name, ct.status, ct.has_template, ct.change_seq, ct.proposal_reason,
+	syncContentTypesSelect = `SELECT ct.id, ct.key, ct.name, ct.description, ct.status, ct.has_template, ct.change_seq, ct.proposal_reason,
 		   (SELECT COUNT(*) FROM items i WHERE i.user_id = ? AND i.type_id = ct.id AND i.deleted_at IS NULL)
 		 FROM content_types ct WHERE ct.deleted_at IS NULL AND ct.key IN `
-	syncCategoriesSelect = `SELECT c.id, c.name, c.description, c.parent_id, c.status, c.change_seq, c.proposal_reason, c.color, c.icon, c.position,
-		   c.created_at, c.updated_at,
-		   (SELECT COUNT(*) FROM items i WHERE i.user_id = c.user_id AND i.deleted_at IS NULL
-		     AND i.category_id IN (
-		       WITH RECURSIVE under(id) AS (
-		         SELECT c.id
-		         UNION
-		         SELECT s.id FROM under JOIN categories s ON s.parent_id = under.id
-		         WHERE s.user_id = c.user_id AND s.deleted_at IS NULL)
-		       SELECT id FROM under))
-		 FROM categories c
-		 WHERE c.user_id = ? AND c.deleted_at IS NULL AND c.id IN `
 	syncTagsSelect = `SELECT t.id, t.name,
 		   (SELECT COUNT(*) FROM item_tags it JOIN items i ON i.id = it.item_id AND i.user_id = it.user_id
 		     WHERE it.user_id = t.user_id AND it.tag_id = t.id AND i.deleted_at IS NULL)
 		 FROM tags t WHERE t.user_id = ? AND t.deleted_at IS NULL AND t.id IN `
 	syncItemsSelect = `SELECT ` + itemColumns + itemsFrom + ` WHERE i.user_id = ? AND i.deleted_at IS NULL AND i.id IN `
 )
+
+// syncCategoriesSelect reads a page's categories, followed by the placeholders of their ids, bound as
+// above.
+//
+// The count of a category starts from the ids of the live categories at or below it. UNION, never
+// UNION ALL, and no column for the depth: a row already seen is dropped, so a loop ends
+// (category-levels design D1). filedUnder filters the items by user.
+func syncCategoriesSelect() string {
+	return `SELECT c.id, c.name, c.description, c.parent_id, c.status, c.change_seq, c.proposal_reason, c.color, c.icon, c.position,
+		   c.created_at, c.updated_at,
+		   (WITH RECURSIVE under(id) AS (
+		       SELECT c.id
+		       UNION
+		       SELECT s.id FROM under JOIN categories s ON s.parent_id = under.id
+		       WHERE s.user_id = c.user_id AND s.deleted_at IS NULL)
+		     SELECT COUNT(*) FROM items i WHERE i.deleted_at IS NULL AND ` + filedUnder("c.user_id") + `)
+		 FROM categories c
+		 WHERE c.user_id = ? AND c.deleted_at IS NULL AND c.id IN `
+}
 
 // placeholders is "(?, ?, …)" for n values, n at least 1.
 func placeholders(n int) string {
@@ -436,13 +439,14 @@ func syncContentTypes(ctx context.Context, tx *sql.Tx, userID string, keys []any
 	byKey := map[string]SyncContentType{}
 	for rows.Next() {
 		var (
-			ct     SyncContentType
-			reason sql.Null[string]
+			ct                  SyncContentType
+			description, reason sql.Null[string]
 		)
-		if err := rows.Scan(&ct.ID, &ct.Key, &ct.Name, &ct.Status, &ct.HasTemplate, &ct.ChangeSeq, &reason, &ct.ItemCount); err != nil {
+		if err := rows.Scan(&ct.ID, &ct.Key, &ct.Name, &description, &ct.Status, &ct.HasTemplate, &ct.ChangeSeq, &reason,
+			&ct.ItemCount); err != nil {
 			return nil, fmt.Errorf("read synced content types: %w", err)
 		}
-		ct.ProposalReason = ptr(reason)
+		ct.Description, ct.ProposalReason = ptr(description), ptr(reason)
 		byKey[ct.Key] = ct
 	}
 	if err := rows.Err(); err != nil {
@@ -467,7 +471,7 @@ func syncCategories(ctx context.Context, tx *sql.Tx, userID string, ids []any) (
 		return nil, fmt.Errorf("read synced categories: %w", err)
 	}
 	in := placeholders(len(ids))
-	rows, err := tx.QueryContext(ctx, syncCategoriesSelect+in, args...)
+	rows, err := tx.QueryContext(ctx, syncCategoriesSelect()+in, args...)
 	if err != nil {
 		return nil, fmt.Errorf("read synced categories: %w", err)
 	}
@@ -556,7 +560,10 @@ func syncItems(ctx context.Context, tx *sql.Tx, userID string, ids []any) ([]Ite
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("read synced items: %w", err)
 	}
-	if err := loadAssetsAndTags(ctx, tx, userID, items); err != nil {
+	if err := loadParts(ctx, tx, userID, items); err != nil {
+		return nil, fmt.Errorf("read synced items: %w", err)
+	}
+	if err := loadLinks(ctx, tx, userID, items); err != nil {
 		return nil, fmt.Errorf("read synced items: %w", err)
 	}
 	byID := make(map[string]Item, len(items))

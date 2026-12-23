@@ -23,7 +23,7 @@ func techFiche(extra, codeExtra string) string {
 		`"code":[{"language":"go","code":"x := 1"` + codeExtra + `}]` + extra + `}],"versions":[],"pitfalls":[],"links":[]}`
 }
 
-// The scenarios of « An unknown empty member is removed from a response » (haiku-5-5, design
+// The scenarios of « An empty member that says nothing is removed from a response » (haiku-5-5, design
 // D5), played through a batch on a real database.
 func TestUnknownEmptyMembers(t *testing.T) {
 	t.Parallel()
@@ -89,11 +89,57 @@ func TestUnknownEmptyMembers(t *testing.T) {
 		e.wantRejected(t, ids[0], 1)
 	})
 
-	t.Run("An empty alternative of the category rejects the response", func(t *testing.T) {
+	t.Run("The other form of the type or of the category, empty, is removed", func(t *testing.T) {
 		e := newResultsEnv(t)
 		b, ids := e.submitted(t, 1)
 		dev := e.categoryID(t, e.userID, "Dev")
-		e.apply(t, b, valid(t, ids[0], tipInput(dev).with("category", map[string]any{"id": dev, "proposed": nil})))
+		e.ended(b, valid(t, ids[0], tipInput(dev).
+			with("type", json.RawMessage(`{"proposed":null,"key":"tip"}`)).
+			with("category", map[string]any{"id": dev, "proposed": nil})))
+		e.followAll(t, e.cfg)
+		analysed(t, e, ids[0], string(tipFiche))
+		it := e.item(t, e.userID, ids[0])
+		if it.TypeKey == nil || *it.TypeKey != "tip" || it.CategoryID == nil || *it.CategoryID != dev {
+			t.Errorf("type %v, category %v; want tip, %d", it.TypeKey, it.CategoryID, dev)
+		}
+		counted := false
+		for _, line := range e.logLines(t) {
+			counted = counted || line["msg"] == "analysis follow-up" && line["removed_members"] == float64(2)
+		}
+		if !counted {
+			t.Errorf("no line counts two removed members:\n%s", e.logs)
+		}
+	})
+
+	t.Run("An empty key beside a proposal is removed", func(t *testing.T) {
+		e := newResultsEnv(t)
+		b, ids := e.submitted(t, 1)
+		fiche := `{"template":"generic","summary":"résumé","sections":[],"key_points":[]}`
+		e.apply(t, b, valid(t, ids[0], tipInput(e.categoryID(t, e.userID, "Dev")).
+			with("type", map[string]any{"key": "", "proposed": event["proposed"]}).with("fiche", json.RawMessage(fiche))))
+		analysed(t, e, ids[0], fiche)
+		if it := e.item(t, e.userID, ids[0]); it.TypeKey == nil || *it.TypeKey != "event" {
+			t.Errorf("type %v, want the proposed event", it.TypeKey)
+		}
+	})
+
+	t.Run("A type or a category without a filled form rejects the response", func(t *testing.T) {
+		e := newResultsEnv(t)
+		b, ids := e.submitted(t, 2)
+		in := tipInput(e.categoryID(t, e.userID, "Dev"))
+		e.apply(t, b, valid(t, ids[0], in.with("type", map[string]any{"proposed": nil})),
+			valid(t, ids[1], in.with("category", map[string]any{"id": nil, "proposed": nil})))
+		e.wantRejected(t, ids[0], 1)
+		e.wantRejected(t, ids[1], 1)
+	})
+
+	t.Run("Two filled forms reject the response", func(t *testing.T) {
+		e := newResultsEnv(t)
+		b, ids := e.submitted(t, 1)
+		dev := e.categoryID(t, e.userID, "Dev")
+		e.apply(t, b, valid(t, ids[0], tipInput(dev).with("category", map[string]any{"id": dev, "proposed": map[string]any{
+			"name": "Kotlin", "parent_id": dev, "description": "Le langage Kotlin.", "reason": "Un langage qui resservira.",
+		}})))
 		e.wantRejected(t, ids[0], 1)
 	})
 
@@ -417,6 +463,19 @@ func TestMisplacedMembers(t *testing.T) {
 		moves(t, "La limite permet 30 appels.", fiche(`,"key_points":`+points)) // one call: no second pass
 	})
 
+	t.Run("A moved member may be the fifth section", func(t *testing.T) {
+		const own = `{"heading":"a","body":"a"},{"heading":"b","body":"b"},{"heading":"c","body":"c"},{"heading":"d","body":"d"}`
+		e := &secondPassEnv{immediateEnv: newImmediateEnv(t)}
+		e.id = e.link(t, e.userID, "https://example.com/a", nil, source("Un contenu sans chiffre."))
+		in := tipInput(e.categoryID(t, e.userID, "Dev")).with("type", map[string]any{"key": "resource"})
+		e.answer(valid(t, "", fiche(`,"extra_sections":[`+own+`],"key_points":`+points)(in)))
+		it := e.mustAnalyze(t, e.id)
+		e.wantFiche(t, it, withSections(resource, "["+own+","+section+"]"), 1)
+		if it.Status != "analyzed" || it.Attempts != 0 {
+			t.Errorf("item %s, %d attempts; want analyzed, 0", it.Status, it.Attempts)
+		}
+	})
+
 	t.Run("a moved member is counted on the line of the batch", func(t *testing.T) {
 		e := newResultsEnv(t)
 		b, ids := e.submitted(t, 1)
@@ -434,10 +493,9 @@ func TestMisplacedMembers(t *testing.T) {
 	})
 
 	t.Run("A member that cannot be a free section rejects the answer", func(t *testing.T) {
-		full := `,"extra_sections":[{"heading":"a","body":"a"},{"heading":"b","body":"b"},{"heading":"c","body":"c"},{"heading":"d","body":"d"}]`
 		for name, raw := range map[string]string{
 			"an unknown name": `,"remarks":` + points, "another shape": `,"key_points":{"a":"Deux mots."}`,
-			"a fifth section": full + `,"key_points":` + points, "the same heading": `,"extra_sections":[` + section + `],"key_points":["Encore un point."]`,
+			"the same heading": `,"extra_sections":[` + section + `],"key_points":["Encore un point."]`,
 		} {
 			e := &secondPassEnv{immediateEnv: newImmediateEnv(t)}
 			e.id = e.link(t, e.userID, "https://example.com/a", nil, source("Un contenu sans chiffre."))

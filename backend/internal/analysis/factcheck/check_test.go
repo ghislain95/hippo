@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/ghislain95/hippo/backend/internal/analysis/envelopetest"
 	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
 	"github.com/ghislain95/hippo/backend/internal/analysis/schema"
 )
@@ -479,7 +480,7 @@ func TestEvalCases(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			c := loadCase(t, tc.name)
 			answer := fmt.Sprintf(`{"type":{"key":"x"},"category":{"id":1},"tags":["a","b"],"title":"t","fiche":%s,`+
-				`"language":"fr","freshness":"dated","content_ok":true,"content_issue":null}`, c.fiche)
+				`"language":"fr","freshness":"dated","content_ok":true,"content_issue":null,`+envelopetest.Rest+`}`, c.fiche)
 			var v any
 			if err := json.Unmarshal([]byte(answer), &v); err != nil {
 				t.Fatal(err)

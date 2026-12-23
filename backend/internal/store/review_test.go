@@ -33,6 +33,7 @@ func (e *listEnv) analysed(t *testing.T, userID string, date time.Time) string {
 }
 
 func TestReadReview(t *testing.T) {
+	t.Parallel()
 	t.Run("before any review, every live analysed item, latest first, then by greater id", func(t *testing.T) {
 		e := newListEnv(t)
 		x1, x2, x3 := e.analysed(t, e.owner, dec3(2, 0, 0, 0)), e.analysed(t, e.owner, dec3(4, 0, 0, 0)), e.analysed(t, e.owner, dec3(3, 0, 0, 0))

@@ -14,6 +14,7 @@ import (
 )
 
 func TestMigrationResults(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	// migrated seeds a version-6 base and applies 00007 only, without the backfill of Open.
@@ -150,6 +151,7 @@ func TestMigrationResults(t *testing.T) {
 }
 
 func TestCategoryKeysBackfill(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("a version-6 base gets the 24 normalised names once", func(t *testing.T) {
@@ -181,9 +183,10 @@ func TestCategoryKeysBackfill(t *testing.T) {
 		}
 		// The seed's 9 + 24 values, then one per starting category by 00014, all 24 displaying the
 		// default colour before it (category-palette), and one each by 00016, which gives them their
-		// icon (category-icons); the backfill adds none.
-		if sequence != 9+24+24+24 {
-			t.Errorf("sequence after the backfill = %d, want %d: the backfill advances no change_seq", sequence, 9+24+24+24)
+		// icon (category-icons), then one per starting type and sub-category by *_analysis_subjects.sql,
+		// which describes them; the backfill adds none.
+		if want := int64(9 + 24 + 24 + 24 + 7 + 15); sequence != want {
+			t.Errorf("sequence after the backfill = %d, want %d: the backfill advances no change_seq", sequence, want)
 		}
 
 		again, err := store.Open(ctx, path)

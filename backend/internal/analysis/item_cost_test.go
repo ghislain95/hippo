@@ -209,6 +209,7 @@ func TestItemCostSinceTheUpdate(t *testing.T) {
 
 	t.Run("A batch sent before the update counts when it is read", func(t *testing.T) {
 		e, seed := newEnvBeforeItemCost(t)
+		storetest.SetBatchEnvelopeVersion(t, e.path, e.userID, seed.BatchID, e.prompt.EnvelopeVersion)
 		e.apply(t, e.batch(t, e.userID, seed.BatchID), e.tipLine(t, seed.Submitted, usual))
 		e.wantStatus(t, e.userID, seed.Submitted, "analyzed")
 		e.wantCost(t, seed.Submitted, 1_000)

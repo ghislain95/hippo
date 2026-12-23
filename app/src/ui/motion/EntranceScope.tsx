@@ -1,20 +1,22 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import type { EntranceName } from './movements';
+
 type Scope = {
-  /** Whether nothing entered yet. */
-  isOpen: () => boolean;
+  /** How what is under it enters; null once something did, or when nothing does. */
+  current: () => EntranceName | null;
   close: () => void;
 };
 
 const ScopeContext = createContext<Scope | null>(null);
 
 /** Outside React: no drawing follows it, each element reads it once, when it is drawn. */
-function createScope(): Scope {
-  let open = true;
+function createScope(given: EntranceName | null): Scope {
+  let entrance = given;
   return {
-    isOpen: () => open,
+    current: () => entrance,
     close: () => {
-      open = false;
+      entrance = null;
     },
   };
 }
@@ -22,18 +24,27 @@ function createScope(): Scope {
 /**
  * What enters together (motion-foundation design D4): the first `Entrance`s drawn at once under it
  * play, then never again. It goes around a list, not in it: a row that the list draws again, or that
- * comes later, is shown at once.
+ * comes later, is shown at once. Without `plays` nothing under it does. `entrance` is how they come.
+ * Both are read once.
  */
-export function EntranceScope({ children }: { children: ReactNode }) {
-  const [scope] = useState(createScope);
+export function EntranceScope({
+  plays = true,
+  entrance = 'content',
+  children,
+}: {
+  plays?: boolean;
+  entrance?: EntranceName;
+  children: ReactNode;
+}) {
+  const [scope] = useState(() => createScope(plays ? entrance : null));
   return <ScopeContext.Provider value={scope}>{children}</ScopeContext.Provider>;
 }
 
-/** Whether the element being drawn for the first time plays its entrance; the same answer after. */
-export function usePlaysEntrance(): boolean {
+/** How the element being drawn for the first time enters, null for not at all; the same answer after. */
+export function useEntranceName(): EntranceName | null {
   const scope = useContext(ScopeContext);
-  const [plays] = useState(() => scope?.isOpen() ?? false);
+  const [name] = useState(() => scope?.current() ?? null);
   // After all those drawn with it have read it.
   useEffect(() => scope?.close(), [scope]);
-  return plays;
+  return name;
 }

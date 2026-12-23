@@ -114,7 +114,7 @@ func TestRunScreen(t *testing.T) {
 		return append([]string{
 			"-schemas", schemasDir, "-examples", examplesDir, "-out", bundleFile, "-openapi-out", openAPIFile,
 			"-prompt", promptFile, "-prompt-out", promptOutFile, "-edition", editionDir, "-edition-out", editionOutFile,
-			"-screen", screen, "-screen-out", screenOut,
+			"-screen", screen, "-screen-out", screenOut, "-related", relatedDir, "-related-out", relatedOutFile,
 		}, more...)
 	}
 

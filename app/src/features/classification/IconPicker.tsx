@@ -13,6 +13,8 @@ type Props = {
   onChange: (icon: CategoryIconKey | null) => void;
   /** A subcategory may take the icon of the nearest category above with one (RG-130). */
   withParentIcon: boolean;
+  /** Nothing is chosen while the sheet is being sent. */
+  disabled?: boolean;
 };
 
 /** Typed keys: `Object.keys` gives strings. */
@@ -24,7 +26,12 @@ const KEYS = Object.keys(CATEGORY_ICONS) as CategoryIconKey[];
  * symbols keep their size, as their targets do. Memoised: each letter typed in the sheet would
  * draw them all again.
  */
-export const IconPicker = memo(function IconPicker({ value, onChange, withParentIcon }: Props) {
+export const IconPicker = memo(function IconPicker({
+  value,
+  onChange,
+  withParentIcon,
+  disabled = false,
+}: Props) {
   const theme = useTheme();
   return (
     <>
@@ -33,6 +40,7 @@ export const IconPicker = memo(function IconPicker({ value, onChange, withParent
           label="Icône de la catégorie parente"
           selected={value === null}
           first
+          disabled={disabled}
           onPress={() => onChange(null)}
         />
       ) : null}
@@ -55,7 +63,8 @@ export const IconPicker = memo(function IconPicker({ value, onChange, withParent
               key={key}
               accessibilityRole="button"
               accessibilityLabel={name}
-              accessibilityState={{ selected }}
+              accessibilityState={{ selected, disabled }}
+              disabled={disabled}
               onPress={() => onChange(key)}
               style={[
                 styles.target,

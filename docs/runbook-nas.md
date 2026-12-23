@@ -71,7 +71,7 @@ Conventions de ce document :
 
    Une tâche existante qui inclut l'un de ces dossiers : l'en exclure, ou s'arrêter et le signaler.
 
-5. **Alimentation** : UGOS › Panneau de configuration › Matériel et alimentation. Aucune extinction ni mise en veille programmée entre 2 h et 4 h 30 : le batch de nuit (2 h), la sauvegarde de nuit (3 h) et la mise à jour automatique (4 h) manqués ne sont pas rattrapés, ils partent la nuit suivante (RG-30, RG-98, RG-99).
+5. **Alimentation** : UGOS › Panneau de configuration › Matériel et alimentation. Aucune extinction ni mise en veille programmée entre 2 h et 4 h 30 : le batch de nuit (2 h), les couvertures des liens déjà là (2 h 15), la sauvegarde de nuit (3 h) et la mise à jour automatique (4 h) manqués ne sont pas rattrapés, ils partent la nuit suivante (RG-30, RG-147, RG-98, RG-99).
 
 6. **Console Tailscale** ([login.tailscale.com/admin](https://login.tailscale.com/admin)) :
    - **Machines** : aucune machine ne s'appelle déjà `hippo` (par exemple un essai depuis le Mac). Sinon, la supprimer d'abord : la nouvelle s'appellerait `hippo-1`, et ce nom finirait dans les journaux publics de certificats et dans l'adresse compilée dans l'appli.
@@ -676,10 +676,12 @@ Juste avant, une ligne `purge tombstones` : les suppressions de plus de 30 jours
 | Le Mac ne résout pas `hippo.<tailnet>.ts.net` | « Use Tailscale DNS » coupé sur le Mac |
 | `curl: (6) Could not resolve host` dans la session SSH | les tests `curl` se lancent depuis le Mac, pas depuis le NAS |
 | Rien n'est analysé la nuit | `ANTHROPIC_API_KEY` vide ? budget du mois atteint (RG-81) ? NAS éteint à 2 h ? Lire la ligne `analysis pass` (son `outcome`) |
+| Des liens déjà là restent sans image | « Couvertures de la nuit », à la fin de cette section |
 | L'interface montre `healthy` mais rien ne répond par Tailscale | le conteneur Tailscale a été redémarré seul, ou a planté et été relancé par Docker : redémarrer les deux conteneurs en SSH (section 6) |
 | Aucune ligne `news round` depuis plus de 2 heures, ou une ligne `news source failing` | section 12 |
 | Aucun reel n'est écouté, ou une ligne `reel voice` avec `unavailable` | section 13 |
 | Aucun écran de reel n'est lu, ou une ligne `reel screen` avec `unavailable` ou `unreadable` | section 13, « L'écran des reels » |
+| Aucun lien entre deux fiches, ou une ligne `related items` avec `stopped_by` | section 14 |
 | Pas de ligne `news edition made` le matin | section 12, « L'édition du matin » |
 | Pas de ligne de la nuit dans le journal de mise à jour | NAS éteint à 4 h (pas de rattrapage) ; ligne cron ou script effacés par une mise à jour d'UGOS, ou `cron` arrêté : section 11, « Après chaque mise à jour d'UGOS » ; sinon le script s'est arrêté avant d'écrire : le lancer à la main (section 11, « Mettre en marche », point 2) et lire ce qu'il affiche |
 | `failed` dans le journal de mise à jour | le tableau des `reason`, section 11 |
@@ -688,6 +690,14 @@ Juste avant, une ligne `purge tombstones` : les suppressions de plus de 30 jours
 | Le script lancé à la main refuse de tourner et parle de propriétaire, de droits, de lien symbolique ou d'ACL | le dossier du projet n'est plus réservé à root : section 11, « Vérifications », point 4 |
 | Le script lancé à la main affiche `hippo-update: cannot copy docker-compose.yml and .env into /var/lib/hippo-update/run.` | le disque système du NAS est sans doute plein : `df -h /var/lib`, libérer de la place, relancer. Rien n'a changé |
 | Une nouvelle version a démarré sans ligne `updated` ni sauvegarde | `docker compose pull`, ou `up -d` sans tag `latest` local, avec `HIPPO_IMAGE_TAG=latest` : section 11, « Avec `latest` » ; revenir en arrière si besoin (section 8) |
+
+**Couvertures de la nuit** (RG-147), le matin (NAS) :
+
+```bash
+sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" logs --since 24h hippo | grep -E '"msg":"item cover"|"schedule":"covers"'
+```
+
+Attendu : à partir de 2 h 15, 20 lignes `item cover` au plus, avec `"outcome":"kept"` (gardée), `"none"` (la page n'a pas d'image utilisable, elle n'est plus redemandée) ou `"later"` (nouvel essai une autre nuit). 200 liens prennent 10 nuits. Une ligne `scheduled run missed` : le NAS dormait à 2 h 15 (section 0, point 5). Aucune ligne la nuit : NAS éteint, ou tous les liens ont déjà été cherchés. Les liens Instagram sont laissés à une autre nuit tant qu'un reel attend son extraction ou son analyse. Dans la journée, une ligne `item cover` suit chaque lien capturé.
 
 ## 11. Mise à jour automatique
 
@@ -1074,3 +1084,29 @@ Une ligne par reel regardé : `outcome` dit comment, `reason` pourquoi, `frames`
 | `failed`, `item_cost_not_added` | la base a refusé une écriture | section 10, et vérifier la place du volume |
 
 Un écran `unavailable`, `unreadable` ou `budget` n'est relu qu'à la prochaine analyse du reel, jamais tout seul : « Analyser maintenant » ou « Relancer » dans l'appli. « Analyser maintenant » sur un reel peut prendre jusqu'à 6 min 15 s (20 à 30 secondes de plus d'habitude).
+
+## 14. Liens entre deux fiches
+
+Ajoutée le 23 décembre 2026 par le change `related-items` (RG-144, [ADR-0053](adr/0053-relier-deux-fiches.md)). Après chaque analyse, au suivi suivant (toutes les 15 minutes), Hippo demande à l'IA d'analyse si l'élément parle de la même chose qu'une fiche déjà là. Rien à configurer : c'est la clé `ANTHROPIC_API_KEY`, et le budget du mois. Sur le NAS :
+
+```bash
+sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" logs --since 24h hippo | grep '"msg":"related items"'
+```
+
+Une ligne par suivi qui a comparé des fiches : `comparisons` et `links` disent combien, `without_link` celles qui ne parlent pas de la même chose ou n'apportent rien, `dropped` les réponses écartées par les contrôles, `refused` les demandes refusées par Anthropic, `waiting` les éléments qui attendent encore, `cost_usd` le prix. Aucune ligne : aucune fiche ne partageait de sujet, ce qui est courant.
+
+| `stopped_by` | Sens | Que faire |
+| --- | --- | --- |
+| absent | tout ce qui attendait a été comparé | rien |
+| `no_time` | la première minute du suivi est passée : le reste part au suivant | rien |
+| `daily_bound` | 40 comparaisons en 24 heures : le reste attend le lendemain | rien |
+| `budget_reached` | une comparaison aurait fait atteindre le budget du mois (RG-81) | rien, ou augmenter `MONTHLY_BUDGET_USD` |
+| `rejected` ou `billing`, avec `status` 401, 402, 403, 404 ou 429 | clé refusée, crédit épuisé, modèle inconnu ou limite atteinte ; plus aucune comparaison pendant 6 heures | la console d'Anthropic ; la même clé que l'analyse |
+| `rejected`, avec un autre `status` (400, 413…) | trois demandes refusées de suite : plus aucune comparaison pendant 6 heures, rien n'est perdu | si cela revient, le signaler avec la ligne |
+| `server_error` ou `no_answer` | panne ou surcharge d'Anthropic ; reprise seule après 6 heures | rien |
+| `stopped` | le service s'arrêtait | rien ; repris au démarrage |
+| `failed` | la base a refusé une écriture | section 10, et vérifier la place du volume |
+
+Une ligne `comparison over its reserve` dit qu'un appel a coûté plus que ce que Hippo avait réservé pour lui (tokens, coût et réserve, sans contenu) : la signaler, l'estimation est à revoir.
+
+`no_time`, `daily_bound` et `budget_reached` ne donnent une ligne que si une comparaison est partie avant dans le même suivi.

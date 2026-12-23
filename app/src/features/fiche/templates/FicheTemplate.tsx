@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { View } from 'react-native';
+import { memo, useMemo } from 'react';
+import { View, type LayoutChangeEvent } from 'react-native';
 
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -11,41 +11,30 @@ import { PlaceTemplate } from './PlaceTemplate';
 import { RecipeTemplate, type RecipeContext } from './RecipeTemplate';
 import { ResourceTemplate } from './ResourceTemplate';
 import { TechArticleTemplate } from './TechArticleTemplate';
-import { templateFor, type TemplateChoice } from './templateFor';
+import { extraSectionsOf, templateFor, type TemplateChoice } from './templateFor';
 import { TipTemplate } from './TipTemplate';
 import { TutorialTemplate } from './TutorialTemplate';
 
 /**
  * The template of a fiche, or the fallback (item-fiche design D10, fiche-templates D1), then its
- * free sections, whatever the template (RG-103). It shows; it never interprets.
+ * free sections, whatever the template (RG-103). It shows; it never interprets. One column: each part
+ * is its child, so that the place of a section is one addition away (fiche-redesign design D5).
+ * Memoised: neither a scroll nor what the screen lays over the fiche draws it again (D7).
  */
-export function FicheTemplate({ fiche, ...context }: { fiche: unknown } & RecipeContext) {
+export const FicheTemplate = memo(function FicheTemplate({
+  fiche,
+  onLayout,
+  ...context
+}: { fiche: unknown; onLayout: (event: LayoutChangeEvent) => void } & RecipeContext) {
   const theme = useTheme();
   const choice = useMemo(() => templateFor(fiche), [fiche]);
   return (
-    <View style={{ gap: theme.spacing.xl }}>
+    <View testID="fiche-template" onLayout={onLayout} style={{ gap: theme.spacing.xl }}>
       <ChosenTemplate choice={choice} {...context} />
       <ExtraSections sections={extraSectionsOf(choice)} />
     </View>
   );
-}
-
-/** The free sections of a fiche; the other templates have sections of their own. */
-function extraSectionsOf(choice: TemplateChoice) {
-  switch (choice.kind) {
-    case 'tutorial':
-    case 'tip':
-    case 'recipe':
-    case 'place':
-    case 'resource':
-    case 'note':
-      return choice.fiche.extra_sections;
-    case 'tech_article':
-    case 'generic':
-    case 'fallback':
-      return undefined;
-  }
-}
+});
 
 function ChosenTemplate({ choice, ...context }: { choice: TemplateChoice } & RecipeContext) {
   switch (choice.kind) {

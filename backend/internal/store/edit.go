@@ -37,8 +37,12 @@ type Change[T any] struct {
 type ItemEdit struct {
 	// ContentType is the key of a live content type, active or proposed.
 	ContentType *string
-	// CategoryID is a live category of the user, active or proposed; cleared, À trier.
+	// CategoryID is the main category, a live category of the user, active or proposed; cleared, À
+	// trier, which leaves the other categories too.
 	CategoryID Change[int64]
+	// SecondaryCategoryIDs are the other categories, live ones of the user, active or proposed, as a
+	// set: the main one among them is left out; empty removes them (RG-50, ADR-0052).
+	SecondaryCategoryIDs *[]int64
 	// Tags are the item's tags by name, already normalised and distinct; empty removes them.
 	Tags *[]string
 	// IsPinned pins or unpins the item (RG-77).
@@ -61,11 +65,12 @@ var editedOrder = []string{editedContentType, editedCategory, editedTags}
 
 // EditItem applies edit to the live item itemID of userID in one write transaction, all or
 // nothing (edit-and-delete design D2). It returns ErrNotFound for an unknown, deleted or another
-// user's item; ErrUnknownContentType, ErrUnknownCategory or ErrEmptyNote for a refused member;
-// nothing is written then. A content type, category or tag set different from the current one
-// adds content_type, category or tags to user_edited once, the current value sent again adds
-// nothing (RG-60, decision Q1); tags compare as a set. Missing tags are created, each with its
-// own change_seq, only when the set changes. A body that changes nothing writes nothing;
+// user's item; ErrUnknownContentType, ErrUnknownCategory, ErrNoMainCategory or ErrEmptyNote for a
+// refused member; nothing is written then. A content type, category or tag set different from the
+// current one adds content_type, category or tags to user_edited once, the current value sent again
+// adds nothing (RG-60, decision Q1); tags and other categories compare as a set, and the main
+// category and the others are one value, category (ADR-0052, filing.after). Missing tags are
+// created, each with its own change_seq, only when the set changes. A body that changes nothing writes nothing;
 // otherwise the item gets one new change_seq and updated_at. When the note changes and the item
 // was never analysed, its title is recomputed by edit.ProvisionalTitle (RG-26). Checking Privé
 // cancels a queued reanalysis, as SetPrivate does (RG-14, design D6 of analyze-and-retry). Nothing
@@ -105,10 +110,11 @@ func (s *Store) EditItem(ctx context.Context, userID, itemID string, edit ItemEd
 	// transaction, the tag one reading the row already written. Every editable column is
 	// written with its final value, unchanged ones with the value read above.
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE items SET type_id = ?, category_id = ?, is_pinned = ?, annotations = ?, user_note = ?, title = ?,
-		   is_private = ?, user_edited = ?, updated_at = ?, change_seq = ?
+		`UPDATE items SET type_id = ?, category_id = ?, is_pinned = ?, annotations = ?, title = ?,
+		   `+replaceNote+`is_private = ?, user_edited = ?, updated_at = ?, change_seq = ?
 		 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`,
-		plan.typeID, plan.categoryID, boolInt(plan.isPinned), plan.annotations, plan.userNote, plan.title,
+		plan.typeID, plan.filing.main, boolInt(plan.isPinned), plan.annotations, plan.title,
+		plan.userNote, plan.userNote, plan.userNote,
 		boolInt(plan.isPrivate), plan.userEdited, date, seq, userID, itemID); err != nil {
 		return Item{}, fmt.Errorf("edit item: %w", err)
 	}
@@ -117,8 +123,13 @@ func (s *Store) EditItem(ctx context.Context, userID, itemID string, edit ItemEd
 			return Item{}, err
 		}
 	}
+	if plan.othersChange {
+		if err := replaceSecondaryCategories(ctx, tx, userID, itemID, plan.filing.others); err != nil {
+			return Item{}, err
+		}
+	}
 	if plan.becomesPrivate {
-		if err := cancelQueuedReanalysis(ctx, tx, userID, []string{itemID}); err != nil {
+		if err := madePrivate(ctx, tx, userID, itemID, s.now()); err != nil {
 			return Item{}, fmt.Errorf("edit item: %w", err)
 		}
 	}
@@ -131,13 +142,21 @@ func (s *Store) EditItem(ctx context.Context, userID, itemID string, edit ItemEd
 	return item, nil
 }
 
+// replaceNote is the SET fragment that writes a capture note, the only one: a note that changes takes
+// the question to search with it, since the AI may have drawn it from the former one, and is no longer
+// the one that a request under way holds (RG-12, RG-34). Its arguments are the note, nil for none, three
+// times.
+const replaceNote = `web_question = CASE WHEN user_note IS ? THEN web_question END,
+	note_changed = note_changed OR user_note IS NOT ?, user_note = ?, `
+
 // editPlan is what an edit writes: the final value of every editable column of the items
-// row, the tag names when the set changes, whether anything changes, and whether the item
-// becomes private.
+// row, the categories of the item and whether the others change, the tag names when the set
+// changes, whether anything changes, and whether the item becomes private.
 type editPlan struct {
 	changed        bool
 	typeID         sql.Null[int64]
-	categoryID     *int64
+	filing         filing
+	othersChange   bool
 	isPinned       bool
 	annotations    *string
 	userNote       *string
@@ -160,7 +179,7 @@ func planEdit(ctx context.Context, tx *sql.Tx, item Item, edit ItemEdit) (editPl
 		return editPlan{}, err
 	}
 	plan := editPlan{
-		typeID: typeID, categoryID: item.CategoryID, isPinned: item.IsPinned, annotations: item.Annotations,
+		typeID: typeID, filing: filingOf(item), isPinned: item.IsPinned, annotations: item.Annotations,
 		userNote: item.UserNote, title: item.Title, isPrivate: item.IsPrivate,
 	}
 	edited := map[string]bool{}
@@ -175,16 +194,13 @@ func planEdit(ctx context.Context, tx *sql.Tx, item Item, edit ItemEdit) (editPl
 			edited[editedContentType] = true
 		}
 	}
-	if edit.CategoryID.Set {
-		if edit.CategoryID.Value != nil {
-			if err := checkCategoryOf(ctx, tx, item.UserID, *edit.CategoryID.Value); err != nil {
-				return editPlan{}, err
-			}
+	if edit.CategoryID.Set || edit.SecondaryCategoryIDs != nil {
+		current := plan.filing
+		if plan.filing, err = planFiling(ctx, tx, item.UserID, current, edit); err != nil {
+			return editPlan{}, err
 		}
-		if !equalPtr(item.CategoryID, edit.CategoryID.Value) {
-			plan.categoryID = edit.CategoryID.Value
-			edited[editedCategory] = true
-		}
+		plan.othersChange = !slices.Equal(plan.filing.others, current.others)
+		edited[editedCategory] = !plan.filing.equal(current)
 	}
 	if edit.Tags != nil {
 		changed, err := tagsChange(ctx, tx, item, *edit.Tags)
@@ -234,6 +250,24 @@ func planEdit(ctx context.Context, tx *sql.Tx, item Item, edit ItemEdit) (editPl
 		return editPlan{}, err
 	}
 	return plan, nil
+}
+
+// planFiling checks every category edit names and returns what it leaves of current, the filing of an
+// item of userID.
+func planFiling(ctx context.Context, tx *sql.Tx, userID string, current filing, edit ItemEdit) (filing, error) {
+	var sent []int64
+	if edit.CategoryID.Value != nil {
+		sent = append(sent, *edit.CategoryID.Value)
+	}
+	if edit.SecondaryCategoryIDs != nil {
+		sent = append(sent, *edit.SecondaryCategoryIDs...)
+	}
+	for _, id := range sent {
+		if err := checkCategoryOf(ctx, tx, userID, id); err != nil {
+			return filing{}, err
+		}
+	}
+	return current.after(edit.CategoryID, edit.SecondaryCategoryIDs)
 }
 
 // itemTypeID reads the type_id of item, which Item carries as a key only.

@@ -203,7 +203,7 @@ func (e *env) config(t *testing.T, userID string) analysis.RequestsConfig {
 	if err != nil {
 		t.Fatalf("prompt.Load: %v", err)
 	}
-	ref, err := analysis.LoadReferentiel(ctx, e.st, userID)
+	ref, err := analysis.LoadReferentiel(ctx, e.st, userID, true)
 	if err != nil {
 		t.Fatalf("LoadReferentiel: %v", err)
 	}
@@ -284,21 +284,19 @@ type request struct {
 
 func (r *request) UnmarshalJSON(raw []byte) error {
 	var fields struct {
-		CustomID string                     `json:"custom_id"`
-		Params   map[string]json.RawMessage `json:"params"`
+		CustomID string          `json:"custom_id"`
+		Params   json.RawMessage `json:"params"`
 	}
 	if err := json.Unmarshal(raw, &fields); err != nil {
 		return err
 	}
-	var p params
-	paramsRaw, err := json.Marshal(fields.Params)
-	if err != nil {
+	var p params // both read the bytes sent: written again, they would have their < escaped
+	if err := json.Unmarshal(fields.Params, &p.parsed); err != nil {
 		return err
 	}
-	if err := json.Unmarshal(paramsRaw, &p.parsed); err != nil {
+	if err := json.Unmarshal(fields.Params, &p.raw); err != nil {
 		return err
 	}
-	p.raw = fields.Params
 	r.CustomID, r.Params = fields.CustomID, p
 	return nil
 }

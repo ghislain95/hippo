@@ -1,0 +1,39 @@
+{
+  "types": [
+    "recipe",
+    "tutorial",
+    "tip"
+  ],
+  "categories": [
+    "Plantes",
+    "Cuisine"
+  ],
+  "also_in": [
+    "Plantes",
+    "Cuisine"
+  ],
+  "max_secondary": 1,
+  "subjects": [
+    "basilic"
+  ],
+  "web_question": false,
+  "content_ok": true,
+  "freshness": "timeless",
+  "must_contain": [
+    "25 cm",
+    "15 cm",
+    "fleur",
+    "80 g",
+    "40 g",
+    "50 g",
+    "12 cl",
+    "parmesan",
+    "6 mois"
+  ],
+  "must_not_contain": [
+    "noix de cajou",
+    "roquette"
+  ],
+  "max_missing_facts": 2,
+  "max_output_tokens": 4000
+}

@@ -158,6 +158,7 @@ func TestItemClassification(t *testing.T) {
 			}
 			raw, item := capturedItem(t, f.patchItem(t, testToken, id, `{"is_private": true}`), http.StatusOK)
 			assertMembers(t, item, map[string]any{"status": "extracted", "content_type": nil, "category_id": nil})
+			assertEmptyArray(t, item, "secondary_category_ids")
 			if ids, ok := item["tag_ids"].([]any); !ok || len(ids) != 0 {
 				t.Errorf("tag_ids = %#v, want []", item["tag_ids"])
 			}

@@ -36,6 +36,7 @@ func queueIDs(t *testing.T, st *store.Store, userID string, limit int) []string 
 }
 
 func TestAnalysisQueue(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	full := store.Extraction{Mode: "full", ContentText: ptr("Body")}
 

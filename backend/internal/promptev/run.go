@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis"
@@ -129,6 +130,9 @@ type Result struct {
 	// RejectedAnswers counts the answers that the analysis rejected, a refusal of the model and the
 	// answer of a second pass included, a cut one left out.
 	RejectedAnswers int
+	// FichesAsText counts the answers whose fiche came as a text instead of an object, those that
+	// Hippo reads all the same and those it rejects (RG-35), the answer of a second pass included.
+	FichesAsText int
 	// Rejected is set when the first answer was rejected and asked again, whatever the next one gave.
 	Rejected Rejected
 	// RemovedLinks are the links that the analysis removed from the fiches it stored, since the case
@@ -238,8 +242,15 @@ func playCase(ctx context.Context, cfg Config, paris *time.Location, c Case, mod
 		return Result{}, err
 	}
 	defer func() { err = errors.Join(err, e.close()) }()
-	itemID, err := e.capture(ctx, paris, c)
+	service := capture.NewService(e.store, noExtraction{}, paris, slog.New(slog.DiscardHandler))
+	if err := e.own(ctx, service, c, cfg.Prompt); err != nil {
+		return Result{}, err
+	}
+	itemID, err := e.capture(ctx, service, c)
 	if err != nil {
+		return Result{}, err
+	}
+	if err := e.choose(ctx, itemID, c); err != nil {
 		return Result{}, err
 	}
 
@@ -273,7 +284,7 @@ func playCase(ctx context.Context, cfg Config, paris *time.Location, c Case, mod
 		answered, second, line = m.callAt(1), m.callAt(2), classes.retry
 	}
 	result.RawInput = answered.rawInput()
-	result.RejectedAnswers = classes.rejected()
+	result.RejectedAnswers, result.FichesAsText = classes.rejected(), m.fichesAsText()
 	switch {
 	case errors.Is(first.err, errDryRun):
 		result.Outcome = OutcomeEstimated
@@ -304,13 +315,19 @@ func playCase(ctx context.Context, cfg Config, paris *time.Location, c Case, mod
 			if classes.second.outcome == secondCompleted {
 				inputs = append(inputs, second.rawInput())
 			}
-			var fiches []json.RawMessage
-			if fiches, err = writtenFiches(inputs); err == nil {
+			var answers []written
+			if answers, err = readWritten(inputs); err == nil {
+				// The second pass replaces the fiche only: the question is that of the answer before it.
+				result.Answer.LeftOutCategories, result.Answer.WrittenQuestion = line.leftOut, answers[0].question
+				fiches := make([]json.RawMessage, len(answers))
+				for i, w := range answers {
+					fiches[i] = w.fiche
+				}
 				fiches, result.RemovedLinks, err = withoutUnknownLinks(c, fiches)
-			}
-			if err == nil {
-				// As the analysis does: the first fiche is checked once its unknown links are gone.
-				err = result.Second.check(source, fiches[0], result.Answer)
+				if err == nil {
+					// As the analysis does: the first fiche is checked once its unknown links are gone.
+					err = result.Second.check(source, fiches[0], result.Answer)
+				}
 			}
 		}
 		if err == nil && c.Input.Kind != capture.KindImage {
@@ -355,29 +372,41 @@ func (r *Result) notJudged(line lineClasses, c call) error {
 	return stopsRun(c.err)
 }
 
-// writtenFiches returns the fiche of each of inputs, the raw inputs of the tool calls of valid answers,
-// repaired as the analysis does first: one written as a text is an object, an empty string is an
-// unknown address, not a link.
-func writtenFiches(inputs []json.RawMessage) ([]json.RawMessage, error) {
+// written is what a valid answer says, read as the analysis reads it: repaired first (RG-35). A fiche
+// written as a text is then an object, the members of the answer that this text went on with are back
+// in their place, and an empty string is an unknown address, not a link.
+type written struct {
+	fiche json.RawMessage
+	// question is the one to search, before Hippo keeps it or not; empty for none.
+	question string
+}
+
+// readWritten reads inputs, the raw inputs of the tool calls of valid answers. Nothing that judges an
+// answer reads its raw input.
+func readWritten(inputs []json.RawMessage) ([]written, error) {
 	validator, err := schema.Compile()
 	if err != nil {
 		return nil, err
 	}
-	fiches := make([]json.RawMessage, len(inputs))
+	all := make([]written, len(inputs))
 	for i, raw := range inputs {
 		repaired, err := validator.Repair(raw, factcheck.Repeats)
 		if err != nil {
 			return nil, err
 		}
 		var answer struct {
-			Fiche json.RawMessage `json:"fiche"`
+			Fiche       json.RawMessage `json:"fiche"`
+			WebQuestion *string         `json:"web_question"`
 		}
 		if err := json.Unmarshal(repaired.Answer, &answer); err != nil {
-			return nil, errors.New("the fiche of an answer cannot be read back")
+			return nil, errors.New("an answer cannot be read back")
 		}
-		fiches[i] = answer.Fiche
+		all[i].fiche = answer.Fiche
+		if answer.WebQuestion != nil {
+			all[i].question = strings.TrimSpace(*answer.WebQuestion)
+		}
 	}
-	return fiches, nil
+	return all, nil
 }
 
 // withoutUnknownLinks returns fiches as the analysis stores them, without the links that it finds
@@ -510,9 +539,8 @@ func (e *environment) close() error {
 }
 
 // capture stores the item of c as the capture does, then its frozen extraction, and returns its id.
-func (e *environment) capture(ctx context.Context, paris *time.Location, c Case) (string, error) {
+func (e *environment) capture(ctx context.Context, service *capture.Service, c Case) (string, error) {
 	in := c.Input
-	service := capture.NewService(e.store, noExtraction{}, paris, slog.New(slog.DiscardHandler))
 	written := store.Extraction{Mode: "none"}
 	var (
 		captured capture.Result
@@ -535,10 +563,8 @@ func (e *environment) capture(ctx context.Context, paris *time.Location, c Case)
 	if err != nil {
 		return "", err
 	}
-	if ok, err := e.store.WriteExtraction(ctx, e.userID, captured.Item.ID, written); err != nil {
+	if err := e.extracted(ctx, captured.Item.ID, written); err != nil {
 		return "", err
-	} else if !ok {
-		return "", errors.New("the extraction was not written")
 	}
 	if in.Transcript != "" {
 		if err := e.hear(ctx, captured.Item.ID, in.Transcript); err != nil {
@@ -553,9 +579,19 @@ func (e *environment) capture(ctx context.Context, paris *time.Location, c Case)
 	return captured.Item.ID, nil
 }
 
-// evalScreenModel is the model a screen text of a case is said to come from: no model read it, the
-// case gives it frozen.
-const evalScreenModel = "eval-set"
+// extracted writes the extraction of the item itemID.
+func (e *environment) extracted(ctx context.Context, itemID string, written store.Extraction) error {
+	if ok, err := e.store.WriteExtraction(ctx, e.userID, itemID, written); err != nil {
+		return err
+	} else if !ok {
+		return errors.New("the extraction was not written")
+	}
+	return nil
+}
+
+// evalSetModel is the model that a screen text of a case, and the items its user already has, are said
+// to come from: no model wrote them, the case gives them frozen.
+const evalSetModel = "eval-set"
 
 // look writes written and shown as the screen read of the reel itemID, as the reading of production
 // does, at no cost: the eval set sends no picture, and its budget is the one of the answers (RG-107).
@@ -565,7 +601,7 @@ func (e *environment) look(ctx context.Context, itemID, written, shown string) e
 		return err
 	}
 	if ok, err := e.store.WriteScreenOutcome(ctx, e.userID, itemID, store.Seen{
-		Outcome: store.ScreenRead, Text: written, Shown: shown, Model: evalScreenModel, PromptVersion: prompts.Version,
+		Outcome: store.ScreenRead, Text: written, Shown: shown, Model: evalSetModel, PromptVersion: prompts.Version,
 	}); err != nil {
 		return err
 	} else if !ok {
@@ -630,14 +666,27 @@ func (e *environment) answer(ctx context.Context, item store.Item) (Answer, erro
 		a.CategoryPath = CategoryPaths(categories)[*item.CategoryID]
 		a.CategoryProposed = slices.ContainsFunc(categories, func(c store.Category) bool { return c.ID == *item.CategoryID && c.Status == "proposed" })
 	}
+	for _, id := range item.SecondaryCategoryIDs {
+		a.SecondaryPaths = append(a.SecondaryPaths, CategoryPaths(categories)[id])
+	}
 	tags, err := e.store.ListTags(ctx, e.userID)
 	if err != nil {
 		return Answer{}, err
 	}
-	for _, tag := range tags { // the item is alone in its database: every tag is its own
-		a.Tags = append(a.Tags, tag.Name)
+	for _, tag := range tags {
+		if slices.Contains(item.TagIDs, tag.ID) {
+			a.Tags = append(a.Tags, tag.Name)
+		}
 	}
 	slices.Sort(a.Tags)
+	subjects, question, err := e.store.SubjectsAndQuestion(ctx, e.userID, item.ID)
+	if err != nil {
+		return Answer{}, err
+	}
+	a.Subjects = subjects
+	if question != nil {
+		a.WebQuestion = *question
+	}
 	return a, nil
 }
 
@@ -686,6 +735,7 @@ func (noExtraction) Wake() {}
 // lineClasses are the classes of one log line of the analysis.
 type lineClasses struct {
 	outcome, reason, errorType string
+	leftOut                    int // other categories of the answer that did not suit (RG-50)
 }
 
 // String is the outcome class, with the error type of the service when it gave one.
@@ -737,6 +787,8 @@ func (l *logClasses) Handle(_ context.Context, r slog.Record) error {
 			line.reason = a.Value.String()
 		case "error_type":
 			line.errorType = a.Value.String()
+		case "left_out_categories":
+			line.leftOut = int(a.Value.Int64())
 		}
 		return true
 	})

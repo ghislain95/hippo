@@ -28,6 +28,11 @@
 // submitted in that batch; the batch is closed once, with the tokens of every succeeded line
 // and their cost at the batch price (BatchCost, RG-80). Reading a batch builds no request.
 //
+// The last step of a follow-up (relate.go, related-items design D4 to D8) compares the items just
+// analysed with the public fiches that share their subject, one direct call per pair, and links those
+// that speak of the same thing (RG-144): both items are read again in the transaction that reserves the
+// cost of the call, and again before its answer is written.
+//
 // No item content reaches a log nor an error: only ids, counts and reason classes (RG-92,
 // ADR-0027).
 package analysis
@@ -107,5 +112,6 @@ type ImageCopier interface {
 type Catalog interface {
 	ContentTypes(ctx context.Context) ([]store.ContentType, error)
 	Categories(ctx context.Context, userID string) ([]store.Category, error)
+	FiledItems(ctx context.Context, userID string, shown int) (map[int64]store.FiledItems, error)
 	ReferentielTags(ctx context.Context, userID string, limit int) ([]string, error)
 }

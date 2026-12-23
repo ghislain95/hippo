@@ -36,11 +36,15 @@ func assertMatch(t *testing.T, st *store.Store, match string, want ...string) {
 }
 
 func TestMigrationReading(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("Items captured before the search existed are found", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "hippo.db")
 		seed := storetest.SeedBeforeSearch(t, path)
+		if got := sequenceOf(t, upToDescriptions(t, path)); got != seed.Sequence {
+			t.Errorf("sequence after the migration = %d, want %d unchanged", got, seed.Sequence)
+		}
 		st, err := store.Open(ctx, path)
 		if err != nil {
 			t.Fatalf("Open (migrate to the latest version): %v", err)
@@ -53,9 +57,6 @@ func TestMigrationReading(t *testing.T) {
 		assertIndexExact(t, st, path)
 		if n := store.SearchMapSizeForTest(t, st); n != 3 {
 			t.Errorf("rowid map = %d rows, want 3 (deleted items included)", n)
-		}
-		if got := store.SequenceForTest(t, st); got != seed.Sequence {
-			t.Errorf("sequence after the migration = %d, want %d unchanged", got, seed.Sequence)
 		}
 	})
 
@@ -210,6 +211,7 @@ func mapsEqual(a, b map[string]int64) bool {
 }
 
 func TestSearchIndexTriggers(t *testing.T) {
+	t.Parallel()
 	const date = "2026-11-30T10:00:00.000Z"
 
 	t.Run("a new title is searched, the old one no longer", func(t *testing.T) {

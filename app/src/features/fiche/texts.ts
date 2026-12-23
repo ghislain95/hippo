@@ -1,6 +1,11 @@
 // Every text of the fiche screen and its accessibility labels (design D10 to D13, « Texts »),
 // as the mockups E1 to G6 give them. Pure: no React.
-import { originalPortions, servingsText, type Servings } from '@/features/recipe/servings';
+import {
+  originalPortions,
+  readServings,
+  servingsText,
+  type Servings,
+} from '@/features/recipe/servings';
 
 /** Between « and », and before %, never on two lines. */
 export const NO_BREAK_SPACE = ' ';
@@ -68,6 +73,10 @@ export { ITEM_GONE as GONE } from '@/ui/itemGone';
 export const headerTexts = {
   /** An item without category, as its card says (RG-13, G3). */
   unsorted: 'À trier',
+  /** An item without type; what VoiceOver reads before the categories and before the type. */
+  chooseType: 'Choisir un type',
+  file: 'Ranger',
+  type: 'Type',
   pinned: 'Épinglé',
   private: 'Privé',
 } as const;
@@ -206,6 +215,31 @@ export function stepPortionsText(portions: Portions): string | null {
   return chosen === originalPortions(servings) ? null : portionsValue(portions);
 }
 
+/**
+ * How big a recipe is, « 4 personnes · 12 ingrédients · 8 étapes », what it does not say left out:
+ * « Pour 4 » for a number alone, and portions that are not one number as they are written. Empty
+ * when it says nothing.
+ */
+export function recipeSizeText(recipe: {
+  servings: string;
+  ingredients: number;
+  steps: number;
+}): string {
+  const servings = readServings(recipe.servings);
+  const portions =
+    servings === null
+      ? recipe.servings.trim()
+      : `${servings.unit === '' ? `Pour${NO_BREAK_SPACE}` : ''}${servingsText(servings, servings.count)}`;
+  return [portions, countText(recipe.ingredients, 'ingrédient'), countText(recipe.steps, 'étape')]
+    .filter((part) => part !== '')
+    .join(' · ');
+}
+
+/** « 12 ingrédients », « 1 étape »; empty for none. */
+function countText(count: number, word: string): string {
+  return count === 0 ? '' : `${count}${NO_BREAK_SPACE}${word}${count < 2 ? '' : 's'}`;
+}
+
 /** Ended by one point: « 4 pers. » has its own. */
 function sentence(text: string): string {
   return text.endsWith('.') ? text : `${text}.`;
@@ -280,6 +314,40 @@ export function resumeText(percent: number): string {
 /** The same, read by VoiceOver, with plain spaces. */
 export function resumeLabel(percent: number): string {
   return `Reprendre à ${percent} %`;
+}
+
+/** The « Sommaire » of a fiche (RG-149). */
+export const contentsTexts = {
+  title: 'Sommaire',
+  top: 'Début de la fiche',
+  here: 'Tu es ici',
+} as const;
+
+/** « Sommaire, 6 sections, lu à 42 % »: the button has no text. */
+export function contentsButtonLabel(sections: number, percent: number): string {
+  return `${contentsTexts.title}, ${sections} sections, ${readLabel(percent)}`;
+}
+
+/** What VoiceOver reads of a line: « Pièges, section 4 sur 6, tu es ici ». */
+export function contentsLineLabel(
+  title: string,
+  { rank, here }: { rank?: { section: number; of: number }; here: boolean },
+): string {
+  return [
+    title,
+    ...(rank === undefined ? [] : [`section ${rank.section} sur ${rank.of}`]),
+    ...(here ? ['tu es ici'] : []),
+  ].join(', ');
+}
+
+/** « Revenir à N % »: the place read before going to a section. */
+export function backText(percent: number): string {
+  return `Revenir à ${percent}${NO_BREAK_SPACE}%`;
+}
+
+/** The same, read by VoiceOver, with plain spaces. */
+export function backLabel(percent: number): string {
+  return `Revenir à ${percent} %`;
 }
 
 /** F5: the immediate analysis, its price said before it is sent (RG-33, RG-63). */
@@ -364,6 +432,47 @@ export function plainSpaces(text: string): string {
   return text.replaceAll(NO_BREAK_SPACE, ' ');
 }
 
+/** What the AI read to write a fiche (RG-145, `originOf`): after « Écrit par l'IA d'après ». */
+export const originTexts = {
+  note: 'ta note',
+  image: 'ton image',
+  article: "l'article",
+  page: 'la page',
+  /** The page could not be read (RG-23). */
+  pagePreview: "l'aperçu de la page",
+  /** Its transcript is never read (RG-22). */
+  video: 'la description de la vidéo',
+  /** Instagram: with the parts read, its caption alone, or nothing of it. */
+  reel: { whole: 'le reel', caption: 'la légende du reel', preview: "l'aperçu du reel" },
+  post: {
+    whole: 'la publication Instagram',
+    caption: 'la légende de la publication',
+    preview: "l'aperçu de la publication",
+  },
+} as const;
+
+/** « le reel : légende, voix, écran ». */
+export function originWithParts(origin: string, parts: readonly string[]): string {
+  return `${origin}${NO_BREAK_SPACE}: ${parts.join(', ')}`;
+}
+
+/** « Écrit par l'IA d'après l'article » (RG-145). */
+export function writtenByAi(origin: string): string {
+  return `Écrit par l'IA d'après ${origin}`;
+}
+
+export const originalTexts = {
+  /** Above what opens the original, or was read from it by a machine. */
+  heading: "L'original",
+  open: "Ouvrir l'original",
+  /** Session text: what the line of the origin does, for VoiceOver. */
+  hint: "Ouvre l'original",
+  failed: "Impossible d'ouvrir l'original.",
+} as const;
+
+/** Above the annotations and the note: what the user wrote (RG-145). */
+export const NOTED_BY_YOU = 'Noté par toi';
+
 /** What the fiche of a reel was written from (RG-106, RG-107, reel-voice design D15). */
 export const sourceTexts = {
   caption: 'légende',
@@ -430,4 +539,52 @@ export const transcriptTexts = {
   voice: 'Voix',
   written: "Lu à l'écran",
   shown: 'Montré',
+} as const;
+
+/** « Dans tes autres fiches » (RG-144, RG-145, related-items design D11). */
+export const relatedTexts = {
+  heading: 'Dans tes autres fiches',
+  remove: 'Retirer',
+  /** Said by VoiceOver once no link is left. */
+  removed: 'Lien retiré',
+  removeNoAnswer: 'Retrait impossible : serveur injoignable. Réessaie avec le réseau.',
+} as const;
+
+/** Under the heading: who found the links and wrote their sentences (RG-145). */
+export function relatedOriginText(links: number): string {
+  return links === 1
+    ? "Lien trouvé et phrase écrite par l'IA"
+    : "Liens trouvés et phrases écrites par l'IA";
+}
+
+/** « Voir les 2 autres », the links folded. */
+export function seeOtherLinks(count: number): string {
+  return count === 1 ? "Voir l'autre lien" : `Voir les ${count} autres`;
+}
+
+/** What is said of a link: `relation` reads from the fiche shown, `title` is the other's. */
+type LinkWords = { relation: 'completed_by' | 'completes'; title: string; adds: string };
+
+const relations = { completed_by: 'Complétée par', completes: 'Complète' } as const;
+
+/** « Complétée par « Orane sur un NAS » » when the other fiche is newer, « Complète « … » » else. */
+export function relatedText({ relation, title }: LinkWords): string {
+  return `${relations[relation]} «${NO_BREAK_SPACE}${title}${NO_BREAK_SPACE}»`;
+}
+
+/** The whole link as VoiceOver reads it: the relation and the title, then the sentence. */
+export function relatedLabel({ relation, title, adds }: LinkWords): string {
+  const end = /[.!?…]$/.test(title) ? '' : '.';
+  return `${relations[relation]} ${title}${end} ${adds}`;
+}
+
+/** The accessibility label of « Retirer ». */
+export function removeLinkLabel(title: string): string {
+  return `Retirer le lien avec ${title}`;
+}
+
+export const removeLinkConfirmation = {
+  title: 'Retirer ce lien ?',
+  message: 'Les deux fiches restent. Hippo ne les reliera plus, même après une nouvelle analyse.',
+  verb: 'Retirer',
 } as const;

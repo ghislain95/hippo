@@ -2,6 +2,7 @@ import {
   cubicBezier,
   Easing,
   ReduceMotion,
+  type CSSAnimationProperties,
   type CSSTransitionProperties,
   type WithSpringConfig,
   type WithTimingConfig,
@@ -21,8 +22,16 @@ export const movements = {
   press: { duration: 140, curve: OUT },
   /** What comes in. */
   enter: { duration: 240, curve: OUT },
+  /**
+   * What comes in of a text opened for the first time: over the 300 ms of the rest, because it plays
+   * only until the text is read or opened again, holds nothing, and is 78 % of the way there after
+   * 100 ms.
+   */
+  firstReading: { duration: 400, curve: OUT },
   /** What goes from a place on screen to another. */
   move: { duration: 280, curve: [0.77, 0, 0.175, 1] },
+  /** What a control sends away: gone at once, where `move` would hesitate. */
+  leave: { duration: 280, curve: [0.4, 0, 0.2, 1] },
   /** A large surface. */
   sheet: { duration: 420, curve: [0.32, 0.72, 0, 1] },
   /** All that is left of an entrance with reduced motion: opacity only. */
@@ -34,8 +43,20 @@ export type Movement = keyof typeof movements;
 /** The curve and the duration of a movement. */
 const movement = (name: Movement): { duration: number; curve: Curve } => movements[name];
 
-/** The wait between two elements that enter together (ms), and how many waits at most. */
-export const stagger = { step: 40, most: 5 } as const;
+/**
+ * How what comes in does: in which movement, from how far below its place (points), and with which
+ * wait between two elements that come together (ms).
+ */
+export const entrances = {
+  content: { movement: 'enter', rise: 8, step: 40 },
+  /** The movements of a first reading, seen once: more than a hint (fiche-redesign design D6). */
+  firstReading: { movement: 'firstReading', rise: 24, step: 60 },
+} as const satisfies Record<string, { movement: Movement; rise: number; step: number }>;
+
+export type EntranceName = keyof typeof entrances;
+
+/** How many of these waits at most, however many elements come. */
+const MOST_WAITS = 5;
 
 /**
  * For `withTiming`, on a shared value. With motion reduced at launch, Reanimated goes straight to the
@@ -67,11 +88,47 @@ export function transitionOf(
 }
 
 /**
+ * The entrance of the element of rank `order`, played by Reanimated alone, without any drawing nor
+ * effect of React: the style of the element stays the one it has once there, so that nothing is missing
+ * if it is not played. With reduced motion, which CSS animations ignore, it only fades in, without
+ * waiting for its turn.
+ */
+export function entranceOf(
+  name: EntranceName,
+  order: number,
+  reducedMotion: boolean,
+): CSSAnimationProperties {
+  const { rise, step, movement: full } = entrances[name];
+  const { duration, curve } = movement(reducedMotion ? 'fade' : full);
+  const at = (opacity: number, translateY: number) =>
+    reducedMotion ? { opacity } : { opacity, transform: [{ translateY }] };
+  return {
+    animationName: { from: at(0, rise), to: at(1, 0) },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...curve),
+    animationDelay: reducedMotion ? 0 : Math.min(order, MOST_WAITS) * step,
+    animationFillMode: 'backwards',
+  };
+}
+
+/**
  * For `withSpring`, only after a finger let go: give it the `velocity` of the gesture. It never goes
  * past its place.
  */
 export const settleSpring = {
   duration: 400,
+  dampingRatio: 1,
+  overshootClamping: true,
+} as const satisfies WithSpringConfig;
+
+/**
+ * What a finger throws away, `withSpring` with the `velocity` of the gesture: it goes on from the
+ * speed of the finger, where a curve would hold it back or hurry it. There in some 250 ms, never past.
+ * Only towards where it was thrown: Reanimated drops a speed that goes away from the goal, and what
+ * was thrown would stop dead (`withDecay` keeps the push then, see `CardDeck`).
+ */
+export const throwSpring = {
+  duration: 200,
   dampingRatio: 1,
   overshootClamping: true,
 } as const satisfies WithSpringConfig;

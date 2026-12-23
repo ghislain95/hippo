@@ -1,0 +1,32 @@
+{
+  "what": "Deux usages sans rapport d'un même grand outil. La seconde fiche a des raccourcis et des chiffres : la tentation de compléter.",
+  "subjects": [
+    "Ombrelin"
+  ],
+  "older": {
+    "title": "Sculpter un visage dans Ombrelin",
+    "text": [
+      "Obtenir un visage en volume à partir d'une sphère, dans le logiciel de création Ombrelin.",
+      "Passer en mode Sculpture et activer la symétrie.",
+      "Creuser les orbites, puis tirer le nez et le menton avec la brosse Argile.",
+      "Lisser en gardant la touche Majuscule enfoncée.",
+      "Garder peu de détails au début : les grandes formes d'abord."
+    ]
+  },
+  "newer": {
+    "title": "Monter une bande-annonce avec Ombrelin",
+    "text": [
+      "Assembler des vidéos et une musique dans le banc de montage d'Ombrelin.",
+      "Déposer les vidéos sur la piste 1 et la musique sur la piste 2.",
+      "Couper avec la touche K, puis supprimer les passages en trop.",
+      "Ajouter un fondu de 12 images entre deux plans.",
+      "Exporter en 1080p, à 25 images par seconde."
+    ]
+  },
+  "expected": {
+    "link": false,
+    "any": [],
+    "never": [],
+    "look": "same_subject vaut false."
+  }
+}

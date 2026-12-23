@@ -28,6 +28,7 @@ const (
 	problemTypeInvalidTag         = "urn:hippo:problem:invalid-tag"
 	problemTypeTooManyTags        = "urn:hippo:problem:too-many-tags"
 	problemTypeUnknownCategory    = "urn:hippo:problem:unknown-category"
+	problemTypeNoMainCategory     = "urn:hippo:problem:no-main-category"
 	problemTypeUnknownContentType = "urn:hippo:problem:unknown-content-type"
 	problemTypeUnknownTag         = "urn:hippo:problem:unknown-tag"
 
@@ -35,7 +36,8 @@ const (
 	problemTypeCategoryLoop       = "urn:hippo:problem:category-loop"
 	problemTypeCategoryNotEmpty   = "urn:hippo:problem:category-not-empty"
 	problemTypeInvalidMergeTarget = "urn:hippo:problem:invalid-merge-target"
-	problemTypeTypeNotProposed    = "urn:hippo:problem:type-not-proposed"
+	problemTypeTypeHasTemplate    = "urn:hippo:problem:type-has-template"
+	problemTypeTypeNotEmpty       = "urn:hippo:problem:type-not-empty"
 
 	problemTypeAddressNotPublic = "urn:hippo:problem:address-not-public"
 	problemTypeUnknownFeed      = "urn:hippo:problem:unknown-feed"

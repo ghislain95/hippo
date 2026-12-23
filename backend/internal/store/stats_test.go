@@ -48,6 +48,7 @@ func byStatus(counts ...int) map[string]int {
 }
 
 func TestStats(t *testing.T) {
+	t.Parallel()
 	// November 2026 in Paris time.
 	from := time.Date(2026, 10, 31, 23, 0, 0, 0, time.UTC)
 	to := time.Date(2026, 11, 30, 23, 0, 0, 0, time.UTC)

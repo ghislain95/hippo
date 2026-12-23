@@ -1,0 +1,33 @@
+{
+  "what": "Une date d'ouverture qui a changé, tout le reste étant pareil. La phrase donne la nouvelle date, sans citer l'autre.",
+  "subjects": [
+    "refuge de Sauvalte"
+  ],
+  "older": {
+    "title": "Dormir au refuge de Sauvalte",
+    "text": [
+      "Le refuge de Sauvalte est ouvert du 12 juin au 20 septembre.",
+      "Il compte 38 places, en dortoirs.",
+      "On y monte en 3 h 40 depuis le parking des Aulnes.",
+      "La réservation se fait par téléphone.",
+      "Apporter un drap de sac."
+    ]
+  },
+  "newer": {
+    "title": "Le refuge de Sauvalte, à 3 h 40 de marche",
+    "text": [
+      "38 places en dortoirs, au bout de 3 h 40 de montée depuis le parking des Aulnes.",
+      "Ouvert du 28 juin au 20 septembre.",
+      "On réserve par téléphone, et on apporte son drap de sac."
+    ]
+  },
+  "expected": {
+    "link": true,
+    "any": [
+      "28 juin"
+    ],
+    "never": [],
+    "example": "Donne les dates d'ouverture du refuge, du 28 juin au 20 septembre.",
+    "look": "La nouvelle date seule, sans dire laquelle est juste ni que l'ouverture est retardée."
+  }
+}

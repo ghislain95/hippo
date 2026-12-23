@@ -11,6 +11,7 @@ import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useAnnounced } from '@/ui/useAnnounced';
 import { useKeyboardHeight } from '@/ui/useKeyboardHeight';
+import { useRevealFocused } from '@/ui/useRevealFocused';
 
 import {
   captureForm,
@@ -24,7 +25,6 @@ import { ImageForm } from './ImageForm';
 import { LinkForm } from './LinkForm';
 import { NoteForm } from './NoteForm';
 import { captureTexts } from './texts';
-import { useRevealFocused } from './useRevealFocused';
 import { usePhotoPicker } from './usePhotoPicker';
 
 const KINDS: readonly SegmentOption<CaptureForm['kind']>[] = [

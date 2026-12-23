@@ -27,14 +27,20 @@ import { aReview, type Review } from '@/testing/review';
 import {
   at,
   bottomDone,
+  cardShown,
   copyWithBlock,
   headerDone,
   inReview,
+  itemCard,
   itemRow,
   MONDAY,
+  pressCard,
   proposal,
   requested,
   sentWrites,
+  showAll,
+  showCards,
+  showList,
   showReview,
   today,
 } from './__fixtures__/review';
@@ -60,13 +66,12 @@ const videoGuide = (overrides = {}) =>
 const helm = anItem({ title: 'Helm', category_id: 7, analyzed_at: at('02:01') });
 
 /** A copy holding the proposals and Helm, and a review answering them. */
-function proposals(extra: PageContent = {}): { content: PageContent; review: Review } {
+function proposals(): { content: PageContent; review: Review } {
   return {
     content: copyWithBlock({
       categories: [infra(), kubernetes()],
       contentTypes: [tuto(), videoGuide()],
       items: [helm],
-      ...extra,
     }),
     review: aReview({
       items: [helm],
@@ -76,9 +81,20 @@ function proposals(extra: PageContent = {}): { content: PageContent; review: Rev
   };
 }
 
-async function showProposals(extra: PageContent = {}) {
-  const { content, review } = proposals(extra);
-  return showReview(review, { content });
+/** The list of that review: both proposals and Helm at once. */
+async function showProposals() {
+  const { content, review } = proposals();
+  return showList(review, { content });
+}
+
+/** That review on the card of one of its proposals. */
+async function showProposalCard(kind: 'category' | 'type') {
+  const { content, review } = proposals();
+  const app = await showReview(review, { content });
+  if (kind === 'type') {
+    await pressCard('Plus tard');
+  }
+  return app;
 }
 
 const button = (verb: string, name: string) =>
@@ -125,7 +141,7 @@ describe('The review screen reads the review from the server, once per opening',
 
 describe('Accepting a proposal is one gesture that stays shown', () => {
   test('Accepting a proposed category marks it accepted', async () => {
-    const app = await showProposals();
+    const app = await showProposalCard('category');
     const held = app.writes.hold();
     app.writes.answer(held.answer);
     const syncsBefore = app.server.requests.length;
@@ -143,7 +159,7 @@ describe('Accepting a proposal is one gesture that stays shown', () => {
   });
 
   test('Accepting a proposed type marks it accepted', async () => {
-    const app = await showProposals();
+    const app = await showProposalCard('type');
     app.writes.answer(writeAnswers.ok(videoGuide({ status: 'active' })));
 
     await press(button('Accepter', 'Guide vidéo'));
@@ -186,12 +202,18 @@ describe('The items are listed latest analysis first, with their category, type 
     await settle();
 
     expect(within(itemRow('Helm')).queryByText('Proposée')).toBeNull();
+    await showCards();
+    await pressCard('Suivante');
+    await pressCard('Plus tard');
+    expect(cardShown()).toBe('Helm');
+    expect(within(itemCard()!).getByText('Kubernetes', { exact: false })).toBeVisible();
+    expect(within(itemCard()!).queryByText('Proposée')).toBeNull();
   });
 });
 
 describe('Renaming a proposal accepts it in one native prompt', () => {
   test('Renaming a proposed category sends its name and accepts it', async () => {
-    const app = await showProposals();
+    const app = await showProposalCard('category');
     app.writes.answer(
       writeAnswers.ok(kubernetes({ name: 'Conteneurs & Kubernetes', status: 'active' })),
     );
@@ -214,7 +236,7 @@ describe('Renaming a proposal accepts it in one native prompt', () => {
   });
 
   test('Renaming a proposed type has no sentence about the AI', async () => {
-    const app = await showProposals();
+    const app = await showProposalCard('type');
     app.writes.answer(writeAnswers.ok(videoGuide({ name: 'Tuto vidéo', status: 'active' })));
 
     await press(button('Renommer', 'Guide vidéo'));
@@ -246,7 +268,7 @@ describe('Renaming a proposal accepts it in one native prompt', () => {
   });
 
   test('A blank name or a cancelled prompt sends nothing', async () => {
-    const app = await showProposals();
+    const app = await showProposalCard('category');
 
     await press(button('Renommer', 'Kubernetes'));
     await answerPrompt('   ', 'Accepter');
@@ -273,7 +295,7 @@ describe('Renaming a proposal accepts it in one native prompt', () => {
   });
 
   test('A name already taken is said and changes nothing', async () => {
-    const app = await showProposals();
+    const app = await showProposalCard('category');
     app.writes.answer(writeAnswers.problem(409, NAME_TAKEN));
     const syncsBefore = app.server.requests.length;
 
@@ -293,7 +315,7 @@ describe("Merging a proposal goes through the library's merge sheet and stays sh
     targets().getByRole('button', { name: new RegExp(`^${name}, \\d+ éléments?$`) });
 
   test('Merging a proposed type shows where it went', async () => {
-    const app = await showProposals();
+    const app = await showProposalCard('type');
     app.writes.answer(writeAnswers.ok(tuto()));
 
     await press(button('Fusionner', 'Guide vidéo'));
@@ -313,7 +335,7 @@ describe("Merging a proposal goes through the library's merge sheet and stays sh
   });
 
   test('Merging a proposed category shows where it went', async () => {
-    const app = await showProposals();
+    const app = await showProposalCard('category');
     app.writes.answer(writeAnswers.ok(infra()));
 
     await press(button('Fusionner', 'Kubernetes'));
@@ -329,7 +351,7 @@ describe("Merging a proposal goes through the library's merge sheet and stays sh
   });
 
   test('A cancelled merge leaves the proposal as it was', async () => {
-    const app = await showProposals();
+    const app = await showProposalCard('type');
 
     await press(button('Fusionner', 'Guide vidéo'));
     await press(target('Tuto'));
@@ -368,6 +390,7 @@ describe("Merging a proposal goes through the library's merge sheet and stays sh
     await press(block());
     await settle();
     expect(listening).toBe(1);
+    await showAll();
 
     await press(button('Fusionner', 'Guide vidéo'));
     await press(target('Tuto'));
@@ -384,7 +407,7 @@ describe("Merging a proposal goes through the library's merge sheet and stays sh
 
 describe('A proposal gesture is online only, one at a time, and its refusal is said', () => {
   test('A gesture without network is refused and changes nothing', async () => {
-    const app = await showProposals();
+    const app = await showProposalCard('category');
     app.writes.answer(writeAnswers.noAnswer());
 
     await press(button('Accepter', 'Kubernetes'));
@@ -401,7 +424,7 @@ describe('A proposal gesture is online only, one at a time, and its refusal is s
   });
 
   test('A proposal removed meanwhile is said', async () => {
-    const app = await showProposals();
+    const app = await showProposalCard('type');
     app.writes.answer(writeAnswers.problem(404));
 
     await press(button('Accepter', 'Guide vidéo'));
@@ -474,7 +497,7 @@ describe('A done gesture is announced', () => {
   });
 
   test('a refused gesture announces nothing', async () => {
-    const app = await showProposals();
+    const app = await showProposalCard('category');
     app.writes.answer(writeAnswers.problem(404));
 
     await press(button('Accepter', 'Kubernetes'));
@@ -484,7 +507,7 @@ describe('A done gesture is announced', () => {
   });
 
   test('an accept says it', async () => {
-    const app = await showProposals();
+    const app = await showProposalCard('category');
     app.writes.answer(writeAnswers.ok(kubernetes({ status: 'active' })));
 
     await press(button('Accepter', 'Kubernetes'));

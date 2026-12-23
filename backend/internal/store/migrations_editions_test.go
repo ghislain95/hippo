@@ -26,6 +26,7 @@ func version16(t *testing.T) (store.Version6ForTest, string) {
 
 // TestMigrationEditions checks 00017_editions.sql (news-edition design D6).
 func TestMigrationEditions(t *testing.T) {
+	t.Parallel()
 	const uniqueRefused, checkRefused, keyRefused = "UNIQUE constraint failed", "CHECK constraint failed", "FOREIGN KEY constraint failed"
 
 	t.Run("gives each source its name as media, creates three empty tables and changes no other row", func(t *testing.T) {

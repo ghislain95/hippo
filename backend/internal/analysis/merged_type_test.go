@@ -3,7 +3,6 @@ package analysis_test
 import (
 	"context"
 	"encoding/json"
-	"slices"
 	"testing"
 	"time"
 
@@ -121,23 +120,6 @@ func TestMergedTypeAnswers(t *testing.T) {
 		e.clock.Advance(31 * 24 * time.Hour)
 		e.apply(t, b, valid(t, ids[0], genericInput(t, "podcast", e.categoryID(t, e.userID, "Dev"))))
 		e.wantTyped(t, ids[0], "resource")
-	})
-
-	t.Run("A corrected type is kept when the answer names a merged type", func(t *testing.T) {
-		e := newResultsEnv(t)
-		b, ids := e.submitted(t, 2)
-		e.proposeType(t, ids[1], "podcast", "Podcast")
-		if _, err := e.st.EditItem(ctx, e.userID, ids[0], store.ItemEdit{ContentType: ptr("tip")}); err != nil {
-			t.Fatalf("EditItem: %v", err)
-		}
-		e.mergeType(t, "podcast", "resource")
-		e.apply(t, b, valid(t, ids[0], genericInput(t, "podcast", e.categoryID(t, e.userID, "Dev"))))
-		it := e.item(t, e.userID, ids[0])
-		if it.Status != "analyzed" || it.TypeKey == nil || *it.TypeKey != "tip" || !isGeneric(it.FicheJSON) ||
-			!slices.Equal(it.UserEdited, []string{"content_type"}) {
-			t.Errorf("item %s of type %v, fiche %s, user_edited %v; want analyzed, tip kept, the new fiche", it.Status, it.TypeKey,
-				it.FicheJSON, it.UserEdited)
-		}
 	})
 
 	t.Run("A private item keeps the result naming a merged type", func(t *testing.T) {

@@ -10,6 +10,7 @@ import (
 )
 
 func TestMatchExpression(t *testing.T) {
+	t.Parallel()
 	t.Run("each word is a quoted prefix string, quotes doubled", func(t *testing.T) {
 		got := matchExpression([]string{`mo"derne`, "c++", "OR"})
 		if want := `"mo""derne"* "c++"* "OR"*`; got != want {
@@ -19,6 +20,7 @@ func TestMatchExpression(t *testing.T) {
 }
 
 func TestSearchError(t *testing.T) {
+	t.Parallel()
 	t.Run("a driver error whose message holds the query loses it", func(t *testing.T) {
 		st, err := Open(t.Context(), filepath.Join(t.TempDir(), "hippo.db"))
 		if err != nil {

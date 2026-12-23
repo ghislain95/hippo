@@ -143,9 +143,13 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 		return err
 	}
 
-	// The fixed part of the prompt and the classify_item tool are embedded: an unreadable copy is
-	// a broken build, which must not start.
+	// The fixed part of the prompt and the classify_item tool are embedded, as the prompt of the
+	// comparison of two fiches: an unreadable copy is a broken build, which must not start.
 	analysisPrompt, err := prompt.Load()
+	if err != nil {
+		return err
+	}
+	relatedPrompt, err := prompt.LoadRelated()
 	if err != nil {
 		return err
 	}
@@ -230,6 +234,12 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 		Version:       version,
 		ReaderCommand: []string{executable, extraction.ChildCommand},
 		TempDir:       tmp,
+		// The cover of each link, a small copy made by a child of this binary (`hippo copy-image`) once the
+		// one that reads its page is over (RG-147).
+		Covers: &extraction.CoverOptions{
+			Files:  coverFiles{assets},
+			Copier: imagecopy.NewCopier([]string{executable, imagecopy.ChildCommand}, extraction.CoverLimits()),
+		},
 	})
 	// The worker has its own context: a server that fails without any signal (port taken) stops
 	// it too, instead of waiting for a signal that never comes.
@@ -244,6 +254,8 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 		<-workerDone
 	}()
 	worker.Wake() // the items left queued at the last stop
+	stopCovers := startCovers(ctx, paris, schedule.SystemClock{}, logger, worker.CatchUp)
+	defer stopCovers()
 
 	// The nightly pass, and the reconciliation of the batches a stop left pending. Stopped
 	// before the store, the images and the temporary files are closed (deferred functions run
@@ -254,6 +266,7 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 		Reels:         reelConfig(analyzer, transcriber, executable, tmp),
 		Model:         cfg.AnalysisModel,
 		Prompt:        analysisPrompt,
+		Related:       relatedPrompt,
 		BudgetUSD:     cfg.MonthlyBudgetUSD,
 		Prices:        analysis.Prices(cfg.Prices),
 		Schedule:      cfg.BatchSchedule,

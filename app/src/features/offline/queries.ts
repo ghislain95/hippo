@@ -6,10 +6,13 @@ import {
   pathOf,
   type CategoryNode,
   type CategoryRow,
+  type Filed,
 } from '@/features/offline/categoryTree';
 import type { CacheExecutor, SqlValue } from '@/features/offline/db/CacheDb';
+import { otherCategoryIds } from '@/features/offline/itemCategories';
 import { overlayItem, tagIdsByName } from '@/features/offline/overlay';
 import type { QueuedWrite } from '@/features/offline/queue/WriteQueue';
+import { relatedTitlesOf } from '@/features/offline/relatedItems';
 import { isBlank, matchExpression, searchWords } from '@/features/offline/searchQuery';
 
 type Item = components['schemas']['Item'];
@@ -54,6 +57,8 @@ type Names = {
     /** The categories above it in the copy, its root first. */
     parents: { id: number; name: string }[];
   } | null;
+  /** The other categories it is in, among those of the copy, in the order of the tree (RG-50). */
+  otherCategories: { id: number; name: string }[];
   /** The name of its content type, null when the copy holds none. */
   contentTypeName: string | null;
   /** Its tags present in the copy, by name. */
@@ -68,13 +73,15 @@ export type ItemEntry = Names & { item: Item };
 
 /**
  * An item as the fiche shows it (item-fiche design D8): the Item with its writes of the queue,
- * its names, the names of its new tags the copy holds no tag for (id null), and how many of its
- * writes the server has not accepted yet.
+ * its names, the names of its new tags the copy holds no tag for (id null), how many of its
+ * writes the server has not accepted yet, and the titles of the items linked to it.
  */
 export type FicheEntry = Omit<Names, 'tags'> & {
   item: Item;
   tags: { id: number | null; name: string }[];
   pendingCount: number;
+  /** The title of each item linked to it that the copy holds, by id (RG-144). */
+  relatedTitles: Record<string, string>;
 };
 
 export const DEFAULT_LIST_LIMIT = 50;
@@ -103,14 +110,17 @@ function selectionOf(filters: ItemFilters): Selection | null {
     params.push(filters.type, filters.type);
   }
   if (filters.categoryId !== undefined) {
-    // The category and every one below it, only while the category is in the copy. UNION, never
-    // UNION ALL, and no other column: it ends on two categories under each other.
-    where.push(`items.category_id IN (
+    // The items in the category or in one below it, as their main one or another, only while the
+    // category is in the copy. UNION, never UNION ALL, and no other column: `under` ends on two
+    // categories under each other, and an item in several of them comes once.
+    where.push(`items.id IN (
       WITH RECURSIVE under(id) AS (
         SELECT id FROM categories WHERE id = ?
         UNION
         SELECT c.id FROM under JOIN categories c ON c.parent_id = under.id)
-      SELECT id FROM under)`);
+      SELECT i.id FROM under JOIN items i ON i.category_id = under.id
+      UNION
+      SELECT ic.item_id FROM under JOIN item_categories ic ON ic.category_id = under.id)`);
     params.push(filters.categoryId);
   }
   for (const tagId of new Set(filters.tagIds ?? [])) {
@@ -258,7 +268,8 @@ export async function getEntry(db: CacheExecutor, id: string): Promise<ItemEntry
 /**
  * An item as the fiche shows it (item-fiche design D8): `writes` are the item's rows of the queue,
  * pending and accepted; null for an id the copy lacks. The copy and the queue are two reads: any
- * interleaving shows a write, since an accepted row stays until the sync after it.
+ * interleaving shows a write, since an accepted row stays until the sync after it. The names are
+ * those of the item with its writes, not of its row, which may still wait to be written again.
  */
 export async function getFicheEntry(
   db: CacheExecutor,
@@ -269,25 +280,32 @@ export async function getFicheEntry(
     'SELECT item, summary FROM items WHERE id = ?',
     [id],
   );
-  const [entry] = row === null ? [] : await entriesOf(db, [summaryOf(row)]);
-  if (row === null || entry === undefined) {
+  if (row === null) {
     return null;
   }
-  const { shown, extraTagNames } = overlayItem(
-    JSON.parse(row.item) as Item,
-    writes,
-    await tagIdsByName(db),
-  );
+  const tagIds = await tagIdsByName(db);
+  const { shown, extraTagNames } = overlayItem(JSON.parse(row.item) as Item, writes, tagIds);
+  const { category_id, secondary_category_ids, content_type } = shown;
+  const [entry] = await entriesOf(db, [
+    { ...summaryOf(row), category_id, secondary_category_ids, content_type },
+  ]);
+  if (entry === undefined) {
+    return null;
+  }
   const tags: FicheEntry['tags'] = [
-    ...entry.tags,
+    ...[...tagIds]
+      .filter(([, tagId]) => shown.tag_ids.includes(tagId))
+      .map(([name, tagId]) => ({ id: tagId, name })),
     ...extraTagNames.map((name) => ({ id: null, name })),
   ].sort(byName);
   return {
     category: entry.category,
+    otherCategories: entry.otherCategories,
     contentTypeName: entry.contentTypeName,
     tags,
     item: shown,
     pendingCount: writes.filter((write) => write.itemId === id && write.acceptedMs === null).length,
+    relatedTitles: await relatedTitlesOf(db, shown),
   };
 }
 
@@ -315,19 +333,31 @@ async function readTree(db: CacheExecutor): Promise<CategoryNode[]> {
 /** What `categoryTree` builds the tree from. */
 export type CategoryRows = {
   rows: CategoryRow[];
-  /** The number of the copy's items directly in each category that has some. */
-  own: ReadonlyMap<number, number>;
+  /** The categories of the copy's items. */
+  filed: Filed;
 };
 
 /** The categories as the copy stores them, for a screen that lays changes over them. */
 export async function listCategoryRows(db: CacheExecutor): Promise<CategoryRows> {
+  return { rows: await readCategoryRows(db), filed: await readFiled(db) };
+}
+
+/** The categories of the items, those of one category counted by the copy: they are the most. */
+async function readFiled(db: CacheExecutor): Promise<Filed> {
   const counts = await db.all<{ id: number; n: number }>(
-    'SELECT category_id AS id, count(*) AS n FROM items WHERE category_id IS NOT NULL GROUP BY category_id',
+    `SELECT category_id AS id, count(*) AS n FROM items
+     WHERE category_id IS NOT NULL AND id NOT IN (SELECT item_id FROM item_categories)
+     GROUP BY category_id`,
   );
-  return {
-    rows: await readCategoryRows(db),
-    own: new Map(counts.map((count) => [count.id, count.n])),
-  };
+  const several = await db.all<{ item_id: string; main: number; other: number }>(
+    `SELECT i.id AS item_id, i.category_id AS main, ic.category_id AS other
+     FROM item_categories ic JOIN items i ON i.id = ic.item_id`,
+  );
+  const byItem = new Map<string, number[]>();
+  for (const { item_id: id, main, other } of several) {
+    byItem.set(id, [...(byItem.get(id) ?? [main]), other]);
+  }
+  return { single: new Map(counts.map(({ id, n }) => [id, n])), several: [...byItem.values()] };
 }
 
 /**
@@ -335,8 +365,8 @@ export async function listCategoryRows(db: CacheExecutor): Promise<CategoryRows>
  * items in it and in every category below it (category-levels design D7).
  */
 export async function listCategories(db: CacheExecutor): Promise<CategoryNode[]> {
-  const { rows, own } = await listCategoryRows(db);
-  return categoryTree(rows, own);
+  const { rows, filed } = await listCategoryRows(db);
+  return categoryTree(rows, filed);
 }
 
 /** The content types by name, each with the number of the copy's items of that type. */
@@ -417,7 +447,15 @@ export async function reviewCounts(db: CacheExecutor): Promise<ReviewCounts | nu
 }
 
 /** An item of the review, as the copy holds it, and whether its category and type are proposed. */
-export type ReviewEntry = LibraryEntry & { categoryProposed: boolean; typeProposed: boolean };
+export type ReviewEntry = LibraryEntry & {
+  categoryProposed: boolean;
+  typeProposed: boolean;
+  /**
+   * When the copy's item was analysed and last changed, as the server says it; null for an item the
+   * copy does not hold.
+   */
+  copied: { analyzedMs: number | null; updatedMs: number } | null;
+};
 
 /**
  * The items of a review in its order (review design D8): each as the copy holds it now, else as
@@ -429,14 +467,22 @@ export async function reviewEntries(
   summaries: ItemSummary[],
 ): Promise<ReviewEntry[]> {
   const current = new Map<string, ItemSummary>();
+  const copied = new Map<string, ReviewEntry['copied']>();
   for (let start = 0; start < summaries.length; start += BULK) {
     const ids = summaries.slice(start, start + BULK).map((summary) => summary.id);
-    const rows = await db.all<{ id: string; summary: string }>(
-      `SELECT id, summary FROM items WHERE id IN (${ids.map(() => '?').join(', ')})`,
+    const rows = await db.all<{
+      id: string;
+      summary: string;
+      analyzed_ms: number | null;
+      updated_ms: number;
+    }>(
+      `SELECT id, summary, analyzed_ms, updated_ms FROM items
+       WHERE id IN (${ids.map(() => '?').join(', ')})`,
       ids,
     );
     for (const row of rows) {
       current.set(row.id, summaryOf(row));
+      copied.set(row.id, { analyzedMs: row.analyzed_ms, updatedMs: row.updated_ms });
     }
   }
   const entries = await entriesOf(
@@ -459,6 +505,7 @@ export async function reviewEntries(
   );
   return entries.map((entry) => ({
     ...entry,
+    copied: copied.get(entry.summary.id) ?? null,
     categoryProposed: entry.category !== null && proposedCategories.has(entry.category.id),
     typeProposed:
       entry.contentTypeName !== null &&
@@ -505,6 +552,13 @@ async function entriesOf(db: CacheExecutor, summaries: ItemSummary[]): Promise<L
     tags.sort(byName);
   }
 
+  const treeOrder = new Map([...places.keys()].map((id, index) => [id, index]));
+  const otherCategoriesOf = (summary: ItemSummary) =>
+    otherCategoryIds(summary)
+      .flatMap((id) => places.get(id)?.category ?? [])
+      .sort((a, b) => (treeOrder.get(a.id) ?? 0) - (treeOrder.get(b.id) ?? 0))
+      .map(({ id, name }) => ({ id, name }));
+
   return summaries.map((summary) => {
     const place = summary.category_id === null ? undefined : places.get(summary.category_id);
     return {
@@ -519,6 +573,7 @@ async function entriesOf(db: CacheExecutor, summaries: ItemSummary[]): Promise<L
               icon: place.category.display_icon,
               parents: place.parents.map(({ id, name }) => ({ id, name })),
             },
+      otherCategories: otherCategoriesOf(summary),
       contentTypeName:
         summary.content_type === null ? null : (typeNames.get(summary.content_type) ?? null),
       tags: tagsOf.get(summary.id) ?? [],

@@ -54,9 +54,9 @@ const bulkChunk = 100
 // ListItems returns the user's live items matching q, private ones included (RG-11), in the
 // order of the library: newest first; pinned first with a category filter and no search
 // (RG-77); by relevance, the title first, then newest with a search (RG-95). It reads in one
-// read-only transaction, which never takes the write lock. Every item carries its assets and
-// tags, loaded in bulk. Every table is filtered by userID (RG-90), content types aside
-// (shared, ADR-0022). The error of a failed search never holds the query (design D16).
+// read-only transaction, which never takes the write lock. Every item carries its assets, tags
+// and other categories, loaded in bulk. Every table is filtered by userID (RG-90), content types
+// aside (shared, ADR-0022). The error of a failed search never holds the query (design D16).
 func (s *Store) ListItems(ctx context.Context, userID string, q ListQuery) ([]Item, error) {
 	if err := q.check(); err != nil {
 		return nil, err
@@ -135,10 +135,28 @@ func listItems(ctx context.Context, db querier, userID string, q ListQuery) ([]I
 		}
 		return nil, fmt.Errorf("list items: %w", err)
 	}
-	if err := loadAssetsAndTags(ctx, db, userID, items); err != nil {
+	if err := loadParts(ctx, db, userID, items); err != nil {
 		return nil, fmt.Errorf("list items: %w", err)
 	}
 	return items, nil
+}
+
+// filedUnder is the condition that the row i of items is one of a user's and that one of its
+// categories, the main one or another, is in the table under(id), a category and those below it
+// (RG-50, RG-51): the one form of the category filter and of the count of a category. A condition and
+// never a join, so that an item in several of them comes, and counts, once (secondary-categories
+// design D3). An item pointing at another user's category stays out: under holds categories of the
+// user only.
+//
+// user is the SQL of the user's id, a placeholder, bound three times, or a column of an outer query.
+// It is written on both sides of the OR, and the query must not name it before the OR too: SQLite then
+// searches each side by its index (TestCategoryCountQueryPlan, TestCategoryListQueryPlan), instead of
+// reading every item of the user, which the count does once per category: 3 s for 5,000 items instead
+// of 20 ms.
+func filedUnder(user string) string {
+	return `((i.user_id = ` + user + ` AND i.category_id IN (SELECT id FROM under))
+		OR (i.user_id = ` + user + ` AND i.id IN (SELECT ic.item_id FROM item_categories ic
+			WHERE ic.user_id = ` + user + ` AND ic.category_id IN (SELECT id FROM under))))`
 }
 
 // listQuery builds the SQL of q (read-api design D6, D7). Only placeholders carry values: the
@@ -149,6 +167,17 @@ func listQuery(userID string, q ListQuery) (string, []any) {
 		args []any
 	)
 	search := len(q.Words) > 0
+	if q.CategoryID != nil {
+		// The user's live category and every live category below it; nothing when the category is
+		// deleted, unknown or another user's. UNION without a column for the depth: a loop ends
+		// (category-levels design D1).
+		b.WriteString(`WITH RECURSIVE under(id) AS (
+			SELECT c.id FROM categories c WHERE c.id = ? AND c.user_id = ? AND c.deleted_at IS NULL
+			UNION
+			SELECT s.id FROM under JOIN categories s ON s.parent_id = under.id
+			WHERE s.user_id = ? AND s.deleted_at IS NULL) `)
+		args = append(args, *q.CategoryID, userID, userID)
+	}
 	b.WriteString(`SELECT ` + itemColumns)
 	if search {
 		// The search starts from the FTS5 match and joins items by primary key.
@@ -156,30 +185,24 @@ func listQuery(userID string, q ListQuery) (string, []any) {
 			JOIN items_fts_rowids m ON m.fts_rowid = items_fts.rowid
 			JOIN items i ON i.id = m.item_id
 			LEFT JOIN content_types ct ON ct.id = i.type_id
-			WHERE items_fts MATCH ? AND i.user_id = ? AND i.deleted_at IS NULL`)
-		args = append(args, matchExpression(q.Words), userID)
+			WHERE items_fts MATCH ? AND i.deleted_at IS NULL`)
+		args = append(args, matchExpression(q.Words))
 	} else {
-		b.WriteString(itemsFrom + ` WHERE i.user_id = ? AND i.deleted_at IS NULL`)
+		b.WriteString(itemsFrom + ` WHERE i.deleted_at IS NULL`)
+	}
+	// The items of userID only (RG-90): a category names the user on both sides of its OR. Named here
+	// too, the user would make SQLite read every item of theirs instead of those of the category.
+	if q.CategoryID != nil {
+		b.WriteString(` AND ` + filedUnder("?"))
+		args = append(args, userID, userID, userID)
+	} else {
+		b.WriteString(` AND i.user_id = ?`)
 		args = append(args, userID)
 	}
 	if q.TypeKey != nil {
 		// content_types is shared by every user (ADR-0022).
 		b.WriteString(` AND i.type_id = (SELECT id FROM content_types WHERE key = ? AND deleted_at IS NULL)`)
 		args = append(args, *q.TypeKey)
-	}
-	if q.CategoryID != nil {
-		// The user's live category and every live category below it; nothing when the category is
-		// deleted, unknown or another user's, even for an item pointing at it (items.category_id
-		// has no composite foreign key). UNION without a column for the depth: a loop ends
-		// (category-levels design D1).
-		b.WriteString(` AND i.category_id IN (
-			WITH RECURSIVE under(id) AS (
-			  SELECT c.id FROM categories c WHERE c.id = ? AND c.user_id = ? AND c.deleted_at IS NULL
-			  UNION
-			  SELECT s.id FROM under JOIN categories s ON s.parent_id = under.id
-			  WHERE s.user_id = ? AND s.deleted_at IS NULL)
-			SELECT id FROM under)`)
-		args = append(args, *q.CategoryID, userID, userID)
 	}
 	for _, tagID := range q.TagIDs {
 		b.WriteString(` AND EXISTS (SELECT 1 FROM item_tags it JOIN tags t ON t.id = it.tag_id AND t.user_id = it.user_id
@@ -233,10 +256,16 @@ func listQuery(userID string, q ListQuery) (string, []any) {
 func matchExpression(words []string) string {
 	quoted := make([]string, len(words))
 	for i, word := range words {
-		quoted[i] = `"` + strings.ReplaceAll(word, `"`, `""`) + `"*`
+		quoted[i] = ftsString(word) + `*`
 	}
 	return strings.Join(quoted, " ")
 }
+
+// ftsString is s as a string of FTS5: a phrase whose words must follow each other, where nothing is a
+// syntax. Its quotes are doubled, and a zero byte, which would end the expression there, is a space.
+func ftsString(s string) string { return `"` + ftsQuotes.Replace(s) + `"` }
+
+var ftsQuotes = strings.NewReplacer(`"`, `""`, "\x00", " ")
 
 // searchError is the error of a failed search. SQLite's messages can quote the MATCH
 // expression, hence the user's query (« no such column: <word> »), so an error of the driver
@@ -250,9 +279,10 @@ func searchError(err error) error {
 	return fmt.Errorf("search items: %w", err)
 }
 
-// loadAssetsAndTags reads the assets and the live tags of items in bulk, a query per table and
-// per bulkChunk ids, and sets them on each item; every query is filtered by userID (RG-90).
-func loadAssetsAndTags(ctx context.Context, db querier, userID string, items []Item) error {
+// loadParts reads the assets, the covers, the live tags and the other categories of items in bulk, a
+// query per table and per bulkChunk ids, and sets them on each item; every query is filtered by userID
+// (RG-90). It leaves the links with other items to loadLinks: a list shows none.
+func loadParts(ctx context.Context, db querier, userID string, items []Item) error {
 	for i := range items {
 		items[i].Assets = []Asset{}
 	}
@@ -261,17 +291,30 @@ func loadAssetsAndTags(ctx context.Context, db querier, userID string, items []I
 	}); err != nil {
 		return err
 	}
-	return loadTags(ctx, db, userID, items)
+	if err := loadCovers(ctx, db, userID, items); err != nil {
+		return err
+	}
+	return loadClassification(ctx, db, userID, items)
 }
 
-// loadTags reads the live tags of items in bulk, a query per bulkChunk ids, and sets them on each
-// item; every query is filtered by userID (RG-90).
-func loadTags(ctx context.Context, db querier, userID string, items []Item) error {
+// loadClassification reads the live tags and the other categories of items in bulk, a query per table
+// and per bulkChunk ids, and sets them on each item; every query is filtered by userID (RG-90).
+func loadClassification(ctx context.Context, db querier, userID string, items []Item) error {
 	for i := range items {
-		items[i].TagIDs = []int64{}
+		items[i].TagIDs, items[i].SecondaryCategoryIDs = []int64{}, []int64{}
 	}
 	return inChunks(userID, items, func(in string, args []any, index map[string]int) error {
-		return bulkTags(ctx, db, in, args, items, index)
+		if err := bulkTags(ctx, db, in, args, items, index); err != nil {
+			return err
+		}
+		others, err := bulkSecondaryCategories(ctx, db, in, args)
+		if err != nil {
+			return err
+		}
+		for itemID, ids := range others {
+			items[index[itemID]].SecondaryCategoryIDs = ids
+		}
+		return nil
 	})
 }
 

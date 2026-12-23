@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ghislain95/hippo/backend/internal/analysis/envelopetest"
 	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
 	"github.com/ghislain95/hippo/backend/internal/analysis/schema"
 )
@@ -14,7 +15,7 @@ import (
 
 const (
 	movedHead = `{"type":{"key":"resource"},"category":{"id":5},"tags":["a-b","c-d"],"title":"Vannelle","fiche":`
-	movedTail = `,"language":"fr","freshness":"dated","content_ok":true,"content_issue":null}`
+	movedTail = `,"language":"fr","freshness":"dated","content_ok":true,"content_issue":null,` + envelopetest.Rest + `}`
 	// movedFiche is a resource with one free section, without its end.
 	movedFiche = `{"template":"resource","name":"Vannelle","what_it_is":"Une librairie.","use_cases":["Limiter."],"when_to_use":null,` +
 		`"url":null,"pricing":null,"alternatives":[]`
@@ -78,6 +79,16 @@ func TestRepairMoves(t *testing.T) {
 				`},"alternatives":[{"name":"Guichet","note":""}]`,
 			strings.Replace(movedFiche, `"alternatives":[]`, `"alternatives":[{"name":"Guichet","note":null}]`, 1) + sectionsJSON(configuration), 0, 1,
 		},
+		// The number of sections has no bound (RG-103, analysis-prompt-13 design D9).
+		{
+			"a fifth section", own + `,"details":[{"heading":"a","body":"Un de plus."},{"heading":"b","body":"Deux de plus."},{"heading":"c","body":"Trois de plus."}],"tips":["Quatre de plus."]}`,
+			movedFiche + sectionsJSON(configuration, `{"heading":"a","body":"Un de plus."}`, `{"heading":"b","body":"Deux de plus."}`,
+				`{"heading":"c","body":"Trois de plus."}`, `{"heading":"Astuces","body":"Quatre de plus."}`), 2, 0,
+		},
+		{
+			"a fiche that has five of its own", movedFiche + `,"extra_sections":[` + configuration + strings.Repeat(`,{"heading":"Autre","body":"Deux mots."}`, 4) + `],"key_points":` + limits + `}`,
+			movedFiche + `,"extra_sections":[` + configuration + strings.Repeat(`,{"heading":"Autre","body":"Deux mots."}`, 4) + "," + points + `]}`, 1, 0,
+		},
 
 		{"a name that no type knows", own + `,"remarks":["Une seule instance."]}`, "", 0, 0},
 		{"a name of another type left out of the table", own + `,"city":"Lille centre"}`, "", 0, 0},
@@ -96,8 +107,6 @@ func TestRepairMoves(t *testing.T) {
 		{"a heading too long", own + `,"details":[{"heading":"` + long + `","body":"Faire ceci."}]}`, "", 0, 0},
 		{"a heading that the fiche has", own + `,"details":[{"heading":" configuration ","body":"Une seule instance."}]}`, "", 0, 0},
 		{"two members under one heading", own + `,"summary":"Une seule instance.","tldr":"Pas de partage."}`, "", 0, 0},
-		{"a fifth section", own + `,"details":[{"heading":"a","body":"Un de plus."},{"heading":"b","body":"Deux de plus."},{"heading":"c","body":"Trois de plus."}],"tips":["Quatre de plus."]}`, "", 0, 0},
-		{"a fiche that has five of its own", movedFiche + `,"extra_sections":[` + configuration + strings.Repeat(`,{"heading":"Autre","body":"Deux mots."}`, 4) + `],"key_points":` + limits + `}`, "", 0, 0},
 		{"one section that is no list", own + `,"details":{"heading":"Un","body":"Faire ceci."}}`, "", 0, 0},
 		{"one that can move beside one that cannot", own + `,"key_points":` + limits + `,"remarks":["Une seule instance."]}`, "", 0, 0},
 		{"a member of its own type beside the fiche", own + `},"when_to_use":"Pour une seule instance."`, "", 0, 0},

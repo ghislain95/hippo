@@ -9,7 +9,7 @@ import { useTheme } from '@/ui/theme/useTheme';
 import { templateTexts } from '../texts';
 import { Facts, type Fact } from './Facts';
 import { FicheLink } from './FicheLink';
-import { FicheText } from './FicheText';
+import { Lead } from './Lead';
 import { mapsUrl } from './mapsUrl';
 import { Part } from './Part';
 import { TextList } from './TextList';
@@ -17,7 +17,7 @@ import { TextList } from './TextList';
 type Fiche = components['schemas']['FichePlace'];
 
 /**
- * A place (I1): name, kind, city and address, « Ouvrir dans Plans » on its search, what to do,
+ * A place (I1): what to do, its name, kind, city and address, « Ouvrir dans Plans » on its search,
  * practical information, the best time and the website; a null value or an empty list without its
  * label (RG-42).
  */
@@ -34,30 +34,28 @@ export function PlaceTemplate({ fiche }: { fiche: Fiche }) {
     facts.push({ label: templateTexts.address, value: fiche.address, selectable: true });
   }
   return (
-    <View style={{ gap: theme.spacing.xl }}>
+    <>
+      <Lead title={templateTexts.whatToDo} text={fiche.what_to_do} />
       <View style={{ gap: theme.spacing.sm }}>
         <Facts facts={facts} layout="rows" />
         <OpenInMaps query={fiche.maps_query} />
       </View>
-      <Part title={templateTexts.whatToDo}>
-        <FicheText text={fiche.what_to_do} />
-      </Part>
       {fiche.practical_info.length === 0 ? null : (
-        <Part title={templateTexts.practicalInfo}>
+        <Part id="practical_info" title={templateTexts.practicalInfo}>
           <TextList items={fiche.practical_info} />
         </Part>
       )}
       {fiche.best_time === null ? null : (
-        <Part title={templateTexts.bestTime}>
+        <Part id="best_time" title={templateTexts.bestTime}>
           <ThemedText selectable>{fiche.best_time}</ThemedText>
         </Part>
       )}
       {fiche.website === null ? null : (
-        <Part title={templateTexts.website}>
+        <Part id="website" title={templateTexts.website}>
           <FicheLink link={fiche.website} />
         </Part>
       )}
-    </View>
+    </>
   );
 }
 

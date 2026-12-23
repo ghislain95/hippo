@@ -297,15 +297,30 @@ func (r *ReelReader) refusal(ctx context.Context, step string, answer response, 
 		return fmt.Errorf("video of the reel: %w", ctx.Err())
 	}
 	failure := &ReelError{Outcome: store.VoiceUnavailable, Status: answer.Status, LeftAlone: true}
-	switch {
-	case answer.URL != nil && capture.IsInstagram(answer.URL.Hostname()) && strings.HasPrefix(answer.URL.Path, loginPath):
-		failure.Reason = "instagram_login"
-	case answer.Status == http.StatusTooManyRequests:
-		failure.Reason = "instagram_wait"
-	case err != nil:
-		failure.Reason, failure.LeftAlone = step+classify(ctx, err), false
-	default:
-		return nil
+	if failure.Reason = instagramRefusal(answer, true); failure.Reason != "" {
+		return failure
 	}
-	return failure
+	if err != nil {
+		failure.Reason, failure.LeftAlone = step+classify(ctx, err), false
+		return failure
+	}
+	return nil
+}
+
+// instagramRefusal tells why Instagram asks, by answer, to wait or to log in, "" when it does not.
+// asked tells that answer is about a reel or a post, whoever gives it: its images have another host.
+// The login page refuses them only: Instagram shows the rest, a profile for one, to its members alone.
+func instagramRefusal(answer response, asked bool) string {
+	switch {
+	case asked && isLogin(answer):
+		return reasonLogin
+	case answer.Status == http.StatusTooManyRequests && (asked || answer.URL != nil && capture.IsInstagram(answer.URL.Hostname())):
+		return "instagram_wait"
+	}
+	return ""
+}
+
+// isLogin tells whether answer comes from the page where Instagram sends who it wants to know.
+func isLogin(answer response) bool {
+	return answer.URL != nil && capture.IsInstagram(answer.URL.Hostname()) && strings.HasPrefix(answer.URL.Path, loginPath)
 }

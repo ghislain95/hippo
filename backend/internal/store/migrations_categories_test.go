@@ -53,6 +53,7 @@ func sequenceOf(t *testing.T, db *sql.DB) int64 {
 }
 
 func TestMigrationCategories(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("adds a null column, changes no row and leaves the sequence", func(t *testing.T) {

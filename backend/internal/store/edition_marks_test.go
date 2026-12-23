@@ -22,6 +22,7 @@ func statesOf(t *testing.T, st *store.Store, userID, date string) []store.StoryS
 }
 
 func TestMarkEditionStory(t *testing.T) {
+	t.Parallel()
 	t.Run("changes the fields sent alone, and a dismissal reads the event", func(t *testing.T) {
 		st, _, userID, _ := readingStore(t)
 		storetest.AddEdition(t, st, userID, writtenOf("2026-12-16", editionTime))
@@ -96,6 +97,7 @@ func TestMarkEditionStory(t *testing.T) {
 }
 
 func TestMarkEditionReadEvents(t *testing.T) {
+	t.Parallel()
 	t.Run("the first mark reads the unread events, a later one none", func(t *testing.T) {
 		st, _, userID, otherID := readingStore(t)
 		storetest.AddEdition(t, st, userID, editionOf("2026-12-16", editionTime))
@@ -130,6 +132,7 @@ func TestMarkEditionReadEvents(t *testing.T) {
 }
 
 func TestEditionGestures(t *testing.T) {
+	t.Parallel()
 	t.Run("gives the defaults to a user who never changed it, and each user their own", func(t *testing.T) {
 		st, _, userID, otherID := readingStore(t)
 		read := func(id string) store.EditionGestures {

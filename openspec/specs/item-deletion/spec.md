@@ -1,12 +1,12 @@
 # item-deletion Specification
 
 ## Purpose
-Deletes an item for good through `DELETE /api/items/{item_id}`: its fiche, extracted content, tags and image files go, a tombstone without content stays 30 days for the offline sync, then is purged; image files left behind by a crash are removed at start-up.
+Deletes an item for good through `DELETE /api/items/{item_id}`: its fiche, extracted content, tags, categories and image files go, a tombstone without content stays 30 days for the offline sync, then is purged; image files left behind by a crash are removed at start-up.
 
 ## Requirements
 
 ### Requirement: Deleting an item removes it for good
-`DELETE /api/items/{item_id}` SHALL answer `204` and, in one write, remove from the item every content (title, URL, notes, annotations, extracted content, transcript of a reel, fiche, classification), its tags and its images, leaving a tombstone that the sync answers until purged. The item SHALL then answer `404` everywhere it was read (RG-79, RG-106, ADR-0018, ADR-0035).
+`DELETE /api/items/{item_id}` SHALL answer `204` and, in one write, remove from the item every content (title, URL, notes, annotations, extracted content, transcript of a reel, fiche, classification), its other categories, its subjects, its question to search, its tags and its images, leaving a tombstone that the sync answers until purged. The item SHALL then answer `404` everywhere it was read (RG-79, RG-106, ADR-0018, ADR-0035).
 
 #### Scenario: A deleted item is gone from reading and search
 - **GIVEN** an `analyzed` link of the user whose fiche and annotations hold the word `zanzibar`
@@ -32,6 +32,16 @@ Deletes an item for good through `DELETE /api/items/{item_id}`: its fiche, extra
 - **GIVEN** an `analyzed` reel of the user with its transcript, whose transcription cost 0.004
 - **WHEN** the user deletes it
 - **THEN** the database holds no part of the transcript, and the month's spend still counts the 0.004
+
+#### Scenario: A deleted item leaves its other categories empty
+- **GIVEN** an item of the user in « IA », and in « Plantes » as another category, the only one of « Plantes »
+- **WHEN** the user deletes the item, then « Plantes »
+- **THEN** both answers are `204`
+
+#### Scenario: The subjects and the question go with the item
+- **GIVEN** an `analyzed` link of the user with a subject and a question that hold the word `zanzibar`
+- **WHEN** the user deletes it
+- **THEN** the database holds `zanzibar` in no table
 
 ### Requirement: The images of a deleted item are removed from disk
 Deleting an image item SHALL make its assets answer `404` and remove their files under the assets folder. A file that cannot be removed SHALL not fail the deletion: the answer is still `204`, and the file is removed at the next start-up (RG-79, ADR-0004).
@@ -145,12 +155,17 @@ At start-up and every night just before the nightly backup, every former tag nam
 - **THEN** the item carries a new tag `golang` and `api`, and not `rust`
 
 ### Requirement: Orphan image files are removed at start-up
-Before the service accepts requests, every file of a user's assets folder named as an asset (`<ULID>.<jpg|png|heic|webp>`) that no asset of that user references SHALL be removed and their number logged. Any other file or folder SHALL be left as is. When the database holds no asset at all while files exist, nothing SHALL be removed and a warning SHALL be logged (RG-79, ADR-0004).
+Before the service accepts requests, every file of a user's assets folder named as an asset (`<ULID>.<jpg|png|heic|webp>`) that no asset nor cover of that user references SHALL be removed and their number logged. Any other file or folder SHALL be left as is. When the database holds no asset nor cover at all while files exist, nothing SHALL be removed and a warning SHALL be logged (RG-79, RG-147, ADR-0004).
 
 #### Scenario: A file left by a crash during a capture is removed
 - **GIVEN** an image file of the user in the assets folder, named as an asset, that no asset references, and a referenced image file
 - **WHEN** the service starts
 - **THEN** the first file is removed, the referenced file is kept, and a log line counts one removed file
+
+#### Scenario: The file of a cover is not an orphan
+- **GIVEN** a link with its cover, no captured image, and an image file that nothing references
+- **WHEN** the service starts
+- **THEN** the file of the cover is kept and the other one removed
 
 #### Scenario: Unknown files are left alone
 - **GIVEN** the files `.DS_Store`, `@eaDir/x.jpg` and `notes.txt` in the user's assets folder

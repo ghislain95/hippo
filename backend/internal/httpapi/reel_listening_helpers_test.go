@@ -244,6 +244,8 @@ func newReelFixtureAt(t *testing.T, dbPath string, change ...func(*voiceBounds))
 			t.Fatal(err)
 		}
 		cfg.Temp = tmp
+		// The real copier of the images: one sent by mistake would reach the AI, where a test looks for it.
+		cfg.Copier = imagecopy.NewCopier([]string{os.Args[0], imagecopy.ChildCommand}, imagecopy.DefaultLimits())
 		client, err := mistral.New(voiceKey, mistral.WithEndpoint(bounds.endpoint), mistral.WithTimeout(bounds.client))
 		if err != nil {
 			t.Fatal(err)

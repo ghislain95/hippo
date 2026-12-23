@@ -1,0 +1,31 @@
+{
+  "what": "La même nouvelle racontée par deux sites. Le second ne dit rien de plus.",
+  "subjects": [
+    "pont de Morvelle"
+  ],
+  "older": {
+    "title": "Le pont de Morvelle fermé six mois pour travaux",
+    "text": [
+      "Le pont de Morvelle ferme le 2 mars pour six mois. Ses câbles, posés en 1974, doivent être remplacés.",
+      "Les voitures passeront par le pont des Tanneurs, à 3 km en aval.",
+      "Les piétons et les vélos garderont un passage sur le côté nord.",
+      "Le chantier coûte 4,2 millions d'euros, payés par le département.",
+      "Les travaux s'arrêtent en cas de crue."
+    ]
+  },
+  "newer": {
+    "title": "Morvelle : six mois sans pont pour les voitures",
+    "text": [
+      "À partir du 2 mars, les voitures ne passeront plus sur le pont de Morvelle, pour six mois.",
+      "Le département remplace les câbles de 1974, un chantier de 4,2 millions d'euros.",
+      "Une déviation est prévue par le pont des Tanneurs, à 3 km.",
+      "Vélos et piétons pourront toujours traverser, côté nord."
+    ]
+  },
+  "expected": {
+    "link": false,
+    "any": [],
+    "never": [],
+    "look": "Si same_subject vaut true, adds est vide."
+  }
+}

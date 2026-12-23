@@ -3,6 +3,8 @@ package store_test
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -41,7 +43,74 @@ func (e *editEnv) fullItem(t *testing.T, clientID string) store.Item {
 	}
 	storetest.GiveVoice(t, e.st, e.owner, item.ID, e.clock.Now(), store.VoiceRead, "zanzibar spoken", 0.004)
 	storetest.GiveScreen(t, e.st, e.owner, item.ID, e.clock.Now(), store.ScreenRead, "zanzibar written", "zanzibar shown", 0.003)
+	storetest.SetRelatedAnalyzedAt(t, e.path, e.owner, item.ID, e.clock.Now())
 	return e.item(t, e.owner, item.ID)
+}
+
+// aboutSomething is a new analysed link of the owner whose subject and question hold name.
+func (e *editEnv) aboutSomething(t *testing.T, name string) string {
+	t.Helper()
+	return e.aboutWithNote(t, name, nil)
+}
+
+// aboutWithNote is aboutSomething with the capture note note, nil for none.
+func (e *editEnv) aboutWithNote(t *testing.T, name string, note *string) string {
+	t.Helper()
+	ctx := context.Background()
+	in, nb := link("https://example.com/about/"+name), testBatch
+	in.UserNote = note
+	id := extracted(t, e.st, e.owner, in, store.Extraction{Mode: "full", ContentText: ptr("Body")}).ID
+	if note != nil {
+		nb.Notes = map[string]string{id: *note}
+	}
+	batchID, moved, err := e.st.SubmitBatch(ctx, e.owner, nb, []string{id})
+	if err != nil || len(moved) != 1 {
+		t.Fatalf("SubmitBatch = %v, %v", moved, err)
+	}
+	a := validTip(e.categoryID(t, "Dev"))
+	a.Subjects, a.WebQuestion = []string{name}, ptr("Que voir à "+name+" ?")
+	if written, err := e.st.WriteAnalysis(ctx, e.owner, batchID, id, 0, a); err != nil || written.Settlement != store.SettledAnalyzed {
+		t.Fatalf("WriteAnalysis = %+v, %v", written, err)
+	}
+	if got := storetest.WebQuestion(t, e.path, e.owner, id); got == nil || !strings.Contains(*got, name) {
+		t.Fatalf("question %v, want one about %s", got, name)
+	}
+	return id
+}
+
+// Requirement « An analysis keeps the question to search, for a link only » of
+// openspec/changes/analysis-prompt-13/specs/item-analysis (RG-34).
+func TestQuestionAndNote(t *testing.T) {
+	t.Parallel()
+	question := func(t *testing.T, e *editEnv, id string) bool {
+		t.Helper()
+		return storetest.WebQuestion(t, e.path, e.owner, id) != nil
+	}
+
+	t.Run("Changing the capture note clears the question", func(t *testing.T) {
+		e := newEditEnv(t)
+		for name, note := range map[string]*string{"Rome": ptr("pour les vacances"), "Ostie": nil} {
+			id := e.aboutWithNote(t, name, ptr("pour le voyage"))
+			e.mustEdit(t, id, store.ItemEdit{UserNote: store.Change[string]{Set: true, Value: note}})
+			if question(t, e, id) {
+				t.Errorf("%s: the question is still there", name)
+			}
+		}
+		id := e.aboutSomething(t, "Naples")
+		again, created := capture(t, e.st, e.owner, link("https://example.com/about/Naples"), appendNote("pour le voyage", nil))
+		if created || again.ID != id || question(t, e, id) {
+			t.Errorf("captured again with a note: item %s, created %t; want %s without a question", again.ID, created, id)
+		}
+	})
+
+	t.Run("another edit, or the same note, keeps the question", func(t *testing.T) {
+		e := newEditEnv(t)
+		id := e.aboutWithNote(t, "Rome", ptr("pour le voyage"))
+		e.mustEdit(t, id, store.ItemEdit{IsPinned: ptr(true), UserNote: store.Change[string]{Set: true, Value: ptr("pour le voyage")}})
+		if !question(t, e, id) {
+			t.Error("the question is gone")
+		}
+	})
 }
 
 // remove runs DeleteItem for userID a minute after the previous write.
@@ -54,6 +123,7 @@ func (e *editEnv) remove(t *testing.T, userID, itemID string) (store.DeletedItem
 // TestDeleteItem follows design D6 of edit-and-delete: the item becomes a tombstone without
 // content in one transaction, its dependant rows go, its asset rows are returned for the files.
 func TestDeleteItem(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("a live item becomes a tombstone without content", func(t *testing.T) {
@@ -79,6 +149,7 @@ func TestDeleteItem(t *testing.T) {
 			"schema_version", "envelope_version", "last_error", "read_progress_at", "analysis_cost_micro_usd",
 			"voice_outcome", "voice_at", "transcript", "transcript_model",
 			"screen_outcome", "screen_at", "screen_text", "screen_shown", "screen_model", "screen_prompt_version",
+			"web_question", "related_analyzed_at",
 		} {
 			if row[column] != nil {
 				t.Errorf("%s = %#v, want NULL", column, row[column])
@@ -100,6 +171,37 @@ func TestDeleteItem(t *testing.T) {
 		}
 		if _, err := e.st.Item(ctx, e.owner, item.ID); !errors.Is(err, store.ErrNotFound) {
 			t.Errorf("Item after the deletion: %v, want ErrNotFound", err)
+		}
+	})
+
+	t.Run("its other categories are deleted with it, those of another item stay", func(t *testing.T) {
+		e := newEditEnv(t)
+		ia, dev := e.categoryID(t, "IA"), e.categoryID(t, "Dev")
+		gone, kept := e.filedAlso(t, ia, dev), e.filedAlso(t, ia, dev)
+		if _, err := e.remove(t, e.owner, gone.ID); err != nil {
+			t.Fatal(err)
+		}
+		rows := slices.DeleteFunc(dumpRows(t, rawDB(t, e.path)), func(line string) bool { return !strings.HasPrefix(line, "item_categories: ") })
+		if len(rows) != 1 || !strings.Contains(rows[0], kept.ID) {
+			t.Errorf("rows left = %v, want that of the item kept", rows)
+		}
+	})
+
+	// Requirement « Deleting an item removes it for good » of
+	// openspec/changes/analysis-prompt-13/specs/item-deletion.
+	t.Run("The subjects and the question go with the item", func(t *testing.T) {
+		e := newEditEnv(t)
+		gone, kept := e.aboutSomething(t, "zanzibar"), e.aboutSomething(t, "Ostie")
+		if _, err := e.remove(t, e.owner, gone); err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range dumpRows(t, rawDB(t, e.path)) {
+			if strings.Contains(line, "zanzibar") {
+				t.Errorf("the database still holds %s", line)
+			}
+		}
+		if got := storetest.Subjects(t, e.path, e.owner, kept); !slices.Equal(got, []string{"Ostie"}) {
+			t.Errorf("subjects of the item kept: %q", got)
 		}
 	})
 
@@ -126,8 +228,8 @@ func TestDeleteItem(t *testing.T) {
 		if n := store.CaptureIDCountForTest(t, e.st, e.owner, img.ID); n != 0 {
 			t.Errorf("%d capture ids, want 0", n)
 		}
-		if _, err := e.st.Asset(ctx, e.owner, in.Asset.ID); !errors.Is(err, store.ErrNotFound) {
-			t.Errorf("Asset after the deletion: %v, want ErrNotFound", err)
+		if _, err := e.st.ServedImage(ctx, e.owner, in.Asset.ID); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("ServedImage after the deletion: %v, want ErrNotFound", err)
 		}
 		// The other item keeps its two tags, its attempt and its client id.
 		if n := store.ItemTagRowsForTest(t, e.st, e.owner); n != 2 {

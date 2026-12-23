@@ -1,0 +1,128 @@
+<referentiel>
+<types>
+tech_article | Article technique | active | Article, annonce, notes de version, billet de blog technique.
+tutorial | Tuto | active | Marche à suivre pour obtenir un résultat.
+tip | Astuce | active | Conseil court et pratique.
+recipe | Recette | active | Recette de cuisine.
+place | Lieu | active | Endroit à visiter : restaurant, bar, musée, balade, ville.
+resource | Ressource | active | Outil, librairie, dépôt, site ou service à retenir.
+note | Note perso | active | Idée, chose entendue, réflexion personnelle.
+</types>
+<categories>
+1 | Dev | active | 0 élément | Développement logiciel : langages, frameworks, bases de données, conception, tests.
+2 | Dev › Java & Spring | active | 0 élément | Le langage Java, Spring et Spring Boot : versions, bibliothèques, build, tests.
+3 | Dev › Bases de données | active | 0 élément | SQL et NoSQL : modélisation, requêtes, index, performances, migrations.
+4 | Dev › Front & mobile | active | 0 élément | Interfaces web et applications mobiles : React, JavaScript, TypeScript, CSS.
+5 | Dev › Architecture & pratiques | active | 0 élément | Conception, API, tests, revue de code et méthodes de travail, quel que soit le langage.
+6 | IA | active | 0 élément | Intelligence artificielle, en particulier appliquée au développement.
+7 | IA › Outils & agents | active | 0 élément | Assistants de code, agents et outils construits sur l'IA.
+8 | IA › Modèles | active | 0 élément | Modèles d'IA : sorties, comparaisons, capacités, prix, fonctionnement.
+9 | IA › Usages au quotidien | active | 0 élément | Se servir de l'IA hors du développement : écrire, chercher, s'organiser.
+10 | Infra & DevOps | active | 0 élément | Infrastructure, déploiement, exploitation, réseau, NAS.
+11 | Infra & DevOps › Conteneurs & orchestration | active | 0 élément | Docker, images, Compose, Kubernetes, Helm.
+12 | Infra & DevOps › CI/CD | active | 0 élément | Intégration et déploiement continus : pipelines, GitHub Actions, livraison.
+13 | Infra & DevOps › Cloud | active | 0 élément | Services des hébergeurs cloud : GCP, AWS, Azure, coûts.
+14 | Infra & DevOps › Auto-hébergement | active | 0 élément | Services installés chez soi : NAS, serveur maison, sauvegardes, réseau.
+15 | Actu tech | active | 0 élément | Actualités et annonces du monde de la tech qui ne relèvent pas d'un domaine précis.
+16 | Maison & quotidien | active | 0 élément | Entretien de la maison, astuces de la vie de tous les jours.
+17 | Maison & quotidien › Ménage | active | 0 élément | Nettoyer, laver, détacher, désodoriser.
+18 | Maison & quotidien › Bricolage | active | 0 élément | Réparer, monter, peindre, choisir ses outils et ses matériaux.
+19 | Maison & quotidien › Astuces pratiques | active | 0 élément | Petites solutions du quotidien qui ne sont ni du ménage ni du bricolage.
+20 | Cuisine | active | 0 élément | Recettes, techniques et astuces de cuisine.
+21 | Plantes | active | 0 élément | Entretien des plantes d'intérieur et d'extérieur.
+22 | Jeux vidéo | active | 0 élément | Jeux, matériel, émulation.
+23 | Voyages & sorties | active | 0 élément | Lieux à visiter, restaurants, sorties, voyages.
+24 | Voyages & sorties › Lille | active | 0 élément | Restaurants, sorties et lieux de Lille et de ses environs.
+</categories>
+<tags>
+</tags>
+</referentiel>
+<element>
+forme: link
+url: https://notes.example.org/brumeline/7.0
+site: Brumeline
+titre_original: Brumeline 7.0 release notes
+extraction: complète
+contenu_tronqué: non
+</element>
+<contenu>
+Brumeline 7.0 release notes
+
+Released on 18 November 2026. Brumeline is a batch framework for the JVM. This is a major release: read "Upgrading from 6.x" before you change the version.
+
+Requirements
+
+Java 21 is now the minimum. Java 17 is no longer supported. Java 25 is tested and recommended.
+Spring Boot 3.5 or 4.0. Support for Spring Boot 3.3 and 3.4 has been removed.
+PostgreSQL 15 or later, MariaDB 10.11 or later, or H2 2.3 for tests only. Oracle 19c still works but is deprecated and will be removed in 8.0.
+
+New features
+
+Partitioned steps. A step can be split into partitions that run on several instances. Set brumeline.partition.grid-size (default 8, maximum 256). A partition that fails is retried 3 times, then marked FAILED without stopping the others.
+
+Checkpoint compression. Checkpoints are compressed with Zstandard, level 3 by default (brumeline.checkpoint.compression-level, from 1 to 19). On our reference job of 12 million rows, the checkpoint table went from 4.1 GB to 620 MB, and writing a checkpoint from 48 ms to 19 ms.
+
+Virtual threads. Set brumeline.executor.type=virtual to run the item processors on virtual threads. With 400 concurrent HTTP calls per step, throughput went from 1150 to 3900 items per second. There is no gain for processors that only compute: 5200 items per second before, 5150 after.
+
+Dry run. brumeline run invoices --dry-run reads and processes the items and writes nothing. It prints the number of items read, filtered and rejected.
+
+Cron with time zones. @BrumelineSchedule accepts a zone attribute. Without it, the schedule uses UTC, not the zone of the server as before.
+
+@BrumelineSchedule(cron = "0 30 2 * * *", zone = "Europe/Paris")
+public Job nightlyInvoices() { ... }
+
+Changed defaults
+
+brumeline.chunk-size: 100 becomes 500.
+brumeline.retry.max-attempts: 5 becomes 3.
+brumeline.lock.ttl: 60s becomes 30s. A job whose heartbeat is slower than that loses its lock: raise it if your steps block for long.
+brumeline.metrics.enabled: false becomes true. Metrics are named brumeline.step.duration, brumeline.step.items and brumeline.lock.lost.
+
+Removed
+
+JobRepositoryFactoryBean: use JobRepositoryBuilder.
+The XML configuration (brumeline-xml). There is no replacement, jobs must be declared in Java.
+brumeline.legacy-ids. Identifiers are now UUID version 7.
+The class StepListenerSupport: implement StepListener, all its methods are now default methods.
+
+Upgrading from 6.x
+
+1. Upgrade to 6.4.2 first. Upgrading from an earlier version fails with BRU-1042.
+2. Let the running jobs finish. A job started with 6.x cannot be resumed by 7.0.
+3. Back up the tables bru_job, bru_step and bru_checkpoint.
+4. Run the migration:
+
+brumeline migrate --from 6.4 --to 7.0 --lock-timeout 10s
+
+On a table of 50 million steps, it took 14 minutes and held an exclusive lock on bru_step for 9 seconds.
+5. Replace the starter:
+
+<dependency>
+  <groupId>org.example.brumeline</groupId>
+  <artifactId>brumeline-spring-boot-starter</artifactId>
+  <version>7.0.0</version>
+</dependency>
+
+6. Restart the instances one by one. 6.4.2 and 7.0.0 must not run together for more than the time of the rollout: 6.4.2 ignores the new lock format after 24 hours.
+
+Fixed
+
+A job cancelled during its last chunk was reported COMPLETED (issue 3318).
+The scheduler ran a job twice when the clock moved back in autumn (issue 3340).
+A memory leak in the CSV reader with files over 2 GB (issue 3297).
+Wrong count of skipped items with fault-tolerant steps (issue 3355).
+
+Known issues
+
+Partitioned steps do not work with H2.
+With MariaDB 11.4, the migration needs innodb_lock_wait_timeout of at least 120.
+The dry run still sends the calls made by your own processors: put them behind a flag.
+
+Security
+
+CVE-2026-99871: a crafted job name could be written in the logs without escaping. Severity: medium, score 5.3. Fixed in 7.0.0 and 6.4.3.
+
+Support
+
+6.4 gets bug fixes until 31 May 2027 and security fixes until 30 November 2027. 5.x is no longer supported.
+</contenu>

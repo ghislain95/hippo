@@ -1,10 +1,12 @@
 // The texts of the « Revue de la nuit » block and of the review screen (review design D5, D6, D11).
 // Pure.
+import { alsoInLabel } from '@/features/classification/filingTexts';
 import { oneLine } from '@/features/classification/names';
 import { alertOf, type AlertText, type WriteOutcome } from '@/features/classification/problems';
 import { categoryPath, metaParts, NO_BREAK_SPACE, standingOf } from '@/features/library/itemText';
 import type { ReviewCounts, ReviewEntry } from '@/features/offline/queries';
 import { formatReviewDate } from '@/ui/dates';
+import type { Outline } from '@/features/fiche/templates/outline';
 import type { IconName } from '@/ui/Icon';
 import { itemCount } from '@/ui/itemCount';
 
@@ -81,9 +83,9 @@ export function categoryLine(count: number, parentPath: string | null): string {
     : `Sous ${oneLine(parentPath)} · ${itemCount(count)}`;
 }
 
-/** The line of a proposed type: its items get the generic fiche until it is accepted (RG-63). */
+/** The line of a proposed type: its count alone, an item given it by hand keeping its fiche (RG-60). */
 export function typeLine(count: number): string {
-  return `${itemCount(count)} · fiche générique`;
+  return itemCount(count);
 }
 
 /** The AI's reason, quoted; none when it gave none. */
@@ -106,6 +108,7 @@ export function reviewRowLabel(entry: ReviewEntry): string {
     summary.title,
     categoryPath(entry.category) ?? (standing.unsorted && 'À trier'),
     entry.category !== null && entry.categoryProposed && 'proposée',
+    alsoInLabel(entry.otherCategories),
     ...meta,
     entry.contentTypeName !== null && entry.typeProposed && 'proposé',
     standing.pending && 'en attente',
@@ -117,11 +120,61 @@ export function reviewRowLabel(entry: ReviewEntry): string {
     .join(', ');
 }
 
+/** « Lire la fiche entière · 5 sections »; no number when there is none, or when it is not known. */
+export function readWholeText(sections: number): string {
+  return sections === 0
+    ? READ_WHOLE
+    : `${READ_WHOLE} · ${sections}${NO_BREAK_SPACE}${sections < 2 ? 'section' : 'sections'}`;
+}
+
+const READ_WHOLE = 'Lire la fiche entière';
+
+/** The card of an item as VoiceOver reads it: what its row says, then the essential, whole. */
+export function reviewCardLabel(entry: ReviewEntry, { essential, sections }: Outline): string {
+  return [
+    [reviewRowLabel(entry), entry.summary.content_ok === false && 'contenu partiel']
+      .filter(Boolean)
+      .join(', '),
+    // The points between the parts are written here.
+    essential?.replace(/\.$/, ''),
+    readWholeText(sections.length).split(' · ').join(', '),
+  ]
+    .filter(Boolean)
+    .join('. ');
+}
+
+/** The gestures of the cards (RG-148). */
+export const deckTexts = {
+  back: 'Précédente',
+  all: 'Tout voir',
+  cards: 'En cartes',
+  correct: 'Corriger',
+  pass: 'Bien rangé',
+  later: 'Plus tard',
+  next: 'Suivante',
+  /** The last page, after every card. */
+  end: 'Tout est vu',
+  finish: 'Terminer la revue',
+} as const;
+
+/** The place of the card shown: « 3 sur 12 ». */
+export const placeText = (place: number, count: number) => `${place} sur ${count}`;
+
+/** « 2 propositions non traitées reviendront à la prochaine revue. » (RG-73); null without any. */
+export function untreatedText(count: number): string | null {
+  if (count === 0) {
+    return null;
+  }
+  return count === 1
+    ? '1 proposition non traitée reviendra à la prochaine revue.'
+    : `${count} propositions non traitées reviendront à la prochaine revue.`;
+}
+
 /** The gestures of an item of the review, by its context menu and VoiceOver (review-correct D2). */
 export const OPEN_ITEM = 'Ouvrir';
 export const CORRECT_ITEM = 'Corriger…';
 
-/** Below the items, above « Terminer la revue » (mockup R2). */
+/** Below the items of the list and on the last page, above « Terminer la revue » (mockup R2). */
 export const DONE_HELP = 'Tout est juste par défaut : corrige seulement ce qui est faux.';
 
 /** In place of the items when none was filed since the last review (T3). */

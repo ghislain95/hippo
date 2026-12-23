@@ -3,6 +3,7 @@ package analysis_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -57,6 +58,16 @@ func TestFreeSections(t *testing.T) {
 		if it.SchemaVersion == nil || *it.SchemaVersion != 2 {
 			t.Errorf("schema version %v, want 2", it.SchemaVersion)
 		}
+	})
+
+	t.Run("A fiche keeps every free section", func(t *testing.T) {
+		e := newResultsEnv(t)
+		sections := make([]string, 9)
+		for i := range sections {
+			sections[i] = fmt.Sprintf(`{"heading":"Sujet %d","body":"Le texte du sujet %d."}`, i+1, i+1)
+		}
+		fiche := withSections(json.RawMessage(resourceFiche), "["+strings.Join(sections, ",")+"]")
+		wantAnalysed(t, e.writtenWith(t, "resource", fiche), fiche)
 	})
 
 	t.Run("A free section is found by the search", func(t *testing.T) {

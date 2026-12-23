@@ -1,0 +1,33 @@
+{
+  "types": [
+    "recipe"
+  ],
+  "categories": [
+    "Maison & quotidien › Astuces pratiques"
+  ],
+  "max_secondary": 0,
+  "subjects": [
+    "bouillon"
+  ],
+  "web_question": false,
+  "content_ok": true,
+  "freshness": "timeless",
+  "must_contain": [
+    "500 g",
+    "laurier",
+    "45",
+    "chou",
+    "betterave",
+    "pomme de terre",
+    "4 mois"
+  ],
+  "must_not_contain": [
+    "thym",
+    "persil"
+  ],
+  "fiche_values": {
+    "prep_minutes": null
+  },
+  "max_missing_facts": 3,
+  "max_output_tokens": 3000
+}

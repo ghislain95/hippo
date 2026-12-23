@@ -2,7 +2,7 @@ import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 import { sha256Hex } from '@/features/offline/sha256';
 
 /** The schema version of the copy this build creates (`PRAGMA user_version`, design D3). */
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 12;
 
 /** The live copy's tables, or the next copy's a full sync fills (design D8). */
 export type CopyTarget = 'live' | 'next';
@@ -10,6 +10,7 @@ export type CopyTarget = 'live' | 'next';
 export type CopyTables = {
   items: string;
   itemTags: string;
+  itemCategories: string;
   categories: string;
   contentTypes: string;
   tags: string;
@@ -22,6 +23,7 @@ export function tablesOf(target: CopyTarget): CopyTables {
   return {
     items: `${prefix}items`,
     itemTags: `${prefix}item_tags`,
+    itemCategories: `${prefix}item_categories`,
     categories: `${prefix}categories`,
     contentTypes: `${prefix}content_types`,
     tags: `${prefix}tags`,
@@ -110,6 +112,45 @@ async function addAnalysisColumn(tx: CacheExecutor, target: CopyTarget): Promise
       await tx.run(`UPDATE ${items} SET analyzed_ms = ? WHERE key = ?`, [ms, row.key]);
     }
   }
+}
+
+/**
+ * Gives the summaries of a target the covers its items already have. Frozen with its entry
+ * (item-covers design D9).
+ */
+async function addCovers(tx: CacheExecutor, target: CopyTarget): Promise<void> {
+  const { items } = tablesOf(target);
+  await tx.exec(`
+    UPDATE ${items} SET summary = json_set(summary, '$.cover', json(json_extract(item, '$.cover')))
+    WHERE json_type(item, '$.cover') = 'object'`);
+}
+
+/**
+ * Adds the other categories of a target's items (RG-50, secondary-categories design D6), and fills
+ * them from the Item stored, as the server answered it: none without the member (an older server),
+ * nor for an item in À trier, and never the main one the copy shows, a pending write included. The
+ * summaries say them too: `json` around the subquery, since some versions of SQLite make a text of the
+ * list it answers. Frozen with entry 11.
+ */
+async function addItemCategories(tx: CacheExecutor, target: CopyTarget): Promise<void> {
+  const { items, itemCategories } = tablesOf(target);
+  await tx.exec(`
+    CREATE TABLE ${itemCategories} (
+      item_id TEXT NOT NULL,
+      category_id INTEGER NOT NULL,
+      PRIMARY KEY (item_id, category_id)
+    ) STRICT, WITHOUT ROWID;
+    INSERT OR IGNORE INTO ${itemCategories} (item_id, category_id)
+      SELECT i.id, other.value FROM ${items} i, json_each(i.item, '$.secondary_category_ids') other
+      WHERE other.type = 'integer' AND other.value <> i.category_id;
+    UPDATE ${items} SET summary = json_set(summary, '$.secondary_category_ids', json((
+        SELECT json_group_array(category_id) FROM ${itemCategories} WHERE item_id = ${items}.id)))
+      WHERE id IN (SELECT item_id FROM ${itemCategories});`);
+}
+
+/** The index of the live other categories, as those of `createIndexes`. Frozen with entry 11. */
+export async function indexItemCategories(tx: CacheExecutor): Promise<void> {
+  await tx.exec('CREATE INDEX item_categories_category ON item_categories (category_id)');
 }
 
 /**
@@ -218,6 +259,38 @@ export const MIGRATIONS: readonly ((tx: CacheExecutor) => Promise<void>)[] = [
         position INTEGER NOT NULL
       ) STRICT;`);
   },
+  // The covers (item-covers design D9): the NAS updates itself, the app does not. An app older than
+  // the covers stored them in the items it synced and left them out of the summaries its lists
+  // read; no later sync brings those items again.
+  async (tx) => {
+    await addCovers(tx, 'live');
+    if (await hasTable(tx, tablesOf('next').items)) {
+      await addCovers(tx, 'next');
+    }
+  },
+  // Entry 11 (secondary-categories design D6): the categories an item is in besides its main one.
+  // The NAS updates itself, the app does not: the items a newer server sent carry them already. It
+  // reads the items alone, whatever an entry before it did.
+  async (tx) => {
+    await addItemCategories(tx, 'live');
+    await indexItemCategories(tx);
+    if (await hasTable(tx, tablesOf('next').items)) {
+      await addItemCategories(tx, 'next');
+    }
+  },
+  // Entry 12 (review-deck design D4): the cards passed of a review left before « Terminer », one row
+  // each, in the order they were passed (`position`): the key of the card, the analysis the card of
+  // an item showed, and the `last_review_at` of that review as answered, null for a first one. The
+  // iPhone's own, never sent. Not in `tablesOf` either: a full sync keeps them.
+  async (tx) => {
+    await tx.exec(`
+      CREATE TABLE passed_cards (
+        position INTEGER PRIMARY KEY,
+        key TEXT NOT NULL UNIQUE,
+        analyzed_ms INTEGER,
+        last_review_at TEXT
+      ) STRICT;`);
+  },
 ];
 
 /**
@@ -262,10 +335,11 @@ export async function openCopy(db: CacheDb, fingerprint: string): Promise<void> 
       await tx.exec('PRAGMA secure_delete = ON');
       await dropNextCopy(tx);
       await tx.exec(`
-        DELETE FROM items; DELETE FROM item_tags; DELETE FROM categories;
+        DELETE FROM items; DELETE FROM item_tags; DELETE FROM item_categories;
+        DELETE FROM categories;
         DELETE FROM content_types; DELETE FROM tags; DELETE FROM items_fts;
         DELETE FROM editions; DELETE FROM shopping_list; DELETE FROM follows;
-        DELETE FROM gesture_settings; DELETE FROM less_proposals;
+        DELETE FROM gesture_settings; DELETE FROM less_proposals; DELETE FROM passed_cards;
         UPDATE sync_state SET sync_token = NULL, next_cursor = NULL, last_success_ms = NULL,
           review_known = 0, last_review_ms = NULL, editions_checked_ms = NULL;`);
     } else if (state?.next_cursor == null) {
@@ -290,6 +364,7 @@ export async function dropNextCopy(tx: CacheExecutor): Promise<void> {
     DROP TABLE IF EXISTS ${t.fts};
     DROP TABLE IF EXISTS ${t.items};
     DROP TABLE IF EXISTS ${t.itemTags};
+    DROP TABLE IF EXISTS ${t.itemCategories};
     DROP TABLE IF EXISTS ${t.categories};
     DROP TABLE IF EXISTS ${t.contentTypes};
     DROP TABLE IF EXISTS ${t.tags};`);
@@ -300,6 +375,7 @@ export async function createNextCopy(tx: CacheExecutor): Promise<void> {
   await dropNextCopy(tx);
   await tx.exec(dataTables('next'));
   await addAnalysisColumn(tx, 'next');
+  await addItemCategories(tx, 'next');
 }
 
 async function create(db: CacheDb): Promise<void> {

@@ -1,31 +1,29 @@
-import { View } from 'react-native';
-
 import type { components } from '@/api/schema.gen';
-import { useTheme } from '@/ui/theme/useTheme';
 
 import { templateTexts } from '../texts';
 import { FicheSection } from './FicheSection';
-import { FicheText } from './FicheText';
-import { SectionTitle } from './SectionTitle';
+import { Lead } from './Lead';
+import { Part } from './Part';
 import { TextList } from './TextList';
 
 type Fiche = components['schemas']['FicheGeneric'];
 
-/** The generic fiche (E5): its summary, its sections with their code, then « Points clés ». */
+/**
+ * The generic fiche (E5), also the one of a type the user created: its summary, « Points clés »,
+ * then its sections with their code.
+ */
 export function GenericTemplate({ fiche }: { fiche: Fiche }) {
-  const theme = useTheme();
   return (
-    <View style={{ gap: theme.spacing.xl }}>
-      <FicheText text={fiche.summary} />
-      {fiche.sections.map((section, index) => (
-        <FicheSection key={index} section={section} />
-      ))}
+    <>
+      <Lead text={fiche.summary} />
       {fiche.key_points.length === 0 ? null : (
-        <View style={{ gap: theme.spacing.sm }}>
-          <SectionTitle title={templateTexts.keyPoints} />
+        <Part id="key_points" title={templateTexts.keyPoints}>
           <TextList items={fiche.key_points} />
-        </View>
+        </Part>
       )}
-    </View>
+      {fiche.sections.map((section, index) => (
+        <FicheSection key={index} id={`section:${index}`} section={section} />
+      ))}
+    </>
   );
 }

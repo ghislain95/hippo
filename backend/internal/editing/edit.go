@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -16,6 +17,11 @@ import (
 // AI gives 2 to 5, the user 0 to 5.
 const MaxManualTags = 5
 
+// maxSecondaryCategories is maxItems of ItemPatch.secondary_category_ids in api/openapi.yaml, which the
+// generated decoder does not check: a bound against an absurd body, not a rule of the product, which
+// sets no limit (RG-50).
+const maxSecondaryCategories = 50
+
 // contentTypeKeyPattern is the pattern of ContentTypeKey in api/openapi.yaml, which the
 // generated decoder does not check.
 var contentTypeKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{1,30}$`)
@@ -23,13 +29,14 @@ var contentTypeKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{1,30}$`)
 // Patch is the edit of an item as the user sent it (ItemPatch): a nil pointer, or a Change not
 // Set, is an absent member; a Change Set with a nil Value is an explicit null.
 type Patch struct {
-	ContentType *string
-	CategoryID  store.Change[int64]
-	Tags        *[]string
-	IsPinned    *bool
-	Annotations store.Change[string]
-	UserNote    store.Change[string]
-	IsPrivate   *bool
+	ContentType          *string
+	CategoryID           store.Change[int64]
+	SecondaryCategoryIDs *[]int64
+	Tags                 *[]string
+	IsPinned             *bool
+	Annotations          store.Change[string]
+	UserNote             store.Change[string]
+	IsPrivate            *bool
 }
 
 // members are the names of the members the patch carries, in the order of the contract.
@@ -41,6 +48,7 @@ func (p Patch) members() []string {
 	}{
 		{"content_type", p.ContentType != nil},
 		{"category_id", p.CategoryID.Set},
+		{"secondary_category_ids", p.SecondaryCategoryIDs != nil},
 		{"tags", p.Tags != nil},
 		{"is_pinned", p.IsPinned != nil},
 		{"annotations", p.Annotations.Set},
@@ -56,12 +64,13 @@ func (p Patch) members() []string {
 
 // Edit applies p to the item itemID of userID, all or nothing (E4-03, edit-and-delete design
 // D2, D4), and returns the item as stored. The shape is checked first (*ValidationError: no
-// member, malformed content type key), then the tags (ErrInvalidTag, ErrTooManyTags); the
-// annotations and the note are trimmed, blank clearing them (RG-09, RG-78). The store refuses an
-// unknown item (store.ErrNotFound), content type (store.ErrUnknownContentType) or category
-// (store.ErrUnknownCategory), and a note emptied (ErrEmptyNote), and records the corrections
-// (RG-60). Until the item is first analysed, a new note recomputes its provisional title
-// (RG-26). Nothing is queued for analysis (RG-63).
+// member, malformed content type key, too many other categories or an id below 1 among them), then
+// the tags (ErrInvalidTag, ErrTooManyTags); the annotations and the note are trimmed, blank clearing
+// them (RG-09, RG-78). The store refuses an unknown item (store.ErrNotFound), content type
+// (store.ErrUnknownContentType) or category (store.ErrUnknownCategory), other categories without a
+// main one (store.ErrNoMainCategory) and a note emptied (ErrEmptyNote), and records the corrections
+// (RG-60). Until the item is first analysed, a new note recomputes its provisional title (RG-26).
+// Nothing is queued for analysis (RG-63).
 func (s *Service) Edit(ctx context.Context, userID, itemID string, p Patch) (store.Item, error) {
 	members := p.members()
 	if len(members) == 0 {
@@ -70,13 +79,23 @@ func (s *Service) Edit(ctx context.Context, userID, itemID string, p Patch) (sto
 	if p.ContentType != nil && !contentTypeKeyPattern.MatchString(*p.ContentType) {
 		return store.Item{}, &ValidationError{Field: "content_type", Reason: "malformed key"}
 	}
+	if p.SecondaryCategoryIDs != nil {
+		if len(*p.SecondaryCategoryIDs) > maxSecondaryCategories {
+			return store.Item{}, &ValidationError{Field: "secondary_category_ids", Reason: "too many"}
+		}
+		// A null in the list is decoded as 0.
+		if slices.ContainsFunc(*p.SecondaryCategoryIDs, func(id int64) bool { return id < 1 }) {
+			return store.Item{}, &ValidationError{Field: "secondary_category_ids", Reason: "an id below 1"}
+		}
+	}
 	edit := store.ItemEdit{
-		ContentType: p.ContentType,
-		CategoryID:  p.CategoryID,
-		IsPinned:    p.IsPinned,
-		Annotations: trimmed(p.Annotations),
-		UserNote:    trimmed(p.UserNote),
-		IsPrivate:   p.IsPrivate,
+		ContentType:          p.ContentType,
+		CategoryID:           p.CategoryID,
+		SecondaryCategoryIDs: p.SecondaryCategoryIDs,
+		IsPinned:             p.IsPinned,
+		Annotations:          trimmed(p.Annotations),
+		UserNote:             trimmed(p.UserNote),
+		IsPrivate:            p.IsPrivate,
 		ProvisionalTitle: func(kind string, note *string, createdAt time.Time) (string, bool) {
 			return ProvisionalTitle(kind, note, createdAt, s.paris)
 		},

@@ -172,8 +172,9 @@ describe('The generic template shows every part of its fiche', () => {
 
     expectWhole(fiche);
     const shown = templateText();
-    expect(shown.indexOf('Points clés')).toBeGreaterThan(shown.indexOf('Programme'));
-    expect(shown.indexOf('Programme')).toBeGreaterThan(-1);
+    const places = [plain(fiche.summary), 'Points clés', 'Programme'].map((t) => shown.indexOf(t));
+    expect(places).not.toContain(-1);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
   });
 });
 
@@ -221,12 +222,12 @@ describe('The tip template shows every part of its fiche', () => {
     expectInOrder([
       'Astuce',
       plain(fiche.tip),
-      'Étapes',
-      ...fiche.steps.map(plain),
-      'Matériel',
-      ...fiche.materials,
       'Précautions',
       ...fiche.warnings,
+      'Matériel',
+      ...fiche.materials,
+      'Étapes',
+      ...fiche.steps.map(plain),
     ]);
     for (const heading of ['Astuce', 'Étapes', 'Matériel', 'Précautions']) {
       expect(within(template()).getByRole('header', { name: heading })).toBeVisible();
@@ -524,6 +525,8 @@ describe('The place template shows every part of its fiche', () => {
     const { maps_query: _query, ...shown } = fiche;
     expectWhole(shown);
     expectInOrder([
+      'À faire',
+      plain(fiche.what_to_do),
       'Lieu',
       'Café Exemple',
       'Type de lieu',
@@ -531,8 +534,6 @@ describe('The place template shows every part of its fiche', () => {
       'Ville',
       'Lille',
       'Ouvrir dans Plans',
-      'À faire',
-      plain(fiche.what_to_do),
       'Infos pratiques',
       ...fiche.practical_info,
       'Meilleur moment',
@@ -581,7 +582,7 @@ describe('Ouvrir dans Plans opens Apple Plans on the place', () => {
     await press(within(template()).getByRole('button', { name: 'Ouvrir dans Plans' }));
 
     expect(within(template()).getByRole('alert')).toHaveTextContent("Impossible d'ouvrir le lien.");
-    expectInOrder(['Ouvrir dans Plans', "Impossible d'ouvrir le lien.", 'À faire']);
+    expectInOrder(['Ouvrir dans Plans', "Impossible d'ouvrir le lien.", 'Infos pratiques']);
     expect(within(template()).getByText('Café Exemple')).toBeVisible();
   });
 });
@@ -593,12 +594,12 @@ describe('The resource template shows every part of its fiche', () => {
 
     expectWhole(fiche);
     expectInOrder([
+      "C'est quoi",
+      plain(fiche.what_it_is),
       'Nom',
       'sqlite-inspect (exemple)',
       'Lien',
       'https://example.com/sqlite-inspect',
-      "C'est quoi",
-      plain(fiche.what_it_is),
       "Cas d'usage",
       ...fiche.use_cases,
       "Quand l'utiliser",
@@ -732,6 +733,18 @@ describe('Free sections are shown after the template', () => {
     ]);
   });
 
+  test('Nine free sections are all shown, in their order', async () => {
+    const headings = Array.from({ length: 9 }, (_, i) => `Sujet ${i + 1}`);
+    const fiche = {
+      ...without(resourceExample()),
+      extra_sections: headings.map((heading) => ({ heading, body: `Le texte de : ${heading}.` })),
+    };
+    await openFiche([anAnalysedItem(fiche, { title: 'Un outil' })]);
+
+    expect(headers().slice(-9)).toEqual(headings);
+    expectInOrder(headings.flatMap((heading) => [heading, `Le texte de : ${heading}.`]));
+  });
+
   test('The code of a free section is copied exactly', async () => {
     const code = '  cache:\n\tsize: 20';
     const fiche = {
@@ -752,7 +765,7 @@ describe('Free sections are shown after the template', () => {
   test('A fiche without free sections shows nothing more', async () => {
     await openFiche([anAnalysedItem(tipExample(), { title: 'Détartrer' })]);
 
-    expect(headers()).toEqual(['Astuce', 'Étapes', 'Matériel', 'Précautions']);
+    expect(headers()).toEqual(['Astuce', 'Précautions', 'Matériel', 'Étapes']);
   });
 
   test('The free sections of a note come before its text', async () => {

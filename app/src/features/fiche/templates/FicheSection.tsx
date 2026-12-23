@@ -1,24 +1,21 @@
-import { View } from 'react-native';
-
 import type { components } from '@/api/schema.gen';
-import { useTheme } from '@/ui/theme/useTheme';
 
 import { CodeBlock } from '../CodeBlock';
 import { FicheText } from './FicheText';
-import { SectionTitle } from './SectionTitle';
+import { Part } from './Part';
 
 type Section = components['schemas']['FicheSection'];
 
 type Props = {
+  /** Its key in `outlineOf`: its rank, for a title is not an identity. */
+  id: string;
   section: Section;
 };
 
-/** A section of a fiche: its heading, its text, then its code blocks in their order. */
-export function FicheSection({ section }: Props) {
-  const theme = useTheme();
+/** A section written by the AI: its heading, its text, then its code blocks in their order. */
+export function FicheSection({ id, section }: Props) {
   return (
-    <View style={{ gap: theme.spacing.sm }}>
-      <SectionTitle title={section.heading} />
+    <Part id={id} title={section.heading}>
       <FicheText text={section.body} />
       {(section.code ?? []).map((block, index) => (
         <CodeBlock
@@ -28,6 +25,6 @@ export function FicheSection({ section }: Props) {
           caption={block.caption}
         />
       ))}
-    </View>
+    </Part>
   );
 }

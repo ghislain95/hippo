@@ -6,8 +6,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
-	"strings"
 )
 
 // ErrInvalidMergeTarget is returned for a merge of a category into itself or into a category below
@@ -19,9 +19,9 @@ type CategoryMerge struct {
 	Target SyncCategory
 	// AlreadyMerged tells a merge sent again once done: nothing was written.
 	AlreadyMerged bool
-	// MovedItems counts the items of the category and of its reunited subcategories,
-	// MovedSubcategories the subcategories given another parent, MergedSubcategories those
-	// reunited with one of the same name, both at every level.
+	// MovedItems counts the items of the category and of its reunited subcategories, their main one
+	// or another, MovedSubcategories the subcategories given another parent, MergedSubcategories
+	// those reunited with one of the same name, both at every level.
 	MovedItems, MovedSubcategories, MergedSubcategories int
 }
 
@@ -30,7 +30,9 @@ type CategoryMerge struct {
 // private ones included, and every live category directly under the category, with all it holds,
 // move to the target, except one whose normalised name a live category directly under the target
 // has: it is merged into that one, and the categories under these two are reunited in the same
-// way, level after level (planMerge). The category and those merged are then tombstones without
+// way, level after level (planMerge). The target takes the place of the category among the other
+// categories of an item too, which is then in the target once, as its main category when either was
+// (secondary-categories design D4). The category and those merged are then tombstones without
 // content, which keep where they went. A proposed target becomes active when the category is
 // active, and so does a subcategory merged into when the one that joins it is; nothing else of the
 // target or of an item changes: name, description, colour, icon, position; status, pin, corrections, analysis
@@ -246,15 +248,18 @@ func writeCategoryColumn(ctx context.Context, tx *sql.Tx, statement, userID stri
 	return nil
 }
 
-// itemMove is an item and the category it goes to.
+// itemMove is an item and the categories the merge leaves it.
 type itemMove struct {
-	itemID     string
-	categoryID int64
+	itemID string
+	to     filing
+	// othersChange tells whether its other categories change.
+	othersChange bool
 }
 
-// moveItems moves every live item of the merged categories to the category each joins, in the
-// order of the items' ids: the category, updated_at and change_seq only. No trigger of the search
-// index fires. It returns their number.
+// moveItems moves every live item of the merged categories, its main one or another, to the
+// category each joins, in the order of the items' ids, each written once: its categories,
+// updated_at and change_seq only, user_edited staying. No trigger of the search index fires. It
+// returns their number.
 func (m mergePlan) moveItems(ctx context.Context, tx *sql.Tx, userID, date string) (int, error) {
 	moves, err := m.itemMoves(ctx, tx, userID)
 	if err != nil {
@@ -274,45 +279,91 @@ func (m mergePlan) moveItems(ctx context.Context, tx *sql.Tx, userID, date strin
 		if err != nil {
 			return 0, err
 		}
-		if _, err := update.ExecContext(ctx, move.categoryID, date, seq, userID, move.itemID); err != nil {
+		if _, err := update.ExecContext(ctx, move.to.main, date, seq, userID, move.itemID); err != nil {
+			return 0, fmt.Errorf("move item %s: %w", move.itemID, err)
+		}
+		if !move.othersChange {
+			continue
+		}
+		if err := replaceSecondaryCategories(ctx, tx, userID, move.itemID, move.to.others); err != nil {
 			return 0, fmt.Errorf("move item %s: %w", move.itemID, err)
 		}
 	}
 	return len(moves), nil
 }
 
-// mergedItemsSelect reads the live items of a user in some categories, followed by the placeholders
-// of their ids.
-const mergedItemsSelect = `SELECT id, category_id FROM items WHERE user_id = ? AND deleted_at IS NULL AND category_id IN `
-
-// itemMoves reads the live items of userID in the merged categories, by id.
+// itemMoves reads the live items of userID one of whose categories is merged, by id, and what the
+// merge leaves of each: the merged categories give their place to those they join, then the rule of
+// an edit applies (filing).
 func (m mergePlan) itemMoves(ctx context.Context, tx *sql.Tx, userID string) ([]itemMove, error) {
 	into := make(map[int64]int64, len(m.pairs))
-	args := []any{userID}
+	from := make([]any, 0, len(m.pairs))
 	for _, pair := range m.pairs {
 		into[pair.from.id] = pair.into.id
-		args = append(args, pair.from.id)
+		from = append(from, pair.from.id)
 	}
-	rows, err := tx.QueryContext(ctx, mergedItemsSelect+placeholders(len(m.pairs)), args...)
+	mains, err := itemsFiledIn(ctx, tx, userID, from)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }() // read only: rows.Err below reports what matters
-	var moves []itemMove
-	for rows.Next() {
-		var (
-			move itemMove
-			from int64
-		)
-		if err := rows.Scan(&move.itemID, &from); err != nil {
+	itemIDs := slices.Sorted(maps.Keys(mains))
+	moves := make([]itemMove, 0, len(itemIDs))
+	for chunk := range slices.Chunk(itemIDs, bulkChunk) {
+		args := make([]any, 0, len(chunk)+1)
+		args = append(args, userID)
+		for _, itemID := range chunk {
+			args = append(args, itemID)
+		}
+		others, err := bulkSecondaryCategories(ctx, tx, placeholders(len(chunk)), args)
+		if err != nil {
 			return nil, err
 		}
-		move.categoryID = into[from]
-		moves = append(moves, move)
+		for _, itemID := range chunk {
+			current := newFiling(mains[itemID], others[itemID])
+			to := current.merged(into)
+			moves = append(moves, itemMove{itemID: itemID, to: to, othersChange: !slices.Equal(to.others, current.others)})
+		}
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	slices.SortFunc(moves, func(a, b itemMove) int { return strings.Compare(a.itemID, b.itemID) })
 	return moves, nil
+}
+
+// The reads of the live items of a user in some categories, as their main one, then as another, each
+// followed by the placeholders of the ids of these categories.
+const (
+	itemsMainlyInSelect = `SELECT id, category_id FROM items WHERE user_id = ? AND deleted_at IS NULL AND category_id IN `
+	itemsAlsoInSelect   = `SELECT DISTINCT i.id, i.category_id FROM item_categories ic JOIN items i ON i.id = ic.item_id AND i.user_id = ic.user_id
+		WHERE ic.user_id = ? AND i.deleted_at IS NULL AND ic.category_id IN `
+)
+
+// itemsFiledIn reads the live items of userID in one of categoryIDs, as their main category or
+// another, with their main one.
+func itemsFiledIn(ctx context.Context, tx *sql.Tx, userID string, categoryIDs []any) (map[string]*int64, error) {
+	mains := map[string]*int64{}
+	args := append([]any{userID}, categoryIDs...)
+	for _, query := range []string{itemsMainlyInSelect, itemsAlsoInSelect} {
+		if err := readItemsFiledIn(ctx, tx, query+placeholders(len(categoryIDs)), args, mains); err != nil {
+			return nil, err
+		}
+	}
+	return mains, nil
+}
+
+// readItemsFiledIn adds the items query answers to mains, with their main category.
+func readItemsFiledIn(ctx context.Context, tx *sql.Tx, query string, args []any, mains map[string]*int64) error {
+	rows, err := tx.QueryContext(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }() // read only: rows.Err below reports what matters
+	for rows.Next() {
+		var (
+			itemID string
+			main   sql.Null[int64]
+		)
+		if err := rows.Scan(&itemID, &main); err != nil {
+			return err
+		}
+		mains[itemID] = ptr(main)
+	}
+	return rows.Err()
 }

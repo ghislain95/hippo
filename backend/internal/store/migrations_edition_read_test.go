@@ -17,6 +17,7 @@ const editionReadVersion = 21
 // TestMigrationEditionRead checks the migration of the reading date of the editions (news-today
 // design D3).
 func TestMigrationEditionRead(t *testing.T) {
+	t.Parallel()
 	t.Run("an edition made before the migration is kept, not read, and no other row changes", func(t *testing.T) {
 		seed, path := beforeEditionText(t)
 		storetest.CreateAtVersion(t, path, editionReadVersion-1)

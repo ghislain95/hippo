@@ -11,7 +11,15 @@ import {
   type PageContent,
 } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
-import { setUp, syncLast, tearDown, type Harness } from '@/features/offline/__fixtures__/harness';
+import {
+  closeApp,
+  setUp,
+  syncLast,
+  tearDown,
+  writtenByAnOlderApp,
+  type Harness,
+} from '@/features/offline/__fixtures__/harness';
+import { asVersion10 } from '@/features/offline/__fixtures__/olderCopy';
 import { createItemWrites, type ItemWrites } from '@/features/offline/itemWrites';
 import {
   countItems,
@@ -33,6 +41,8 @@ afterEach(async () => {
 
 const DEV = aCategory(1, 'Dev');
 const CUISINE = aCategory(5, 'Cuisine');
+const IA = aCategory(2, 'IA');
+const INFRA = aCategory(4, 'Infra');
 
 /** A copy synced once with `content`, token T1, its writes without network. */
 async function offlineCopyWith(content: PageContent): Promise<Offline> {
@@ -51,6 +61,11 @@ async function ids(h: Harness, filters: ItemFilters = {}): Promise<string[]> {
   return (await listItems(h.db, filters)).map((entry) => entry.summary.id);
 }
 
+/** The number of items of each root, by name. */
+async function countsOf(h: Harness): Promise<Record<string, number>> {
+  return Object.fromEntries((await listCategories(h.db)).map((c) => [c.name, c.item_count]));
+}
+
 async function ficheOf(h: Harness, id: string) {
   return getFicheEntry(h.db, await h.queue.pendingFor(id), id);
 }
@@ -62,7 +77,7 @@ describe('An item is read complete from the copy', () => {
 
     await h.itemWrites.setPinned(item.id, true);
     await h.itemWrites.setAnnotations(item.id, 'À relire.');
-    await h.itemWrites.setCategory(item.id, 5);
+    await h.itemWrites.setFiling(item.id, { main: 5, others: [] });
     await rest(h);
 
     expect(await getItem(h.db, item.id)).toEqual(item);
@@ -76,7 +91,7 @@ describe('The copy lists, filters, counts and searches an item with its pending 
 
     await h.itemWrites.setPinned(item.id, true);
     await h.itemWrites.setAnnotations(item.id, 'zanzibar');
-    await h.itemWrites.setCategory(item.id, 5);
+    await h.itemWrites.setFiling(item.id, { main: 5, others: [] });
     await rest(h);
 
     expect(await ids(h, { pinned: true })).toEqual([item.id]);
@@ -111,6 +126,68 @@ describe('The copy lists, filters, counts and searches an item with its pending 
     expect(await ids(h, { type: 'tutorial' })).toEqual([item.id]);
     expect(await ids(h, { tagIds: [1] })).toEqual([item.id]);
   });
+
+  test('the names of an item are those of its writes before the copy shows them', async () => {
+    const item = anItem({
+      content_type: 'tech_article',
+      category_id: 1,
+      secondary_category_ids: [2],
+      tag_ids: [2],
+    });
+    const h = await offlineCopyWith({
+      items: [item],
+      categories: [DEV, IA, INFRA],
+      contentTypes: [
+        aContentType('tech_article', 'Article technique'),
+        aContentType('tutorial', 'Tuto'),
+      ],
+      tags: [aTag(1, 'go'), aTag(2, 'java')],
+    });
+
+    // The queue alone: the copy waits for its turn to be written.
+    await h.queue.setFiling(item.id, { main: 4, others: [1] }, h.clock.ms);
+    await h.queue.setContentType(item.id, 'tutorial', h.clock.ms);
+    await h.queue.setTags(item.id, ['nouveau', 'go'], h.clock.ms);
+
+    const entry = await ficheOf(h, item.id);
+    expect(entry?.category?.name).toBe('Infra');
+    expect(entry?.otherCategories.map(({ name }) => name)).toEqual(['Dev']);
+    expect(entry?.contentTypeName).toBe('Tuto');
+    expect(entry?.tags).toEqual([
+      { id: 1, name: 'go' },
+      { id: null, name: 'nouveau' },
+    ]);
+  });
+
+  test('Pending categories are filtered and counted', async () => {
+    const item = anItem({ category_id: 2, secondary_category_ids: [4] });
+    const h = await offlineCopyWith({ items: [item], categories: [DEV, IA, INFRA] });
+
+    await h.itemWrites.setFiling(item.id, { main: 1, others: [2] });
+    await rest(h);
+
+    const held = await Promise.all([1, 2, 4].map((categoryId) => ids(h, { categoryId })));
+    expect(held).toEqual([[item.id], [item.id], []]);
+    expect(await countsOf(h)).toEqual({ Dev: 1, IA: 1, Infra: 0 });
+  });
+
+  test('A pending write of an older app changes the main category only', async () => {
+    const item = anItem({ category_id: 2, secondary_category_ids: [4, 1] });
+    const h = await offlineCopyWith({ items: [item], categories: [DEV, IA, INFRA] });
+    await writtenByAnOlderApp(h, item.id, { category_id: 4 });
+    // As that app left the copy, its write shown in it.
+    await syncLast(h, { items: [item] }, 'T2');
+    await asVersion10(h.db);
+    await closeApp(h);
+
+    const opened = await setUp(h.folder);
+
+    const entry = await ficheOf(opened, item.id);
+    expect(entry?.category?.name).toBe('Infra');
+    expect(entry?.otherCategories).toEqual([{ id: 1, name: 'Dev' }]);
+    expect(entry?.item).toMatchObject({ category_id: 4, secondary_category_ids: [1] });
+    expect(await countsOf(opened)).toEqual({ Dev: 1, IA: 0, Infra: 1 });
+  });
 });
 
 describe('A sync keeps the pending writes shown', () => {
@@ -137,7 +214,7 @@ describe('A sync keeps the pending writes shown', () => {
       categories: [DEV, CUISINE],
       lastReviewAt: '2026-12-07T02:00:00Z',
     });
-    await h.itemWrites.setCategory(item.id, 5);
+    await h.itemWrites.setFiling(item.id, { main: 5, others: [] });
     await rest(h);
 
     h.server.answer(

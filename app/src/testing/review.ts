@@ -19,6 +19,7 @@ export function asSummary(item: Item): ItemSummary {
     link_only: item.link_only,
     content_type: item.content_type,
     category_id: item.category_id,
+    secondary_category_ids: item.secondary_category_ids,
     tag_ids: item.tag_ids,
     is_pinned: item.is_pinned,
     read_status: item.read_status,
@@ -26,6 +27,7 @@ export function asSummary(item: Item): ItemSummary {
     read_progress_at: item.read_progress_at,
     reading_minutes: item.reading_minutes,
     content_ok: item.content_ok,
+    cover: item.cover,
     created_at: item.created_at,
     updated_at: item.updated_at,
   };

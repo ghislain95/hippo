@@ -7,21 +7,23 @@ import { useTheme } from '@/ui/theme/useTheme';
 import { templateTexts } from '../texts';
 import { FicheLink } from './FicheLink';
 import { FicheSection } from './FicheSection';
-import { LeadBox } from './LeadBox';
-import { SectionTitle } from './SectionTitle';
+import { Lead } from './Lead';
+import { Part } from './Part';
 import { TextList } from './TextList';
+import { WarningList } from './WarningList';
 
 type Fiche = components['schemas']['FicheTechArticle'];
 
 /**
  * A technical article (E1, E2): TL;DR, versions as badges, what changes, the details with their
- * code, pitfalls and links; an empty list without its heading (RG-41).
+ * code, each pitfall in its own box, the links; an empty list without its heading (RG-41). A
+ * fragment, as every template: its parts are the children of the column of `FicheTemplate`.
  */
 export function TechArticleTemplate({ fiche }: { fiche: Fiche }) {
   const theme = useTheme();
   return (
-    <View style={{ gap: theme.spacing.xl }}>
-      <LeadBox title={templateTexts.tldr} text={fiche.tldr} />
+    <>
+      <Lead title={templateTexts.tldr} text={fiche.tldr} />
       {fiche.versions.length === 0 ? null : (
         <View style={[styles.badges, { gap: theme.spacing.sm }]}>
           {fiche.versions.map((version, index) => (
@@ -32,29 +34,26 @@ export function TechArticleTemplate({ fiche }: { fiche: Fiche }) {
         </View>
       )}
       {fiche.key_changes.length === 0 ? null : (
-        <View style={{ gap: theme.spacing.sm }}>
-          <SectionTitle title={templateTexts.keyChanges} />
+        <Part id="key_changes" title={templateTexts.keyChanges}>
           <TextList items={fiche.key_changes} />
-        </View>
+        </Part>
       )}
       {fiche.details.map((section, index) => (
-        <FicheSection key={index} section={section} />
+        <FicheSection key={index} id={`section:${index}`} section={section} />
       ))}
       {fiche.pitfalls.length === 0 ? null : (
-        <View style={{ gap: theme.spacing.sm }}>
-          <SectionTitle title={templateTexts.pitfalls} />
-          <TextList items={fiche.pitfalls} />
-        </View>
+        <Part id="pitfalls" title={templateTexts.pitfalls}>
+          <WarningList items={fiche.pitfalls} />
+        </Part>
       )}
       {fiche.links.length === 0 ? null : (
-        <View style={{ gap: theme.spacing.sm }}>
-          <SectionTitle title={templateTexts.links} />
+        <Part id="links" title={templateTexts.links}>
           {fiche.links.map((link, index) => (
             <FicheLink key={index} link={link} />
           ))}
-        </View>
+        </Part>
       )}
-    </View>
+    </>
   );
 }
 

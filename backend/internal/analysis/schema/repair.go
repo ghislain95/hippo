@@ -57,6 +57,8 @@ type Repaired struct {
 //     nothing; what follows the object and is left out counts as removed;
 //   - each object member that its schema does not name and whose value is exactly null, "", [] or {}
 //     is removed, at any depth (haiku-5-5 design D5). An array entry is never removed;
+//   - so is the empty form of the type or of the category, beside the other one when that one is filled:
+//     the model writes {"key": "tip", "proposed": null} (analysis-prompt-13 design D12);
 //   - a member of the fiche itself that its schema names but does not require, its free sections, is
 //     removed when its value is one of these (free-sections design D3): the wire schema requires it,
 //     and a stored fiche has none rather than an empty one. It is not counted: the model was asked for
@@ -269,11 +271,12 @@ func (t *tree) repairObject(raw json.RawMessage, nodes []*node, at place) (json.
 	if err != nil {
 		return nil, repairs{}, err
 	}
+	filled := filter(members, func(m member) bool { return !isEmpty(m.value) })
 	kept := members[:0]
 	var done repairs
 	for _, m := range members {
 		known := property(nodes, m.key)
-		if len(known) == 0 && isEmpty(m.value) {
+		if isEmpty(m.value) && (len(known) == 0 || besideAnother(nodes, m, filled)) {
 			done.removed++
 			continue
 		}
@@ -300,6 +303,19 @@ func (t *tree) repairObject(raw json.RawMessage, nodes []*node, at place) (json.
 	}
 	out, err := joinObject(kept)
 	return out, done, err
+}
+
+// besideAnother tells whether m belongs to one of the forms that nodes give to an object, while filled,
+// its members that hold something, make another form without m: all that this one requires, and nothing
+// it does not name.
+func besideAnother(nodes []*node, m member, filled []member) bool {
+	return slices.ContainsFunc(nodes, func(n *node) bool {
+		if n.Properties == nil || n.Properties[m.key] != nil {
+			return false
+		}
+		return !slices.ContainsFunc(n.Required, func(key string) bool { return !hasMember(filled, member{key: key}) }) &&
+			!slices.ContainsFunc(filled, func(f member) bool { return n.Properties[f.key] == nil })
+	})
 }
 
 func (t *tree) repairArray(raw json.RawMessage, nodes []*node) (json.RawMessage, repairs, error) {

@@ -33,6 +33,11 @@ type NewBatch struct {
 	Model           string
 	PromptVersion   int
 	EnvelopeVersion int
+	// ShownItems are the ids of the items whose titles the requests show, all different.
+	ShownItems []string
+	// Notes are the capture notes that the requests hold, by item; an item without one has none. An
+	// answer is told apart when the note is no longer that one (RG-34).
+	Notes map[string]string
 }
 
 // Batch is a batch row of a user.
@@ -65,19 +70,20 @@ func (s *Store) HasBatchWithoutCost(ctx context.Context, userID string) (bool, e
 }
 
 // MonthSpend returns the recorded cost of userID's batches, immediate analyses, transcriptions of
-// reels, screen calls of reels and calls of the editions created in [from, to), in US dollars: the
-// caller gives the bounds of the Paris calendar month. A batch counts in the month it was created
-// (sent), whenever it ends; any other call in the month it was sent, a transcription, a screen call
-// and a call of an edition at their highest cost until their answer. The nightly guard and the
-// guard of an immediate analysis both read it (RG-81, design.md D3 of nightly-batch, D11 of
-// analyze-and-retry, D4 of news-writing, D7 of reel-voice, D7 of reel-images).
+// reels, screen calls of reels, comparisons of items and calls of the editions created in [from, to),
+// in US dollars: the caller gives the bounds of the Paris calendar month. A batch counts in the month
+// it was created (sent), whenever it ends; any other call in the month it was sent, a transcription, a
+// screen call, a comparison and a call of an edition at their highest cost until their answer. The
+// nightly guard and the guard of an immediate analysis both read it (RG-81, design.md D3 of
+// nightly-batch, D11 of analyze-and-retry, D4 of news-writing, D7 of reel-voice, D7 of reel-images, D6
+// of related-items).
 func (s *Store) MonthSpend(ctx context.Context, userID string, from, to time.Time) (float64, error) {
 	return monthSpend(ctx, s.db, userID, from, to)
 }
 
 // monthSpend is the one SQL text of the month's spend, read by MonthSpend for the budget guards,
-// by Stats in its snapshot (stats design D3), by ReserveEditionCall, ReserveTranscription and
-// ReserveScreenCall in their transactions.
+// by Stats in its snapshot (stats design D3), by ReserveEditionCall, ReserveTranscription,
+// ReserveScreenCall and ReserveComparison in their transactions.
 func monthSpend(ctx context.Context, db querier, userID string, from, to time.Time) (float64, error) {
 	var spent float64
 	lo, hi := from.UTC().Format(TimeLayout), to.UTC().Format(TimeLayout)
@@ -86,7 +92,8 @@ func monthSpend(ctx context.Context, db querier, userID string, from, to time.Ti
 		      + (SELECT COALESCE(SUM(cost_usd), 0) FROM analysis_calls WHERE user_id = ?1 AND created_at >= ?2 AND created_at < ?3)
 		      + (SELECT COALESCE(SUM(cost_usd), 0) FROM edition_calls WHERE user_id = ?1 AND created_at >= ?2 AND created_at < ?3)
 		      + (SELECT COALESCE(SUM(cost_usd), 0) FROM transcription_calls WHERE user_id = ?1 AND created_at >= ?2 AND created_at < ?3)
-		      + (SELECT COALESCE(SUM(cost_usd), 0) FROM screen_calls WHERE user_id = ?1 AND created_at >= ?2 AND created_at < ?3)`,
+		      + (SELECT COALESCE(SUM(cost_usd), 0) FROM screen_calls WHERE user_id = ?1 AND created_at >= ?2 AND created_at < ?3)
+		      + (SELECT COALESCE(SUM(cost_usd), 0) FROM comparison_calls WHERE user_id = ?1 AND created_at >= ?2 AND created_at < ?3)`,
 		userID, lo, hi).Scan(&spent); err != nil {
 		return 0, fmt.Errorf("read month spend: %w", err)
 	}
@@ -167,6 +174,13 @@ func (s *Store) SubmitBatch(ctx context.Context, userID string, b NewBatch, ids 
 	}
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
 
+	withdrawn, err := titleWithdrawn(ctx, tx, userID, b.ShownItems)
+	if err != nil {
+		return "", nil, fmt.Errorf("submit batch: %w", err)
+	}
+	if withdrawn {
+		return "", nil, fmt.Errorf("submit batch: %w", ErrTitleWithdrawn)
+	}
 	seen := make(map[string]bool, len(ids))
 	for _, id := range ids {
 		if seen[id] {
@@ -207,8 +221,9 @@ func (s *Store) SubmitBatch(ctx context.Context, userID string, b NewBatch, ids 
 			return "", nil, fmt.Errorf("submit batch: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE items SET status = 'submitted', batch_id = ?, updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ?`,
-			batchID, date, seq, userID, id); err != nil {
+			`UPDATE items SET status = 'submitted', batch_id = ?, note_changed = user_note IS NOT ?, updated_at = ?, change_seq = ?
+			 WHERE user_id = ? AND id = ?`,
+			batchID, sentNote(b.Notes, id), date, seq, userID, id); err != nil {
 			return "", nil, fmt.Errorf("submit batch: move item %s: %w", id, err)
 		}
 	}
@@ -216,6 +231,14 @@ func (s *Store) SubmitBatch(ctx context.Context, userID string, b NewBatch, ids 
 		return "", nil, fmt.Errorf("submit batch: %w", err)
 	}
 	return batchID, moved, nil
+}
+
+// sentNote is the capture note that the request of the item id holds, nil for none.
+func sentNote(notes map[string]string, id string) *string {
+	if note, ok := notes[id]; ok {
+		return &note
+	}
+	return nil
 }
 
 // MarkBatchSent records that Anthropic accepted the pending batch batchID of userID under

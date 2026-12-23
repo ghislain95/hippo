@@ -56,6 +56,25 @@ export function templateFor(fiche: unknown): TemplateChoice {
   return { kind: 'fallback', fiche };
 }
 
+/** The free sections of a fiche; the other templates have sections of their own. */
+export function extraSectionsOf(
+  choice: TemplateChoice,
+): components['schemas']['FicheExtraSections'] | undefined {
+  switch (choice.kind) {
+    case 'tutorial':
+    case 'tip':
+    case 'recipe':
+    case 'place':
+    case 'resource':
+    case 'note':
+      return choice.fiche.extra_sections;
+    case 'tech_article':
+    case 'generic':
+    case 'fallback':
+      return undefined;
+  }
+}
+
 type Fields = Record<string, unknown>;
 
 function isObject(value: unknown): value is Fields {

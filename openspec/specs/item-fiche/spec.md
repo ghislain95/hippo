@@ -1,14 +1,14 @@
 # item-fiche Specification
 
 ## Purpose
-The fiche screen of the iPhone app: what an item shows (header, notices, the template of its fiche by content type, its free sections after it, or the fallback, or the reason it has none, coloured and copyable code blocks, the recipe's ingredient ticks and « Pas à pas » mode, « Ouvrir dans Plans », annotations, capture note, original, image, what a reel was written from and its transcript, what the item has cost), how its reading is recorded, and every action of its menu, with its confirmation and its behaviour without network (E5-04).
+The fiche screen of the iPhone app: what an item shows (cover, header, what the AI read to write the fiche, notices, the template of its fiche by content type, its free sections after it, or the fallback, or the reason it has none, coloured and copyable code blocks, the recipe's ingredient ticks and « Pas à pas » mode, « Ouvrir dans Plans », « Ranger », which files it in its categories and gives its type from its header, what the user noted, original, image, what a reel was written from and its transcript, what the item has cost), how its reading is recorded, and every action of its menu, with its confirmation and its behaviour without network (E5-04).
 
 Terms used below: **the copy** is the app's local copy (`offline-cache`); **the queue** is its local queue of writes (`offline-writes`); an item **has a fiche** once analysed, its fiche kept while a new analysis is queued; **offline** is the sync state « offline »; **without network**, every request fails before reaching the server, which records none. The fiches are the examples of `docs/prompt/schemas/examples/`. Every scenario runs in jest on the real routes, with a real SQLite copy and queue filled by fake sync pages, the server's answers to the writes scripted at the generated API client; nothing mocks SQLite.
 
 ## Requirements
 
 ### Requirement: The fiche shows what the item is
-The fiche SHALL show, above its content, the icon of the category (`app-shell`) and its whole path, from the root down (« Racine › Sous-catégorie »), when the copy holds the category, the title, the line « site · type · N min » without orphan separator, the tags by name, a pin when pinned and a lock when private, all as they stand with the pending writes (RG-11, RG-59, RG-77, RG-102, RG-130).
+The fiche SHALL show, above its content, the icon of the category (`app-shell`) and its whole path, from the root down (« Racine › Sous-catégorie »), when the copy holds the category, « Aussi dans » and the names of its other categories when there are some, the title, the line « site · type · N min » without orphan separator, the tags by name, a pin when pinned and a lock when private, all as they stand with the pending writes (RG-11, RG-50, RG-59, RG-77, RG-102, RG-130).
 
 #### Scenario: The header tells what the item is
 - **GIVEN** a pinned link of spring.io in Dev › Java & Spring, of type Article technique, 8 minutes, tagged `java` and `spring-boot`, with the `tech_article` example fiche
@@ -24,6 +24,11 @@ The fiche SHALL show, above its content, the icon of the category (`app-shell`) 
 - **GIVEN** an item in Spring Boot, under Java & Spring, under Dev, under Tech
 - **WHEN** its fiche is opened
 - **THEN** « Tech › Dev › Java & Spring › Spring Boot » is visible
+
+#### Scenario: The header names the other categories
+- **GIVEN** an item in Tech › IA, and in Infra and Dev, under Tech, as other categories, Infra arranged before Dev
+- **WHEN** its fiche is opened
+- **THEN** « Tech › IA » and « Aussi dans Infra, Dev » are visible
 
 ### Requirement: The tech_article template shows every part of its fiche
 A fiche of template `tech_article` SHALL show its TL;DR, « Ce qui change », its versions as badges, its detail sections with their code, « Pièges » and « Liens », each list in its order, an empty list without its heading, and every text as written (RG-40, RG-41, RG-43, ADR-0011).
@@ -52,12 +57,12 @@ A fiche of template `tutorial` SHALL show « Objectif », « Prérequis », the 
 - **THEN** « Résultat attendu » is not visible
 
 ### Requirement: The generic template shows every part of its fiche
-A fiche of template `generic` SHALL show its summary, its sections with their code, and « Points clés », every text as written (RG-40, RG-41, RG-43, ADR-0011).
+A fiche of template `generic` SHALL show its summary, « Points clés », then its sections with their code, every text as written (RG-40, RG-41, RG-43, ADR-0011).
 
 #### Scenario: A generic fiche is shown whole
 - **GIVEN** an item whose fiche is the `generic` example
 - **WHEN** its fiche is opened
-- **THEN** every text of the fiche is visible, and « Points clés » comes after the sections
+- **THEN** every text of the fiche is visible, and « Points clés » comes after the summary and before the sections
 
 ### Requirement: Inline formatting is shown without its marks
 The texts of a fiche SHALL show `**bold**` in bold and `` `code` `` in monospace, without the asterisks and backquotes; any other character, a lone mark included, SHALL be shown as written (RG-40, RG-41).
@@ -140,7 +145,7 @@ A failed item that is not private SHALL offer « Relancer cette nuit », which s
 - **THEN** both buttons are disabled with « Disponible avec le réseau », and pressing them sends nothing
 
 ### Requirement: Opening a fiche to read starts its reading
-Opening an item « À lire » that has a fiche SHALL record the position 0, so that it becomes « En cours »; opening an item « En cours » or « Lu » SHALL record nothing at opening; opening an item without fiche SHALL never record a position (RG-75, RG-76).
+Opening an item « À lire » that has a fiche SHALL record the position 0, so that it becomes « En cours », unless the queue of writes already says that it is read, or how far this same analysis was read; opening an item « En cours » or « Lu » SHALL record nothing at opening; opening an item without fiche SHALL never record a position (RG-75, RG-76).
 
 #### Scenario: Opening a fiche to read puts it in progress
 - **GIVEN** an item to read with a fiche
@@ -156,6 +161,21 @@ Opening an item « À lire » that has a fiche SHALL record the position 0, so t
 - **GIVEN** an item to read without fiche
 - **WHEN** it is opened and left
 - **THEN** no progress request was sent and it is still to read
+
+#### Scenario: Opened again before the copy has its last position, the fiche keeps it
+- **GIVEN** an item to read, its fiche scrolled to 50 % and left, the copy busy
+- **WHEN** its fiche is opened again, still shown « À lire »
+- **THEN** the queue still holds the position 50 %, and no position 0
+
+#### Scenario: A fiche opened again does not take back what the queue says of its reading
+- **GIVEN** a queue that holds a position of 60 % for one item, and « Lu » for another
+- **WHEN** both fiches are opened to read
+- **THEN** the queue still says 60 % and « Lu »
+
+#### Scenario: A position on a fiche replaced since does not count for the new one
+- **GIVEN** a queue that holds a position of 60 % recorded on an earlier analysis of an item
+- **WHEN** its new fiche is opened to read
+- **THEN** the position 0 is recorded on the new analysis
 
 ### Requirement: The position is measured on the template only
 The position SHALL be how far the top of the visible area went from the top of the content towards the point where the end of the template shows, from 0 to 1; what lies below the template (annotations, capture note, original) MUST NOT count; a progress bar SHALL show it, right under the navigation bar whatever the scroll (RG-75, RG-76).
@@ -217,7 +237,7 @@ The menu SHALL offer « Marquer comme lu » for an item not read and « Marquer 
 - **THEN** the server received `{"read_status":"read"}` only, and its card reads « Lu »
 
 ### Requirement: Reopening a fiche in progress offers to resume
-Opening a fiche « En cours » whose position is 1 % or more SHALL show « Reprendre à N % » at the top of the content, under the progress bar, which scrolls the fiche to that position; its ✕, or any scroll by the user, SHALL remove it, and so SHALL another analysis that replaces the open fiche. The position resumed SHALL be the one recorded, not the rounded percentage shown, in the fiche as it is laid out once the offer is gone: resuming alone MUST NOT mark the fiche « Lu » (RG-62, RG-75, RG-76).
+Opening a fiche « En cours » whose position is 1 % or more SHALL show « Reprendre à N % » over the bottom of the fiche, above the tab bar and above the bar of the review when it is there, without covering the button « Sommaire »; it scrolls the fiche to that position. Its ✕, any scroll by the user, or a jump of the « Sommaire » SHALL remove it, and so SHALL another analysis that replaces the open fiche. Its coming and its leaving MUST NOT move the content. The position resumed SHALL be the one recorded, not the rounded percentage shown: resuming alone MUST NOT mark the fiche « Lu ». What the fiche passes by on its way there MUST NOT be read: the position kept stays the one resumed until the fiche is there or, when a finger stops it on its way, until the user has scrolled a screen from where it stopped, as after a jump (RG-62, RG-75, RG-76, RG-149).
 
 #### Scenario: Reprendre scrolls to the position
 - **GIVEN** an item in progress at 40 % with a fiche
@@ -234,6 +254,16 @@ Opening a fiche « En cours » whose position is 1 % or more SHALL show « Repre
 - **WHEN** its fiche is opened, « Reprendre à 95 % » is pressed and the fiche is left
 - **THEN** no position is sent to the server and the item is still « En cours »
 
+#### Scenario: Leaving while the fiche goes back keeps the position
+- **GIVEN** an item in progress at 40 % whose « Reprendre à 40 % » was just pressed
+- **WHEN** the fiche is left while it scrolls by 5 %
+- **THEN** no position is sent, and the item is still at 40 %
+
+#### Scenario: A finger that stops the way back reads from there after a screen
+- **GIVEN** an item in progress at 40 %, its fiche ten screens long, whose « Reprendre à 40 % » was just pressed
+- **WHEN** a finger stops the fiche at 4 % and scrolls it by less than a screen, then by a whole one
+- **THEN** the position is still 40 % the first time, and the second time the one shown
+
 #### Scenario: The offer goes with its ✕ or a scroll
 - **GIVEN** an item in progress at 40 % opened twice
 - **WHEN** the ✕ of the offer is pressed the first time, and the fiche is scrolled the second time
@@ -244,6 +274,11 @@ Opening a fiche « En cours » whose position is 1 % or more SHALL show « Repre
 - **WHEN** a sync brings another analysis of the item, its position back to 0
 - **THEN** the offer is gone, and no position is sent to the server when the fiche is left
 
+#### Scenario: Nothing moves when the offer leaves
+- **GIVEN** a fiche opened with « Reprendre à 40 % »
+- **WHEN** the user scrolls it by a few points
+- **THEN** the offer is gone, and every part of the fiche has the same place in the content as before
+
 ### Requirement: The pin is set and removed from the fiche
 The pin button of the header and « Épingler » / « Ne plus épingler » of the menu SHALL pin or unpin the item at once, with or without network (RG-77, RG-102).
 
@@ -253,7 +288,7 @@ The pin button of the header and « Épingler » / « Ne plus épingler » of th
 - **THEN** the pin is shown, the server received `PATCH /api/items/{id}` with `{"is_pinned":true}`, and the menu now offers « Ne plus épingler »
 
 ### Requirement: Annotations are written from the fiche
-The fiche SHALL show « Mes annotations » with their text and « Modifier », or « ＋ Ajouter une annotation » without any; « Annoter » and both open the annotations sheet, whose « Enregistrer » saves the text trimmed, a blank text clearing them; closing it with changes SHALL ask « Abandonner les modifications ? » (RG-09, RG-78, RG-102).
+The fiche SHALL show « Mes annotations » with their text and « Modifier », or « ＋ Ajouter une annotation » without any; « Annoter » and both open the annotations sheet, whose « Enregistrer » saves the text trimmed, a blank text clearing them; closing it with changes SHALL ask « Abandonner les modifications ? ». The sheet SHALL start from the last text written, even before the copy has it. While the text is being kept, nothing SHALL change in the sheet. It SHALL stay open, with its text, when the iPhone could not keep it, which « Enregistrement impossible » says, and when the item was deleted elsewhere, where it can no longer be saved (RG-09, RG-78, RG-102).
 
 #### Scenario: Saved annotations are shown and searchable at once
 - **GIVEN** an item without annotations, offline
@@ -275,53 +310,35 @@ The fiche SHALL show « Mes annotations » with their text and « Modifier », o
 - **WHEN** « Annuler » is pressed
 - **THEN** no alert was shown and the sheet is closed
 
-### Requirement: The Corriger sheet corrects the category, the type and the tags
-« Corriger… » SHALL open the sheet « Corriger » with the rows Catégorie, Type and Tags showing their current value; each opens its choice, where VoiceOver SHALL read where a subcategory is after its name, as the shelves of the library do; « OK » writes each changed field alone, with or without network, and « Annuler » writes nothing. The sheet SHALL open for any item of the copy by its id (RG-58, RG-60, RG-73, RG-102).
+#### Scenario: Opened again before the copy has the last text, the sheet starts from it
+- **GIVEN** an item annotated « À relire. », a new text « À relire avant la migration. » written, the copy busy
+- **WHEN** « Modifier » is pressed
+- **THEN** the sheet shows « À relire avant la migration. », and still does once the copy is free
 
-#### Scenario: Corriger shows the current values
-- **GIVEN** an item in Dev › Java & Spring, of type Article technique, tagged `java`
-- **WHEN** « Corriger… » is chosen
-- **THEN** the sheet shows « Java & Spring », « Article technique » and `java`
+#### Scenario: A text the iPhone could not keep is said, and stays in the sheet
+- **GIVEN** the annotations sheet with a changed text, on an iPhone that cannot write it
+- **WHEN** « Enregistrer » is pressed, then pressed again once the iPhone can write
+- **THEN** « Enregistrement impossible » is shown and the sheet keeps the text, then the text is saved and the sheet closed
 
-#### Scenario: OK writes only the field that changed
-- **GIVEN** the Corriger sheet of an item in Dev
-- **WHEN** the category Cuisine is chosen and « OK » pressed
-- **THEN** the server received exactly one `PATCH /api/items/{id}` with `{"category_id":<Cuisine>}`, and the fiche shows « Cuisine »
+#### Scenario: Back to the first text after one the iPhone could not keep, it is written again
+- **GIVEN** a changed text the iPhone could not keep
+- **WHEN** the first text is typed again and « Enregistrer » pressed
+- **THEN** the first text is written
 
-#### Scenario: Two changed fields are written apart
-- **GIVEN** the Corriger sheet of an item
-- **WHEN** another type and another category are chosen and « OK » pressed
-- **THEN** the server received two `PATCH /api/items/{id}`, one with `content_type` only and one with `category_id` only
+#### Scenario: Nothing changes in the sheet while the text is being kept
+- **GIVEN** the annotations sheet with a changed text, the copy busy
+- **WHEN** « Enregistrer » is pressed
+- **THEN** the text cannot be edited and « Annuler » and « Enregistrer » are disabled, until it is kept and the sheet closes
 
-#### Scenario: À trier comes first and clears the category
-- **GIVEN** the Corriger sheet of an item in Dev
-- **WHEN** the category choice is opened, « À trier » chosen and « OK » pressed
-- **THEN** « À trier » was the first choice, and the server received `{"category_id":null}`
+#### Scenario: An item deleted meanwhile leaves the text, which cannot be saved
+- **GIVEN** the annotations sheet with a changed text
+- **WHEN** a sync brings the deletion of the item
+- **THEN** the sheet still shows the text, and « Enregistrer » is disabled
 
-#### Scenario: A proposed category is marked and can be chosen
-- **GIVEN** a proposed category Kubernetes in the copy
-- **WHEN** the category choice is opened and Kubernetes chosen
-- **THEN** it carried « Proposée », « Une correction n'est jamais défaite par une réanalyse. » was visible, and « OK » sends it
-
-#### Scenario: The type choice lists the types with their proposals
-- **GIVEN** a copy holding the 7 starting types and a proposed type Guide vidéo
-- **WHEN** the type choice is opened
-- **THEN** the 8 types are listed, Guide vidéo with « Proposé »
-
-#### Scenario: Annuler and an unchanged value write nothing
-- **GIVEN** the Corriger sheet of an item
-- **WHEN** a category is chosen and « Annuler » pressed, then the sheet is opened again and « OK » pressed without change
-- **THEN** no write was sent nor queued
-
-#### Scenario: The sheet opens by an item id
-- **GIVEN** an item of the copy and an id the copy does not hold
-- **WHEN** the Corriger sheet is opened by the item's id, then by the unknown id
-- **THEN** the first shows the item's values, the second « Cet élément n'est plus dans ta bibliothèque. »
-
-#### Scenario: The category choice tells apart two categories of the same name
-- **GIVEN** a copy holding Tech, Dev under it and Outils under Dev, and Maison, with its own subcategory Outils, and an item
-- **WHEN** « Corriger… » is chosen on the item and the category choice opened
-- **THEN** one is read « Outils, dans Tech › Dev » and the other « Outils, dans Maison », both show « Outils » only, and Maison is read without a place
+#### Scenario: A sheet covered while its text was kept can be used again
+- **GIVEN** the annotations sheet covered by another screen while its text was being kept
+- **WHEN** that screen is closed
+- **THEN** the sheet shows the text, it can be edited, and « Annuler » closes it without asking
 
 ### Requirement: Tags are chosen normalised and five at most
 The tags choice SHALL show the item's tags with ✕, « Ajouter un tag », the help « 5 tags au plus. Écrits en minuscules, avec des tirets. », and « Tags existants » with their counts, filtered while typing; a typed tag SHALL be normalised as RG-58 says; a tag that stays invalid, a duplicate, or a sixth tag SHALL NOT be added (RG-58, RG-60).
@@ -481,12 +498,12 @@ A fiche whose template has no template in the app, or that the app cannot read a
 - **THEN** every string and number of the fiche is visible, and no ingredient can be ticked
 
 ### Requirement: The tip template shows every part of its fiche
-A fiche of template `tip` SHALL show « Astuce », the « Étapes » numbered, « Matériel » and « Précautions », each list in its order, an empty list without its heading, every text as written (RG-40, RG-41, RG-42, RG-43, ADR-0011).
+A fiche of template `tip` SHALL show « Astuce », « Précautions », « Matériel », then the « Étapes » numbered, each list in its order, an empty list without its heading, every text as written (RG-40, RG-41, RG-42, RG-43, ADR-0011).
 
 #### Scenario: A tip fiche is shown whole
 - **GIVEN** an item whose fiche is the `tip` example
 - **WHEN** its fiche is opened
-- **THEN** every text of the fiche is visible under « Astuce », « Étapes », « Matériel » and « Précautions », and the steps are numbered 1 to 3
+- **THEN** every text of the fiche is visible under « Astuce », « Précautions », « Matériel » and « Étapes », in this order, and the steps are numbered 1 to 3
 
 #### Scenario: A tip in one sentence has only its tip
 - **GIVEN** the `tip` example with no step, no material and no warning
@@ -926,3 +943,483 @@ A reel with a screen text SHALL offer « Lire la transcription et l'écran », o
 - **GIVEN** a reel whose voice is `no_speech` and whose screen is `blank`
 - **WHEN** its fiche is opened, and its sheet is opened by its address
 - **THEN** no button opens the sheet, and the sheet says the same as for an item that is gone
+
+### Requirement: An item is filed from its fiche
+Touching the category of the header, « À trier » included, or « Aussi dans », SHALL open the sheet « Ranger » of the item, for any item of the copy, private ones included. Each change made in it SHALL be saved at once, with or without network, and the sheet SHALL stay open until it is closed. It SHALL open on the item as its last write makes it, even before the copy shows that write, and show what the item has again once the server refused one (RG-13, RG-50, RG-60, RG-73, RG-102).
+
+#### Scenario: Touching the category opens Ranger and a change is saved at once
+- **GIVEN** the fiche of an item in Dev, with network
+- **WHEN** its category is touched, then Cuisine checked
+- **THEN** « Ranger » is still open, and the server received one `PATCH /api/items/{id}` with `{"category_id":<Dev>,"secondary_category_ids":[<Cuisine>]}` before the sheet was closed
+
+#### Scenario: An item in À trier is filed without network
+- **GIVEN** the fiche of a private item without category, and a server that does not answer
+- **WHEN** « À trier » is touched, then Maison checked, and the sheet closed
+- **THEN** the header shows « Maison », and the queue holds one pending write of the category
+
+#### Scenario: Unfolding and closing write nothing
+- **GIVEN** the sheet « Ranger » of an item in Dev, under Tech, and Maison holding Jardin
+- **WHEN** Maison is unfolded, Tech folded, and the sheet closed
+- **THEN** nothing was sent nor queued, and no message is shown
+
+#### Scenario: Ranger opened again at once starts from the last choice
+- **GIVEN** « Ranger » opened on an item in IA, Cuisine checked, IA unchecked and the sheet closed
+- **WHEN** « Ranger » is opened again at once, then Dev checked
+- **THEN** it opened with Cuisine alone checked, and the last request received is `{"category_id":<Cuisine>,"secondary_category_ids":[<Dev>]}`
+
+#### Scenario: A change the server refuses leaves the box as it was
+- **GIVEN** « Ranger » opened on an item in IA, and a server that refuses the next write
+- **WHEN** Dev is checked, the refusal received, and the sheet closed
+- **THEN** Dev was no longer checked before the sheet was closed, the item is in IA only, and no « Rangé dans » is shown
+
+### Requirement: Ranger shows the tree of the library with a box on each category
+« Ranger » SHALL show the categories as the shelves of the library do (`library-shelves`), in the order of the user, with their icon, their number and « Proposée », each with a box at its left, in the colour of the category, checked when the item is in it. When the sheet opens, the branches that hold a checked category SHALL be unfolded, and the others folded. On a category that has subcategories, the box SHALL check it, and the rest of the row and its arrow unfold it or fold it; on another, the whole row SHALL check it. What is unfolded in the sheet MUST NOT change the shelves (RG-50, RG-51, RG-59, RG-73, RG-130, RG-131, RG-132).
+
+#### Scenario: The branches of the item are unfolded, the others folded
+- **GIVEN** Tech holding Dev, which holds Java & Spring, Maison holding Jardin, and an item in Java & Spring
+- **WHEN** « Ranger » is opened, then Maison touched on its name
+- **THEN** Java & Spring was visible under Dev, under Tech, and checked, and Jardin was not visible; Jardin is then under Maison, Maison is not checked, and nothing was written
+
+#### Scenario: A category that has subcategories is checked by its box
+- **GIVEN** « Ranger » opened on an item in Cuisine, and Tech, folded, holding Dev
+- **WHEN** the box of Tech is touched
+- **THEN** Tech is checked and still folded, and Dev is not among the categories of the item
+
+#### Scenario: A category without subcategory is checked by its whole row
+- **GIVEN** « Ranger » opened on an item in Cuisine, and Maison without subcategory
+- **WHEN** Maison is touched on its name, then on its box
+- **THEN** it was checked, then no longer is
+
+#### Scenario: The shelves stay as they were
+- **GIVEN** the shelves with every category folded
+- **WHEN** Tech is unfolded in « Ranger », and the sheet closed
+- **THEN** Tech is folded on the shelves
+
+#### Scenario: VoiceOver says what is checked and names the gestures
+- **GIVEN** « Ranger » opened on an item in Dev, under Tech, and in Cuisine, without subcategory, as another category
+- **WHEN** the rows are read
+- **THEN** Dev is read with its place and its number, checked, « catégorie principale »; Cuisine checked, with the action « En principale »; the box of Tech is read « Tech », not checked, apart from its row, read folded or unfolded; and each has a target of 44 points at least
+
+### Requirement: The categories of an item are checked, one of them the main one
+In « Ranger », checking a category SHALL put the item in it and unchecking it take the item out, as many as wanted: only a category beyond the 50 others the server takes SHALL be refused, in words, before anything is written. The first one checked SHALL be the main one and carry « Principale »; each other one checked SHALL carry « En principale », which exchanges the two, the former main one then coming first among the others. Unchecking the main one SHALL make the first of the others the main one: those the item had when the sheet opened, in the order of the tree, then those checked since, in the order they were. Without any left, the item SHALL go to À trier, and the sheet SHALL say « Sans catégorie, l'élément est dans À trier. » (RG-13, RG-50, RG-60).
+
+#### Scenario: Categories are checked and unchecked
+- **GIVEN** « Ranger » opened on an item in IA
+- **WHEN** Infra is checked, then Dev, then Infra unchecked
+- **THEN** the last request received is `{"category_id":<IA>,"secondary_category_ids":[<Dev>]}`, IA carries « Principale », Dev « En principale », and the header reads « Aussi dans Dev »
+
+#### Scenario: More than three categories are accepted
+- **GIVEN** « Ranger » opened on an item in IA, and four other categories
+- **WHEN** the four are checked
+- **THEN** the item is in the five, IA is still the main one, and no message limits their number
+
+#### Scenario: One category more than the server takes is refused in words
+- **GIVEN** « Ranger » opened on an item in IA, and in 50 other categories
+- **WHEN** Dev is touched
+- **THEN** « 51 catégories au plus » is said, Dev is not checked, and nothing was sent; once one of the others is unchecked, Dev can be checked
+
+#### Scenario: En principale exchanges the two
+- **GIVEN** « Ranger » opened on an item in IA, and in Infra as another category
+- **WHEN** « En principale » is pressed on Infra
+- **THEN** the last request received is `{"category_id":<Infra>,"secondary_category_ids":[<IA>]}`, Infra carries « Principale » and IA « En principale »
+
+#### Scenario: Unchecking the main category makes the first of the tree the main one
+- **GIVEN** an item in IA, and in Maison and Dev as other categories, Dev before Maison in the tree
+- **WHEN** « Ranger » is opened and IA unchecked
+- **THEN** Dev is the main category and Maison another one
+
+#### Scenario: Those checked in the sheet come after, in the order they were
+- **GIVEN** « Ranger » opened on an item in IA, and in Maison as another category, Cuisine and Dev being before Maison in the tree
+- **WHEN** Dev is checked, then Cuisine, then IA, Maison and Dev unchecked, in that order
+- **THEN** the main category was Maison, then Dev, then Cuisine
+
+#### Scenario: Unchecking the last category puts the item in À trier and says it
+- **GIVEN** « Ranger » opened on an item in IA only
+- **WHEN** IA is unchecked, then Cuisine checked
+- **THEN** « Sans catégorie, l'élément est dans À trier. » was shown and `{"category_id":null,"secondary_category_ids":[]}` received, then Cuisine carries « Principale » and the sentence is gone
+
+### Requirement: Ranger also gives the type
+Under the categories, « Ranger » SHALL show the types under « Type », the current one marked, the proposed ones with « Proposé », then « Nouveau type », which opens the creation of a type (`classification-actions`). A touch on another type SHALL save it at once, with or without network, and the sheet SHALL stay open; for an item with a fiche it SHALL say « La fiche garde sa mise en forme. » (RG-57, RG-60, RG-63, RG-102).
+
+#### Scenario: A category and a type are given in one sheet
+- **GIVEN** « Ranger » opened on an item in Dev, of type Astuce
+- **WHEN** Cuisine is checked, then Tuto touched
+- **THEN** the server received two `PATCH /api/items/{id}`, one with the categories only and one with `{"content_type":"tutorial"}`, Tuto is marked, and « Ranger » is still open
+
+#### Scenario: A type created from Ranger can be given at once
+- **GIVEN** « Ranger » opened on an item of type Astuce, with network
+- **WHEN** « Nouveau type » is touched, the type Podcast created, and its form closed
+- **THEN** « Ranger » lists Podcast, the item is still of type Astuce, and a touch on Podcast gives it
+
+### Requirement: The type is chosen from the header
+Touching the type in the header, or « Choisir un type » when the item has none, SHALL open the list of the types, the current one marked, the proposed ones with « Proposé »; a touch on another one SHALL save it at once, with or without network, and close the sheet. For an item with a fiche, it SHALL say « La fiche garde sa mise en forme. », and MUST NOT propose an analysis (RG-57, RG-60, RG-63, RG-73, RG-102).
+
+#### Scenario: A type is chosen in two touches
+- **GIVEN** the fiche of an item of type Astuce, with the `tip` example fiche
+- **WHEN** Astuce is touched in the header, then Tuto
+- **THEN** « La fiche garde sa mise en forme. » was visible, the server received one `PATCH /api/items/{id}` with `{"content_type":"tutorial"}`, the sheet is closed, the header shows « Tuto » and the fiche is unchanged
+
+#### Scenario: An item without a type is given one
+- **GIVEN** the fiche of a private item without type
+- **WHEN** « Choisir un type » is touched, then Note
+- **THEN** the header shows « Note », and nothing else than this write was sent for the item
+
+#### Scenario: Touching the current type writes nothing
+- **GIVEN** the choice of the type of an item of type Astuce
+- **WHEN** Astuce is touched
+- **THEN** the sheet is closed, and nothing was sent nor queued
+
+### Requirement: A filing made from the fiche can be undone
+Once « Ranger » or the choice of the type is closed after a change, a message SHALL say what the item is now, « Rangé dans <main category>. » or « Dans À trier. » when its categories changed, followed by « Type : <type>. » when its type did, with « Annuler », which SHALL write back what it was just before the first change made in the sheet. An item that is no longer where the last change put it, moved from elsewhere or that change refused, SHALL get no message for it. A type given to an item that had none is said without « Annuler », or stays and is said to when « Annuler » brings back the categories. When one of the categories to bring back no longer exists, nothing SHALL be written for them and a message SHALL say it (RG-60, RG-74, RG-102).
+
+#### Scenario: Annuler brings back every category
+- **GIVEN** an item in IA, and in Infra as another category, both unchecked in « Ranger », then Cuisine checked, and the sheet closed
+- **WHEN** « Annuler » is pressed in « Rangé dans Cuisine. »
+- **THEN** the header shows IA and « Aussi dans Infra », and the last request received is `{"category_id":<IA>,"secondary_category_ids":[<Infra>]}`
+
+#### Scenario: A filing that ends as it began says nothing
+- **GIVEN** « Ranger » opened on an item in Dev
+- **WHEN** Cuisine is checked, then unchecked, and the sheet closed
+- **THEN** the item is in Dev only, and no message is shown
+
+#### Scenario: An item moved from elsewhere after the last gesture is not said
+- **GIVEN** « Ranger » opened on an item in IA, and Cuisine checked
+- **WHEN** a sync brings the item moved to Maison, and the sheet is closed
+- **THEN** no message is shown, the item is in Maison, and nothing else was sent
+
+#### Scenario: Annuler brings back the type
+- **GIVEN** an item of type Astuce given the type Tuto from the header
+- **WHEN** « Annuler » is pressed in « Type : Tuto. »
+- **THEN** the header shows « Astuce », and the last request received is `{"content_type":"tip"}`
+
+#### Scenario: Annuler brings back the categories and the type
+- **GIVEN** an item in Dev, of type Astuce, put in Cuisine only and given the type Tuto in one opening of « Ranger »
+- **WHEN** « Annuler » is pressed in « Rangé dans Cuisine. Type : Tuto. »
+- **THEN** the header shows Dev and « Astuce »
+
+#### Scenario: A first type is said without Annuler
+- **GIVEN** an item without type given the type Note from the header
+- **WHEN** the message « Type : Note. » is shown
+- **THEN** it has no « Annuler »
+
+#### Scenario: Annuler brings back the categories and leaves a first type
+- **GIVEN** an item in Dev, without type, put in Cuisine too and given the type Note in one opening of « Ranger »
+- **WHEN** « Annuler » is pressed in « Rangé dans Dev. Type : Note. »
+- **THEN** the item is in Dev only, « Le type reste : Note. » is said, and no write of the type was sent
+
+#### Scenario: A category deleted meanwhile is not brought back
+- **GIVEN** an item moved from IA to Cuisine in « Ranger », the sheet closed, then IA deleted from elsewhere and the copy synced
+- **WHEN** « Annuler » is pressed
+- **THEN** « Une de ces catégories n'existe plus. L'élément reste où il est. » is said, nothing is sent, and the header shows Cuisine
+
+### Requirement: The Corriger sheet corrects the categories, the type and the tags
+« Corriger… » SHALL open the sheet « Corriger » with the rows Catégorie, Type and Tags showing their current value; each opens its choice, that of the category being the tree of « Ranger », with the same gestures; « OK » writes each changed field alone, with or without network, and « Annuler » writes nothing. A category that leaves the copy while the sheet is open SHALL leave the draft alone, the rest of it staying: the one it was merged into takes its place when the item was in it, else the main one gives its place to the first of the others. A draft left without any by this SHALL go back to the categories of the item; one the user emptied SHALL stay in À trier. When « OK » could not keep a change on the iPhone, « Enregistrement impossible » SHALL be said and the sheet SHALL stay open with its draft; « OK » again SHALL write only what was not kept. The sheet SHALL open for any item of the copy by its id (RG-50, RG-58, RG-60, RG-73, RG-102).
+
+#### Scenario: Corriger shows the current values
+- **GIVEN** an item in Dev › Java & Spring, of type Article technique, tagged `java`
+- **WHEN** « Corriger… » is chosen
+- **THEN** the sheet shows « Java & Spring », « Article technique » and `java`
+
+#### Scenario: OK writes only the field that changed
+- **GIVEN** the Corriger sheet of an item in Dev
+- **WHEN** Dev is unchecked, Cuisine checked and « OK » pressed
+- **THEN** the server received exactly one `PATCH /api/items/{id}` with `{"category_id":<Cuisine>,"secondary_category_ids":[]}`, and the fiche shows « Cuisine »
+
+#### Scenario: Two changed fields are written apart
+- **GIVEN** the Corriger sheet of an item
+- **WHEN** another type is chosen, another category checked and « OK » pressed
+- **THEN** the server received two `PATCH /api/items/{id}`, one with `content_type` only and one with the categories only
+
+#### Scenario: A proposed category is marked and can be chosen
+- **GIVEN** a proposed category Kubernetes in the copy
+- **WHEN** the category choice is opened and Kubernetes checked
+- **THEN** it carried « Proposée », « Une correction n'est jamais défaite par une réanalyse. » was visible, and « OK » sends it
+
+#### Scenario: The type choice lists the types with their proposals
+- **GIVEN** a copy holding the 7 starting types and a proposed type Guide vidéo
+- **WHEN** the type choice is opened
+- **THEN** the 8 types are listed, Guide vidéo with « Proposé »
+
+#### Scenario: Annuler and an unchanged value write nothing
+- **GIVEN** the Corriger sheet of an item
+- **WHEN** a category is checked and « Annuler » pressed, then the sheet is opened again and « OK » pressed without change
+- **THEN** no write was sent nor queued
+
+#### Scenario: The sheet opens by an item id
+- **GIVEN** an item of the copy and an id the copy does not hold
+- **WHEN** the Corriger sheet is opened by the item's id, then by the unknown id
+- **THEN** the first shows the item's values, the second « Cet élément n'est plus dans ta bibliothèque. »
+
+#### Scenario: The category choice tells apart two categories of the same name
+- **GIVEN** a copy holding Tech, Dev under it and Outils under Dev, and Maison, with its own subcategory Outils, and an item
+- **WHEN** « Corriger… » is chosen on the item, the category choice opened, and Tech, Dev and Maison unfolded
+- **THEN** one is read « Outils, dans Tech › Dev » and the other « Outils, dans Maison », both show « Outils » only, and Maison is read without a place
+
+#### Scenario: Unchecking its only category puts the item in À trier with OK
+- **GIVEN** the Corriger sheet of an item in Dev
+- **WHEN** Dev is unchecked in the category choice, then « OK » pressed
+- **THEN** the row Catégorie read « À trier », and the server received `{"category_id":null,"secondary_category_ids":[]}` after « OK », nothing before
+
+#### Scenario: Several categories are corrected at once with OK
+- **GIVEN** the Corriger sheet of an item in IA
+- **WHEN** Infra is checked in the category choice, « Corriger » pressed to go back, then « OK »
+- **THEN** the row Catégorie read « IA, Infra », and the server received one `PATCH /api/items/{id}` with `{"category_id":<IA>,"secondary_category_ids":[<Infra>]}`
+
+#### Scenario: A category of the draft deleted meanwhile leaves the others
+- **GIVEN** the Corriger sheet of an item in IA, where Cuisine, Infra then Dev were checked and IA unchecked
+- **WHEN** a sync takes Infra out of the copy, then another one Cuisine, and « OK » is pressed
+- **THEN** the row Catégorie read « Cuisine, Dev », then « Dev », and the server received `{"category_id":<Dev>,"secondary_category_ids":[]}`
+
+#### Scenario: A draft left without any category goes back to those of the item
+- **GIVEN** the Corriger sheet of an item in IA, where Cuisine was checked and IA unchecked
+- **WHEN** a sync takes Cuisine out of the copy, and « OK » is pressed
+- **THEN** the row Catégorie read « IA », and nothing was sent
+
+#### Scenario: OK that could not be kept leaves the sheet open with its draft
+- **GIVEN** the Corriger sheet of an item in Dev, where Cuisine was checked and the type Tutoriel chosen, and an iPhone that cannot keep the categories
+- **WHEN** « OK » is pressed, then « OK » again once it can
+- **THEN** « Enregistrement impossible » was said, the sheet still showing « Dev, Cuisine » and « Tutoriel », then it is closed, and the server received the type once and the categories once
+
+#### Scenario: A category merged meanwhile gives its place in the draft
+- **GIVEN** the Corriger sheet of an item in IA, where Cuisine was checked
+- **WHEN** a sync brings IA merged into Infra, and « OK » is pressed
+- **THEN** the row Catégorie read « Infra, Cuisine », and the server received `{"category_id":<Infra>,"secondary_category_ids":[<Cuisine>]}`
+
+### Requirement: A fiche opened from a card of the review can be settled there
+A fiche opened from a card of the review SHALL show « Corriger » and « Bien rangé » in a bar at its bottom, whatever the scroll, as long as the copy holds the item; at the accessibility text sizes, the bar SHALL end the fiche instead of covering it; opened from anywhere else, the list of the review included, it MUST NOT show them. « Bien rangé » SHALL close the fiche, then, once it is closed, pass its card (`review-screen`), without waiting more than a second for iOS to tell it; « Corriger » SHALL open the sheet « Corriger » above the fiche, which stays open and is not left for it; pressed while that sheet opens, « Bien rangé » SHALL do nothing. Two quick presses on what opens a sheet, here or anywhere in a fiche, SHALL open it once. The bar MUST NOT hide the end of the fiche, which SHALL be counted as seen only above it. Nothing else changes: the whole fiche is there, opening it starts its reading, closing it records its position (RG-60, RG-75, RG-76, RG-148).
+
+#### Scenario: Bien rangé in the fiche closes it and passes the card
+- **GIVEN** a review showing the card of Helm, then Tarte tatin, and the fiche of Helm opened from its card
+- **WHEN** « Bien rangé » is pressed in the fiche
+- **THEN** the review is shown again on the card of Tarte tatin, and the server received no `POST /api/review/done`
+
+#### Scenario: The card leaves once the fiche is closed
+- **GIVEN** the fiche of Helm opened from its card, Tarte tatin being next
+- **WHEN** « Bien rangé » is pressed, and the fiche has started to close
+- **THEN** the card of Helm is still the one shown, then Tarte tatin once the fiche is closed, or within a second when iOS does not tell it
+
+#### Scenario: Corriger in the fiche opens the sheet and keeps the fiche
+- **GIVEN** the fiche of Helm opened from its card, and a server that accepts writes
+- **WHEN** « Corriger » is pressed, the type changed to Article technique, and « OK » pressed
+- **THEN** the fiche of Helm is still shown, with « Article technique » and its two buttons, and going back shows the card of Helm with « Article technique »
+
+#### Scenario: Bien rangé pressed while Corriger opens does nothing, and answers once it is closed
+- **GIVEN** the fiche of Helm opened from its card
+- **WHEN** « Corriger » then « Bien rangé » are pressed before the sheet covers them, the sheet closed with « Annuler », and « Bien rangé » pressed again
+- **THEN** the sheet « Corriger » was shown, then the fiche of Helm, then the review on its next card
+
+#### Scenario: Two presses on Corriger open one sheet
+- **GIVEN** the card of Helm, then its fiche opened from it
+- **WHEN** « Corriger » is pressed twice in a row on each, and « Annuler » once
+- **THEN** each time, the screen « Corriger » was pressed on is shown again
+
+#### Scenario: Corriger in a short fiche does not mark it as read, going back does
+- **GIVEN** the fiche of an item to read, opened from its card, whose end shows without scrolling
+- **WHEN** « Corriger » is pressed, the sheet closed with « Annuler », then « Bien rangé » pressed
+- **THEN** the item was still in progress once the sheet was closed, and is read once the fiche is
+
+#### Scenario: At the largest text sizes the bar ends the fiche instead of covering it
+- **GIVEN** the fiche of Helm opened from its card
+- **WHEN** it is shown at a standard text size, then at an accessibility size
+- **THEN** « Corriger » and « Bien rangé » are over the bottom of the screen, their height left free under the fiche, then are the last lines of the fiche, nothing being covered
+
+#### Scenario: A fiche opened from elsewhere has no such bar
+- **GIVEN** the same item in « À lire », in the Bibliothèque and in the list of the review
+- **WHEN** its fiche is opened from each
+- **THEN** « Bien rangé » is absent from the three
+
+#### Scenario: The fiche opened from a card is whole
+- **GIVEN** the example fiche of each content type, in a review
+- **WHEN** each is opened from its card
+- **THEN** each shows every section it shows when opened from the Bibliothèque
+
+#### Scenario: The bar does not count as fiche already seen
+- **GIVEN** a fiche opened from its card, whose template ends 3 000 points down a content of 4 000, in a visible area of 800 of which the bar covers 80
+- **WHEN** it is scrolled to 2 200, then to 2 280
+- **THEN** the progress bar shows less than 100 %, then 100 %
+
+#### Scenario: An item whose last analysis failed is settled the same way
+- **GIVEN** a review showing the card of an item whose last analysis failed after an earlier one, with « Échec »
+- **WHEN** its card is touched
+- **THEN** its earlier fiche is shown whole with its notice, « Corriger » and « Bien rangé » at its bottom
+
+#### Scenario: An item the copy does not hold yet has no bar
+- **GIVEN** a review showing the card of an item the copy does not hold yet
+- **WHEN** its card is touched
+- **THEN** its screen says that it is not in the copy, without « Corriger » nor « Bien rangé », and going back shows the same card
+
+#### Scenario: Opening a fiche from a card starts its reading
+- **GIVEN** a review showing the card of an item to read, with a fiche
+- **WHEN** the card is touched, then the user goes back
+- **THEN** the item is in progress, and the card alone, before the touch, had changed nothing
+
+### Requirement: The essential comes first in every fiche
+A fiche SHALL show, in this order: its essential, in larger text and without a box; its facts; its main gesture, when it has one; its sections. The essential SHALL be « TL;DR » (`tech_article`), « Objectif » (`tutorial`), « Astuce » (`tip`), « À faire » (`place`), « C'est quoi » (`resource`), « L'idée » (`note`) and the summary (`generic`); a recipe SHALL start with its portions and its times. An essential of more than 240 characters SHALL be shown whole, in the size of the text. A type created by the user or proposed by the AI, whose fiche is `generic`, SHALL be shown the same way as any other (RG-41, RG-42, RG-43, ADR-0011).
+
+#### Scenario: The essential is above everything else of the fiche
+- **GIVEN** in turn the example fiche of each content type
+- **WHEN** it is opened
+- **THEN** its essential, or the portions of a recipe, comes before any fact, any gesture and any section title of the fiche
+
+#### Scenario: What a place is for comes before where it is
+- **GIVEN** an item whose fiche is the `place` example
+- **WHEN** its fiche is opened
+- **THEN** « À faire » and its text come first, then « Café Exemple », « café, brunch » and « Lille », then « Ouvrir dans Plans », then « Infos pratiques »
+
+#### Scenario: A long essential is whole
+- **GIVEN** a `generic` fiche whose summary has 1 200 characters
+- **WHEN** its fiche is opened
+- **THEN** the whole summary is visible, in the size of the text of the sections
+
+#### Scenario: A type the user created is shown as the others
+- **GIVEN** an item of a type created by the user, with a `generic` fiche of four sections and « Points clés »
+- **WHEN** its fiche is opened
+- **THEN** its summary comes first, in larger text, then « Points clés », then its four sections, with a « Sommaire »
+
+### Requirement: The main gesture of a fiche is at its top
+« Pas à pas » for a recipe with steps and « Ouvrir dans Plans » for a place SHALL be a full button under the facts, before the first section. « Pas à pas » SHALL also stay beside « Étapes ». The other gestures stay where what they act on is: the shopping list under the ingredients, « Copier » on its block, a link on its line (RG-43, RG-109, ADR-0011).
+
+#### Scenario: Pas à pas is at the top and beside the steps
+- **GIVEN** the fiche of the `recipe` example
+- **WHEN** it is opened
+- **THEN** one « Pas à pas » is above « Ingrédients », and one beside « Étapes »
+
+#### Scenario: Both buttons open the whole Pas à pas
+- **GIVEN** the fiche of the `recipe` example, « spaghetti » ticked and the portions changed to « 3 personnes »
+- **WHEN** « Pas à pas » is opened from the top, « parmesan râpé » ticked, « Suivante » and « Fermer » pressed, then « Pas à pas » opened from beside « Étapes » and followed to « Terminé »
+- **THEN** each opening starts on « Ingrédients » with the ticks and « 3 personnes », shows « Étape 1 sur 3 » to « Étape 3 sur 3 » whole and says « L'écran reste allumé », the screen is kept awake once per opening and released at each closing, and the fiche then shows both ingredients ticked, « 3 personnes », and the reading position it had
+
+#### Scenario: A recipe without step has no Pas à pas
+- **GIVEN** the `recipe` example without step
+- **WHEN** its fiche is opened
+- **THEN** « Pas à pas » is not shown
+
+### Requirement: A fiche reads well with one section as with fifteen
+Every text of a fiche SHALL be shown without any gesture to unfold it, and without a limit of lines, at any text size. A running text SHALL have the whole width of the screen but its two margins, less the column of its number or mark, which SHALL go above the text at the accessibility text sizes. Two sections SHALL be told apart by a title that VoiceOver reads as a heading. A place kept for a part that is absent MUST NOT be shown (RG-41, RG-42).
+
+#### Scenario: One section leaves no empty place
+- **GIVEN** a `generic` fiche with a summary, one section and no key point
+- **WHEN** it is opened
+- **THEN** its template shows one heading, the title of that section, and neither « Points clés », « Sommaire » nor a line between parts is shown
+
+#### Scenario: Fifteen sections are all open
+- **GIVEN** a `generic` fiche of fifteen sections
+- **WHEN** it is opened
+- **THEN** the fifteen texts are on the screen, and nothing offers to show more
+
+#### Scenario: Every title is a heading
+- **GIVEN** in turn the example fiche of each content type with two free sections where its template allows them
+- **WHEN** VoiceOver goes from heading to heading
+- **THEN** it finds each title the « Sommaire » would list, in the same order
+
+#### Scenario: Nothing is cut at the largest text size
+- **GIVEN** the example fiche of each content type, at the largest accessibility text size
+- **WHEN** it is opened
+- **THEN** no text of the fiche has a limit of lines, and the numbers of the steps are above their text
+
+### Requirement: The fiche says in words where each thing comes from
+Under its header, an item with a fiche SHALL say « Écrit par l'IA d'après … », followed by what the AI really read: « l'article » for a `tech_article` fiche and « la page » for another link; « l'aperçu de la page » when only the preview of the page could be read; « la description de la vidéo » for a YouTube video, a channel or a list being a page as any other; « le reel » or « la publication Instagram » with the parts that « Sources : » names, « la légende du reel » when only its caption was read, « l'aperçu du reel » when nothing of it was; « ta note »; « ton image ». For a link to `http` or `https` this line SHALL open the original, a failure being said under it. Below the fiche, the annotations and the note SHALL be under « Noté par toi », and « Ouvrir l'original » and what a machine read from it under « L'original ». None of these words SHALL say whether the site accepts the AI (RG-22, RG-23, RG-45, RG-104, RG-106, RG-107, RG-145).
+
+#### Scenario: An article says it was read by the AI
+- **GIVEN** a link read whole with a `tech_article` fiche, then one with a `resource` fiche
+- **WHEN** each is opened
+- **THEN** « Écrit par l'IA d'après l'article » is under the header of the first, and « Écrit par l'IA d'après la page » under the one of the second
+
+#### Scenario: The line opens the original
+- **GIVEN** the fiche of a link to `https://example.com/a`
+- **WHEN** « Écrit par l'IA d'après la page » is pressed, then again on an iPhone that refuses to open it
+- **THEN** the iPhone is asked to open `https://example.com/a`, then « Impossible d'ouvrir l'original. » is visible under the line
+
+#### Scenario: A page that could not be read is not claimed
+- **GIVEN** a link whose extraction is `fallback`, with a fiche
+- **WHEN** it is opened
+- **THEN** « Écrit par l'IA d'après l'aperçu de la page » is visible, and neither « l'article » nor « la page » alone is said
+
+#### Scenario: A video is said to be known by its description
+- **GIVEN** links to a video of `youtube.com`, `m.youtube.com` and `youtu.be`, each with a fiche
+- **WHEN** each is opened
+- **THEN** « Écrit par l'IA d'après la description de la vidéo » is visible
+
+#### Scenario: A channel is not said to be a video
+- **GIVEN** a link to a channel of `youtube.com` whose extraction is `fallback`, with a fiche
+- **WHEN** it is opened
+- **THEN** « Écrit par l'IA d'après l'aperçu de la page » is visible
+
+#### Scenario: A link that cannot be opened is not a button
+- **GIVEN** an item with a fiche whose address is neither `http` nor `https`
+- **WHEN** it is opened
+- **THEN** its origin is said, is not a button, and « Ouvrir l'original » is not shown
+
+#### Scenario: A reel names what was read of it
+- **GIVEN** a reel whose fiche was written from its caption, its voice and its screen, one whose voice was heard after its fiche, and one with a caption that was never listened to nor looked at
+- **WHEN** each is opened
+- **THEN** the first says « Écrit par l'IA d'après le reel : légende, voix, écran », the second does not name the voice, and the third says « Écrit par l'IA d'après la légende du reel »
+
+#### Scenario: A note and an image say so without a link
+- **GIVEN** a note and an image, each with a fiche
+- **WHEN** each is opened
+- **THEN** « Écrit par l'IA d'après ta note » and « Écrit par l'IA d'après ton image » are visible, and neither is a button
+
+#### Scenario: What the user wrote is apart
+- **GIVEN** a link with a fiche, annotations and a capture note
+- **WHEN** it is opened
+- **THEN** « Noté par toi » is below the fiche and above « Mes annotations » and « Note de capture », and « L'original » is above « Ouvrir l'original »
+
+#### Scenario: Without fiche nothing is said to be written
+- **GIVEN** an item without fiche, waiting, private or kept as a link
+- **WHEN** it is opened
+- **THEN** « Écrit par l'IA » is not shown
+
+### Requirement: The cover of a fiche fills the width and follows the scroll
+The cover of a fiche SHALL be as wide as the screen, right under the native bar. Pulled down at the top, it SHALL grow from its lower edge to fill the space opened, and come back with the finger; scrolled, its image SHALL leave slower than the text, inside its frame. The place of the text below it MUST NOT depend on any of this. It SHALL stay still with reduced motion, and MUST NOT grow in a fiche opened from a card of the review, where pulling down closes the fiche. A fiche without cover SHALL start with its header (RG-76, RG-147, ADR-0051).
+
+#### Scenario: The cover grows when the fiche is pulled
+- **GIVEN** the fiche of a link with a cover drawn 200 points high
+- **WHEN** it is pulled 50 points below its rest
+- **THEN** the cover is drawn 250 points high from the same lower edge, and the header keeps its place in the content
+
+#### Scenario: The cover leaves slower than the text
+- **GIVEN** the same fiche
+- **WHEN** it is scrolled by 100 points
+- **THEN** the image moved less than the header, and nothing is drawn outside its frame
+
+#### Scenario: The cover stays still with reduced motion
+- **GIVEN** iOS set to reduce motion
+- **WHEN** the fiche is pulled, then scrolled
+- **THEN** the cover keeps its size, and moves with the text
+
+#### Scenario: A fiche opened from a card of the review does not stretch its cover
+- **GIVEN** a link with a cover, opened from a card of the review
+- **WHEN** it is pulled down
+- **THEN** its cover keeps its size
+
+### Requirement: What a fiche opens on arrives once
+A fiche opened before any of it was read SHALL bring in turn its header with its origin, then its essential (the portions of a recipe), then its facts: each rises by 24 points and fades in, in 400 ms, 60 ms after the one before; with reduced motion they only fade in, together, in 160 ms. Everything else is there at once. A fiche of which 1 % or more was read, or that is « Lu », SHALL be simply there, its sections further down too, as SHALL a fiche opened again since the app started, even left unread, one that another analysis brings while the item is open, and the first screen of a fiche opened from a card of the review. What arrives MUST be visible by default: a movement that does not start hides nothing (RG-76, ADR-0051).
+
+#### Scenario: The first screen arrives in turn
+- **GIVEN** a `place` fiche never read
+- **WHEN** it is opened
+- **THEN** its header and its origin arrive at once, « À faire » 60 ms later and its facts 120 ms later, and each is visible even if its movement does not start
+
+#### Scenario: A fiche already read does not arrive again
+- **GIVEN** a fiche read up to 40 %, another one « Lu », one just read up to 40 % and left, and one just opened and left unread
+- **WHEN** each is opened
+- **THEN** its first screen and every section further down are at their place, fully visible, and none moves when scrolled into view
+
+#### Scenario: A fiche that comes while the item is open is simply there
+- **GIVEN** an item open without fiche, and a fiche open that a sync replaces by another analysis
+- **WHEN** the fiche comes
+- **THEN** no part of it arrives nor waits for the scroll
+
+### Requirement: A scroll does not redraw the fiche
+The whole fiche SHALL be drawn at its opening, whatever its length, so that its text can be selected, read by VoiceOver, measured and gone to. While it is scrolled, only the progress bar, the percentage said by its header and its « Sommaire » button, and the title of the native bar SHALL be drawn again, each only when what it says changes; no part of the fiche SHALL be (RG-41, RG-75, RG-149).
+
+#### Scenario: Scrolling redraws no section
+- **GIVEN** a fiche of fifteen sections, open
+- **WHEN** it is scrolled by the user in sixty steps from 0 to 100 %
+- **THEN** none of its sections was drawn again, and the progress bar shows 100 %
+
+#### Scenario: A fiche of 40,000 characters is whole
+- **GIVEN** a `generic` fiche of 40 000 characters in thirty sections
+- **WHEN** it is opened
+- **THEN** every text of the thirty sections is on the screen, and its « Sommaire » lists the thirty

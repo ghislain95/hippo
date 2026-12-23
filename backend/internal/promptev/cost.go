@@ -253,6 +253,24 @@ func (m *meter) usage() analysis.Usage {
 	return sum
 }
 
+// fichesAsText counts the answers whose fiche is a text as the model wrote it. It reads the raw inputs:
+// a repaired answer no longer tells it, and the analysis says nothing of a text it could not read.
+func (m *meter) fichesAsText() int {
+	n := 0
+	for _, c := range m.calls {
+		var answer struct {
+			Fiche any `json:"fiche"`
+		}
+		if json.Unmarshal(c.rawInput(), &answer) != nil {
+			continue // no call of the tool, or an input that is no object
+		}
+		if _, text := answer.Fiche.(string); text {
+			n++
+		}
+	}
+	return n
+}
+
 // durations are those of the calls sent, in their order.
 func (m *meter) durations() []time.Duration {
 	var all []time.Duration

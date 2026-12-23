@@ -137,6 +137,35 @@ func TestRejectedAnswersAreCounted(t *testing.T) {
 	}
 }
 
+// TestFichesWrittenAsText: every answer whose fiche came as a text counts, read all the same or
+// rejected (RG-35): it tells that the schema is too hard for the model.
+func TestFichesWrittenAsText(t *testing.T) {
+	t.Parallel()
+	valid := func() analysistest.Answer { return analysistest.Answered(answered(t, tipAnswer())) }
+	asText := func() analysistest.Answer { return analysistest.Answered(answered(t, ficheAsText(t, tipAnswer()))) }
+	unread := func() analysistest.Answer {
+		return analysistest.Answered(answered(t, tipAnswer().with("fiche", "Le vinaigre dissout le calcaire.")))
+	}
+	for _, tc := range []struct {
+		name           string
+		answers        []analysistest.Answer
+		want, rejected int
+	}{
+		{"none", []analysistest.Answer{valid(), valid()}, 0, 0},
+		{"one that Hippo reads", []analysistest.Answer{asText(), valid()}, 1, 0},
+		{"one that Hippo rejects, then one that it reads", []analysistest.Answer{unread(), asText(), valid()}, 2, 1},
+		{"both rejected", []analysistest.Answer{unread(), unread()}, 2, 2},
+		{"the one of the second pass", []analysistest.Answer{valid(), asText()}, 1, 0},
+		{"an answer without a call", []analysistest.Answer{analysistest.Answered(analysis.Result{StopReason: "end_turn"}), valid(), valid()}, 0, 1},
+	} {
+		service := analysistest.New(nil)
+		service.ScriptMessages(tc.answers...)
+		if r := play(t, service, lackingCases(t, "01-link"), nil).Results[0]; r.FichesAsText != tc.want || r.RejectedAnswers != tc.rejected {
+			t.Errorf("%s: %d fiches as text, %d rejected answers, want %d, %d: %+v", tc.name, r.FichesAsText, r.RejectedAnswers, tc.want, tc.rejected, r)
+		}
+	}
+}
+
 func TestComparison(t *testing.T) {
 	t.Parallel()
 	c := linkCases(t, "01-link")[0]
@@ -154,7 +183,7 @@ func TestComparison(t *testing.T) {
 	}
 	run := promptev.Run{Models: []promptev.Model{modelA}, Runs: 2, Results: []promptev.Result{
 		result(1, 4, 1, "tech_article", func(r *promptev.Result) {
-			r.Second.Outcome, r.RejectedAnswers = "completed", 1
+			r.Second.Outcome, r.RejectedAnswers, r.FichesAsText = "completed", 1, 1
 			r.Durations = append(r.Durations, 20*time.Second)
 		}),
 		result(1, 17, 17, "resource", func(r *promptev.Result) {
@@ -162,12 +191,12 @@ func TestComparison(t *testing.T) {
 		}),
 		result(2, 2, 2, "tip", nil),
 		result(2, 0, 0, "tip", func(r *promptev.Result) {
-			r.Outcome, r.RejectedAnswers, r.Answer = promptev.OutcomeInvalid, 2, promptev.Answer{}
+			r.Outcome, r.RejectedAnswers, r.FichesAsText, r.Answer = promptev.OutcomeInvalid, 2, 2, promptev.Answer{}
 		}),
 	}}
 
 	want := promptev.Comparison{
-		Plays: 4, Valid: 3, RejectedAnswers: 3, MissingBefore: 23, MissingAfter: 20, UnexpectedTypes: 1, UnexpectedCategories: 1,
+		Plays: 4, Valid: 3, RejectedAnswers: 3, FichesAsText: 3, MissingBefore: 23, MissingAfter: 20, UnexpectedTypes: 1, UnexpectedCategories: 1,
 		SecondPasses: 1, Completed: 1, Calls: 5, Duration: 69200 * time.Millisecond, Longest: 20 * time.Second,
 	}
 	got := run.Comparison("model-a", 0, c.Folder)
@@ -183,10 +212,10 @@ func TestComparison(t *testing.T) {
 
 	text := report(t, run, c.Folder)
 	wantAll(
-		t, text, "## Comparaison",
-		"| model-a | 1 | 2 sur 2 | 1 | 21 → 18 | 1 | 1 | 1, dont 1 complétée | 44,6 s | 20,0 s | 0,0020 $ |",
-		"| model-a | 2 | 1 sur 2 | 2 | 2 → 2 | 0 | 0 | 0, dont 0 complétée | 24,6 s | 12,3 s | 0,0020 $ |",
-		"| model-a | tous | 3 sur 4 | 3 | 23 → 20 | 1 | 1 | 1, dont 1 complétée | 69,2 s | 20,0 s | 0,0040 $ |",
+		t, text, "## Comparaison", "| Réponses rejetées | Fiches écrites en texte | Faits manquants |",
+		"| model-a | 1 | 2 sur 2 | 1 | 1 | 21 → 18 | 1 | 1 | 1, dont 1 complétée | 44,6 s | 20,0 s | 0,0020 $ |",
+		"| model-a | 2 | 1 sur 2 | 2 | 2 | 2 → 2 | 0 | 0 | 0, dont 0 complétée | 24,6 s | 12,3 s | 0,0020 $ |",
+		"| model-a | tous | 3 sur 4 | 3 | 3 | 23 → 20 | 1 | 1 | 1, dont 1 complétée | 69,2 s | 20,0 s | 0,0040 $ |",
 		"| 12,3 s + 20,0 s |", // each call of a case
 	)
 	if strings.Contains(text, "hors `resource`") {

@@ -16,6 +16,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/analysis"
 	"github.com/ghislain95/hippo/backend/internal/analysis/analysistest"
 	"github.com/ghislain95/hippo/backend/internal/analysis/anthropic"
+	"github.com/ghislain95/hippo/backend/internal/analysis/envelopetest"
 	"github.com/ghislain95/hippo/backend/internal/store"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
@@ -89,11 +90,11 @@ func (f fixture) failed(t *testing.T, name string) string {
 // classifyInput is a valid classify_item input of a tip in Dev with fiche.
 func (f fixture) classifyInput(t *testing.T, fiche string) json.RawMessage {
 	t.Helper()
-	raw, err := json.Marshal(map[string]any{
+	raw, err := json.Marshal(envelopetest.Filled(map[string]any{
 		"type": map[string]any{"key": "tip"}, "category": map[string]any{"id": f.categoryID(t, "Dev")},
 		"tags": []any{"go", "testing"}, "title": "Un titre fictif", "fiche": json.RawMessage(fiche),
 		"language": "en", "freshness": "timeless", "content_ok": true, "content_issue": nil,
-	})
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -463,6 +464,19 @@ func TestAnalyzeItem(t *testing.T) {
 		f := newAnalysisFixture(t)
 		f.spent(t, f.userID, 4.5)
 		storetest.InsertScreenCall(t, f.dbPath, f.userID, f.clock.Now().Add(-time.Hour), 0.5)
+		id := f.extracted(t, "a")
+		before := f.storedItem(t, f.userID, id)
+		assertProblemType(t, f.analyzeNow(t, testToken, id), http.StatusConflict, problemBudgetExceeded)
+		f.unchanged(t, f.userID, id, before)
+		if f.ai.Messages() != 0 {
+			t.Errorf("%d calls, want none", f.ai.Messages())
+		}
+	})
+
+	t.Run("The comparisons count for an immediate analysis", func(t *testing.T) {
+		f := newAnalysisFixture(t)
+		f.spent(t, f.userID, 4.5)
+		storetest.InsertComparisonCall(t, f.dbPath, f.userID, f.clock.Now().Add(-time.Hour), 0.5)
 		id := f.extracted(t, "a")
 		before := f.storedItem(t, f.userID, id)
 		assertProblemType(t, f.analyzeNow(t, testToken, id), http.StatusConflict, problemBudgetExceeded)

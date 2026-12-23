@@ -20,12 +20,14 @@ GENERATED := api/fiches.gen.json \
 	backend/internal/analysis/prompt/prompt.gen.json \
 	backend/internal/newswriting/prompt/prompt.gen.json \
 	backend/internal/analysis/prompt/screen.gen.json \
+	backend/internal/analysis/prompt/related.gen.json \
 	app/src/api/schema.gen.ts
 
 # Fiche schemas → bundled classify_item schema and OpenAPI fiche components (ADR-0031, ADR-0035);
 # system prompt → embedded copy of its fixed part and version (submit-nightly-batch, design.md D4);
 # prompts and tool schemas of the editions → embedded copy (news-writing, design.md D12);
-# prompts of the screen of a reel → embedded copy (reel-images, design.md D10).
+# prompts of the screen of a reel → embedded copy (reel-images, design.md D10);
+# prompt and tool of the comparison of two fiches → embedded copy (related-items, design.md D13).
 SCHEMABUNDLE := cd backend && go run ./cmd/schemabundle -schemas ../docs/prompt/schemas \
 	-examples ../docs/prompt/schemas/examples \
 	-out internal/analysis/schema/classify-item.bundled.json \
@@ -35,7 +37,9 @@ SCHEMABUNDLE := cd backend && go run ./cmd/schemabundle -schemas ../docs/prompt/
 	-edition ../docs/prompt/edition \
 	-edition-out internal/newswriting/prompt/prompt.gen.json \
 	-screen ../docs/prompt/screen \
-	-screen-out internal/analysis/prompt/screen.gen.json
+	-screen-out internal/analysis/prompt/screen.gen.json \
+	-related ../docs/prompt/related \
+	-related-out internal/analysis/prompt/related.gen.json
 
 # infra/.env is optional for the local targets: without it, variables come from the shell.
 LOCAL_ENV_FILE := infra/.env
@@ -124,20 +128,22 @@ lint-backend: ## Lint the Go code (golangci-lint, depguard architecture rules)
 	cd backend && golangci-lint run ./...
 
 # The default limit of go test (10 minutes per package) catches a hung test: since the tests
-# open a copy of a migrated database and those of internal/httpapi run in parallel
-# (docs/dev/testing.md), the longest package under -race on a CI runner takes under 5 minutes
-# (internal/analysis, 275 s on 2026-12-07).
-# PART plays a part of the packages, for the parallel jobs of the CI: httpapi, analysis (with the
-# store and the commands that take long), or others, which is every package that the two first leave, so that a new package is never forgotten.
+# open a copy of a migrated database and those of the longest packages run in parallel
+# (docs/dev/testing.md), a package under -race on a CI runner stays well under it. internal/store,
+# played one test after another beside internal/analysis, reached it on 2026-12-23.
+# PART plays a part of the packages, for the parallel jobs of the CI: httpapi, store, analysis (with
+# the commands that take long), or others, which is every package that the first three leave, so that
+# a new package is never forgotten.
 TEST_PART_httpapi := /internal/httpapi$$
-TEST_PART_analysis := /internal/(analysis|store)$$|/cmd/(hippo|tryedition)$$
+TEST_PART_store := /internal/store$$
+TEST_PART_analysis := /internal/analysis$$|/cmd/(hippo|tryedition)$$
 .PHONY: test-backend
-test-backend: ## Run the Go tests (unit and integration on a real SQLite), with the race detector (PART=httpapi|analysis|others)
+test-backend: ## Run the Go tests (unit and integration on a real SQLite), with the race detector (PART=httpapi|store|analysis|others)
 	@cd backend && case "$(PART)" in \
 		"") packages=./... ;; \
-		others) packages=$$(go list ./... | grep -Ev '$(TEST_PART_httpapi)|$(TEST_PART_analysis)') ;; \
-		httpapi|analysis) packages=$$(go list ./... | grep -E '$(TEST_PART_$(PART))') ;; \
-		*) echo "PART: httpapi, analysis or others" >&2; exit 2 ;; \
+		others) packages=$$(go list ./... | grep -Ev '$(TEST_PART_httpapi)|$(TEST_PART_store)|$(TEST_PART_analysis)') ;; \
+		httpapi|store|analysis) packages=$$(go list ./... | grep -E '$(TEST_PART_$(PART))') ;; \
+		*) echo "PART: httpapi, store, analysis or others" >&2; exit 2 ;; \
 	esac && echo "go test -race -cover: $(or $(PART),every package)" && go test -race -cover $$packages
 
 # Under the race detector the child accepts a longer decoding (framegrab.MaxSoftStop): the bound of
@@ -191,6 +197,17 @@ try-screen: ## Play the reading of the screen of a reel on fictional videos, PAI
 	@args=($${VIDEOS:+-videos "$$VIDEOS"} $${RUNS:+-runs "$$RUNS"} $${MAX_USD:+-max-usd "$$MAX_USD"} \
 		$(if $(filter-out 0,$(DRY_RUN)),-dry-run)); \
 	$(if $(filter-out 0,$(DRY_RUN)),,$(LOAD_LOCAL_ENV);) backend/bin/tryscreen "$${args[@]}"
+
+# The trial of the links between two fiches calls the AI service too (related-items, design D13), on the
+# fictional pairs of backend/testdata/related: 0.10 $ at most a run, a constant of the command that
+# MAX_USD only lowers. Its variables are read as those of eval-prompt, so that the local environment
+# never changes the cap; a dry run does not even load it.
+.PHONY: try-related
+try-related: ## Play the comparison of two fiches on fictional pairs, PAID (0.10 $ at most a run); free estimate with DRY_RUN=1 (PAIRS, RUNS, MAX_USD)
+	@cd backend && go build -o bin/tryrelated ./cmd/tryrelated
+	@args=($${PAIRS:+-pairs "$$PAIRS"} $${RUNS:+-runs "$$RUNS"} $${MAX_USD:+-max-usd "$$MAX_USD"} \
+		$(if $(filter-out 0,$(DRY_RUN)),-dry-run)); \
+	$(if $(filter-out 0,$(DRY_RUN)),,$(LOAD_LOCAL_ENV);) backend/bin/tryrelated "$${args[@]}"
 
 .PHONY: image
 image: ## Build the backend Docker image (hippo:local)
