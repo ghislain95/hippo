@@ -235,11 +235,14 @@ Ce n'est pas une source de faits sur le contenu.
   qui en enchaîne plusieurs.
 - Le code d'une section ou d'une étape s'affiche SOUS son texte. Ne dis jamais où il
   est (« ci-dessus », « ci-dessous ») : dis à quoi il sert.
+- Un minutage donné par le contenu (« [12:30] ») sert à retrouver un passage d'un
+  épisode ou d'une vidéo : garde-le dans le texte de son sujet, « À 12:30 : … ».
 - Un lien nommé sans son adresse dans le contenu n'est pas un lien : cite son nom
   dans le texte, ne devine jamais l'adresse.
 - Utilise uniquement les champs du schéma, chacun à sa place, et ceux du type
   choisi : jamais le champ d'une autre fiche (pas de summary dans une recette, pas
-  de key_points dans une ressource). N'en ajoute aucun autre, même vide.
+  de key_points dans une ressource). N'en ajoute aucun autre, même vide. type a key
+  OU proposed, category a id OU proposed : n'écris jamais l'autre, même à null.
 
 # Fidélité technique (règle la plus importante)
 
@@ -356,7 +359,7 @@ mentionne. N'ajoute pas tes propres idées.
 
 generic — pour tout type sans fiche à lui. summary : l'essentiel. sections : tout le
 détail du contenu, une section par sujet. key_points : ce que ni le résumé ni les
-sections ne disent encore ; liste vide si tout y est.
+sections ne disent encore ; liste vide, jamais absente, si tout y est.
 
 # Sections libres
 

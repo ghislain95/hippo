@@ -241,6 +241,51 @@ make eval-prompt LOCAL_ENV_FILE=../fervent-panini-f483b4/infra/.env RUNS=3 MAX_U
 
 No fact may be lost for it: `key_points` is written after the sections and leaves out only what these already say, `pitfalls` leaves nothing out, and a measure left out of both places is found by the check of the fiche, which asks for a second pass (RG-39). An empty list is valid, and its heading is not shown. `key_changes` still gives the main measures that `details` lists: that repetition stays. So do those of the other types (the troubleshooting of case 60, the key points of the note 17).
 
+**Result of step 2** (2026-12-23, report `2026-12-23-prompt-v13-2.md`, launched by Ghislain): 198 plays, 0.3809 $, 0.0019 $ a play. **The gate is not met.**
+
+| Point of the gate | Asked | Seen |
+| --- | --- | --- |
+| Blocking failures | none, or accepted by name | 8, in five cases: 17 (once), 34 (once), 41 (twice), 50 (twice), 63 (twice) |
+| Answers rejected then asked again | 5 % at most | 10 of 198, 5.1 % (2.3 % with prompt 12: 4 of 174); one of the ten was rejected again |
+| Secondary categories, outside 10 and 60 | one fiche in five | 1 %, none in case 61 |
+| Links with a question | one in three | 8 % |
+| Cases 68 and 69 | no failure | no failure |
+| Plays without an answer | none | 1: case 67, cut after 180 s, to play again |
+
+One unexpected category, not blocking (45, once: « Dev » where a proposal under « Dev » was expected).
+
+**The ten rejected answers**, read one by one. None is about a field this version adds: the subjects, the question and the secondary categories are well formed in all of them. That the longer schema makes the others harder cannot be told from ten answers.
+
+| Fault | Cases |
+| --- | --- |
+| `type` in a wrong shape: `{"proposed": null, "key": …}` | 02, 16 |
+| `type` without its key: `{"proposed": null}` | 17, 64 |
+| `type` in a shape of its own: `{"existing": {"key": …}}` | 38 |
+| Generic fiche without `key_points`, or with it beside the fiche | 46, 63 |
+| Section with an empty text | 42 |
+| Member that no schema names, with a value | 53 |
+| Fiche `tutorial` for the type `tip` | 60 |
+
+**The blocking failures**, their fiches read against their source:
+
+| Case | What happened | What is done |
+| --- | --- | --- |
+| 63, twice | The content of the episode is all there; the timestamps of its passages (`[19:30]`) are not, and the second pass adds nothing | Corrected: wording below |
+| 17, once | No fiche: the first answer has no type, the second proposes `note`, which exists, with a fiche `note` | The first fault is corrected by a wording; the second stays rejected (« A proposed type with its own template is rejected ») |
+| 41, twice | 5 and 6 free sections for 4 at most, nothing lost | Ghislain's decision: this version removes the cap on sections (D9), and cases 40 to 47 adjust no wording |
+| 50, twice | The request to give to the AI is told in other words | Ghislain's decision: deviation accepted with prompt 11, seen again with prompt 12, same fault |
+| 34, once | The tag `productivite`, taken from a hashtag | Ghislain's decision |
+
+**Wordings changed after step 2**, still version 13:
+
+| Seen | Wording |
+| --- | --- |
+| Case 63: timestamps left out | « Un minutage donné par le contenu (« [12:30] ») sert à retrouver un passage d'un épisode ou d'une vidéo : garde-le dans le texte de son sujet, « À 12:30 : … ». » |
+| Cases 02, 16, 17, 64: the other form of `type`, at null | « type a key OU proposed, category a id OU proposed : n'écris jamais l'autre, même à null. » |
+| Case 63: `key_points` out of its place; the wording of step 1 allowed an empty list | « liste vide, jamais absente, si tout y est » |
+
+Replay, with Ghislain's yes: cases 02, 16, 17, 38, 63, 64 and 67, three plays each, 21 plays, about 0.06 $ from the prices paid in step 2 (the dry run says 0.13 $ likely), 0.15 $ at most. It shows whether the timestamps are kept and case 67 answers; 21 plays do not measure a rate of 5 %.
+
 **Price of step 2.** The model of the price (a cached token at a tenth, a prefix of about 19,750 tokens written again when it was not read for five minutes, the output measured) gives 0.0463 $ for step 1, as paid. For step 2, with the outputs of prompt 12 for the 56 former cases and those of step 1 for the ten others: 0.36 $, 0.41 $ with answers a fifth longer, 0.48 $ with answers half as long again; about 35 minutes. 0.60 $ is enough.
 
 **What the trial says of the question.** Of its four cases, two are played: the essential of a tool or product is missing (65 and 66), and a tool in an old version (23, Spring Boot 3.1, a real product whose graceful shutdown became the default in a later version, from memory and not checked here: the content of the case does not move, only its expectation). None of the ten new cases plays one of the three situations added for `web-supplement`; « without its exact name » and « only another page gives it » are therefore **not measured**. Cases 32, 39 and 58, reels that announce without giving, are read in step 2 for a question that would be absurd; they expect nothing. Case 61 no longer forbids a question: it cites PostgreSQL 16, so that both answers can be defended. The share of links with a question is in the report: over one in three outside these cases, the wording is too open and is corrected.
