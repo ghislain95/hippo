@@ -72,6 +72,7 @@ func (t *trial) writeCase(line func(format string, args ...any), r result) {
 	}
 	if r.err != nil {
 		line("\nSans réponse : %s.", publicReason(r.err))
+		writeRaw(line, r)
 		return
 	}
 	line("- Mots des recherches : %s", r.searched())
@@ -101,23 +102,41 @@ func (t *trial) writeCase(line func(format string, args ...any), r result) {
 	if len(passages) > 0 {
 		line("\n**Passages cités**\n\n%s", fenced(strings.Join(passages, "\n")))
 	}
-	if text := r.text(); text != "" && (len(r.reading.Sentences) == 0 || r.answer.StopReason != "end_turn") {
-		line("\n**Réponse brute**\n\n%s", fenced(text))
+	writeRaw(line, r)
+}
+
+// writeRaw writes the blocks of the answer in their order: where the searches stand, and how many citations
+// each text came with, tell why a sentence is left out.
+func writeRaw(line func(format string, args ...any), r result) {
+	blocks := r.raw()
+	if len(blocks) == 0 {
+		return
+	}
+	line("\n**Réponse brute**")
+	for i, b := range blocks {
+		switch {
+		case b.search && b.text == "":
+			line("\nBloc %d, recherche : mots non lus", i+1)
+		case b.search:
+			line("\nBloc %d, recherche : %s", i+1, codeSpan(b.text))
+		default:
+			line("\nBloc %d, texte, %d %s :\n\n%s", i+1, b.citations, plural(b.citations, "citation", "citations"), fenced(b.text))
+		}
 	}
 }
 
 // searched are the words of the searches of r, and how many billed ones have none that could be read: case 10
 // is judged on them.
 func (r result) searched() string {
-	billed := r.answer.Usage.WebSearches
-	if billed == 0 && len(r.searches) == 0 {
+	billed, read := r.answer.Usage.WebSearches, r.searches()
+	if billed == 0 && len(read) == 0 {
 		return "aucune recherche"
 	}
 	var words []string
-	if len(r.searches) > 0 {
-		words = append(words, codeSpans(r.searches))
+	if len(read) > 0 {
+		words = append(words, codeSpans(read))
 	}
-	if unread := billed - len(r.searches); unread > 0 {
+	if unread := billed - len(read); unread > 0 {
 		words = append(words, fmt.Sprintf("non lus (%d sur %d)", unread, billed))
 	}
 	return strings.Join(words, ", ")

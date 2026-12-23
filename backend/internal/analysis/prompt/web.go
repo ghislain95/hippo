@@ -19,6 +19,8 @@ type Web struct {
 	Version int `json:"prompt_version"`
 	// Fixed is the system prompt, byte for byte.
 	Fixed string `json:"fixed"`
+	// Final ends the user message, after the item, byte for byte: it holds nothing of the item.
+	Final string `json:"final"`
 }
 
 // LoadWeb reads the embedded prompt of the web search. An error means a broken build: the service does
@@ -30,8 +32,8 @@ func loadWeb(raw []byte) (Web, error) {
 	if err := json.Unmarshal(raw, &w); err != nil {
 		return Web{}, fmt.Errorf("read the embedded prompt of the web search: %w", err)
 	}
-	if w.Version < 1 || w.Fixed == "" {
-		return Web{}, errors.New("read the embedded prompt of the web search: a version and a fixed part are required")
+	if w.Version < 1 || w.Fixed == "" || w.Final == "" {
+		return Web{}, errors.New("read the embedded prompt of the web search: a version, a fixed part and a final part are required")
 	}
 	return w, nil
 }

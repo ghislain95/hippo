@@ -16,7 +16,7 @@ const (
 
 // webPrompt is a prompt of the web search made for the tests.
 const webPrompt = "# Consigne\n\n- **Version** : 4 (`prompt_version = 4`)\n\n## Historique\n\n## Partie fixe\n\n" +
-	"```text\nCherche <vite>.\nSinon, réponds : RIEN\n```\n"
+	"```text\nCherche <vite>.\nSinon, réponds : RIEN\n```\n\n## Partie finale\n\nAprès l'objet.\n\n```text\nCite <chaque> page.\n```\n"
 
 // writeWebPrompt writes text as the prompt of a directory of the test.
 func writeWebPrompt(t *testing.T, text string) string {
@@ -35,13 +35,13 @@ func TestWebCopy(t *testing.T) {
 		if err != nil {
 			t.Fatalf("WebCopy: %v", err)
 		}
-		var copied promptCopy
+		var copied webCopy
 		decoder := json.NewDecoder(bytes.NewReader(raw))
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&copied); err != nil {
 			t.Fatalf("parse copy: %v", err)
 		}
-		if want := (promptCopy{PromptVersion: 4, Fixed: "Cherche <vite>.\nSinon, réponds : RIEN"}); copied != want {
+		if want := (webCopy{PromptVersion: 4, Fixed: "Cherche <vite>.\nSinon, réponds : RIEN", Final: "Cite <chaque> page."}); copied != want {
 			t.Errorf("copy = %+v, want %+v", copied, want)
 		}
 	})
@@ -63,6 +63,9 @@ func TestWebCopy(t *testing.T) {
 	for name, change := range map[string][2]string{
 		"without version":               {"`prompt_version = ", "`version = "},
 		"without fixed part":            {"## Partie fixe", "## Partie"},
+		"without final part":            {"## Partie finale", "## Partie"},
+		"with an empty final part":      {"Cite <chaque> page.", " "},
+		"with two texts in one part":    {"Après l'objet.", "```text\nAprès l'objet.\n```"},
 		"that never says RIEN":          {"RIEN", "rien"},
 		"whose text is in two versions": {"(`prompt_version = 4`)", "(`prompt_version = 4`, `prompt_version = 5`)"},
 	} {

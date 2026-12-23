@@ -23,8 +23,9 @@ const (
 	webMaxTokens = 6_000
 	// webMaxUses is how many times one call may search: the second one takes the name the first one found.
 	webMaxUses = 2
-	// webMaxInput is the most input tokens the highest cost counts; the service bounds none, and what
-	// passes it is settled at its real cost.
+	// webMaxInput is the most input tokens the highest cost counts, for the prompt, the message and the
+	// results of the searches together; the service bounds none, and what passes it is settled at its real
+	// cost. One more token would count them all at the price of a long prompt.
 	webMaxInput = longPromptTokens
 )
 
@@ -39,8 +40,8 @@ var webBlocked = []string{
 // says. It is not searched.
 var ErrQuestionRepeatsNote = errors.New("the question repeats the capture note")
 
-// webAsked is the user message of a web search: one JSON object, so that no title nor text can close its
-// frame.
+// webAsked is what the user message of a web search says of an item: one JSON object on one line, so that no
+// title nor text can close its frame. The final part of the prompt, the same for every item, follows it.
 type webAsked struct {
 	Date     string `json:"date"`
 	Title    string `json:"titre"`
@@ -140,7 +141,7 @@ func webBody(model string, p prompt.Web, asked webAsked) ([]byte, error) {
 		Tools: []tool{{
 			Type: "web_search_20260318", Name: "web_search", MaxUses: webMaxUses, AllowedCallers: []string{"direct"}, BlockedDomains: webBlocked,
 		}},
-		Messages: []message{{Role: "user", Content: []textBlock{{Type: "text", Text: string(content)}}}},
+		Messages: []message{{Role: "user", Content: []textBlock{{Type: "text", Text: string(content) + "\n\n" + p.Final}}}},
 	}
 	if thinkingModel(model) {
 		request.Thinking = &thinking{Type: "adaptive", Display: "omitted"}

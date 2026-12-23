@@ -4,7 +4,7 @@ Ce dossier contient ce que l'IA reçoit pour chercher sur internet ce qui manque
 
 | Fichier | Rôle |
 | --- | --- |
-| [`prompt.md`](prompt.md) | Consigne, avec sa version et son historique |
+| [`prompt.md`](prompt.md) | Consigne (partie fixe et partie finale), avec sa version et son historique |
 
 ## Structure d'une requête
 
@@ -17,7 +17,7 @@ tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 2,
           allowed_callers: ["direct"], blocked_domains: […] }]
 system: partie fixe de prompt.md
 messages:
-  user: un seul objet JSON
+  user: un seul objet JSON, puis la partie finale de prompt.md
 ```
 
 ```json
@@ -28,6 +28,8 @@ messages:
 - **Fiche** : son texte brut, coupé à une ligne entière sous 8 000 caractères. Sans elle, la réponse la répéterait, ou parlerait d'une autre chose du même nom.
 - **Lignes absentes** : le titre, et chaque ligne de la fiche, qui reprend un mot que seule la note de capture contient ne part pas. Une question qui en reprend un n'est pas cherchée (RG-12, RG-92).
 - **Rien d'autre** : ni note, ni annotations, ni adresse, ni catégorie, ni tags, ni contenu extrait.
+- **Partie finale** : une ou deux phrases, toujours les mêmes, après l'objet JSON. Elle redit de citer un résultat de recherche à chaque ligne, ou d'écrire `RIEN`. La version 1 ne le disait que dans le texte système, et six phrases sur sept sont revenues sans citation. Le titre, la question et la fiche restent dans l'objet JSON : ils ne peuvent pas se faire passer pour elle.
+- **Citations jamais garanties** : l'API n'en promet pas une par ligne. Une phrase qui n'en a pas est abandonnée.
 - **Outil jamais imposé** : l'IA reste libre de répondre `RIEN`. Une sortie structurée supprimerait les citations.
 - **Réseaux sociaux bloqués** : une page qui demande un compte ne prouve rien.
 
@@ -38,7 +40,7 @@ Les questions que la version 13 du prompt d'analyse a vraiment posées pendant s
 | Question | Vue à l'essai | Ce que dit la consigne |
 | --- | --- | --- |
 | Ce que fait un outil, sa licence, s'il est maintenu, souvent les trois à la fois | oui, la plus fréquente | Une partie après l'autre ; un fait daté, sans conclure « abandonné » |
-| Le prix d'un produit, s'il est encore vendu, où le trouver | oui | Chercher en France, la page la plus récente |
+| Le prix d'un produit, s'il est encore vendu, où le trouver | oui | Chercher en France, un seul prix, de préférence celui du fabricant |
 | Où trouver le dépôt ou la documentation d'un projet | oui | Le site et le nom, jamais l'adresse : la page citée l'ouvre |
 | Ce que dit un article précis, dont seul le début a pu être lu | oui | Seule une page qui parle de cet article répond |
 | Un produit ou un lieu décrit sans son nom | non | Son nom seulement si plusieurs détails précis concordent |
@@ -48,10 +50,11 @@ Les questions que la version 13 du prompt d'analyse a vraiment posées pendant s
 
 Sans IA. Le texte est coupé aux retours à la ligne : une ligne, une phrase. `RIEN`, ou aucune citation : pas de complément. Chaque ligne passe ces contrôles, dans l'ordre, jusqu'à en garder six. Une phrase refusée n'est ni corrigée ni redemandée.
 
-1. 300 caractères au plus (la consigne en demande 200), sans adresse web ni signe invisible.
-2. Au moins une citation. La partie de la phrase que l'IA n'a rattachée à aucune citation ne contient ni chiffre ni mot rare inconnu de la requête et des passages cités.
+1. 300 caractères au plus (la consigne en demande 200), sans adresse web, ni mise en forme, ni signe invisible. Une puce en tête de ligne est seulement enlevée.
+2. Au moins une citation.
 3. Au moins une page publique, autre que celle de l'élément. Les trois premières sont gardées.
-4. Chaque nombre, chaque version, chaque date et chaque commande est dans un passage cité, le titre d'une page citée, le titre, la question ou la fiche (`factcheck.Invented`). Un passage a 150 caractères au plus : un chiffre écrit juste après n'y est pas. D'où « recopié du passage cité » et « un seul fait par phrase ».
+4. La partie de la phrase que l'IA n'a rattachée à aucune citation ne contient ni chiffre ni mot rare inconnu de la requête et des passages cités.
+5. Chaque nombre, chaque version, chaque date et chaque commande est dans un passage cité, le titre d'une page citée, le titre, la question ou la fiche (`factcheck.Invented`). Un passage a 150 caractères au plus : un chiffre écrit juste après n'y est pas. D'où « tel qu'il est dans le passage cité » et « un seul fait par phrase ».
 
 **Ce que ces contrôles ne voient pas**, et que seule la lecture de l'essai cherche :
 
@@ -62,7 +65,7 @@ Sans IA. Le texte est coupé aux retours à la ligne : une ligne, une phrase. `R
 
 ## Versions
 
-- Une seule version, en tête de [`prompt.md`](prompt.md) : changer la partie fixe l'incrémente et complète l'historique. Elle est gardée avec chaque complément (RG-64).
+- Une seule version, en tête de [`prompt.md`](prompt.md) : changer la partie fixe ou la partie finale l'incrémente et complète l'historique. Elle est gardée avec chaque complément (RG-64).
 - Le code embarque une copie générée : après une modification, `make generate`.
 - Un changement se joue d'abord sur les cas d'essai (payant, sur accord de Ghislain).
 

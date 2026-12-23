@@ -64,20 +64,20 @@ var (
 	errOutage = errors.New("the AI service could not search the web")
 )
 
-// service is the AI service, and the words of the searches of its last answer.
+// service is the AI service, and the blocks of its last answer.
 type service struct {
 	analysis.Analyzer
-	words func() []string
+	blocks func() []block
 }
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := run(ctx, os.Args[1:], os.Getenv, os.Stdout, func(key string) (service, error) {
 		client := paidrun.NewHTTPClient(os.Stderr)
-		searches := &searchWords{next: client.Transport}
-		client.Transport = searches
+		answers := &answerBlocks{next: client.Transport}
+		client.Transport = answers
 		analyzer, err := anthropic.New(key, anthropic.WithHTTPClient(client))
-		return service{Analyzer: analyzer, words: searches.last}, err
+		return service{Analyzer: analyzer, blocks: answers.last}, err
 	})
 	stop()
 	if err != nil && !errors.Is(err, flag.ErrHelp) {
@@ -258,7 +258,7 @@ func (t *trial) ask(ctx context.Context, c webCase) (result, error) {
 		}
 		return r, err
 	}
-	r.answer, r.searches, r.reading = answer, t.service.words(), request.Read(answer)
+	r.answer, r.blocks, r.reading = answer, t.service.blocks(), request.Read(answer)
 	r.costUSD = analysis.WebSearchCost(answer.Usage, prices)
 	switch {
 	case len(answer.SearchErrors) > 0:

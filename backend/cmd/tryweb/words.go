@@ -7,22 +7,30 @@ import (
 	"net/http"
 )
 
-// maxAnswer bounds what is read of an answer to find the words of its searches.
+// maxAnswer bounds what is read of an answer to find its blocks.
 const maxAnswer = 4 << 20
 
-// searchWords is an HTTP transport that keeps the words of the searches of the last answer, which the
-// service of Hippo neither keeps nor logs: only this command, whose cases are public, reads them.
-type searchWords struct {
-	next  http.RoundTripper
-	words []string
+// block is a text of an answer, or a search it made.
+type block struct {
+	search bool
+	text   string // the words of a search, "" when they could not be read
+	// citations is how many the text came with, those that the service would not read included.
+	citations int
 }
 
-func (s *searchWords) last() []string { return s.words }
+// answerBlocks is an HTTP transport that keeps the blocks of the last answer, in order. The service of Hippo
+// neither keeps nor logs the words of a search: only this command, whose cases are public, reads them.
+type answerBlocks struct {
+	next   http.RoundTripper
+	blocks []block
+}
+
+func (a *answerBlocks) last() []block { return a.blocks }
 
 // RoundTrip implements http.RoundTripper.
-func (s *searchWords) RoundTrip(req *http.Request) (*http.Response, error) {
-	s.words = nil
-	res, err := s.next.RoundTrip(req)
+func (a *answerBlocks) RoundTrip(req *http.Request) (*http.Response, error) {
+	a.blocks = nil
+	res, err := a.next.RoundTrip(req)
 	if err != nil || res.StatusCode != http.StatusOK {
 		return res, err
 	}
@@ -35,17 +43,22 @@ func (s *searchWords) RoundTrip(req *http.Request) (*http.Response, error) {
 	}{io.MultiReader(bytes.NewReader(head), rest), rest}
 	var answer struct {
 		Content []struct {
-			Type  string `json:"type"`
-			Name  string `json:"name"`
-			Input struct {
+			Type      string            `json:"type"`
+			Text      string            `json:"text"`
+			Citations []json.RawMessage `json:"citations"`
+			Name      string            `json:"name"`
+			Input     struct {
 				Query string `json:"query"`
 			} `json:"input"`
 		} `json:"content"`
 	}
-	_ = json.Unmarshal(head, &answer) // the words read are for a report: none is no failure
-	for _, block := range answer.Content {
-		if block.Type == "server_tool_use" && block.Name == "web_search" && block.Input.Query != "" {
-			s.words = append(s.words, block.Input.Query)
+	_ = json.Unmarshal(head, &answer) // what is read is for a report: nothing is no failure
+	for _, b := range answer.Content {
+		switch {
+		case b.Type == "text":
+			a.blocks = append(a.blocks, block{text: b.Text, citations: len(b.Citations)})
+		case b.Type == "server_tool_use" && b.Name == "web_search":
+			a.blocks = append(a.blocks, block{search: true, text: b.Input.Query})
 		}
 	}
 	return res, nil

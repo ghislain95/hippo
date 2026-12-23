@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"maps"
 	"math"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -294,6 +296,36 @@ func TestOnlyTheQuestionAndTheFicheLeave(t *testing.T) {
 		sent := f.searches.MessageBodies()
 		wantNoWord(t, sent, first.words()[2:]...)
 		wantNoWord(t, sent, ids[0], f.userID, "blog.example.com", "Dev")
+	})
+
+	t.Run("the message is the date, the title, the question, the fiche, then the constant text of the prompt", func(t *testing.T) {
+		web, err := prompt.LoadWeb()
+		if err != nil {
+			t.Fatal(err)
+		}
+		f := newSearching(t)
+		f.analysedAll(t, first, second)
+		f.searched(t, 2)
+		for _, raw := range f.searches.MessageBodies() {
+			var body struct {
+				System   []struct{ Text string }
+				Messages []struct{ Content []struct{ Text string } }
+			}
+			if err := json.Unmarshal(raw, &body); err != nil || len(body.System) != 1 || len(body.Messages) != 1 || len(body.Messages[0].Content) != 1 {
+				t.Fatalf("body %s, %v; want one message of one text", raw, err)
+			}
+			object, final, _ := strings.Cut(body.Messages[0].Content[0].Text, "\n\n")
+			var asked map[string]string
+			if err := json.Unmarshal([]byte(object), &asked); err != nil {
+				t.Fatal(err)
+			}
+			if got := slices.Sorted(maps.Keys(asked)); !slices.Equal(got, []string{"date", "fiche", "question", "titre"}) {
+				t.Errorf("members %q", got)
+			}
+			if final != web.Final || body.System[0].Text != web.Fixed {
+				t.Errorf("the text around the item is not the one of the prompt:\n%s", raw)
+			}
+		}
 	})
 
 	t.Run("A supplement never leaves", func(t *testing.T) {

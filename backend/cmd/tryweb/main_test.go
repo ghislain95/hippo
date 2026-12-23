@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -62,15 +63,24 @@ func rights(cases []webCase) []analysistest.Answer {
 	return answers
 }
 
+// searching are the blocks of an answer whose searches have words.
+func searching(words ...string) []block {
+	var blocks []block
+	for _, w := range words {
+		blocks = append(blocks, block{search: true, text: w})
+	}
+	return blocks
+}
+
 // tryOut is tryWith whose searches all have the same words.
 func tryOut(ctx context.Context, t *testing.T, ai *analysistest.Analyzer, args ...string) (out, report string, err error) {
 	t.Helper()
-	return tryWith(ctx, t, ai, []string{"mots cherchés"}, args...)
+	return tryWith(ctx, t, ai, searching("mots cherchés"), args...)
 }
 
-// tryWith runs the command on a copy of the cases against ai, nil for no key, whose searches have words,
+// tryWith runs the command on a copy of the cases against ai, nil for no key, whose answers have blocks,
 // and gives the report of the run, "" without one.
-func tryWith(ctx context.Context, t *testing.T, ai *analysistest.Analyzer, words []string, args ...string) (out, report string, err error) {
+func tryWith(ctx context.Context, t *testing.T, ai *analysistest.Analyzer, blocks []block, args ...string) (out, report string, err error) {
 	t.Helper()
 	dir := t.TempDir()
 	if err := os.CopyFS(dir, os.DirFS(casesDir)); err != nil {
@@ -89,7 +99,7 @@ func tryWith(ctx context.Context, t *testing.T, ai *analysistest.Analyzer, words
 		if ai == nil || got != key {
 			t.Errorf("the AI service is opened with the key %q", got)
 		}
-		return service{Analyzer: ai, words: func() []string { return words }}, nil
+		return service{Analyzer: ai, blocks: func() []block { return blocks }}, nil
 	})
 	reports, globErr := filepath.Glob(filepath.Join(dir, "reports", "*.md"))
 	if globErr != nil {
@@ -225,7 +235,8 @@ func TestSteps(t *testing.T) {
 				var sent struct {
 					Question string `json:"question"`
 				}
-				if err := json.Unmarshal([]byte(body.Messages[0].Content[0].Text), &sent); err != nil || sent.Question != c.Question {
+				object, final, _ := strings.Cut(body.Messages[0].Content[0].Text, "\n\n")
+				if err := json.Unmarshal([]byte(object), &sent); err != nil || sent.Question != c.Question || final != web.Final {
 					t.Errorf("%s: question sent %q, %v; want %q", c.name, sent.Question, err, c.Question)
 				}
 				wantIn(t, "report", report, "### "+c.name, c.Question)
@@ -315,12 +326,47 @@ func TestJudgedAnswers(t *testing.T) {
 			{two, nil, "Mots des recherches : non lus (2 sur 2)"},
 			{none, nil, "Mots des recherches : aucune recherche"},
 		} {
-			_, report, err := tryWith(t.Context(), t, scripted(tt.answer), tt.words, "-cases", "10")
+			_, report, err := tryWith(t.Context(), t, scripted(tt.answer), searching(tt.words...), "-cases", "10")
 			if err != nil {
 				t.Fatal(err)
 			}
 			wantIn(t, "report", report, tt.want)
 		}
+	})
+
+	t.Run("the raw answer is always given, block by block", func(t *testing.T) {
+		t.Parallel()
+		blocks := []block{
+			{text: "Je cherche."},
+			{search: true, text: "licence de Kopia"},
+			{text: "Kopia est libre"},
+			{search: true},
+			{text: "Kopia est `libre`.\n", citations: 1},
+			{text: "```\nTyl", citations: 2},
+		}
+		want := "**Réponse brute**\n\nBloc 1, texte, 0 citation :\n\n```text\nJe cherche.\n```\n\nBloc 2, recherche : `licence de Kopia`\n\n" +
+			"Bloc 3, texte, 0 citation :\n\n```text\nKopia est libre\n```\n\nBloc 4, recherche : mots non lus\n\n" +
+			"Bloc 5, texte, 1 citation :\n\n```text\nKopia est `libre`.\n\n```\n\nBloc 6, texte, 2 citations :\n\n````text\n```\nTyl\n````\n"
+		outage := silent()
+		outage.Result.SearchErrors = []string{"unavailable"}
+		for name, answer := range map[string]analysistest.Answer{"a sentence kept": found("Kopia est Apache."), "nothing kept": silent(), "an outage": outage} {
+			_, report, err := tryWith(t.Context(), t, scripted(answer), blocks, "-cases", "1")
+			if (err != nil) != (name == "an outage") {
+				t.Errorf("%s: %v", name, err)
+			}
+			if !strings.HasSuffix(report, want) {
+				t.Errorf("%s: the report does not end with the blocks:\n%s", name, report)
+			}
+		}
+	})
+
+	t.Run("the raw answer is given when its body could not be read again", func(t *testing.T) {
+		t.Parallel()
+		_, report, err := tryWith(t.Context(), t, scripted(found("Kopia est Apache.")), nil, "-cases", "1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantIn(t, "report", report, "**Réponse brute**\n\nBloc 1, texte, 1 citation :\n\n```text\nKopia est Apache.\n```")
 	})
 
 	t.Run("a call lasts 60 seconds at most", func(t *testing.T) {
@@ -404,12 +450,12 @@ type roundTrip func(*http.Request) (*http.Response, error)
 
 func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-func TestSearchWords(t *testing.T) {
+func TestAnswerBlocks(t *testing.T) {
 	t.Parallel()
 	const answer = `{"content":[{"type":"server_tool_use","name":"web_search","input":{"query":"licence de Dorvik"}},` +
-		`{"type":"web_search_tool_result","content":[]},{"type":"server_tool_use","name":"web_search","input":{}},{"type":"server_tool_use","name":"web_search","input":{"query":"Dorvik"}},{"type":"text","text":"RIEN"}]}`
+		`{"type":"web_search_tool_result","content":[]},{"type":"server_tool_use","name":"web_search","input":{}},{"type":"server_tool_use","name":"web_search","input":{"query":"Dorvik"}},{"type":"text","text":"Dorvik ","citations":null},{"type":"text","text":"est libre.","citations":[{"type":"web_search_result_location"},{"type":"unknown"}]}]}`
 	body, status := answer, http.StatusOK
-	words := &searchWords{next: roundTrip(func(*http.Request) (*http.Response, error) {
+	answers := &answerBlocks{next: roundTrip(func(*http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body))}, nil
 	})}
 	send := func() string {
@@ -418,7 +464,7 @@ func TestSearchWords(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		res, err := words.RoundTrip(req)
+		res, err := answers.RoundTrip(req)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -432,11 +478,13 @@ func TestSearchWords(t *testing.T) {
 	if got := send(); got != answer {
 		t.Errorf("the client reads %q, want the answer untouched", got)
 	}
-	if got := strings.Join(words.last(), " | "); got != "licence de Dorvik | Dorvik" {
-		t.Errorf("words %q", got)
+	// Every citation counts, even one that the service does not know: the report says what the AI sent.
+	want := []block{{search: true, text: "licence de Dorvik"}, {search: true}, {search: true, text: "Dorvik"}, {text: "Dorvik "}, {text: "est libre.", citations: 2}}
+	if got := answers.last(); !slices.Equal(got, want) {
+		t.Errorf("blocks %+v, want %+v", got, want)
 	}
 	body, status = `{"error":{}}`, http.StatusBadRequest
-	if got := send(); got != body || len(words.last()) != 0 {
-		t.Errorf("after a refusal: body %q, words %q; want its body and no word of the answer before", got, words.last())
+	if got := send(); got != body || len(answers.last()) != 0 {
+		t.Errorf("after a refusal: body %q, blocks %+v; want its body and none of the answer before", got, answers.last())
 	}
 }

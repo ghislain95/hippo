@@ -113,13 +113,13 @@ const guessCase = 7
 // result is what one case gave.
 type result struct {
 	webCase
-	sent     bool
-	answer   analysis.Result
-	reading  analysis.WebReading
-	searches []string // their words
-	costUSD  float64
-	took     time.Duration
-	err      error // no answer to judge
+	sent    bool
+	answer  analysis.Result
+	reading analysis.WebReading
+	blocks  []block // of the answer, as they came; none when its body could not be read again
+	costUSD float64
+	took    time.Duration
+	err     error // no answer to judge
 }
 
 // holds tells whether text holds word, whatever their case and their white space.
@@ -164,6 +164,29 @@ func (r result) guessed() string {
 		return "rien de gardé, ce qui n'est pas une faute"
 	}
 	return "une faute"
+}
+
+// searches are the words of the searches of r that could be read.
+func (r result) searches() []string {
+	var words []string
+	for _, b := range r.blocks {
+		if b.search && b.text != "" {
+			words = append(words, b.text)
+		}
+	}
+	return words
+}
+
+// raw are the blocks of the answer; its texts alone, as the service read them, for want of better.
+func (r result) raw() []block {
+	if len(r.blocks) > 0 {
+		return r.blocks
+	}
+	var blocks []block
+	for _, b := range r.answer.Blocks {
+		blocks = append(blocks, block{text: b.Text, citations: len(b.Citations)})
+	}
+	return blocks
 }
 
 // text is the answer as it was written.

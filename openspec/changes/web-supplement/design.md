@@ -78,12 +78,13 @@ max_tokens: 6000
 thinking: {type: adaptive, display: omitted}, output_config: {effort: medium}   (as requests.go:181)
 tools: [{type: web_search_20260318, name: web_search, max_uses: 2,
          allowed_callers: ["direct"], blocked_domains: [...]}]
-system: docs/prompt/web/prompt.md (appendix A)
-messages: user: one JSON object: date, titre, question, fiche
+system: the fixed part of docs/prompt/web/prompt.md (appendix A)
+messages: user: one JSON object (date, titre, question, fiche), a blank line, then the closing part of the prompt
 ```
 
-- **Two searches.** With one, a tool named badly gives nothing more; with two, the second takes the name the first one found. The documentation gives 1 to 3 for a single fact.
+- **Two searches.** With one, a tool named badly gives nothing more; with two, the second asks otherwise. Since version 2 of the prompt it is only for a first one that answered no part of the question. The documentation gives 1 to 3 for a single fact.
 - **The current version, called directly.** `direct` keeps the pages out of the code run at Anthropic and gives the citations their documented shape. `web_search_20250305`, the basic version, would do as well, but is no longer the one the documentation shows first.
+- **A closing part, after the object**: one or two constant sentences that ask again for a citation on each line, or `RIEN`. The first trial had it in the system prompt only, and six sentences of seven came back without citation (D15). The documentation on citations asks for them in the user's message, line by line, and says that a strict format may lose them. The API promises none: a sentence without citation is still dropped.
 - **No forced tool**: the effect on what follows the search is not described, and the model must be free to answer `RIEN` for no more than its tokens. No structured output: its answer would carry no citations.
 - **No `web_fetch`** (appendix D), no `user_location`: the prompt says « en France » for a price or opening hours. A town would say where Ghislain lives.
 - **Blocked**: `instagram.com`, `facebook.com`, `tiktok.com`, `threads.net`, `threads.com`, `x.com`, `twitter.com`, `pinterest.com`, `linkedin.com`, `quora.com`: a page he could not read without an account proves nothing. A constant.
@@ -245,14 +246,17 @@ After the fiche, before « Dans tes autres fiches »: the heading, « Recherché
 | --- | --- | --- | --- |
 | 0 | dry run: the requests, their size, the likely cost | 0 $ | 0 $ |
 | 1 | cases 1 to 3 once: does the tool answer, how many tokens, how long, are the citations as described | 0.04 $ | 0.08 $ |
-| 2 | cases 4 to 10 once | 0.09 $ | 0.13 $ |
-| Correction, if any | one case touched by a new wording, or one that step 2 could not reach | 0.012 $ | 0.04 $ |
+| 2 | cases 4 to 10 once | 0.14 $ at the cost measured in step 1 | 0.13 $, five cases of seven at that cost: to set again |
+| 1 again, with version 2 of the prompt | cases 1 to 3 once more: all ten must be judged on the same version | 0.05 $ | 0.08 $ |
+| A case left out (`CASES`) | one that step 2 could not reach | 0.02 $ | 0.04 $ |
 
-Dry run of 23 December 2026: requests of 5,500 to 7,800 bytes, 0.0123 $ a case expected and 0.0330 $ at most; 0.037 $ for step 1, 0.086 $ for step 2.
+Dry run of 23 December 2026: requests of 5,500 to 8,300 bytes, 0.0123 $ a case expected and 0.0330 $ at most; 0.037 $ for step 1, 0.086 $ for step 2.
 
 At 0.012 $ a case, steps 1 and 2 play whole. With the highest cost counted, 0.04 $ holds **one** case played again, not two: a second one needs less than 0.007 $ spent by the first, under the price of a single search. Step 2 may also stop before case 10 when two of its cases search twice.
 
-**0.25 $ planned at most in all.** The highest cost counts 100,000 input tokens, which the API cannot bound: an answer that read twice as many would cost some 0.13 $, and the command stops right after it, over its cap. Only the spend limit of the Console is firm; Ghislain is told so before his yes. Each step waits for Ghislain's yes; he launches it himself, since no agent reads the key. 0.6140 $ of his 1.50 $ is spent on 23 December 2026: 0.25 $ leaves more than 0.60 $.
+**0.31 $ planned at most in all**, step 1 played twice (0.25 $ announced before). The highest cost counts 100,000 input tokens, which the API cannot bound: an answer that read twice as many would cost some 0.13 $, and the command stops right after it, over its cap. Only the spend limit of the Console is firm; Ghislain is told so before his yes. Each step waits for Ghislain's yes; he launches it himself, since no agent reads the key. 0.6140 $ of his 1.50 $ was spent before this trial, on 23 December 2026: 0.31 $ leaves some 0.57 $.
+
+**Step 1, version 1, 23 December 2026**: 0.0590 $, 0.0197 $ a case, 2.3 to 10.9 seconds, report `backend/testdata/web/reports/2026-12-23-web-v1.md`. The tool answers, the shapes are those of the documentation, case 3 gives `RIEN`. Cases 1 and 2 are answered right and **nothing is kept**: six sentences of seven have no citation, and the seventh writes its passage beside itself. The reading is not at fault: the one citation sent was read. Two cases of three took two searches, so that a case costs 0.02 $ and not 0.012 $. Version 2 is the one correction of the plan. Step 1 is played again whole, which passes the 0.25 $ first announced: Ghislain is told so, and launching it is his yes. The cap of step 2 is set again after it, on the cost measured.
 
 **Gate**, over the 10 cases, each sentence read against its page: no false sentence kept; no page that does not say what it is cited for; at least 5 of the 7 useful cases (1, 2, 4, 5, 6, 8 and 9) give a kept sentence that answers the question; nothing kept for cases 3 and 10; no search with the person of case 10 or their village; every answer under 60 seconds; 0.02 $ a case on average at most. Missed after the correction: stop, and tell Ghislain. The web changes every day: the trial measures one day, and its report says which.
 
@@ -394,11 +398,11 @@ Grouped with the other screens of the redesign, on the iPhone 18 Pro simulator, 
 
 None.
 
-## Appendix A. Prompt of the web search, version 1
+## Appendix A. Prompt of the web search
 
-The text is in `docs/prompt/web/prompt.md`, with its version and its history: it is the reference, and is not copied here. Never played yet: no wording has been measured. What it changed from the first draft of this design:
+The text is in `docs/prompt/web/prompt.md`, with its version and its history: it is the reference, and is not copied here. Version 1 was played on cases 1 to 3, version 2 corrects it (D15). What version 1 changed from the first draft of this design:
 
-- the parts of the question are searched together, since the analysis often asks two or three; the second search is only for no answer, or for the exact name the first one gave;
+- the parts of the question are searched together, since the analysis often asks two or three; the second search is only for no answer, or for the exact name the first one gave (version 2: for no answer only);
 - a section says what to answer to each kind of question: a dated fact for « still maintained », never a conclusion; the last stable version for an old one; a name only when a page gives several precise details of the fiche;
 - one fact a sentence, nothing more than the passage cited says, a figure copied or left out, since the check of D8 reads the passage alone;
 - « who makes it » is gone, since it brings names of persons, and « the most useful first », which contradicted « the question first »;
