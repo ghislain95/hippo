@@ -19,7 +19,7 @@ Tests come first in each group and carry the names of their scenarios. No contra
 
 - [x] 3.1 `ReviewScreen` split into the screen, `ReviewList` (today's list, moved as it is) and `ReviewDeck`; « Tout voir » and « En cartes »; the existing tests moved to the list or the card (design, « Tests »). Scenarios of « The whole review can be seen as a list », « The items are listed latest analysis first… », « The review screen reads the review from the server, once per opening »
 - [x] 3.2 `ReviewCard` and the place `review` of `CoverImage`. Scenarios of « The card of an item shows its filing… », and « A card of the review shows the cover on top »
-- [x] 3.3 The deck with its buttons: place, « Précédente », « Bien rangé », « Corriger », « Plus tard », « Suivant ». Scenarios of « The review opens card by card… », « Bien rangé goes to the next card and records nothing », « The card before comes back », « The proposals come first, each with its reason, its count and three gestures »
+- [x] 3.3 The deck with its buttons: place, « Précédente », « Bien rangé », « Corriger », « Plus tard », « Suivante ». Scenarios of « The review opens card by card… », « Bien rangé goes to the next card and records nothing », « The card before comes back », « The proposals come first, each with its reason, its count and three gestures »
 - [x] 3.4 The last page. Scenarios of « The last page says what is left… », « Terminer completes the review… », « An empty review says… »
 - [x] 3.5 The cards passed kept, wired: a row written at each pass, dropped by « Précédente », all erased by « Terminer », with or without a date to send; a copy busy, unavailable or erased. Scenarios of « A review left before Terminer loses nothing… », « The review read before the network was lost… »; the scenario « The review logs no content » still green
 - [x] 3.6 `docs/spec-v1.md` (écran Revue, copie locale, couvertures), `docs/dev/conventions-app.md` (`features/review`, the table of the copy)
@@ -33,21 +33,21 @@ Tests come first in each group and carry the names of their scenarios. No contra
 
 ## 5. Gestures
 
-- [ ] 5.1 `ui/motion/GestureRoot` in the root layout; the jest setup of Gesture Handler; the whole suite of the app still green
-- [ ] 5.2 `outcomeOf` (D8): table tests on distance, speed, direction and kind of card
-- [ ] 5.3 `useCardPan` on the front card, `fullScreenGestureEnabled: false` on `review`. Scenarios of « A card follows the finger and a gesture never writes »
-- [ ] 5.4 `docs/dev/conventions-app.md` (« Mouvement »: the first pan, its root, the back gesture), `docs/dev/testing.md` (driving a pan in jest)
+- [x] 5.1 `ui/motion/GestureRoot` in the root layout; the jest setup of Gesture Handler; the whole suite of the app still green
+- [x] 5.2 `outcomeOf` (D8): table tests on distance, speed, direction and kind of card
+- [x] 5.3 `useCardPan` on the front card, `fullScreenGestureEnabled: false` on `review`. Scenarios of « A card follows the finger and a gesture never writes »
+- [x] 5.4 `docs/dev/conventions-app.md` (« Mouvement »: the first pan, its root, the back gesture), `docs/dev/testing.md` (driving a pan in jest)
 
 ## 6. Movement, large texts, VoiceOver
 
-- [ ] 6.1 Read first what D9 says of `ScrollToTop`, `Card` and `NextFiche`. The card that leaves, the next one that comes, « Précédente » backwards (D9), by the right for now. Scenarios: « A quick second press passes a second card », « A thousand items draw three cards at most », « With reduced motion a card fades in place »
-- [ ] 6.2 Large texts, actions and focus (D11). Scenarios: « Nothing is cut at the largest text size », « VoiceOver has every gesture as an action », « VoiceOver follows the card shown »
+- [x] 6.1 Read first what D9 says of `ScrollToTop`, `Card` and `NextFiche`. The card that leaves, the next one that comes, « Précédente » backwards (D9), by the right for now. Scenarios: « A quick second press passes a second card », « A thousand items draw three cards at most », « With reduced motion a card fades in place »
+- [x] 6.2 Large texts, actions and focus (D11). Scenarios: « Nothing is cut at the largest text size », « VoiceOver has every gesture as an action », « VoiceOver follows the card shown »
 
 ## 7. The row of categories (can be dropped alone, with its requirement)
 
-- [ ] 7.1 `dockOf` (D10): table tests on order, counts, six at most, À trier, a corrected item
-- [ ] 7.2 `CategoryDock` and the flight to its tile. Scenarios of « A card passed goes to its category »
-- [ ] 7.3 `docs/spec-v1.md`: the row under the cards
+- [x] 7.1 `dockOf` (D10): table tests on order, counts, six at most, À trier, a corrected item
+- [x] 7.2 `CategoryDock` and the flight to its tile. Scenarios of « A card passed goes to its category »
+- [x] 7.3 `docs/spec-v1.md`: the row under the cards
 
 ## 8. End
 

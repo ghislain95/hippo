@@ -1,12 +1,17 @@
 ## ADDED Requirements
 
 ### Requirement: A fiche opened from a card of the review can be settled there
-A fiche opened from a card of the review SHALL show « Corriger » and « Bien rangé » in a bar at its bottom, whatever the scroll, as long as the copy holds the item; at the accessibility text sizes, the bar SHALL end the fiche instead of covering it; opened from anywhere else, the list of the review included, it MUST NOT show them. « Bien rangé » SHALL close the fiche, then pass its card (`review-screen`); « Corriger » SHALL open the sheet « Corriger » above the fiche, which stays open and is not left for it; pressed while that sheet opens, « Bien rangé » SHALL do nothing. Two quick presses on what opens a sheet, here or anywhere in a fiche, SHALL open it once. The bar MUST NOT hide the end of the fiche, which SHALL be counted as seen only above it. Nothing else changes: the whole fiche is there, opening it starts its reading, closing it records its position (RG-60, RG-75, RG-76, RG-148).
+A fiche opened from a card of the review SHALL show « Corriger » and « Bien rangé » in a bar at its bottom, whatever the scroll, as long as the copy holds the item; at the accessibility text sizes, the bar SHALL end the fiche instead of covering it; opened from anywhere else, the list of the review included, it MUST NOT show them. « Bien rangé » SHALL close the fiche, then, once it is closed, pass its card (`review-screen`), without waiting more than a second for iOS to tell it; « Corriger » SHALL open the sheet « Corriger » above the fiche, which stays open and is not left for it; pressed while that sheet opens, « Bien rangé » SHALL do nothing. Two quick presses on what opens a sheet, here or anywhere in a fiche, SHALL open it once. The bar MUST NOT hide the end of the fiche, which SHALL be counted as seen only above it. Nothing else changes: the whole fiche is there, opening it starts its reading, closing it records its position (RG-60, RG-75, RG-76, RG-148).
 
 #### Scenario: Bien rangé in the fiche closes it and passes the card
 - **GIVEN** a review showing the card of Helm, then Tarte tatin, and the fiche of Helm opened from its card
 - **WHEN** « Bien rangé » is pressed in the fiche
 - **THEN** the review is shown again on the card of Tarte tatin, and the server received no `POST /api/review/done`
+
+#### Scenario: The card leaves once the fiche is closed
+- **GIVEN** the fiche of Helm opened from its card, Tarte tatin being next
+- **WHEN** « Bien rangé » is pressed, and the fiche has started to close
+- **THEN** the card of Helm is still the one shown, then Tarte tatin once the fiche is closed, or within a second when iOS does not tell it
 
 #### Scenario: Corriger in the fiche opens the sheet and keeps the fiche
 - **GIVEN** the fiche of Helm opened from its card, and a server that accepts writes

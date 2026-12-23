@@ -38,7 +38,7 @@ type ProposalProps = {
   onPass: () => void;
 };
 
-/** What goes on from a proposal: « Plus tard » while it is untreated, « Suivant » once it is. */
+/** What goes on from a proposal: « Plus tard » while it is untreated, « Suivante » once it is. */
 export function ProposalButton({ treated, onPass }: ProposalProps) {
   return treated ? (
     <Button label={deckTexts.next} onPress={onPass} />

@@ -23,7 +23,13 @@ export default function TabLayout({ segment }: { segment: string }) {
             <Stack.Screen
               key="review"
               name="review"
-              options={{ title: 'Revue de la nuit', headerLargeTitleEnabled: false }}
+              options={{
+                title: 'Revue de la nuit',
+                headerLargeTitleEnabled: false,
+                // Since iOS 26, a swipe to the right anywhere goes back: here it passes a card
+                // (review-deck design D8). The one from the left edge stays.
+                fullScreenGestureEnabled: false,
+              }}
             />,
             <Stack.Screen
               key="editions"

@@ -9,10 +9,12 @@ import { noticeTexts } from '@/features/fiche/texts';
 import type { ReviewEntry } from '@/features/offline/queries';
 import { useFicheEntry } from '@/features/offline/useFicheEntry';
 import { Badge } from '@/ui/Badge';
+import { menuAccessibility, type SpokenAction } from '@/ui/menuAccessibility';
 import { Pressable } from '@/ui/motion/Pressable';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import { useFocusWhen } from '@/ui/useFocusWhen';
 import { ZoomLink } from '@/ui/ZoomLink';
 
 import { ReviewFiling, ReviewMeta, ReviewTags } from './ReviewParts';
@@ -20,10 +22,20 @@ import { readWholeText, reviewCardLabel } from './texts';
 
 type Props = {
   entry: ReviewEntry;
+  /** Its gestures, for VoiceOver. */
+  actions: readonly SpokenAction[];
+  /** It took the place of another card: VoiceOver goes to it. */
+  takesFocus: boolean;
+  /** « 3 sur 12 », for VoiceOver. */
+  place: string;
 };
 
 /** The most lines of the essential at the standard text sizes: the fiche has it whole. */
 const ESSENTIAL_LINES = 6;
+/** The same of its other categories, whose names VoiceOver has all. */
+const OTHERS_LINES = 2;
+/** Before it turns grey (ms): a slow finger that takes the card sideways has started by then. */
+const PRESS_DELAY = 200;
 
 /**
  * The card of an item of the review (RG-148, review-deck design D5): its cover, where it is filed,
@@ -31,7 +43,7 @@ const ESSENTIAL_LINES = 6;
  * whole card opens the fiche, which then offers « Corriger » and « Bien rangé »; seeing it changes
  * nothing of the item.
  */
-export function ReviewCard({ entry }: Props) {
+export function ReviewCard({ entry, actions, takesFocus, place }: Props) {
   const theme = useTheme();
   const accessibilitySize = useAccessibilityTextSize();
   const { summary } = entry;
@@ -40,14 +52,19 @@ export function ReviewCard({ entry }: Props) {
   const outline = useMemo(() => outlineOf(templateFor(fiche)), [fiche]);
   // Not a style function: the link drops it (ui/ZoomLink), so the pressed state is kept here.
   const [pressed, setPressed] = useState(false);
+  const view = useFocusWhen(takesFocus);
 
   return (
     <ZoomLink href={{ pathname: '/item/[id]', params: { id: summary.id, from: 'review' } }}>
       <Pressable
+        ref={view}
         testID="review-card"
         // `role`, not `accessibilityRole`: the link passes `role="link"`, which would win over it.
         role="button"
         accessibilityLabel={reviewCardLabel(entry, outline)}
+        accessibilityValue={{ text: place }}
+        pressDelay={PRESS_DELAY}
+        {...menuAccessibility(actions)}
         onPressIn={() => setPressed(true)}
         onPressOut={() => setPressed(false)}
         style={StyleSheet.flatten([
@@ -65,7 +82,7 @@ export function ReviewCard({ entry }: Props) {
           <CoverImage cover={coverOf(summary)} kind={summary.kind} place="review" />
         )}
         <View style={{ gap: theme.spacing.xs }}>
-          <ReviewFiling entry={entry}>
+          <ReviewFiling entry={entry} othersLines={accessibilitySize ? undefined : OTHERS_LINES}>
             {summary.content_ok === false ? (
               <Badge label={noticeTexts.partial} color="warning" />
             ) : null}

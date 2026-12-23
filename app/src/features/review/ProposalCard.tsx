@@ -2,9 +2,10 @@ import { StyleSheet, View } from 'react-native';
 
 import { oneLine } from '@/features/classification/names';
 import { Button } from '@/ui/Button';
-import { useAccessibilityTextSize } from '@/ui/textScale';
+import { menuAccessibility, type SpokenAction } from '@/ui/menuAccessibility';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import { useFocusWhen } from '@/ui/useFocusWhen';
 
 import { proposalKicker, reasonText } from './texts';
 import {
@@ -33,7 +34,15 @@ type Props = {
   onAccept: () => void;
   onRename: () => void;
   onMerge: () => void;
+  /** On a card: what goes on from it, for VoiceOver. None in the list. */
+  actions?: readonly SpokenAction[];
+  /** It took the place of another card: VoiceOver goes to it. */
+  takesFocus?: boolean;
+  /** On a card: its place, « 3 sur 12 », for VoiceOver. */
+  place?: string;
 };
+
+const NO_ACTION: readonly SpokenAction[] = [];
 
 /**
  * A proposal of the AI (mockup R2, review design D6): its kind, name, place and count, reason, and
@@ -46,9 +55,12 @@ export function ProposalCard({
   onAccept,
   onRename,
   onMerge,
+  actions = NO_ACTION,
+  takesFocus = false,
+  place,
 }: Props) {
   const theme = useTheme();
-  const accessibilitySize = useAccessibilityTextSize();
+  const view = useFocusWhen(takesFocus);
   const { ref, line } = proposal;
   const name = oneLine(ref.name);
   const reason = reasonText(proposal.reason);
@@ -78,12 +90,15 @@ export function ProposalCard({
       }}
     >
       <View
+        ref={view}
         accessible
+        {...menuAccessibility(actions)}
         accessibilityLabel={proposalLabel(ref, treatment, {
           line,
           count: proposal.count,
           reason: proposal.reason,
         })}
+        accessibilityValue={place === undefined ? undefined : { text: place }}
         style={{ gap: theme.spacing.xxs }}
       >
         <ThemedText
@@ -105,13 +120,7 @@ export function ProposalCard({
         )}
       </View>
       {treated !== null ? null : (
-        <View
-          testID="proposal-gestures"
-          style={[
-            styles.buttons,
-            { columnGap: theme.spacing.sm, flexWrap: accessibilitySize ? 'wrap' : 'nowrap' },
-          ]}
-        >
+        <View testID="proposal-gestures" style={[styles.buttons, { columnGap: theme.spacing.sm }]}>
           {gestures.map(([verb, run, kind]) => (
             <Button
               key={verb}
@@ -119,8 +128,8 @@ export function ProposalCard({
               kind={kind}
               accessibilityLabel={`${verb} ${name}`}
               disabled={disabled}
-              // One row of equal buttons (R2); at the accessibility sizes they wrap instead.
-              fill={accessibilitySize ? 'grow' : 'equal'}
+              // One row (R2), as long as each word is whole: they wrap otherwise.
+              fill="grow"
               onPress={run}
             />
           ))}
@@ -136,5 +145,6 @@ const styles = StyleSheet.create({
   },
   buttons: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
   },
 });

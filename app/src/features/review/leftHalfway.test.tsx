@@ -378,6 +378,29 @@ describe('A review left before Terminer loses nothing and starts again where it 
     expect(await kept(app)).toHaveLength(2);
   });
 
+  test('A copy that stays busy holds the review back two seconds at most', async () => {
+    const five = items(5);
+    const app = await launch(five);
+    await open(app, { items: five });
+    await pass(2);
+    await leave();
+    const free = busyCopy(app);
+
+    await open(app, { items: five });
+    expect(screen.getByLabelText('Chargement de la revue…')).toBeVisible();
+    await settle(2_000);
+    expect([cardShown(), place()]).toEqual(['A', '1 sur 5']);
+    expect(alertsShown()).toEqual([]);
+
+    // What the copy says too late moves no card, and nothing it kept is erased.
+    await free();
+    expect([cardShown(), place()]).toEqual(['A', '1 sur 5']);
+    expect(await kept(app)).toHaveLength(2);
+    await leave();
+    await open(app, { items: five });
+    expect([cardShown(), place()]).toEqual(['C', '3 sur 5']);
+  });
+
   test('A card the copy could not keep is passed all the same', async () => {
     const five = items(5);
     let faults: Faults | undefined;

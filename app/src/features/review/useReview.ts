@@ -23,6 +23,24 @@ export type ReviewRead =
 const GATEWAY = new Set([502, 503, 504]);
 const NONE: readonly PassedCard[] = [];
 
+/**
+ * The longest a review read waits for the cards passed (ms). They are taken up in a write of the copy,
+ * after every write asked before: one that never ends must not hold the review back.
+ */
+const PASSED_TIMEOUT_MS = 2_000;
+
+/** What `taking` gives, or no card once it took too long: at worst, cards seen are seen again. */
+function takenInTime(taking: Promise<readonly PassedCard[]>): Promise<readonly PassedCard[]> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(NONE), PASSED_TIMEOUT_MS);
+    // It never rejects (`usePassedCards`).
+    void taking.then((passed) => {
+      clearTimeout(timer);
+      resolve(passed);
+    });
+  });
+}
+
 function isReview(body: unknown): body is Review {
   if (typeof body !== 'object' || body === null) {
     return false;
@@ -82,7 +100,10 @@ async function readReview(signal: AbortSignal): Promise<ReviewRead> {
  */
 export function useReview(): {
   read: ReviewRead | undefined;
-  /** The cards already passed, read along with the review: no card shows then changes. */
+  /**
+   * The cards already passed, read along with the review: no card shows then changes. None when a
+   * busy copy does not give them in time; it keeps them.
+   */
   kept: readonly PassedCard[];
   /** When the review shown was read: one per read, the key of what the copy names in it. */
   readAt: number;
@@ -94,7 +115,10 @@ export function useReview(): {
     queryKey: ['review'],
     queryFn: async ({ signal }) => {
       const read = await readReview(signal);
-      return { read, kept: read.kind === 'done' ? await takeUp(cardsOf(read.review)) : NONE };
+      return {
+        read,
+        kept: read.kind === 'done' ? await takenInTime(takeUp(cardsOf(read.review))) : NONE,
+      };
     },
     networkMode: 'always',
     retry: false,

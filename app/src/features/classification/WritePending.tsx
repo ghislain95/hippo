@@ -12,14 +12,14 @@ type Props = {
   hint?: string | null;
 };
 
-const TEXT = 'Envoi au serveur…';
+export const SENDING = 'Envoi au serveur…';
 
 /**
  * « Envoi au serveur… » while a management write waits for its answer (explore design D6), also
  * announced by VoiceOver (a live region is Android only): once for one wait, with the hint, even
  * when a sync changes the hint meanwhile.
  */
-export function WritePending({ pending, text = TEXT, hint = null }: Props) {
+export function WritePending({ pending, text = SENDING, hint = null }: Props) {
   const theme = useTheme();
   const label = hint === null ? text : `${text} ${hint}`;
   const announce = useEffectEvent(() => AccessibilityInfo.announceForAccessibility(label));

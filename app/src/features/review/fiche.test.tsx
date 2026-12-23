@@ -30,6 +30,7 @@ import { writeAnswers } from '@/testing/fakeWrites';
 import {
   alertsShown,
   allTexts,
+  endTransition,
   goBack,
   inLibraryList,
   layOutFiche,
@@ -110,6 +111,7 @@ const bar = () => screen.queryByTestId('fiche-review-bar');
 const pressBar = async (label: string) => {
   await press(within(screen.getByTestId('fiche-review-bar')).getByRole('button', { name: label }));
   await settle();
+  await endTransition();
 };
 const barButton = (name: string) =>
   within(screen.getByTestId('fiche-review-bar')).getByRole('button', { name });
@@ -171,6 +173,7 @@ describe('A fiche opened from a card of the review can be settled there', () => 
 
     await pressTwice(barButton('Bien rangé'));
     await settle();
+    await endTransition();
 
     expect(app.pathname()).toBe('/review');
     expect([cardShown(), place()]).toEqual(['B', '2 sur 3']);
@@ -268,20 +271,102 @@ describe('A fiche opened from a card of the review can be settled there', () => 
     expect(positions()).toEqual([0, 1]);
   });
 
+  test('The card leaves once the fiche is closed', async () => {
+    const [helm, tatin] = [filed('Helm'), filed('Tarte tatin')];
+    const app = await showItems([helm, tatin]);
+    await openCard();
+    await press(barButton('Bien rangé'));
+    await settle(300);
+    expect(app.pathname()).toBe('/review');
+    expect([cardShown(), place()]).toEqual(['Helm', '1 sur 2']);
+
+    await endTransition();
+
+    expect([cardShown(), place()]).toEqual(['Tarte tatin', '2 sur 2']);
+    // Once: nothing is left to pass.
+    await settle(2_000);
+    await endTransition();
+    expect(cardShown()).toBe('Tarte tatin');
+  });
+
+  test('the card leaves all the same when iOS never tells the end of the closing', async () => {
+    const [helm, tatin] = [filed('Helm'), filed('Tarte tatin')];
+    await showItems([helm, tatin]);
+    await openCard();
+    await press(barButton('Bien rangé'));
+    await settle(600);
+    expect(cardShown()).toBe('Helm');
+
+    await settle(400);
+
+    expect([cardShown(), place()]).toEqual(['Tarte tatin', '2 sur 2']);
+  });
+
+  test('left again before the end of the closing, the review still passes the card', async () => {
+    const [helm, tatin] = [filed('Helm'), filed('Tarte tatin')];
+    await showItems([helm, tatin]);
+    await openCard();
+    await press(barButton('Bien rangé'));
+    await act(async () =>
+      router.push({ pathname: '/item/[id]', params: { id: tatin.id, from: 'review' } }),
+    );
+    await settle(2_000);
+    await goBack();
+    await endTransition();
+
+    expect([cardShown(), place()]).toEqual(['Tarte tatin', '2 sur 2']);
+  });
+
+  test('a card called back does not leave again by itself when its fiche is opened and left', async () => {
+    await showItems([filed('Helm'), filed('Tarte tatin')]);
+    await openCard();
+    await pressBar('Bien rangé');
+    expect(cardShown()).toBe('Tarte tatin');
+    await pressCard('Précédente');
+
+    await openCard();
+    await goBack();
+    await endTransition();
+    await settle(2_000);
+
+    expect([cardShown(), place()]).toEqual(['Helm', '1 sur 2']);
+  });
+
+  test('a card does not leave under its fiche, opened again before the end of the closing', async () => {
+    const helm = filed('Helm');
+    const app = await showItems([helm, filed('Tarte tatin')]);
+    await openCard();
+    await press(barButton('Bien rangé'));
+    await settle(300);
+    await openCard();
+    expect(app.pathname()).toBe(`/item/${helm.id}`);
+
+    await settle(2_000);
+
+    const card = screen.queryByTestId(`card:item:${helm.id}`, { includeHiddenElements: true });
+    expect(card).toHaveProp('pointerEvents', 'auto');
+    // Settled all the same: it leaves once this fiche is closed.
+    await goBack();
+    await endTransition();
+    expect([cardShown(), place()]).toEqual(['Tarte tatin', '2 sur 2']);
+  });
+
   test('the card is passed once the review is shown again, not under the fiche', async () => {
     const [helm, tatin] = [filed('Helm'), filed('Tarte tatin')];
     await showItems([helm, tatin]);
     await openCard();
+    /** The card in front of the review, under the fiche. */
     const under = () =>
-      String(
-        screen.getByTestId('review-card', { includeHiddenElements: true }).props.accessibilityLabel,
-      );
+      screen
+        .getAllByTestId(/^card:/, { includeHiddenElements: true })
+        .filter((node) => node.props.pointerEvents === 'auto')
+        .map((node) => String(node.props.testID));
 
     await act(async () => announcePassed(helm.id));
     await settle();
-    expect(under()).toMatch(/^Helm, /);
+    expect(under()).toEqual([`card:item:${helm.id}`]);
     await goBack();
-    await settle();
+    await endTransition();
 
     expect([cardShown(), place()]).toEqual(['Tarte tatin', '2 sur 2']);
   });

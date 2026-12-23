@@ -458,7 +458,7 @@ describe('An empty review says there is nothing new and can still be completed',
 
     await pressCard('Plus tard');
     expect(cardShown()).toBeNull();
-    expect(inReview().getByText('Aucun élément rangé depuis ta dernière revue.')).toBeVisible();
+    expect(inReview().getByText('Aucun élément rangé depuis ta dernière revue.')).toBeOnTheScreen();
 
     await showAll();
     expect(inReview().getByText('Propositions')).toBeVisible();
@@ -484,23 +484,20 @@ describe('The review is drawn as its validated mockup', () => {
     await act(async () => Dimensions.set({ window }));
   });
 
-  test('the three gestures share one row, wrapped only at accessibility sizes', async () => {
+  test('the three gestures share one row, and wrap as soon as one would not be whole', async () => {
     await showReview(aReview({ proposed_categories: [kubernetes()] }));
     const row = () => proposal('category', 7).getByTestId('proposal-gestures');
     const buttons = () => proposal('category', 7).getAllByRole('button');
 
-    for (const [scale, wrap] of [
-      [1, 'nowrap'],
-      [1.353, 'nowrap'],
-      [1.786, 'wrap'],
-    ] as const) {
+    for (const scale of [1, 1.353, 1.786]) {
       await act(async () => Dimensions.set({ window: { ...window, fontScale: scale } }));
-      expect(styleOf(row())).toMatchObject({ flexDirection: 'row', flexWrap: wrap });
-    }
-    await act(async () => Dimensions.set({ window: { ...window, fontScale: 1 } }));
-    expect(buttons()).toHaveLength(3);
-    for (const button of buttons()) {
-      expect(styleOf(button)).toMatchObject({ flexGrow: 1, flexBasis: 0 });
+      expect(styleOf(row())).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+      expect(buttons()).toHaveLength(3);
+      for (const button of buttons()) {
+        // As wide as its word at least: « Renommer » was cut in the middle.
+        expect(styleOf(button).flexGrow).toBe(1);
+        expect(styleOf(button).flexBasis).toBeUndefined();
+      }
     }
   });
 
@@ -590,9 +587,11 @@ describe('The review is drawn as its validated mockup', () => {
     await pressCard('Plus tard');
     for (const show of [async () => undefined, showAll]) {
       await show();
-      expect(inReview().getByText("Aucun élément rangé pour l'instant.")).toBeVisible();
+      expect(inReview().getByText("Aucun élément rangé pour l'instant.")).toBeOnTheScreen();
       expect(inReview().queryByText('Aucun élément rangé depuis ta dernière revue.')).toBeNull();
     }
+    // In the list, nothing enters.
+    expect(inReview().getByText("Aucun élément rangé pour l'instant.")).toBeVisible();
   });
 
   test('the review being read is said', async () => {

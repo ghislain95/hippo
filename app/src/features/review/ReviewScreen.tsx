@@ -13,6 +13,7 @@ import type { components } from '@/api/schema.gen';
 import { correctionHref } from '@/features/classification';
 import { onMerged } from '@/features/classification/mergeEvents';
 import { WritePending } from '@/features/classification/WritePending';
+import type { CategoryNode } from '@/features/offline/categoryTree';
 import type { ReviewEntry } from '@/features/offline/queries';
 import { usePassedCards } from '@/features/offline/usePassedCards';
 import { Button } from '@/ui/Button';
@@ -23,7 +24,7 @@ import { useTheme } from '@/ui/theme/useTheme';
 import { useNow } from '@/ui/useNow';
 
 import { ProposalCard, type ShownProposal } from './ProposalCard';
-import { ReviewDeck } from './ReviewDeck';
+import { ReviewDeck, type CardExtras } from './ReviewDeck';
 import { ReviewList } from './ReviewList';
 import {
   categoryLine,
@@ -49,6 +50,7 @@ import { useReviewEntries } from './useReviewEntries';
 type ItemSummary = components['schemas']['ItemSummary'];
 
 const NO_ITEM: ItemSummary[] = [];
+const NO_ROOT: CategoryNode[] = [];
 
 /** The proposals of a review, categories then types in the order answered (review design D6). */
 function proposalsOf(review: Review, paths: Record<number, string>): ShownProposal[] {
@@ -100,7 +102,7 @@ function useEntries(items: ItemSummary[], readAt: number) {
     () => (entries === null ? null : new Map(entries.map((entry) => [entry.summary.id, entry]))),
     [entries],
   );
-  return { entries, byId, categoryPaths: names?.categoryPaths };
+  return { entries, byId, categoryPaths: names?.categoryPaths, roots: names?.roots };
 }
 
 /**
@@ -115,10 +117,12 @@ export function ReviewScreen() {
   const { read, kept, readAt, retry } = useReview();
   const review = read?.kind === 'done' ? read.review : undefined;
   const items = review?.items ?? NO_ITEM;
-  const { entries, byId, categoryPaths } = useEntries(items, readAt);
+  const { entries, byId, categoryPaths, roots = NO_ROOT } = useEntries(items, readAt);
   const deck = useDeck(review, kept, byId);
   // Never kept: the review always opens on its cards.
   const [listShown, setListShown] = useState(false);
+  // Whatever is shown since: the last page enters once a review.
+  const [ended, setEnded] = useState(false);
   const proposals = useMemo(
     () => (review === undefined ? [] : proposalsOf(review, categoryPaths ?? {})),
     [review, categoryPaths],
@@ -168,7 +172,7 @@ export function ReviewScreen() {
       review === undefined ? null : reviewSubtitle(items.length, review.last_review_at, now),
     nothing: items.length === 0 ? nothing : null,
     pending,
-    renderProposal: (proposal: ShownProposal) => (
+    renderProposal: (proposal: ShownProposal, onCard: CardExtras = {}) => (
       <ProposalCard
         proposal={proposal}
         treatment={treated.get(proposalKey(proposal.ref))}
@@ -176,6 +180,7 @@ export function ReviewScreen() {
         onAccept={() => void gestures.accept(proposal.ref)}
         onRename={() => void gestures.rename(proposal.ref)}
         onMerge={() => gestures.merge(proposal.ref)}
+        {...onCard}
       />
     ),
     onFinish: () => void finish(),
@@ -224,7 +229,10 @@ export function ReviewScreen() {
         {...shared}
         cards={deck.cards}
         front={deck.front}
+        ended={ended}
+        onEnd={() => setEnded(true)}
         entries={byId}
+        roots={roots}
         proposals={proposalsByKey}
         isTreated={(key) => treated.has(key)}
         untreated={proposals.filter(({ ref }) => !treated.has(proposalKey(ref))).length}

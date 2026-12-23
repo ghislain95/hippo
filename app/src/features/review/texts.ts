@@ -151,7 +151,7 @@ export const deckTexts = {
   correct: 'Corriger',
   pass: 'Bien rangé',
   later: 'Plus tard',
-  next: 'Suivant',
+  next: 'Suivante',
   /** The last page, after every card. */
   end: 'Tout est vu',
   finish: 'Terminer la revue',

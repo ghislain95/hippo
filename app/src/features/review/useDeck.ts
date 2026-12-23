@@ -1,10 +1,10 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useNavigation, type NativeStackNavigationProp } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ReviewEntry } from '@/features/offline/queries';
 import { usePassedCards, type PassedCard } from '@/features/offline/usePassedCards';
 
-import { deckOf, type DeckCard } from './deck';
+import { deckOf, itemCardKey, type DeckCard } from './deck';
 import { cardToKeep, cardToMatch, startOf, type Start } from './passedCards';
 import { onPassed } from './passedEvents';
 import type { Review } from './useReview';
@@ -18,8 +18,11 @@ export type ShownDeck = {
   cards: readonly DeckCard[];
   /** The place of the card shown, from 0; the last page after them all. */
   front: number;
-  /** Shows the next card. Nothing is sent nor queued (RG-148). */
-  pass: () => void;
+  /**
+   * Shows the next card, only if this one is in front when a key is given. Nothing is sent nor queued
+   * (RG-148).
+   */
+  pass: (key?: string) => void;
   /** Brings the card before back, no longer passed. */
   back: () => void;
 };
@@ -43,16 +46,12 @@ export function useDeck(
 
   useKeptPassed(deck);
 
-  /** Passes the card in front, the one of this item only when given. */
+  /** Passes the card in front, this one only when a key is given. */
   const passFront = useCallback(
-    (itemId?: string) =>
+    (key?: string) =>
       setDeck((current) => {
         const card = current?.cards[current.passed.length];
-        if (
-          current === null ||
-          card === undefined ||
-          (itemId !== undefined && (card.kind !== 'item' || card.id !== itemId))
-        ) {
+        if (current === null || card === undefined || (key !== undefined && card.key !== key)) {
           return current;
         }
         // The analysis of now, never read again: an item analysed again later comes back.
@@ -70,7 +69,7 @@ export function useDeck(
         : {
             cards: deck.cards,
             front: deck.passed.length,
-            pass: () => passFront(),
+            pass: passFront,
             back: () =>
               setDeck((current) =>
                 current === null || current.passed.length === 0
@@ -128,11 +127,16 @@ function useKeptPassed(deck: Deck | null): void {
   }, [deck, drop, keep]);
 }
 
+/** The longest a card waits for the end of the closing of its fiche (ms): iOS may never tell it. */
+const CLOSING_TIMEOUT_MS = 800;
+
 /**
  * « Bien rangé » pressed in the fiche of a card (review-deck design D7): the card is passed once the
- * review is shown again, not under the fiche that closes.
+ * fiche is closed. The review has the focus as soon as it starts to close: the card would leave under
+ * it, and take away the view the fiche shrinks into.
  */
-function usePassedInFiche(pass: (itemId: string) => void): void {
+function usePassedInFiche(pass: (key: string) => void): void {
+  const navigation = useNavigation<NativeStackNavigationProp<Record<string, undefined>>>();
   const settled = useRef<string | null>(null);
   useEffect(
     () =>
@@ -144,10 +148,26 @@ function usePassedInFiche(pass: (itemId: string) => void): void {
   useFocusEffect(
     useCallback(() => {
       const itemId = settled.current;
-      settled.current = null;
-      if (itemId !== null) {
-        pass(itemId);
+      if (itemId === null) {
+        return;
       }
-    }, [pass]),
+      const leave = () => {
+        stop();
+        settled.current = null;
+        pass(itemCardKey(itemId));
+      };
+      const late = setTimeout(leave, CLOSING_TIMEOUT_MS);
+      const forget = navigation.addListener('transitionEnd', ({ data }) => {
+        if (!data.closing) {
+          leave();
+        }
+      });
+      const stop = () => {
+        clearTimeout(late);
+        forget();
+      };
+      // Left or drawn again meanwhile: it is still to pass the next time.
+      return stop;
+    }, [navigation, pass]),
   );
 }

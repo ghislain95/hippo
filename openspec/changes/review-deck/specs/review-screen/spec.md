@@ -187,7 +187,7 @@ A review that holds something SHALL open on one card, under the count and the da
 - **THEN** « 1 sur 1 » was shown, then the last page
 
 ### Requirement: The card of an item shows its filing, the essential of its fiche and its number of sections
-A card SHALL show where the item is filed (category path, « Aussi dans », badges, « Privé »), its title, its site and type, its tags, the essential of its fiche, and « Lire la fiche entière » followed by the number of sections the fiche has besides the essential (« 5 sections », « 1 section »); no number is given when there is none or when it cannot be known. The essential SHALL be the field the fiche puts first (for a recipe, its servings and the numbers of ingredients and steps). Cut on the card at the standard text sizes, it SHALL be read whole by VoiceOver. The number MUST be the one of the sections the opened fiche shows (RG-50, RG-70, RG-73, RG-148).
+A card SHALL show where the item is filed (category path, « Aussi dans », badges, « Privé »), its title, its site and type, its tags, the essential of its fiche, and « Lire la fiche entière » followed by the number of sections the fiche has besides the essential (« 5 sections », « 1 section »); no number is given when there is none or when it cannot be known. The essential SHALL be the field the fiche puts first (for a recipe, its servings and the numbers of ingredients and steps). Cut on the card at the standard text sizes, it SHALL be read whole by VoiceOver; so SHALL « Aussi dans », two lines at most there and whole at the accessibility sizes. The number MUST be the one of the sections the opened fiche shows (RG-50, RG-70, RG-73, RG-148).
 
 #### Scenario: A card shows the filing and the essential of the fiche
 - **GIVEN** a copy holding Helm in Kubernetes under Infra & DevOps, type Tuto, site helm.sh, tags `kubernetes` and `helm`, with the tutorial example fiche
@@ -238,7 +238,7 @@ Touching the card of an item SHALL open its fiche, whole, in the Aujourd'hui tab
 - **THEN** the fiche of Tarte tatin is shown
 
 ### Requirement: Bien rangé goes to the next card and records nothing
-Under the card of an item, « Bien rangé » SHALL pass it and show the next one, and « Corriger » SHALL open its sheet « Corriger » above the review; once closed, the same card SHALL be shown, with the item as the copy holds it. Under the card of a proposal, « Plus tard », then « Suivant » once it is treated, SHALL pass it; a treated proposal stays in place and MUST NOT pass by itself. Passing a card MUST NOT send nor queue anything: only « Terminer » records the review (RG-60, RG-71, RG-73, RG-102, RG-148).
+Under the card of an item, « Bien rangé » SHALL pass it and show the next one, and « Corriger » SHALL open its sheet « Corriger » above the review; once closed, the same card SHALL be shown, with the item as the copy holds it. Under the card of a proposal, « Plus tard », then « Suivante » once it is treated, SHALL pass it; a treated proposal stays in place and MUST NOT pass by itself. Passing a card MUST NOT send nor queue anything: only « Terminer » records the review (RG-60, RG-71, RG-73, RG-102, RG-148).
 
 #### Scenario: Bien rangé shows the next card and sends nothing
 - **GIVEN** a review showing Helm, then Tarte tatin
@@ -260,10 +260,10 @@ Under the card of an item, « Bien rangé » SHALL pass it and show the next one
 - **WHEN** « Plus tard » is pressed
 - **THEN** the item is shown, and nothing was sent on Kubernetes
 
-#### Scenario: A treated proposal stays until Suivant
+#### Scenario: A treated proposal stays until Suivante
 - **GIVEN** the card of the proposed category Kubernetes, then an item
-- **WHEN** « Accepter » is pressed and the server answers `200`, then « Suivant » is pressed
-- **THEN** the card showed « ✓ Acceptée » with « Suivant » in place of « Plus tard », then the item is shown
+- **WHEN** « Accepter » is pressed and the server answers `200`, then « Suivante » is pressed
+- **THEN** the card showed « ✓ Acceptée » with « Suivante » in place of « Plus tard », then the item is shown
 
 #### Scenario: A quick second press passes a second card
 - **GIVEN** a review of four items on its first card
@@ -284,7 +284,7 @@ Under the card of an item, « Bien rangé » SHALL pass it and show the next one
 - **THEN** its card shows « ✓ Acceptée » without the three buttons
 
 ### Requirement: A card follows the finger and a gesture never writes
-A finger that moves sideways SHALL move the card with it. Let go past a third of the width of the screen, or thrown, the card of an item SHALL do what « Bien rangé » does to the right and what « Corriger » does to the left, the card then coming back; the word of the side SHALL show during the gesture. Let go before, it SHALL come back and do nothing. The card of a proposal SHALL be passed to the right and MUST NOT move to the left. A gesture MUST NOT write, delete, complete nor close anything, and MUST NOT take the vertical scroll nor the back gesture of the left edge (RG-71, RG-73, RG-148, ADR-0051).
+A finger that moves sideways SHALL move the card with it. Let go past a third of the width of the screen, or thrown outwards, the card of an item SHALL do what « Bien rangé » does to the right and what « Corriger » does to the left, the card then coming back; the word of the side SHALL show during the gesture, and the next card SHALL come to its place as the card goes to the right, and back with it. Let go before, or thrown back towards its place, it SHALL come back and do nothing. The card of a proposal SHALL be passed to the right and MUST NOT move to the left. A gesture MUST NOT write, delete, complete nor close anything, and MUST NOT take the vertical scroll nor the back gesture of the left edge (RG-71, RG-73, RG-148, ADR-0051).
 
 #### Scenario: A card taken to the right is passed
 - **GIVEN** a review showing Helm, then Tarte tatin
@@ -311,6 +311,11 @@ A finger that moves sideways SHALL move the card with it. Let go past a third of
 - **WHEN** it is brought back near its place, then let go
 - **THEN** Helm is still shown
 
+#### Scenario: The next card rises with the finger
+- **GIVEN** a review showing Helm, then Tarte tatin behind it, smaller and lower
+- **WHEN** the card of Helm is taken to the right up to a third of the width, then brought back and let go
+- **THEN** the card of Tarte tatin was at its full size and place at the third, and is behind again, smaller and lower
+
 #### Scenario: A proposal does not go to the left
 - **GIVEN** the card of the proposed category Kubernetes
 - **WHEN** it is taken to the left past a third of the width and let go, then to the right
@@ -321,12 +326,22 @@ A finger that moves sideways SHALL move the card with it. Let go past a third of
 - **THEN** its back gesture is the one of the left edge only, not of the whole screen
 
 ### Requirement: The last page says what is left and completes the review
-After the last card, a page SHALL say « Tout est vu », how many proposals are left untreated (« 2 propositions non traitées reviendront à la prochaine revue. »), nothing when there is none, and « Tout est juste par défaut : corrige seulement ce qui est faux. », with « Terminer la revue », « Précédente » and « Tout voir ». Reaching it MUST NOT complete the review by itself (RG-71, RG-73, RG-148).
+After the last card, a page SHALL say « Tout est vu », how many proposals are left untreated (« 2 propositions non traitées reviendront à la prochaine revue. »), nothing when there is none, and « Tout est juste par défaut : corrige seulement ce qui est faux. », with « Terminer la revue », « Précédente » and « Tout voir ». Reached by a card, for the first time since the review was opened, it SHALL enter in a cascade with a single vibration of success; passing a card SHALL give no other vibration than the one of the threshold under the finger. Reaching it MUST NOT complete the review by itself (RG-71, RG-73, RG-148).
 
 #### Scenario: Reaching the last page completes nothing
 - **GIVEN** a review of two items
 - **WHEN** both cards are passed
 - **THEN** « Tout est vu » and « Terminer la revue » are visible, and the server received no completion
+
+#### Scenario: The last page enters once a review, with one vibration
+- **GIVEN** a review of two items
+- **WHEN** both cards are passed by their button, then « Précédente », « Bien rangé », « Tout voir » and « En cartes » pressed
+- **THEN** the iPhone vibrated once in all, when the last page was first shown
+
+#### Scenario: A review opened again on its last page does not vibrate
+- **GIVEN** a review whose cards were all passed, then left
+- **WHEN** it is opened again
+- **THEN** « Tout est vu » is shown without any vibration
 
 #### Scenario: The proposals left are counted
 - **GIVEN** a review answering three proposals, one accepted and two passed with « Plus tard »
@@ -339,7 +354,7 @@ After the last card, a page SHALL say « Tout est vu », how many proposals are 
 - **THEN** the second card is shown, « 2 sur 2 »
 
 ### Requirement: A review left before Terminer loses nothing and starts again where it was
-Going back from the review SHALL send nothing. The iPhone SHALL keep, in its copy, which cards were passed since the last review completed (`last_review_at`, a first review included), an item with the date of the analysis its card showed; a card SHALL be passed at once on the screen, whatever the copy can write. Opened again before another completion, the review SHALL hold all its cards, those passed first, and show the first one not passed, or the last page when all were. An item new in the review, analysed again since its card was passed, or held by the copy in an older state than the one the review answers, SHALL be a card to see; the others stay passed. After « Terminer », with another `last_review_at`, or without what was kept, the review SHALL start at its first card, without any message. What is kept MUST hold the cards of the review read only, by identifiers and dates, without any content (RG-70, RG-71, RG-73, RG-92, RG-148, ADR-0027).
+Going back from the review SHALL send nothing. The iPhone SHALL keep, in its copy, which cards were passed since the last review completed (`last_review_at`, a first review included), an item with the date of the analysis its card showed; a card SHALL be passed at once on the screen, whatever the copy can write; the review SHALL wait two seconds at most for what the copy kept, then start at its first card, nothing kept being erased. Opened again before another completion, the review SHALL hold all its cards, those passed first, and show the first one not passed, or the last page when all were. An item new in the review, analysed again since its card was passed, or held by the copy in an older state than the one the review answers, SHALL be a card to see; the others stay passed. After « Terminer », with another `last_review_at`, or without what was kept, the review SHALL start at its first card, without any message. What is kept MUST hold the cards of the review read only, by identifiers and dates, without any content (RG-70, RG-71, RG-73, RG-92, RG-148, ADR-0027).
 
 #### Scenario: A review left halfway starts again at the card not passed
 - **GIVEN** a review of five items, two passed, left by going back, the app then closed
@@ -411,6 +426,11 @@ Going back from the review SHALL send nothing. The iPhone SHALL keep, in its cop
 - **WHEN** two cards are passed, the review left and opened again, then the copy freed
 - **THEN** each card was passed at once, and « 3 sur 5 » is shown again
 
+#### Scenario: A copy that stays busy holds the review back two seconds at most
+- **GIVEN** a review with cards passed, left, and a copy busy with a write that does not end
+- **WHEN** the review is opened again and two seconds go by, then the copy is freed and the review opened once more
+- **THEN** the first card was shown after two seconds, and what was passed is still passed at the last opening
+
 #### Scenario: A card the copy could not keep is passed all the same
 - **GIVEN** a review of five items, and a copy that refuses a write
 - **WHEN** the first card is passed, then the second one once the copy writes again, and the review left and opened again
@@ -448,12 +468,22 @@ Once read, the review SHALL be gone through without network: its cards, its list
 - **THEN** each step was done without a message, and « Pas de réseau » is said for « Terminer » only, the third card still shown
 
 ### Requirement: A card passed goes to its category
-Under the cards, a row SHALL show the root categories this review files items in, in the order of the library, each with how many of its items were passed; a card passed SHALL go to the one its item is filed in, and out by the right when it has none there. The row is a picture of what is written on the cards: it SHALL be hidden from VoiceOver, MUST NOT be touched, and SHALL be absent at the accessibility text sizes and when the card would keep less than 320 points of height (RG-50, RG-132, RG-148).
+Under the cards, a row SHALL show the root categories this review files items in, in the order of the library, each with how many of its items were passed, those that receive the most cards when there is no room for all; a card passed SHALL go to the one its item is filed in, and out by the right when it has none there. While the finger holds a card past the third to the right, and until it is gone, its tile SHALL stand out and the others fade, every number staying legible in both themes. A write that waits MUST NOT move the card nor the row. The row is a picture of what is written on the cards: it SHALL be hidden from VoiceOver, MUST NOT be touched, and SHALL be absent at the accessibility text sizes and when the card would keep less than 320 points of height (RG-50, RG-132, RG-148).
 
 #### Scenario: The row counts the cards passed by root category
 - **GIVEN** a review of Helm in Kubernetes under Tech, Tarte tatin in Cuisine, and a note in À trier
 - **WHEN** the cards of the note, then of Helm, are passed
 - **THEN** the row shows Tech with 1 and Cuisine with 0, in the order of the library, and nothing for the note
+
+#### Scenario: The tile a card would go to stands out
+- **GIVEN** the row showing Tech and Cuisine, and the card of Helm, in Tech
+- **WHEN** it is taken past a third of the width to the right, then let go on its way back
+- **THEN** Tech stood out and Cuisine had faded, then both are as before
+
+#### Scenario: A write that waits moves nothing
+- **GIVEN** the card of a proposed category, with the row
+- **WHEN** « Accepter » is pressed and the server has not answered yet
+- **THEN** « Envoi au serveur… » is shown in place of the count, the card and the row staying where they were
 
 #### Scenario: Précédente takes the card back from its category
 - **GIVEN** the row showing Tech with 1
@@ -470,7 +500,7 @@ Under the cards, a row SHALL show the root categories this review files items in
 - **THEN** the row is absent from both, and a card is passed as before
 
 ### Requirement: The cards are usable with large texts, VoiceOver and reduced motion
-At the accessibility text sizes, a card SHALL grow with its text, nothing being cut, and scroll with its buttons after it. VoiceOver SHALL read the card shown only, offer « Bien rangé », « Corriger… » and « Précédente » as its actions, and go to the new card, or to the title of the last page, each time it changes. With reduced motion, a card SHALL follow the finger flat and fade once passed, without flying (RG-148, ADR-0051).
+At the accessibility text sizes, a card SHALL grow with its text, nothing being cut, and scroll with its buttons after it. VoiceOver SHALL read the card shown only, with its place (« 3 sur 12 »), offer « Bien rangé », « Corriger… » and « Précédente » as its actions, and go to the new card, or to the title of the last page, each time it changes. With reduced motion, a card SHALL follow the finger flat and fade once passed, without flying (RG-148, ADR-0051).
 
 #### Scenario: Nothing is cut at the largest text size
 - **GIVEN** the largest accessibility text size, and an item with a long title and a long essential
@@ -481,6 +511,11 @@ At the accessibility text sizes, a card SHALL grow with its text, nothing being 
 - **GIVEN** VoiceOver on, and the second card of a review, an item
 - **WHEN** its actions « Corriger… », « Bien rangé » and « Précédente » are used in turn, the sheet being closed after the first
 - **THEN** its sheet opened, then the third card was shown, then the second again
+
+#### Scenario: VoiceOver says the place of the card
+- **GIVEN** VoiceOver on, and a review of a proposed category, then an item
+- **WHEN** the first card is read, then the second
+- **THEN** « 1 sur 2 », then « 2 sur 2 » are read with them
 
 #### Scenario: VoiceOver follows the card shown
 - **GIVEN** VoiceOver on, and a review of two items

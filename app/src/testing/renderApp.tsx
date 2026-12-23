@@ -1078,6 +1078,13 @@ export async function goBack(): Promise<void> {
   await settle(50);
 }
 
+/** Ends the transition to the screen shown, as iOS tells it (`viewDidAppear`): jest never does. */
+export async function endTransition(): Promise<void> {
+  const shown = hosts((node) => node.type === 'RNSScreen' && node.props['aria-hidden'] !== true);
+  await act(async () => shown.forEach(({ props }) => props.onAppear?.({ nativeEvent: {} })));
+  await settle(50);
+}
+
 /**
  * Swipes the sheet shown above the tabs down, as iOS tells it: closed, or, while its screen prevents
  * its removal, the attempt alone (`presentationControllerDidAttemptToDismiss`, `RNSScreen.mm`).

@@ -1,30 +1,41 @@
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { useRef, useState, type ReactElement } from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-  type ScrollViewInstance,
-} from 'react-native';
+import { useEffect, useEffectEvent, useRef, useState, type ReactElement } from 'react';
+import { StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { WritePending } from '@/features/classification/WritePending';
+import { SENDING, WritePending } from '@/features/classification/WritePending';
+import type { CategoryNode } from '@/features/offline/categoryTree';
 import type { ReviewEntry } from '@/features/offline/queries';
-import { useFicheEntry } from '@/features/offline/useFicheEntry';
 import { Button } from '@/ui/Button';
+import { success } from '@/ui/haptics';
+import type { SpokenAction } from '@/ui/menuAccessibility';
+import { CardDeck, NOT_MEASURED, type Sides } from '@/ui/motion/CardDeck';
+import { Entrance } from '@/ui/motion/Entrance';
+import { EntranceScope } from '@/ui/motion/EntranceScope';
+import { useScrollPosition } from '@/ui/motion/scroll';
+import { TrackedScrollView } from '@/ui/motion/TrackedScrollView';
 import { ScrollToTop } from '@/ui/ScrollToTop';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import { useFocusWhen } from '@/ui/useFocusWhen';
 
 import { BottomBar } from './BottomBar';
 import { ItemButtons, ProposalButton } from './CardButtons';
+import { CategoryDock } from './CategoryDock';
 import type { DeckCard } from './deck';
 import type { ShownProposal } from './ProposalCard';
 import { ReviewCard } from './ReviewCard';
-import { deckTexts, DONE_HELP, placeText, untreatedText } from './texts';
+import { CORRECT_ITEM, deckTexts, DONE_HELP, placeText, untreatedText } from './texts';
 import { TextAction } from './TextAction';
+import { useDock } from './useDock';
+
+/** What a card has here that a row of the list has not. */
+export type CardExtras = {
+  actions?: readonly SpokenAction[];
+  takesFocus?: boolean;
+  place?: string;
+};
 
 type Props = {
   subtitle: string | null;
@@ -35,15 +46,21 @@ type Props = {
   /** The place of the card shown, from 0; the last page after them all. */
   front: number;
   entries: ReadonlyMap<string, ReviewEntry>;
+  /** The root categories of the library, in its order. */
+  roots: readonly CategoryNode[];
   proposals: ReadonlyMap<string, ShownProposal>;
   isTreated: (key: string) => boolean;
   /** The card of a proposal with its gestures, the same as in the list. */
-  renderProposal: (proposal: ShownProposal) => ReactElement;
+  renderProposal: (proposal: ShownProposal, onCard: CardExtras) => ReactElement;
   /** How many proposals were not treated. */
   untreated: number;
   /** A write waits: « Terminer la revue » does nothing. */
   pending: boolean;
-  onPass: () => void;
+  /** The last page was shown before: it does not enter again. */
+  ended: boolean;
+  onEnd: () => void;
+  /** Passes the card in front, this one only when a key is given. */
+  onPass: (key?: string) => void;
   onBack: () => void;
   onCorrect: (id: string) => void;
   onShowList: () => void;
@@ -52,24 +69,33 @@ type Props = {
 
 /**
  * The review card by card (RG-148, review-deck design D1, D11): « Précédente », the place, « Tout
- * voir », then one card, its buttons fixed above the tab bar. At the accessibility text sizes they
- * follow the card in the scroll: fixed, they could cover half the screen.
+ * voir », then one card, then, fixed above the tab bar, the row of the categories the cards go to and
+ * the buttons. At the accessibility text sizes the buttons follow the card in the scroll: fixed, they
+ * could cover half the screen. What a finger does to a card and how it leaves are `CardDeck`'s; each
+ * gesture has its button and its action of VoiceOver.
  */
 export function ReviewDeck(props: Props) {
-  const { subtitle, cards, front, pending, onBack, onShowList } = props;
+  const { subtitle, cards, front, pending, onPass, onBack, onCorrect, onShowList } = props;
   const theme = useTheme();
   const accessibilitySize = useAccessibilityTextSize();
-  const visibleHeight = useVisibleHeight();
+  const headerHeight = useHeaderHeight();
+  const visibleHeight = useVisibleHeight(headerHeight);
+  const position = useScrollPosition(-headerHeight);
   const screen = useRef<ScrollViewInstance>(null);
   const [barHeight, setBarHeight] = useState(0);
+  const [box, setBox] = useState(NOT_MEASURED);
+  /** The card past the third under the finger, then on its way: its tile stands out. */
+  const [aiming, setAiming] = useState<string | null>(null);
+  const dock = useDock(props, { box, headerHeight, visibleHeight, barHeight });
+  const hasDock = dock.tiles.length > 0;
   const card = cards[front];
-  const next = cards[front + 1];
   const buttons = card === undefined ? null : <Buttons card={card} {...props} />;
   const fixed = buttons !== null && !accessibilitySize;
   return (
     <>
-      <ScrollView
+      <TrackedScrollView
         ref={screen}
+        position={position}
         testID="review-screen"
         style={{ backgroundColor: theme.colors.background }}
         contentInsetAdjustmentBehavior="automatic"
@@ -79,15 +105,10 @@ export function ReviewDeck(props: Props) {
           gap: theme.spacing.md,
           minHeight: visibleHeight,
           padding: theme.spacing.lg,
-          paddingBottom: theme.spacing.lg + (fixed ? barHeight : 0),
+          paddingBottom: theme.spacing.lg + (fixed ? barHeight : 0) + (hasDock ? dock.size : 0),
         }}
       >
-        {subtitle === null ? null : (
-          <ThemedText size="callout" color="textMuted">
-            {subtitle}
-          </ThemedText>
-        )}
-        <WritePending pending={pending} />
+        <Status subtitle={subtitle} pending={pending} />
         <View style={[styles.top, { columnGap: theme.spacing.md }]}>
           <TextAction label={deckTexts.back} back disabled={front === 0} onPress={onBack} />
           {card === undefined ? null : (
@@ -97,19 +118,42 @@ export function ReviewDeck(props: Props) {
           )}
           <TextAction label={deckTexts.all} onPress={onShowList} />
         </View>
-        {card === undefined ? (
-          <LastPage {...props} />
-        ) : (
-          <Card key={card.key} card={card} {...props} />
-        )}
+        <CardDeck
+          cards={cards}
+          front={front}
+          position={position}
+          topInset={headerHeight}
+          box={box}
+          onBox={setBox}
+          sidesOf={(shown) => sidesOf(shown, props)}
+          goalOf={dock.goalOf}
+          onRight={({ key }) => onPass(key)}
+          onLeft={(shown) => (shown.kind === 'item' ? onCorrect(shown.id) : undefined)}
+          onAim={({ key }, aims) =>
+            setAiming((before) => (aims ? key : before === key ? null : before))
+          }
+          renderCard={(shown, takesFocus) => (
+            <Card card={shown} takesFocus={takesFocus} {...props} />
+          )}
+          renderEnd={(takesFocus) => <LastPage takesFocus={takesFocus} {...props} />}
+        />
         {accessibilitySize ? buttons : null}
-      </ScrollView>
+      </TrackedScrollView>
       {/* Another card starts at its top. */}
       <ScrollToTop screen={screen} when={front} animated={false} />
-      {next?.kind === 'item' ? <NextFiche key={next.key} id={next.id} /> : null}
+      {hasDock ? (
+        <CategoryDock
+          tiles={dock.tiles}
+          size={dock.size}
+          bottom={dock.bottom}
+          lowered={dock.lowered}
+          aimed={dock.tileOf(aiming)}
+        />
+      ) : null}
       {fixed ? (
         <BottomBar
           testID="review-bar"
+          under={hasDock}
           onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}
         >
           {buttons}
@@ -119,59 +163,151 @@ export function ReviewDeck(props: Props) {
   );
 }
 
+/**
+ * How many items this review files, or « Envoi au serveur… » in its place while a write waits: it has
+ * the same room either way, so that no card moves under the finger.
+ */
+function Status({ subtitle, pending }: Pick<Props, 'subtitle' | 'pending'>) {
+  const hidden = pending || subtitle === null;
+  return (
+    <View testID="review-status">
+      <View
+        testID="review-status-room"
+        accessibilityElementsHidden={hidden}
+        importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+        style={{ opacity: hidden ? 0 : 1 }}
+      >
+        <ThemedText size="callout" color="textMuted">
+          {subtitle ?? SENDING}
+        </ThemedText>
+      </View>
+      <View testID="review-status-pending" style={styles.over}>
+        <WritePending pending={pending} />
+      </View>
+    </View>
+  );
+}
+
 /** What the native bars leave of the screen: the card fills it, and the screen then scrolls. */
-function useVisibleHeight(): number {
+function useVisibleHeight(headerHeight: number): number {
   const { height } = useWindowDimensions();
   const { bottom } = useSafeAreaInsets();
-  return height - useHeaderHeight() - bottom;
+  return height - headerHeight - bottom;
 }
 
 type CardProps = Props & { card: DeckCard };
 
-function Card({ card, entries, proposals, renderProposal }: CardProps) {
+/** What a card does on each side, as its buttons say it: a proposal has nothing on the left. */
+function sidesOf(card: DeckCard, { isTreated }: Pick<Props, 'isTreated'>): Sides {
+  if (card.kind === 'item') {
+    return {
+      right: { word: deckTexts.pass, color: 'success' },
+      left: { word: deckTexts.correct, color: 'accent' },
+    };
+  }
+  // Green is for what is done: « Plus tard » does nothing of it.
+  return isTreated(card.key)
+    ? { right: { word: deckTexts.next, color: 'success' }, left: null }
+    : { right: { word: deckTexts.later, color: 'textMuted' }, left: null };
+}
+
+/** A card, in front, behind or leaving; its actions are those of the one in front, the only one read. */
+function Card(props: CardProps & { takesFocus: boolean }) {
+  const { card, cards, front, entries, proposals, takesFocus } = props;
+  const { renderProposal, onPass, onBack, onCorrect } = props;
+  const actions: SpokenAction[] = [
+    { key: 'pass', title: sidesOf(card, props).right.word, onPress: () => onPass(card.key) },
+  ];
+  if (card.kind === 'item') {
+    actions.push({ key: 'correct', title: CORRECT_ITEM, onPress: () => onCorrect(card.id) });
+  }
+  if (front > 0) {
+    actions.push({ key: 'back', title: deckTexts.back, onPress: onBack });
+  }
+  const extras = { actions, takesFocus, place: placeText(front + 1, cards.length) };
   if (card.kind === 'item') {
     const entry = entries.get(card.id);
-    return entry === undefined ? null : <ReviewCard entry={entry} />;
+    return entry === undefined ? null : <ReviewCard entry={entry} {...extras} />;
   }
   const proposal = proposals.get(card.key);
-  return proposal === undefined ? null : renderProposal(proposal);
+  return proposal === undefined ? null : renderProposal(proposal, extras);
 }
 
 function Buttons({ card, isTreated, onCorrect, onPass }: CardProps) {
   return card.kind === 'item' ? (
-    <ItemButtons onCorrect={() => onCorrect(card.id)} onPass={onPass} />
+    <ItemButtons onCorrect={() => onCorrect(card.id)} onPass={() => onPass()} />
   ) : (
-    <ProposalButton treated={isTreated(card.key)} onPass={onPass} />
+    <ProposalButton treated={isTreated(card.key)} onPass={() => onPass()} />
   );
-}
-
-/** Reads the fiche of the card after: it is there when the card is. Draws nothing. */
-function NextFiche({ id }: { id: string }) {
-  useFicheEntry(id);
-  return null;
 }
 
 /**
  * After the last card: what is left, and « Terminer la revue ». In the page, not where « Bien rangé »
  * was: a finger that goes on pressing must not complete the review.
  */
-function LastPage({ nothing, untreated, pending, onFinish }: Props) {
+function LastPage({
+  nothing,
+  untreated,
+  pending,
+  takesFocus,
+  ended,
+  onEnd,
+  onFinish,
+}: Props & { takesFocus: boolean }) {
   const theme = useTheme();
+  const title = useFocusWhen(takesFocus);
   const left = untreatedText(untreated);
-  return (
-    <View style={{ gap: theme.spacing.md, paddingTop: theme.spacing.xl }}>
-      <ThemedText size="heading" weight="bold" accessibilityRole="header">
+  // Reached by the last card, for the first time of this review: not on opening it there.
+  const [celebrates] = useState(takesFocus && !ended);
+  const reached = useEffectEvent(() => {
+    if (celebrates) {
+      success();
+    }
+    onEnd();
+  });
+  useEffect(() => reached(), []);
+  const parts = [
+    <View
+      key="title"
+      ref={title}
+      accessible
+      accessibilityRole="header"
+      accessibilityLabel={deckTexts.end}
+    >
+      <ThemedText size="heading" weight="bold">
         {deckTexts.end}
       </ThemedText>
-      {nothing === null ? null : <ThemedText color="textMuted">{nothing}</ThemedText>}
-      {left === null ? null : <ThemedText>{left}</ThemedText>}
-      <ThemedText color="textMuted">{DONE_HELP}</ThemedText>
-      <Button label={deckTexts.finish} disabled={pending} onPress={onFinish} />
+    </View>,
+    nothing === null ? null : (
+      <ThemedText key="nothing" color="textMuted">
+        {nothing}
+      </ThemedText>
+    ),
+    left === null ? null : <ThemedText key="left">{left}</ThemedText>,
+    <ThemedText key="help" color="textMuted">
+      {DONE_HELP}
+    </ThemedText>,
+    <Button key="finish" label={deckTexts.finish} disabled={pending} onPress={onFinish} />,
+  ].filter((part) => part !== null);
+  const page = (
+    <View style={{ gap: theme.spacing.md, paddingTop: theme.spacing.xl }}>
+      {parts.map((part, order) => (
+        <Entrance key={part.key} testID={`end:${part.key}`} order={order}>
+          {part}
+        </Entrance>
+      ))}
     </View>
   );
+  return celebrates ? <EntranceScope>{page}</EntranceScope> : page;
 }
 
 const styles = StyleSheet.create({
+  over: {
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
+  },
   top: {
     alignItems: 'center',
     flexDirection: 'row',

@@ -14,9 +14,14 @@ type Props = { entry: ReviewEntry };
 
 /**
  * Where an item of the review is filed: its category with its path, its states and the lock, then its
- * other categories. The same on its row and on its card; `children` are badges of one of them.
+ * other categories. The same on its row and on its card; `children` are badges of one of them, and
+ * `othersLines` the most lines of the other categories.
  */
-export function ReviewFiling({ entry, children }: Props & { children?: ReactNode }) {
+export function ReviewFiling({
+  entry,
+  othersLines,
+  children,
+}: Props & { othersLines?: number; children?: ReactNode }) {
   const theme = useTheme();
   const { summary, category } = entry;
   const path = categoryPath(category);
@@ -45,7 +50,7 @@ export function ReviewFiling({ entry, children }: Props & { children?: ReactNode
         ) : null}
       </View>
       {others === null ? null : (
-        <ThemedText size="caption" color="textMuted">
+        <ThemedText size="caption" color="textMuted" numberOfLines={othersLines}>
           {others}
         </ThemedText>
       )}

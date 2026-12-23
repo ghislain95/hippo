@@ -16,7 +16,7 @@ Numbers: **RG-148** (free on every branch on 22 December 2026; RG-138 and RG-139
 
 - `ReviewScreen` is a `FlatList`: proposals, items, « Terminer la revue ». `useReview` reads `GET /api/review` once per opening; `useReviewEntries` gives the names of the copy with its pending writes; `treated` keeps what was done on proposals until the screen is left.
 - The review is recorded by one date (`reviewed_until`, RG-71). Neither the server nor the copy knows which item was looked at.
-- No code uses a gesture of Gesture Handler yet, nor `Link.AppleZoom`.
+- No code used a gesture of Gesture Handler before this change, nor `Link.AppleZoom`.
 - The mockup approved by Ghislain shows 4 cards out of 22 items, then « 18 éléments sans rien à signaler ». See D2 for why every item has a card.
 
 ## Goals / Non-Goals
@@ -76,6 +76,7 @@ The copy may be behind the answer, for a few moments after an analysis. It is se
 - **At opening**, once the review is answered: the rows of another `last_review_at`, and those of cards this review no longer has, are deleted; the cards of the others go first, in the order passed; the rest follow in the order of D2, new items and items analysed again among them. This read is a write of the copy, so that it comes after every write asked before, even when the review is left and opened again while the copy is busy.
 - **Erased** by « Terminer »: once answered `200`, or at once when there is no date to send. `last_review_at` does not always move then (a review of proposals only), so the comparison is not enough.
 - **A copy unavailable, erased or recreated**: nothing passed, no message.
+- **A copy busy for long**: the opening waits two seconds at most (`PASSED_TIMEOUT_MS`, `useReview`), then the review starts at its first card, at worst with cards already seen. Nothing kept is erased, and what the copy says later moves no card.
 
 « Terminer » is not touched: it sends the `reviewed_until` of the review read (RG-71), never something computed from here.
 
@@ -124,7 +125,7 @@ The route reads `from` and gives `FicheScreen` a `bar`, drawn by `features/revie
 
 At the accessibility text sizes the bar is not fixed: it ends the content, after the cost, as the buttons of the cards do (D11). Fixed, its two buttons one above the other would hide some 180 points of the fiche. Nothing is then added to `insetBottom`.
 
-« Bien rangé » announces `passed(id)` through a module-level emitter, as `classification/mergeEvents.ts` does for a merge, then goes back. `ReviewScreen` keeps the id and passes the card at its next focus, if it is still the front one. It does nothing while the fiche is not the screen shown (`useIsShown`): pressed while « Corriger » opens, it would otherwise count as done without closing anything. « Corriger » goes through `position.openSheet()`: opening a sheet is not leaving the fiche, and a short fiche is not read for it (RG-76).
+« Bien rangé » announces `passed(id)` through a module-level emitter, as `classification/mergeEvents.ts` does for a merge, then goes back. `ReviewScreen` keeps the id and passes the card once the fiche is closed, if it is still the front one: at the `transitionEnd` of the stack, not at the focus, which comes as soon as the fiche starts to close. At the focus, the flight was played under the fiche, and the view the zoom shrinks into was taken away. iOS may never tell the end (reduced motion, closing by a gesture): after 800 ms the card is passed all the same, and a review left meanwhile passes it at its next focus. It does nothing while the fiche is not the screen shown (`useIsShown`): pressed while « Corriger » opens, it would otherwise count as done without closing anything. « Corriger » goes through `position.openSheet()`: opening a sheet is not leaving the fiche, and a short fiche is not read for it (RG-76).
 
 Every sheet of the fiche, and « Corriger » on a card, opens by `router.navigate`, not `push`: two quick presses stacked two sheets.
 
@@ -138,21 +139,24 @@ One pan of Gesture Handler on the front card, `ui/motion/useCardPan`:
 | --- | --- |
 | Starts | 12 points sideways; given up after 12 points up or down, so the scroll keeps its touch; one finger |
 | Acts | past a third of the width, or let go at 600 points a second or more after 40 points, the same way as the movement |
+| Comes back | let go before; or called back, 200 points a second towards its place being enough, from anywhere; or caught on its way back and moved towards its place |
 | Right | an item: « Bien rangé »; a proposal: goes on |
 | Left | an item: « Corriger », the card comes back and the sheet opens; a proposal: does not move |
-| Shows | the word of the side, its opacity following the distance; the haptic tick of `SwipeRow` at each crossing; 4 degrees of rotation at most |
-| After | `settleSpring` to come back; `move` (280 ms) to leave |
+| Resists | on the left past the third, where the card goes nowhere: it follows 35 % of the finger |
+| Shows | the word of the side, its opacity following the distance up to 0.9, then whole at the third and on a card that leaves; in the colour of what it does (done: `success`, « Corriger »: `accent`, « Plus tard »: `textMuted`); the haptic tick of `SwipeRow` at each crossing; 4 degrees of rotation at most, around the finger: the card never slides under it |
+| After | `settleSpring` to come back, from the speed of the finger; to leave, D9 |
 
-- The decision (`outcomeOf(dx, vx, width, kind)`) is pure; the pan only calls it. A third of the width is the threshold RG-134 already gives a row.
+- The decision (`outcomeOf(dx, moved, speed, width, goesLeft)`, `moved` being what the finger did since it took the card, `ui/motion/cardPan`) is pure; the pan only calls it. It knows whether a card goes to the left, not what a card is: the brick knows nothing of the review. A third of the width is the threshold RG-134 already gives a row.
 - **Nothing is destructive by a gesture alone**: right shows another card, left opens a sheet that writes only on « OK ». Undo is « Précédente ».
 - **The back gesture of iOS**: since iOS 26, a stack goes back from a swipe anywhere on the screen unless told otherwise (`react-native-screens/ios/RNSScreen.mm:471-484`; `fullScreenGestureEnabled` in `expo-router/build/react-navigation/native-stack/types.d.ts:555`). It would take the right swipe of a card: `review` sets `fullScreenGestureEnabled: false`, the swipe from the left edge stays. The pan starts 8 points inside the card (`hitSlop`), itself 16 points from the edge.
+- **The card never waits for React**: let go to the right, it leaves on the UI thread at once, and the screen is told next. A gesture passes its own card by its key, never the next one.
 - **A press after a pan** does not fire: `cancelsJSResponder` is on by default (`react-native-gesture-handler/apple/RNGestureHandler.mm:121`).
 - **The root view**: Gesture Handler 3 throws in development without `GestureHandlerRootView`. As the conventions already say, it goes in the root layout; routes cannot import the library (ESLint), so through `ui/motion/GestureRoot`.
-- Equivalents: « Corriger » and « Bien rangé » (or « Plus tard » / « Suivant ») as buttons, and as VoiceOver actions of the card. The card has no long-press menu: its two actions are written under it. The rows of the list keep theirs.
+- Equivalents: « Corriger » and « Bien rangé » (or « Plus tard » / « Suivante ») as buttons, and as VoiceOver actions of the card. The card has no long-press menu: its two actions are written under it. The rows of the list keep theirs.
 
 ### D9. The movement of a card that leaves
 
-`front` changes when the finger lets go: the new card is there, usable at once. The one that leaves stays drawn for 280 ms above it, without touch, keyed by its card so that it is not mounted again; a second pass removes it at once. Its path is `transform` and `opacity` only: to the tile of its root category (measured by `onLayout`), scaled down, or out by the right. « Précédente » plays the same path backwards. The next card waits behind at 95 %, 12 points lower, and comes to its place. The curves and durations are those of `movements`; nothing bounces.
+`front` changes when the finger lets go: the new card is there, usable at once. The one that leaves stays drawn for 280 ms above it, without touch, keyed by its card so that it is not mounted again; a second pass removes it at once. Its path is `transform` and `opacity` only: to the tile of its root category (measured by `onLayout`), scaled down, or out by the right. « Précédente » plays the same path backwards. The next card waits behind at 95 %, 12 points lower, and rises to its place with the finger. The curves and durations are those of `movements`; nothing bounces.
 
 What the code of groups 1 to 4 does today, and that this must change (review of 23 December 2026):
 
@@ -160,13 +164,34 @@ What the code of groups 1 to 4 does today, and that this must change (review of 
 - **`Card` draws the front card alone**, keyed by its card: at each pass, React unmounts the one that leaves. The card that leaves has to stay mounted, under the same key and the same parent, while it goes.
 - **`NextFiche` becomes useless**: it only reads the fiche of the next card ahead of time, and the next card, once drawn behind, reads its own. Remove it with the first group that draws that card.
 
-The scroll view must let the card out of its bounds: `overflow: 'visible'`, followed by `RCTScrollViewComponentView.mm:392` (`clipsToBounds`). To be seen on the device.
+As coded (`ui/motion/CardDeck`, 23 December 2026):
+
+- **One slot a card**, keyed by it, drawn from the back to the front: the next one, the one in front, the one leaving. A card goes through the three without being mounted again nor moved among the others.
+- **The one leaving stays where it is for the eye** when the screen goes back to its top: it is drawn lower by what the screen scrolled since it left (`leftAt`). By a finger, it is read as the finger lets go; by a button, before the effect that scrolls.
+- **How it leaves**: by a button, the curve `leave` (280 ms, `[0.4, 0, 0.2, 1]`), which starts slowly enough to be seen going. Thrown out by the right, `throwSpring` at the speed of the finger. Thrown towards a tile, the curve `leave` again, plus the push of the finger apart (`withDecay`, lost as the way is done): the tile may be on the other side, and Reanimated zeroes a spring's velocity that goes against its goal, so the card stopped dead before turning back.
+- **It is seen whole up to 85 % of its way**, then fades into its tile.
+- **The next card rises with the finger**, from 95 % and 12 points lower to its place at the third, and goes down again if the card comes back. To the right only: on the left, « Corriger » shows no other card. Let go, it finishes its way without waiting for React.
+- **The height of a card is recorded in any role but the one leaving**: iOS sends no second `onLayout` for the same frame, so a card that became the front one had none.
+- **It is removed by a timer** (280 ms, 160 with reduced motion), not by the end of its movement: whatever stops one, no card stays over the others. The same delay brings back a card sent away that is still the front one, « Précédente » having been pressed before React drew anything.
+- **« Précédente »** brings the card back from where it went, with the curve of what comes in (`enter`): it answers a press. Called back while it still leaves, a card turns round from where it is.
+- **The one after the next** comes out of nothing while it rises behind: it would otherwise pop under the edge of the others.
+- `overflow: 'visible'` is not needed: the scroll view fills the screen, and the card leaves inside it.
 
 Reduced motion: the card follows the finger flat, then fades (`fade`, 160 ms); no flight, no scale of the next one.
 
 ### D10. The row of categories (« envoi vers la catégorie »)
 
 `dockOf(cards, front, tree)`, pure: the root categories of the items of the deck, in the order of the library, each with the number of its items among those passed; six at most, and as many as fit in the width. Derived from the current filing, so a correction and « Précédente » are right by construction. An item in À trier, or of a root that has no tile, leaves by the right.
+
+As coded (23 December 2026): `dockOf(cards, front, entries, roots, most)`, and `goalIn` for where a card ends in its tile.
+
+- **With too many roots, those that receive the most cards** have a tile, still in the order of the library: most cards then have somewhere to go.
+- **The place of a tile is computed, not measured**: tiles are squares (`sizes.dockTile`, 56 points, following the text size) in the middle of the width, so each card knows where to go before anything is drawn.
+- **The row is fixed above the buttons**, outside the scroll view, and the card goes **behind** its edge, as into a drawer, instead of over it: drawn over, it would have to be taken out of the scroll view while a finger holds it. The tile that receives it grows by 12 % and goes back (`ui/motion/Swell`), once, at its largest as the card lands, never with reduced motion.
+- **The tile aimed at stands out from the third**, before the finger lets go: on a `surface` plate edged with `accent`, its number in `text`; the icons of the others fade to a half, their numbers stay in `textMuted` at full opacity, which keeps 4.5:1 in both themes. All go back when the card comes back or is gone.
+- **On the last page** the row stays, with every card counted. It slides down (`ui/motion/Slide`, `translateY`, the pace of `leave`) to where the buttons were, and the last card aims at that place.
+- **« Envoi au serveur… » takes the place of the line of the count** instead of adding one: a line more pushed the card under the finger and could take the row away.
+- Whether the row is there never depends on its own height (`useDock`): it cannot come and go.
 
 It is a picture: hidden from VoiceOver, not touchable, absent at the accessibility sizes and when the card would keep less than 320 points. It is the last group of tasks: **if it does not convince on the device, it is removed alone** (cards then leave by the right), with its requirement.
 
@@ -204,7 +229,7 @@ Section 18 of the inventory made with Ghislain, line by line.
 | « Accepter », one gesture, no confirmation | card and list | kept |
 | « Renommer », native prompt, name unchanged = accept | card and list | kept |
 | « Fusionner », the sheet of the library | card and list | kept |
-| A treated proposal stays in place, green, before → after | card (« Suivant » to go on) and list | kept |
+| A treated proposal stays in place, green, before → after | card (« Suivante » to go on) and list | kept |
 | Touching an item opens it in the tab, back finds the review as it was | card: same card; list: same scroll | kept |
 | Long press on an item: « Ouvrir », « Corriger… » | list: same; card: touch and « Corriger » | moved on the cards |
 | « Terminer » in the bar | same, on the cards and the list | kept |
@@ -223,7 +248,9 @@ Section 18 of the inventory made with Ghislain, line by line.
 
 The scenarios of `review-screen` that this change does not modify and that name a section (« Propositions », « Rangés cette nuit », the two « Terminer », the context menu) run in the list; those about one proposal run on its card.
 
-In jest: everything the deltas say. The pan is driven with `createGestureController` (`react-native-gesture-handler/jest-utils`): tried on 22 December 2026 in a throwaway project on the installed versions, with `usePanGesture`, `GestureDetector` and the mocks of Reanimated and Worklets (begin, activate, update, end; the callback received the distance and the speed). The setup of Gesture Handler (`jestSetup`) is to be added to `jest.config.js` if it is not there. `outcomeOf`, `deckOf`, `passedCards`, `outlineOf`, `dockOf` have table tests.
+In jest: everything the deltas say. The pan is driven with `createGestureController` (`react-native-gesture-handler/jest-utils`): tried on 22 December 2026 in a throwaway project on the installed versions, with `usePanGesture`, `GestureDetector` and the mocks of Reanimated and Worklets (begin, activate, update, end; the callback received the distance and the speed). The setup of Gesture Handler (`jestSetup`) is to be added to `jest.config.js` if it is not there. `outcomeOf`, `deckOf`, `passedCards`, `outlineOf`, `dockOf`, `goalIn` have table tests.
+
+As coded: the setup of Gesture Handler was already loaded for every test (`src/testing/motionMocks.ts`). The movement is proven on the brick with the real engine of Reanimated (`ui/motion/CardDeck.test.tsx`), frame by frame; a screen test only sees which card is shown, since `renderApp` puts the mock back. `src/testing/pan.ts` drives the pan. jest does not play the native thresholds (12 points, the left edge, the vertical scroll): they are options handed to the library, seen on the device only.
 
 ### À vérifier sur l'appareil
 
@@ -231,13 +258,23 @@ One grouped look, with the rest of the redesign:
 
 1. The zoom: opening, closing by the button, by the swipe, by pulling down; the header during and after; a cancelled closing; the wait before it starts.
 2. Pulling down at the top of a fiche opened by the zoom: closing against scrolling (`usePreventZoomTransitionDismissal` if they fight).
-3. The card against the vertical scroll, the edge swipe against the card, a tap against the start of a pan.
-4. The flight to the category: not clipped, over the row, 60 images a second; several quick passes.
-5. The thresholds (a third, 600 points a second), the tick, the 4 degrees.
+3. The card against the vertical scroll, the edge swipe against the card, a tap against the start of a pan. **Nothing of the gesture was seen on a device yet**: jest does not play its native thresholds.
+4. The flight to the category: not clipped, behind the edge of the row, 60 images a second; several quick passes. The end of the flight against the growing of the tile.
+5. The thresholds (a third, 600 points a second to throw, 200 to call back, the resistance on the left), the tick, the 4 degrees around the finger; the speed of a throw (`throwSpring`), of a soft one above all.
 6. The two bars at the bottom above the tab bar, on the cards and in the fiche; the last lines of a fiche visible above the bar.
 7. VoiceOver: the focus on the new card, the actions, the card behind silent.
 8. The largest text size, light and dark, the buttons at the end of the fiche included; the smallest screen.
 9. Reduced motion, the zoom of iOS included.
+10. A long card read down to its end, then passed by « Bien rangé »: the one leaving must not jump, not even for one image, when the screen goes back to its top.
+11. The word of the side: seen well on a cover, light and dark; still in sight on a long card scrolled down.
+12. The row: worth its 56 points or not, on a small iPhone above all; its icons and numbers read at the largest standard text size. **Removed alone if it does not convince.**
+13. The next card behind: its 12 points under the first one, seen without troubling the reading; its rise with the finger.
+14. Two fingers on the card: the second one neither moves it nor passes it.
+15. The flight by the button and the one by the finger, side by side; a card thrown to the right towards a tile on the left.
+16. The grey of a pressed card at the start of a slow swipe: it must not blink (200 ms before it shows).
+17. « Bien rangé » in the fiche: the fiche closes, then the card leaves; how long the wait feels, with the zoom, with reduced motion and after a closing by a gesture.
+18. The tile aimed at, light and dark; the row that slides on the last page.
+19. « Tout est vu »: its cascade against the last card still leaving, and its one vibration.
 
 ## Rules: exact text for docs/metier.md
 
@@ -270,7 +307,7 @@ To be told to Ghislain; each can be changed without redoing the rest.
 3. **The last page does not complete the review by itself**: « Terminer la revue » is one more touch than in the mockup, where the last card ended it. A gesture never records.
 4. **A review left halfway starts again at the first card not passed**, kept by this iPhone only, in its copy, until « Terminer ». A new item, or one analysed again, is added to the cards to see; the others stay passed (D4).
 5. **The list stays**, by « Tout voir », and the review always opens on the cards (D1).
-6. **After « Corriger », the same card stays**, to check the correction; so does a treated proposal (« Suivant »).
+6. **After « Corriger », the same card stays**, to check the correction; so does a treated proposal (« Suivante »).
 7. **« Plus tard »** is the button of an untreated proposal; swiping it to the left does nothing.
 8. **No long press on a card**; the list keeps it.
 9. **The fiche's bar** shows only when it was opened from a card.
@@ -281,6 +318,17 @@ To be told to Ghislain; each can be changed without redoing the rest.
 14. **The bar has its small title on the list too**: changing it between the two views would move the content.
 15. **What is kept is in the local copy**, out of the backups of the iPhone and tied to its server (D4), as the review of 23 December 2026 asked: the first version kept it with the theme, in a file that is backed up. When iOS erases the copy for lack of room, or when the server or the token changes, the review starts again at its first card.
 16. **With the largest texts, « Corriger » and « Bien rangé » are at the end of the fiche**, not fixed at the bottom of the screen (D7).
+17. **A card thrown back towards its place comes back**, even from past the third: the last movement of the finger wins (D8). *(Implementation of groups 5 to 7, 23 December 2026, as the next ones.)*
+18. **A card thrown out by the right leaves at the speed of the finger; towards a tile, by the curve of the buttons plus the push of the finger** (D9). *(Rewritten after the review of 23 December 2026.)*
+19. **A card goes behind the row, not over it**, and its tile grows a little once (D10).
+20. **With more roots than tiles, those that receive the most cards** are shown (D10).
+21. **The row stays on the last page**, with its final numbers (D10).
+22. **An opening waits two seconds at most** for the cards kept by a busy copy, then starts at the first card (D4).
+23. **The next card rises to the right only**: a swipe to « Corriger » shows no other card (D9). *(Corrections of groups 5 to 7, 23 December 2026, as the next ones.)*
+24. **800 ms at most** between the closing of a fiche and the departure of its card, when iOS does not tell the end (D7).
+25. **The faded tiles keep their numbers whole**: only their icons fade, for the contrast (D10).
+26. **« Tout est vu » celebrates when a card leads to it**, once an opening of the review: not when the review opens on it, nor when it comes back from the list or from « Précédente ». The state is not kept when the review is left.
+27. **« Envoi au serveur… » takes the place of the count**, on the cards only; the list keeps its own line (D10).
 
 ## Risks / Trade-offs
 

@@ -8,6 +8,7 @@ import {
   inTab,
   press,
   renderApp,
+  settle,
   textOf,
   type App,
   type AppOptions,
@@ -131,9 +132,25 @@ export const place = () => {
   return text === undefined ? null : textOf(text);
 };
 
-/** Presses a button under the card: « Bien rangé », « Corriger », « Plus tard », « Suivant ». */
+/** Presses a button under the card: « Bien rangé », « Corriger », « Plus tard », « Suivante ». */
 export async function pressCard(label: string): Promise<void> {
   await press(today().getByRole('button', { name: label }));
+}
+
+const sheet = () => within(screen.getByTestId('correct-sheet'));
+
+/** A row of the sheet « Corriger », by what it corrects. */
+export const sheetRow = (label: string) =>
+  sheet().getByRole('button', { name: new RegExp(`^${label}, `) });
+
+/** Presses the boxes of these categories in the sheet « Corriger », then « OK ». */
+export async function chooseCategory(...names: string[]): Promise<void> {
+  await press(sheetRow('Catégorie'));
+  for (const name of names) {
+    await press(sheet().getByRole('checkbox', { name: new RegExp(`^${name}(, |$)`) }));
+  }
+  await press(screen.getByRole('button', { name: 'OK' }));
+  await settle();
 }
 
 /** Passes every card, whatever it is; gives what each one was, with its place. */

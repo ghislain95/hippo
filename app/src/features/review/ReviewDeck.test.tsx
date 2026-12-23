@@ -1,8 +1,9 @@
 // The review card by card (RG-148, review-deck design D1 to D5, D11), on the app's real routes and a
 // real copy. jest starts at an accessibility text size: the tests of what is cut or drawn at the
 // standard sizes only set one.
+import { impactAsync, notificationAsync } from 'expo-haptics';
 import { act, fireEvent, screen, within } from 'expo-router/testing-library';
-import { Dimensions } from 'react-native';
+import { AccessibilityInfo, Dimensions, type ViewProps } from 'react-native';
 
 import {
   genericExample,
@@ -25,6 +26,8 @@ import { answers, TEST_SERVER_URL, TEST_TOKEN } from '@/features/offline/__fixtu
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
 import {
+  actionsOf,
+  chooseAction,
   goBack,
   press,
   scrollCommands,
@@ -40,7 +43,9 @@ import {
   at,
   bottomDone,
   cardShown,
+  chooseCategory,
   copyWithBlock,
+  drawnBefore,
   headerDone,
   inReview,
   itemCard,
@@ -52,11 +57,19 @@ import {
   requested,
   rowTitles,
   sentWrites,
+  sheetRow,
   showAll,
   showCards,
   showReview,
   today,
 } from './__fixtures__/review';
+
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(async () => undefined),
+  ImpactFeedbackStyle: { Light: 'light' },
+  notificationAsync: jest.fn(async () => undefined),
+  NotificationFeedbackType: { Success: 'success' },
+}));
 
 const window = Dimensions.get('window');
 const setFontScale = (fontScale: number) =>
@@ -140,6 +153,18 @@ const card = () => {
 };
 const button = (name: string) => today().getByRole('button', { name });
 const texts = (count: number) => Array.from({ length: count }, (_, index) => `Texte ${index}`);
+/** Every card drawn: the one shown, the next one, the one leaving. */
+const drawnCards = () => screen.queryAllByTestId(/^card:/, { includeHiddenElements: true });
+/** The labels of the views VoiceOver was sent to since the last call. */
+function focused(): string[] {
+  const { mock } = jest.mocked(AccessibilityInfo.sendAccessibilityEvent);
+  const labels = mock.calls
+    .filter(([, event]) => event === 'focus')
+    // React Native's jest setup draws a view by a component: its instance holds its props.
+    .map(([view]) => String((view as unknown as { props: ViewProps }).props.accessibilityLabel));
+  mock.calls.length = 0;
+  return labels;
+}
 const readLine = () => textOf(card().getByText(/^Lire la fiche entière/)).replaceAll('\u00a0', ' ');
 
 describe('The review opens card by card, what asks for a look first', () => {
@@ -220,24 +245,9 @@ describe('The review opens card by card, what asks for a look first', () => {
     await pressCard('Bien rangé');
 
     expect(itemCard()).toBeNull();
-    expect(inReview().getByText('Tout est vu')).toBeVisible();
+    expect(inReview().getByText('Tout est vu')).toBeOnTheScreen();
   });
 });
-
-const sheet = () => within(screen.getByTestId('correct-sheet'));
-const sheetRow = (label: string) =>
-  sheet().getByRole('button', { name: new RegExp(`^${label}, `) });
-const box = (name: string) => sheet().getByRole('checkbox', { name: new RegExp(`^${name}(, |$)`) });
-
-/** Changes the categories in the sheet « Corriger », then « OK ». */
-async function chooseCategory(...boxes: string[]) {
-  await press(sheetRow('Catégorie'));
-  for (const name of boxes) {
-    await press(box(name));
-  }
-  await press(screen.getByRole('button', { name: 'OK' }));
-  await settle();
-}
 
 /** Gives the item the type « Article technique » in the sheet « Corriger ». */
 async function chooseArticle() {
@@ -428,7 +438,7 @@ describe('Bien rangé goes to the next card and records nothing', () => {
     expect(sentWrites(app)).toEqual([]);
   });
 
-  test('A treated proposal stays until Suivant', async () => {
+  test('A treated proposal stays until Suivante', async () => {
     const app = await showItems([helm()], { proposed_categories: [kubernetes()] });
     app.writes.answer(writeAnswers.ok(kubernetes({ status: 'active' })));
 
@@ -436,12 +446,26 @@ describe('Bien rangé goes to the next card and records nothing', () => {
     await settle();
     expect(proposal('category', KUBERNETES).getByText('✓ Acceptée')).toBeVisible();
     expect(today().queryByRole('button', { name: 'Plus tard' })).toBeNull();
-    await pressCard('Suivant');
+    await pressCard('Suivante');
 
     expect(cardShown()).toBe('Helm');
   });
 
-  test('two presses in a row pass two cards', async () => {
+  test('A quick second press passes a second card', async () => {
+    await showItems([filed('A'), filed('B'), filed('C'), filed('D')]);
+
+    await fireEvent.press(button('Bien rangé'));
+    // Still leaving, over the second one.
+    expect(drawnCards()).toHaveLength(3);
+    expect(cardShown()).toBe('B');
+    await fireEvent.press(button('Bien rangé'));
+
+    expect([cardShown(), place()]).toEqual(['C', '3 sur 4']);
+    await settle();
+    expect([cardShown(), place()]).toEqual(['C', '3 sur 4']);
+  });
+
+  test('two presses before anything is drawn again pass two cards', async () => {
     await showItems([filed('A'), filed('B'), filed('C'), filed('D')]);
     const pass = button('Bien rangé');
 
@@ -474,7 +498,7 @@ describe('What the screen does around the card', () => {
     expect(inReview().getByText('Envoi au serveur…')).toBeVisible();
 
     await pressCard('Plus tard');
-    expect(inReview().getByText('Tout est vu')).toBeVisible();
+    expect(inReview().getByText('Tout est vu')).toBeOnTheScreen();
     expect(inReview().getByText('Envoi au serveur…')).toBeVisible();
     expect(bottomDone()).toBeDisabled();
 
@@ -502,7 +526,7 @@ describe('The card before comes back', () => {
     app.writes.answer(writeAnswers.ok(kubernetes({ status: 'active' })));
     await press(button('Accepter Kubernetes'));
     await settle();
-    await pressCard('Suivant');
+    await pressCard('Suivante');
 
     await pressCard('Précédente');
 
@@ -523,10 +547,10 @@ describe('The last page says what is left and completes the review', () => {
     await pressCard('Bien rangé');
     await settle();
 
-    expect(inReview().getByText('Tout est vu')).toBeVisible();
-    expect(inReview().getByText(HELP)).toBeVisible();
+    expect(inReview().getByText('Tout est vu')).toBeOnTheScreen();
+    expect(inReview().getByText(HELP)).toBeOnTheScreen();
     expect(inReview().queryByText(/non traitée/)).toBeNull();
-    expect(bottomDone()).toBeVisible();
+    expect(bottomDone()).toBeOnTheScreen();
     expect(headerDone()).not.toBeNull();
     expect(button('Précédente')).toBeEnabled();
     expect(button('Tout voir')).toBeVisible();
@@ -546,11 +570,11 @@ describe('The last page says what is left and completes the review', () => {
     );
     await press(button('Accepter Kubernetes'));
     await settle();
-    await pressCard('Suivant');
+    await pressCard('Suivante');
     await passAll();
     expect(
       inReview().getByText('2 propositions non traitées reviendront à la prochaine revue.'),
-    ).toBeVisible();
+    ).toBeOnTheScreen();
 
     await showAll();
     await press(button('Accepter Jardin'));
@@ -627,6 +651,176 @@ describe('The review opens on its cards', () => {
     await settle();
 
     expect(cardShown()).toBe('Helm');
+  });
+});
+
+describe('Few cards are drawn whatever the number of items', () => {
+  test('A thousand items draw three cards at most', async () => {
+    await setFontScale(1);
+    await showItems(Array.from({ length: 1_000 }, (_, index) => filed(`Élément ${index}`)));
+    const counts = [drawnCards().length];
+
+    for (let pass = 0; pass < 3; pass += 1) {
+      await fireEvent.press(button('Bien rangé'));
+      counts.push(drawnCards().length);
+    }
+
+    expect([cardShown(), place()]).toEqual(['Élément 3', '4 sur 1000']);
+    expect(counts).toEqual([2, 3, 3, 3]);
+    expect(rowTitles()).toEqual([]);
+  });
+});
+
+describe('The cards are usable with large texts, VoiceOver and reduced motion', () => {
+  test('Nothing is cut at the largest text size', async () => {
+    const [title, essential] = [texts(30).join(' '), texts(60).join(' ')];
+    await setFontScale(3.571);
+    await showItems([
+      helm({
+        title,
+        fiche: { ...tutorialFiche(), goal: essential },
+        cover: { id: '01J00000000000000000000C01', width: 450, height: 800 },
+      }),
+      tatin(),
+    ]);
+
+    for (const text of [title, essential]) {
+      expect(card().getByText(text).props.numberOfLines ?? 0).toBe(0);
+    }
+    expect(card().queryByTestId('cover', { includeHiddenElements: true })).toBeNull();
+    const scrolled = inReview();
+    for (const name of ['Corriger', 'Bien rangé']) {
+      expect(scrolled.getByRole('button', { name })).toBeVisible();
+    }
+    expect(drawnBefore(essential, 'Corriger')).toBe(true);
+  });
+
+  test('VoiceOver has every gesture as an action', async () => {
+    const app = await showItems([filed('A'), filed('B'), filed('C')]);
+    expect(actionsOf(itemCard()!)).toEqual(['Bien rangé', 'Corriger…']);
+    await pressCard('Bien rangé');
+    expect(actionsOf(itemCard()!)).toEqual(['Bien rangé', 'Corriger…', 'Précédente']);
+
+    await chooseAction(itemCard()!, 'Corriger…');
+    await settle();
+    expect(app.pathname()).toMatch(/^\/correct\//);
+    await press(screen.getByRole('button', { name: 'Annuler' }));
+    await settle();
+    expect(cardShown()).toBe('B');
+
+    await chooseAction(itemCard()!, 'Bien rangé');
+    expect([cardShown(), place()]).toEqual(['C', '3 sur 3']);
+    await chooseAction(itemCard()!, 'Précédente');
+    expect([cardShown(), place()]).toEqual(['B', '2 sur 3']);
+    expect(sentWrites(app)).toEqual([]);
+  });
+
+  test('a proposal has its own as actions, the one that goes on by its name of the moment', async () => {
+    const app = await showItems([], { proposed_categories: [kubernetes(), kubernetes({ id: 8 })] });
+    // What it says is read as one, before its buttons.
+    const block = () => proposal('category', KUBERNETES).getAllByLabelText(/Kubernetes/)[0]!;
+    expect(actionsOf(block())).toEqual(['Plus tard']);
+    app.writes.answer(writeAnswers.ok(kubernetes({ status: 'active' })));
+    await press(button('Accepter Kubernetes'));
+    await settle();
+    expect(actionsOf(block())).toEqual(['Suivante']);
+
+    await chooseAction(block(), 'Suivante');
+
+    expect(place()).toBe('2 sur 2');
+  });
+
+  test('VoiceOver says the place of the card', async () => {
+    await showItems([filed('A')], { proposed_categories: [kubernetes()] });
+    const [block] = proposal('category', KUBERNETES).getAllByLabelText(/Kubernetes/);
+    expect(block).toHaveAccessibilityValue({ text: '1 sur 2' });
+
+    await pressCard('Plus tard');
+
+    expect(itemCard()).toHaveAccessibilityValue({ text: '2 sur 2' });
+  });
+
+  test('VoiceOver follows the card shown', async () => {
+    focused();
+    await showItems([filed('A'), filed('B')]);
+    await settle();
+    // Not at the opening: iOS chooses then.
+    expect(focused()).toEqual([]);
+
+    await pressCard('Bien rangé');
+    await settle();
+    expect(focused()).toEqual([expect.stringMatching(/^B, /)]);
+    // The card behind and the one leaving are not there for VoiceOver.
+    expect(inReview().getAllByTestId('review-card')).toHaveLength(1);
+
+    await pressCard('Bien rangé');
+    await settle();
+    expect(focused()).toEqual(['Tout est vu']);
+
+    await pressCard('Précédente');
+    await settle();
+    expect(focused()).toEqual([expect.stringMatching(/^B, /)]);
+  });
+});
+
+describe('Tout est vu enters once, with a single vibration', () => {
+  const success = () => jest.mocked(notificationAsync).mock.calls.length;
+  const ticks = () => jest.mocked(impactAsync).mock.calls.length;
+  /** How many elements of the last page rise into place, one after the other. */
+  const entering = () => screen.queryAllByTestId(/^end:/).map((node) => String(node.props.testID));
+
+  beforeEach(() => {
+    jest.mocked(notificationAsync).mockClear();
+    jest.mocked(impactAsync).mockClear();
+  });
+
+  test('The last page enters once a review, with one vibration', async () => {
+    await showItems([filed('A'), filed('B')]);
+    await pressCard('Bien rangé');
+    expect([success(), ticks()]).toEqual([0, 0]);
+    await pressCard('Bien rangé');
+    // Still entering: the mock of Reanimated leaves it at the start of its movement.
+    expect(inReview().getByText('Tout est vu')).toBeOnTheScreen();
+    expect(inReview().getByText('Tout est vu')).not.toBeVisible();
+    expect([success(), ticks()]).toEqual([1, 0]);
+    expect(entering().length).toBeGreaterThan(2);
+
+    // The same review again: back and forth, then by the list.
+    await pressCard('Précédente');
+    await pressCard('Bien rangé');
+    await showAll();
+    await showCards();
+    expect(inReview().getByText('Tout est vu')).toBeVisible();
+    expect(success()).toBe(1);
+  });
+
+  test('A review opened again on its last page does not vibrate', async () => {
+    const items = [filed('A')];
+    const app = await showItems(items);
+    await pressCard('Bien rangé');
+    expect(success()).toBe(1);
+    await goBack();
+    app.writes.answer(writeAnswers.ok(aReview({ items })));
+    await press(today().getByRole('button', { name: /^Revue de la nuit/ }));
+    await settle();
+    expect(inReview().getByText('Tout est vu')).toBeVisible();
+
+    await pressCard('Précédente');
+    await pressCard('Bien rangé');
+
+    expect(success()).toBe(1);
+  });
+});
+
+describe('What a card says of its other categories', () => {
+  test('two lines at most at the standard sizes, whole at the largest', async () => {
+    await setFontScale(1);
+    await showItems([filed('A', { secondary_category_ids: [DEV, INFRA] }), filed('B')]);
+    const others = () => card().getByText(/^Aussi dans/).props.numberOfLines as number | undefined;
+    expect(others()).toBe(2);
+
+    await setFontScale(1.786);
+    expect(others()).toBeUndefined();
   });
 });
 

@@ -11,6 +11,9 @@ type ItemSummary = components['schemas']['ItemSummary'];
 export type DeckCard =
   { kind: 'proposal'; key: string } | { kind: 'item'; key: string; id: string };
 
+/** The key of the card of an item. */
+export const itemCardKey = (id: string) => `item:${id}`;
+
 /**
  * The cards of a review: the proposals, categories then types, then every item, those that ask for a
  * look first; the answered order inside each group. Made from the answer alone, once per read: a
@@ -43,6 +46,6 @@ export function deckOf(review: Review): DeckCard[] {
     ...[
       ...review.items.filter((summary) => asks(summary)),
       ...review.items.filter((summary) => !asks(summary)),
-    ].map(({ id }) => ({ kind: 'item' as const, key: `item:${id}`, id })),
+    ].map(({ id }) => ({ kind: 'item' as const, key: itemCardKey(id), id })),
   ];
 }

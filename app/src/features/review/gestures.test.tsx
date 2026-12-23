@@ -203,7 +203,7 @@ describe('The items are listed latest analysis first, with their category, type 
 
     expect(within(itemRow('Helm')).queryByText('Proposée')).toBeNull();
     await showCards();
-    await pressCard('Suivant');
+    await pressCard('Suivante');
     await pressCard('Plus tard');
     expect(cardShown()).toBe('Helm');
     expect(within(itemCard()!).getByText('Kubernetes', { exact: false })).toBeVisible();
