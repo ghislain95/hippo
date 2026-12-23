@@ -137,6 +137,70 @@ A second pass SHALL keep of its answer the fiche only: the other categories, the
 - **WHEN** the second pass is sent
 - **THEN** its message holds the line `type_choisi: recipe`
 
+### Requirement: An empty member that says nothing is removed from a response
+A member of a response that its schema does not name and whose value is `null`, `""`, `[]` or `{}` SHALL be removed, at any depth, before the schema validation and from the stored fiche. The fiche SHALL be judged by the schema of its own template. An unknown member with any other value SHALL still reject the whole response, unless it stands at the root of the fiche or beside it, and repeats it (« An unknown member that repeats the fiche is removed ») or becomes a free section. The type and the category each have two forms, an existing one (`key`, `id`) or a proposal (`proposed`): when the member of one form holds a value and that of the other is `null`, `""`, `[]` or `{}`, the empty one SHALL be removed and counted in the same way; an object with two filled forms, or with none, SHALL still reject the response. A repeated member SHALL always reject the whole response (RG-35, ADR-0006).
+
+#### Scenario: A null unknown member does not reject the response
+- **GIVEN** a `submitted` item and a response valid but for a member `"_": null` in a section of its fiche
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed` with `attempts` 0, and its fiche has no member `_`
+
+#### Scenario: Each empty value is removed at any depth
+- **GIVEN** a response valid but for an unknown member `""` at its root, `[]` in its fiche, `{}` in a section and `null` in a code block
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed`, and its fiche holds none of these members
+
+#### Scenario: An unknown member with a value rejects the response
+- **GIVEN** a response valid but for a member `"remarque": "à vérifier"` in a section of its fiche
+- **WHEN** the batch is applied
+- **THEN** the item is `extracted` with one more attempt and nothing written
+
+#### Scenario: An empty member of another type's fiche is removed
+- **GIVEN** a response choosing the type `tip` with a `tip` fiche that also holds `"versions": []`, a member of the `tech_article` fiche only
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed`, and its fiche has no member `versions`
+
+#### Scenario: A known empty member is kept
+- **GIVEN** a valid response whose `tech_article` fiche has `"pitfalls": []`
+- **WHEN** the batch is applied
+- **THEN** the stored fiche has `"pitfalls": []`
+
+#### Scenario: A repeated empty member rejects the response
+- **GIVEN** a response valid but for a section of its fiche that holds `"_": null` twice
+- **WHEN** the batch is applied
+- **THEN** the item is `extracted` with one more attempt and nothing written
+
+#### Scenario: The other form of the type or of the category, empty, is removed
+- **GIVEN** a response whose type is `{"proposed": null, "key": "tip"}` and whose category is `{"id": 5, "proposed": null}`
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed` with `attempts` 0, with the type `tip` and the category 5, and two removed members are counted
+
+#### Scenario: An empty key beside a proposal is removed
+- **GIVEN** a response whose type is `{"key": "", "proposed": …}` with a valid proposal, and a `generic` fiche
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed` with `attempts` 0, with the proposed type
+
+#### Scenario: A type or a category without a filled form rejects the response
+- **GIVEN** a response whose type is `{"proposed": null}`, and another whose category is `{"id": null, "proposed": null}`
+- **WHEN** the batch is applied
+- **THEN** both items are `extracted` with one more attempt and nothing written
+
+#### Scenario: Two filled forms reject the response
+- **GIVEN** a response whose category is `{"id": 5, "proposed": …}` with a valid proposal
+- **WHEN** the batch is applied
+- **THEN** the item is `extracted` with one more attempt and nothing written
+
+#### Scenario: The search text keeps the order of the response
+- **GIVEN** a response whose `generic` fiche holds its key points before its summary, and a member `"_": null`
+- **WHEN** the batch is applied
+- **THEN** the item's search text holds the key points before the summary
+
+## REMOVED Requirements
+
+### Requirement: An unknown empty member is removed from a response
+**Reason**: the empty other form of the type or of the category, known to the schema, is now removed too (RG-35, decided by Ghislain on 2026-12-23): the scenario « An empty alternative of the category rejects the response » no longer holds.
+**Migration**: replaced by « An empty member that says nothing is removed from a response », which keeps every other scenario. Nothing stored changes.
+
 ## MODIFIED Requirements
 
 ### Requirement: The item message describes the item by its form

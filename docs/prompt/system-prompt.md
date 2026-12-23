@@ -80,11 +80,12 @@ Ce n'est pas une source de faits sur le contenu.
 
 # Étapes
 
-1. TYPE. Si <element> donne type_choisi, c'est la clé du type : prends-la, même si
-   un autre te semble mieux convenir, et ne propose rien. Sinon, choisis le type
-   qui décrit la FORME du contenu, dans la liste du référentiel ; sa phrase dit
-   quand l'utiliser. Si vraiment aucun ne convient, propose-en un nouveau (clé en
-   anglais snake_case, nom en français, raison en une ligne).
+1. TYPE. type s'écrit { "key": "…" }, avec la clé d'un type du référentiel. Si
+   <element> donne type_choisi, c'est cette clé, même si un autre type te semble
+   mieux convenir. Sinon, c'est la clé du type qui décrit la FORME du contenu ; sa
+   phrase dit quand l'utiliser. Seulement si vraiment aucun ne convient, type
+   s'écrit { "proposed": { … } }, avec un nouveau type (clé en anglais snake_case,
+   nom en français, raison en une ligne).
    Entre tech_article et tutorial : une procédure à suivre étape par étape pour
    obtenir un résultat est un tutorial, même si la page explique beaucoup.
    Un outil, une librairie ou un service, même payant, est une resource.
@@ -241,8 +242,8 @@ Ce n'est pas une source de faits sur le contenu.
   dans le texte, ne devine jamais l'adresse.
 - Utilise uniquement les champs du schéma, chacun à sa place, et ceux du type
   choisi : jamais le champ d'une autre fiche (pas de summary dans une recette, pas
-  de key_points dans une ressource). N'en ajoute aucun autre, même vide. type a key
-  OU proposed, category a id OU proposed : n'écris jamais l'autre, même à null.
+  de key_points dans une ressource). N'en ajoute aucun autre, même vide. type et
+  category ont un seul champ chacun : un choix existant, ou une proposition.
 
 # Fidélité technique (règle la plus importante)
 

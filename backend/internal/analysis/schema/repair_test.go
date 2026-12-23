@@ -108,9 +108,27 @@ func TestRepair(t *testing.T) {
 			raw:  `{"fiche":[{"_":null}]}`, want: `{"fiche":[{"_":null}]}`,
 		},
 		{
-			name: "a member of another branch of the category or of the type is known",
+			name: "the empty form of the category or of the type goes beside the one that is filled",
 			raw:  `{"category":{"id":5,"proposed":null,"_":null},"type":{"key":null,"proposed":{"key":"event","x":""}}}`,
-			want: `{"category":{"id":5,"proposed":null},"type":{"key":null,"proposed":{"key":"event"}}}`, removed: 2,
+			want: `{"category":{"id":5},"type":{"proposed":{"key":"event"}}}`, removed: 4,
+		},
+		{
+			name: "whatever its empty value, and the filled one keeps its bytes",
+			raw:  `{"type":{"proposed":{ },"key": "tip"},"category":{"proposed":[],"id":5}}`,
+			want: `{"type":{"key":"tip"},"category":{"id":5}}`, removed: 2,
+		},
+		{
+			name: "two filled forms, or none, are left to the validation",
+			raw:  `{"type":{"key":"tip","proposed":{"key":"tip"}},"category":{"id":null,"proposed":null}}`,
+			want: `{"type":{"key":"tip","proposed":{"key":"tip"}},"category":{"id":null,"proposed":null}}`,
+		},
+		{
+			name: "a form alone stays, empty or not",
+			raw:  `{"type":{"proposed":null},"category":{"id":0}}`, want: `{"type":{"proposed":null},"category":{"id":0}}`,
+		},
+		{
+			name: "an unknown member with a value vouches for no form",
+			raw:  `{"type":{"existing":{"key":"tip"},"proposed":null}}`, want: `{"type":{"existing":{"key":"tip"},"proposed":null}}`,
 		},
 		{
 			name: "at any depth, through arrays and references",

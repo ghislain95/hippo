@@ -272,9 +272,13 @@ One unexpected category, not blocking (45, once: « Dev » where a proposal unde
 | --- | --- | --- |
 | 63, twice | The content of the episode is all there; the timestamps of its passages (`[19:30]`) are not, and the second pass adds nothing | Corrected: wording below |
 | 17, once | No fiche: the first answer has no type, the second proposes `note`, which exists, with a fiche `note` | The first fault is corrected by a wording; the second stays rejected (« A proposed type with its own template is rejected ») |
-| 41, twice | 5 and 6 free sections for 4 at most, nothing lost | Ghislain's decision: this version removes the cap on sections (D9), and cases 40 to 47 adjust no wording |
-| 50, twice | The request to give to the AI is told in other words | Ghislain's decision: deviation accepted with prompt 11, seen again with prompt 12, same fault |
-| 34, once | The tag `productivite`, taken from a hashtag | Ghislain's decision |
+| 41, twice | 5 and 6 free sections for 4 at most, nothing lost | Accepted by Ghislain. This version removes the cap on sections (D9): the case drops its own, and keeps its facts, its forbidden words and its bound on missing facts. Cases 40 to 47 adjust no wording |
+| 50, twice | The request to give to the AI is told in other words | Accepted by Ghislain, as with prompt 11; seen again with prompt 12. The case still asks for the exact words |
+| 34, once | The tag `productivite`, taken from a hashtag | Accepted by Ghislain. The case still forbids it |
+
+**Decided by Ghislain on 2026-12-23**: the three deviations above, and the empty other form.
+
+**The empty other form is dropped.** The type and the category each have two forms, an existing one or a proposal. When one is filled and the other is there but empty (`null`, `""`, `[]`, `{}`), the empty one says nothing: `schema.Repair` removes it and counts it with the other removed members. It amends the choice of `haiku-5-5` (D5), where « `{"id": 5, "proposed": null}` stays rejected as today ». Two filled forms, or none, still reject the answer: nothing tells which one is meant. Of the ten answers of step 2, 02 and 16 would have been read at once: 8 of 198, 4.0 %. That figure is worked out on the recorded answers, not measured by a run.
 
 **Wordings changed after step 2**, still version 13:
 
@@ -284,7 +288,21 @@ One unexpected category, not blocking (45, once: « Dev » where a proposal unde
 | Cases 02, 16, 17, 64: the other form of `type`, at null | « type a key OU proposed, category a id OU proposed : n'écris jamais l'autre, même à null. » |
 | Case 63: `key_points` out of its place; the wording of step 1 allowed an empty list | « liste vide, jamais absente, si tout y est » |
 
-Replay, with Ghislain's yes: cases 02, 16, 17, 38, 63, 64 and 67, three plays each, 21 plays, about 0.06 $ from the prices paid in step 2 (the dry run says 0.13 $ likely), 0.15 $ at most. It shows whether the timestamps are kept and case 67 answers; 21 plays do not measure a rate of 5 %.
+**First replay**, launched by Ghislain on 2026-12-23: cases 02, 16, 17, 38, 63, 64 and 67, three plays each, 0.0462 $ (report `2026-12-23-prompt-v13-3.md`). Case 67 answers three times out of three, complete. The timestamps are kept in the two valid fiches of case 63. The fiches of 17, 63, 64 and 67 were read: no fact lost, nothing invented. Two blocking failures:
+
+| Case | Seen | Cause and answer |
+| --- | --- | --- |
+| 63, once | `"type": {"proposed": null}` twice in a row, no fiche | The wording above did not stop it. None of the 318 plays of prompt 12 has this form, and step 2 has it four times: prompt 13 brings it. Step 1 said « et ne propose rien », which the model may write as it reads it: a probable cause, not a proven one. Step 1 now shows the form to write and forbids nothing |
+| 38, once | One free section where the case allows none: « Fréquence et période », already said in the tip and in a step | A repetition, nothing lost nor wrong; not seen in the three plays of step 2. Played again |
+
+**Wordings changed after the first replay**, still version 13:
+
+| Seen | Wording |
+| --- | --- |
+| `{"proposed": null}` | Step 1: « type s'écrit { "key": "…" }, avec la clé d'un type du référentiel. […] Seulement si vraiment aucun ne convient, type s'écrit { "proposed": { … } } » |
+| The same | The sentence that named the other form and `null` becomes « type et category ont un seul champ chacun : un choix existant, ou une proposition. » |
+
+**Second replay**, with Ghislain's yes: the same cases and 46, where a new type may be proposed, four plays each, 32 plays, about 0.07 $ from the prices paid, 0.15 $ at most: within the 0.20 $ of task 6.3 for both replays. In step 2 and the first replay, 7 of the 42 plays of the seven first cases wrote the type badly, 5 of them with `"proposed": null` (case 46, once in three, wrote a proposal in good form, rejected for its misplaced `key_points`). None in 32 plays would say that the wording works, not that the fault is gone.
 
 **Price of step 2.** The model of the price (a cached token at a tenth, a prefix of about 19,750 tokens written again when it was not read for five minutes, the output measured) gives 0.0463 $ for step 1, as paid. For step 2, with the outputs of prompt 12 for the 56 former cases and those of step 1 for the ten others: 0.36 $, 0.41 $ with answers a fifth longer, 0.48 $ with answers half as long again; about 35 minutes. 0.60 $ is enough.
 
@@ -307,6 +325,12 @@ All dated « 22 décembre 2026 avec Ghislain ». Written on the rules as `conten
 **RG-35**, after « Une réponse qui désigne une catégorie fusionnée entre-temps n'est pas rejetée (RG-74). »:
 
 > Une catégorie **principale** inconnue rejette la réponse ; une catégorie **secondaire** inconnue ou qui ne convient pas (RG-50), un sujet ou une question qui ne convient pas est ignoré, sans rejet ni tentative comptée : une fiche complète ne se perd pas pour un complément. Une fiche qui n'est pas au format du type corrigé à la main est rejetée (RG-60). *(Précisée le 22 décembre 2026 avec Ghislain.)*
+
+and, after « car il ne porte aucune information ; » (2026-12-23, D12):
+
+> de même, quand le type ou la catégorie est donné sous une de ses deux formes, existante ou proposée, l'autre forme écrite vide à côté est retirée ;
+
+with, at the end, « *(Précisée le 23 décembre 2026 avec Ghislain : l'autre forme vide à côté du type ou de la catégorie.)* »
 
 **RG-50**: « L'IA propose trois catégories au plus en tout, la principale comprise ; l'utilisateur en ajoute autant qu'il veut. » is followed by the text below, and the last words « Jusqu'au change `analysis-prompt-13`, l'IA ne donne que la principale. » are removed.
 
@@ -714,11 +738,12 @@ Fixed part of the prompt (version 13), référentiel, message, envelope 2, two d
 -   référentiel. Si vraiment aucun ne convient, propose-en un nouveau (clé en
 -   anglais snake_case, nom en français, raison en une ligne). Un type proposé
 -   utilise la fiche « generic ».
-+1. TYPE. Si <element> donne type_choisi, c'est la clé du type : prends-la, même si
-+   un autre te semble mieux convenir, et ne propose rien. Sinon, choisis le type
-+   qui décrit la FORME du contenu, dans la liste du référentiel ; sa phrase dit
-+   quand l'utiliser. Si vraiment aucun ne convient, propose-en un nouveau (clé en
-+   anglais snake_case, nom en français, raison en une ligne).
++1. TYPE. type s'écrit { "key": "…" }, avec la clé d'un type du référentiel. Si
++   <element> donne type_choisi, c'est cette clé, même si un autre type te semble
++   mieux convenir. Sinon, c'est la clé du type qui décrit la FORME du contenu ; sa
++   phrase dit quand l'utiliser. Seulement si vraiment aucun ne convient, type
++   s'écrit { "proposed": { … } }, avec un nouveau type (clé en anglais snake_case,
++   nom en français, raison en une ligne).
     Entre tech_article et tutorial : une procédure à suivre étape par étape pour
 @@ -83,4 +91,7 @@
  
