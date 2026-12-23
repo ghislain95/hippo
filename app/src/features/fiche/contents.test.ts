@@ -37,7 +37,14 @@ describe('belowOf, what is under the fiche', () => {
       [{ key: 'note', title: 'Texte de la note' }],
     ],
   ])('%s', (_name, given, expected) => {
-    expect(belowOf(given)).toEqual(expected);
+    expect(belowOf(given, false)).toEqual(expected);
+  });
+
+  test('the links come first, before what the user noted', () => {
+    expect(belowOf(item({ annotations: 'À relire.', user_note: null }), true)).toEqual([
+      { key: 'related', title: 'Dans tes autres fiches' },
+      { key: 'annotations', title: 'Mes annotations' },
+    ]);
   });
 });
 

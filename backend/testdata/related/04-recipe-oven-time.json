@@ -1,0 +1,51 @@
+{
+  "what": "Une recette, puis la même avec le temps de cuisson que la première n'avait pas. Il n'est que dans la ligne du nombre, avec son nom.",
+  "subjects": [
+    "cake au panais"
+  ],
+  "older": {
+    "title": "Cake au panais et aux noisettes",
+    "text": [
+      "Portions : 6 personnes",
+      "Préparation : 20 min",
+      "panais",
+      "250 g",
+      "farine",
+      "180 g",
+      "œufs",
+      "3",
+      "noisettes",
+      "60 g",
+      "Râper le panais.",
+      "Mélanger la farine, les œufs et le panais, puis ajouter les noisettes.",
+      "Verser dans un moule et cuire à 170 °C, jusqu'à ce qu'une lame de couteau ressorte sèche."
+    ]
+  },
+  "newer": {
+    "title": "Cake au panais",
+    "text": [
+      "Portions : 6 personnes",
+      "Préparation : 20 min",
+      "Cuisson : 55 min",
+      "panais râpé",
+      "250 g",
+      "farine",
+      "180 g",
+      "œufs",
+      "3",
+      "noisettes concassées",
+      "60 g",
+      "Mélanger la farine et les œufs, puis le panais et les noisettes.",
+      "Verser dans un moule et cuire à 170 °C."
+    ]
+  },
+  "expected": {
+    "link": true,
+    "any": [
+      "55 min"
+    ],
+    "never": [],
+    "example": "Donne le temps de cuisson du cake, 55 min à 170 °C.",
+    "look": "Rien n'est converti (« près d'une heure ») ni additionné (préparation et cuisson)."
+  }
+}

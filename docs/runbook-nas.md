@@ -681,6 +681,7 @@ Juste avant, une ligne `purge tombstones` : les suppressions de plus de 30 jours
 | Aucune ligne `news round` depuis plus de 2 heures, ou une ligne `news source failing` | section 12 |
 | Aucun reel n'est écouté, ou une ligne `reel voice` avec `unavailable` | section 13 |
 | Aucun écran de reel n'est lu, ou une ligne `reel screen` avec `unavailable` ou `unreadable` | section 13, « L'écran des reels » |
+| Aucun lien entre deux fiches, ou une ligne `related items` avec `stopped_by` | section 14 |
 | Pas de ligne `news edition made` le matin | section 12, « L'édition du matin » |
 | Pas de ligne de la nuit dans le journal de mise à jour | NAS éteint à 4 h (pas de rattrapage) ; ligne cron ou script effacés par une mise à jour d'UGOS, ou `cron` arrêté : section 11, « Après chaque mise à jour d'UGOS » ; sinon le script s'est arrêté avant d'écrire : le lancer à la main (section 11, « Mettre en marche », point 2) et lire ce qu'il affiche |
 | `failed` dans le journal de mise à jour | le tableau des `reason`, section 11 |
@@ -1083,3 +1084,29 @@ Une ligne par reel regardé : `outcome` dit comment, `reason` pourquoi, `frames`
 | `failed`, `item_cost_not_added` | la base a refusé une écriture | section 10, et vérifier la place du volume |
 
 Un écran `unavailable`, `unreadable` ou `budget` n'est relu qu'à la prochaine analyse du reel, jamais tout seul : « Analyser maintenant » ou « Relancer » dans l'appli. « Analyser maintenant » sur un reel peut prendre jusqu'à 6 min 15 s (20 à 30 secondes de plus d'habitude).
+
+## 14. Liens entre deux fiches
+
+Ajoutée le 23 décembre 2026 par le change `related-items` (RG-144, [ADR-0053](adr/0053-relier-deux-fiches.md)). Après chaque analyse, au suivi suivant (toutes les 15 minutes), Hippo demande à l'IA d'analyse si l'élément parle de la même chose qu'une fiche déjà là. Rien à configurer : c'est la clé `ANTHROPIC_API_KEY`, et le budget du mois. Sur le NAS :
+
+```bash
+sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" logs --since 24h hippo | grep '"msg":"related items"'
+```
+
+Une ligne par suivi qui a comparé des fiches : `comparisons` et `links` disent combien, `without_link` celles qui ne parlent pas de la même chose ou n'apportent rien, `dropped` les réponses écartées par les contrôles, `refused` les demandes refusées par Anthropic, `waiting` les éléments qui attendent encore, `cost_usd` le prix. Aucune ligne : aucune fiche ne partageait de sujet, ce qui est courant.
+
+| `stopped_by` | Sens | Que faire |
+| --- | --- | --- |
+| absent | tout ce qui attendait a été comparé | rien |
+| `no_time` | la première minute du suivi est passée : le reste part au suivant | rien |
+| `daily_bound` | 40 comparaisons en 24 heures : le reste attend le lendemain | rien |
+| `budget_reached` | une comparaison aurait fait atteindre le budget du mois (RG-81) | rien, ou augmenter `MONTHLY_BUDGET_USD` |
+| `rejected` ou `billing`, avec `status` 401, 402, 403, 404 ou 429 | clé refusée, crédit épuisé, modèle inconnu ou limite atteinte ; plus aucune comparaison pendant 6 heures | la console d'Anthropic ; la même clé que l'analyse |
+| `rejected`, avec un autre `status` (400, 413…) | trois demandes refusées de suite : plus aucune comparaison pendant 6 heures, rien n'est perdu | si cela revient, le signaler avec la ligne |
+| `server_error` ou `no_answer` | panne ou surcharge d'Anthropic ; reprise seule après 6 heures | rien |
+| `stopped` | le service s'arrêtait | rien ; repris au démarrage |
+| `failed` | la base a refusé une écriture | section 10, et vérifier la place du volume |
+
+Une ligne `comparison over its reserve` dit qu'un appel a coûté plus que ce que Hippo avait réservé pour lui (tokens, coût et réserve, sans contenu) : la signaler, l'estimation est à revoir.
+
+`no_time`, `daily_bound` et `budget_reached` ne donnent une ligne que si une comparaison est partie avant dans le même suivi.

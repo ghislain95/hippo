@@ -58,4 +58,5 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0050](0050-images-des-reels.md) | Les images des reels : décodées sur le NAS en Go, choisies et lues par le modèle d'analyse | Accepté, amendé par 0054 | IA, backend |
 | [0051](0051-reanimated-et-gesture-handler.md) | Reanimated et Gesture Handler pour le mouvement et les gestes | Accepté | Appli |
 | [0052](0052-categories-secondaires.md) | Une catégorie principale, et d'autres catégories autour | Accepté | Données, métier |
+| [0053](0053-relier-deux-fiches.md) | Relier deux fiches par une phrase, sans en réécrire aucune | Accepté | IA, données |
 | [0054](0054-couverture-d-un-element.md) | La couverture d'un élément : une petite copie de l'image de sa page | Accepté | Données, backend, appli |

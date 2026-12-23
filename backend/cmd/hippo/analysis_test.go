@@ -64,6 +64,10 @@ func newAnalysisEnv(t *testing.T) *analysisEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
+	related, err := prompt.LoadRelated()
+	if err != nil {
+		t.Fatal(err)
+	}
 	paris, err := capture.LoadParis()
 	if err != nil {
 		t.Fatal(err)
@@ -82,7 +86,7 @@ func newAnalysisEnv(t *testing.T) *analysisEnv {
 	return &analysisEnv{
 		st: st, path: path, clock: clock, follow: follow, ai: ai, userID: userID, logs: logs,
 		opts: analysisOptions{
-			Store: st, Analyzer: ai, Model: "claude-haiku-5-5", Prompt: p, BudgetUSD: 5,
+			Store: st, Analyzer: ai, Model: "claude-haiku-5-5", Prompt: p, Related: related, BudgetUSD: 5,
 			Prices:   analysis.Prices{InputPerMTok: 1, OutputPerMTok: 5},
 			Schedule: daily, Location: paris, Assets: assets, Temp: tmp,
 			CopierCommand: []string{os.Args[0], imagecopy.ChildCommand},
@@ -317,6 +321,28 @@ func TestStartFollowUp(t *testing.T) {
 		}
 		if b := e.batchOf(t, anthropicID); b.Status != store.BatchEnded || b.CostUSD == nil || *b.CostUSD <= 0 {
 			t.Errorf("batch %s with cost %v, want ended with its cost", b.Status, b.CostUSD)
+		}
+	})
+
+	t.Run("the follow-up compares the fiches that share their subject", func(t *testing.T) {
+		e := newAnalysisEnv(t)
+		ids := []string{e.waiting(t), e.waiting(t)}
+		for _, id := range ids {
+			result := e.validResult(t, id)
+			result.ToolCalls[0].Input = bytes.Replace(result.ToolCalls[0].Input, []byte(`"subjects":[]`), []byte(`"subjects":["Orane"]`), 1)
+			anthropicID := e.inProgress(t, id)
+			e.ai.ScriptStates(anthropicID, analysistest.Ended(e.clock.Now()))
+			e.ai.ScriptResults(anthropicID, analysistest.Download{Lines: analysistest.Lines(result)})
+		}
+		e.ai.ScriptMessages(analysistest.Answered(analysis.Result{
+			StopReason: "tool_use", Usage: analysis.Usage{Input: 100, Output: 10},
+			ToolCalls: []analysis.ToolCall{{Name: prompt.RelateFiches, Input: json.RawMessage(`{"same_subject":true,"compared":[{"fact":"une astuce","older":"","status":"absent"}],"adds":"Donne une astuce."}`)}},
+		}))
+		e.start(t)
+		e.follow.Wait(t)
+		item, err := e.st.Item(t.Context(), e.userID, ids[0])
+		if err != nil || len(item.Related) != 1 || item.Related[0].ItemID != ids[1] {
+			t.Errorf("links %+v, %v; want the other item\n%s", item.Related, err, e.logs)
 		}
 	})
 

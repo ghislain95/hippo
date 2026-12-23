@@ -5,7 +5,7 @@ import type { components } from '@/api/schema.gen';
 import type { Place } from './Anchor';
 import { outlineOf, type OutlineEntry } from './templates/outline';
 import { templateFor } from './templates/templateFor';
-import { annotationTexts, isShown, noteTexts } from './texts';
+import { annotationTexts, isShown, noteTexts, relatedTexts } from './texts';
 
 type Item = components['schemas']['Item'];
 
@@ -16,21 +16,26 @@ export const MIN_SECTIONS = 3;
 export const TOP = 'top';
 /** The key of « Revenir à N % ». */
 export const BACK = 'back';
+/** The key of « Dans tes autres fiches ». */
+export const RELATED = 'related';
 
 type Noted = Pick<Item, 'kind' | 'annotations' | 'user_note'>;
+/** `linked`: the fiche shows a link to another one, which its item alone does not tell. */
+type Below = { item: Noted; linked: boolean };
 
 /**
  * The parts below the template, in the order of the screen, each with its title when it is there. A
  * new block adds its line here, and an `Anchor` around it under the same key.
  */
-const BELOW: readonly { key: string; titleIn: (item: Noted) => string | null }[] = [
+const BELOW: readonly { key: string; titleIn: (below: Below) => string | null }[] = [
+  { key: RELATED, titleIn: ({ linked }) => (linked ? relatedTexts.heading : null) },
   {
     key: 'annotations',
-    titleIn: ({ annotations }) => (isShown(annotations) ? annotationTexts.heading : null),
+    titleIn: ({ item: { annotations } }) => (isShown(annotations) ? annotationTexts.heading : null),
   },
   {
     key: 'note',
-    titleIn: ({ kind, user_note }) => {
+    titleIn: ({ item: { kind, user_note } }) => {
       if (!isShown(user_note)) {
         return null;
       }
@@ -42,14 +47,14 @@ const BELOW: readonly { key: string; titleIn: (item: Noted) => string | null }[]
 export type Contents = { sections: OutlineEntry[]; below: OutlineEntry[] };
 
 /** The titled sections the fiche of an item shows, then what is below it, in the screen's order. */
-export function contentsOf(item: Item): Contents {
-  return { sections: outlineOf(templateFor(item.fiche)).sections, below: belowOf(item) };
+export function contentsOf(item: Item, linked: boolean): Contents {
+  return { sections: outlineOf(templateFor(item.fiche)).sections, below: belowOf(item, linked) };
 }
 
 /** What is present below the template, in the order of the screen. */
-export function belowOf(item: Noted): OutlineEntry[] {
+export function belowOf(item: Noted, linked: boolean): OutlineEntry[] {
   return BELOW.flatMap(({ key, titleIn }) => {
-    const title = titleIn(item);
+    const title = titleIn({ item, linked });
     return title === null ? [] : [{ key, title }];
   });
 }

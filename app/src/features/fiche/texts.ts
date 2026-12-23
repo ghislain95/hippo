@@ -547,3 +547,51 @@ export const transcriptTexts = {
   written: "Lu à l'écran",
   shown: 'Montré',
 } as const;
+
+/** « Dans tes autres fiches » (RG-144, RG-145, related-items design D11). */
+export const relatedTexts = {
+  heading: 'Dans tes autres fiches',
+  remove: 'Retirer',
+  /** Said by VoiceOver once no link is left. */
+  removed: 'Lien retiré',
+  removeNoAnswer: 'Retrait impossible : serveur injoignable. Réessaie avec le réseau.',
+} as const;
+
+/** Under the heading: who found the links and wrote their sentences (RG-145). */
+export function relatedOriginText(links: number): string {
+  return links === 1
+    ? "Lien trouvé et phrase écrite par l'IA"
+    : "Liens trouvés et phrases écrites par l'IA";
+}
+
+/** « Voir les 2 autres », the links folded. */
+export function seeOtherLinks(count: number): string {
+  return count === 1 ? "Voir l'autre lien" : `Voir les ${count} autres`;
+}
+
+/** What is said of a link: `relation` reads from the fiche shown, `title` is the other's. */
+type LinkWords = { relation: 'completed_by' | 'completes'; title: string; adds: string };
+
+const relations = { completed_by: 'Complétée par', completes: 'Complète' } as const;
+
+/** « Complétée par « Orane sur un NAS » » when the other fiche is newer, « Complète « … » » else. */
+export function relatedText({ relation, title }: LinkWords): string {
+  return `${relations[relation]} «${NO_BREAK_SPACE}${title}${NO_BREAK_SPACE}»`;
+}
+
+/** The whole link as VoiceOver reads it: the relation and the title, then the sentence. */
+export function relatedLabel({ relation, title, adds }: LinkWords): string {
+  const end = /[.!?…]$/.test(title) ? '' : '.';
+  return `${relations[relation]} ${title}${end} ${adds}`;
+}
+
+/** The accessibility label of « Retirer ». */
+export function removeLinkLabel(title: string): string {
+  return `Retirer le lien avec ${title}`;
+}
+
+export const removeLinkConfirmation = {
+  title: 'Retirer ce lien ?',
+  message: 'Les deux fiches restent. Hippo ne les reliera plus, même après une nouvelle analyse.',
+  verb: 'Retirer',
+} as const;

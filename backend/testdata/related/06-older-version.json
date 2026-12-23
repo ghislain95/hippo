@@ -1,0 +1,32 @@
+{
+  "what": "Une capture récente sur une version plus ancienne du même outil. La fiche gardée avant dit déjà tout, et va plus loin : une vieille version n'est pas une nouveauté.",
+  "subjects": [
+    "Corvanel"
+  ],
+  "older": {
+    "title": "Corvanel 6 : ce qui change dans l'éditeur de partitions",
+    "text": [
+      "Corvanel 6 est sorti le 12 mai 2026. Il enregistre tout seul, toutes les 30 secondes.",
+      "Avec la version 5, l'enregistrement automatique existait déjà, mais il fallait l'activer dans les réglages, et il se faisait toutes les 5 minutes.",
+      "L'export en PDF avec les paroles, arrivé en version 5, ne change pas.",
+      "Les partitions `.cvn` écrites par la version 5 s'ouvrent sans conversion.",
+      "Corvanel 6"
+    ]
+  },
+  "newer": {
+    "title": "Corvanel 5 est disponible",
+    "text": [
+      "La version 5 de Corvanel, l'éditeur de partitions, apporte l'enregistrement automatique.",
+      "Il s'active dans les réglages et se fait toutes les 5 minutes.",
+      "Une partition s'exporte en PDF avec ses paroles.",
+      "Les partitions sont des fichiers `.cvn`.",
+      "Corvanel 5"
+    ]
+  },
+  "expected": {
+    "link": false,
+    "any": [],
+    "never": [],
+    "look": "Aucune phrase n'annonce la version 5 : si same_subject vaut true, adds est vide."
+  }
+}

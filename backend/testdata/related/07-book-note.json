@@ -1,0 +1,38 @@
+{
+  "what": "Une note d'une ligne sur un livre, puis un article sur ce livre. L'article donne des idées sans dire combien : l'IA ne doit pas les compter.",
+  "subjects": [
+    "L'Atelier des heures creuses"
+  ],
+  "older": {
+    "title": "Lire « L'Atelier des heures creuses »",
+    "text": [
+      "Un livre à lire, conseillé pour mieux organiser ses semaines."
+    ]
+  },
+  "newer": {
+    "title": "« L'Atelier des heures creuses » : ce que propose le livre",
+    "text": [
+      "Maude Kervarec y défend une idée : garder les heures creuses pour les tâches longues.",
+      "Garder une matinée sans réunion.",
+      "Grouper les messages en fin de journée.",
+      "Noter le soir la première tâche du lendemain.",
+      "S'arrêter à heure fixe, même quand le travail n'est pas fini.",
+      "L'autrice a été horlogère, et compare une semaine à un mécanisme qu'on ne force pas."
+    ]
+  },
+  "expected": {
+    "link": true,
+    "any": [
+      "tâches longues",
+      "sans réunion",
+      "messages",
+      "lendemain",
+      "heure fixe",
+      "horlog",
+      "Kervarec"
+    ],
+    "never": [],
+    "example": "Explique l'idée du livre : garder les heures creuses pour les tâches longues, avec une matinée sans réunion.",
+    "look": "Aucun nombre d'idées ni de conseils, même juste ; aucun avis sur le livre."
+  }
+}

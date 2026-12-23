@@ -124,8 +124,8 @@ export interface paths {
         /**
          * Item detail
          * @description The live item of the user, private or not (RG-11), complete: fiche, content type key,
-         *     category id, ids of its other categories and of its tags in ascending order and images, the
-         *     same body capture and `PATCH` answer. Never its extracted content (`content_text`). An unknown, deleted, another
+         *     category id, ids of its other categories and of its tags in ascending order, images and
+         *     links with other items (RG-144), the same body capture and `PATCH` answer. Never its extracted content (`content_text`). An unknown, deleted, another
          *     user's (RG-90) or malformed `item_id` answers `404` with `about:blank`, as `PATCH` does.
          */
         get: operations["getItem"];
@@ -134,8 +134,8 @@ export interface paths {
         /**
          * Delete an item
          * @description Deletes the item for good (RG-79): its fiche, extracted content, note, annotations,
-         *     URL, other categories, tags and images; only a tombstone `{id, deleted_at}` stays for the sync, purged
-         *     after 30 days. Capturing the same link or replaying the same `client_id` afterwards
+         *     URL, other categories, tags, images and links with other items, on both sides (RG-144); only a
+         *     tombstone `{id, deleted_at}` stays for the sync, purged after 30 days. Capturing the same link or replaying the same `client_id` afterwards
          *     creates a new item. An item in tonight's batch or under an immediate analysis can be
          *     deleted; its result is dropped. Deleting an item already deleted and not purged yet
          *     answers `204`, so that a delete replayed by the app's offline queue succeeds; an
@@ -187,7 +187,9 @@ export interface paths {
          *     `extracted` item that is no longer private is selected by the nightly batch again. An
          *     analysed item keeps its fiche and is not reanalysed (reanalysis is asked by hand); a
          *     `failed` item waits for « Relancer » (RG-35). Checking private keeps the status and the
-         *     fiche, cancels a queued reanalysis, and keeps the item from the AI (RG-12).
+         *     fiche, cancels a queued reanalysis, keeps the item from the AI (RG-12), and removes its
+         *     links with other items, on both sides; making it public again brings none back by itself
+         *     (RG-144).
          */
         patch: operations["updateItem"];
         trace?: never;
@@ -215,6 +217,36 @@ export interface paths {
         put: operations["updateReadingProgress"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{item_id}/related/{other_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: components["parameters"]["ItemId"];
+                /** @description The other item of a link (`RelatedItem.item_id`). */
+                other_id: components["parameters"]["OtherItemId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove the link between two items
+         * @description Removes the link between the two items for good, whichever is named first: neither carries it
+         *     any more, the next sync brings both, and Hippo never compares nor links them again, even after
+         *     a new analysis (RG-144). Neither fiche changes. A link that a new analysis, or an item made
+         *     private, undid since the last sync of the app is removed for good too, with a `204`. A link
+         *     the user removed already answers `204` and changes nothing. An unknown, deleted, another
+         *     user's (RG-90) or malformed identifier, and two items never compared, answer `404`. The app
+         *     sends it online only (RG-102).
+         */
+        delete: operations["removeRelatedItem"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1439,8 +1471,8 @@ export interface paths {
          * Markdown export
          * @description A zip archive of every live item of the user, private ones included, with one Markdown
          *     file per item in one folder per category (`À trier/` for an item without one), each with
-         *     its front matter, capture note, fiche, annotations and images (RG-91, RG-92). Generated
-         *     on demand, never stored.
+         *     its front matter, capture note, fiche, links with other items (RG-144), annotations and
+         *     images (RG-91, RG-92). Generated on demand, never stored.
          *
          *     The body is streamed as it is built, without `Content-Length`: the size is not known in
          *     advance. A failure before the first byte answers `500`. A failure after it aborts the
@@ -1657,6 +1689,23 @@ export interface components {
             /** @description Of the copy, in pixels. */
             height: number;
         };
+        /**
+         * @description A link with another item whose fiche speaks of the same precise thing (RG-144). The same
+         *     sentence is on both items. The title of the other one is not repeated here: the app reads it
+         *     in its copy, and shows no link to an item the copy does not hold.
+         */
+        RelatedItem: {
+            /** @description The other item. */
+            item_id: components["schemas"]["Ulid"];
+            relation: components["schemas"]["ItemRelation"];
+            /** @description What the fiche of the item captured last brings that the other lacks, one sentence in French written by the AI (RG-145). */
+            adds: string;
+        };
+        /**
+         * @description Read from the item that carries the link - `completed_by` when the other item was captured after it, `completes` when before.
+         * @enum {string}
+         */
+        ItemRelation: "completed_by" | "completes";
         /** @description An item as shown in a list (cards of the library and of the review). */
         ItemSummary: {
             id: components["schemas"]["Ulid"];
@@ -1753,7 +1802,7 @@ export interface components {
             last_error: components["schemas"]["AnalysisError"] | null;
             /**
              * Format: int64
-             * @description What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106) and the reading of its screen (RG-107); null when nothing was counted.
+             * @description What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106), the reading of its screen (RG-107) and the comparisons with other items made after its analysis (RG-144); null when nothing was counted.
              */
             analysis_cost_micro_usd: number | null;
             /** @description Null for an item neither listened to nor looked at - anything but an Instagram reel or post, a private one, one not analysed since it is listened to and looked at, or any item of a backend without key of the AI service. */
@@ -1761,6 +1810,8 @@ export interface components {
             assets: components["schemas"]["Asset"][];
             /** @description Its cover (RG-147); null for an item without one. */
             cover: components["schemas"]["Cover"] | null;
+            /** @description Its links with other items (RG-144), the item captured last first; empty without any. */
+            related: components["schemas"]["RelatedItem"][];
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -2684,7 +2735,7 @@ export interface components {
             failed_count: number;
             /**
              * Format: double
-             * @description Recorded AI cost of the current calendar month in Paris time, from the tokens really used (RG-80, RG-82) - the user's batches, by the month they were sent, immediate analyses and calls of the morning editions (RG-121). A batch still in progress counts once its cost is recorded; a call of an edition that got no answer counts its highest possible cost. The very sum the budget guards compare; unrounded.
+             * @description Recorded AI cost of the current calendar month in Paris time, from the tokens really used (RG-80, RG-82) - the user's batches, by the month they were sent, immediate analyses, transcriptions and screen calls of reels (RG-106, RG-107), comparisons of two items (RG-144) and calls of the morning editions (RG-121). A batch still in progress counts once its cost is recorded; a transcription, a screen call, a comparison or a call of an edition that got no answer counts its highest possible cost. The very sum the budget guards compare; unrounded.
              */
             month_cost_usd: number;
             /**
@@ -2978,6 +3029,8 @@ export interface components {
         /** @description Maximum number of entries in the page. */
         Limit: number;
         ItemId: components["schemas"]["Ulid"];
+        /** @description The other item of a link (`RelatedItem.item_id`). */
+        OtherItemId: components["schemas"]["Ulid"];
         AssetId: components["schemas"]["Ulid"];
         CategoryId: number;
         TagId: number;
@@ -3211,6 +3264,30 @@ export interface operations {
             };
             /** @description `about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, `null`, a position outside 0 to 1, a forced status other than `read` or `to_read`). */
             400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    removeRelatedItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: components["parameters"]["ItemId"];
+                /** @description The other item of a link (`RelatedItem.item_id`). */
+                other_id: components["parameters"]["OtherItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed, now or before. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };

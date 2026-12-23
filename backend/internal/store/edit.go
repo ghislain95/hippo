@@ -129,7 +129,7 @@ func (s *Store) EditItem(ctx context.Context, userID, itemID string, edit ItemEd
 		}
 	}
 	if plan.becomesPrivate {
-		if err := cancelQueuedReanalysis(ctx, tx, userID, []string{itemID}); err != nil {
+		if err := madePrivate(ctx, tx, userID, itemID, s.now()); err != nil {
 			return Item{}, fmt.Errorf("edit item: %w", err)
 		}
 	}

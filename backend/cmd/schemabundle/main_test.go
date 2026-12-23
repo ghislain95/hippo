@@ -125,7 +125,8 @@ func TestRunCheck(t *testing.T) {
 	args := func(out, openAPIOut string) []string {
 		return []string{
 			"-schemas", schemasDir, "-examples", examplesDir, "-out", out, "-openapi-out", openAPIOut,
-			"-prompt", promptFile, "-prompt-out", promptOutFile, "-edition", editionDir, "-edition-out", editionOutFile, "-screen", screenDir, "-screen-out", screenOutFile, "-check",
+			"-prompt", promptFile, "-prompt-out", promptOutFile, "-edition", editionDir, "-edition-out", editionOutFile, "-screen", screenDir, "-screen-out", screenOutFile,
+			"-related", relatedDir, "-related-out", relatedOutFile, "-check",
 		}
 	}
 
@@ -154,6 +155,7 @@ func TestRunCheck(t *testing.T) {
 		err := run([]string{
 			"-schemas", schemasDir, "-examples", examplesDir, "-out", bundleFile,
 			"-prompt", promptFile, "-prompt-out", promptOutFile, "-edition", editionDir, "-edition-out", editionOutFile, "-screen", screenDir, "-screen-out", screenOutFile,
+			"-related", relatedDir, "-related-out", relatedOutFile,
 		}, &bytes.Buffer{})
 		if err == nil || !strings.Contains(err.Error(), "-openapi-out") {
 			t.Errorf("run without -openapi-out: error = %v", err)

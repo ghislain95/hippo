@@ -43,6 +43,14 @@ type ExportItem struct {
 	// FicheJSON is the stored fiche, nil without one.
 	FicheJSON json.RawMessage
 	Assets    []Asset // oldest first; never nil
+	// Links are its links with other items, the one captured last first (RG-144); nil without any.
+	Links []ExportLink
+}
+
+// ExportLink is a link of an exported item, with the title of the other item.
+type ExportLink struct {
+	RelatedItem
+	Title string
 }
 
 // ExportPage is one page of the export: its items, and the cursor of the next page, nil after
@@ -79,7 +87,7 @@ func (s *Store) ExportPage(ctx context.Context, userID string, after ExportCurso
 		last := page.Items[limit-1]
 		page.Next = &ExportCursor{CreatedAt: last.CreatedAt.UTC().Format(TimeLayout), ID: last.ID}
 	}
-	if err := exportRelated(ctx, tx, userID, page.Items); err != nil {
+	if err := exportParts(ctx, tx, userID, page.Items); err != nil {
 		return ExportPage{}, err
 	}
 	return page, nil
@@ -149,9 +157,9 @@ func scanExportItem(scan func(dest ...any) error) (ExportItem, error) {
 	return item, nil
 }
 
-// exportRelated reads the live tag names, the other categories and the images of items in one query
-// per table, filtered by userID (RG-90), and sets them on each item.
-func exportRelated(ctx context.Context, db querier, userID string, items []ExportItem) error {
+// exportParts reads the live tag names, the other categories, the images and the links of items in one
+// query per table, filtered by userID (RG-90), and sets them on each item.
+func exportParts(ctx context.Context, db querier, userID string, items []ExportItem) error {
 	if len(items) == 0 {
 		return nil
 	}
@@ -210,6 +218,16 @@ func exportRelated(ctx context.Context, db querier, userID string, items []Expor
 	}
 	if err := assetRows.Err(); err != nil {
 		return fmt.Errorf("export page assets: %w", err)
+	}
+	if err := assetRows.Close(); err != nil {
+		return fmt.Errorf("export page assets: %w", err)
+	}
+
+	if err := bulkLinks(ctx, db, in, args, func(itemID string, link RelatedItem, title string) {
+		i := index[itemID]
+		items[i].Links = append(items[i].Links, ExportLink{RelatedItem: link, Title: title})
+	}); err != nil {
+		return fmt.Errorf("export page: %w", err)
 	}
 	return nil
 }

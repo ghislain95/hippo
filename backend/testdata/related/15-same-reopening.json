@@ -1,0 +1,31 @@
+{
+  "what": "La même réouverture annoncée par deux journaux. Le second dit tout autrement, et rien de plus.",
+  "subjects": [
+    "médiathèque d'Aubrelle"
+  ],
+  "older": {
+    "title": "La médiathèque d'Aubrelle rouvre le 14 septembre",
+    "text": [
+      "La médiathèque d'Aubrelle rouvre le 14 septembre, après deux ans de travaux.",
+      "Elle passe de 60 000 à 85 000 documents.",
+      "Elle ouvre aussi le dimanche, de 14 h à 18 h.",
+      "L'inscription reste gratuite pour tous les habitants.",
+      "Un studio d'enregistrement se réserve à l'accueil."
+    ]
+  },
+  "newer": {
+    "title": "Aubrelle retrouve sa médiathèque",
+    "text": [
+      "Fermée deux ans pour travaux, la médiathèque d'Aubrelle accueille de nouveau le public à partir du 14 septembre.",
+      "On y emprunte 85 000 documents. Il y en avait 60 000 avant le chantier.",
+      "On peut y venir le dimanche après-midi, entre 14 h et 18 h.",
+      "S'inscrire ne coûte rien aux habitants."
+    ]
+  },
+  "expected": {
+    "link": false,
+    "any": [],
+    "never": [],
+    "look": "Si same_subject vaut true, adds est vide."
+  }
+}

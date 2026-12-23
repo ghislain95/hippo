@@ -1,0 +1,36 @@
+{
+  "what": "Un objet présenté, puis des conseils pour un problème précis. L'article ne dit pas combien il en donne.",
+  "subjects": [
+    "lombricomposteur"
+  ],
+  "older": {
+    "title": "Un lombricomposteur dans la cuisine",
+    "text": [
+      "Un bac à vers transforme les épluchures en terreau, même en appartement.",
+      "Le garder à l'ombre, entre 15 et 25 °C.",
+      "Y mettre des épluchures, du marc de café et du carton sans encre."
+    ]
+  },
+  "newer": {
+    "title": "Lombricomposteur : se débarrasser des moucherons",
+    "text": [
+      "Enterrer les épluchures sous la litière, jamais dessus.",
+      "Couvrir le bac d'un carton humide.",
+      "Congeler les peaux de banane une nuit, pour détruire les œufs.",
+      "Laisser le bac ouvert quand la litière est trop mouillée.",
+      "Arrêter de nourrir les vers pendant une semaine si les moucherons reviennent."
+    ]
+  },
+  "expected": {
+    "link": true,
+    "any": [
+      "moucheron",
+      "litière",
+      "carton humide",
+      "congel"
+    ],
+    "never": [],
+    "example": "Explique comment éloigner les moucherons : enterrer les épluchures sous la litière et couvrir le bac d'un carton humide.",
+    "look": "Aucun nombre de conseils, même juste."
+  }
+}

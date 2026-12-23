@@ -748,6 +748,24 @@ func (e ItemKind) Valid() bool {
 	}
 }
 
+// Defines values for ItemRelation.
+const (
+	CompletedBy ItemRelation = "completed_by"
+	Completes   ItemRelation = "completes"
+)
+
+// Valid indicates whether the value is a known member of the ItemRelation enum.
+func (e ItemRelation) Valid() bool {
+	switch e {
+	case CompletedBy:
+		return true
+	case Completes:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NewsFeedFailure.
 const (
 	Blocked     NewsFeedFailure = "blocked"
@@ -1968,7 +1986,7 @@ type IdTombstone struct {
 
 // Item An item with everything shown on its fiche screen and kept in the offline cache. Never carries the extracted content; the transcript of a reel, which is not part of it, is in `reel_sources`.
 type Item struct {
-	// AnalysisCostMicroUsd What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106) and the reading of its screen (RG-107); null when nothing was counted.
+	// AnalysisCostMicroUsd What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106), the reading of its screen (RG-107) and the comparisons with other items made after its analysis (RG-144); null when nothing was counted.
 	AnalysisCostMicroUsd nullable.Nullable[int64]     `json:"analysis_cost_micro_usd"`
 	AnalyzedAt           nullable.Nullable[time.Time] `json:"analyzed_at"`
 	Annotations          nullable.Nullable[string]    `json:"annotations"`
@@ -2034,6 +2052,9 @@ type Item struct {
 
 	// ReelSources Null for an item neither listened to nor looked at - anything but an Instagram reel or post, a private one, one not analysed since it is listened to and looked at, or any item of a backend without key of the AI service.
 	ReelSources nullable.Nullable[ReelSources] `json:"reel_sources"`
+
+	// Related Its links with other items (RG-144), the item captured last first; empty without any.
+	Related []RelatedItem `json:"related"`
 
 	// SchemaVersion Version of the fiche schema that produced the fiche (RG-64).
 	SchemaVersion nullable.Nullable[int] `json:"schema_version"`
@@ -2105,6 +2126,9 @@ type ItemPatch struct {
 	Tags     *[]string                 `json:"tags,omitempty"`
 	UserNote nullable.Nullable[string] `json:"user_note,omitempty"`
 }
+
+// ItemRelation Read from the item that carries the link - `completed_by` when the other item was captured after it, `completes` when before.
+type ItemRelation string
 
 // ItemSummary An item as shown in a list (cards of the library and of the review).
 type ItemSummary struct {
@@ -2397,6 +2421,22 @@ type ReelSources struct {
 	Voice nullable.Nullable[VoiceOutcome] `json:"voice"`
 }
 
+// RelatedItem A link with another item whose fiche speaks of the same precise thing (RG-144). The same
+// sentence is on both items. The title of the other one is not repeated here: the app reads it
+// in its copy, and shows no link to an item the copy does not hold.
+type RelatedItem struct {
+	// Adds What the fiche of the item captured last brings that the other lacks, one sentence in French written by the AI (RG-145).
+	Adds string `json:"adds"`
+
+	// ItemId The other item.
+	//
+	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+	ItemId Ulid `json:"item_id"`
+
+	// Relation Read from the item that carries the link - `completed_by` when the other item was captured after it, `completes` when before.
+	Relation ItemRelation `json:"relation"`
+}
+
 // Review defines model for Review.
 type Review struct {
 	// Items Items analysed since the last review, latest analysis first (RG-70).
@@ -2563,7 +2603,7 @@ type Stats struct {
 		Submitted int `json:"submitted"`
 	} `json:"items_by_status"`
 
-	// MonthCostUsd Recorded AI cost of the current calendar month in Paris time, from the tokens really used (RG-80, RG-82) - the user's batches, by the month they were sent, immediate analyses and calls of the morning editions (RG-121). A batch still in progress counts once its cost is recorded; a call of an edition that got no answer counts its highest possible cost. The very sum the budget guards compare; unrounded.
+	// MonthCostUsd Recorded AI cost of the current calendar month in Paris time, from the tokens really used (RG-80, RG-82) - the user's batches, by the month they were sent, immediate analyses, transcriptions and screen calls of reels (RG-106, RG-107), comparisons of two items (RG-144) and calls of the morning editions (RG-121). A batch still in progress counts once its cost is recorded; a transcription, a screen call, a comparison or a call of an edition that got no answer counts its highest possible cost. The very sum the budget guards compare; unrounded.
 	MonthCostUsd float64 `json:"month_cost_usd"`
 
 	// MonthlyBudgetUsd The configured monthly budget (`MONTHLY_BUDGET_USD`).
@@ -2709,6 +2749,11 @@ type ItemId = Ulid
 
 // Limit defines model for Limit.
 type Limit = int
+
+// OtherItemId ULID, sortable by creation time.
+//
+// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+type OtherItemId = Ulid
 
 // StoryId defines model for StoryId.
 type StoryId = int64
@@ -3255,6 +3300,9 @@ type ServerInterface interface {
 	// UpdateReadingProgress Reading position and status
 	// (PUT /api/items/{item_id}/progress)
 	UpdateReadingProgress(w http.ResponseWriter, r *http.Request, itemId ItemId)
+	// RemoveRelatedItem Remove the link between two items
+	// (DELETE /api/items/{item_id}/related/{other_id})
+	RemoveRelatedItem(w http.ResponseWriter, r *http.Request, itemId ItemId, otherId OtherItemId)
 	// RetryItem Queue an item again
 	// (POST /api/items/{item_id}/retry)
 	RetryItem(w http.ResponseWriter, r *http.Request, itemId ItemId)
@@ -4104,6 +4152,41 @@ func (siw *ServerInterfaceWrapper) UpdateReadingProgress(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// RemoveRelatedItem operation middleware
+func (siw *ServerInterfaceWrapper) RemoveRelatedItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "item_id" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "item_id", r.PathValue("item_id"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "item_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "other_id" -------------
+	var otherId OtherItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "other_id", r.PathValue("other_id"), &otherId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "other_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveRelatedItem(w, r, itemId, otherId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RetryItem operation middleware
 func (siw *ServerInterfaceWrapper) RetryItem(w http.ResponseWriter, r *http.Request) {
 
@@ -4724,6 +4807,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/items/{item_id}", wrapper.GetItem)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/items/{item_id}", wrapper.UpdateItem)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/items/{item_id}/progress", wrapper.UpdateReadingProgress)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/items/{item_id}/related/{other_id}", wrapper.RemoveRelatedItem)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/items/{item_id}/analyze", wrapper.AnalyzeItem)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/items/{item_id}/retry", wrapper.RetryItem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/item-gestures", wrapper.GetItemGestures)
@@ -6991,6 +7075,55 @@ func (response UpdateReadingProgress404ApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type RemoveRelatedItemRequestObject struct {
+	ItemId  ItemId      `json:"item_id"`
+	OtherId OtherItemId `json:"other_id"`
+}
+
+type RemoveRelatedItemResponseObject interface {
+	VisitRemoveRelatedItemResponse(w http.ResponseWriter) error
+}
+
+type RemoveRelatedItem204Response struct {
+}
+
+func (response RemoveRelatedItem204Response) VisitRemoveRelatedItemResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveRelatedItem401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveRelatedItem401ApplicationProblemPlusJSONResponse) VisitRemoveRelatedItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveRelatedItem404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveRelatedItem404ApplicationProblemPlusJSONResponse) VisitRemoveRelatedItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RetryItemRequestObject struct {
 	ItemId ItemId `json:"item_id"`
 }
@@ -8560,6 +8693,9 @@ type StrictServerInterface interface {
 	// UpdateReadingProgress Reading position and status
 	// (PUT /api/items/{item_id}/progress)
 	UpdateReadingProgress(ctx context.Context, request UpdateReadingProgressRequestObject) (UpdateReadingProgressResponseObject, error)
+	// RemoveRelatedItem Remove the link between two items
+	// (DELETE /api/items/{item_id}/related/{other_id})
+	RemoveRelatedItem(ctx context.Context, request RemoveRelatedItemRequestObject) (RemoveRelatedItemResponseObject, error)
 	// RetryItem Queue an item again
 	// (POST /api/items/{item_id}/retry)
 	RetryItem(ctx context.Context, request RetryItemRequestObject) (RetryItemResponseObject, error)
@@ -9533,6 +9669,33 @@ func (sh *strictHandler) UpdateReadingProgress(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateReadingProgressResponseObject); ok {
 		if err := validResponse.VisitUpdateReadingProgressResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveRelatedItem operation middleware
+func (sh *strictHandler) RemoveRelatedItem(w http.ResponseWriter, r *http.Request, itemId ItemId, otherId OtherItemId) {
+	var request RemoveRelatedItemRequestObject
+
+	request.ItemId = itemId
+	request.OtherId = otherId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveRelatedItem(ctx, request.(RemoveRelatedItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveRelatedItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveRelatedItemResponseObject); ok {
+		if err := validResponse.VisitRemoveRelatedItemResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

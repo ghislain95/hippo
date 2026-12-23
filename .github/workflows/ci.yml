@@ -95,9 +95,12 @@ jobs:
               - backend/cmd/schemabundle/**
             schemas:
               - *ci
-              - docs/prompt/schemas/**
+              # The prompts are assembled too: one edited without `make generate` fails here.
+              - docs/prompt/**
               - backend/cmd/schemabundle/**
               - backend/internal/analysis/schema/**
+              - backend/internal/analysis/prompt/**
+              - backend/internal/newswriting/prompt/**
             openspec:
               - *ci
               - openspec/**

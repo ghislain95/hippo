@@ -313,7 +313,7 @@ func (r *Run) otherPaths(ctx context.Context, ids []int64) ([]string, error) {
 }
 
 // markdown writes the item's file (design D5): front matter, title, images, capture note or text,
-// fiche, annotations.
+// fiche, links with other fiches, annotations.
 func (r *Run) markdown(item store.ExportItem, categoryPath, otherPaths []string, depth int, images []openImage) string {
 	m := meta{
 		Title: item.Title, URL: item.URL, Type: item.TypeName, TypeKey: item.TypeKey, Category: categoryPath,
@@ -350,10 +350,37 @@ func (r *Run) markdown(item store.ExportItem, categoryPath, otherPaths []string,
 		}
 		parts = append(parts, fiche...)
 	}
+	parts = append(parts, linkParts(item.Links)...)
 	if item.Annotations != nil && strings.TrimSpace(*item.Annotations) != "" {
 		parts = append(parts, "## Annotations", userText(*item.Annotations))
 	}
 	return joinParts(parts)
+}
+
+// linkParts writes the links of an item with other fiches (RG-144, related-items design D12), nothing
+// without any: the words that say the AI wrote them (RG-145), then the sentence of each and the title of
+// the other item, as text. That title is no link: the name of its file depends on the rest of the archive.
+func linkParts(links []store.ExportLink) []string {
+	if len(links) == 0 {
+		return nil
+	}
+	written := "Lien trouvé et phrase écrite par l'IA"
+	if len(links) > 1 {
+		written = "Liens trouvés et phrases écrites par l'IA"
+	}
+	parts := []string{"## Dans tes autres fiches", written}
+	for _, link := range links {
+		relation := "Complétée par"
+		if link.Relation == store.Completes {
+			relation = "Complète"
+		}
+		title := aiInline(link.Title)
+		if title == "" {
+			title = untitledItem
+		}
+		parts = append(parts, aiLine(link.Adds), relation+" « "+title+" »")
+	}
+	return parts
 }
 
 // imageExtension returns the extension of an image's entry, from its type (design D7), and

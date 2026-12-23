@@ -24,6 +24,7 @@ var requestBodies = map[string]string{
 // pathValues gives a value of the right type to every path parameter of the contract.
 var pathValues = map[string]string{
 	"{item_id}":     "01JB8Z6Q4M1X2Y3Z4A5B6C7D8E",
+	"{other_id}":    "01JB8Z6Q4M1X2Y3Z4A5B6C7D8H",
 	"{asset_id}":    "01JB8Z6Q4M1X2Y3Z4A5B6C7D8F",
 	"{category_id}": "1",
 	"{tag_id}":      "1",
@@ -47,6 +48,7 @@ var implementedOperations = map[string]bool{
 	// edit-and-delete (E4-04, E4-05)
 	"updateReadingProgress": true,
 	"deleteItem":            true,
+	"removeRelatedItem":     true, // related-items (E9-11)
 	// morning-review (E4-06)
 	"getReview":      true,
 	"completeReview": true,

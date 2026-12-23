@@ -25,6 +25,7 @@ type analysisOptions struct {
 	Reels     *analysis.ReelConfig
 	Model     string
 	Prompt    prompt.Prompt
+	Related   prompt.Related // of the comparison of two fiches (RG-144)
 	BudgetUSD float64
 	// Prices are the standard prices of Model (ANALYSIS_*_PRICE_USD_PER_MTOK).
 	Prices   analysis.Prices
@@ -58,6 +59,7 @@ func startAnalysis(ctx context.Context, opts analysisOptions) (pass *analysis.Pa
 		Analyzer:  opts.Analyzer,
 		Model:     opts.Model,
 		Prompt:    opts.Prompt,
+		Related:   &opts.Related,
 		BudgetUSD: opts.BudgetUSD,
 		Prices:    opts.Prices,
 		Location:  opts.Location,

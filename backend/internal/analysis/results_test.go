@@ -911,4 +911,16 @@ func TestPassPrices(t *testing.T) {
 			}
 		}
 	})
+	t.Run("a pass refuses an empty prompt of the comparison, and does without one", func(t *testing.T) {
+		e := newResultsEnv(t)
+		cfg := e.cfg
+		cfg.Related = &prompt.Related{}
+		if _, err := analysis.NewPass(cfg); err == nil {
+			t.Error("NewPass accepted an empty prompt of the comparison")
+		}
+		cfg.Related = nil
+		if _, err := analysis.NewPass(cfg); err != nil {
+			t.Errorf("NewPass without a comparison: %v", err)
+		}
+	})
 }

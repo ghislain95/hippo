@@ -1,7 +1,7 @@
 import { useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
-import type { components } from '@/api/schema.gen';
+import type { FicheEntry } from '@/features/offline/queries';
 import { useTheme } from '@/ui/theme/useTheme';
 import { focusLater } from '@/ui/useFocusWhen';
 
@@ -9,9 +9,8 @@ import type { Anchors } from './Anchor';
 import { BACK, contentsOf, hereOf, MIN_SECTIONS, offsetOf, TOP, yOf } from './contents';
 import { onChoice, type ContentsChoice } from './contentsChoice';
 import { contentsHref } from './ContentsSheet';
+import { useLinksOf } from './useLinkRemoval';
 import type { ReadingPosition } from './useReadingPosition';
-
-type Item = components['schemas']['Item'];
 
 export type FicheContents = {
   /** How many sections the « Sommaire » lists; null for a fiche that has none (RG-149). */
@@ -32,7 +31,7 @@ const NOTHING = { sections: [], below: [] };
  */
 export function useContents(
   itemId: string,
-  item: Item | null,
+  entry: FicheEntry | null,
   position: Pick<ReadingPosition, 'frame' | 'jump' | 'comeBack' | 'placeLeft'>,
   anchors: Anchors,
   openSheet: (href: Href) => void,
@@ -40,7 +39,12 @@ export function useContents(
   const theme = useTheme();
   /** What stays above a title gone to: the progress bar and a little air. */
   const above = theme.sizes.thinBar + theme.spacing.sm;
-  const { sections, below } = useMemo(() => (item === null ? NOTHING : contentsOf(item)), [item]);
+  const item = entry?.item ?? null;
+  const linked = useLinksOf(entry).length > 0;
+  const { sections, below } = useMemo(
+    () => (item === null ? NOTHING : contentsOf(item, linked)),
+    [item, linked],
+  );
   const keys = useMemo(() => [...sections, ...below].map(({ key }) => key), [sections, below]);
   const on = item?.analyzed_at ?? null;
   const latest = useRef({ keys, on });

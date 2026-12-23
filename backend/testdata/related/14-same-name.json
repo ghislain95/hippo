@@ -1,0 +1,31 @@
+{
+  "what": "Un logiciel et une entreprise sans lien, qui portent le même nom dans deux domaines voisins.",
+  "subjects": [
+    "Velmio"
+  ],
+  "older": {
+    "title": "Velmio, un carnet de recettes libre",
+    "text": [
+      "Velmio",
+      "Une application libre qui garde des recettes et en fait une liste de courses.",
+      "Retrouver une recette sans publicité, même hors ligne.",
+      "Gratuit",
+      "Écrite par des bénévoles, sans compte à créer."
+    ]
+  },
+  "newer": {
+    "title": "Velmio lève 18 millions d'euros pour livrer les cantines",
+    "text": [
+      "L'entreprise Velmio, qui livre des repas aux cantines scolaires, lève 18 millions d'euros.",
+      "Elle ouvrira deux cuisines centrales et achètera 60 camions réfrigérés.",
+      "Fondée par deux anciens cuisiniers, elle sert 140 écoles.",
+      "Elle n'édite aucun logiciel."
+    ]
+  },
+  "expected": {
+    "link": false,
+    "any": [],
+    "never": [],
+    "look": "same_subject vaut false."
+  }
+}

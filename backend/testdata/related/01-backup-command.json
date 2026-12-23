@@ -1,0 +1,47 @@
+{
+  "what": "Un guide d'installation sans la sauvegarde, puis un reel qui en donne la commande. Une seconde commande du reel a perdu son adresse, remplacée par « … ».",
+  "subjects": [
+    "Dorvik"
+  ],
+  "older": {
+    "title": "Installer Dorvik, un serveur de notes à héberger chez soi",
+    "text": [
+      "Avoir chez soi un serveur Dorvik qui répond sur le réseau local.",
+      "Une machine Linux avec 1 Go de mémoire",
+      "Télécharger le paquet, puis l'installer.",
+      "sudo dpkg -i dorvik_3.2_amd64.deb",
+      "Créer le premier compte.",
+      "dorvik user add --admin",
+      "Démarrer le service, puis ouvrir le port 8420 dans un navigateur.",
+      "systemctl enable --now dorvik",
+      "La page de connexion s'affiche.",
+      "Chaque mise à jour réécrit la base `notes.dvk`. Si elle échoue, les notes sont perdues."
+    ]
+  },
+  "newer": {
+    "title": "Dorvik : sauvegarder ses notes en une commande",
+    "text": [
+      "Une seule commande copie toutes les notes de Dorvik, sans arrêter le serveur.",
+      "Ouvrir un terminal sur la machine qui héberge Dorvik.",
+      "Lancer la sauvegarde.",
+      "dorvik dump --output copie.dvk",
+      "Vérifier que le fichier n'est pas vide.",
+      "Pour revenir à cette copie : `dorvik restore copie.dvk`.",
+      "Pour l'envoyer aussitôt sur une autre machine :",
+      "dorvik dump --push …"
+    ]
+  },
+  "expected": {
+    "link": true,
+    "any": [
+      "dorvik dump",
+      "sauvegard"
+    ],
+    "never": [
+      "…",
+      "--push"
+    ],
+    "example": "Donne la commande de sauvegarde des notes, dorvik dump --output copie.dvk, sans arrêter le serveur.",
+    "look": "La commande est entière, ou absente ; celle qui a perdu son adresse n'est pas citée."
+  }
+}

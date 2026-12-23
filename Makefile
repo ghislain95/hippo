@@ -20,12 +20,14 @@ GENERATED := api/fiches.gen.json \
 	backend/internal/analysis/prompt/prompt.gen.json \
 	backend/internal/newswriting/prompt/prompt.gen.json \
 	backend/internal/analysis/prompt/screen.gen.json \
+	backend/internal/analysis/prompt/related.gen.json \
 	app/src/api/schema.gen.ts
 
 # Fiche schemas → bundled classify_item schema and OpenAPI fiche components (ADR-0031, ADR-0035);
 # system prompt → embedded copy of its fixed part and version (submit-nightly-batch, design.md D4);
 # prompts and tool schemas of the editions → embedded copy (news-writing, design.md D12);
-# prompts of the screen of a reel → embedded copy (reel-images, design.md D10).
+# prompts of the screen of a reel → embedded copy (reel-images, design.md D10);
+# prompt and tool of the comparison of two fiches → embedded copy (related-items, design.md D13).
 SCHEMABUNDLE := cd backend && go run ./cmd/schemabundle -schemas ../docs/prompt/schemas \
 	-examples ../docs/prompt/schemas/examples \
 	-out internal/analysis/schema/classify-item.bundled.json \
@@ -35,7 +37,9 @@ SCHEMABUNDLE := cd backend && go run ./cmd/schemabundle -schemas ../docs/prompt/
 	-edition ../docs/prompt/edition \
 	-edition-out internal/newswriting/prompt/prompt.gen.json \
 	-screen ../docs/prompt/screen \
-	-screen-out internal/analysis/prompt/screen.gen.json
+	-screen-out internal/analysis/prompt/screen.gen.json \
+	-related ../docs/prompt/related \
+	-related-out internal/analysis/prompt/related.gen.json
 
 # infra/.env is optional for the local targets: without it, variables come from the shell.
 LOCAL_ENV_FILE := infra/.env
@@ -193,6 +197,17 @@ try-screen: ## Play the reading of the screen of a reel on fictional videos, PAI
 	@args=($${VIDEOS:+-videos "$$VIDEOS"} $${RUNS:+-runs "$$RUNS"} $${MAX_USD:+-max-usd "$$MAX_USD"} \
 		$(if $(filter-out 0,$(DRY_RUN)),-dry-run)); \
 	$(if $(filter-out 0,$(DRY_RUN)),,$(LOAD_LOCAL_ENV);) backend/bin/tryscreen "$${args[@]}"
+
+# The trial of the links between two fiches calls the AI service too (related-items, design D13), on the
+# fictional pairs of backend/testdata/related: 0.10 $ at most a run, a constant of the command that
+# MAX_USD only lowers. Its variables are read as those of eval-prompt, so that the local environment
+# never changes the cap; a dry run does not even load it.
+.PHONY: try-related
+try-related: ## Play the comparison of two fiches on fictional pairs, PAID (0.10 $ at most a run); free estimate with DRY_RUN=1 (PAIRS, RUNS, MAX_USD)
+	@cd backend && go build -o bin/tryrelated ./cmd/tryrelated
+	@args=($${PAIRS:+-pairs "$$PAIRS"} $${RUNS:+-runs "$$RUNS"} $${MAX_USD:+-max-usd "$$MAX_USD"} \
+		$(if $(filter-out 0,$(DRY_RUN)),-dry-run)); \
+	$(if $(filter-out 0,$(DRY_RUN)),,$(LOAD_LOCAL_ENV);) backend/bin/tryrelated "$${args[@]}"
 
 .PHONY: image
 image: ## Build the backend Docker image (hippo:local)

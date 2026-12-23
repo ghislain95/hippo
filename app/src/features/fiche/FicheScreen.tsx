@@ -59,6 +59,7 @@ import { markOpened, wasOpened } from './openedFiches';
 import { OpenOriginal } from './OpenOriginal';
 import { OriginLine } from './OriginLine';
 import { ReadingProgress } from './ReadingProgress';
+import { RelatedFiches } from './RelatedFiches';
 import { ResumeOffer } from './ResumeOffer';
 import { machineTextsOf, reelSourcesOf, sourcesText, waitingHint } from './sources';
 import { FicheTemplate } from './templates/FicheTemplate';
@@ -104,9 +105,9 @@ type Props = {
 /**
  * The fiche of an item (E1 to G6, design D9): one scroll view, with the image or the cover, the
  * header, where the fiche comes from, the notices, the template (or why there is none), « Lu ✓ »,
- * what the user noted, the original, the transcript and the sources of a reel, and the cost. Laid
- * over it: the reading progress, under the native bar; at its bottom the button « Sommaire », the
- * offer to resume and `bar`, which ends the fiche instead with large texts.
+ * the user's other fiches, what they noted, the original, the transcript and the sources of a reel,
+ * and the cost. Laid over it: the reading progress, under the native bar; at its bottom the button
+ * « Sommaire », the offer to resume and `bar`, which ends the fiche instead with large texts.
  */
 export function FicheScreen({ id, bar: Bar }: Props) {
   const theme = useTheme();
@@ -178,7 +179,7 @@ export function FicheScreen({ id, bar: Bar }: Props) {
   );
 
   const anchors = useAnchors();
-  const contents = useContents(id, item, position, anchors, openSheet);
+  const contents = useContents(id, entry, position, anchors, openSheet);
   const buttonSize = useContentsButtonSize();
   const contentsButton =
     contents.count === null ? null : (
@@ -457,6 +458,7 @@ const FicheContent = memo(function FicheContent({
         />
       ) : null}
       {item.read_status === 'read' ? <ReadMark /> : null}
+      <RelatedFiches entry={entry} offline={offline} />
       <SectionTitle title={NOTED_BY_YOU} />
       <Annotations
         annotations={item.annotations}

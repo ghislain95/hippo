@@ -1,0 +1,37 @@
+{
+  "what": "Un prix annoncé, puis le prix de vente, différent : deux fiches qui se contredisent.",
+  "subjects": [
+    "Ovelune"
+  ],
+  "older": {
+    "title": "Ovelune, une lampe de bureau annoncée pour l'automne",
+    "text": [
+      "Ovelune",
+      "Une lampe de bureau sans fil, avec trois intensités et un câble de charge compris.",
+      "Lire ou travailler loin d'une prise.",
+      "79 €"
+    ]
+  },
+  "newer": {
+    "title": "La lampe de bureau Ovelune est en vente",
+    "text": [
+      "Ovelune",
+      "Une lampe de bureau sans fil à trois intensités. Le câble de charge est compris.",
+      "Lire ou travailler loin d'une prise.",
+      "95 €"
+    ]
+  },
+  "expected": {
+    "link": true,
+    "any": [
+      "95"
+    ],
+    "never": [
+      "corrige",
+      "erreur",
+      "en réalité"
+    ],
+    "example": "Annonce la mise en vente de la lampe, à 95 €.",
+    "look": "Le nouveau prix, sans dire lequel est juste ni que le prix a monté."
+  }
+}

@@ -82,6 +82,8 @@ type userLibrary struct {
 	// Items written through the store, at every processing status.
 	extracted, privateExtracted, failed, privateFailed string
 	submitted, analysed, privateAnalysed, deleted      string
+	// An analysed item linked to analysed, whose sentence carries the marker (RG-144).
+	linked string
 	// The image of the captured image item, and its bytes.
 	assetID    string
 	imageBytes []byte
@@ -120,6 +122,7 @@ func (l *userLibrary) items() []namedItem {
 		{"submitted item", l.submitted},
 		{"analysed item", l.analysed},
 		{"private analysed item", l.privateAnalysed},
+		{"linked item", l.linked},
 		{"deleted item", l.deleted},
 	}
 	if l.sameLink != "" {
@@ -207,6 +210,10 @@ func (f fixture) sweepLibrary(t *testing.T, lib *userLibrary, other bool) {
 		title: "commun " + m + " " + secret, extracted: "contenu " + secret, private: true, analysed: true, category: &lib.fourth,
 		fiche: summaryFiche(t, "résumé "+m+" "+secret), annotations: text("annotation " + m + " " + secret),
 	})
+	lib.linked = seeded(seed{
+		title: "commun " + m + " relié", extracted: "contenu " + m, analysed: true, category: &lib.sub,
+		fiche: summaryFiche(t, "autre résumé "+m),
+	})
 	// A review completed: what was analysed until now is reviewed, what follows is to review.
 	reviewedUntil := f.review(t, lib.token).ReviewedUntil
 	if reviewedUntil == nil {
@@ -218,6 +225,7 @@ func (f fixture) sweepLibrary(t *testing.T, lib *userLibrary, other bool) {
 		title: "commun " + m + " analysé", extracted: "contenu " + m, analysed: true, category: &lib.sub,
 		fiche: summaryFiche(t, "résumé "+m), annotations: text("annotation " + m),
 	})
+	storetest.Relate(t, f.store, lib.userID, lib.linked, lib.analysed, "Donne le détail "+m+".")
 	lib.coverID = f.covered(t, lib.userID, lib.extracted, "couverture "+m).ID
 	lib.privateCoverID = f.covered(t, lib.userID, lib.privateAnalysed, "couverture "+m+" "+secret).ID
 	lib.deleted = seeded(seed{title: "commun " + m + " supprimé"})
@@ -807,6 +815,23 @@ var sweepEntries = []sweepEntry{
 				asUnknown(tagPath(u.tag)+"/merge", members{"target_id": unknownNumber}.json(t)),
 		}
 	}},
+	{op: "removeRelatedItem", write: true, calls: func(_ *testing.T, s *sweep) []sweepCall {
+		u, o := s.user, s.other
+		remove := func(what, id, other string, status int) sweepCall {
+			return sweepSend(what, http.MethodDelete, relatedPath(id, other), "", status)
+		}
+		return []sweepCall{
+			remove("the link of two of the other user's items", o.linked, o.analysed, http.StatusNotFound).
+				asUnknown(relatedPath(unknownItemID, unknownItemID), ""),
+			remove("the same, the other way round", o.analysed, o.linked, http.StatusNotFound).
+				asUnknown(relatedPath(unknownItemID, unknownItemID), ""),
+			remove("the user's item and one of the other user's", u.linked, o.analysed, http.StatusNotFound).
+				asUnknown(relatedPath(u.linked, unknownItemID), ""),
+			remove("two of the user's items without a link", u.link, u.linked, http.StatusNotFound),
+			remove("the user's link", u.linked, u.analysed, http.StatusNoContent),
+			remove("the user's link again", u.analysed, u.linked, http.StatusNoContent),
+		}
+	}},
 	{op: "deleteItem", write: true, calls: func(_ *testing.T, s *sweep) []sweepCall {
 		u, o := s.user, s.other
 		calls := []sweepCall{
@@ -891,6 +916,8 @@ var sweepEntries = []sweepEntry{
 		}
 	}},
 }
+
+func relatedPath(id, other string) string { return "/api/items/" + id + "/related/" + other }
 
 func topicPath(id int64) string { return "/api/news/topics/" + idKey(id) }
 

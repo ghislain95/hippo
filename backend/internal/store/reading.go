@@ -135,7 +135,7 @@ func listItems(ctx context.Context, db querier, userID string, q ListQuery) ([]I
 		}
 		return nil, fmt.Errorf("list items: %w", err)
 	}
-	if err := loadRelated(ctx, db, userID, items); err != nil {
+	if err := loadParts(ctx, db, userID, items); err != nil {
 		return nil, fmt.Errorf("list items: %w", err)
 	}
 	return items, nil
@@ -256,10 +256,16 @@ func listQuery(userID string, q ListQuery) (string, []any) {
 func matchExpression(words []string) string {
 	quoted := make([]string, len(words))
 	for i, word := range words {
-		quoted[i] = `"` + strings.ReplaceAll(word, `"`, `""`) + `"*`
+		quoted[i] = ftsString(word) + `*`
 	}
 	return strings.Join(quoted, " ")
 }
+
+// ftsString is s as a string of FTS5: a phrase whose words must follow each other, where nothing is a
+// syntax. Its quotes are doubled, and a zero byte, which would end the expression there, is a space.
+func ftsString(s string) string { return `"` + ftsQuotes.Replace(s) + `"` }
+
+var ftsQuotes = strings.NewReplacer(`"`, `""`, "\x00", " ")
 
 // searchError is the error of a failed search. SQLite's messages can quote the MATCH
 // expression, hence the user's query (« no such column: <word> »), so an error of the driver
@@ -273,10 +279,10 @@ func searchError(err error) error {
 	return fmt.Errorf("search items: %w", err)
 }
 
-// loadRelated reads the assets, the covers, the live tags and the other categories of items in bulk, a
+// loadParts reads the assets, the covers, the live tags and the other categories of items in bulk, a
 // query per table and per bulkChunk ids, and sets them on each item; every query is filtered by userID
-// (RG-90).
-func loadRelated(ctx context.Context, db querier, userID string, items []Item) error {
+// (RG-90). It leaves the links with other items to loadLinks: a list shows none.
+func loadParts(ctx context.Context, db querier, userID string, items []Item) error {
 	for i := range items {
 		items[i].Assets = []Asset{}
 	}

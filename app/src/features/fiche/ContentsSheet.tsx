@@ -14,6 +14,7 @@ import { useTheme } from '@/ui/theme/useTheme';
 import { BACK, contentsOf, TOP } from './contents';
 import { announceChoice } from './contentsChoice';
 import { backLabel, backText, contentsLineLabel, contentsTexts, GONE } from './texts';
+import { useLinksOf } from './useLinkRemoval';
 
 /** Where the reader is when the sheet opens. Its address never holds a title. */
 type Reader = {
@@ -56,8 +57,10 @@ export function ContentsSheet({ itemId, on, at, back }: Props) {
   const router = useRouter();
   const close = useCloseSheet();
   const fiche = useFicheEntry(itemId);
-  const item = fiche.value?.item ?? null;
-  const contents = useMemo(() => (item === null ? null : contentsOf(item)), [item]);
+  const entry = fiche.value ?? null;
+  const item = entry?.item ?? null;
+  const linked = useLinksOf(entry).length > 0;
+  const contents = useMemo(() => (item === null ? null : contentsOf(item, linked)), [item, linked]);
   const analyzedAt = item?.analyzed_at ?? null;
   // Analysed again while open: where the reader was on the fiche before means nothing on this one.
   const same = analyzedAt === (on ?? null);

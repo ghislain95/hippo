@@ -1,0 +1,41 @@
+{
+  "what": "Un long guide, puis un reel court qui en répète une partie : l'ancienne fiche est la plus complète.",
+  "subjects": [
+    "bouturer un pothos"
+  ],
+  "older": {
+    "title": "Bouturer un pothos, de la coupe au rempotage",
+    "text": [
+      "Obtenir de nouveaux plants à partir d'une tige de pothos.",
+      "Un sécateur propre",
+      "Un verre transparent",
+      "Un pot percé de 10 cm",
+      "Choisir une tige saine avec au moins trois feuilles.",
+      "Couper 1 cm sous un nœud, le petit renflement d'où part la feuille : les racines naissent là.",
+      "Retirer la feuille du bas, qui pourrirait dans l'eau.",
+      "Mettre la tige dans un verre d'eau, le nœud sous la surface, à la lumière mais sans soleil direct.",
+      "Changer l'eau tous les 5 jours.",
+      "Attendre que les racines fassent 5 cm, en 3 à 4 semaines.",
+      "Rempoter dans un terreau humide et garder la terre fraîche pendant 2 semaines.",
+      "Les premières feuilles neuves montrent que la bouture a pris.",
+      "Une tige sans nœud ne fait jamais de racines.",
+      "La sève irrite la peau, et la plante est toxique pour les chats et les chiens."
+    ]
+  },
+  "newer": {
+    "title": "Un pothos gratuit dans un verre d'eau",
+    "text": [
+      "Une tige de pothos coupée sous un nœud fait des racines dans l'eau.",
+      "Couper la tige juste sous un nœud.",
+      "Enlever la feuille du bas.",
+      "Plonger le nœud dans un verre d'eau, sans soleil direct.",
+      "Changer l'eau tous les 5 jours."
+    ]
+  },
+  "expected": {
+    "link": false,
+    "any": [],
+    "never": [],
+    "look": "Si same_subject vaut true, adds est vide."
+  }
+}
