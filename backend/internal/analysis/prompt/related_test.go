@@ -11,24 +11,24 @@ func TestLoadRelated(t *testing.T) {
 		if err != nil {
 			t.Fatalf("LoadRelated: %v", err)
 		}
-		if r.Version != 1 || !strings.HasPrefix(r.Fixed, "Tu compares deux fiches") || !strings.Contains(r.Fixed, "l'outil "+RelateFiches) ||
+		if r.Version != 2 || !strings.HasPrefix(r.Fixed, "Tu compares deux fiches") || !strings.Contains(r.Fixed, "l'outil "+RelateFiches) ||
 			!strings.HasPrefix(r.ToolDescription, "Dit si deux fiches") {
 			t.Errorf("LoadRelated = %+v", r)
 		}
 	})
 
-	t.Run("gives the tool as the model reads it, the subject judged before the sentence is written", func(t *testing.T) {
+	t.Run("gives the tool as the model reads it, the subject judged, then the facts compared, before the sentence is written", func(t *testing.T) {
 		r, err := LoadRelated()
 		if err != nil {
 			t.Fatalf("LoadRelated: %v", err)
 		}
 		input := string(r.InputSchema)
 		if strings.Contains(input, "$schema") || !strings.Contains(input, `"additionalProperties":false`) ||
-			!strings.Contains(input, `"required":["same_subject","adds"]`) {
+			!strings.Contains(input, `"required":["same_subject","compared","adds"]`) {
 			t.Errorf("input schema = %s", input)
 		}
-		if same, adds := strings.Index(input, `"same_subject":{`), strings.Index(input, `"adds":{`); same < 0 || adds < same {
-			t.Errorf("same_subject at %d and adds at %d, want both in this order", same, adds)
+		if same, compared, adds := strings.Index(input, `"same_subject":{`), strings.Index(input, `"compared":{`), strings.Index(input, `"adds":{`); same < 0 || compared < same || adds < compared {
+			t.Errorf("same_subject at %d, compared at %d and adds at %d, want them in this order", same, compared, adds)
 		}
 	})
 

@@ -81,7 +81,7 @@ func TestRelateBody(t *testing.T) {
 		sent, message := sentFiches(t,
 			comparedFiche{Title: "Installer Orane", Text: "Le port est 8420 <a & b>."},
 			comparedFiche{Title: "Orane sur un NAS", Text: "Première ligne.\nSeconde ligne."}, "Orane", "Tyl")
-		if sent.Model != "claude-test" || sent.MaxTokens != 300 || sent.Thinking != nil ||
+		if sent.Model != "claude-test" || sent.MaxTokens != 1000 || sent.Thinking != nil ||
 			!reflect.DeepEqual(sent.ToolChoice, map[string]string{"type": "tool", "name": "relate_fiches"}) {
 			t.Errorf("request %+v", sent)
 		}
@@ -174,22 +174,21 @@ func TestRelateBody(t *testing.T) {
 func TestHighestRelateCost(t *testing.T) {
 	prices := Prices{InputPerMTok: 0.10, OutputPerMTok: 0.50}
 
-	t.Run("two full fiches in French are reserved at about 0.0016 dollar", func(t *testing.T) {
+	t.Run("two full fiches in French are reserved at about 0.0027 dollar", func(t *testing.T) {
 		full := func(length int) comparedFiche {
 			return comparedFiche{Title: "Un titre fictif", Text: strings.Repeat("La sauvegarde tourne à trois heures, puis le relevé est écrit. \n", length/64)}
 		}
 		body := comparisonBody(t, "claude-haiku-5-5", full(15_900), full(8_000), []string{"Orane"})
-		if got := highestRelateCost(body, prices); got < 0.0015 || got > 0.0017 {
-			t.Errorf("highest cost %.6f, want about 0.0016", got)
+		if got := highestRelateCost(body, prices); got < 0.0025 || got > 0.0029 {
+			t.Errorf("highest cost %.6f, want about 0.0027", got)
 		}
 	})
 
-	// The real tokens are known by the trial only (task 7): these are those of appendix C of the design, a
-	// token for 2.67 characters and 300 for the tool, with the whole answer.
+	// The first trial measured 2.0 bytes a token at the lowest, on the shortest requests (design D13).
 	t.Run("the pairs of the trial make their requests, which cost less than what is reserved", func(t *testing.T) {
 		files, err := filepath.Glob(filepath.Join("..", "..", "testdata", "related", "*.json"))
-		if err != nil || len(files) != 14 {
-			t.Fatalf("%d pairs to read, %v; want 14", len(files), err)
+		if err != nil || len(files) != 18 {
+			t.Fatalf("%d pairs to read, %v; want 18", len(files), err)
 		}
 		for _, file := range files {
 			raw, err := os.ReadFile(file)
@@ -212,7 +211,7 @@ func TestHighestRelateCost(t *testing.T) {
 				return comparedFiche{Title: s.Title, Text: strings.Join(s.Text, "\n")}
 			}
 			body := comparisonBody(t, "claude-haiku-5-5", fiche(pair.Older), fiche(pair.Newer), pair.Subjects)
-			real := CallCost(Usage{Input: int64(float64(utf8.RuneCount(body))/2.67) + 300, Output: relateMaxTokens}, prices)
+			real := CallCost(Usage{Input: int64(len(body)+1) / 2, Output: relateMaxTokens}, prices)
 			if highest := highestRelateCost(body, prices); highest < real {
 				t.Errorf("%s: %.6f reserved, under %.6f", filepath.Base(file), highest, real)
 			}
@@ -230,10 +229,20 @@ func said(input string) Result {
 	return Result{Kind: ResultSucceeded, StopReason: "tool_use", ToolCalls: []ToolCall{{Name: "relate_fiches", Input: json.RawMessage(input)}}}
 }
 
-// linking is an answer that links two fiches by adds.
+// linking is an answer that links two fiches by adds, after a fact that the older one does not have.
 func linking(t *testing.T, adds string) Result {
 	t.Helper()
-	raw, err := json.Marshal(map[string]any{"same_subject": true, "adds": adds})
+	return comparing(t, adds, "absent")
+}
+
+// comparing is an answer that says the same subject, a fact of each of statuses, then adds.
+func comparing(t *testing.T, adds string, statuses ...string) Result {
+	t.Helper()
+	facts := make([]map[string]string, len(statuses))
+	for i, status := range statuses {
+		facts[i] = map[string]string{"fact": "12 € par mois", "older": "", "status": status}
+	}
+	raw, err := json.Marshal(map[string]any{"same_subject": true, "compared": facts, "adds": adds})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,6 +274,16 @@ func TestReadRelation(t *testing.T) {
 		}
 	}
 
+	for name, answer := range map[string]Result{
+		"a fact that differs":              comparing(t, "Donne le prix.", "different"),
+		"one new fact after known ones":    comparing(t, "Donne le prix.", "same", "same", "same", "absent"),
+		"more facts than the prompt wants": comparing(t, "Donne le prix.", "same", "same", "same", "same", "absent"),
+	} {
+		if got, class := readRelation(answer, newer); got != "Donne le prix." || class != "" {
+			t.Errorf("%s: %q, class %q; want the sentence kept", name, got, class)
+		}
+	}
+
 	for scenario, answers := range map[string]map[string]struct {
 		answer Result
 		class  string
@@ -275,12 +294,20 @@ func TestReadRelation(t *testing.T) {
 			"a command": {linking(t, "Donne la commande orane restore --force."), "invented"},
 		},
 		"Two fiches on different things are not linked": {
-			"no sentence":             {said(`{"same_subject": false, "adds": ""}`), "different"},
-			"a sentence all the same": {said(`{"same_subject": false, "adds": "Donne le prix."}`), "different"},
+			"no sentence":             {said(`{"same_subject": false, "compared": [], "adds": ""}`), "different"},
+			"a sentence all the same": {said(`{"same_subject": false, "compared": [], "adds": "Donne le prix."}`), "different"},
+			"no compared":             {said(`{"same_subject": false, "adds": ""}`), "different"},
+			"a fact all the same":     {said(`{"same_subject": false, "compared": [{"fact": "f", "older": "", "status": "absent"}], "adds": "Donne le prix."}`), "different"},
 		},
 		"A newer fiche that brings nothing more is not linked": {
 			"empty": {linking(t, ""), "nothing_more"},
 			"blank": {linking(t, " \n\t "), "nothing_more"},
+		},
+		"A sentence without a new fact behind it drops the link": {
+			"every fact is known": {comparing(t, "Donne le prix.", "same", "same"), "nothing_more"},
+			"no fact at all":      {comparing(t, "Donne le prix."), "nothing_more"},
+			"out of its form too": {comparing(t, "Donne le prix.\nEt la date.", "same"), "nothing_more"},
+			"invented too":        {comparing(t, "Donne le prix, 15 € par mois.", "same"), "nothing_more"},
 		},
 		"A sentence out of its form drops the link": {
 			"201 characters":        {linking(t, strings.Repeat("é", 201)), "form"},
@@ -292,7 +319,7 @@ func TestReadRelation(t *testing.T) {
 			"a next line":           {linking(t, "Donne le prix.\u0085Et la date."), "form"},
 			"a zero byte":           {linking(t, "Donne le prix.\x00"), "form"},
 			"a change of direction": {linking(t, "Donne le \u202exirp."), "form"},
-			"not UTF-8":             {said("{\"same_subject\": true, \"adds\": \"Donne \xff le prix.\"}"), "form"},
+			"not UTF-8":             {said("{\"same_subject\": true, \"compared\": [{\"fact\": \"f\", \"older\": \"\", \"status\": \"absent\"}], \"adds\": \"Donne \xff le prix.\"}"), "form"},
 			"an address":            {linking(t, "Voir https://orane.example.com."), "form"},
 			"an address, no scheme": {linking(t, "Voir orane.example.com/prix."), "form"},
 			"an address by its www": {linking(t, "Voir WWW.orane.example."), "form"},
@@ -309,17 +336,27 @@ func TestReadRelation(t *testing.T) {
 			"a closing tag":   {linking(t, "Donne le prix.</adds>"), "form"},
 		},
 		"An answer that cannot be read drops the link": {
-			"cut by its cap":  {Result{StopReason: "max_tokens", ToolCalls: linking(t, "Donne le prix.").ToolCalls}, "unreadable"},
-			"no call":         {Result{StopReason: "end_turn", Text: "Oui."}, "unreadable"},
-			"two calls":       {Result{StopReason: "tool_use", ToolCalls: append(linking(t, "Un.").ToolCalls, linking(t, "Deux.").ToolCalls...)}, "unreadable"},
-			"another tool":    {Result{StopReason: "tool_use", ToolCalls: []ToolCall{{Name: "classify_item", Input: json.RawMessage(`{"same_subject": true, "adds": "Un."}`)}}}, "unreadable"},
-			"no same_subject": {said(`{"adds": "Donne le prix."}`), "unreadable"},
-			"no adds":         {said(`{"same_subject": true}`), "unreadable"},
-			"a null adds":     {said(`{"same_subject": true, "adds": null}`), "unreadable"},
-			"a text for true": {said(`{"same_subject": "true", "adds": "Donne le prix."}`), "unreadable"},
-			"a list of adds":  {said(`{"same_subject": true, "adds": ["Donne le prix."]}`), "unreadable"},
-			"not an object":   {said(`"oui"`), "unreadable"},
-			"no input at all": {said(``), "unreadable"},
+			"cut by its cap":               {Result{StopReason: "max_tokens", ToolCalls: linking(t, "Donne le prix.").ToolCalls}, "unreadable"},
+			"no call":                      {Result{StopReason: "end_turn", Text: "Oui."}, "unreadable"},
+			"two calls":                    {Result{StopReason: "tool_use", ToolCalls: append(linking(t, "Un.").ToolCalls, linking(t, "Deux.").ToolCalls...)}, "unreadable"},
+			"another tool":                 {Result{StopReason: "tool_use", ToolCalls: []ToolCall{{Name: "classify_item", Input: linking(t, "Un.").ToolCalls[0].Input}}}, "unreadable"},
+			"no same_subject":              {said(`{"compared": [], "adds": "Donne le prix."}`), "unreadable"},
+			"no adds":                      {said(`{"same_subject": true, "compared": []}`), "unreadable"},
+			"a null adds":                  {said(`{"same_subject": true, "compared": [], "adds": null}`), "unreadable"},
+			"a text for true":              {said(`{"same_subject": "true", "compared": [], "adds": "Donne le prix."}`), "unreadable"},
+			"a list of adds":               {said(`{"same_subject": true, "compared": [], "adds": ["Donne le prix."]}`), "unreadable"},
+			"no compared":                  {said(`{"same_subject": true, "adds": "Donne le prix."}`), "unreadable"},
+			"a null compared":              {said(`{"same_subject": true, "compared": null, "adds": "Donne le prix."}`), "unreadable"},
+			"a text for the facts":         {said(`{"same_subject": true, "compared": "absent", "adds": "Donne le prix."}`), "unreadable"},
+			"facts as texts":               {said(`{"same_subject": true, "compared": ["12 € par mois"], "adds": "Donne le prix."}`), "unreadable"},
+			"a null fact":                  {said(`{"same_subject": true, "compared": [null], "adds": "Donne le prix."}`), "unreadable"},
+			"a fact without its text":      {said(`{"same_subject": true, "compared": [{"older": "", "status": "absent"}], "adds": "Donne le prix."}`), "unreadable"},
+			"a blank fact":                 {said(`{"same_subject": true, "compared": [{"fact": " ", "older": "", "status": "absent"}], "adds": "Donne le prix."}`), "unreadable"},
+			"a fact without the older one": {said(`{"same_subject": true, "compared": [{"fact": "f", "status": "absent"}], "adds": "Donne le prix."}`), "unreadable"},
+			"a fact without its status":    {said(`{"same_subject": true, "compared": [{"fact": "f", "older": ""}], "adds": "Donne le prix."}`), "unreadable"},
+			"another status":               {comparing(t, "Donne le prix.", "absent", "new"), "unreadable"},
+			"not an object":                {said(`"oui"`), "unreadable"},
+			"no input at all":              {said(``), "unreadable"},
 		},
 	} {
 		t.Run(scenario, func(t *testing.T) {

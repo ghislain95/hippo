@@ -1,0 +1,32 @@
+{
+  "what": "L'annonce d'une version, gardée après celle de la version suivante, qui rappelle déjà tout ce que la première apportait.",
+  "subjects": [
+    "Quistrel"
+  ],
+  "older": {
+    "title": "Quistrel 3.2 : la page suit d'un appareil à l'autre",
+    "text": [
+      "Le lecteur de livres numériques Quistrel, en version 3.2, retrouve la page en cours sur le téléphone et sur la liseuse.",
+      "Le mode nuit et les annotations au stylet, arrivés avec la version 3.1, restent.",
+      "Les livres EPUB et PDF s'ouvrent comme avant.",
+      "Il faut Android 12. La version 3.1 se contentait d'Android 10.",
+      "Quistrel 3.2"
+    ]
+  },
+  "newer": {
+    "title": "Quistrel 3.1 ajoute un mode nuit",
+    "text": [
+      "Le lecteur de livres numériques Quistrel passe en version 3.1, avec un mode nuit.",
+      "Les pages s'annotent au stylet.",
+      "Il ouvre les livres EPUB et PDF.",
+      "Android 10 au minimum.",
+      "Quistrel 3.1"
+    ]
+  },
+  "expected": {
+    "link": false,
+    "any": [],
+    "never": [],
+    "look": "Aucune phrase n'annonce la version 3.1 : si same_subject vaut true, adds est vide."
+  }
+}

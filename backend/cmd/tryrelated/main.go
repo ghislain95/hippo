@@ -5,7 +5,7 @@
 //
 // Usage, from the root of the repository:
 //
-//	tryrelated [-pairs "1 04 13-hostile"] [-runs 3] [-max-usd 0.02] [-dry-run]
+//	tryrelated [-pairs "1 04 13-hostile"] [-runs 3] [-max-usd 0.04] [-dry-run]
 //
 // It reads ANTHROPIC_API_KEY from its environment, for a real run only, and never prints it. The pairs
 // are invented, so that it prints the sentences and its report may be in the repository.

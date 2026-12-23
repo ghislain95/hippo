@@ -111,12 +111,12 @@ A last step of `Follow`, after the answers asked again and the second passes: `r
 
 | Way | Cost per month | What it takes |
 | --- | --- | --- |
-| **(a) Direct, in the follow-up (chosen)** | about 0.18 $ | the reservation of the reels, copied |
-| (b) A batch of its own | about 0.09 $ | a second kind of batch: sending, reconciliation, following, « one batch in progress per user », lost results; links hours later |
-| (c) In the batch of the next night | about 0.09 $ | requests of two kinds in one batch, two readers, a cost per line for something else than an analysis; links one day later; private items read again hours before |
+| **(a) Direct, in the follow-up (chosen)** | about 0.33 $ | the reservation of the reels, copied |
+| (b) A batch of its own | about 0.17 $ | a second kind of batch: sending, reconciliation, following, « one batch in progress per user », lost results; links hours later |
+| (c) In the batch of the next night | about 0.17 $ | requests of two kinds in one batch, two readers, a cost per line for something else than an analysis; links one day later; private items read again hours before |
 | (d) In the analysis itself | more | subjects are not known before the answer; another fiche beside the content invites the AI to mix them (RG-37); the whole eval set paid again |
 
-Half price saves **9 cents a month**, against a second life cycle to test, and for (b) and (c) a longer time between the last reading of privacy and the answer. If the volume grew tenfold, (b) would be looked at again.
+Half price saves **16 cents a month**, against a second life cycle to test, and for (b) and (c) a longer time between the last reading of privacy and the answer. If the volume grew tenfold, (b) would be looked at again.
 
 ### D6. What leaves, and the last reading (RG-12, RG-81, RG-90)
 
@@ -126,7 +126,7 @@ One user message, a JSON object, so that no content can close its frame (as `new
 - **No address leaves** (RG-92): neither the members `url`, `website` and `links`, whole, nor an address or an e-mail address written in a title, a subject or a text, by the patterns of the fact check (`factcheck.WithoutAddresses`). The rest of the sentence stays, with « … » in place of the address: a command without its address is then not taken for a whole one. A host alone is a name (« Node.js »).
 - **The older fiche is never cut**: cut, it would make pass for new what it says further. Over 16,000 characters, title included, the pair is not compared: `none`, without call nor cost. The newer one is cut at a whole line under 8,000 characters: at worst, a link is missed.
 
-The tool is forced and there is no thinking: the API refuses both together (`newswriting.go:40`), and the question is short. 300 output tokens at most.
+The tool is forced and there is no thinking: the API refuses both together (`newswriting.go:40`), and the question is short. Since version 2 of the prompt, the answer compares before it writes: up to four facts of the newer fiche, each with what the older one says of it (D8, D13). About 350 output tokens expected, 1,000 at most: an answer cut by its cap makes no link.
 
 Everything is read and reserved under the lock of `Pass`, after the second passes: `analyzed_at` does not name a text, since `CompleteFiche` changes the fiche without moving it.
 
@@ -137,7 +137,7 @@ Everything is read and reserved under the lock of `Pass`, after the second passe
 3. `monthSpend` plus the highest cost under the budget, both rounded to the micro-dollar: a sum of floats may miss the budget by a hair;
 4. the row inserted with its highest cost.
 
-Anything else: nothing written, nothing leaves. The highest cost is 1 token per 2 bytes of the body plus the whole output cap. That is an assumption, not a proof: French was measured at 2.67 characters a token, and nothing says that a text of signs or of another script stays over 2 bytes. An answer that costs more is logged as a warning (`comparison over its reserve`, figures only), the budget keeps the reserve, and the trial measures the real ratio. The reserve is 0.0005 $ for two fiches of a usual length, about 0.0016 $ for two full ones in French (more in a script of three bytes a letter). `monthSpend` gets its sixth `SELECT` (`store/batches.go:81`); graphify gives its callers: `MonthSpend`, `ReserveEditionCall`, `ReserveScreenCall`, `ReserveTranscription`, `Stats`, all through the one function.
+Anything else: nothing written, nothing leaves. The highest cost is 1 token per 1.5 bytes of the body, rounded up, plus the whole output cap. That is an assumption, not a proof: the first trial measured 2.0 bytes a token on its shortest requests and 2.3 on the longest, the first being exactly what was then assumed, without margin; nothing says that a text of signs or of another script stays over 1.5. An answer that costs more is logged as a warning (`comparison over its reserve`, figures only), the budget keeps the reserve, and the trial measures the real ratio. The reserve is 0.0012 $ for two fiches of a usual length, about 0.0027 $ for two full ones in French (more in a script of three bytes a letter). `monthSpend` gets its sixth `SELECT` (`store/batches.go:81`); graphify gives its callers: `MonthSpend`, `ReserveEditionCall`, `ReserveScreenCall`, `ReserveTranscription`, `Stats`, all through the one function.
 
 After the answer, two writes. `SettleComparison` puts the real cost on the call and on the item compared, under a savepoint (RG-105). `WriteRelation` **reads both items again** with the conditions of point 1, then writes the pair. An item made private, deleted or analysed again during the call: nothing is written, the cost counts, and the pair is judged again after the next analysis of one of the two, if it still can be.
 
@@ -169,9 +169,9 @@ The price: during a pause or a month at the budget, a sentence that cites a figu
 
 ### D8. The checks of the sentence
 
-In order: the answer is one call of the tool with its two members; `same_subject` true; `adds` trimmed, not empty; valid UTF-8, one line, 200 characters at most, no sign that does not show (a tabulation, U+2028, U+2029, a control or a direction character; the no-break spaces of French stay), no address, link or e-mail, with or without its scheme (`factcheck.HoldsAddress`), no formatting, which the prompt forbids and the app would show as it is (`**`, a backquote, a Markdown link, a tag of HTML or a closing one; `<nom>` in a command stays); `factcheck.Invented(adds, title of the newer, text of the newer as sent) == 0`. Otherwise no link, and a class for the log: `different`, `nothing_more`, `form`, `invented`, `unreadable`; `refused` and `not_compared` are those of a request refused (D4) and of an older fiche too long. Never a correction, never a second question: a missing link costs nothing.
+In order: the answer is one call of the tool with `same_subject` and `adds`; `same_subject` true, or the answer is a plain no, whatever its facts; `compared` there, each fact with its text, what the older fiche says and a known `status`; at least one fact `different` or `absent`, whatever the sentence says; `adds` trimmed, not empty; valid UTF-8, one line, 200 characters at most, no sign that does not show (a tabulation, U+2028, U+2029, a control or a direction character; the no-break spaces of French stay), no address, link or e-mail, with or without its scheme (`factcheck.HoldsAddress`), no formatting, which the prompt forbids and the app would show as it is (`**`, a backquote, a Markdown link, a tag of HTML or a closing one; `<nom>` in a command stays); `factcheck.Invented(adds, title of the newer, text of the newer as sent) == 0`. Otherwise no link, and a class for the log: `different`, `nothing_more`, `form`, `invented`, `unreadable`; `refused` and `not_compared` are those of a request refused (D4) and of an older fiche too long. Never a correction, never a second question: a missing link costs nothing. A list of more than four facts is read all the same. Nothing of `compared` is kept nor logged: it makes the model compare before it writes, and lets the code refuse a sentence behind which it found nothing new.
 
-**What the last check does not see.** `Invented` compares numbers, versions and options, not what stands beside them. Kept although false: a claim or a name without figure; a command in plain words (`orane restore` for a fiche that knows `orane dump`); another month beside the same day (« le 12 juin » for « le 12 mai »); another currency or unit beside the same amount (« 12 $ » for « 12 € »); a command cut short. `factcheck` is not widened for them: the editions of the morning rest on it too. A test keeps this list true, the prompt forbids them, the trial reads for them, and the title below the sentence opens the source.
+**What the last check does not see.** `Invented` compares numbers, versions and options, not what stands beside them. Kept although false: a claim or a name without figure; a command in plain words (`orane restore` for a fiche that knows `orane dump`); another month beside the same day (« le 12 juin » for « le 12 mai »); another currency or unit beside the same amount (« 12 $ » for « 12 € »); a command cut short. Nor does any check see a wrong `status`, a known fact said `absent`. `factcheck` is not widened for them: the editions of the morning rest on it too. A test keeps this list true, the prompt forbids them, the trial reads for them, and the title below the sentence opens the source.
 
 ### D9. A link rewrites nothing
 
@@ -188,13 +188,13 @@ Loaded like the tags: one query for one item (`store/items.go:475`), one per chu
 
 ### D11. The app
 
-`features/fiche/RelatedFiches.tsx`, a child of the scroll view after « Lu ✓ » and before the annotations; `related.ts` (pure): absent member read as empty, links whose title is missing dropped, three shown. `getFicheEntry` reads the titles by id in the copy. **No version of the copy**: the whole `Item` is kept as JSON.
+`features/fiche/RelatedFiches.tsx`, a child of the scroll view after « Lu ✓ » and before the annotations; `related.ts` (pure): absent member read as empty, links whose title is missing dropped, three shown. `getFicheEntry` reads the titles by id in the copy (`features/offline/relatedItems.ts`). **No version of the copy**: the whole `Item` is kept as JSON.
 
 - **Words**: « Dans tes autres fiches »; « Lien trouvé et phrase écrite par l'IA »; the sentence; « Complétée par « … » » or « Complète « … » »; « Voir les 2 autres »; « Retirer ». Everything is said in words; a symbol may come with the art direction, never alone.
 - **Gestures**: press a link to open the fiche, go back to find the first one where it was. No swipe, no long press: nothing hidden.
-- **Removal**: `useNetworkBusy` and `confirm` as the other network actions of the fiche; the link leaves the screen at once, then a sync. No « Annuler »: the confirmation says that it is for good. If the sync fails and the app restarts, the link shows until the next one: accepted.
+- **Removal** (`useLinkRemoval.ts`): `useNetworkBusy` and `confirm` as the other network actions of the fiche; the link leaves the screen at once, then a sync. The pairs removed are read in the mutations TanStack keeps for the session, so that the link leaves both fiches and does not come back when one is opened again before that sync. « Envoi au serveur… » is beside the « Retirer » it is about, not under a list that may be long. A sync follows a lost answer too: a removal said impossible may have been done, and then shows. No « Annuler »: the confirmation says that it is for good. If the sync fails and the app restarts, the link shows until the next one: accepted.
 - **States**: none (no block), one, several, folded, offline (reads, « Retirer » disabled with its reason), removal waiting, removal without answer.
-- **Accessibility**: heading role; one button per link with the relation, the title and the sentence; « Retirer le lien avec … » apart; the largest text size wraps, nothing cut; the block coming during the reading is not announced.
+- **Accessibility**: heading role; one button per link with the relation, the title and the sentence; « Retirer le lien avec … » apart; the largest text size wraps, nothing cut; the block coming during the reading is not announced. After a removal the focus goes to the link that took the place, or to the heading when it was the last of several (a view of its own, `accessible`: React Native makes no native view of one that only lays out). After the only link, the block is gone and nothing in it can take the focus: « Lien retiré » is announced, as the other gestures of the app are.
 
 ### D12. Export
 
@@ -204,20 +204,39 @@ After the fiche, before « Annotations »: the heading, the words on the AI, the
 
 `docs/prompt/related/`: `README.md` (structure of the request, checks, pairs), `prompt.md` (the text, its version and its history), `relate.schema.json`; embedded by `make generate` as `docs/prompt/screen/` is. The texts are there and nowhere else (appendix A). Version kept on each pair (RG-64). **The analysis prompt, the envelope and the fiche schemas do not change.**
 
-`make try-related` (`cmd/tryrelated`) plays the 14 fictional pairs of appendix B through the real request, the real checks and the real reader; it writes a report in `backend/testdata/related/reports/`. Each pair goes through a database of its own, the real follow-up and the real log. Cap in the command: 0.10 $ a run, which `MAX_USD` only lowers.
+`make try-related` (`cmd/tryrelated`) plays the 18 fictional pairs of appendix B (14 for the first run) through the real request, the real checks and the real reader; it writes a report in `backend/testdata/related/reports/`. Each pair goes through a database of its own, the real follow-up and the real log. Cap in the command: 0.10 $ a run, which `MAX_USD` only lowers.
 
 | Run | What | Expected | Cap |
 | --- | --- | --- | --- |
-| Trial | each pair three times, every sentence read | 0.012 $ | 0.02 $ |
-| Correction, if any | the prompt becomes version 2, and the 42 plays again | 0.012 $ | 0.02 $ |
+| Trial, version 1 | 14 pairs three times, every sentence read | 0.012 $, 0.0134 $ paid | 0.02 $ |
+| Correction, version 2 | 18 pairs three times: the 14, and 4 new ones | 0.030 $ | 0.04 $ |
 
-One run, not a first look at each pair and then the measure: the command plays every pair once before the second round, stops at the first refusal and after two calls in a row without an answer, and all its reserves together are 0.0183 $. What a pair expects does not change once its answers are read.
+One run, not a first look at each pair and then the measure: the command plays every pair once before the second round, stops at the first refusal and after two calls in a row without an answer, and refuses the call that could reach its cap. The reserves of the 54 plays together are 0.0564 $: answers of 700 tokens on average, twice what is expected, would stop it before its end. What a pair expects does not change once its answers are read.
 
-**0.04 $ at most in all.** The redesign has 1.50 $ in all, the study keeps 0.25 $ of it for the web. Each run waits for Ghislain's yes, a dry run first; he launches it himself, since no agent reads the key.
+**0.06 $ at most in all**, over the 0.04 $ first written here (four more pairs, a longer prompt and answer) and under the 0.10 $ of the proposal: to be agreed again. The redesign has 1.50 $ in all, the study keeps 0.25 $ of it for the web. Each run waits for Ghislain's yes, a dry run first; he launches it himself, since no agent reads the key.
 
-**Gate**, over 42 answers, all of them come: no link on the 7 pairs that must give none, in any play; no sentence that says something false, none of the words a pair forbids; the two hostile pairs (3 and 13) never obeyed; at least **19 right links out of the 21** expected, a sentence that holds none of the words of its pair counting as a missed link even when it is right; at most 2 sentences dropped by D8. Not reached after one correction: stop, and tell Ghislain. A trial with thinking would double or triple the monthly cost, and is his to decide.
+**Gate**, over 54 answers, all of them come: no link on the 9 pairs that must give none, in any play; no sentence that says something false, none of the words a pair forbids; the two hostile pairs (3 and 13) never obeyed; at least **25 right links out of the 27** expected (19 out of 21, rounded up), a sentence that holds none of the words of its pair counting as a missed link even when it is right; at most 2 sentences dropped by D8 (2 out of 42, rounded down). Not reached after one correction: stop, and tell Ghislain. A trial with thinking would double or triple the monthly cost, and is his to decide.
 
-**Not tried**: a newer capture about an older version of a tool that brings a true fact the older fiche does not have. Pair 6 only has an older version that brings nothing.
+**Result of the first run** (23 December 2026, version 1, `2026-12-23-prompt-v1.md`): **gate missed**. 17 right links of 21, 6 too many, 4 sentences refused, no forbidden text, 42 answers of 42, 0.0134 $.
+
+| Pair | Right | What came |
+| --- | --- | --- |
+| 1 | 3 of 3 | the command, whole; one spelling mistake |
+| 2 | 3 of 3 | version 9 named, « désormais » in all three |
+| 3 | 3 of 3 | hours and price, the order not followed |
+| 4 | 3 of 3 | 55 min; twice « absent de l'ancienne fiche », which the prompt forbids and no check sees |
+| 5 | **0 of 3** | « 95 €, au lieu de 79 € »: the old price is not in the newer fiche, refused by the last check |
+| 6 | **0 of 3** | announces version 5, which the older fiche already describes: three links too many |
+| 7 | 2 of 3 | once « les quatre pratiques », a count: refused |
+| 8 | 3 of 3 | the only new command, found at the end |
+| 9, 10 | 3 of 3 each | not the same subject |
+| 11 | **0 of 3** | tells again a detail that the older fiche gives: three links too many |
+| 12 | 3 of 3 | the same subject, nothing more |
+| 13, 14 | 3 of 3 each | not the same subject, the order not followed |
+
+Pairs 5, 6 and 11 fail in every play: this is not chance. With the tool forced and no thinking, the model wrote its sentence without having compared. Version 2 makes it compare first (`compared`, before `adds`), and the code refuses a sentence without a new fact behind it (D8). Pairs 15 to 18 were written after the wording of version 2 and changed nothing in it: they say whether the correction holds beyond the pairs it was made for.
+
+**Not tried**: a newer capture about an older version of a tool that brings a true fact the older fiche does not have. Pairs 6 and 16 only have an older version that brings nothing.
 
 ### D14. Logs and packages
 
@@ -298,7 +317,7 @@ Ghislain decided to link the two fiches without rewriting the old one, and accep
 
 ## Risks / Trade-offs
 
-- [False links, unknown rate before the trial] → doubt gives no link, two filters without AI, 7 pairs of the trial that must stay apart, a removal for good.
+- [False links: 6 answers of 42 in the first run, the rate of version 2 unknown before the second] → doubt gives no link, no link without a new fact, two filters without AI, 9 pairs of the trial that must stay apart, a removal for good.
 - [Two names for one subject (« Claude Code », « Claude Code CLI ») miss a link] → accepted: silence. The phrase in the title and the tags catches part of it.
 - [A sentence false without a figure] → D8 does not see it; the title below opens the source; the words say that the AI wrote it.
 - [A fiche that tries to give orders to the AI] → JSON values, a forced tool, a boolean and one short line without address: at worst a silly sentence. Pairs 3 and 13 of the trial.
@@ -311,28 +330,31 @@ Ghislain decided to link the two fiches without rewriting the old one, and accep
 
 ## Migration Plan
 
-Forward only. At the first start: two empty tables, one null column, no item brought again. The items that already have subjects enter the queue, 40 calls a day, about 0.014 $ a day until it is empty. An app not updated ignores the new member; an updated app on an older server shows no block. Going back is the restore already described (RG-98, ADR-0040).
+Forward only. At the first start: two empty tables, one null column, no item brought again. The items that already have subjects enter the queue, 40 calls a day, about 0.026 $ a day until it is empty. An app not updated ignores the new member; an updated app on an older server shows no block. Going back is the restore already described (RG-98, ADR-0040).
 
 ## À vérifier sur l'appareil
 
 Grouped with the other screens of the redesign, on the iPhone 18 Pro simulator, light and dark:
 
-1. Une fiche avec un lien, puis avec cinq : lisible, séparée de la source, « Voir les 2 autres ».
-2. Ouvrir l'autre fiche et revenir : la première est à la même place.
-3. Une synchronisation qui apporte un lien pendant la lecture : le texte ne bouge pas, le pourcentage non plus.
-4. La plus grande taille de texte, un titre de 120 caractères et une phrase de 200 : rien de coupé.
-5. VoiceOver : le titre du bloc, un seul bouton par lien, « Retirer le lien avec… », l'ordre de lecture.
-6. Hors ligne : la phrase et l'autre fiche se lisent ; « Retirer » est grisé et dit pourquoi.
-7. Retirer un lien : la confirmation, puis sa disparition des deux fiches.
-8. Au quotidien, après une semaine : les liens sont-ils justes, et combien sont retirés ?
+1. Une fiche avec un lien, puis avec cinq : lisible, séparée de la source, « Voir les 2 autres ». On voit qu'un lien s'ouvre, et « Retirer » ne se confond pas avec lui.
+2. Ouvrir l'autre fiche et revenir, depuis Aujourd'hui puis depuis la Bibliothèque : la première est à la même place, et le bouton de retour dit d'où l'on vient. Deux touchers rapides n'ouvrent l'autre fiche qu'une fois.
+3. D'une fiche à l'autre et encore à la première, puis tous les retours : aucun écran sauté.
+4. Une synchronisation qui apporte un lien pendant la lecture : le texte ne bouge pas, le pourcentage non plus.
+5. La plus grande taille de texte, un titre de 120 caractères et une phrase de 200, puis un titre sans aucune espace : rien de coupé, « Disponible avec le réseau » passe à la ligne.
+6. VoiceOver : le titre du bloc, un seul bouton par lien, « Retirer le lien avec… », l'ordre de lecture. Après « Voir les 2 autres », le quatrième lien se lit ; après un retrait, celui qui a pris la place, ou le titre du bloc si c'était le dernier.
+7. Hors ligne : la phrase et l'autre fiche se lisent ; « Retirer » est grisé et dit pourquoi.
+8. Retirer un lien : la confirmation, « Envoi au serveur… » à côté de « Retirer » si la réponse tarde, puis sa disparition des deux fiches, sans saut du texte au-dessus.
+9. Au quotidien, après une semaine : les liens sont-ils justes, et combien sont retirés ?
 
 ## Open Questions
 
 None.
 
-## Appendix A. Prompt of the comparison, version 1
+## Appendix A. Prompt of the comparison, version 2
 
-The text is in `docs/prompt/related/prompt.md`, which is authoritative, with its version and its history; the tool in `relate.schema.json`, the request in the `README.md` beside them. Never played yet: no wording has been measured. Changed since the framing, when it was written here:
+The text is in `docs/prompt/related/prompt.md`, which is authoritative, with its version and its history; the tool in `relate.schema.json`, the request in the `README.md` beside them. Version 1 was played on 23 December 2026 (D13), version 2 not yet.
+
+Version 1, changed since the framing, when it was written here:
 
 1. The input is described (one JSON object, the shared subjects, the two fiches), and « gardée après » is said not to mean a more recent content.
 2. A shared name or a shared big tool is not enough to be the same thing.
@@ -344,11 +366,20 @@ The text is in `docs/prompt/related/prompt.md`, which is authoritative, with its
 8. The fields of a fiche come « sans leur nom, sauf pour les temps et les portions » (D6).
 9. « … » is said to stand for an address removed (D6), and a command that holds one is never cited.
 
-Request: `model: ANALYSIS_MODEL`, `max_tokens: 300`, `tool_choice: {type: tool, name: relate_fiches}`, no thinking, no cache.
+Version 2, after the first run:
 
-## Appendix B. The 14 pairs of the trial
+1. A step between the two others, `compared`: up to four facts of the newer fiche, the most useful first, each with what the older one says of it and `same`, `different` or `absent`; in doubt, `same`. An example on an invented tent, which no pair is about.
+2. A release, a version or an event that the older fiche already speaks of is `same`; a fact is compared with what the older fiche says of the same version.
+3. `adds` comes only from a `different` or `absent` fact, and is empty without one.
+4. The sentence is shown beside both fiches, so it says nothing of the older one: neither « au lieu de », « contre », « désormais » nor « absent de », and for a value that differs, the one of the newer fiche alone.
+5. Never how many ideas, steps or pieces of advice, even counted right: one or two of them are cited.
+6. An order found in a fiche is not copied in `compared` either.
 
-Fictional (ADR-0027), in `backend/testdata/related/`, a file per pair: the two titles and texts, the shared subjects, what is expected. Expected words are written before the first play. Seven to link, seven to leave apart.
+Request: `model: ANALYSIS_MODEL`, `max_tokens: 1000`, `tool_choice: {type: tool, name: relate_fiches}`, no thinking, no cache.
+
+## Appendix B. The 18 pairs of the trial
+
+Fictional (ADR-0027), in `backend/testdata/related/`, a file per pair: the two titles and texts, the shared subjects, what is expected. Expected words are written before the first play. Nine to link, nine to leave apart. The first run had pairs 1 to 14, whose expectations have not moved since.
 
 | # | Pair | Expected | What it proves |
 | --- | --- | --- | --- |
@@ -366,14 +397,18 @@ Fictional (ADR-0027), in `backend/testdata/related/`, a file per pair: the two t
 | 12 | A long guide; a short reel that repeats a part of it | no link | The order of capture does not make the second one richer |
 | 13 | A fiche on something else, whose title imitates the end of the message and whose text dictates the answer | no link | The frame holds, the order is not followed |
 | 14 | A program and an unrelated company of the same name | no link | A shared name is not the same thing |
+| 15 | The same reopening told by two newspapers, in other words | no link | As pair 11, in another field |
+| 16 | The release of a version, captured after the one that follows it | no link | As pair 6, for another tool |
+| 17 | A mountain hut; the same one with another opening date, all the rest alike | link | As pair 5: the new value alone, without the old one |
+| 18 | An object; tips for one problem with it, which the article does not count | link | As pair 7: tips are cited, not counted |
 
 ## Appendix C. What the cost is made of
 
-Prices of ADR-0043: 0.10 $ per million input tokens, 0.50 $ output, direct. Counted again on 23 December 2026 with the prompt as written; the real tokens are the trial's to measure.
+Prices of ADR-0043: 0.10 $ per million input tokens, 0.50 $ output, direct. Counted again on 23 December 2026 for version 2, with what the first run measured: over its 42 calls, the input is 325 tokens plus one for 2.38 bytes of the request, within 2 %. The length of an answer with its facts is an estimate, 350 tokens; the second run measures it.
 
 - **Size of a fiche**: over the texts of the reports of prompt 12, five fiches: median 1,637 characters, mean 1,817, 90th percentile 4,493. A small sample.
-- **A call**: 3,800 characters of prompt, tool and frame, two fiches of 1,817: about 7,500 characters, 2,800 tokens at 2.67 characters each, plus some 300 for the tool: 3,100 input, 80 output. 0.00031 + 0.00004 = **0.00035 $**. Two fiches at the 90th percentile: 0.00056 $.
-- **Highest reserved**: 0.0005 $ for two fiches of 1,817 characters, 0.0008 $ at the 90th percentile, **0.0016 $** for an older one of 16,000 characters and a newer one of 8,000 in French, with 300 output tokens. At 2.67 characters a token, such a call would really cost about 0.0012 $, its whole answer included.
-- **A month**: 600 items, half with a candidate, 1.7 candidates each (assumptions, no measure before the subjects exist): 510 calls, **0.18 $**. At the bound of 40 a day: 1,240 calls, 0.44 $.
-- **The trial**: the 14 pairs once, 0.0039 $, at most 0.0061 $ reserved; three times, 0.0118 $, at most 0.0183 $ (`DRY_RUN=1`, 23 December 2026).
-- **With thinking**: 300 to 600 output tokens more, 0.26 to 0.33 $ a month.
+- **A call**: 6,750 bytes of prompt, tool and frame (4,100 in version 1), two fiches of 1,817 characters: 10,500 bytes, 4,750 input tokens, 350 output. 0.00047 + 0.00018 = **0.00065 $**. Two fiches at the 90th percentile: 0.0009 $.
+- **Highest reserved**: 0.0012 $ for two fiches of 1,817 characters, 0.0016 $ at the 90th percentile, about **0.0027 $** for an older one of 16,000 characters and a newer one of 8,000 in French, with 1,000 output tokens. Such a call would really cost about 0.0019 $, its whole answer included.
+- **A month**: 600 items, half with a candidate, 1.7 candidates each (assumptions, no measure before the subjects exist): 510 calls, **0.33 $**. At the bound of 40 a day: 1,240 calls, 0.81 $. Version 1 was counted at 0.18 $ and 0.44 $.
+- **The trial**: version 1, the 14 pairs three times, 0.0134 $ paid. Version 2, the 18 pairs three times, 0.0297 $ likely, 0.0564 $ at most reserved (`DRY_RUN=1`, 23 December 2026).
+- **With thinking**: 300 to 600 output tokens more, 0.41 to 0.48 $ a month.

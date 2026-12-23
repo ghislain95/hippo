@@ -336,7 +336,7 @@ func TestStartFollowUp(t *testing.T) {
 		}
 		e.ai.ScriptMessages(analysistest.Answered(analysis.Result{
 			StopReason: "tool_use", Usage: analysis.Usage{Input: 100, Output: 10},
-			ToolCalls: []analysis.ToolCall{{Name: prompt.RelateFiches, Input: json.RawMessage(`{"same_subject":true,"adds":"Donne une astuce."}`)}},
+			ToolCalls: []analysis.ToolCall{{Name: prompt.RelateFiches, Input: json.RawMessage(`{"same_subject":true,"compared":[{"fact":"une astuce","older":"","status":"absent"}],"adds":"Donne une astuce."}`)}},
 		}))
 		e.start(t)
 		e.follow.Wait(t)

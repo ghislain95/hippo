@@ -32,10 +32,19 @@ var knownClasses = map[string]bool{"": true, classDifferent: true, classNothingM
 // reply is what the AI service answered, read for the report only: what counts is what the follow-up
 // made of it.
 type reply struct {
-	same *bool  // nil when it does not say
-	adds string // as it came, refused or not
-	stop string // stop_reason
-	raw  string // the inputs of the calls of the tool, and the text beside them
+	same     *bool // nil when it does not say
+	compared []fact
+	adds     string // as it came, refused or not
+	stop     string // stop_reason
+	raw      string // the inputs of the calls of the tool, and the text beside them
+}
+
+// fact is one that the answer compares, as it came: why a link is missed or too many is read there. The
+// service keeps none of it.
+type fact struct {
+	Fact   string `json:"fact"`
+	Older  string `json:"older"`
+	Status string `json:"status"`
 }
 
 func replyOf(answer analysis.Result) reply {
@@ -51,10 +60,11 @@ func replyOf(answer analysis.Result) reply {
 	if len(answer.ToolCalls) > 0 {
 		var input struct {
 			SameSubject *bool  `json:"same_subject"`
+			Compared    []fact `json:"compared"`
 			Adds        string `json:"adds"`
 		}
 		if json.Unmarshal(answer.ToolCalls[0].Input, &input) == nil {
-			said.same, said.adds = input.SameSubject, input.Adds
+			said.same, said.compared, said.adds = input.SameSubject, input.Compared, input.Adds
 		}
 	}
 	return said
@@ -80,7 +90,7 @@ type result struct {
 
 // reservedBytesPerToken is what the reserve of the follow-up assumes (related-items design D6), and what
 // the trial measures.
-const reservedBytesPerToken = 2
+const reservedBytesPerToken = 1.5
 
 // overReserve tells whether the answer cost more than what was reserved for it.
 func (r result) overReserve() bool { return r.costUSD > r.reservedUSD+1e-9 }

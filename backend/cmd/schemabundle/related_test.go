@@ -56,8 +56,8 @@ func TestRelatedCopy(t *testing.T) {
 		if err := decoder.Decode(&copied); err != nil {
 			t.Fatalf("parse copy: %v", err)
 		}
-		if copied.PromptVersion != 1 {
-			t.Errorf("version %d, want 1", copied.PromptVersion)
+		if copied.PromptVersion != 2 {
+			t.Errorf("version %d, want 2", copied.PromptVersion)
 		}
 		source, err := os.ReadFile(filepath.Join(relatedDir, "prompt.md"))
 		if err != nil {

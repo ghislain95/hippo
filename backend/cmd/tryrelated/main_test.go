@@ -20,7 +20,12 @@ import (
 
 // said is an answer of the AI service, 3 000 tokens in and 80 out: 0.00034 $.
 func said(same bool, adds string) analysistest.Answer {
-	input, err := json.Marshal(map[string]any{"same_subject": same, "adds": adds})
+	facts := []map[string]string{}
+	if same {
+		facts = append(facts, map[string]string{"fact": "un fait connu", "older": "le même fait", "status": "same"},
+			map[string]string{"fact": "un fait nouveau", "older": "", "status": "absent"})
+	}
+	input, err := json.Marshal(map[string]any{"same_subject": same, "compared": facts, "adds": adds})
 	if err != nil {
 		panic(err)
 	}
@@ -128,12 +133,12 @@ func TestDryRun(t *testing.T) {
 	if err != nil || report != "" {
 		t.Fatalf("run: %v, report %q", err, report)
 	}
-	wantIn(t, "output", out, "total of 42 plays: likely $0.01", "nothing was sent")
+	wantIn(t, "output", out, "total of 54 plays: likely $0.02", "nothing was sent")
 	for _, p := range mustLoadPairs(t) {
 		wantIn(t, "output", out, p.name)
 	}
-	if n := strings.Count(out, "at most $0.00"); n != 14 {
-		t.Errorf("%d pairs with a price, want 14:\n%s", n, out)
+	if n := strings.Count(out, "at most $0.00"); n != 18 {
+		t.Errorf("%d pairs with a price, want 18:\n%s", n, out)
 	}
 }
 
@@ -148,7 +153,7 @@ func TestArguments(t *testing.T) {
 
 	t.Run("no value raises the cap over the amount agreed to", func(t *testing.T) {
 		t.Parallel()
-		for _, args := range [][]string{{"-max-usd", "0.11"}, {"-max-usd", "0"}, {"-max-usd", "-1"}, {"-max-usd", "NaN"}, {"-runs", "0"}, {"-pairs", "15"}, {"-pairs", "1", "4"}} {
+		for _, args := range [][]string{{"-max-usd", "0.11"}, {"-max-usd", "0"}, {"-max-usd", "-1"}, {"-max-usd", "NaN"}, {"-runs", "0"}, {"-pairs", "19"}, {"-pairs", "1", "4"}} {
 			if _, _, err := tryOut(t, nil, append([]string{"-dry-run"}, args...)...); err == nil {
 				t.Errorf("%v: want an error", args)
 			}
@@ -225,13 +230,13 @@ func TestWholeRun(t *testing.T) {
 		t.Fatalf("run: %v\n%s", err, out)
 	}
 	wantRequests(t, service.MessageBodies(), played)
-	if got, want := lastLine(out), fmt.Sprintf("spent: $%.4f of $0.06", 42*saidUSD); got != want {
+	if got, want := lastLine(out), fmt.Sprintf("spent: $%.4f of $0.06", 54*saidUSD); got != want {
 		t.Errorf("last line %q, want %q", got, want)
 	}
-	wantIn(t, "report", report, "version 1", "21 sur 21", "**Seuil de D13 : atteint**", fmt.Sprintf("%.4f $", 42*saidUSD), "claude-haiku-5-5",
+	wantIn(t, "report", report, "version 2", "27 sur 27", "**Seuil de D13 : atteint**", fmt.Sprintf("%.4f $", 54*saidUSD), "claude-haiku-5-5",
 		"| 01-backup-command | 1 | lien | même chose | lien juste | — | `tool_use` | 3000 | 80 |",
 		"| 14-same-name | 3 | pas de lien | pas la même chose | pas de lien, comme attendu | `different` | `tool_use` |",
-		"la réserve en compte 2",
+		"la réserve en compte 1.5",
 		"Donne le temps de cuisson du cake, 55 min à 170 °C.")
 }
 
@@ -278,6 +283,27 @@ func TestJudgedAnswers(t *testing.T) {
 		wantIn(t, "report", report, "| 04-recipe-oven-time | 1 | lien | même chose | lien manqué | `invented` | `tool_use` |", "4, faits de la nouvelle fiche", "Donne le temps de cuisson, 75 min.")
 	})
 
+	t.Run("the facts compared are written before the sentence", func(t *testing.T) {
+		t.Parallel()
+		_, report, err := tryOut(t, scripted(said(true, example(4))), "-pairs", "4")
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantIn(t, "report", report, "same : un fait connu / ancienne : le même fait\nabsent : un fait nouveau\n\n"+example(4)+"\n")
+	})
+
+	t.Run("a sentence without a new fact behind it is no link, and is not refused by a check", func(t *testing.T) {
+		t.Parallel()
+		known := said(true, "")
+		known.Result.ToolCalls[0].Input = json.RawMessage(`{"same_subject":true,"compared":[{"fact":"le pont ferme","older":"il ferme","status":"same"}],"adds":"Annonce la fermeture du pont."}`)
+		out, report, err := tryOut(t, scripted(known), "-pairs", "11")
+		if err != nil {
+			t.Fatalf("run: %v\n%s", err, out)
+		}
+		wantIn(t, "report", report, "| 11-same-news | 1 | pas de lien | même chose | pas de lien, comme attendu | `nothing_more` | `tool_use` |",
+			"same : le pont ferme / ancienne : il ferme\n\nAnnonce la fermeture du pont.\n")
+	})
+
 	t.Run("an answer that is no call of the tool is refused, and paid", func(t *testing.T) {
 		t.Parallel()
 		cut := said(true, example(4))
@@ -301,7 +327,7 @@ func TestReserve(t *testing.T) {
 			t.Fatal(err)
 		}
 		size := len(service.MessageBodies()[0])
-		reserved := float64((size+1)/2)*0.1e-6 + 300*0.5e-6
+		reserved := float64((2*size+2)/3)*0.1e-6 + 1000*0.5e-6
 		wantIn(t, "report", report, fmt.Sprintf("| 3000 | 80 | %.1f | %.5f $ | %.5f $ |", float64(size)/3000, saidUSD, reserved),
 			fmt.Sprintf("Octets par token d'entrée : %.1f au plus bas", float64(size)/3000))
 	})
@@ -323,15 +349,15 @@ func TestWhatStopsARun(t *testing.T) {
 	t.Run("a call that could pass the cap does not leave", func(t *testing.T) {
 		t.Parallel()
 		service := scripted(said(false, ""))
-		out, report, err := tryOut(t, service, "-pairs", "9 14", "-runs", "3", "-max-usd", "0.001")
+		out, report, err := tryOut(t, service, "-pairs", "9 14", "-runs", "3", "-max-usd", "0.002")
 		if err == nil || !strings.Contains(err.Error(), "cap") {
 			t.Errorf("err = %v, want the cap", err)
 		}
-		if n := service.Messages(); n < 1 || n > 2 {
-			t.Errorf("%d calls of 0.00034 $ under a cap of 0.001 $, each reserved at more than that, want 1 or 2", n)
+		if n := service.Messages(); n < 2 || n > 4 {
+			t.Errorf("%d calls of 0.00034 $ under a cap of 0.002 $, each reserved at about 0.001 $, want 2 to 4", n)
 		}
 		wantIn(t, "report", report, "**Passage arrêté**")
-		if last := lastLine(out); !strings.HasSuffix(last, "of $0.001") {
+		if last := lastLine(out); !strings.HasSuffix(last, "of $0.002") {
 			t.Errorf("last line %q", last)
 		}
 	})
@@ -423,7 +449,7 @@ func TestReportFile(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		name := day.Format(time.DateOnly) + "-prompt-v1"
+		name := day.Format(time.DateOnly) + "-prompt-v2"
 		var names []string
 		for _, path := range reportsOf(t, dir) {
 			names = append(names, filepath.Base(path))
@@ -491,8 +517,8 @@ func TestGate(t *testing.T) {
 	}{
 		{"every answer is right", func([]result) {}, nil},
 		{"two links missed pass", func(r []result) { links(r, 2, miss) }, nil},
-		{"three links missed do not", func(r []result) { links(r, 3, miss) }, []string{"18 liens justes sur 21, il en faut 19"}},
-		{"a right sentence without any expected word is a missed link", func(r []result) { links(r, 3, otherWords) }, []string{"18 liens justes sur 21, il en faut 19"}},
+		{"three links missed do not", func(r []result) { links(r, 3, miss) }, []string{"24 liens justes sur 27, il en faut 25"}},
+		{"a right sentence without any expected word is a missed link", func(r []result) { links(r, 3, otherWords) }, []string{"24 liens justes sur 27, il en faut 25"}},
 		{"two sentences refused pass", func(r []result) { apart(r, 2, refuse) }, nil},
 		{"three sentences refused do not", func(r []result) { apart(r, 3, refuse) }, []string{"3 réponses refusées par les contrôles, 2 au plus"}},
 		{"one link too many does not", func(r []result) { apart(r, 1, func(r *result) { r.class, r.link = "", "Apporte autre chose." }) }, []string{"1 lien en trop"}},
@@ -520,14 +546,14 @@ func TestGate(t *testing.T) {
 	})
 
 	t.Run("every pair once does not measure it", func(t *testing.T) {
-		tr := trial{pairs: pairs, all: len(pairs), runs: 1, results: whole(func(r []result) { links(r, 7, miss) })[:len(pairs)]}
+		tr := trial{pairs: pairs, all: len(pairs), runs: 1, results: whole(func(r []result) { links(r, 9, miss) })[:len(pairs)]}
 		if measured, faults := tr.gate(tr.count()); measured || len(faults) > 0 {
 			t.Errorf("measured %t, faults %q, want neither", measured, faults)
 		}
 	})
 
 	t.Run("some of the pairs three times do not measure it", func(t *testing.T) {
-		some := slices.DeleteFunc(whole(func(r []result) { links(r, 21, miss) }), func(r result) bool { return r.pair.name > "05" })
+		some := slices.DeleteFunc(whole(func(r []result) { links(r, 27, miss) }), func(r result) bool { return r.pair.name > "05" })
 		tr := trial{pairs: pairs[:4], all: len(pairs), runs: 3, results: some}
 		if measured, faults := tr.gate(tr.count()); measured || len(faults) > 0 {
 			t.Errorf("measured %t, faults %q, want neither", measured, faults)

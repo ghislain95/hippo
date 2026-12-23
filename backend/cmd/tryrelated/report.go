@@ -51,7 +51,7 @@ func (t *trial) write(w io.Writer, s tally, stopped error) error {
 		line("**Seuil de D13 : non mesuré**, il l'est sur toutes les paires jouées %d fois, sans réponse perdue.%s\n", gateRuns, map[bool]string{true: " Échec quand même : " + strings.Join(faults, " ; ") + "."}[len(faults) > 0])
 	}
 	if lowest := t.lowestBytesPerToken(); lowest > 0 {
-		line("Octets par token d'entrée : %.1f au plus bas ; la réserve en compte %d. Sous ce nombre, un appel coûte plus que sa réserve.\n", lowest, reservedBytesPerToken)
+		line("Octets par token d'entrée : %.1f au plus bas ; la réserve en compte %v. Sous ce nombre, un appel coûte plus que sa réserve.\n", lowest, reservedBytesPerToken)
 	}
 	if stopped != nil {
 		line("**Passage arrêté** : %s. %d réponses sur %d.\n", publicReason(stopped), s.answered, t.plays())
@@ -81,7 +81,7 @@ func (t *trial) write(w io.Writer, s tally, stopped error) error {
 				note += " (" + publicReason(r.err) + ")"
 			}
 			line("\n**Essai %d** : %s.", r.run, strings.TrimSuffix(note, "."))
-			said := r.reply.adds
+			said := r.reply.text()
 			if r.class == classUnreadable {
 				said = r.reply.raw
 			}
@@ -96,6 +96,22 @@ func (t *trial) write(w io.Writer, s tally, stopped error) error {
 	}
 	_, err := io.WriteString(w, strings.TrimRight(b.String(), "\n")+"\n")
 	return err
+}
+
+// text is what the answer says: a line for each fact it compares, then its sentence.
+func (r reply) text() string {
+	var b strings.Builder
+	for _, f := range r.compared {
+		fmt.Fprintf(&b, "%s : %s", f.Status, f.Fact)
+		if f.Older != "" {
+			fmt.Fprintf(&b, " / ancienne : %s", f.Older)
+		}
+		b.WriteString("\n")
+	}
+	if r.adds != "" {
+		fmt.Fprintf(&b, "\n%s", r.adds)
+	}
+	return strings.Trim(b.String(), "\n")
 }
 
 func (t *trial) lowestBytesPerToken() (lowest float64) {

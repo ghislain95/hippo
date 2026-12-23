@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -153,7 +154,11 @@ func (e *relateEnv) wantWaiting(t *testing.T, want int) {
 // comparedAs is the answer of a comparison, for 3,000 input and 100 output tokens.
 func comparedAs(t *testing.T, same bool, adds string) analysistest.Answer {
 	t.Helper()
-	input, err := json.Marshal(map[string]any{"same_subject": same, "adds": adds})
+	facts := []map[string]string{}
+	if same {
+		facts = append(facts, map[string]string{"fact": "un ajout", "older": "", "status": "absent"})
+	}
+	input, err := json.Marshal(map[string]any{"same_subject": same, "compared": facts, "adds": adds})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -634,7 +639,7 @@ func TestComparisonBudget(t *testing.T) {
 		if line["level"] != "WARN" || line["input_tokens"] != 50_000.0 || line["output_tokens"] != 100.0 || line["body_bytes"] != size || line["cost_usd"] != 0.00505 {
 			t.Errorf("line %+v, want a warning with 50 000 and 100 tokens for %v bytes", line, size)
 		}
-		if reserved, ok := line["reserved_usd"].(float64); !ok || reserved <= 0 || reserved > 0.001 {
+		if reserved, ok := line["reserved_usd"].(float64); !ok || reserved <= 0 || reserved > 0.0015 {
 			t.Errorf("reserved_usd = %v, want what was reserved", line["reserved_usd"])
 		}
 		for name := range line {
@@ -723,10 +728,13 @@ func TestALinkIsOneSentence(t *testing.T) {
 		e.wantLinked(t, older, newer, adds)
 	})
 
+	known := comparedAs(t, true, adds)
+	known.Result.ToolCalls[0].Input = json.RawMessage(`{"same_subject":true,"compared":[{"fact":"12 € par mois","older":"12 € par mois","status":"same"}],"adds":"` + adds + `"}`)
 	for scenario, answer := range map[string]analysistest.Answer{
-		"Two fiches on different things are not linked":        comparedAs(t, false, ""),
-		"A newer fiche that brings nothing more is not linked": comparedAs(t, true, ""),
-		"A figure of the older fiche alone drops the link":     comparedAs(t, true, "Annonce la version 7.4."),
+		"A sentence without a new fact behind it drops the link": known,
+		"Two fiches on different things are not linked":          comparedAs(t, false, ""),
+		"A newer fiche that brings nothing more is not linked":   comparedAs(t, true, ""),
+		"A figure of the older fiche alone drops the link":       comparedAs(t, true, "Annonce la version 7.4."),
 	} {
 		t.Run(scenario, func(t *testing.T) {
 			e := newRelateEnv(t)
@@ -980,17 +988,21 @@ func TestRelatedItemsLog(t *testing.T) {
 		}
 		for name, want := range map[string]any{
 			"level": "INFO", "user_id": e.userID, "comparisons": 3.0, "links": 1.0, "without_link": 1.0, "dropped": 1.0, "invented": 1.0,
-			"waiting": 0.0, "input_tokens": 9000.0, "output_tokens": 300.0, "cost_usd": 0.0105, "duration_ms": 0.0,
+			"waiting": 0.0, "input_tokens": 9000.0, "output_tokens": 300.0, "duration_ms": 0.0,
 		} {
 			if got := lines[0][name]; got != want {
 				t.Errorf("%s = %v, want %v", name, got, want)
 			}
 		}
+		// A sum of floats: each reserve is added, then replaced by the real cost.
+		if got, ok := lines[0]["cost_usd"].(float64); !ok || math.Abs(got-0.0105) > 1e-9 {
+			t.Errorf("cost_usd = %v, want 0.0105", lines[0]["cost_usd"])
+		}
 		if _, ok := lines[0]["stopped_by"]; ok {
 			t.Errorf("stopped by %v, want the end of the queue", lines[0]["stopped_by"])
 		}
 		logged := strings.ToLower(e.logs.String())
-		for _, word := range []string{"orane", "tyl", "dorvik", "pangolin", "wombat", "comparatif", "installe", "12 €", "15 €"} {
+		for _, word := range []string{"orane", "tyl", "dorvik", "pangolin", "wombat", "comparatif", "installe", "12 €", "15 €", "ajout"} {
 			if strings.Contains(logged, word) {
 				t.Errorf("a line holds %q:\n%s", word, e.logs)
 			}

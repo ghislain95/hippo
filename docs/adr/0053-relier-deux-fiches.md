@@ -27,7 +27,7 @@ La recherche par le sens et ses vecteurs restent en V1.5, comme l'ADR-0024 le di
 
 ## Conséquences
 
-- Environ 0,18 $ par mois pour 600 éléments (estimation du 23 décembre 2026, avec la consigne écrite), au plus 0,44 $ au plafond de chaque jour.
+- Environ 0,33 $ par mois pour 600 éléments (estimation du 23 décembre 2026, avec la version 2 de la consigne), environ 0,81 $ à 40 comparaisons chaque jour, et plus si les fiches sont très longues : seul le budget du mois borne la dépense (RG-81).
 - Un chemin de plus vers l'IA, avec son propre test obligatoire de RG-12.
 - Le lien arrive jusqu'à 15 minutes après l'analyse.
 - Deux noms différents pour un même sujet donnent un lien manqué. C'est voulu : le silence coûte moins que le bruit.
@@ -40,6 +40,6 @@ La recherche par le sens et ses vecteurs restent en V1.5, comme l'ADR-0024 le di
 - **Compléter ou réécrire l'ancienne fiche** : écarté par Ghislain. Deux sources mélangées (RG-37), une position de lecture perdue (RG-62), et le texte d'un élément supprimé ou devenu privé qui resterait dans un autre.
 - **Relier sans IA, par sujet commun** : gratuit, mais sans rien dire de l'intérêt du lien ; deux restaurants de Lille seraient reliés.
 - **Des vecteurs** : un modèle à faire tourner sur le NAS pour mesurer une proximité, alors qu'il faut savoir si c'est la même chose.
-- **Un batch**, à moitié prix : 8 centimes de moins par mois, contre un second cycle d'envoi, de suivi et de reprise, et des heures entre la relecture de « Privé » et la réponse.
+- **Un batch**, à moitié prix : 16 centimes de moins par mois, contre un second cycle d'envoi, de suivi et de reprise, et des heures entre la relecture de « Privé » et la réponse.
 - **Dans l'analyse elle-même** : les sujets n'existent pas avant la réponse, une autre fiche à côté du contenu invite l'IA à les mélanger, et tout le jeu de test serait à repayer.
 - **Cacher le lien d'un élément privé au lieu de l'effacer** : chaque lecture devrait y penser ; un oubli le montrerait ou l'exporterait.

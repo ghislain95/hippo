@@ -147,7 +147,9 @@ func (f *comparing) analysedAll(t *testing.T, contents ...content) []string {
 // links makes the service link every pair by adds, for 3,000 input and 100 output tokens.
 func (f *comparing) links(t *testing.T, adds string) {
 	t.Helper()
-	input, err := json.Marshal(map[string]any{"same_subject": true, "adds": adds})
+	input, err := json.Marshal(map[string]any{
+		"same_subject": true, "compared": []map[string]string{{"fact": "un ajout", "older": "", "status": "absent"}}, "adds": adds,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

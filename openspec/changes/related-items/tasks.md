@@ -41,17 +41,17 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 7. The trial, with Ghislain's agreement
 
-- [x] 7.1 The 14 pairs of appendix B with their expected words, a test that loads them (`cmd/tryrelated`) and builds their requests (`TestHighestRelateCost`); a sentence without any of the expected words counts as a missed link; `cmd/tryrelated`, `make try-related` (`DRY_RUN=1`, `PAIRS`, `RUNS`, `MAX_USD`), the cap a constant; `docs/prompt/eval-set.md`. **Ghislain can read the pairs in the pull request; nothing in them is real**
+- [x] 7.1 The first 14 pairs of appendix B with their expected words, a test that loads them (`cmd/tryrelated`) and builds their requests (`TestHighestRelateCost`); a sentence without any of the expected words counts as a missed link; `cmd/tryrelated`, `make try-related` (`DRY_RUN=1`, `PAIRS`, `RUNS`, `MAX_USD`), the cap a constant; `docs/prompt/eval-set.md`. **Ghislain can read the pairs in the pull request; nothing in them is real**
 - [x] 7.2 `code-reviewer` on the prompt, the pairs and the command before any paid call; `make try-related DRY_RUN=1`, its figures written in design.md
-- [ ] 7.3 **Stop: Ghislain's yes on the trial**, 42 plays, 0.02 $ at most. Read every sentence; the gate of D13, the results in design.md, the report committed
-- [ ] 7.4 Gate missed: one correction, version 2, the 42 plays again, 0.02 $ at most, **with his yes**. Missed again: stop and tell him
+- [ ] 7.3 **Stop: Ghislain's yes on the trial**, 42 plays, 0.02 $ at most. Read every sentence; the gate of D13, the results in design.md, the report committed. Played on 23 December 2026: gate missed, 0.0134 $ (D13)
+- [ ] 7.4 Gate missed: one correction, version 2 (the facts compared before the sentence, 4 new pairs, a reserve at 1.5 bytes a token), 54 plays, 0.04 $ at most, **with his yes**. Missed again: stop and tell him
 
 ## 8. The app
 
-- [ ] 8.1 `related.ts` (pure): the relation, the fold, the absent member, the missing item. Scenarios of « The fiche shows what the other fiches bring »
-- [ ] 8.2 `RelatedFiches` in the fiche and the titles read by `getFicheEntry` (D11): scenarios of « A link opens the other fiche » and « The links move nothing in the fiche »
-- [ ] 8.3 The removal: scenarios of « A link is removed from the fiche, with the network »
-- [ ] 8.4 Docs: `docs/spec-v1.md` (the fiche screen), `docs/dev/conventions-app.md` if a pattern is new. The list « À vérifier sur l'appareil » kept with the next grouped check of the redesign
+- [x] 8.1 `related.ts` (pure): the relation, the fold, the absent member, the missing item. Scenarios of « The fiche shows what the other fiches bring »
+- [x] 8.2 `RelatedFiches` in the fiche and the titles read by `getFicheEntry` (D11): scenarios of « A link opens the other fiche » and « The links move nothing in the fiche »
+- [x] 8.3 The removal: scenarios of « A link is removed from the fiche, with the network »
+- [x] 8.4 Docs: `docs/spec-v1.md` (the fiche screen), `docs/dev/conventions-app.md` if a pattern is new. The list « À vérifier sur l'appareil » kept with the next grouped check of the redesign
 
 ## 9. Integration checks
 

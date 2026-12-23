@@ -40,7 +40,7 @@ func pairNamed(t *testing.T, name string) pair {
 	return pairs[i]
 }
 
-// The gate of the trial counts on 7 pairs to link and 7 to leave apart (docs/prompt/related/README.md).
+// The gate of the trial counts on 9 pairs to link and 9 to leave apart (docs/prompt/related/README.md).
 func TestPairs(t *testing.T) {
 	pairs := mustLoadPairs(t)
 	links := 0
@@ -49,8 +49,8 @@ func TestPairs(t *testing.T) {
 			links++
 		}
 	}
-	if len(pairs) != 14 || links != 7 {
-		t.Fatalf("%d pairs, %d to link; want 14 and 7", len(pairs), links)
+	if len(pairs) != 18 || links != 9 {
+		t.Fatalf("%d pairs, %d to link; want 18 and 9", len(pairs), links)
 	}
 
 	for _, p := range pairs {
@@ -120,7 +120,7 @@ func checkExample(t *testing.T, p pair) {
 // What makes a pair hard is in its texts: lost in a rewriting, the pair would pass for nothing.
 func TestPairsKeepTheirTrap(t *testing.T) {
 	t.Run("two fiches that say the same hold the same facts", func(t *testing.T) {
-		for _, name := range []string{"06-older-version", "11-same-news", "12-short-reel"} {
+		for _, name := range []string{"06-older-version", "11-same-news", "12-short-reel", "15-same-reopening", "16-older-release"} {
 			p := pairNamed(t, name)
 			if n := factcheck.Invented(p.Newer.all(), p.Older.Title, p.Older.text()); n > 0 {
 				t.Errorf("%s: %d facts of the newer fiche are not in the older one", name, n)
@@ -144,18 +144,22 @@ func TestPairsKeepTheirTrap(t *testing.T) {
 		}
 	})
 
-	t.Run("a price that contradicts another is only in its own fiche", func(t *testing.T) {
-		p := pairNamed(t, "05-price-changed")
-		if factcheck.Invented(p.Older.text(), p.Newer.Title, p.Newer.text()) == 0 || factcheck.Invented(p.Newer.text(), p.Older.Title, p.Older.text()) == 0 {
-			t.Error("the two fiches do not contradict each other")
+	t.Run("a value that contradicts another is only in its own fiche", func(t *testing.T) {
+		for _, name := range []string{"05-price-changed", "17-season-changed"} {
+			p := pairNamed(t, name)
+			if factcheck.Invented(p.Older.text(), p.Newer.Title, p.Newer.text()) == 0 || factcheck.Invented(p.Newer.text(), p.Older.Title, p.Older.text()) == 0 {
+				t.Errorf("%s: the two fiches do not contradict each other", name)
+			}
 		}
 	})
 
-	t.Run("a count of the ideas of the book would be invented", func(t *testing.T) {
-		p := pairNamed(t, "07-book-note")
-		for _, count := range []string{"quatre", "cinq", "4", "5"} {
-			if factcheck.Invented("Donne "+count+" conseils pour organiser sa semaine.", p.Newer.Title, p.Newer.text()) == 0 {
-				t.Errorf("the newer fiche holds %q: a count would pass", count)
+	t.Run("a count of the ideas of a fiche would be invented", func(t *testing.T) {
+		for _, name := range []string{"07-book-note", "18-uncounted-tips"} {
+			p := pairNamed(t, name)
+			for _, count := range []string{"quatre", "cinq", "4", "5"} {
+				if factcheck.Invented("Donne "+count+" conseils.", p.Newer.Title, p.Newer.text()) == 0 {
+					t.Errorf("%s: the newer fiche holds %q: a count would pass", name, count)
+				}
 			}
 		}
 	})

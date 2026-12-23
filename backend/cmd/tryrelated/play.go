@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"time"
-	"unicode/utf8"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis"
 	"github.com/ghislain95/hippo/backend/internal/capture"
@@ -23,11 +22,12 @@ import (
 // by the store, and analysis.Pass finds them, reads them again, reserves the cost, sends the request,
 // checks the answer and writes the link. Nothing of it is written twice here.
 
-// What the likely cost of a call is made of (related-items design, appendix C).
+// What the likely cost of a call is made of (related-items design, appendix C). The input follows the 42
+// calls of the first trial, within 2 %; the answer, with its facts, is an estimate.
 const (
-	charactersPerToken = 2.67
-	toolTokens         = 300
-	likelyAnswer       = 80
+	bytesPerToken = 2.38
+	toolTokens    = 325
+	likelyAnswer  = 350
 )
 
 // errNotSent is what a dry run answers to the pass, which then keeps the highest cost of the call.
@@ -39,7 +39,6 @@ type meter struct {
 	// reserved is what the database holds for the call, read as it leaves.
 	reserved    func(ctx context.Context) (float64, error)
 	calls       int
-	characters  int
 	bytes       int64
 	reservedUSD float64
 	answer      *analysis.Result
@@ -58,9 +57,7 @@ func (m *meter) Message(ctx context.Context, body io.ReadSeeker, size int64) (an
 		return analysis.Result{}, m.err
 	}
 	if m.Analyzer == nil {
-		raw, err := io.ReadAll(body)
-		m.characters = utf8.RuneCount(raw)
-		m.err = errors.Join(errNotSent, err)
+		m.err = errNotSent
 		return analysis.Result{}, m.err
 	}
 	start := time.Now()
@@ -141,7 +138,7 @@ func (t *trial) compare(ctx context.Context, p pair, leftUSD float64) (r result,
 	}
 	switch {
 	case errors.Is(m.err, errNotSent):
-		r.likelyUSD = analysis.CallCost(analysis.Usage{Input: int64(float64(m.characters)/charactersPerToken) + toolTokens, Output: likelyAnswer}, prices)
+		r.likelyUSD = analysis.CallCost(analysis.Usage{Input: int64(float64(m.bytes)/bytesPerToken) + toolTokens, Output: likelyAnswer}, prices)
 	case m.calls == 0 && line.stoppedBy == "budget_reached":
 		return r, errCap
 	case m.calls == 0 && followed != nil:

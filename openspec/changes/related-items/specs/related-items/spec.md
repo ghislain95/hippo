@@ -108,7 +108,12 @@ A link SHALL hold one sentence that says what the item captured last contains an
 - **THEN** neither item has a link, and the AI service received one comparison
 
 ### Requirement: The sentence of a link is checked before it is kept
-A sentence SHALL be kept only when it is one line of 200 characters at most, without tabulation, separator of lines, formatting nor any address, and when each number, version and option of a command it cites is in the title or the text of the newer fiche. A command in plain words, another month beside the same day and another currency beside the same amount are not seen by this check: the prompt forbids them, and its trial reads for them. Otherwise, as for an answer that cannot be read, there SHALL be no link: the sentence is never corrected nor asked again (RG-37, RG-144).
+Before its sentence, the AI service SHALL give the facts of the newer fiche that it compared, each with whether the older one says the same, something different or nothing. Without a fact that is different or absent there SHALL be no link, whatever the sentence says. These facts SHALL be neither kept nor logged. A sentence SHALL be kept only when it is one line of 200 characters at most, without tabulation, separator of lines, formatting nor any address, and when each number, version and option of a command it cites is in the title or the text of the newer fiche. A command in plain words, another month beside the same day and another currency beside the same amount are not seen by this check: the prompt forbids them, and its trial reads for them. Otherwise, as for an answer that cannot be read, there SHALL be no link: the sentence is never corrected nor asked again (RG-37, RG-144).
+
+#### Scenario: A sentence without a new fact behind it drops the link
+- **GIVEN** an AI service that answers the same thing with a sentence, and that the older fiche already says every fact it compared
+- **WHEN** the analyses are followed
+- **THEN** neither item has a link
 
 #### Scenario: A figure the newer fiche does not hold drops the link
 - **GIVEN** a newer fiche that says « 12 € par mois », and a sentence that says « 15 € par mois »
@@ -129,7 +134,7 @@ A sentence SHALL be kept only when it is one line of 200 characters at most, wit
 - **THEN** neither item has a link
 
 #### Scenario: An answer that cannot be read drops the link
-- **WHEN** the AI service answers without the expected members, or an answer cut by its output cap
+- **WHEN** the AI service answers without the expected members, with a fact that does not say how the older fiche compares, or with an answer cut by its output cap
 - **THEN** neither item has a link, the real cost counts, and the pair is not asked again
 
 ### Requirement: The comparisons follow the analyses, a few at a time
@@ -189,7 +194,7 @@ When a comparison gets no answer, or an answer that says the service is overload
 - **THEN** the AI service received three comparisons
 
 ### Requirement: The budget is checked and the highest cost reserved before each comparison
-Before each comparison the service SHALL record its highest cost, in the write that lets it leave, and SHALL refuse it when it could bring the spend of the month to the budget. The answer SHALL replace the highest cost by the real one, which SHALL raise the cost of the item compared; a comparison without answer SHALL keep its highest cost, and one the service refuses or is too overloaded to do SHALL cost nothing. The highest cost rests on an assumption, a token for two bytes of the request: an answer that costs more SHALL be logged as a warning, in figures (RG-80, RG-81, RG-105, RG-144).
+Before each comparison the service SHALL record its highest cost, in the write that lets it leave, and SHALL refuse it when it could bring the spend of the month to the budget. The answer SHALL replace the highest cost by the real one, which SHALL raise the cost of the item compared; a comparison without answer SHALL keep its highest cost, and one the service refuses or is too overloaded to do SHALL cost nothing. The highest cost rests on an assumption, a token for 1.5 bytes of the request: an answer that costs more SHALL be logged as a warning, in figures (RG-80, RG-81, RG-105, RG-144).
 
 #### Scenario: A comparison that could reach the budget does not leave
 - **GIVEN** a month whose spend plus the highest cost of a comparison reaches the budget

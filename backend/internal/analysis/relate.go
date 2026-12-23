@@ -201,7 +201,7 @@ func (p *Pass) compare(ctx context.Context, line *relatedLine, item store.Compar
 	line.inputTokens += answer.Usage.Input
 	line.outputTokens += answer.Usage.Output
 	cost := CallCost(answer.Usage, p.cfg.Prices)
-	if cost > highest { // the reserve is an assumption, a token for two bytes (design D6)
+	if cost > highest { // the reserve is an assumption, a token for 1.5 bytes (design D6)
 		p.cfg.Logger.LogAttrs(ctx, slog.LevelWarn, "comparison over its reserve", slog.String("user_id", line.userID),
 			slog.Int64("input_tokens", answer.Usage.Input), slog.Int64("output_tokens", answer.Usage.Output), slog.Int("body_bytes", len(body)),
 			slog.Float64("cost_usd", cost), slog.Float64("reserved_usd", highest))

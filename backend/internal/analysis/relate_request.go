@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -19,8 +20,9 @@ import (
 // tags, identifier, date, nor the sentence of a link.
 
 const (
-	// relateMaxTokens caps the answer: two members, one of them a short sentence.
-	relateMaxTokens = 300
+	// relateMaxTokens caps the answer: four facts, each with what the older fiche says of it, and a short
+	// sentence. Such an answer holds about 400 tokens, and one cut by its cap makes no link.
+	relateMaxTokens = 1_000
 	// maxNewerText is the most characters of the title and of the text of the newer fiche that leave:
 	// what is cut there costs a link at worst.
 	maxNewerText = 8_000
@@ -32,7 +34,7 @@ const (
 // Classes of an answer that makes no link (design D8), counted by the log line of the follow-up.
 const (
 	relateDifferent   = "different"    // not the same subject
-	relateNothingMore = "nothing_more" // the newer fiche brings nothing more
+	relateNothingMore = "nothing_more" // the newer fiche brings nothing more, by its facts or its sentence
 	relateForm        = "form"         // a sentence out of its form
 	relateInvented    = "invented"     // a sentence that cites what the newer fiche does not hold
 	relateUnreadable  = "unreadable"   // no answer in the form asked
@@ -144,11 +146,33 @@ func relateBody(model string, p prompt.Related, fiches comparedFiches) ([]byte, 
 	return body, nil
 }
 
-// highestRelateCost is what the comparison of body may cost at most: a token for two bytes, when a token
-// of French holds 2.67 characters, and the whole cap of its answer (design D6).
+// highestRelateCost is what the comparison of body may cost at most: a token for 1.5 bytes, when the first
+// trial measured 2.0 at the lowest, and the whole cap of its answer (design D6).
 func highestRelateCost(body []byte, prices Prices) float64 {
-	return CallCost(Usage{Input: int64(len(body)+1) / 2, Output: relateMaxTokens}, prices)
+	return CallCost(Usage{Input: int64(2*len(body)+2) / 3, Output: relateMaxTokens}, prices)
 }
+
+// What the older fiche says of a fact of the newer one, by an answer.
+const (
+	factSame      = "same"
+	factDifferent = "different"
+	factAbsent    = "absent"
+)
+
+// comparedFact is a fact of the newer fiche beside what the older one says of it. The model writes them
+// before its sentence, so that it compares first; nothing of them is kept nor logged.
+type comparedFact struct {
+	Fact   *string `json:"fact"`
+	Older  *string `json:"older"`
+	Status string  `json:"status"`
+}
+
+func (f comparedFact) readable() bool {
+	return f.Fact != nil && strings.TrimSpace(*f.Fact) != "" && f.Older != nil &&
+		(f.Status == factSame || f.Status == factDifferent || f.Status == factAbsent)
+}
+
+func (f comparedFact) known() bool { return f.Status == factSame }
 
 // readRelation returns the sentence of the link that answer makes between two fiches, newer being the
 // last captured as it was sent, or "" and the class of what makes none. A sentence is never corrected:
@@ -158,18 +182,23 @@ func readRelation(answer Result, newer comparedFiche) (adds, class string) {
 		return "", relateUnreadable
 	}
 	var said struct {
-		SameSubject *bool   `json:"same_subject"`
-		Adds        *string `json:"adds"`
+		SameSubject *bool          `json:"same_subject"`
+		Compared    []comparedFact `json:"compared"`
+		Adds        *string        `json:"adds"`
 	}
 	if err := json.Unmarshal(answer.ToolCalls[0].Input, &said); err != nil || said.SameSubject == nil || said.Adds == nil {
 		return "", relateUnreadable
 	}
+	if !*said.SameSubject {
+		return "", relateDifferent // whole without its facts: there is nothing to compare
+	}
+	if said.Compared == nil || slices.ContainsFunc(said.Compared, func(f comparedFact) bool { return !f.readable() }) {
+		return "", relateUnreadable
+	}
 	adds = strings.TrimSpace(*said.Adds)
 	switch {
-	case !*said.SameSubject:
-		return "", relateDifferent
-	case adds == "":
-		return "", relateNothingMore
+	case adds == "", !slices.ContainsFunc(said.Compared, func(f comparedFact) bool { return !f.known() }):
+		return "", relateNothingMore // whatever the sentence says, no fact is new
 	case !isSentence(adds):
 		return "", relateForm
 	case !sentenceHolds(adds, newer.Title, newer.Text):
