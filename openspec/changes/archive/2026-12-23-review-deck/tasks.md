@@ -51,8 +51,8 @@ Tests come first in each group and carry the names of their scenarios. No contra
 
 ## 8. End
 
-- [ ] 8.1 « À vérifier sur l'appareil » of design.md copied into the list of the grouped look of the redesign; nothing of it said as seen
-- [ ] 8.2 `make check` green; `code-reviewer`, `/web-design-guidelines` and `/review-animations` on the uncommitted diff, findings settled; `/opsx:verify`
-- [ ] 8.3 `/opsx:archive` and post-archive: Purpose of `review-screen` (cards, list), E10-07 in `docs/backlog.md`, graph
-- [ ] 8.4 Just before the merge: `main` merged into the branch, RG-148 settled against `main` and the open pull requests
-- [ ] 8.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 8.1 « À vérifier sur l'appareil » of design.md copied into the list of the grouped look of the redesign; nothing of it said as seen
+- [x] 8.2 `make check` green; `code-reviewer`, `/web-design-guidelines` and `/review-animations` on the uncommitted diff, findings settled; `/opsx:verify`
+- [x] 8.3 `/opsx:archive` and post-archive: Purpose of `review-screen` (cards, list), E10-07 in `docs/backlog.md`, graph
+- [x] 8.4 Just before the merge: `main` merged into the branch, RG-148 settled against `main` and the open pull requests
+- [x] 8.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
