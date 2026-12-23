@@ -11,7 +11,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// The tests of this file follow openspec/changes/related-items/specs/related-items/spec.md at the level
+// The tests of this file follow openspec/specs/related-items/spec.md at the level
 // of the store: which pairs are to compare (RG-144, design D2). One subtest per scenario, named after
 // it, grouped by requirement.
 

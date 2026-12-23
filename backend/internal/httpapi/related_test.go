@@ -14,7 +14,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// The tests of this file follow openspec/changes/related-items/specs: what a client sees of the links
+// The tests of this file follow openspec/specs: what a client sees of the links
 // between two items (E9-11, RG-144), one subtest per scenario, named after it, grouped by requirement.
 // The links are written by the store function of the pipeline (storetest.Relate).
 

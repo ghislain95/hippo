@@ -1,7 +1,7 @@
 # markdown-export Specification
 
 ## Purpose
-Describes the Markdown export of `GET /api/export`: a zip archive, built on demand and streamed, that gives the user every live item as one Markdown file in its category folder, with its front matter, capture note, fiche with its free sections, annotations and images, readable in Obsidian, and never stored (RG-91, RG-92, ADR-0007).
+Describes the Markdown export of `GET /api/export`: a zip archive, built on demand and streamed, that gives the user every live item as one Markdown file in its category folder, with its front matter, capture note, fiche with its free sections, links to other fiches, annotations and images, readable in Obsidian, and never stored (RG-91, RG-92, ADR-0007).
 
 Terms used below: **the user** is the authenticated user, **another user** a second user of the same database; **the archive** is the body of a `200` answer to `GET /api/export`; **the root folder** is the folder `hippo-export-<date>/` that holds every entry of the archive; **an item's file** is its Markdown file in the archive; **AI text** is any text of a fiche. Every scenario runs on a real SQLite database with every migration applied and real image files in the assets directory; dates come from a clock the test sets; states the API cannot produce (a category gone under an item, a missing image file) are written by test fixtures. The French labels and the Markdown of each fiche field are the table « Labels and rendering » of the design.
 
@@ -87,7 +87,7 @@ An item's file SHALL start with a YAML front matter holding, in this order: `tit
 - **THEN** its front matter has `category` with `"IA"`, then `other_categories` with `"Infra"` and `"IA › Modèles"`, in the order of the category ids, then `tags`
 
 ### Requirement: An item's file follows a fixed order
-After the front matter, an item's file SHALL hold, in this order: the title as a level-1 heading, its images, its capture note under « Note de capture » (or, for an item of kind `note`, its text under « Note »), its fiche, then its annotations under « Annotations ». A part the item does not have SHALL be left out with its heading (RG-45, RG-91).
+After the front matter, an item's file SHALL hold, in this order: the title as a level-1 heading, its images, its capture note under « Note de capture » (or, for an item of kind `note`, its text under « Note »), its fiche, its links under « Dans tes autres fiches », then its annotations under « Annotations ». Each link SHALL give its sentence and the title of the other item, « Complétée par » or « Complète », as text; the heading SHALL be followed by the words that say the AI wrote them. A part the item does not have SHALL be left out with its heading (RG-45, RG-91, RG-144, RG-145).
 
 #### Scenario: An analysed link reads in order
 - **GIVEN** an analysed link with a preview image, a capture note and annotations
@@ -98,6 +98,16 @@ After the front matter, an item's file SHALL hold, in this order: the title as a
 - **GIVEN** an analysed item of kind `note`
 - **WHEN** the user exports
 - **THEN** its text is under the heading « Note » and the file has no heading « Note de capture »
+
+#### Scenario: The links of an item are between its fiche and its annotations
+- **GIVEN** an analysed item with annotations, linked to the newer « Orane sur un NAS » with « Donne la commande de sauvegarde. »
+- **WHEN** the user exports
+- **THEN** its file holds, after the fiche and before « Annotations », the heading « Dans tes autres fiches », the words that say the AI wrote it, the sentence and « Complétée par « Orane sur un NAS » », and the file of the other item holds the sentence and « Complète » with its title
+
+#### Scenario: The title of a link cannot break the file
+- **GIVEN** a link to an item whose title holds Markdown characters and a line break
+- **WHEN** the user exports
+- **THEN** the title is read as plain text on one line, and the heading « Annotations » that follows is still a heading
 
 ### Requirement: The fiche is rendered by its own template
 The fiche SHALL be rendered from its stored JSON by the template it names, for each of the 8 templates, with the labels of the design, whatever the item's current content type (RG-43, RG-60, RG-72, ADR-0007, ADR-0011).

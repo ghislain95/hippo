@@ -1,7 +1,7 @@
 # offline-sync Specification
 
 ## Purpose
-Describes what the app pulls into its offline cache through `GET /api/sync`: a full sync of the user's live items, categories, content types and tags, then incremental syncs of what changed since a sync token, deletions as tombstones, page by page, the date of the last review on every page, and when a token or cursor is refused so that the app drops its cache and syncs everything again, including a token older than a purged tombstone.
+Describes what the app pulls into its offline cache through `GET /api/sync`: a full sync of the user's live items with their links to one another, categories, content types and tags, then incremental syncs of what changed since a sync token, deletions as tombstones, page by page, the date of the last review on every page, and when a token or cursor is refused so that the app drops its cache and syncs everything again, including a token older than a purged tombstone.
 
 Terms used below: **the user** is the authenticated user, **another user** a second user of the same database; a **row** is an item, a category, a content type or a tag; a **tombstone** is the `{id, deleted_at}` of a deleted row (a content type by its key); a **full sync** is a sync without `sync_token`, an **incremental sync** one with it; the **modification sequence** is the database-wide counter every write of a row advances (ADR-0035). Every scenario runs on a real SQLite database with every migration applied, in a temporary folder; deleted rows, renamed tags and content types, and the dates of tokens are written by test fixtures or set by a fake clock.
 
@@ -574,3 +574,21 @@ An item whose screen outcome changes SHALL be answered by the next incremental s
 - **GIVEN** a copy in the app that holds a reel synced before the update, without the screen members
 - **WHEN** its fiche is opened offline
 - **THEN** the fiche shows its sources as before, and no screen
+
+### Requirement: A link brings its two items again
+Making, replacing or removing a link SHALL bring both its items in the next incremental sync, with their `related`, even when nothing else of them changes; a comparison without link SHALL bring only the item whose cost it raised. The update that brings the links MUST NOT bring any item again (RG-97, RG-144, ADR-0035).
+
+#### Scenario: A new link comes with the next sync
+- **GIVEN** an old item synced long ago, and a newer one synced after its analysis
+- **WHEN** they are linked, then the user sends a sync with the last token
+- **THEN** the sync answers both items with their link
+
+#### Scenario: A comparison without link does not bring the older item
+- **GIVEN** two items synced after their analysis
+- **WHEN** a comparison does not link them, then the user sends a sync with the last token
+- **THEN** the sync answers the item analysed last, with its new cost, and not the other
+
+#### Scenario: The update of the links brings no item again
+- **GIVEN** a database of before the update with analysed items, and a token of its last sync
+- **WHEN** the backend starts with the update and the user sends a sync with that token
+- **THEN** the sync answers no item
