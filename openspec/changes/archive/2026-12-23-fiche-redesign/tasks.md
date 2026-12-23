@@ -39,8 +39,8 @@ Tests come first in each group and carry the names of their scenarios. No contra
 
 ## 6. End
 
-- [ ] 6.1 The inventory table of design.md checked line by line against the code; « À vérifier sur l'appareil » copied into the list of the grouped look of the redesign; nothing of it said as seen
-- [ ] 6.2 `make check` green; `code-reviewer`, `/web-design-guidelines` and `/review-animations` on the uncommitted diff, findings settled; `/opsx:verify`
-- [ ] 6.3 `/opsx:archive` and post-archive: Purpose of `fiche-contents` and `app-motion`, E10-05 in `docs/backlog.md`, graph
-- [ ] 6.4 Just before the merge: `main` merged into the branch, RG-145 and RG-149 settled against `main` and the open pull requests
-- [ ] 6.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 6.1 The inventory table of design.md checked line by line against the code; « À vérifier sur l'appareil » copied into the list of the grouped look of the redesign; nothing of it said as seen
+- [x] 6.2 `make check` green; `code-reviewer`, `/web-design-guidelines` and `/review-animations` on the uncommitted diff, findings settled; `/opsx:verify`
+- [x] 6.3 `/opsx:archive` and post-archive: Purpose of `fiche-contents` and `app-motion`, E10-05 in `docs/backlog.md`, graph
+- [x] 6.4 Just before the merge: `main` merged into the branch, RG-145 and RG-149 settled against `main` and the open pull requests
+- [x] 6.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
