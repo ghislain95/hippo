@@ -52,7 +52,7 @@
 - **THEN** « Compatibilité » is on no page, and is on the fiche
 
 ### Requirement: A step of a recipe recalls the quantities of what it names
-Under the text of a step, « Dans cette étape » SHALL list the ingredients of the recipe the step names for certain, in the order of the recipe, each with its quantity as the fiche shows it, recalculated when the portions are changed, under the words « Quantités pour toute la recette ». An ingredient without quantity, one whose name the step does not give whole enough to be sure, and one whose name is shared by two ingredients SHALL be left out; with none, nothing SHALL be shown. The text of the step SHALL stay as the fiche shows it (RG-41, RG-108, RG-150).
+Under the text of a step, « Dans cette étape » SHALL list the ingredients of the recipe the step names for certain, in the order of the recipe, each with its quantity as the fiche shows it, recalculated when the portions are changed, under the words « Quantités pour toute la recette ». An ingredient without quantity, one whose name the step does not give whole enough to be sure, one whose name may be another thing in the step (a verb, a dish, what is being made), and one whose name is shared by two ingredients SHALL be left out; with none, nothing SHALL be shown. The text of the step SHALL stay as the fiche shows it (RG-41, RG-108, RG-150).
 
 #### Scenario: A step recalls the quantities it needs
 - **GIVEN** a recipe with « 200 g » of « farine » and « 3 » « œufs », and a step « Mélanger la farine et les œufs. »

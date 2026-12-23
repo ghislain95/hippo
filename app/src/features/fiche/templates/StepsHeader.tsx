@@ -1,0 +1,76 @@
+import { StyleSheet, View } from 'react-native';
+
+import { tint } from '@/ui/colour';
+import { Icon } from '@/ui/Icon';
+import { Pressable } from '@/ui/motion/Pressable';
+import { ThemedText } from '@/ui/ThemedText';
+import { useTheme } from '@/ui/theme/useTheme';
+
+import { stepModeTexts, templateTexts } from '../texts';
+import { SectionTitle } from './SectionTitle';
+
+type Props = {
+  /** « Pas à pas », or « Reprendre à l'étape N ». */
+  label: string;
+  /** What VoiceOver says of « Pas à pas », which the fiche already has at its top. */
+  openLabel: string;
+  onOpen: () => void;
+};
+
+/** « Étapes », with « Pas à pas » beside it: a pill, its touch area 44 points high. */
+export function StepsHeader({ label, openLabel, onOpen }: Props) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.header, { gap: theme.spacing.sm }]}>
+      <SectionTitle title={templateTexts.steps} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label === stepModeTexts.open ? openLabel : label}
+        onPress={onOpen}
+        style={[styles.button, { minHeight: theme.sizes.target }]}
+      >
+        {({ pressed }) => (
+          <View
+            style={[
+              styles.pill,
+              {
+                gap: theme.spacing.xs,
+                paddingVertical: theme.spacing.xs,
+                paddingHorizontal: theme.spacing.md,
+                borderRadius: theme.radius.pill,
+                backgroundColor: pressed
+                  ? theme.colors.border
+                  : tint(theme.colors.accent, theme.colors.surface),
+              },
+            ]}
+          >
+            <Icon name="play.fill" size="caption" color="accent" />
+            <ThemedText size="callout" weight="semibold" color="accent" style={styles.label}>
+              {label}
+            </ThemedText>
+          </View>
+        )}
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  button: {
+    justifyContent: 'center',
+    maxWidth: '100%',
+  },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  label: {
+    flexShrink: 1,
+  },
+});

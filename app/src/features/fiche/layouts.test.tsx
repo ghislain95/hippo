@@ -159,22 +159,28 @@ describe('The essential comes first in every fiche', () => {
 });
 
 describe('The main gesture of a fiche is at its top', () => {
-  const cooking = () => within(screen.getByTestId('cooking-mode'));
+  const cooking = () => within(screen.getByTestId('step-mode'));
   const top = () => template().getByRole('button', { name: 'Pas à pas' });
-  const besideSteps = () => template().getByRole('button', { name: 'Suivre la recette pas à pas' });
   const ticked = (place: ReturnType<typeof template>) =>
     place
       .getAllByRole('checkbox')
       .filter((row) => row.props.accessibilityState.checked)
       .map((row) => plainSpaces(textOf(row)));
 
-  test('Pas à pas is at the top and beside the steps', async () => {
-    await openFiche([anAnalysedItem(recipeExample(), { title: 'Pâtes au citron' })]);
+  test.each([
+    ['recipe', 'Suivre la recette pas à pas', ['Cuisson', 'Pas à pas', 'Ingrédients']],
+    ['tutorial', 'Suivre le tutoriel pas à pas', ['Objectif', 'Pas à pas', 'Prérequis']],
+  ] as const)(
+    'Pas à pas is at the top and beside the steps (%s)',
+    async (name, label, beginning) => {
+      await openFiche([anAnalysedItem(EXAMPLES[name], { title: 'Exemple' })]);
 
-    expectInOrder(['Cuisson', 'Pas à pas', 'Ingrédients', 'Étapes', 'Pas à pas']);
-    expect(top()).toBeVisible();
-    expect(besideSteps()).toBeVisible();
-  });
+      expectInOrder([...beginning, 'Étapes', 'Pas à pas']);
+      expect(template().getAllByText('Pas à pas')).toHaveLength(2);
+      expect(top()).toBeVisible();
+      expect(template().getByRole('button', { name: label })).toBeVisible();
+    },
+  );
 
   test('Both buttons open the whole Pas à pas', async () => {
     const fiche = recipeExample();
@@ -200,10 +206,13 @@ describe('The main gesture of a fiche is at its top', () => {
     await press(cooking().getByRole('button', { name: 'Suivante' }));
     expect(cooking().getByRole('header', { name: 'Étape 1 sur 3' })).toBeVisible();
     await press(cooking().getByRole('button', { name: 'Fermer' }));
-    expect(screen.queryByTestId('cooking-mode')).toBeNull();
+    expect(screen.queryByTestId('step-mode')).toBeNull();
 
-    await press(besideSteps());
-    expect(cooking().getByRole('header', { name: 'Ingrédients' })).toBeVisible();
+    // The one at the top, then the one beside « Étapes ».
+    const [, besideSteps] = template().getAllByRole('button', { name: "Reprendre à l'étape 1" });
+    await press(besideSteps!);
+    expect(cooking().getByRole('header', { name: 'Étape 1 sur 3' })).toBeVisible();
+    await press(cooking().getByRole('button', { name: 'Précédente' }));
     expect(ticked(cooking())).toEqual(['300 g spaghetti', '60 g parmesan râpé']);
     expect(cooking().getByText('3 personnes')).toBeVisible();
     for (const [index, step] of fiche.steps.entries()) {
@@ -214,7 +223,7 @@ describe('The main gesture of a fiche is at its top', () => {
     }
     await press(cooking().getByRole('button', { name: 'Terminé' }));
 
-    expect(screen.queryByTestId('cooking-mode')).toBeNull();
+    expect(screen.queryByTestId('step-mode')).toBeNull();
     const once = [
       { call: 'activate', tag: 'hippo-cooking' },
       { call: 'deactivate', tag: 'hippo-cooking' },
