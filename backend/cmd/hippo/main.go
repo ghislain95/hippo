@@ -143,13 +143,17 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 		return err
 	}
 
-	// The fixed part of the prompt and the classify_item tool are embedded, as the prompt of the
-	// comparison of two fiches: an unreadable copy is a broken build, which must not start.
+	// The fixed part of the prompt and the classify_item tool are embedded, as the prompts of the
+	// comparison of two fiches and of the web search: an unreadable copy is a broken build, which must not start.
 	analysisPrompt, err := prompt.Load()
 	if err != nil {
 		return err
 	}
 	relatedPrompt, err := prompt.LoadRelated()
+	if err != nil {
+		return err
+	}
+	webPrompt, err := prompt.LoadWeb()
 	if err != nil {
 		return err
 	}
@@ -267,6 +271,7 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 		Model:         cfg.AnalysisModel,
 		Prompt:        analysisPrompt,
 		Related:       relatedPrompt,
+		Web:           webPrompt,
 		BudgetUSD:     cfg.MonthlyBudgetUSD,
 		Prices:        analysis.Prices(cfg.Prices),
 		Schedule:      cfg.BatchSchedule,

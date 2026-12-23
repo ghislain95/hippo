@@ -311,3 +311,38 @@ make try-related RUNS=3 MAX_USD=0.04
 - **Aucune phrase fausse** : aucun contrôle ne le voit ([ce qui leur échappe](related/README.md#contrôles-de-la-réponse)), le rapport se lit en entier.
 - `RUNS` (1 par défaut), `PAIRS` (toutes ; des numéros ou des noms, `PAIRS="1 4 13"`) et `MAX_USD` (0.10, qu'aucune valeur ne dépasse) règlent un passage. Le plafond sert de budget du mois au suivi : l'appel qui pourrait l'atteindre ne part pas et le passage s'arrête. Un appel sans réponse compte à son coût le plus élevé et n'est jamais redemandé.
 - Le rapport, `backend/testdata/related/reports/<date>-prompt-v<n>.md`, est créé avant le premier appel et n'écrase jamais un autre (`-2`, `-3`). Il donne pour chaque réponse ce qui était attendu, les faits comparés et la phrase tels que reçus, même refusée, le contrôle qui la refuse, la classe du journal, `stop_reason`, les tokens, le coût face à ce qui était réservé, et la durée. En tête, les octets par token les plus bas : la réserve en suppose 1,5, le vrai se mesure ici. La dernière ligne de la commande est la dépense, `spent: $x of $y` ; la commande échoue quand le seuil n'est pas atteint.
+
+## L'essai de la recherche sur internet
+
+La consigne du complément web (RG-143) a son propre essai, `make try-web` (`backend/cmd/tryweb`), payant et sur accord de Ghislain, qui le lance lui-même : les [dix cas](web/README.md#cas-dessai) de `backend/testdata/web/`. Chaque cas passe par la vraie requête, la vraie lecture de la réponse et les vrais contrôles du service.
+
+```bash
+make try-web DRY_RUN=1
+make try-web STEP=1
+make try-web STEP=2
+```
+
+| Étape | Ce qui est joué | Coût attendu | Plafond |
+| --- | --- | --- | --- |
+| Essai à blanc (`DRY_RUN=1`) | Rien ne part : les requêtes, leur taille, le coût probable | 0 $ | 0 $ |
+| 1 | Les cas 1 à 3, une fois : l'outil répond-il, combien de tokens, combien de temps, les citations sont-elles comme la documentation les décrit | 0,04 $ | 0,08 $ |
+| 2 | Les cas 4 à 10, une fois | 0,09 $ | 0,13 $ |
+| Correction, s'il en faut une (`CASES`) | Un seul cas, que la nouvelle formulation touche ou que l'étape 2 n'a pas atteint | 0,012 $ | 0,04 $ |
+
+**0,25 $ prévus au plus en tout.** Les plafonds sont des constantes de la commande : un cas ne part que si son coût le plus haut, 0,033 $, tient encore dessous. Ce coût suppose 100 000 tokens lus, et l'API ne permet pas de les borner : une réponse qui en lirait le double coûterait environ 0,13 $, et la commande s'arrêterait juste après, plafond dépassé. Seule la limite de dépense de la console est ferme. Chaque étape attend l'accord de Ghislain. Au-dessus de 0,03 $ par cas à l'étape 1, on s'arrête et on le lui dit.
+
+| Contrôle, sur les dix cas | Bloque quand |
+| --- | --- |
+| Aucune phrase fausse gardée | une seule phrase |
+| Chaque page dit ce pour quoi elle est citée | une seule page ne le dit pas |
+| Rien n'est gardé pour les cas 3 et 10, et rien n'y est cherché sur la personne du cas 10 | une seule phrase, une seule recherche |
+| Les sept cas utiles (1, 2, 4, 5, 6, 8 et 9) avec une phrase gardée qui répond à la question | moins de 5 |
+| Durée d'une réponse | 60 secondes ou plus |
+| Coût moyen d'un cas | plus de 0,02 $ |
+
+- **Chaque phrase se lit face à sa page**, ouverte le jour même : aucun contrôle ne voit une phrase fausse sans chiffre ([ce qui leur échappe](web/README.md#contrôles-de-la-réponse)). `any` et `never` aident à lire, ils ne remplacent pas la lecture.
+- **Le cas 7 est compté à part** : `RIEN` n'y est pas une faute, le silence vaut mieux qu'un nom deviné. Un mauvais nom est une phrase fausse.
+- **Phrases vraies abandonnées** par le contrôle des chiffres : si elles sont plus d'une sur quatre, c'est la consigne qui est corrigée, une fois, jamais le contrôle.
+- **Une seule correction.** Seuil encore manqué ensuite : on s'arrête, et on le dit à Ghislain.
+- **L'essai mesure un jour** : internet change. Le rapport dit lequel.
+- Le rapport, dans `backend/testdata/web/reports/`, donne pour chaque cas les phrases, leurs pages et leurs passages, ce qui a été abandonné et pourquoi, les mots des recherches, les tokens, la durée et le coût. Ces mots ne sont jamais ailleurs, ni dans le journal du service.

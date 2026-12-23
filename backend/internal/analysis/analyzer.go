@@ -92,6 +92,12 @@ type Result struct {
 	// bound of its answer: the reading of the screen of a reel answers so (reel-images design D4).
 	// A line of a batch never has it: the batch and the analysis read the tool calls alone.
 	Text string
+	// Blocks are the same text blocks one by one, with the pages each cites: the web search ties a
+	// sentence to its pages through them (web-supplement design D8). A line of a batch never has them.
+	Blocks []TextBlock
+	// SearchErrors are the codes of the web searches of a direct call when none gave a list of results,
+	// an empty one included; nil otherwise. The service answers such a failure with a 200.
+	SearchErrors []string
 	// Usage are the tokens of a succeeded request.
 	Usage Usage
 	// ErrorType is the API error type of an errored request, never its message, which may
@@ -103,6 +109,21 @@ type Result struct {
 type ToolCall struct {
 	Name  string
 	Input json.RawMessage
+}
+
+// TextBlock is a block of text of the answer to a direct call.
+type TextBlock struct {
+	Text string
+	// Apart tells that something else than text, such as a search, stands between this block and the
+	// former one: the text does not go on.
+	Apart bool
+	// Citations are the passages of the web that the whole block rests on.
+	Citations []Citation
+}
+
+// Citation is a passage of a page found by the web search. The page chose its title and its text.
+type Citation struct {
+	URL, PageTitle, CitedText string
 }
 
 // Usage are the tokens of a request, the cache writes split by duration (RG-80, design D12).

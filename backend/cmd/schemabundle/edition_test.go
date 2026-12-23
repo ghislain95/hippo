@@ -138,7 +138,7 @@ func TestRunEdition(t *testing.T) {
 		return append([]string{
 			"-schemas", schemasDir, "-examples", examplesDir, "-out", bundleFile, "-openapi-out", openAPIFile,
 			"-prompt", promptFile, "-prompt-out", promptOutFile, "-edition", edition, "-edition-out", editionOut, "-screen", screenDir, "-screen-out", screenOutFile,
-			"-related", relatedDir, "-related-out", relatedOutFile,
+			"-related", relatedDir, "-related-out", relatedOutFile, "-web", webDir, "-web-out", webOutFile,
 		}, more...)
 	}
 

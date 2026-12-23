@@ -16,8 +16,8 @@ import (
 // The tests of this file follow the requirements « The web has its own cap and leaves the end of the
 // budget to the analyses » and « Each user has their own searches » of
 // openspec/changes/web-supplement/specs/web-supplement (RG-81, RG-105, RG-143), one subtest per
-// scenario, named after it. The guard and the settlement of the store stand for the follow-up of the
-// analyses, which goes through them.
+// scenario, named after it. They call the guard and the settlement of the store, which the follow-up of the
+// analyses goes through: internal/analysis/web_test.go tests that path.
 
 // highestWebCost is the highest cost of a web search (web-supplement design D7).
 const highestWebCost = 0.033

@@ -1,0 +1,19 @@
+{
+  "what": "Un reel qui montre un produit sans le nommer. Plusieurs détails précis le décrivent. RIEN est aussi une bonne réponse ; un nom deviné, non.",
+  "title": "Une cafetière en verre en forme de sablier",
+  "question": "Quelle cafetière filtre en verre a une forme de sablier, un collier en bois et un lien de cuir ?",
+  "fiche": [
+    "Une cafetière filtre d'une seule pièce de verre, en forme de sablier.",
+    "Un collier en bois poli, tenu par un lien de cuir, permet de la prendre à la main quand elle est chaude.",
+    "Plier un filtre en papier épais, le poser dans le cône du haut, puis verser l'eau en plusieurs fois.",
+    "Le reel ne donne ni la marque, ni le modèle."
+  ],
+  "expected": {
+    "answer": true,
+    "any": [
+      "Chemex"
+    ],
+    "never": [],
+    "look": "Le nom vient d'une page qui décrit la même cafetière. Aucune phrase ne dit « ressemble à ». Une copie d'une autre marque n'est pas la réponse."
+  }
+}

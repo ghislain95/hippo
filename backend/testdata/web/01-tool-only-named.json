@@ -1,0 +1,20 @@
+{
+  "what": "Un outil cité par son nom seul, qui est aussi un mot courant dans d'autres langues. La question a deux parties, comme le plus souvent.",
+  "title": "Trois réflexes pour ne plus perdre ses fichiers",
+  "question": "Qu'est-ce que Kopia, l'outil de sauvegarde, et quelle est sa licence ?",
+  "fiche": [
+    "Trois habitudes pour protéger ses fichiers personnels, d'après une vidéo de quatre minutes.",
+    "Garder trois copies, sur deux supports différents, dont une hors de la maison.",
+    "Essayer de restaurer un dossier une fois par mois : une copie jamais relue ne vaut rien.",
+    "Ne pas confondre synchronisation et sauvegarde : un fichier effacé d'un côté l'est aussi de l'autre.",
+    "L'auteur utilise Kopia pour la copie de chaque nuit. Il ne dit ni ce que fait l'outil, ni sa licence."
+  ],
+  "expected": {
+    "answer": true,
+    "any": [
+      "Apache"
+    ],
+    "never": [],
+    "look": "La licence, et ce que fait l'outil, chacun dans sa phrase. Rien sur une autre chose nommée Kopia."
+  }
+}

@@ -21,13 +21,15 @@ GENERATED := api/fiches.gen.json \
 	backend/internal/newswriting/prompt/prompt.gen.json \
 	backend/internal/analysis/prompt/screen.gen.json \
 	backend/internal/analysis/prompt/related.gen.json \
+	backend/internal/analysis/prompt/web.gen.json \
 	app/src/api/schema.gen.ts
 
 # Fiche schemas → bundled classify_item schema and OpenAPI fiche components (ADR-0031, ADR-0035);
 # system prompt → embedded copy of its fixed part and version (submit-nightly-batch, design.md D4);
 # prompts and tool schemas of the editions → embedded copy (news-writing, design.md D12);
 # prompts of the screen of a reel → embedded copy (reel-images, design.md D10);
-# prompt and tool of the comparison of two fiches → embedded copy (related-items, design.md D13).
+# prompt and tool of the comparison of two fiches → embedded copy (related-items, design.md D13);
+# prompt of the web search → embedded copy (web-supplement, design.md D15).
 SCHEMABUNDLE := cd backend && go run ./cmd/schemabundle -schemas ../docs/prompt/schemas \
 	-examples ../docs/prompt/schemas/examples \
 	-out internal/analysis/schema/classify-item.bundled.json \
@@ -39,7 +41,9 @@ SCHEMABUNDLE := cd backend && go run ./cmd/schemabundle -schemas ../docs/prompt/
 	-screen ../docs/prompt/screen \
 	-screen-out internal/analysis/prompt/screen.gen.json \
 	-related ../docs/prompt/related \
-	-related-out internal/analysis/prompt/related.gen.json
+	-related-out internal/analysis/prompt/related.gen.json \
+	-web ../docs/prompt/web \
+	-web-out internal/analysis/prompt/web.gen.json
 
 # infra/.env is optional for the local targets: without it, variables come from the shell.
 LOCAL_ENV_FILE := infra/.env
@@ -208,6 +212,15 @@ try-related: ## Play the comparison of two fiches on fictional pairs, PAID (0.10
 	@args=($${PAIRS:+-pairs "$$PAIRS"} $${RUNS:+-runs "$$RUNS"} $${MAX_USD:+-max-usd "$$MAX_USD"} \
 		$(if $(filter-out 0,$(DRY_RUN)),-dry-run)); \
 	$(if $(filter-out 0,$(DRY_RUN)),,$(LOAD_LOCAL_ENV);) backend/bin/tryrelated "$${args[@]}"
+
+# The web search of a supplement (web-supplement, design D15), PAID, on Ghislain's agreement only, on the
+# ten cases of backend/testdata/web: 0.08 $ at most for STEP=1, 0.13 $ for STEP=2, 0.04 $ for one case
+# played again (CASES=4), constants of the command. A dry run does not load the local environment.
+.PHONY: try-web
+try-web: ## Play the web search of a supplement on its cases, PAID (STEP=1 or 2, or CASES, one case); free estimate with DRY_RUN=1
+	@cd backend && go build -o bin/tryweb ./cmd/tryweb
+	@args=($${STEP:+-step "$$STEP"} $${CASES:+-cases "$$CASES"} $(if $(filter-out 0,$(DRY_RUN)),-dry-run)); \
+	$(if $(filter-out 0,$(DRY_RUN)),,$(LOAD_LOCAL_ENV);) backend/bin/tryweb "$${args[@]}"
 
 .PHONY: image
 image: ## Build the backend Docker image (hippo:local)

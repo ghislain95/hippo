@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"database/sql"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -46,11 +47,22 @@ func indexTriggers(t *testing.T, db *sql.DB) map[string]string {
 // D11), on the pinned driver.
 func TestMigrationWebSupplement(t *testing.T) {
 	t.Parallel()
-	// before is a database just before the migration.
-	before := func(t *testing.T) (seed store.Version6ForTest, path string) {
+	// before is a database just before the migration: a copy of one that is migrated once.
+	seed, model := version12(t)
+	storetest.CreateAtVersion(t, model, webSupplementVersion-1)
+	if _, err := rawDB(t, model).ExecContext(t.Context(), `PRAGMA wal_checkpoint(TRUNCATE)`); err != nil {
+		t.Fatalf("empty the journal: %v", err)
+	}
+	before := func(t *testing.T) (store.Version6ForTest, string) {
 		t.Helper()
-		seed, path = version12(t)
-		storetest.CreateAtVersion(t, path, webSupplementVersion-1)
+		content, err := os.ReadFile(model)
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(t.TempDir(), "hippo.db")
+		if err := os.WriteFile(path, content, 0o600); err != nil {
+			t.Fatal(err)
+		}
 		return seed, path
 	}
 

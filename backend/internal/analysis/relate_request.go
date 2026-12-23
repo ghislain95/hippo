@@ -206,7 +206,7 @@ func readRelation(answer Result, newer comparedFiche) (adds, class string) {
 	switch {
 	case adds == "", !slices.ContainsFunc(said.Compared, func(f comparedFact) bool { return !f.known() }):
 		return "", relateNothingMore // whatever the sentence says, no fact is new
-	case !isSentence(adds):
+	case !isSentence(adds, store.MaxAdds):
 		return "", relateForm
 	case !sentenceHolds(adds, newer.Title, newer.Text):
 		return "", relateInvented
@@ -219,13 +219,13 @@ func readRelation(answer Result, newer comparedFiche) (adds, class string) {
 // a command.
 var formatted = regexp.MustCompile("(?i)\\*\\*|`|\\[[^\\]]*\\]\\([^)]*\\)|</[a-z]|<(?:a|b|br|code|div|em|h[1-6]|hr|i|img|kbd|li|mark|ol|p|pre|s|small|span|strong|sub|sup|u|ul)(?:\\s[^<>]*)?/?>")
 
-// isSentence tells whether adds has the form of the sentence of a link: one line of store.MaxAdds
-// characters at most, without formatting, web address, tabulation, separator of lines nor any other sign
+// isSentence tells whether text has the form of a sentence that the app shows as it is, that of a link or
+// one found on the web: one line of longest characters at most, without formatting, web address, tabulation, separator of lines nor any other sign
 // that does not show. A decoded text that was not UTF-8 holds utf8.RuneError. A host alone is a name, such as
 // Node.js.
-func isSentence(adds string) bool {
-	return utf8.RuneCountInString(adds) <= store.MaxAdds && !factcheck.HoldsAddress(adds) && !formatted.MatchString(adds) &&
-		!strings.ContainsFunc(adds, func(r rune) bool {
+func isSentence(text string, longest int) bool {
+	return utf8.RuneCountInString(text) <= longest && !factcheck.HoldsAddress(text) && !formatted.MatchString(text) &&
+		!strings.ContainsFunc(text, func(r rune) bool {
 			return r == utf8.RuneError || !unicode.IsPrint(r) && !unicode.Is(unicode.Zs, r)
 		})
 }

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/netip"
 	"net/url"
 	"slices"
 	"strings"
@@ -92,7 +91,7 @@ func (s WebSentence) valid() error {
 		return errors.New("a sentence without a page, or with too many")
 	}
 	for _, page := range s.Sources {
-		host, ok := publicHost(page.URL)
+		host, ok := PublicHost(page.URL)
 		switch {
 		case !ok:
 			return errors.New("the address of a page is no public web address") // never the address: it is content
@@ -108,18 +107,29 @@ func breaksLine(r rune) bool {
 	return unicode.IsControl(r) || unicode.In(r, unicode.Zl, unicode.Zp)
 }
 
-// publicHost is the host of an http or https address that anyone may open: a name with a dot in its ASCII
-// form (« xn--… »), so that one that imitates another shows, without credentials nor port.
-func publicHost(address string) (string, bool) {
+// localNames end the names of a local network, which nobody else can open.
+var localNames = []string{".local", ".localhost", ".localdomain", ".internal", ".lan", ".home", ".home.arpa"}
+
+// PublicHost is the host of an http or https address that anyone may open, which a supplement may cite: a
+// name with a dot in its ASCII form (« xn--… »), so that one that imitates another shows, without
+// credentials nor port, that is no name of a local network. The address has MaxWebURL characters at most.
+func PublicHost(address string) (host string, ok bool) {
 	u, err := url.Parse(address)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || len(address) > MaxWebURL {
 		return "", false
 	}
-	_, notIP := netip.ParseAddr(u.Host)
-	return u.Host, notIP != nil && len(u.Host) <= maxWebSite && strings.Contains(strings.Trim(u.Host, "."), ".") &&
-		!strings.ContainsFunc(u.Host, func(r rune) bool {
-			return (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' && r != '.'
-		})
+	labels := strings.Split(u.Host, ".")
+	if len(labels) < 2 || slices.Contains(labels, "") || len(u.Host) > maxWebSite || strings.ContainsFunc(u.Host, func(r rune) bool {
+		return (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' && r != '.'
+	}) {
+		return "", false
+	}
+	// A last label that starts with a digit ends an IP address, short or coded ones included (« 127.1 »,
+	// « 0x7f.1 »): no public name has one.
+	if last := labels[len(labels)-1]; last[0] >= '0' && last[0] <= '9' {
+		return "", false
+	}
+	return u.Host, !slices.ContainsFunc(localNames, func(end string) bool { return strings.HasSuffix(u.Host, end) })
 }
 
 // storedSupplement is the JSON of items.web_supplement.

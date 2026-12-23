@@ -56,6 +56,7 @@ About **0.0125 $ a supplement with one search**, 0.024 $ with two (design, appen
 - `offline-sync`: a supplement brings its item again.
 - `offline-cache`: the copy searches the supplement.
 - `item-fiche`: the block « Trouvé sur le web ».
+- `fiche-contents`: its line in the « Sommaire », first of the parts below the fiche.
 - `markdown-export`: the block in the file of an item.
 - `statistics`: the web searches count in the cost of the month.
 

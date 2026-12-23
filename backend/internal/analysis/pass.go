@@ -86,6 +86,9 @@ type PassConfig struct {
 	// Related is the prompt of the comparison of two fiches (prompt.LoadRelated, RG-144); nil compares
 	// none, as the eval set, which only analyses.
 	Related *prompt.Related
+	// Web is the prompt of the web search (prompt.LoadWeb, RG-143); nil searches for nothing, as the eval
+	// set.
+	Web *prompt.Web
 	// Reels listens to the voice of the public reels and reads their screen before their analysis
 	// (RG-106, RG-107); nil looks at none: no key of the AI service is configured. Its Voice is nil
 	// without a key of the transcription service.
@@ -148,6 +151,9 @@ type Pass struct {
 	// refused are the comparisons refused one after the other since the last one the service accepted,
 	// fewer than refusedInARow; under mu, in memory too.
 	refused []refusedPair
+	// webAfter is when the web searches may leave again, after a service that searches for none; under mu,
+	// in memory too (web-supplement design D3).
+	webAfter time.Time
 	// afterLock runs in Analyze right after the lock is taken (test hook, export_test.go).
 	afterLock func()
 	// validator checks every response against the bundled schema, compiled once (design D5 of
@@ -164,6 +170,8 @@ func NewPass(cfg PassConfig) (*Pass, error) {
 		return nil, errors.New("analysis pass: the model and the prompt are required")
 	case cfg.Related != nil && cfg.Related.Version < 1:
 		return nil, errors.New("analysis pass: the prompt of the comparison is empty")
+	case cfg.Web != nil && cfg.Web.Version < 1:
+		return nil, errors.New("analysis pass: the prompt of the web search is empty")
 	case cfg.Assets == nil || cfg.Copier == nil || cfg.Temp == nil:
 		return nil, errors.New("analysis pass: assets, copier and temporary files are required")
 	case !(cfg.Prices.InputPerMTok > 0) || !(cfg.Prices.OutputPerMTok > 0):

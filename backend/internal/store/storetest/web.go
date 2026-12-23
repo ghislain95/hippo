@@ -76,15 +76,46 @@ func Web(t testing.TB, path, userID, itemID string) WebColumns {
 // gives one to a link only (RG-34), and no route answers it, so that its revision does not move.
 func SetWebQuestion(t testing.TB, path, userID, itemID, question string) {
 	t.Helper()
+	setItem(t, path, userID, itemID, `UPDATE items SET web_question = ? WHERE user_id = ? AND id = ?`, question)
+}
+
+// setItem writes value in the item itemID of userID, by statement, whose parameters are these three.
+func setItem(t testing.TB, path, userID, itemID, statement, value string) {
+	t.Helper()
 	db := openForWrite(t, path)
 	defer func() { _ = db.Close() }() // the statement below is committed when Exec returns
-	result, err := db.ExecContext(context.Background(),
-		`UPDATE items SET web_question = ? WHERE user_id = ? AND id = ?`, question, userID, itemID)
+	result, err := db.ExecContext(context.Background(), statement, value, userID, itemID)
 	if err != nil {
-		t.Fatalf("give a question: %v", err)
+		t.Fatalf("write item %s: %v", itemID, err)
 	}
 	if n, err := result.RowsAffected(); err != nil || n != 1 {
 		t.Fatalf("item %s: %d rows written, %v; want one", itemID, n, err)
+	}
+}
+
+// SetCaptureNote writes, by SQL, the capture note of the item itemID of userID and nothing else: a
+// correction takes away the question to search, which was drawn from the former note.
+func SetCaptureNote(t testing.TB, path, userID, itemID, note string) {
+	t.Helper()
+	setItem(t, path, userID, itemID, `UPDATE items SET user_note = ? WHERE user_id = ? AND id = ?`, note)
+}
+
+// SetKind makes, by SQL, the item itemID of userID a note or an image, its question kept: an analysis gives
+// one to a link only.
+func SetKind(t testing.TB, path, userID, itemID, kind string) {
+	t.Helper()
+	setItem(t, path, userID, itemID, `UPDATE items SET kind = ? WHERE user_id = ? AND id = ?`, kind)
+}
+
+// RefuseWebSupplements makes the database at path refuse to end the web search of an item, by a trigger,
+// until allow is called: an answer that cannot be written.
+func RefuseWebSupplements(t testing.TB, path string) (allow func()) {
+	t.Helper()
+	const name = "storetest_refuse_web_supplement"
+	refuseOn(t, path, "UPDATE", "items", name, "NEW.web_analyzed_at IS NOT OLD.web_analyzed_at")
+	return func() {
+		t.Helper()
+		ExecWithoutSequence(t, path, `DROP TRIGGER `+name)
 	}
 }
 

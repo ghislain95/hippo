@@ -52,20 +52,28 @@ func webQuestion(question *string, item store.AnalysisQueueItem, src store.ItemS
 	if kept == "" || utf8.RuneCountInString(kept) > maxQuestion || factcheck.HoldsAddress(kept) {
 		return nil
 	}
-	var personal, texts []string
+	var personal []string
 	if item.UserNote != nil {
 		personal = append(personal, *item.UserNote)
 	}
 	if item.TitleByAI {
 		personal = append(personal, item.Title)
 	}
-	for _, text := range []*string{src.Content, src.Transcript, src.ScreenText, item.SiteName} {
+	if onlyPersonal(strings.Join(personal, "\n"), item.SiteName, src).In(kept) {
+		return nil
+	}
+	return &kept
+}
+
+// onlyPersonal are the words that personal, the capture note of an item or what may repeat it, alone says:
+// neither the texts of the item nor the name of its site hold them. Its title and its fiche are never among
+// these texts, since the AI wrote them after reading the note.
+func onlyPersonal(personal string, site *string, src store.ItemSources) factcheck.Words {
+	var texts []string
+	for _, text := range []*string{src.Content, src.Transcript, src.ScreenText, site} {
 		if text != nil {
 			texts = append(texts, *text)
 		}
 	}
-	if factcheck.OnlyInNote(strings.Join(personal, "\n"), texts...).In(kept) {
-		return nil
-	}
-	return &kept
+	return factcheck.OnlyInNote(personal, texts...)
 }

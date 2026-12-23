@@ -203,7 +203,7 @@ func (t *trial) estimate(ctx context.Context) error {
 // fails when the run stopped, when a play has no answer and on a blocking failure.
 func (t *trial) play(ctx context.Context) (err error) {
 	// The report is created first: what is paid must not be lost for a folder not writable.
-	report, err := createReport(t.dir, time.Now(), t.screen.Prompts.Version)
+	report, err := paidrun.CreateReport(t.dir, time.Now(), "screen", t.screen.Prompts.Version)
 	if err != nil {
 		return err
 	}

@@ -4,7 +4,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 1. Rules, decision, contract, migration
 
-- [ ] 1.1 `main` merged into the branch; the migration, the contract version, ADR-0055, RG-143, E9-12 and the version of the local copy checked against `main` and the open pull requests; the MODIFIED blocks compared with `openspec/specs/`; `items.web_question` on `main` as D1 expects it, else stop and tell Ghislain; the facts of the web search tool read again at the addresses of the design
+- [x] 1.1 `main` merged into the branch; the migration, the contract version, ADR-0055, RG-143, E9-12 and the version of the local copy checked against `main` and the open pull requests; the MODIFIED blocks compared with `openspec/specs/`; `items.web_question` on `main` as D1 expects it, else stop and tell Ghislain; the facts of the web search tool read again at the addresses of the design
 - [x] 1.2 `docs/metier.md` (RG-143, RG-145, the nine rules amended, section 3) and `docs/glossary.md`, word for word from `design.md`; the scope and the objective of cost in `docs/spec-v1.md`; the status line of ADR-0021 and its row of the index. Verify `make check-docs`
 - [x] 1.3 `api/openapi.yaml` (D12): `Item.web_supplement`, its schemas, `removeWebSupplement`, the descriptions of `month_cost_usd` and `analysis_cost_micro_usd`, version 0.27.0; `make generate`, `make lint-api`, `make check-generated`
 - [x] 1.4 The least that keeps both sides compiling: `web_supplement` answered null, the operation answered `501`, the complete items of the app's tests carry the member
@@ -27,34 +27,34 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 4. The prompt, the request, the answer
 
-- [ ] 4.1 `docs/prompt/web/` (D15, appendix A) through `prompt-engineer`; `cmd/schemabundle` assembles it into `internal/analysis/prompt`; `make generate`, `make check-generated`; `docs/prompt/README.md` names it
-- [ ] 4.2 The reading of a message (D16): the citations, the error of the search and the number of searches, from recorded bodies shaped as the documentation shows them; the answers of the analyses, the reels, the comparisons and the editions read as before
-- [ ] 4.3 The words of the note alone (D5): one function for the question and for the lines of the fiche, shared with the check of `analysis-prompt-13`; accents, case, numbers, words of three letters, an empty note
-- [ ] 4.4 The body of the request (D4, D5): the scenarios of « Only the title, the question and the fiche leave for a web search » and « The capture note never reaches the web » at the level of the request, the cut at 8,000 characters on a whole line, a title that cannot close the frame
-- [ ] 4.5 The reading of the answer (D8): every scenario of « A sentence is kept only when it cites its page » and « The address of a page comes from its citation »; a sentence cut into several blocks, a line whose uncited part only links words, a hostile page that gives orders, addresses and a false name
+- [x] 4.1 `docs/prompt/web/` (D15, appendix A) through `prompt-engineer`; `cmd/schemabundle` assembles it into `internal/analysis/prompt`; `make generate`, `make check-generated`; `docs/prompt/README.md` names it
+- [x] 4.2 The reading of a message (D16): the citations, the error of the search and the number of searches, from recorded bodies shaped as the documentation shows them; the answers of the analyses, the reels, the comparisons and the editions read as before
+- [x] 4.3 The words of the note alone (D5): one function for the question and for the lines of the fiche, shared with the check of `analysis-prompt-13`; accents, case, numbers, words of three letters, an empty note
+- [x] 4.4 The body of the request (D4, D5): the scenarios of « Only the title, the question and the fiche leave for a web search » and « The capture note never reaches the web » at the level of the request, the cut at 8,000 characters on a whole line, a title that cannot close the frame
+- [x] 4.5 The reading of the answer (D8): every scenario of « A sentence is kept only when it cites its page » and « The address of a page comes from its citation »; a sentence cut into several blocks, a line whose uncited part only links words, a hostile page that gives orders, addresses and a false name
 
 ## 5. The step in the follow-up
 
-- [ ] 5.1 **The mandatory test of RG-12 first**, `TestPrivateItemIsNeverSearched` (D6): every scenario of « A private item is never searched », « The rest of the item does not leave », « A supplement never leaves » and « A line of the fiche that repeats the note stays home », seen failing with the last reading taken out; its row in `docs/dev/testing.md`
-- [ ] 5.2 `ItemsToSearch`, `web.go` and its place in `Follow` (D3): the scenarios of « A public link that left a question is searched once after its analysis », « The web searches follow the analyses, a few at a time » and « A web search that fails leaves the fiche alone »
-- [ ] 5.3 What changes a supplement (D9): the scenarios of « A new analysis keeps the supplement, and searches again an old one », « A removed supplement never comes back », « A supplement removed during a search stays removed », « An item deleted during its search gets nothing »
-- [ ] 5.4 The log line (D16): « A follow-up logs figures only ». `make test-backend` with `-race`. Docs: `docs/spec-v1.md` (the follow-up, the web supplement), `docs/runbook-nas.md` (the line `web supplement`, a shared private document, the steps of appendix E)
+- [x] 5.1 **The mandatory test of RG-12 first**, `TestPrivateItemIsNeverSearched` (D6): every scenario of « A private item is never searched », « The rest of the item does not leave », « A supplement never leaves » and « A line of the fiche that repeats the note stays home », seen failing with the last reading taken out; its row in `docs/dev/testing.md`
+- [x] 5.2 `ItemsToSearch`, `web.go` and its place in `Follow` (D3): the scenarios of « A public link that left a question is searched once after its analysis », « The web searches follow the analyses, a few at a time » and « A web search that fails leaves the fiche alone »
+- [x] 5.3 What changes a supplement (D9): the scenarios of « A new analysis keeps the supplement, and searches again an old one », « A removed supplement never comes back », « A supplement removed during a search stays removed », « An item deleted during its search gets nothing »
+- [x] 5.4 The log line (D16): « A follow-up logs figures only ». `make test-backend` with `-race`. Docs: `docs/spec-v1.md` (the follow-up, the web supplement), `docs/runbook-nas.md` (the line `web supplement`, a shared private document, the steps of appendix E)
 
 ## 6. The trial, with Ghislain's agreement
 
-- [ ] 6.1 The 10 cases of appendix B with what is expected of each, a test that loads them and builds their requests; `cmd/tryweb`, `make try-web` (`DRY_RUN=1`, `STEP`, `CASES`), the caps constants of the command; `docs/prompt/eval-set.md`. **Ghislain can read the cases in the pull request; nothing in them comes from his library**
-- [ ] 6.2 `code-reviewer` on the prompt, the cases and the command before any paid call; `make try-web DRY_RUN=1`, its figures written in design.md
+- [x] 6.1 The 10 cases of appendix B with what is expected of each, a test that loads them and builds their requests; `cmd/tryweb`, `make try-web` (`DRY_RUN=1`, `STEP`, `CASES`), the caps constants of the command; `docs/prompt/eval-set.md`. **Ghislain can read the cases in the pull request; nothing in them comes from his library**
+- [x] 6.2 `code-reviewer` on the prompt, the cases and the command before any paid call; `make try-web DRY_RUN=1`, its figures written in design.md
 - [ ] 6.3 **Stop: Ghislain checks the web search in the Console (appendix E, 1) and says yes to step 1**, 0.08 $ at most. The unverified facts of the design filled in; above 0.03 $ a case, stop and tell him
 - [ ] 6.4 **Stop: Ghislain's yes on step 2**, 0.13 $ at most. Every sentence read against its page; the gate of D15; one correction at most, 0.04 $, with his yes. The results in design.md, the report committed. Gate missed: stop and tell him
 
 ## 7. The app
 
-- [ ] 7.1 `webSupplement.ts` (pure) and `WebSupplement.tsx` (D13): the scenarios of « The fiche shows what was found on the web, apart » and « A site opens its page »
-- [ ] 7.2 « A supplement that comes while reading moves nothing »
-- [ ] 7.3 The removal: the scenarios of « The supplement is removed from the fiche, with the network », with the pattern of `related-items`
-- [ ] 7.4 The copy (D11): its next version and the scenarios of « The copy searches the supplement »
-- [ ] 7.5 Docs: `docs/spec-v1.md` (the fiche screen, the local copy), `docs/dev/conventions-app.md` if a pattern is new. The list « À vérifier sur l'appareil » kept with the next grouped check of the redesign
-- [ ] 7.6 The « Sommaire »: « Trouvé sur le web » has its line, first of the parts below the fiche (`Anchor` and `BELOW`), written from the present text of `openspec/specs/fiche-contents` as a MODIFIED block with its scenario; the proposal names the capability
+- [x] 7.1 `supplement.ts` (pure) and `WebSupplement.tsx` (D13): the scenarios of « The fiche shows what was found on the web, apart » and « A site opens its page »
+- [x] 7.2 « A supplement that comes while reading moves nothing »
+- [x] 7.3 The removal: the scenarios of « The supplement is removed from the fiche, with the network », with the pattern of `related-items`
+- [x] 7.4 The copy (D11): its next version and the scenarios of « The copy searches the supplement »
+- [x] 7.5 Docs: `docs/spec-v1.md` (the fiche screen, the local copy), `docs/dev/conventions-app.md` if a pattern is new. The list « À vérifier sur l'appareil » kept with the next grouped check of the redesign
+- [x] 7.6 The « Sommaire »: « Trouvé sur le web » has its line, first of the parts below the fiche (`Anchor` and `BELOW`), written from the present text of `openspec/specs/fiche-contents` as a MODIFIED block with its scenario; the proposal names the capability
 
 ## 8. Integration checks
 
