@@ -11,7 +11,7 @@ func TestLoadRelated(t *testing.T) {
 		if err != nil {
 			t.Fatalf("LoadRelated: %v", err)
 		}
-		if r.Version != 2 || !strings.HasPrefix(r.Fixed, "Tu compares deux fiches") || !strings.Contains(r.Fixed, "l'outil "+RelateFiches) ||
+		if r.Version != 3 || !strings.HasPrefix(r.Fixed, "Tu compares deux fiches") || !strings.Contains(r.Fixed, "l'outil "+RelateFiches) ||
 			!strings.HasPrefix(r.ToolDescription, "Dit si deux fiches") {
 			t.Errorf("LoadRelated = %+v", r)
 		}

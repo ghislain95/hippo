@@ -1,43 +1,63 @@
+import { memo, useMemo } from 'react';
 import { View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
+import { Button } from '@/ui/Button';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
+import { Anchor } from '../Anchor';
 import { CodeBlock } from '../CodeBlock';
-import { templateTexts } from '../texts';
+import { stepModeTexts, templateTexts } from '../texts';
 import { FicheText } from './FicheText';
 import { Lead } from './Lead';
 import { MarkedRow } from './MarkedRow';
 import { Part } from './Part';
+import { StepMode } from './StepMode';
 import { StepNumber } from './StepNumber';
+import { tutorialPages } from './stepPages';
+import { StepsHeader } from './StepsHeader';
 import { TextList } from './TextList';
+import { useStepMode } from './useStepMode';
 
 type Fiche = components['schemas']['FicheTutorial'];
 type Step = Fiche['steps'][number];
 
 /**
- * A tutorial (E3, E4): goal, prerequisites, the steps numbered and all expanded with their code,
- * the expected result when there is one, troubleshooting; an empty list without its heading.
+ * A tutorial (E3, E4): goal, « Pas à pas », prerequisites, the steps numbered and all expanded with
+ * their code and « Pas à pas » again, the expected result when there is one, troubleshooting; an empty
+ * list without its heading. The page « Pas à pas » was left at lives while the fiche is open, in memory
+ * only.
  */
 export function TutorialTemplate({ fiche }: { fiche: Fiche }) {
   const theme = useTheme();
+  const { prerequisites, steps } = fiche;
+  const followed = useMemo(() => JSON.stringify([prerequisites, steps]), [prerequisites, steps]);
+  const stepMode = useStepMode(followed);
+  const pages = useMemo(() => tutorialPages(fiche), [fiche]);
+  const openLabel = stepMode.labelOf(pages);
   return (
     <>
       <Lead title={templateTexts.goal} text={fiche.goal} />
-      {fiche.prerequisites.length === 0 ? null : (
+      {steps.length === 0 ? null : <Button label={openLabel} onPress={stepMode.open} />}
+      {prerequisites.length === 0 ? null : (
         <Part id="prerequisites" title={templateTexts.prerequisites}>
-          <TextList items={fiche.prerequisites} />
+          <TextList items={prerequisites} />
         </Part>
       )}
-      {fiche.steps.length === 0 ? null : (
-        <Part id="steps" title={templateTexts.steps}>
+      {steps.length === 0 ? null : (
+        <Anchor id="steps" enters style={{ gap: theme.spacing.sm }}>
+          <StepsHeader
+            label={openLabel}
+            openLabel={stepModeTexts.tutorialLabel}
+            onOpen={stepMode.open}
+          />
           <View style={{ gap: theme.spacing.lg }}>
-            {fiche.steps.map((step, index) => (
+            {steps.map((step, index) => (
               <TutorialStep key={index} step={step} number={index + 1} />
             ))}
           </View>
-        </Part>
+        </Anchor>
       )}
       {fiche.expected_result === null ? null : (
         <Part id="expected_result" title={templateTexts.expectedResult}>
@@ -49,11 +69,13 @@ export function TutorialTemplate({ fiche }: { fiche: Fiche }) {
           <TextList items={fiche.troubleshooting} />
         </Part>
       )}
+      {steps.length === 0 ? null : <StepMode {...stepMode.mode} pages={pages} />}
     </>
   );
 }
 
-function TutorialStep({ step, number }: { step: Step; number: number }) {
+/** Memoised: turning a page of « Pas à pas », above the fiche, draws no code again. */
+const TutorialStep = memo(function TutorialStep({ step, number }: { step: Step; number: number }) {
   const theme = useTheme();
   return (
     <MarkedRow mark={<StepNumber number={number} />}>
@@ -73,4 +95,4 @@ function TutorialStep({ step, number }: { step: Step; number: number }) {
       </View>
     </MarkedRow>
   );
-}
+});

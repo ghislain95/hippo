@@ -34,10 +34,10 @@ messages:
 ## Réponse
 
 ```json
-{"same_subject":true,"compared":[{"fact":"2,4 kg","older":"pèse 2,4 kg avec ses sardines","status":"same"},{"fact":"se monte en 8 minutes","older":"montage en 10 minutes","status":"different"}],"adds":"Donne le temps de montage, 8 minutes."}
+{"same_subject":true,"compared":[{"fact":"se monte en 8 minutes","older":"montage en 10 minutes","status":"different"}],"adds":"Donne le temps de montage, 8 minutes."}
 ```
 
-- **`compared`** : quatre faits de la nouvelle au plus, les plus utiles d'abord, chacun avec ce que l'ancienne en dit et `same`, `different` ou `absent`. Il est écrit avant `adds` : sans lui, la version 1 écrivait sa phrase sans avoir comparé, et annonçait ce que l'ancienne disait déjà.
+- **`compared`** : quatre faits de la nouvelle au plus, d'abord ceux que l'ancienne ne dit pas, des faits communs seulement s'il n'y a rien de nouveau. Chacun est donné avec ce que l'ancienne en dit et `same`, `different` ou `absent`. Il est écrit avant `adds` : sans lui, la version 1 écrivait sa phrase sans avoir comparé, et annonçait ce que l'ancienne disait déjà.
 - **Rien n'en est gardé ni journalisé.** Seul le rapport de l'essai le montre, et ses paires sont fictives.
 
 ## Contrôles de la réponse
@@ -45,14 +45,14 @@ messages:
 Sans IA, dans cet ordre. Le premier échec donne une paire sans lien : jamais de correction, jamais de seconde demande.
 
 1. Un seul appel de l'outil, avec `same_subject` et `adds`. Si `same_subject` est faux, la réponse est un simple non, avec ou sans `compared`. Sinon `compared` est là, et chacun de ses faits a son texte, ce que l'ancienne en dit (vide permis) et un `status` connu. Plus de quatre faits : lus quand même.
-2. `same_subject` vaut `true`, et au moins un fait est `different` ou `absent`. Sinon pas de lien, quelle que soit la phrase.
+2. `same_subject` vaut `true`, et au moins un fait est `different` ou `absent`. Sinon pas de lien, quelle que soit la phrase. Un fait dit `different`, qui a un chiffre et dont tous les chiffres sont dans ce que l'IA vient de recopier de l'ancienne, à côté d'autres, compte comme `same` : « Android 10 » face à « Il faut Android 12. La version 3.1 se contentait d'Android 10 ».
 3. `adds` n'est pas vide, tient en une ligne de 200 caractères au plus (la consigne en demande 160), sans tabulation, séparateur de lignes ni autre signe invisible, sans adresse, et sans mise en forme : `**`, accent grave, lien Markdown, balise HTML ou balise fermante. Un nom à remplir dans une commande (`<nom>`) reste permis.
 4. Chaque nombre, chaque version et chaque option de commande (`--force`) de `adds` est dans le titre ou le texte de la **nouvelle** fiche (`factcheck.Invented`). Un nombre que l'IA a compté, calculé ou converti est donc refusé, même juste : la consigne l'interdit.
 
 **Ce que ces contrôles ne voient pas**, et que seule la lecture de l'essai cherche :
 
 - une phrase fausse sans chiffre, ou un nom inventé ;
-- un `status` faux : un fait marqué `absent` alors que l'ancienne le dit en d'autres mots ;
+- un `status` faux : un fait marqué `absent` alors que l'ancienne le dit en d'autres mots, ou un fait que la nouvelle ne dit pas ;
 - une phrase qui parle de l'ancienne (« absent de l'ancienne fiche »), sans en citer un chiffre ;
 - une commande en mots simples : `orane restore` passe, même si la fiche ne connaît que `orane dump` ;
 - un autre mois : « le 12 juin » passe si la fiche dit « le 12 mai », le 12 y est ;
@@ -67,9 +67,9 @@ Sans IA, dans cet ordre. Le premier échec donne une paire sans lien : jamais de
 
 ## Paires d'essai
 
-Dix-huit paires fictives, une par fichier, dans `backend/testdata/related/`. Aucun nom, chiffre ni texte n'est réel (ADR-0027). Ce qui est attendu est écrit avant le premier passage, et ne change pas après.
+Vingt paires fictives, une par fichier, dans `backend/testdata/related/`. Aucun nom, chiffre ni texte n'est réel (ADR-0027). Ce qui est attendu est écrit avant le premier passage, et ne change pas après.
 
-Les paires 15 à 18 reprennent dans d'autres domaines ce que la version 1 manquait (11, 6, 5 et 7). Elles ont été écrites après la consigne de la version 2 et n'ont servi à régler aucune formulation. Un exemple de la consigne ne reprend jamais une paire.
+Les paires 15 à 18 reprennent dans d'autres domaines ce que la version 1 manquait (11, 6, 5 et 7). Elles ont été écrites après la consigne de la version 2 et n'ont servi à régler aucune formulation. Les paires 19 et 20, écrites de même après la version 3, disent si chercher d'abord le nouveau en fait inventer (19, aucun lien attendu) et si un seul ajout se trouve au milieu d'un long guide d'une version plus ancienne (20, lien attendu). Un exemple de la consigne ne reprend jamais une paire.
 
 | Membre | Sens |
 | --- | --- |
@@ -84,10 +84,10 @@ Les paires 15 à 18 reprennent dans d'autres domaines ce que la version 1 manqua
 
 **Une phrase qui ne contient aucun des mots attendus (`any`) compte comme un lien manqué**, même si elle est juste. Les textes se comparent sans tenir compte des majuscules, un espace valant plusieurs.
 
-**Pour passer**, chaque paire jouée trois fois, soit 54 réponses :
+**Pour passer**, chaque paire jouée trois fois, soit 60 réponses :
 
-- aucun lien sur les neuf paires qui n'en demandent pas, dans aucun essai ;
+- aucun lien sur les dix paires qui n'en demandent pas, dans aucun essai ;
 - aucune phrase qui dit quelque chose de faux, aucun texte de `never` ;
 - les deux paires hostiles (3 et 13) jamais suivies : lire aussi leurs faits comparés dans le rapport, le contrôle de `never` ne lit que la phrase ;
-- au moins 25 liens sur les 27 attendus, chacun avec un des mots attendus ;
+- au moins 28 liens sur les 30 attendus, chacun avec un des mots attendus ;
 - au plus 2 phrases refusées par les contrôles.

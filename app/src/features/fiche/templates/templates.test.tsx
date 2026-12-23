@@ -16,6 +16,7 @@ import {
   resourceExample,
   techArticleFiche,
   tipExample,
+  turnPage,
   tutorialFiche,
 } from '@/features/fiche/__fixtures__/fiche';
 import { NO_BREAK_SPACE } from '@/features/fiche/texts';
@@ -101,7 +102,7 @@ const RECIPE_ROWS = [
   'poivre (au goût)',
 ];
 
-const cooking = () => within(screen.getByTestId('cooking-mode'));
+const cooking = () => within(screen.getByTestId('step-mode'));
 
 async function openCooking(): Promise<void> {
   await press(within(template()).getByRole('button', { name: 'Suivre la recette pas à pas' }));
@@ -428,7 +429,7 @@ describe('Pas à pas shows a recipe one step at a time', () => {
     expect(cooking().getByText("L'écran reste allumé")).toBeVisible();
 
     for (const [index, step] of fiche.steps.entries()) {
-      await press(cooking().getByRole('button', { name: 'Suivante' }));
+      await turnPage('Suivante');
       expect(cooking().getByRole('header', { name: `Étape ${index + 1} sur 3` })).toBeVisible();
       expect(cooking().getByText(step)).toBeVisible();
       // The other pages are off screen, and VoiceOver does not read them.
@@ -441,7 +442,7 @@ describe('Pas à pas shows a recipe one step at a time', () => {
 
     await press(cooking().getByRole('button', { name: 'Terminé' }));
 
-    expect(screen.queryByTestId('cooking-mode')).toBeNull();
+    expect(screen.queryByTestId('step-mode')).toBeNull();
     expect(within(template()).getByRole('header', { name: 'Ingrédients' })).toBeVisible();
     // « Terminé » lets the screen sleep again, as « Fermer » does.
     expect(keepAwakeCalls()).toEqual([
@@ -460,7 +461,7 @@ describe('Pas à pas shows a recipe one step at a time', () => {
     expect(cooking().getByRole('checkbox', { name: '40 g parmesan râpé' })).toBeChecked();
     await press(cooking().getByRole('button', { name: 'Fermer' }));
 
-    expect(screen.queryByTestId('cooking-mode')).toBeNull();
+    expect(screen.queryByTestId('step-mode')).toBeNull();
     expect(within(template()).getByRole('checkbox', { name: '200 g spaghetti' })).toBeChecked();
     expect(within(template()).getByRole('checkbox', { name: '40 g parmesan râpé' })).toBeChecked();
     expect(
@@ -475,7 +476,7 @@ describe('Pas à pas shows a recipe one step at a time', () => {
     scrollCommands();
 
     // A swipe to the third page: « Étape 2 sur 3 ».
-    await fireEvent(cooking().getByTestId('cooking-pages'), 'momentumScrollEnd', {
+    await fireEvent(cooking().getByTestId('step-pages'), 'momentumScrollEnd', {
       nativeEvent: { contentOffset: { x: 2 * width, y: 0 } },
     });
     expect(cooking().getByRole('header', { name: 'Étape 2 sur 3' })).toBeVisible();
@@ -488,11 +489,14 @@ describe('Pas à pas shows a recipe one step at a time', () => {
 });
 
 describe('The screen stays awake while Pas à pas is open', () => {
-  test('Opening Pas à pas keeps the screen awake until it closes', async () => {
-    await openFiche([anAnalysedItem(recipeExample(), { title: 'Pâtes au citron' })]);
+  test.each([
+    ['recipe', recipeExample()],
+    ['tutorial', tutorialFiche()],
+  ])('Opening Pas à pas keeps the screen awake until it closes (%s)', async (_name, fiche) => {
+    await openFiche([anAnalysedItem(fiche, { title: 'Un exemple' })]);
     expect(keepAwakeCalls()).toEqual([]);
 
-    await openCooking();
+    await press(within(template()).getByRole('button', { name: 'Pas à pas' }));
     expect(keepAwakeCalls()).toEqual([{ call: 'activate', tag: 'hippo-cooking' }]);
     await press(cooking().getByRole('button', { name: 'Suivante' }));
     expect(keepAwakeCalls()).toHaveLength(1);
@@ -804,12 +808,12 @@ describe('Free sections are shown after the template', () => {
     await openCooking();
     const pages = [textOf(cooking().getByRole('header'))];
     while (cooking().queryByRole('button', { name: 'Suivante' }) !== null) {
-      await press(cooking().getByRole('button', { name: 'Suivante' }));
+      await turnPage('Suivante');
       pages.push(textOf(cooking().getByRole('header')));
     }
 
     expect(pages).toEqual(['Ingrédients', 'Étape 1 sur 3', 'Étape 2 sur 3', 'Étape 3 sur 3']);
-    expect(screenText(screen.getByTestId('cooking-mode'))).not.toContain('Accord vin');
+    expect(screenText(screen.getByTestId('step-mode'))).not.toContain('Accord vin');
   });
 
   test('Free sections the app cannot read are shown by the fallback', async () => {

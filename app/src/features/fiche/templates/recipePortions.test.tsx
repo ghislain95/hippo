@@ -22,7 +22,7 @@ const ingredient = (quantity: string | null, name: string) => ({
 });
 
 const template = () => within(screen.getByTestId('fiche-template'));
-const cooking = () => within(screen.getByTestId('cooking-mode'));
+const cooking = () => within(screen.getByTestId('step-mode'));
 type Queries = ReturnType<typeof template>;
 
 const plain = (text: string) => text.replace(/ /g, ' ');

@@ -44,7 +44,7 @@ A fiche whose template shows three titled sections or more, free sections includ
 - **THEN** « Corriger », « Bien rangé » and « Sommaire » are all visible, none over another
 
 ### Requirement: The table of contents lists what the fiche really shows
-The button SHALL open a sheet « Sommaire » that lists, each whole at any length and at any text size: « Début de la fiche »; the title of each section the template shows, in the order of the screen, an empty list having none; then, apart, what is present below the template, in the order of the screen: « Mes annotations », then « Note de capture » or « Texte de la note ». The last title that has reached the top of the visible area, « Début de la fiche » before the first one, SHALL be marked by the words « Tu es ici ». Nothing SHALL be marked as read. « OK » SHALL close the sheet and leave the fiche where it was. It is read from the copy, also offline (RG-42, RG-97, RG-103, RG-149).
+The button SHALL open a sheet « Sommaire » that lists, each whole at any length and at any text size: « Début de la fiche »; the title of each section the template shows, in the order of the screen, an empty list having none; then, apart, what is present below the template, in the order of the screen: « Dans tes autres fiches » while a link is shown, « Mes annotations », then « Note de capture » or « Texte de la note ». The last title that has reached the top of the visible area, « Début de la fiche » before the first one, SHALL be marked by the words « Tu es ici ». Nothing SHALL be marked as read. « OK » SHALL close the sheet and leave the fiche where it was. It is read from the copy, also offline (RG-42, RG-97, RG-103, RG-144, RG-149).
 
 #### Scenario: Every section shown has its line, in its order
 - **GIVEN** in turn the example fiche of each content type with three sections or more, with two free sections where its template allows them
@@ -89,6 +89,11 @@ The button SHALL open a sheet « Sommaire » that lists, each whole at any lengt
 #### Scenario: A table of contents opened for an item that is gone says so
 - **WHEN** the sheet is opened with an id the copy does not hold
 - **THEN** « Cet élément n'est plus dans ta bibliothèque. » is visible, and « OK » closes it
+
+#### Scenario: The other fiches have their line
+- **GIVEN** the fiche of three sections of « Installer Orane », with annotations, linked to « Orane sur un NAS »
+- **WHEN** its « Sommaire » is opened, then « Dans tes autres fiches » pressed
+- **THEN** « Dans tes autres fiches » was listed after the last section and before « Mes annotations », the fiche is scrolled to this heading, and VoiceOver is asked to go to it
 
 ### Requirement: Choosing a section takes the fiche there
 Pressing a line SHALL close the sheet and scroll the fiche until the title is just under the native bar and the progress bar, or to the end of the content when what follows is shorter than the screen, never further. The scroll SHALL be animated, and at once when iOS is set to reduce motion. VoiceOver SHALL then be on the title chosen. A section not laid out yet SHALL be reached as soon as it is; one that is gone, the fiche having been analysed again, SHALL move nothing (RG-62, RG-149, ADR-0051).

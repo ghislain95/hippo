@@ -1,9 +1,9 @@
-# related-items
+# related-items Specification
 
 ## Purpose
 Links a fiche to those that already speak of the same subject, by one sentence that says what the newer one brings, without rewriting either of them; keeps private items out of it, and lets the user remove a link for good.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: An analysed item is compared with the fiches that share its subject
 After each analysis that gave an item at least one subject, the service SHALL look among the user's other public items that have a fiche for those that share a subject with it: the same subject by its normalised name, or that subject word for word in their title or their tags. It SHALL ask the AI service about these pairs only; an item without subject is never compared by itself, a pair whose newer item has an insufficient content is not compared, and without a candidate nothing is sent (RG-37, RG-54, RG-90, RG-144).
@@ -108,10 +108,15 @@ A link SHALL hold one sentence that says what the item captured last contains an
 - **THEN** neither item has a link, and the AI service received one comparison
 
 ### Requirement: The sentence of a link is checked before it is kept
-Before its sentence, the AI service SHALL give the facts of the newer fiche that it compared, each with whether the older one says the same, something different or nothing. Without a fact that is different or absent there SHALL be no link, whatever the sentence says. These facts SHALL be neither kept nor logged. A sentence SHALL be kept only when it is one line of 200 characters at most, without tabulation, separator of lines, formatting nor any address, and when each number, version and option of a command it cites is in the title or the text of the newer fiche. A command in plain words, another month beside the same day and another currency beside the same amount are not seen by this check: the prompt forbids them, and its trial reads for them. Otherwise, as for an answer that cannot be read, there SHALL be no link: the sentence is never corrected nor asked again (RG-37, RG-144).
+Before its sentence, the AI service SHALL give the facts of the newer fiche that it compared, each with whether the older one says the same, something different or nothing. Without a fact that is different or absent there SHALL be no link, whatever the sentence says; a fact said different SHALL count as said the same when it holds a figure and all its figures are, beside others, in what the answer copied from the older fiche. These facts SHALL be neither kept nor logged. A sentence SHALL be kept only when it is one line of 200 characters at most, without tabulation, separator of lines, formatting nor any address, and when each number, version and option of a command it cites is in the title or the text of the newer fiche. A command in plain words, another month beside the same day and another currency beside the same amount are not seen by this check: the prompt forbids them, and its trial reads for them. Otherwise, as for an answer that cannot be read, there SHALL be no link: the sentence is never corrected nor asked again (RG-37, RG-144).
 
 #### Scenario: A sentence without a new fact behind it drops the link
 - **GIVEN** an AI service that answers the same thing with a sentence, and that the older fiche already says every fact it compared
+- **WHEN** the analyses are followed
+- **THEN** neither item has a link
+
+#### Scenario: A value the older fiche gives too is no new fact
+- **GIVEN** an AI service whose only fact is « Android 10 au minimum », said different from « Il faut Android 12. La version 3.1 se contentait d'Android 10. »
 - **WHEN** the analyses are followed
 - **THEN** neither item has a link
 

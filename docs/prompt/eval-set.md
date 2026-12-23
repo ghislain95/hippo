@@ -292,7 +292,7 @@ make try-screen MAX_USD=0.10
 
 ## L'essai de la comparaison de deux fiches
 
-La consigne qui relie deux fiches (RG-144) a son propre essai, `make try-related` (`backend/cmd/tryrelated`), payant et sur accord de Ghislain : les [dix-huit paires fictives](related/README.md#paires-dessai) de `backend/testdata/related/`. Chaque essai écrit les deux fiches d'une paire dans une base neuve, puis lance le vrai suivi des analyses : candidats, dernière relecture, réservation du coût, requête, contrôles de la réponse et écriture du lien sont ceux du service.
+La consigne qui relie deux fiches (RG-144) a son propre essai, `make try-related` (`backend/cmd/tryrelated`), payant et sur accord de Ghislain : les [vingt paires fictives](related/README.md#paires-dessai) de `backend/testdata/related/`. Chaque essai écrit les deux fiches d'une paire dans une base neuve, puis lance le vrai suivi des analyses : candidats, dernière relecture, réservation du coût, requête, contrôles de la réponse et écriture du lien sont ceux du service.
 
 ```bash
 make try-related DRY_RUN=1 RUNS=3
@@ -304,8 +304,8 @@ make try-related RUNS=3 MAX_USD=0.04
 | Aucun lien sur une paire qui n'en demande pas | une seule réponse |
 | Aucun texte de `never`, même dans une phrase que les contrôles refusent | une seule réponse |
 | Toutes les réponses sont arrivées | une seule manque : le passage échoue, le seuil est « non mesuré » |
-| Liens justes, chacun avec un des mots attendus (`any`) ; une phrase juste sans aucun de ces mots est un lien manqué | moins de 25 sur 27 |
-| Réponses refusées par les contrôles du service | plus de 2 sur 54 |
+| Liens justes, chacun avec un des mots attendus (`any`) ; une phrase juste sans aucun de ces mots est un lien manqué | moins de 28 sur 30 |
+| Réponses refusées par les contrôles du service | plus de 2 sur 60 |
 
 - Les deux derniers ne se mesurent que sur toutes les paires jouées trois fois au moins, sans réponse perdue. Sinon, le passage dit « non mesuré » et n'échoue que sur les trois premiers. Deux appels de suite sans réponse l'arrêtent.
 - **Aucune phrase fausse** : aucun contrôle ne le voit ([ce qui leur échappe](related/README.md#contrôles-de-la-réponse)), le rapport se lit en entier.

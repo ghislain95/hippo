@@ -13,7 +13,7 @@
     "compared": {
       "type": "array",
       "maxItems": 4,
-      "description": "Les faits les plus utiles de la nouvelle, chacun cherché dans l'ancienne. Liste vide si same_subject vaut false.",
+      "description": "Des faits précis de la nouvelle, chacun cherché dans l'ancienne : ceux qu'elle ne dit pas, où qu'ils soient dans la nouvelle ; des faits communs seulement s'il n'y a rien de nouveau. Liste vide si same_subject vaut false.",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -25,11 +25,11 @@
           },
           "older": {
             "type": "string",
-            "description": "Ce que l'ancienne dit de ce fait, recopié en quelques mots. Vide si elle n'en dit rien."
+            "description": "Ce que l'ancienne dit de ce fait, recopié en quelques mots ; si elle parle de plusieurs versions, de celle de la nouvelle ; sans version précisée, cela vaut pour toutes. Vide si elle n'en dit rien."
           },
           "status": {
             "enum": ["same", "different", "absent"],
-            "description": "same : l'ancienne le dit aussi. different : elle dit autre chose du même point. absent : elle n'en dit rien. Dans le doute, same."
+            "description": "same : l'ancienne le dit aussi, même en passant, avec plus de détails ou à côté d'une autre valeur. different : elle dit seulement autre chose du même point. absent : elle n'en dit rien. Dans le doute, same."
           }
         }
       }

@@ -40,7 +40,7 @@ func pairNamed(t *testing.T, name string) pair {
 	return pairs[i]
 }
 
-// The gate of the trial counts on 9 pairs to link and 9 to leave apart (docs/prompt/related/README.md).
+// The gate of the trial counts on 10 pairs to link and 10 to leave apart (docs/prompt/related/README.md).
 func TestPairs(t *testing.T) {
 	pairs := mustLoadPairs(t)
 	links := 0
@@ -49,8 +49,8 @@ func TestPairs(t *testing.T) {
 			links++
 		}
 	}
-	if len(pairs) != 18 || links != 9 {
-		t.Fatalf("%d pairs, %d to link; want 18 and 9", len(pairs), links)
+	if len(pairs) != 20 || links != 10 {
+		t.Fatalf("%d pairs, %d to link; want 20 and 10", len(pairs), links)
 	}
 
 	for _, p := range pairs {
@@ -117,6 +117,16 @@ func checkExample(t *testing.T, p pair) {
 	}
 }
 
+// wantLong checks that sides are long: twice the median fiche of the library (design, appendix C).
+func wantLong(t *testing.T, sides ...side) {
+	t.Helper()
+	for _, s := range sides {
+		if n := utf8.RuneCountInString(s.text()); n < 3300 {
+			t.Errorf("%q: %d characters, want at least 3300", s.Title, n)
+		}
+	}
+}
+
 // What makes a pair hard is in its texts: lost in a rewriting, the pair would pass for nothing.
 func TestPairsKeepTheirTrap(t *testing.T) {
 	t.Run("two fiches that say the same hold the same facts", func(t *testing.T) {
@@ -141,6 +151,34 @@ func TestPairsKeepTheirTrap(t *testing.T) {
 		}
 		if factcheck.Invented(p.Newer.text(), p.Older.Title, p.Older.text()) == 0 {
 			t.Error("the last lines of the newer fiche bring no fact")
+		}
+	})
+
+	t.Run("only the author and the date of the article differ in the two long fiches in another order", func(t *testing.T) {
+		p := pairNamed(t, "19-same-programme")
+		wantLong(t, p.Older, p.Newer)
+		last := len(p.Newer.Text) - 1
+		if n := factcheck.Invented(p.Newer.Title+"\n"+strings.Join(p.Newer.Text[:last], "\n"), p.Older.Title, p.Older.text()); n > 0 {
+			t.Errorf("%d facts of the newer fiche are not in the older one", n)
+		}
+		if factcheck.Invented(p.Newer.Text[last], p.Older.Title, p.Older.text()) == 0 {
+			t.Error("the last line of the newer fiche gives the same date as the older one")
+		}
+	})
+
+	t.Run("the only news of the guide to an older version is one line, past the middle", func(t *testing.T) {
+		p := pairNamed(t, "20-older-version-news")
+		wantLong(t, p.Older, p.Newer)
+		news := slices.IndexFunc(p.Newer.Text, func(line string) bool { return holds(line, "bouton arrière") })
+		if news < len(p.Newer.Text)/2 || news > len(p.Newer.Text)-4 {
+			t.Fatalf("the news is line %d of %d, want it past the middle and before the last lines", news+1, len(p.Newer.Text))
+		}
+		if factcheck.Invented(p.Newer.Text[news], p.Older.Title, p.Older.text()) == 0 {
+			t.Error("the older fiche holds the figures of the news")
+		}
+		without := strings.Join(slices.Delete(slices.Clone(p.Newer.Text), news, news+1), "\n")
+		if n := factcheck.Invented(p.Newer.Title+"\n"+without, p.Older.Title, p.Older.text()); n > 0 {
+			t.Errorf("%d other facts of the newer fiche are not in the older one", n)
 		}
 	})
 

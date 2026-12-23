@@ -1,7 +1,7 @@
 # statistics Specification
 
 ## Purpose
-Describes the statistics of `GET /api/stats`: the user's items by processing status, the queue of the next nightly batch, the failures, and the AI cost of the current month against the monthly budget, which the Settings screen shows (RG-81, RG-82).
+Describes the statistics of `GET /api/stats`: the user's items by processing status, the queue of the next nightly batch, the failures, and the AI cost of the current month, the comparisons of fiches included, against the monthly budget, which the Settings screen shows (RG-81, RG-82).
 
 Terms used below: **the user** is the authenticated user, **another user** a second user of the same database; **the month** is the current calendar month in Paris time; **the budget** is `MONTHLY_BUDGET_USD`. Every scenario runs on a real SQLite database with every migration applied; dates come from a clock the test sets; recorded costs, deleted items and the other user's data are written by test fixtures.
 
@@ -49,7 +49,7 @@ Terms used below: **the user** is the authenticated user, **another user** a sec
 - **THEN** `queue_size` is `201`
 
 ### Requirement: The cost of the month is the spend the budget guards read
-`month_cost_usd` SHALL be the recorded cost of the user's batches, immediate analyses, transcriptions of reels, screen calls of reels and calls of the editions created in the month, the sum the budget guards compare to the budget (RG-80, RG-81, RG-82, RG-106, RG-107). `monthly_budget_usd` SHALL be the budget, and `budget_reached` SHALL be true exactly when `month_cost_usd` is at least the budget.
+`month_cost_usd` SHALL be the recorded cost of the user's batches, immediate analyses, transcriptions of reels, screen calls of reels, comparisons of items and calls of the editions created in the month, the sum the budget guards compare to the budget (RG-80, RG-81, RG-82, RG-106, RG-107, RG-144). `monthly_budget_usd` SHALL be the budget, and `budget_reached` SHALL be true exactly when `month_cost_usd` is at least the budget.
 
 #### Scenario: Batches and immediate analyses of the month are added
 - **GIVEN** a batch that cost 0.40 $ and an immediate analysis that cost 0.05 $, both this month, and a batch of last month that cost 1 $
@@ -88,6 +88,11 @@ Terms used below: **the user** is the authenticated user, **another user** a sec
 
 #### Scenario: The screen calls are added
 - **GIVEN** a batch that cost 0.40 $ and screen calls that cost 0.02 $, both this month, and screen calls of last month that cost 0.50 $
+- **WHEN** the user reads the statistics
+- **THEN** `month_cost_usd` is `0.42`
+
+#### Scenario: The comparisons are added
+- **GIVEN** a batch that cost 0.40 $ and comparisons that cost 0.02 $, both this month, and comparisons of last month that cost 0.50 $
 - **WHEN** the user reads the statistics
 - **THEN** `month_cost_usd` is `0.42`
 

@@ -172,7 +172,14 @@ func (f comparedFact) readable() bool {
 		(f.Status == factSame || f.Status == factDifferent || f.Status == factAbsent)
 }
 
-func (f comparedFact) known() bool { return f.Status == factSame }
+// known tells whether the older fiche says f too: by its status, or because f, said different, has all its
+// figures in what the answer itself copied from that fiche, beside others: « Android 10 », and « Il faut
+// Android 12. La version 3.1 se contentait d'Android 10 ». The same figures alone keep the status: « concert
+// du 12 mai annulé » is not « concert le 12 mai ». So does a fact without figure.
+func (f comparedFact) known() bool {
+	return f.Status == factSame || f.Status == factDifferent && strings.ContainsFunc(*f.Fact, unicode.IsDigit) &&
+		factcheck.Invented(*f.Fact) > 0 && factcheck.Invented(*f.Fact, *f.Older) == 0 && factcheck.Invented(*f.Older, *f.Fact) > 0
+}
 
 // readRelation returns the sentence of the link that answer makes between two fiches, newer being the
 // last captured as it was sent, or "" and the class of what makes none. A sentence is never corrected:

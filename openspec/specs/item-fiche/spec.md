@@ -1,7 +1,7 @@
 # item-fiche Specification
 
 ## Purpose
-The fiche screen of the iPhone app: what an item shows (cover, header, what the AI read to write the fiche, notices, the template of its fiche by content type, its free sections after it, or the fallback, or the reason it has none, coloured and copyable code blocks, the recipe's ingredient ticks and « Pas à pas » mode, « Ouvrir dans Plans », « Ranger », which files it in its categories and gives its type from its header, what the user noted, original, image, what a reel was written from and its transcript, what the item has cost), how its reading is recorded, and every action of its menu, with its confirmation and its behaviour without network (E5-04).
+The fiche screen of the iPhone app: what an item shows (cover, header, what the AI read to write the fiche, notices, the template of its fiche by content type, its free sections after it, or the fallback, or the reason it has none, coloured and copyable code blocks, the recipe's ingredient ticks, the way into « Pas à pas » (`step-by-step`), « Ouvrir dans Plans », « Ranger », which files it in its categories and gives its type from its header, what its other fiches bring (`related-items`), what the user noted, original, image, what a reel was written from and its transcript, what the item has cost), how its reading is recorded, and every action of its menu, with its confirmation and its behaviour without network (E5-04).
 
 Terms used below: **the copy** is the app's local copy (`offline-cache`); **the queue** is its local queue of writes (`offline-writes`); an item **has a fiche** once analysed, its fiche kept while a new analysis is queued; **offline** is the sync state « offline »; **without network**, every request fails before reaching the server, which records none. The fiches are the examples of `docs/prompt/schemas/examples/`. Every scenario runs in jest on the real routes, with a real SQLite copy and queue filled by fake sync pages, the server's answers to the writes scripted at the generated API client; nothing mocks SQLite.
 
@@ -548,37 +548,6 @@ Pressing an ingredient's row SHALL tick it, shown checked and struck through, an
 - **GIVEN** the fiche of the `recipe` example with « spaghetti » ticked
 - **WHEN** the fiche is left, then opened again
 - **THEN** no ingredient is ticked
-
-### Requirement: Pas à pas shows a recipe one step at a time
-« Pas à pas » SHALL open a full-screen mode whose first page is « Ingrédients » (the same ticks as the fiche), then one page per step in large text, titled « Étape N sur M », with « Précédente » and « Suivante », « Terminé » on the last step closing the mode, and « Fermer » always (RG-43, ADR-0011, decided by Ghislain on 7 December 2026).
-
-#### Scenario: Pas à pas walks through the ingredients then each step
-- **GIVEN** the fiche of the `recipe` example
-- **WHEN** « Pas à pas » is pressed, then « Suivante » three times, then « Terminé »
-- **THEN** « Ingrédients » is shown first, then « Étape 1 sur 3 », « Étape 2 sur 3 » and « Étape 3 sur 3 » with each step's text, « Terminé » replaces « Suivante » on the last step, and the fiche is shown again
-
-#### Scenario: Ticks are shared between the fiche and Pas à pas
-- **GIVEN** the fiche of the `recipe` example with « spaghetti » ticked
-- **WHEN** « Pas à pas » is opened, « parmesan râpé » is ticked there, then « Fermer » is pressed
-- **THEN** « spaghetti » was ticked in Pas à pas, and both are ticked on the fiche
-
-#### Scenario: Précédente goes back a page
-- **GIVEN** Pas à pas open on « Étape 2 sur 3 »
-- **WHEN** « Précédente » is pressed
-- **THEN** « Étape 1 sur 3 » is shown
-
-### Requirement: The screen stays awake while Pas à pas is open
-While Pas à pas is open the app SHALL keep the screen from sleeping, and SHALL let it sleep again as soon as the mode is closed or the fiche is left; the fiche alone SHALL never keep the screen awake (ADR-0011, decided by Ghislain on 7 December 2026).
-
-#### Scenario: Opening Pas à pas keeps the screen awake until it closes
-- **GIVEN** the fiche of the `recipe` example
-- **WHEN** « Pas à pas » is opened, then « Fermer » is pressed
-- **THEN** the screen was kept awake once while the mode was open, and released when it closed
-
-#### Scenario: The fiche of a recipe does not keep the screen awake
-- **GIVEN** the fiche of the `recipe` example
-- **WHEN** it is opened and scrolled
-- **THEN** the screen is never kept awake
 
 ### Requirement: The place template shows every part of its fiche
 A fiche of template `place` SHALL show « Lieu », « Type de lieu », « Ville » and « Adresse » (a null value without its label), « Ouvrir dans Plans » (which carries `maps_query`, a search text, as the export's link does), « À faire », « Infos pratiques », « Meilleur moment » and « Site » with its label and URL, every text as written, an empty list or a null value without its label (RG-40, RG-41, RG-42, RG-43, ADR-0011).
@@ -1277,17 +1246,17 @@ A fiche SHALL show, in this order: its essential, in larger text and without a b
 - **THEN** its summary comes first, in larger text, then « Points clés », then its four sections, with a « Sommaire »
 
 ### Requirement: The main gesture of a fiche is at its top
-« Pas à pas » for a recipe with steps and « Ouvrir dans Plans » for a place SHALL be a full button under the facts, before the first section. « Pas à pas » SHALL also stay beside « Étapes ». The other gestures stay where what they act on is: the shopping list under the ingredients, « Copier » on its block, a link on its line (RG-43, RG-109, ADR-0011).
+« Pas à pas » for a recipe or a tutorial with steps and « Ouvrir dans Plans » for a place SHALL be a full button under the facts, before the first section. « Pas à pas » SHALL also stay beside « Étapes ». The other gestures stay where what they act on is: the shopping list under the ingredients, « Copier » on its block, a link on its line (RG-43, RG-109, RG-150, ADR-0011).
 
 #### Scenario: Pas à pas is at the top and beside the steps
-- **GIVEN** the fiche of the `recipe` example
-- **WHEN** it is opened
-- **THEN** one « Pas à pas » is above « Ingrédients », and one beside « Étapes »
+- **GIVEN** the fiche of the `recipe` example, then the one of the `tutorial` example
+- **WHEN** each is opened
+- **THEN** one « Pas à pas » is above « Ingrédients », or above « Prérequis », and one beside « Étapes »
 
 #### Scenario: Both buttons open the whole Pas à pas
 - **GIVEN** the fiche of the `recipe` example, « spaghetti » ticked and the portions changed to « 3 personnes »
-- **WHEN** « Pas à pas » is opened from the top, « parmesan râpé » ticked, « Suivante » and « Fermer » pressed, then « Pas à pas » opened from beside « Étapes » and followed to « Terminé »
-- **THEN** each opening starts on « Ingrédients » with the ticks and « 3 personnes », shows « Étape 1 sur 3 » to « Étape 3 sur 3 » whole and says « L'écran reste allumé », the screen is kept awake once per opening and released at each closing, and the fiche then shows both ingredients ticked, « 3 personnes », and the reading position it had
+- **WHEN** « Pas à pas » is opened from the top, « parmesan râpé » ticked, « Suivante » and « Fermer » pressed, then « Reprendre à l'étape 1 » pressed beside « Étapes » and followed to « Terminé »
+- **THEN** the first opening starts on « Ingrédients » and the second on « Étape 1 sur 3 », both with the ticks and « 3 personnes », the steps are shown whole with « L'écran reste allumé », the screen is kept awake once per opening and released at each closing, and the fiche then shows both ingredients ticked, « 3 personnes », and the reading position it had
 
 #### Scenario: A recipe without step has no Pas à pas
 - **GIVEN** the `recipe` example without step
@@ -1423,3 +1392,91 @@ The whole fiche SHALL be drawn at its opening, whatever its length, so that its 
 - **GIVEN** a `generic` fiche of 40 000 characters in thirty sections
 - **WHEN** it is opened
 - **THEN** every text of the thirty sections is on the screen, and its « Sommaire » lists the thirty
+
+### Requirement: The fiche shows what the other fiches bring
+Below its template and « Lu ✓ », apart from what comes from its own source, the fiche of a linked item SHALL show the heading « Dans tes autres fiches », the words « Lien trouvé et phrase écrite par l'IA » (« Liens trouvés et phrases écrites par l'IA » from two), then for each link the sentence and the title of the other fiche: « Complétée par « … » » when the other is newer, « Complète « … » » when it is older. Beyond three, the first three SHALL show and « Voir les N autres » (« Voir l'autre lien » for one) the rest. Without link nothing SHALL show (RG-144, RG-145).
+
+#### Scenario: The older fiche shows what the newer one brings
+- **GIVEN** the fiche of « Installer Orane », linked to the newer « Orane sur un NAS » with « Donne la commande de sauvegarde. »
+- **WHEN** it is opened
+- **THEN** « Dans tes autres fiches », « Lien trouvé et phrase écrite par l'IA », « Donne la commande de sauvegarde. » and « Complétée par « Orane sur un NAS » » are visible below the template
+
+#### Scenario: The newer fiche shows the older one
+- **GIVEN** the same link
+- **WHEN** the fiche of « Orane sur un NAS » is opened
+- **THEN** « Donne la commande de sauvegarde. » and « Complète « Installer Orane » » are visible
+
+#### Scenario: More than three links are folded
+- **GIVEN** an item with five links
+- **WHEN** its fiche is opened, then « Voir les 2 autres » pressed
+- **THEN** three links are visible, then the five
+
+#### Scenario: An item without link shows no block
+- **WHEN** the fiche of an item without link is opened
+- **THEN** « Dans tes autres fiches » is not shown
+
+#### Scenario: An item of an older server or copy shows no block
+- **GIVEN** an item of the copy without the `related` member
+- **WHEN** its fiche is opened
+- **THEN** the fiche is shown whole, without the block
+
+#### Scenario: A link to an item that is not in the copy is not shown
+- **GIVEN** an item with two links, one of them to an item the copy does not hold
+- **WHEN** its fiche is opened
+- **THEN** one link is visible, and nothing says that another is missing
+
+#### Scenario: A link follows the title of its fiche
+- **GIVEN** a link to an item whose title then changes in the copy
+- **WHEN** the fiche is opened
+- **THEN** the link shows the new title
+
+### Requirement: A link opens the other fiche
+Pressing a link SHALL open the other fiche from the copy, also offline, and going back SHALL show the first fiche where it was left. VoiceOver SHALL read a link as one button, the relation and the title, then the sentence (RG-97, RG-102, RG-145).
+
+#### Scenario: A link opens its fiche offline
+- **GIVEN** the sync state offline and two linked items in the copy
+- **WHEN** the link is pressed
+- **THEN** the other fiche is shown
+
+#### Scenario: A link is read as one button
+- **WHEN** the fiche of « Installer Orane » of the scenarios above is read by VoiceOver
+- **THEN** a button is named « Complétée par Orane sur un NAS. Donne la commande de sauvegarde. »
+
+### Requirement: The links move nothing in the fiche
+A link that comes, changes or leaves while the fiche is open SHALL NOT move the text being read, the reading position nor the read status, which are measured on the template only (RG-75, RG-76, RG-144).
+
+#### Scenario: A link that comes while reading moves nothing
+- **GIVEN** a fiche open and read to its middle
+- **WHEN** a sync brings a link
+- **THEN** the block is there below the template, and the position shown, the scroll offset and the read status are unchanged
+
+### Requirement: A link is removed from the fiche, with the network
+Each link SHALL have a button « Retirer », named « Retirer le lien avec … » for VoiceOver, which asks « Retirer ce lien ? » with « Les deux fiches restent. Hippo ne les reliera plus, même après une nouvelle analyse. ». Once the server answered `204` or `404` the link SHALL leave the fiche and a sync be asked; without answer nothing changes and it is said. Offline the button SHALL be disabled with « Disponible avec le réseau » (RG-102, RG-144).
+
+#### Scenario: A confirmed removal takes the link away
+- **GIVEN** the fiche of a linked item and a server that answers `204`
+- **WHEN** « Retirer » is pressed, then « Retirer » in the confirmation
+- **THEN** the server received `DELETE /api/items/{item_id}/related/{other_id}`, and the link is no longer shown before any sync
+
+#### Scenario: Annuler keeps the link
+- **WHEN** « Retirer » is pressed, then « Annuler »
+- **THEN** no request was sent and the link is still shown
+
+#### Scenario: A link already gone leaves without a message
+- **GIVEN** a server that answers `404`
+- **WHEN** the removal is confirmed
+- **THEN** the link is no longer shown, no error is said, and a sync is asked
+
+#### Scenario: A removal without answer is said
+- **GIVEN** a server that does not answer
+- **WHEN** the removal is confirmed
+- **THEN** « Retrait impossible : serveur injoignable. Réessaie avec le réseau. » is shown and the link is still shown
+
+#### Scenario: Offline a link cannot be removed
+- **GIVEN** the sync state offline
+- **WHEN** the fiche of a linked item is opened
+- **THEN** its links are visible, and « Retirer » is disabled with « Disponible avec le réseau »
+
+#### Scenario: The links log nothing
+- **WHEN** the fiche of a linked item is opened, a link pressed, then removed with a server that answers `500`
+- **THEN** no console output holds a title nor the sentence
