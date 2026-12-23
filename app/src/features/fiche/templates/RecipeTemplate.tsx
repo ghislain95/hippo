@@ -13,6 +13,7 @@ import { onSavedPortions } from '@/features/shopping/savedPortions';
 import { tint } from '@/ui/colour';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
+import { Entrance } from '@/ui/motion/Entrance';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -135,7 +136,10 @@ export function RecipeTemplate({ fiche, itemId, onOpenSheet }: { fiche: Fiche } 
 
   return (
     <>
-      <PortionsControl portions={portions} onChange={choose} />
+      {/* A recipe has no sentence that sums it up: it opens on its portions. */}
+      <Entrance testID="fiche-portions" order={1}>
+        <PortionsControl portions={portions} onChange={choose} />
+      </Entrance>
       <Facts facts={facts} layout="tiles" />
       {steps.length === 0 ? null : (
         <Button label={cookingTexts.open} onPress={() => setCooking(true)} />
@@ -157,7 +161,7 @@ export function RecipeTemplate({ fiche, itemId, onOpenSheet }: { fiche: Fiche } 
         </Part>
       )}
       {steps.length === 0 ? null : (
-        <Anchor id="steps" style={{ gap: theme.spacing.sm }}>
+        <Anchor id="steps" enters style={{ gap: theme.spacing.sm }}>
           <View style={[styles.stepsHeader, { gap: theme.spacing.sm }]}>
             <SectionTitle title={templateTexts.steps} />
             <CookingButton onPress={() => setCooking(true)} />

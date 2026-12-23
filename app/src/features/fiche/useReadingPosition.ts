@@ -133,7 +133,8 @@ export type ReadingPosition = {
  * copy answered for the item as it is now: the opening is decided once, on that answer. Only a
  * fiche records a position, only while recording is on, and only a position the user scrolled to:
  * the insets iOS adjusts at the opening move the content without the user reading anything.
- * `coveredBottom` is what the fiche lays over its own bottom: what is under it is not seen. Going to
+ * `coveredBottom` is what the fiche lays over its own bottom: what is under it is not seen.
+ * `beforeScroll` is called before each scroll that the fiche makes itself (design D6). Going to
  * a section is not reading either (RG-149, fiche-redesign design D5).
  */
 export function useReadingPosition(
@@ -141,7 +142,7 @@ export function useReadingPosition(
   reading: Reading,
   ready: boolean,
   scrollRef: RefObject<ScrollViewInstance | null>,
-  { coveredBottom = 0 }: { coveredBottom?: number } = {},
+  { coveredBottom = 0, beforeScroll }: { coveredBottom?: number; beforeScroll: () => void },
 ): ReadingPosition {
   const writes = useItemWrites();
   const latest = useRef(reading);
@@ -363,8 +364,11 @@ export function useReadingPosition(
   };
 
   const scrollTo = useCallback(
-    (y: number) => scrollRef.current?.scrollTo({ y, animated: !reducedMotion }),
-    [scrollRef, reducedMotion],
+    (y: number) => {
+      beforeScroll();
+      scrollRef.current?.scrollTo({ y, animated: !reducedMotion });
+    },
+    [beforeScroll, scrollRef, reducedMotion],
   );
 
   /**
@@ -407,7 +411,6 @@ export function useReadingPosition(
           current.current ?? (latest.current?.status === 'in_progress' ? last.current : null);
       }
       mode.current = { kind: 'away', from: null };
-      metrics.current.offsetY = y;
       setOfferClosed(true);
       scrollTo(y);
     },

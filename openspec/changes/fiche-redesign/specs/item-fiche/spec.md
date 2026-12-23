@@ -142,6 +142,24 @@ The cover of a fiche SHALL be as wide as the screen, right under the native bar.
 - **WHEN** it is pulled down
 - **THEN** its cover keeps its size
 
+### Requirement: What a fiche opens on arrives once
+A fiche opened before any of it was read SHALL bring in turn its header with its origin, then its essential (the portions of a recipe), then its facts: each rises by 24 points and fades in, in 400 ms, 60 ms after the one before; with reduced motion they only fade in, together, in 160 ms. Everything else is there at once. A fiche of which 1 % or more was read, or that is « Lu », SHALL be simply there, its sections further down too, as SHALL a fiche opened again since the app started, even left unread, one that another analysis brings while the item is open, and the first screen of a fiche opened from a card of the review. What arrives MUST be visible by default: a movement that does not start hides nothing (RG-76, ADR-0051).
+
+#### Scenario: The first screen arrives in turn
+- **GIVEN** a `place` fiche never read
+- **WHEN** it is opened
+- **THEN** its header and its origin arrive at once, « À faire » 60 ms later and its facts 120 ms later, and each is visible even if its movement does not start
+
+#### Scenario: A fiche already read does not arrive again
+- **GIVEN** a fiche read up to 40 %, another one « Lu », one just read up to 40 % and left, and one just opened and left unread
+- **WHEN** each is opened
+- **THEN** its first screen and every section further down are at their place, fully visible, and none moves when scrolled into view
+
+#### Scenario: A fiche that comes while the item is open is simply there
+- **GIVEN** an item open without fiche, and a fiche open that a sync replaces by another analysis
+- **WHEN** the fiche comes
+- **THEN** no part of it arrives nor waits for the scroll
+
 ### Requirement: A scroll does not redraw the fiche
 The whole fiche SHALL be drawn at its opening, whatever its length, so that its text can be selected, read by VoiceOver, measured and gone to. While it is scrolled, only the progress bar, the percentage said by its header and its « Sommaire » button, and the title of the native bar SHALL be drawn again, each only when what it says changes; no part of the fiche SHALL be (RG-41, RG-75, RG-149).
 
@@ -179,7 +197,7 @@ A fiche of template `tip` SHALL show « Astuce », « Précautions », « Matér
 - **THEN** « Astuce » and its text are visible, and neither « Étapes », « Matériel » nor « Précautions » is
 
 ### Requirement: Reopening a fiche in progress offers to resume
-Opening a fiche « En cours » whose position is 1 % or more SHALL show « Reprendre à N % » over the bottom of the fiche, above the tab bar and above the bar of the review when it is there, without covering the button « Sommaire »; it scrolls the fiche to that position. Its ✕, any scroll by the user, or a jump of the « Sommaire » SHALL remove it, and so SHALL another analysis that replaces the open fiche. Its coming and its leaving MUST NOT move the content. The position resumed SHALL be the one recorded, not the rounded percentage shown: resuming alone MUST NOT mark the fiche « Lu ». What the fiche passes by on its way there MUST NOT be read: until it is there, the position kept stays the one resumed (RG-62, RG-75, RG-76).
+Opening a fiche « En cours » whose position is 1 % or more SHALL show « Reprendre à N % » over the bottom of the fiche, above the tab bar and above the bar of the review when it is there, without covering the button « Sommaire »; it scrolls the fiche to that position. Its ✕, any scroll by the user, or a jump of the « Sommaire » SHALL remove it, and so SHALL another analysis that replaces the open fiche. Its coming and its leaving MUST NOT move the content. The position resumed SHALL be the one recorded, not the rounded percentage shown: resuming alone MUST NOT mark the fiche « Lu ». What the fiche passes by on its way there MUST NOT be read: the position kept stays the one resumed until the fiche is there or, when a finger stops it on its way, until the user has scrolled a screen from where it stopped, as after a jump (RG-62, RG-75, RG-76, RG-149).
 
 #### Scenario: Reprendre scrolls to the position
 - **GIVEN** an item in progress at 40 % with a fiche
@@ -200,6 +218,11 @@ Opening a fiche « En cours » whose position is 1 % or more SHALL show « Repre
 - **GIVEN** an item in progress at 40 % whose « Reprendre à 40 % » was just pressed
 - **WHEN** the fiche is left while it scrolls by 5 %
 - **THEN** no position is sent, and the item is still at 40 %
+
+#### Scenario: A finger that stops the way back reads from there after a screen
+- **GIVEN** an item in progress at 40 %, its fiche ten screens long, whose « Reprendre à 40 % » was just pressed
+- **WHEN** a finger stops the fiche at 4 % and scrolls it by less than a screen, then by a whole one
+- **THEN** the position is still 40 % the first time, and the second time the one shown
 
 #### Scenario: The offer goes with its ✕ or a scroll
 - **GIVEN** an item in progress at 40 % opened twice

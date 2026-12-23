@@ -3,7 +3,7 @@
 // standard sizes only set one.
 import { impactAsync, notificationAsync } from 'expo-haptics';
 import { act, fireEvent, screen, within } from 'expo-router/testing-library';
-import { AccessibilityInfo, Dimensions, type ViewProps } from 'react-native';
+import { AccessibilityInfo, Dimensions, type ViewProps, type ViewStyle } from 'react-native';
 
 import {
   genericExample,
@@ -245,7 +245,7 @@ describe('The review opens card by card, what asks for a look first', () => {
     await pressCard('Bien rangé');
 
     expect(itemCard()).toBeNull();
-    expect(inReview().getByText('Tout est vu')).toBeOnTheScreen();
+    expect(inReview().getByText('Tout est vu')).toBeVisible();
   });
 });
 
@@ -498,7 +498,7 @@ describe('What the screen does around the card', () => {
     expect(inReview().getByText('Envoi au serveur…')).toBeVisible();
 
     await pressCard('Plus tard');
-    expect(inReview().getByText('Tout est vu')).toBeOnTheScreen();
+    expect(inReview().getByText('Tout est vu')).toBeVisible();
     expect(inReview().getByText('Envoi au serveur…')).toBeVisible();
     expect(bottomDone()).toBeDisabled();
 
@@ -547,10 +547,10 @@ describe('The last page says what is left and completes the review', () => {
     await pressCard('Bien rangé');
     await settle();
 
-    expect(inReview().getByText('Tout est vu')).toBeOnTheScreen();
-    expect(inReview().getByText(HELP)).toBeOnTheScreen();
+    expect(inReview().getByText('Tout est vu')).toBeVisible();
+    expect(inReview().getByText(HELP)).toBeVisible();
     expect(inReview().queryByText(/non traitée/)).toBeNull();
-    expect(bottomDone()).toBeOnTheScreen();
+    expect(bottomDone()).toBeVisible();
     expect(headerDone()).not.toBeNull();
     expect(button('Précédente')).toBeEnabled();
     expect(button('Tout voir')).toBeVisible();
@@ -574,7 +574,7 @@ describe('The last page says what is left and completes the review', () => {
     await passAll();
     expect(
       inReview().getByText('2 propositions non traitées reviendront à la prochaine revue.'),
-    ).toBeOnTheScreen();
+    ).toBeVisible();
 
     await showAll();
     await press(button('Accepter Jardin'));
@@ -766,8 +766,17 @@ describe('The cards are usable with large texts, VoiceOver and reduced motion', 
 describe('Tout est vu enters once, with a single vibration', () => {
   const success = () => jest.mocked(notificationAsync).mock.calls.length;
   const ticks = () => jest.mocked(impactAsync).mock.calls.length;
-  /** How many elements of the last page rise into place, one after the other. */
-  const entering = () => screen.queryAllByTestId(/^end:/).map((node) => String(node.props.testID));
+  /**
+   * How each element of the last page comes in, in their order: from how many points below, in how
+   * long, after which wait; null for one that is simply there.
+   */
+  const entering = () =>
+    screen.queryAllByTestId(/^end:/).map((node) => {
+      const { animationName, animationDuration, animationDelay } = styleOf(node);
+      const from = (animationName as { from?: ViewStyle } | undefined)?.from;
+      const [rise] = (from?.transform ?? []) as { translateY: number }[];
+      return rise === undefined ? null : [rise.translateY, animationDuration, animationDelay];
+    });
 
   beforeEach(() => {
     jest.mocked(notificationAsync).mockClear();
@@ -779,11 +788,12 @@ describe('Tout est vu enters once, with a single vibration', () => {
     await pressCard('Bien rangé');
     expect([success(), ticks()]).toEqual([0, 0]);
     await pressCard('Bien rangé');
-    // Still entering: the mock of Reanimated leaves it at the start of its movement.
-    expect(inReview().getByText('Tout est vu')).toBeOnTheScreen();
-    expect(inReview().getByText('Tout est vu')).not.toBeVisible();
+    expect(inReview().getByText('Tout est vu')).toBeVisible();
     expect([success(), ticks()]).toEqual([1, 0]);
-    expect(entering().length).toBeGreaterThan(2);
+    // The whole page, in turn, by the movement of the app.
+    const turns = entering();
+    expect(turns.length).toBeGreaterThan(2);
+    expect(turns).toEqual(turns.map((_, order) => [8, 240, order * 40]));
 
     // The same review again: back and forth, then by the list.
     await pressCard('Précédente');
@@ -791,6 +801,7 @@ describe('Tout est vu enters once, with a single vibration', () => {
     await showAll();
     await showCards();
     expect(inReview().getByText('Tout est vu')).toBeVisible();
+    expect(entering()).toEqual(turns.map(() => null));
     expect(success()).toBe(1);
   });
 

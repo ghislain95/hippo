@@ -28,7 +28,7 @@ The current screen also has two faults this change must remove before adding mov
 
 ### Modified Capabilities
 - `item-fiche`: the order of a fiche, its origin in words, « Reprendre » over the content, the cover, the cost of a scroll; and, without any change of behaviour, two points PR 126 delivered: the annotations sheet keeps a text that could not be saved, and opening a fiche to read never takes back a position the queue holds.
-- `app-motion`: what is further down enters once, when it first comes into view.
+- `app-motion`: what is further down enters once, when it first comes into view; what enters is visible by default, and comes from further in a text opened for the first time.
 
 ## Non-goals
 

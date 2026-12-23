@@ -144,6 +144,8 @@ describe('A fiche of three sections or more offers its table of contents', () =>
     const title = () => screen.getByRole('header', { name: 'Conférence Go' });
     // On a view: a text of React Native gives VoiceOver none of its actions.
     expect(title().type).toBe('View');
+    // And selected by a touch, as before.
+    expect(within(title()).getByText('Conférence Go').props.selectable).toBe(true);
     expect(actionsOf(title())).toEqual(['Reprendre à 40 %', 'Sommaire']);
     scrollCommands();
 
@@ -160,6 +162,22 @@ describe('A fiche of three sections or more offers its table of contents', () =>
 
     expect(contentsButton()).toBeNull();
     expect(actionsOf(screen.getByRole('header', { name: 'Conférence Go' }))).toEqual([]);
+  });
+
+  test.each([
+    [1, 'row'],
+    [3.118, undefined],
+  ])('the offer is beside the button, above it with large texts (%d)', async (scale, direction) => {
+    await setFontScale(scale);
+    const inProgress = { read_status: 'in_progress', read_progress: 0.4 } as const;
+    await openFiche([anArticle(ficheOf(...SIX), inProgress)], accepted);
+
+    const footer = screen.getByTestId('fiche-footer');
+    expect(styleOf(footer).flexDirection).toBe(direction);
+    // In this order either way: « Reprendre », then the button.
+    const [offer, button] = footer.children as (typeof footer)[];
+    expect(within(offer!).getByRole('button', { name: 'Reprendre à 40 %' })).toBeVisible();
+    expect(within(button!).getByRole('button', { name: /^Sommaire, / })).toBeVisible();
   });
 
   test('touches beside the button go to the fiche', async () => {
@@ -512,6 +530,19 @@ describe('Choosing a section takes the fiche there', () => {
     expect(scrollCommands()).toEqual([]);
   });
 
+  test('a section is reached even when its fiche is laid out after it', async () => {
+    await openFiche([anArticle(ficheOf(...SIX))], accepted);
+    await layOutSections(SIX_TOPS, { contentHeight: 6_000 });
+    scrollCommands();
+    await openContents();
+    await press(row('Pièges'));
+    expect(scrollCommands()).toEqual([]);
+
+    await layOutFiche({ templateBottom: 5_000, templateTop: 600, ...IPHONE });
+
+    expect(scrollCommands()).toEqual([{ y: 2_400 - ABOVE, animated: true }]);
+  });
+
   test('a section waited for is forgotten when the user scrolls', async () => {
     await openSix({}, { 'section:0': 0 });
     await openContents();
@@ -575,6 +606,20 @@ describe('Choosing a section takes the fiche there', () => {
 
     await choose({ itemId: item.id, on: item.analyzed_at!, key: 'section:3' });
     await press(screen.getByRole('button', { name: 'Annuler' }));
+    await settle();
+
+    expect(scrollCommands()).toEqual([]);
+  });
+
+  test('a sheet closed by OK leaves the fiche deaf to the other tab', async () => {
+    const { item } = await openSix();
+    await openContents();
+    await press(screen.getByRole('button', { name: 'OK' }));
+
+    // The other tab opens the same item, and goes to one of its sections.
+    await pressTab('today');
+    await choose({ itemId: item.id, on: item.analyzed_at!, key: 'section:3' });
+    await pressTab('library');
     await settle();
 
     expect(scrollCommands()).toEqual([]);

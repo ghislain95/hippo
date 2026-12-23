@@ -24,7 +24,7 @@ Goals: the important first, everything there, one touch to any part, the origin 
 
 ## Folders touched
 
-`app/` only: `features/fiche` (most of it), `ui/motion` (three bricks), `ui/` (nothing new but the round button), the root layout and the route `contents/[id]`, `testing/`. **No OpenAPI operation nor schema changed, no migration, no version of the copy, no prompt nor fiche schema, no dependency.** RG-90, RG-12 and RG-81 are on no path touched: no request is added.
+`app/` only: `features/fiche` (most of it), `ui/motion` (four bricks), `ui/` (nothing new but the round button), the root layout and the route `contents/[id]`, `testing/`. **No OpenAPI operation nor schema changed, no migration, no version of the copy, no prompt nor fiche schema, no dependency.** RG-90, RG-12 and RG-81 are on no path touched: no request is added.
 
 `graphify affected`: `useReadingPosition` and `FicheTemplate` reach `FicheScreen` and its route only; `SectionTitle` reaches the eight templates. `TrackedScrollView` reaches ten screens: it is **not** modified (D6).
 
@@ -119,19 +119,27 @@ Alternatives left out: count at the first finger move after a jump, as today aft
 | Cover pulled | grows from its lower edge | still | same as standard | same as standard |
 | Cover scrolled | leaves by a quarter slower, in its frame | moves with the text | same | same |
 | Title | goes to the native bar once the header is passed, as today | same | same | same |
-| Header, essential, facts at the opening | enter in turn (`Entrance`) | fade | same | same, readable at once |
-| A section below the fold | enters once when first seen | there at once | there at once when taller than the screen | there at once |
+| Header and origin, essential, facts at the opening | enter in turn (`Entrance`) | fade | same | same, readable at once |
+| The same, in a fiche already read | there at once | same | same | same |
+| A section below the fold, in a fiche never read | enters once when first seen | there at once | there at once when taller than the screen | there at once |
 | A jump, « Reprendre », « Revenir » | animated scroll, every section at rest first | at once | same | same, then the focus on the title |
 
-**Three bricks in `ui/motion`**, tokens of `movements`:
+**Four bricks in `ui/motion`**, tokens of `movements`:
 
-- `useFollowedScroll(ref)`: a `ScrollPosition` written from the native event, by `useScrollOffset(animatedRef, position)` of Reanimated 4.7.1 (`react-native-reanimated/src/hook/useScrollOffset.native.ts`), on an `Animated.ScrollView` that keeps its JavaScript `onScroll`: the event is not consumed (`ReanimatedModuleProxy.cpp`, `handleRawEvent`: `handleEvent` always returns false). `TrackedScrollView` takes the `onScroll` for itself and is left as it is.
-- `useStretch(position, height, from)`: `scale((height + pulled) / height)` with `transformOrigin: 'bottom'` on the frame; `useParallax` on the image inside. `transform` only: the layout never changes, so nothing below can move.
-- `RevealScope` / `useReveal`: the entrance of a section. **Visible is the default state.** A section is hidden only when, at the opening, it was measured entirely below the fold and is no taller than the visible area, the user has not scrolled yet, and neither reduced motion nor VoiceOver is on. It then plays when its top comes into view, on the UI thread; above 40 points between two frames it is put at rest instead. `settle()` puts everything at rest and is called before any scroll by the app, when the app leaves the foreground, and when the fiche changes. A fault of this brick can therefore show a section without its entrance, not hide it for good.
+- `useFollowedScroll(viewRef, from)`: how far the screen is from its top, `from`, computed from the native event that `useScrollOffset(animatedRef, position)` reads, of Reanimated 4.7.1 (`react-native-reanimated/src/hook/useScrollOffset.native.ts`), on an `Animated.ScrollView` that keeps its JavaScript `onScroll`: the event is not consumed (`ReanimatedModuleProxy.cpp`, `handleRawEvent`: `handleEvent` always returns false). `TrackedScrollView` takes the `onScroll` for itself and is left as it is. The distance is zero until iOS tells a position, and is never negative before a finger takes the screen (`take`): `useHeaderHeight` first guesses the native bar some 15 points short, and the cover would be drawn stretched by as much while the fiche opens.
+- `useStretch(position, height)`: `scale((height + pulled) / height)` with `transformOrigin: 'bottom'` on the frame; `useParallax` on the image inside, at rest when pulled, or the image would leave the lower edge of its frame. `transform` only: the layout never changes, so nothing below can move.
+- `Entrance`, the one of `motion-foundation`, rewritten: **visible by default**. It is a CSS animation of Reanimated laid over the final style (`entranceOf`), not a value that React must bring from 0 to 1 once the page is drawn. A long fiche keeps JavaScript busy at its opening: with the first version, its text would have stayed hidden all that time. There is one brick for both its uses, this one and the last page of the review; `EntranceScope` says how they come (`entrance`).
+- `RevealScope` / `Reveal`, `useReveals`: the entrance of a section. **Visible is the default state.** A section is hidden only when, at the opening, it was measured entirely below the screen, what shows through the glass of the bars at the bottom included, and is no taller than the visible area, the user has not scrolled yet, and neither reduced motion nor VoiceOver is on. It then plays when its top comes into view, on the UI thread; above 1 500 points a second (25 points in a frame at 60 images a second, 12.5 at 120) it is put at rest instead. `settle()` puts everything at rest and is called before any scroll by the app, when the app leaves the foreground, and when the fiche changes. A fiche already read gives `null` to `RevealScope`: its sections are plain views, which listen to no scroll. A fault of this brick can therefore show a section without its entrance, not hide it for good.
+
+**If iOS tells Reanimated nothing of the scroll**, a hidden section would never know that it was reached. JavaScript is told on its own path: where the finger lets the fiche go (`onScrollEndDrag`) and where the momentum ends (`onMomentumScrollEnd`), the screen calls `stopped(distance)`. It is one write into one shared value a gesture, with no loop over the sections and nothing at each frame; each section that still waits compares it with its own place on the UI thread, and is at rest at once when it was passed. One that is entering no longer waits: it is not cut. What is left of the fault: a section stays empty until the finger lets go, or until the momentum ends. A press on the status bar tells neither of the two events, and needs none: what is hidden was wholly below the first screen, so nothing hidden shows at the top, and the next gesture catches up the rest.
+
+**The values** (decided at the review of this group, 23 December 2026: 8 points in 240 ms were too discreet). What a first reading brings, first screen and sections, rises by 24 points in 400 ms, with the curve of the other entrances; the first screen, 60 ms apart. It is a setting of its own (`entrances.firstReading`, `movements.firstReading`): no other movement of the app changes, the last page of the review included (8 points, 240 ms, 40 ms apart). 400 ms is over the 300 ms that a movement of the interface keeps to, on purpose: it plays at the first opening of a fiche not read yet, and not again while the app runs (`openedFiches.ts`, beside the query client: nothing is written, so an unread fiche plays once more after the app was closed); it holds nothing, the text being there, scrolled and pressed all along; and its curve does 78 % of the way in the first 100 ms, the rest being a soft landing.
 
 **Resuming in the middle: nothing moves under the eye.** « Reprendre » is over the content, so its leaving changes no layout; `settle()` comes before the scroll; a cover brought by a sync waits for the next opening (`useSteadyCover`, unchanged); web and links arrive below the template.
 
-**The zoom of `review-deck`**: a fiche opened from a card is closed by pulling it down. Its cover does not stretch and its first screen does not enter: one gesture, one effect.
+**The zoom of `review-deck`**: a fiche opened from a card is closed by pulling it down. Its cover does not stretch and its first screen does not enter: one gesture, one effect. Its sections further down do enter, on a scroll that does nothing else.
+
+**A fiche already read plays nothing**: neither its first screen nor its sections. « Already read » is what « Reprendre » means by it, 1 % or more, or « Lu ». Decided once, when the item comes: the position recorded while reading changes nothing of it.
 
 ### D7. A fiche of 40,000 characters
 
@@ -212,6 +220,15 @@ Nothing below is seen by jest; none of it was checked while writing this.
 11. The sheet « Sommaire » at half height with fifteen sections, and « Tu es ici » below its fold.
 12. VoiceOver on the title of the item: « Reprendre à N % » and « Sommaire » in its actions, and its text still selectable by touch.
 
+13. The first screen of a fiche never read: whether its arrival is seen at all under the push of iOS (it is over in 520 ms), and no text flashing before it (the CSS animation is laid at the first drawing, by its code; not seen).
+14. A section that enters: 24 points and 400 ms, noticed at a reading pace and not tiring by the fifth; the empty place it leaves above the tab bar just before. One setting (`entrances.firstReading`, `movements.firstReading`).
+15. The cover at the opening, before any touch: not stretched, not shifted, at the right height under the bar.
+16. The cover scrolled: 25 % slower, and nothing of its frame seen through the glass of the native bar.
+17. A strong fling on a 120 Hz screen: sections there at once above 1 500 points a second, none half transparent.
+18. The app left then opened again in the middle of a fiche, and a section reached after it: there.
+19. « Énoncer l'écran » of iOS (two fingers down from the top) on a fiche never read: it is not VoiceOver, and React Native does not tell the app that it is on. It could skip a section that has not entered yet, which is at opacity 0. If it does, the entrance must keep some opacity, or go.
+20. The native link itself, **once on the simulator before the merge**: that the scroll of iOS does reach Reanimated on the `Animated.ScrollView` of the fiche. A section starts to enter while the finger is still down; if it only appears when the finger lets go, the link is broken and only the safety net plays.
+
 ## Rules, exact text for docs/metier.md
 
 > - **RG-149** — **Sommaire d'une fiche.** Une fiche de trois sections ou plus a un sommaire, ouvert par un bouton toujours visible en bas de la fiche. Il donne, dans l'ordre et en entier, le titre de chaque section que la fiche montre, puis ce qui est dessous (les annotations, la note), et dit où l'utilisateur se trouve. Toucher une ligne y mène. Aller à une section n'est pas la lire : ni la position gardée (RG-76) ni le statut de lecture (RG-75) ne changent. La lecture compte de nouveau, de là où elle est, quand l'utilisateur a fait défiler la fiche d'un écran, ou de la moitié si elle est courte. Le sommaire propose alors de revenir à l'endroit lu avant. *(Ajoutée le 22 décembre 2026.)*
@@ -251,11 +268,20 @@ Taken while coding (23 December 2026):
 13. « Revenir » and « Reprendre » move the fiche by one same path (`goBackTo`): what it passes by is not read, and a finger that stops it on the way keeps the place, which the « Sommaire » then offers. Before, leaving a fiche while « Reprendre » was scrolling recorded the place it was passing by. Both are at once when iOS reduces motion.
 14. The place to come back to is the last position read by hand, or the one of an item « En cours » not scrolled yet. A fiche already « Lu » and just opened has none.
 15. After a jump to a last section shorter than the screen, « Tu es ici » is on an earlier title: it did not reach the top. This is what the requirement says; to be judged on the device.
+16. The movements belong to the first reading. A fiche already read, even at 1 %, opens still, sections included.
+17. The origin line arrives with the header; the portions of a recipe take the turn of the essential, which a recipe does not have.
+18. The cover has no rounded corner any more: it touches both edges of the screen and the native bar. Its colour behind and its ratio (16:9 at the tallest) do not change. The image of an item stays in its margins, still.
+19. Only the sections of the template enter. What is below it (« Noté par toi », « L'original ») is there at once: headings stand between these blocks, and would be left alone above an empty place.
+20. Nothing is free any more for the progress bar at the top of the content: it covers 3 of the 16 points of air above the header, or the top of the cover.
+21. A finger that stops « Reprendre » or « Revenir » on the way: the reading counts from there after a screen, as after a jump.
+22. The net under the entrance of the sections catches up at the end of a gesture only. The press on the status bar has no handler of its own: nothing hidden can show at the top (D6).
+23. The values of the first reading, 24 points in 400 ms, 60 ms apart: an opinion of the review, not seen on a screen yet. One setting to change (`firstReading`).
+24. A fiche opened once does not arrive again while the app runs, even left unread. This is remembered beside the query client and never written: after the app was closed, an unread fiche arrives once more. Another analysis is another fiche.
 
 ## Risks
 
 - **Three changes write in `FicheScreen`** → this one starts after the two others, and D3 gives the exact line of the next two.
-- **A section hidden by a fault of its entrance** → visible by default, `settle()` at every way out, no entrance with VoiceOver; the brick can be removed alone (task 5.3).
+- **A section hidden by a fault of its entrance** → visible by default, `settle()` at every way out, no entrance with VoiceOver, « Reprendre », « Revenir », a jump, the background and another analysis; the brick can be removed alone (task 5.3).
 - **The table and the page drift apart** → the test on every example.
 - **The first drawing of a very long fiche** → unchanged by this change; measured at the grouped look, with a way out (D7).
 - **Reading after a jump that never counts** (a last section shorter than a screen, read to its end): the fiche stays « En cours » → « Marquer comme lu » is in the menu, and the opposite fault, a fiche marked read by one touch, loses the place.

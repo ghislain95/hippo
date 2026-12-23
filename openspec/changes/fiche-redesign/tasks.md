@@ -31,10 +31,11 @@ Tests come first in each group and carry the names of their scenarios. No contra
 
 ## 5. Movement
 
-- [ ] 5.1 `useFollowedScroll` and `useStretch` in `ui/motion`, tested with the real engine; `TrackedScrollView` untouched (D6)
-- [ ] 5.2 The cover edge to edge, stretched and slower, still from a card of the review; the first screen in an `EntranceScope`. Scenarios of « The cover of a fiche fills the width and follows the scroll »
-- [ ] 5.3 `RevealScope` and `useReveal`, `settle()` before every scroll by the app, on the sections of the fiche. Scenarios of « What is further down enters once, when it first comes into view ». Can be dropped alone, with its requirement
-- [ ] 5.4 `docs/dev/conventions-app.md` (« Mouvement »: the three bricks, visible by default)
+- [x] 5.1 `useFollowedScroll` and `useStretch` in `ui/motion`, tested with the real engine; `TrackedScrollView` untouched (D6)
+- [x] 5.2 The cover edge to edge, stretched and slower, still from a card of the review; the first screen in an `EntranceScope`. Scenarios of « The cover of a fiche fills the width and follows the scroll » and « What a fiche opens on arrives once »
+- [x] 5.3 `RevealScope`, `Reveal` and `useReveals`, `settle()` before every scroll by the app, on the sections of the fiche. Scenarios of « What is further down enters once, when it first comes into view ». Can be dropped alone, with its requirement
+- [x] 5.4 `docs/dev/conventions-app.md` (« Mouvement »: the four bricks, visible by default)
+- [x] 5.5 After the review of the group: the sections passed are at rest at the end of a gesture even if Reanimated is told nothing (`stopped`); one brick, `Entrance`, for the fiche and the last page of the review; the values of a first reading apart (`entrances.firstReading`)
 
 ## 6. End
 

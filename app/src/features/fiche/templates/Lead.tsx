@@ -1,5 +1,4 @@
-import { View } from 'react-native';
-
+import { Entrance } from '@/ui/motion/Entrance';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -15,17 +14,20 @@ type Props = {
   text: string;
 };
 
-/** The essential of a fiche, which opens it: a small accent title, then its text, larger and whole. */
+/**
+ * The essential of a fiche, which opens it: a small accent title, then its text, larger and whole. It
+ * arrives after the header.
+ */
 export function Lead({ title, text }: Props) {
   const theme = useTheme();
   return (
-    <View style={{ gap: theme.spacing.xs }}>
+    <Entrance testID="fiche-lead" order={1} style={{ gap: theme.spacing.xs }}>
       {title === undefined ? null : (
         <ThemedText size="caption" weight="bold" color="accent" accessibilityRole="header">
           {title}
         </ThemedText>
       )}
       <FicheText text={text} size={plainText(text).length <= LARGE_UP_TO ? 'subheading' : 'body'} />
-    </View>
+    </Entrance>
   );
 }

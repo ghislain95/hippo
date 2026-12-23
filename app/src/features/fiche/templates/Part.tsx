@@ -12,11 +12,11 @@ type Props = {
   children: ReactNode;
 };
 
-/** A section of a template: its heading, then what it shows. */
+/** A section of a template: its heading, then what it shows. It enters when the scroll reaches it. */
 export function Part({ id, title, children }: Props) {
   const theme = useTheme();
   return (
-    <Anchor id={id} style={{ gap: theme.spacing.sm }}>
+    <Anchor id={id} enters style={{ gap: theme.spacing.sm }}>
       <SectionTitle title={title} />
       {children}
     </Anchor>

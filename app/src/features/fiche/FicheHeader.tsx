@@ -8,6 +8,7 @@ import type { FicheEntry } from '@/features/offline/queries';
 import { Badge } from '@/ui/Badge';
 import { CategoryIcon } from '@/ui/CategoryIcon';
 import { Icon } from '@/ui/Icon';
+import { Entrance } from '@/ui/motion/Entrance';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -55,7 +56,7 @@ export function FicheHeader({ entry, showPending, percent, onOpenSheet, onLayout
     </ThemedText>
   );
   return (
-    <View testID="fiche-header" style={{ gap: theme.spacing.sm }} onLayout={onLayout}>
+    <Entrance testID="fiche-header" style={{ gap: theme.spacing.sm }} onLayout={onLayout}>
       {category === null && others === null && !unsorted ? null : (
         <HeaderLine
           label={[
@@ -118,7 +119,7 @@ export function FicheHeader({ entry, showPending, percent, onOpenSheet, onLayout
           ))}
         </View>
       ) : null}
-    </View>
+    </Entrance>
   );
 }
 

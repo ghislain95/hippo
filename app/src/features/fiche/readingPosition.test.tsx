@@ -36,6 +36,9 @@ const at = (position: number) => position * SPAN;
 const IPHONE = { height: 874, headerHeight: 116, tabBarHeight: 83 };
 const IPHONE_VISIBLE = 874 - 116 - 83;
 
+/** A visible area is 800 points high unless a test says otherwise (`layOutFiche`). */
+const TEN_SCREENS = 8_000;
+
 /** Presses the offer and gives the offset it sends the fiche to. */
 async function resume(label: string): Promise<number> {
   scrollCommands();
@@ -466,6 +469,22 @@ describe('Reopening a fiche in progress offers to resume', () => {
 
     expect(progressBodies(app)).toEqual([]);
     expect(row('Conférence Go').props.accessibilityLabel).toMatch(/en cours, 40 %/);
+  });
+
+  test('A finger that stops the way back reads from there after a screen', async () => {
+    await openFiche([inProgress(0.4)], serverWith(null));
+    await layOutFiche({ templateBottom: TEN_SCREENS });
+    const span = TEN_SCREENS - 800;
+    await resume('Reprendre à 40 %');
+    await scrollFiche(0.04 * span, { drag: false });
+
+    // The finger stops it there, then goes on by less than a screen, then by the whole of it.
+    await scrollFiche(0.06 * span);
+    await scrollFiche(0.06 * span + 600);
+    expect(ficheProgress()).toBe(40);
+    await scrollFiche(0.04 * span + 800);
+
+    expect(ficheProgress()).toBe(Math.round((0.04 + 800 / span) * 100));
   });
 
   test('the reading counts again once the fiche is back at its position', async () => {

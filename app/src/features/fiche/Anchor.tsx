@@ -2,7 +2,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useLayoutEffect,
   useState,
   type ReactNode,
   type RefCallback,
@@ -16,6 +15,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { Reveal } from '@/ui/motion/Reveal';
+
 /** What VoiceOver goes to: the text of a heading, or the view around the title of the item. */
 type Title = TextInstance | ViewInstance;
 
@@ -26,9 +27,12 @@ export type Place = { y: number; height: number };
 export type Anchors = {
   placeOf: (key: string) => Place | null;
   titleOf: (key: string) => Title | null;
-  /** Every place known, in no order. */
+  /**
+   * Every place known, in no order; the last one of a part that is gone too: the « Sommaire » reads
+   * those of the parts there are.
+   */
   places: () => ReadonlyMap<string, Place>;
-  place: (key: string, place: Place | null) => void;
+  place: (key: string, place: Place) => void;
   title: (key: string, title: Title | null) => void;
   /** Called after each layout of a part; the last one given. */
   onPlaced: (listener: () => void) => void;
@@ -43,10 +47,6 @@ function createAnchors(): Anchors {
     titleOf: (key) => titles.get(key) ?? null,
     places: () => places,
     place: (key, place) => {
-      if (place === null) {
-        places.delete(key);
-        return;
-      }
       places.set(key, place);
       placed();
     },
@@ -88,6 +88,8 @@ export function useAnchorTitle(): RefCallback<TextInstance> | undefined {
 type Props = {
   /** Its key in the « Sommaire »: the one of `outlineOf` or of `belowOf`. */
   id: string;
+  /** A section of the template: it enters once, when the user first scrolls to it. */
+  enters?: boolean;
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 };
@@ -96,22 +98,20 @@ type Props = {
  * A part of a fiche the « Sommaire » goes to (RG-149, fiche-redesign design D5): it tells its place
  * and its title. Its parent is the column of the template, or the content of the scroll view.
  */
-export function Anchor({ id, style, children }: Props) {
+export function Anchor({ id, enters = false, style, children }: Props) {
   const anchors = useContext(AnchorsContext);
   const title = useTitleOf(id);
-  // Not a passive effect: it would come after the layout of a part that takes the same key, when
-  // another analysis changes the template, and take its new place away.
-  useLayoutEffect(() => () => anchors?.place(id, null), [anchors, id]);
   // Sent again by iOS when the layout changes, a change of the text size included.
   const onLayout = (event: LayoutChangeEvent) => {
     const { y, height } = event.nativeEvent.layout;
     anchors?.place(id, { y, height });
   };
+  const Block = enters ? Reveal : View;
   return (
     <TitleContext.Provider value={title}>
-      <View testID={`fiche-anchor-${id}`} onLayout={onLayout} style={style}>
+      <Block testID={`fiche-anchor-${id}`} onLayout={onLayout} style={style}>
         {children}
-      </View>
+      </Block>
     </TitleContext.Provider>
   );
 }

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { Entrance } from '@/ui/motion/Entrance';
 import { ThemedText } from '@/ui/ThemedText';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -17,7 +18,7 @@ type Props = {
 
 /**
  * The facts at the top of a fiche (I1, I2: rows; H2: tiles). A plain fact is read by VoiceOver
- * as one element, label then value. None: nothing is drawn.
+ * as one element, label then value. None: nothing is drawn. They arrive after the essential.
  */
 export function Facts({ facts, layout }: Props) {
   const theme = useTheme();
@@ -27,7 +28,7 @@ export function Facts({ facts, layout }: Props) {
   }
   if (layout === 'tiles') {
     return (
-      <View style={[styles.tiles, { gap: theme.spacing.sm }]}>
+      <Entrance testID="fiche-facts" order={2} style={[styles.tiles, { gap: theme.spacing.sm }]}>
         {facts.map((fact) => (
           <View
             key={fact.label}
@@ -56,11 +57,11 @@ export function Facts({ facts, layout }: Props) {
             )}
           </View>
         ))}
-      </View>
+      </Entrance>
     );
   }
   return (
-    <View>
+    <Entrance testID="fiche-facts" order={2}>
       {facts.map((fact, index) => (
         <View
           key={fact.label}
@@ -88,7 +89,7 @@ export function Facts({ facts, layout }: Props) {
           </View>
         </View>
       ))}
-    </View>
+    </Entrance>
   );
 }
 

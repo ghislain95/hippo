@@ -261,6 +261,21 @@ describe('The place read before a jump can be found again', () => {
     expect(progressBodies(app)).toEqual([]);
   });
 
+  test('back at a place the fiche did not leave, the reading counts at once', async () => {
+    await open(reading(0.1));
+    await scrollFiche(at(0.6));
+    // « Pièges » is where the reader already is: nothing moves, there nor back.
+    await goTo('Pièges');
+    await openContents();
+    await press(rows()[0]!);
+    expect(scrollCommands().at(-1)).toEqual({ y: expect.closeTo(at(0.6), 5), animated: true });
+
+    // iOS sends no event for a scroll to where it is.
+    await scrollFiche(at(0.62));
+
+    expect(ficheProgress()).toBe(62);
+  });
+
   test('Without a jump nothing is offered', async () => {
     await open(reading(0.1));
     await scrollFiche(at(0.3));

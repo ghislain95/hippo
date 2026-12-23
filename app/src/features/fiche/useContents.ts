@@ -105,9 +105,6 @@ export function useContents(
           serve();
         }
       }
-      return () => {
-        waiting.current = null;
-      };
     }, [comeBack, serve]),
   );
 

@@ -1,7 +1,8 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
 import { Icon } from '@/ui/Icon';
+import { Entrance } from '@/ui/motion/Entrance';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -25,7 +26,7 @@ export function OriginLine({ item }: { item: Item }) {
   }
   const text = writtenByAi(origin);
   return (
-    <View testID="fiche-origin" style={{ gap: theme.spacing.xs }}>
+    <Entrance testID="fiche-origin" style={{ gap: theme.spacing.xs }}>
       {open === null ? (
         <ThemedText size="callout" color="textMuted" accessibilityLabel={plainSpaces(text)}>
           {text}
@@ -53,7 +54,7 @@ export function OriginLine({ item }: { item: Item }) {
         </Pressable>
       )}
       {failed ? <OpenFailure /> : null}
-    </View>
+    </Entrance>
   );
 }
 
