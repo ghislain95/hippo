@@ -35,9 +35,10 @@ Editing SHALL apply `name`, `description` and `status` together and answer `200`
 
 #### Scenario: An active type is renamed
 - **WHEN** the user edits `tip` with the name « Astuce rapide »
-- **THEN** the answer is `200` with `key` `tip`, the name « Astuce rapide », `active`, and the next référentiel holds the line `tip | Astuce rapide`
+- **THEN** the answer is `200` with `key` `tip`, the name « Astuce rapide », `active`, and the next référentiel holds the line `tip | Astuce rapide | active | Conseil court et pratique.`
 
 #### Scenario: An edit that changes nothing writes nothing
+- **GIVEN** the type `recipe`, whose description the user removed
 - **WHEN** the user edits `recipe` with its current name surrounded by spaces, a blank description and the status `active`
 - **THEN** the answer is `200` with the type unchanged, and it writes nothing
 
@@ -145,7 +146,7 @@ A type merge SHALL leave the fiche, the processing status, the pin, the annotati
 
 #### Scenario: A corrected type stays locked on the target
 - **GIVEN** an item whose type was corrected by hand to `podcast`, merged into `resource`
-- **WHEN** a reanalysis answers the type `tip`
+- **WHEN** a reanalysis answers the type `tip` with a fiche in the format of `resource`
 - **THEN** the item keeps the type `resource`, and `user_edited` still holds `content_type`
 
 #### Scenario: A merge brings nothing back to the review

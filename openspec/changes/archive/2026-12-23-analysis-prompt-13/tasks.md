@@ -47,7 +47,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 7. Integration checks
 
-- [ ] 7.1 `make check` green; `git diff` of `infra/`, `app/package.json` and `backend/go.mod` empty.
-- [ ] 7.2 `code-reviewer` on the whole diff, findings settled; `/opsx:verify`: every scenario of the deltas named by a test.
-- [ ] 7.3 `/opsx:archive` and the post-archive steps, committed as `chore(analysis-prompt-13)`. The pull request says to update the NAS while no batch is under way.
-- [ ] 7.4 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 7.1 `make check` green; `git diff` of `infra/`, `app/package.json` and `backend/go.mod` empty.
+- [x] 7.2 `code-reviewer` on the whole diff, findings settled; `/opsx:verify`: every scenario of the deltas named by a test.
+- [x] 7.3 `/opsx:archive` and the post-archive steps, committed as `chore(analysis-prompt-13)`. The pull request says to update the NAS while no batch is under way.
+- [x] 7.4 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
