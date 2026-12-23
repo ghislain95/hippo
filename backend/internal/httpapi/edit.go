@@ -51,13 +51,14 @@ func patchFromBody(body ItemPatch) editing.Patch {
 		contentType = &key
 	}
 	return editing.Patch{
-		ContentType: contentType,
-		CategoryID:  changeOf(body.CategoryId),
-		Tags:        body.Tags,
-		IsPinned:    body.IsPinned,
-		Annotations: changeOf(body.Annotations),
-		UserNote:    changeOf(body.UserNote),
-		IsPrivate:   body.IsPrivate,
+		ContentType:          contentType,
+		CategoryID:           changeOf(body.CategoryId),
+		SecondaryCategoryIDs: body.SecondaryCategoryIds,
+		Tags:                 body.Tags,
+		IsPinned:             body.IsPinned,
+		Annotations:          changeOf(body.Annotations),
+		UserNote:             changeOf(body.UserNote),
+		IsPrivate:            body.IsPrivate,
 	}
 }
 
@@ -93,6 +94,9 @@ func editProblem(err error, instance string) (UpdateItemResponseObject, bool) {
 	case errors.Is(err, store.ErrUnknownCategory):
 		return updateItemProblem(http.StatusBadRequest, problemTypeUnknownCategory, "Unknown category",
 			"Cette catégorie n'existe pas.", instance), true
+	case errors.Is(err, store.ErrNoMainCategory):
+		return updateItemProblem(http.StatusBadRequest, problemTypeNoMainCategory, "No main category",
+			"Un élément sans catégorie principale ne peut pas en avoir d'autres.", instance), true
 	case errors.Is(err, store.ErrUnknownContentType):
 		return updateItemProblem(http.StatusBadRequest, problemTypeUnknownContentType, "Unknown content type",
 			"Ce type de contenu n'existe pas.", instance), true

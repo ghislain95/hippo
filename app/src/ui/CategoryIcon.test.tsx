@@ -122,7 +122,19 @@ describe('The icon of a category is shown wherever the category is', () => {
     await act(async () => router.push(`/correct/${item.id}`));
     await settle();
     await press(screen.getByRole('button', { name: 'Catégorie, Photo' }));
-    expect(listed()).toEqual(expected);
+    const unfolded = async (testID: string) => {
+      const tree = within(screen.getByTestId(testID));
+      // The icon is in the row of a category that unfolds, its box beside.
+      const row = (name: string) => tree.getByRole('button', { name: new RegExp(`^${name}, `) });
+      await press(row('Tech'));
+      return ['Tech', 'Dev'].map((name) => categoryIconIn(row(name)));
+    };
+    expect(await unfolded('correct-sheet')).toEqual(expected);
+    await act(async () => router.back());
+
+    await act(async () => router.push(`/filing/${item.id}`));
+    await settle();
+    expect(await unfolded('filing-sheet')).toEqual(expected);
   });
 
   test('The category of an item is shown with its icon', async () => {
@@ -178,9 +190,15 @@ describe('The icon of a category is shown wherever the category is', () => {
     await pressTab('today');
     await press(inTab('today').getByRole('button', { name: /^Revue de la nuit, / }));
     await settle();
-    const review = within(screen.getByTestId('review-screen'));
-    expect(iconOf(review, 'Rangé')).toEqual(inline);
-    expect(iconOf(review, 'Sans catégorie')).toBeNull();
+    const review = () => within(screen.getByTestId('review-screen'));
+    const pressReview = (name: string) => press(inTab('today').getByRole('button', { name }));
+    // One card at a time, the item without a category first, then the list.
+    expect(iconOf(review(), 'Sans catégorie')).toBeNull();
+    await pressReview('Bien rangé');
+    expect(iconOf(review(), 'Rangé')).toEqual(inline);
+    await pressReview('Tout voir');
+    expect(iconOf(review(), 'Rangé')).toEqual(inline);
+    expect(iconOf(review(), 'Sans catégorie')).toBeNull();
 
     await act(async () => router.push('/settings'));
     await settle();

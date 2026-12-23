@@ -1,0 +1,79 @@
+// What a finger does to a card it takes sideways (review-deck design D8): every threshold of the
+// gesture, and what decides. Pure; run on the UI thread, where the finger is followed.
+
+export const CARD_PAN = {
+  /** Sideways before the card is taken, up or down before it is left to the scroll, in points. */
+  slop: 12,
+  /** From the left edge of the card, where it is not taken: the back gesture of iOS is there. */
+  edge: 8,
+  /** The share of the width of the screen past which a card let go goes: the one of a row (RG-134). */
+  share: 1 / 3,
+  /** The speed of a throw, in points a second. */
+  speed: 600,
+  /** The speed that calls back a card past the third: gentler than a throw. */
+  recall: 200,
+  /** How much of the finger's way a card still goes on the left, past the third. */
+  resistance: 0.35,
+  /** The least distance of a throw, in points. */
+  least: 40,
+  /** How much a card turns at most, in degrees. */
+  tilt: 4,
+} as const;
+
+/** What a card let go does: it goes to a side, or it comes back. */
+export type CardOutcome = 'right' | 'left' | 'back';
+
+/**
+ * What a card let go at `dx` points of its place does, the finger having moved it by `moved`, at
+ * `speed` points a second, on a screen of this `width`. It goes past the third, or thrown the way it
+ * was moving. The last movement wins: called back, it comes back from anywhere, and so does a card
+ * caught far from its place and moved towards it. `goesLeft`: a card may have nothing to do there.
+ */
+export function outcomeOf(
+  dx: number,
+  moved: number,
+  speed: number,
+  width: number,
+  goesLeft: boolean,
+): CardOutcome {
+  'worklet';
+  const distance = Math.abs(dx);
+  if (distance === 0 || dx * moved < 0 || (dx < 0 && !goesLeft)) {
+    return 'back';
+  }
+  const outwards = dx > 0 ? speed : -speed;
+  const goes =
+    distance >= width * CARD_PAN.share
+      ? outwards > -CARD_PAN.recall
+      : distance >= CARD_PAN.least && outwards >= CARD_PAN.speed;
+  if (!goes) {
+    return 'back';
+  }
+  return dx > 0 ? 'right' : 'left';
+}
+
+/**
+ * Where a card is for a finger that took it `finger` points away. On the left, past the third, it
+ * resists: it opens a sheet there and never leaves.
+ */
+export function heldAt(finger: number, width: number, goesLeft: boolean): number {
+  'worklet';
+  const third = width * CARD_PAN.share;
+  if (finger >= -third) {
+    return goesLeft ? finger : Math.max(0, finger);
+  }
+  return goesLeft ? -third + (finger + third) * CARD_PAN.resistance : 0;
+}
+
+/** The other way round, for a card taken again where it is: it must not jump. */
+export function takenAt(place: number, width: number): number {
+  'worklet';
+  const third = width * CARD_PAN.share;
+  return place >= -third ? place : -third + (place + third) / CARD_PAN.resistance;
+}
+
+/** How much a card turns at `dx` points of its place, in degrees. */
+export function tiltOf(dx: number, width: number): number {
+  'worklet';
+  return Math.max(-1, Math.min(1, dx / width)) * CARD_PAN.tilt;
+}

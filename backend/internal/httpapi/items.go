@@ -199,10 +199,6 @@ func itemFromStore(item store.Item) (Item, error) {
 	if lastError != nil && !lastError.Valid() {
 		return Item{}, fmt.Errorf("item %s: last_error: %w", item.ID, errStoredItem)
 	}
-	tagIDs := item.TagIDs
-	if tagIDs == nil {
-		tagIDs = []int64{}
-	}
 	return Item{
 		Id:                   item.ID,
 		Kind:                 ItemKind(item.Kind),
@@ -219,7 +215,8 @@ func itemFromStore(item store.Item) (Item, error) {
 		ReadingMinutes:       nullableOf(intOf(item.ReadingMinutes)),
 		ContentType:          nullableOf(item.TypeKey),
 		CategoryId:           nullableOf(item.CategoryID),
-		TagIds:               tagIDs,
+		SecondaryCategoryIds: idsOf(item.SecondaryCategoryIDs),
+		TagIds:               idsOf(item.TagIDs),
 		Fiche:                fiche,
 		ContentOk:            nullableOf(item.ContentOK),
 		ContentIssue:         nullableOf(item.ContentIssue),

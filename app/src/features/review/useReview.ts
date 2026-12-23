@@ -4,7 +4,10 @@ import { useEffect } from 'react';
 import { apiClient } from '@/api/client';
 import type { components } from '@/api/schema.gen';
 import { WRITE_TIMEOUT_MS } from '@/features/classification/useClassificationWrites';
+import { usePassedCards, type PassedCard } from '@/features/offline/usePassedCards';
 import { useRequestSync } from '@/features/offline/useSyncState';
+
+import { deckOf } from './deck';
 
 export type Review = components['schemas']['Review'];
 
@@ -18,6 +21,25 @@ export type ReviewRead =
   | { kind: 'failed'; status: number };
 
 const GATEWAY = new Set([502, 503, 504]);
+const NONE: readonly PassedCard[] = [];
+
+/**
+ * The longest a review read waits for the cards passed (ms). They are taken up in a write of the copy,
+ * after every write asked before: one that never ends must not hold the review back.
+ */
+const PASSED_TIMEOUT_MS = 2_000;
+
+/** What `taking` gives, or no card once it took too long: at worst, cards seen are seen again. */
+function takenInTime(taking: Promise<readonly PassedCard[]>): Promise<readonly PassedCard[]> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(NONE), PASSED_TIMEOUT_MS);
+    // It never rejects (`usePassedCards`).
+    void taking.then((passed) => {
+      clearTimeout(timer);
+      resolve(passed);
+    });
+  });
+}
 
 function isReview(body: unknown): body is Review {
   if (typeof body !== 'object' || body === null) {
@@ -34,6 +56,12 @@ function isReview(body: unknown): body is Review {
     dateOrNull(review.reviewed_until)
   );
 }
+
+/** What tells the cards of a review from those of another one. */
+const cardsOf = (review: Review) => ({
+  lastReviewAt: review.last_review_at,
+  keys: deckOf(review).map(({ key }) => key),
+});
 
 /** One GET /api/review, bounded like a management write; aborted with TanStack's signal. */
 async function readReview(signal: AbortSignal): Promise<ReviewRead> {
@@ -72,14 +100,26 @@ async function readReview(signal: AbortSignal): Promise<ReviewRead> {
  */
 export function useReview(): {
   read: ReviewRead | undefined;
+  /**
+   * The cards already passed, read along with the review: no card shows then changes. None when a
+   * busy copy does not give them in time; it keeps them.
+   */
+  kept: readonly PassedCard[];
   /** When the review shown was read: one per read, the key of what the copy names in it. */
   readAt: number;
   retry: () => void;
 } {
   const requestSync = useRequestSync();
+  const { takeUp } = usePassedCards();
   const query = useQuery({
     queryKey: ['review'],
-    queryFn: ({ signal }) => readReview(signal),
+    queryFn: async ({ signal }) => {
+      const read = await readReview(signal);
+      return {
+        read,
+        kept: read.kind === 'done' ? await takenInTime(takeUp(cardsOf(read.review))) : NONE,
+      };
+    },
     networkMode: 'always',
     retry: false,
     staleTime: Infinity,
@@ -94,7 +134,8 @@ export function useReview(): {
 
   const { refetch } = query;
   return {
-    read: query.isFetching ? undefined : query.data,
+    read: query.isFetching ? undefined : query.data?.read,
+    kept: query.data?.kept ?? NONE,
     readAt: query.dataUpdatedAt,
     retry: () => void refetch(),
   };

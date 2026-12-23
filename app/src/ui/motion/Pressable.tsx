@@ -18,6 +18,11 @@ type Props = Omit<PressableProps, 'style' | 'children'> & {
   ref?: Ref<ViewInstance>;
   style?: StyleProp<ViewStyle> | ((state: State) => StyleProp<ViewStyle>);
   children?: ReactNode | ((state: State) => ReactNode);
+  /**
+   * Before a press shows (ms). By default, a scroll that starts on it takes the touch meanwhile;
+   * longer for what a finger takes sideways, which starts slower.
+   */
+  pressDelay?: number;
 };
 
 const AnimatedPressable = Animated.createAnimatedComponent(NativePressable);
@@ -26,16 +31,21 @@ const transition = transitionOf('press', 'transform');
 const atRest = { ...transition, transform: [{ scale: 1 }] };
 const givingWay = { ...transition, transform: [{ scale: 0.97 }] };
 
-/** Before a press shows (ms): a scroll that starts on a card takes the touch meanwhile. */
-const PRESS_DELAY = 50;
-
 /**
  * React Native's `Pressable`, that gives way under the finger (motion-foundation design D3): for a
  * button, a card or a row that opens something. What is touched many times in a row (a tick, a
  * switch, a row that unfolds) keeps React Native's. With reduced motion it keeps its size: its
  * pressed colour, given by the caller, answers alone.
  */
-export function Pressable({ ref, style, children, onPressIn, onPressOut, ...props }: Props) {
+export function Pressable({
+  ref,
+  style,
+  children,
+  pressDelay = 50,
+  onPressIn,
+  onPressOut,
+  ...props
+}: Props) {
   const reducedMotion = useReducedMotion();
   const [pressed, setPressed] = useState(false);
   // An animated component gives its view to the ref it is mounted with, never to a later one: a row
@@ -46,7 +56,7 @@ export function Pressable({ ref, style, children, onPressIn, onPressOut, ...prop
     <AnimatedPressable
       {...props}
       ref={view}
-      unstable_pressDelay={PRESS_DELAY}
+      unstable_pressDelay={pressDelay}
       onPressIn={(event) => {
         setPressed(true);
         onPressIn?.(event);

@@ -23,10 +23,10 @@ import { TAKEN_OUT } from './outcomes';
 import { changeAnnouncement } from './rows';
 
 const NO_TREE: CategoryNode[] = [];
-const NO_ROWS: CategoryRows = { rows: [], own: new Map() };
+const NO_ROWS: CategoryRows = { rows: [], filed: { single: new Map(), several: [] } };
 
-const treeOf = ({ rows, own }: CategoryRows, draft: Draft) =>
-  categoryTree(drafted(rows, draft), own);
+const treeOf = ({ rows, filed }: CategoryRows, draft: Draft) =>
+  categoryTree(drafted(rows, draft), filed);
 
 /**
  * What « Organiser » arranges (category-order design D8): the copy, followed as it changes, and the

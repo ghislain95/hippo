@@ -23,6 +23,8 @@ export const movements = {
   enter: { duration: 240, curve: OUT },
   /** What goes from a place on screen to another. */
   move: { duration: 280, curve: [0.77, 0, 0.175, 1] },
+  /** What a control sends away: gone at once, where `move` would hesitate. */
+  leave: { duration: 280, curve: [0.4, 0, 0.2, 1] },
   /** A large surface. */
   sheet: { duration: 420, curve: [0.32, 0.72, 0, 1] },
   /** All that is left of an entrance with reduced motion: opacity only. */
@@ -72,6 +74,18 @@ export function transitionOf(
  */
 export const settleSpring = {
   duration: 400,
+  dampingRatio: 1,
+  overshootClamping: true,
+} as const satisfies WithSpringConfig;
+
+/**
+ * What a finger throws away, `withSpring` with the `velocity` of the gesture: it goes on from the
+ * speed of the finger, where a curve would hold it back or hurry it. There in some 250 ms, never past.
+ * Only towards where it was thrown: Reanimated drops a speed that goes away from the goal, and what
+ * was thrown would stop dead (`withDecay` keeps the push then, see `CardDeck`).
+ */
+export const throwSpring = {
+  duration: 200,
   dampingRatio: 1,
   overshootClamping: true,
 } as const satisfies WithSpringConfig;

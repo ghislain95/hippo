@@ -1,5 +1,11 @@
 import type { components } from '@/api/schema.gen';
-import { categoryPaths, reviewEntries, type ReviewEntry } from '@/features/offline/queries';
+import type { CategoryNode } from '@/features/offline/categoryTree';
+import {
+  categoryPaths,
+  listCategories,
+  reviewEntries,
+  type ReviewEntry,
+} from '@/features/offline/queries';
 import { useCopyQuery, type CopyQuery } from '@/features/offline/useCopyQuery';
 
 type ItemSummary = components['schemas']['ItemSummary'];
@@ -9,6 +15,8 @@ export type ReviewNames = {
   entries: ReviewEntry[];
   /** The path of each category of the copy, by id: the one a proposed category is under. */
   categoryPaths: Record<number, string>;
+  /** The categories of the copy without any above, in the order of the library. */
+  roots: CategoryNode[];
 };
 
 /**
@@ -21,5 +29,6 @@ export function useReviewEntries(items: ItemSummary[], readAt: number): CopyQuer
   return useCopyQuery(['review', readAt, items.length], async (db) => ({
     entries: await reviewEntries(db, items),
     categoryPaths: await categoryPaths(db),
+    roots: await listCategories(db),
   }));
 }

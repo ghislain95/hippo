@@ -131,6 +131,7 @@ func TestStrictJSONBodiesMemberNames(t *testing.T) {
 	}{
 		{createItemPattern, `{"url": "https://example.com/a"}`, "url", `"https://example.com/a"`, []string{`{"url": null, "note": "x"}`}},
 		{updateItemPattern, `{"is_pinned": true}`, "is_pinned", "true", []string{`{"category_id": null}`, `{"user_note": null, "annotations": null}`}},
+		{updateItemPattern, `{"secondary_category_ids": []}`, "secondary_category_ids", "[]", nil},
 		{updateReadingProgressPattern, `{"read_progress": 0.5}`, "read_progress", "0.5", nil},
 		{completeReviewPattern, `{"reviewed_until": "2026-10-27T09:00:00Z"}`, "reviewed_until", `"2026-10-27T09:00:00Z"`, nil},
 		{createCategoryPattern, `{"name": "Photo"}`, "name", `"Photo"`, []string{`{"name": "Photo", "color": null, "parent_id": null}`}},

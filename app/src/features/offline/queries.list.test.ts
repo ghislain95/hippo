@@ -20,6 +20,7 @@ import {
   countItems,
   getEntry,
   itemToResume,
+  listCategories,
   listDates,
   listItems,
   type ItemFilters,
@@ -112,6 +113,43 @@ describe('Filters select items and combine', () => {
 
     expect((await ids(h, { categoryId: 9 })).sort()).toEqual([inTech.id, inDev.id].sort());
     expect(await countItems(h.db, { categoryId: 1 })).toBe(2);
+  });
+
+  test('A category filter finds the items it is another category of', async () => {
+    const both = anItem({ category_id: 2, secondary_category_ids: [4] });
+    const alone = anItem({ category_id: 2 });
+    const h = await copyWith({
+      items: [both, alone],
+      categories: [
+        aCategory(9, 'Tech'),
+        aCategory(4, 'Infra', { parent_id: 9 }),
+        aCategory(2, 'IA'),
+      ],
+    });
+    const listed = async (categoryId: number) =>
+      (await listItems(h.db, { categoryId })).map((entry) => [
+        entry.summary.id,
+        entry.category?.name,
+      ]);
+
+    expect(await listed(4)).toEqual([[both.id, 'IA']]);
+    expect(await listed(9)).toEqual([[both.id, 'IA']]);
+    expect((await listed(2)).sort()).toEqual(
+      [
+        [both.id, 'IA'],
+        [alone.id, 'IA'],
+      ].sort(),
+    );
+    expect(await countItems(h.db, { categoryId: 9 })).toBe(1);
+    expect(await listDates(h.db, { categoryId: 9 })).toHaveLength(1);
+  });
+
+  test('an item in a category and in one under it is listed once', async () => {
+    const item = anItem({ category_id: 1, secondary_category_ids: [2] });
+    const h = await copyWith({ items: [item], categories: [DEV, JAVA] });
+
+    expect(await ids(h, { categoryId: 1 })).toEqual([item.id]);
+    expect(await countItems(h.db, { categoryId: 1 })).toBe(1);
   });
 
   test('Every tag filtered is required', async () => {
@@ -319,9 +357,30 @@ describe('An item is read with the names the copy holds', () => {
     expect(await getEntry(h.db, recipe.id)).toEqual({
       item: recipe,
       category: { id: 3, name: 'Cuisine', color: '#C2571A', icon: 'cutlery', parents: [] },
+      otherCategories: [],
       contentTypeName: 'Recette',
       tags: [{ id: 1, name: 'dessert' }],
     });
+  });
+
+  test('An item is read with its other categories', async () => {
+    const item = anItem({ category_id: 2, secondary_category_ids: [1, 4, 40] });
+    const h = await copyWith({
+      items: [item],
+      categories: [
+        aCategory(2, 'IA'),
+        aCategory(1, 'Dev', { position: 2 }),
+        aCategory(4, 'Infra', { position: 1 }),
+      ],
+    });
+
+    const entry = await getEntry(h.db, item.id);
+
+    expect(entry?.category?.name).toBe('IA');
+    expect(entry?.otherCategories).toEqual([
+      { id: 4, name: 'Infra' },
+      { id: 1, name: 'Dev' },
+    ]);
   });
 
   test('An unknown id has no names', async () => {
@@ -629,6 +688,19 @@ describe('Only rows still in the copy name, filter and index an item', () => {
     expect(await ids(h)).toEqual([item.id]);
   });
 
+  test('An item whose main category was removed stays in the others', async () => {
+    const item = anItem({ category_id: 3, secondary_category_ids: [6] });
+    const h = await copyWith({ items: [item], categories: [CUISINE, aCategory(6, 'Maison')] });
+
+    await syncLast(h, { deletedCategories: [3] }, 'T2');
+
+    expect(await ids(h, { categoryId: 6 })).toEqual([item.id]);
+    expect(await listCategories(h.db)).toEqual([
+      expect.objectContaining({ name: 'Maison', item_count: 1 }),
+    ]);
+    expect(await ids(h, { unsorted: true })).toEqual([]);
+  });
+
   test('a subcategory whose root was removed is not under the root filter', async () => {
     const inJava = anItem({ category_id: 2 });
     const h = await copyWith({ items: [inJava], categories: [DEV, JAVA] });
@@ -673,6 +745,7 @@ describe('A card carries the names the copy holds', () => {
         icon: 'folder',
         parents: [{ id: 1, name: 'Dev' }],
       },
+      otherCategories: [],
       contentTypeName: 'Recette',
       tags: [
         { id: 2, name: 'pommes' },

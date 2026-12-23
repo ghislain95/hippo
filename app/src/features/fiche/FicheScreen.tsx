@@ -1,6 +1,6 @@
 import { Stack, useRouter, type Href } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ComponentType } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -22,6 +22,7 @@ import { useItemWrites } from '@/features/offline/useItemWrites';
 import { Button } from '@/ui/Button';
 import { categoryColour } from '@/ui/colour';
 import { ProgressBar } from '@/ui/ProgressBar';
+import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -54,17 +55,30 @@ import { useFicheEntry } from '@/features/offline/useFicheEntry';
 import { useReadingPosition, type Reading } from './useReadingPosition';
 import { useSteadyCover } from './useSteadyCover';
 
+/** What a bar laid at the bottom of the fiche is given. */
+export type FicheBarProps = {
+  itemId: string;
+  /** Opens the sheet « Corriger », which is not leaving the fiche. */
+  onCorrect: () => void;
+  /** Laid over the bottom of the screen; at the accessibility text sizes, it ends the fiche. */
+  fixed: boolean;
+  /** Fixed, its height is left free under the fiche, and does not count as seen. */
+  onLayout: (event: LayoutChangeEvent) => void;
+};
+
 type Props = {
   id: string;
+  /** At the bottom of the fiche of an item the copy holds. */
+  bar?: ComponentType<FicheBarProps>;
 };
 
 /**
  * The fiche of an item (E1 to G6, design D9): one scroll view, with the offer to resume, the image
  * or the cover, the header, the notices, the template (or why there is none), « Lu ✓ », the notes,
  * the original, the transcript and the sources of a reel, and the cost; the reading progress is
- * laid over it, under the native bar.
+ * laid over it, under the native bar, and `bar` at its bottom, or after the cost with large texts.
  */
-export function FicheScreen({ id }: Props) {
+export function FicheScreen({ id, bar: Bar }: Props) {
   const theme = useTheme();
   const fiche = useFicheEntry(id);
   const gate = useCopyGate(fiche.unavailable);
@@ -80,7 +94,12 @@ export function FicheScreen({ id }: Props) {
   );
   const cover = useSteadyCover(item, reading !== null && fiche.settled);
   const scrollRef = useRef<ScrollViewInstance | null>(null);
-  const position = useReadingPosition(id, reading, gate === 'content' && fiche.settled, scrollRef);
+  const [bottomBarHeight, setBottomBarHeight] = useState(0);
+  const barFixed = !useAccessibilityTextSize();
+  const covered = Bar === undefined || item === null || !barFixed ? 0 : bottomBarHeight;
+  const position = useReadingPosition(id, reading, gate === 'content' && fiche.settled, scrollRef, {
+    coveredBottom: covered,
+  });
   const actions = useFicheActions(id, position.stop);
   const writes = useItemWrites();
   const router = useRouter();
@@ -101,11 +120,21 @@ export function FicheScreen({ id }: Props) {
     setTitleBottom(y + height);
   };
 
-  /** A sheet of the fiche itself: going there is not leaving the fiche. */
+  /** A sheet of the fiche itself: going there is not leaving the fiche. Two presses open one. */
   const openSheet = (href: Href) => {
     position.openSheet();
-    router.push(href);
+    router.navigate(href);
   };
+
+  const bottomBar =
+    Bar === undefined || item === null ? null : (
+      <Bar
+        itemId={id}
+        fixed={barFixed}
+        onCorrect={() => openSheet(correctionHref(id))}
+        onLayout={(event) => setBottomBarHeight(event.nativeEvent.layout.height)}
+      />
+    );
 
   const colour = categoryColour(entry?.category?.color, theme.scheme, theme.colors.accent);
 
@@ -160,7 +189,7 @@ export function FicheScreen({ id }: Props) {
           {
             gap: theme.spacing.lg,
             paddingHorizontal: theme.spacing.lg,
-            paddingBottom: theme.spacing.xxl,
+            paddingBottom: theme.spacing.xxl + covered,
           },
         ]}
       >
@@ -192,6 +221,7 @@ export function FicheScreen({ id }: Props) {
         ) : fiche.settled ? (
           <ThemedText>{GONE}</ThemedText>
         ) : null}
+        {barFixed ? null : bottomBar}
       </ScrollView>
       {/* Not a sticky child: React Native would stick it behind the native bar, whose height it
           does not know. After the scroll view, which the native screen looks for first. */}
@@ -207,6 +237,7 @@ export function FicheScreen({ id }: Props) {
           <ProgressBar percent={position.percent} colour={colour} height="thinBar" />
         )}
       </View>
+      {barFixed ? bottomBar : null}
     </>
   );
 }
@@ -261,6 +292,7 @@ function FicheContent({
         entry={entry}
         showPending={offline && entry.pendingCount > 0}
         readLabel={withFiche && item.read_status === 'in_progress' ? readLabel(percent) : null}
+        onOpenSheet={onOpenSheet}
         onLayout={onHeaderLayout}
       />
       <WritePending

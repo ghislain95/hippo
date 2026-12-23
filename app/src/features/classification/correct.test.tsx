@@ -16,8 +16,10 @@ import {
 } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
+import { createItemWrites } from '@/features/offline/itemWrites';
 import { writeAnswers } from '@/testing/fakeWrites';
 import {
+  alertsShown,
   chooseFromMenu,
   press,
   renderApp,
@@ -29,6 +31,7 @@ import {
 } from '@/testing/renderApp';
 import tokens from '@/ui/theme/tokens.json';
 
+import { busyCopy, following } from './__fixtures__/followedItem';
 import { correctionHref } from './index';
 
 const DEV = 1;
@@ -83,9 +86,20 @@ function serverWith(item: Item | null): Pick<AppOptions, 'server' | 'writes'> {
 const sheet = () => within(screen.getByTestId('correct-sheet'));
 const fiche = () => within(screen.getByTestId('fiche-scroll'));
 const row = (label: string) => sheet().getByRole('button', { name: new RegExp(`^${label}, `) });
-const choices = (testID: string) => within(screen.getByTestId(testID)).getAllByRole('button');
-const choice = (testID: string, name: string) =>
-  within(screen.getByTestId(testID)).getByRole('button', { name: new RegExp(`^${name}, `) });
+const types = () => within(screen.getByTestId('type-choices')).getAllByRole('button');
+const typeChoice = (name: string) =>
+  within(screen.getByTestId('type-choices')).getByRole('button', {
+    name: new RegExp(`^${name}, `),
+  });
+/** The box of a category, or its whole row when it has no subcategory. */
+const box = (name: string) => sheet().getByRole('checkbox', { name: new RegExp(`^${name}(, |$)`) });
+/** Unfolds a category, from its row. */
+const unfold = (name: string) =>
+  press(sheet().getByRole('button', { name: new RegExp(`^${name}, `), expanded: false }));
+const filed = (main: number | null, ...others: number[]) => ({
+  category_id: main,
+  secondary_category_ids: others,
+});
 const ok = () => press(screen.getByRole('button', { name: 'OK' }));
 const patches = (app: App) =>
   app.writes.requests.filter((r) => r.method === 'PATCH').map((r) => r.body);
@@ -106,7 +120,7 @@ afterEach(async () => {
   await tearDown();
 });
 
-describe('The Corriger sheet corrects the category, the type and the tags', () => {
+describe('The Corriger sheet corrects the categories, the type and the tags', () => {
   test('Corriger shows the current values', async () => {
     const item = anItemIn({ category_id: JAVA, tag_ids: [1] });
     const app = await correct(item);
@@ -122,11 +136,12 @@ describe('The Corriger sheet corrects the category, the type and the tags', () =
     const app = await correct(item, serverWith({ ...item, category_id: CUISINE }));
 
     await press(row('Catégorie'));
-    await press(choice('category-choices', 'Cuisine'));
+    await press(box('Dev'));
+    await press(box('Cuisine'));
     await ok();
     await settle();
 
-    expect(patches(app)).toEqual([{ category_id: CUISINE }]);
+    expect(patches(app)).toEqual([filed(CUISINE)]);
     expect(app.pathname()).toBe(`/item/${item.id}`);
     expect(fiche().getByText('Cuisine')).toBeVisible();
   });
@@ -135,55 +150,40 @@ describe('The Corriger sheet corrects the category, the type and the tags', () =
     const item = anItemIn();
     const app = await correct(
       item,
-      serverWith({ ...item, category_id: CUISINE, content_type: 'tutorial' }),
+      serverWith({ ...item, secondary_category_ids: [CUISINE], content_type: 'tutorial' }),
     );
 
     await press(row('Type'));
-    await press(choice('type-choices', 'Tutoriel'));
+    await press(typeChoice('Tutoriel'));
     await press(row('Catégorie'));
-    await press(choice('category-choices', 'Cuisine'));
+    await press(box('Cuisine'));
     await ok();
     await settle();
 
     expect(patches(app)).toHaveLength(2);
     expect(patches(app)).toEqual(
-      expect.arrayContaining([{ content_type: 'tutorial' }, { category_id: CUISINE }]),
+      expect.arrayContaining([{ content_type: 'tutorial' }, filed(DEV, CUISINE)]),
     );
-  });
-
-  test('À trier comes first and clears the category', async () => {
-    const item = anItemIn();
-    const app = await correct(item, serverWith({ ...item, category_id: null }));
-
-    await press(row('Catégorie'));
-    const [first] = choices('category-choices');
-    expect(first?.props.accessibilityLabel).toMatch(/^À trier, /);
-    await press(first!);
-    expect(row('Catégorie').props.accessibilityLabel).toBe('Catégorie, À trier');
-    await ok();
-    await settle();
-
-    expect(patches(app)).toEqual([{ category_id: null }]);
   });
 
   test('A proposed category is marked and can be chosen', async () => {
     const item = anItemIn();
-    const app = await correct(item, serverWith({ ...item, category_id: KUBERNETES }));
+    const app = await correct(item, serverWith({ ...item, secondary_category_ids: [KUBERNETES] }));
 
     await press(row('Catégorie'));
-    const kubernetes = choice('category-choices', 'Kubernetes');
-    expect(within(kubernetes).getByText('Proposée')).toBeVisible();
+    await unfold('Dev');
+    expect(within(box('Kubernetes')).getByText('Proposée')).toBeVisible();
     expect(
       screen.getByText("Une correction n'est jamais défaite par une réanalyse."),
     ).toBeVisible();
-    await press(kubernetes);
+    await press(box('Kubernetes'));
     await ok();
     await settle();
 
-    expect(patches(app)).toEqual([{ category_id: KUBERNETES }]);
+    expect(patches(app)).toEqual([filed(DEV, KUBERNETES)]);
   });
 
-  test('the category choice lists every level, each set in further than its parent', async () => {
+  test('the category choice unfolds every level, each set in further than its parent', async () => {
     const item = anItemIn({ category_id: null });
     const spring = aCategory(5, 'Spring Boot', { parent_id: JAVA });
     const app = await correct(item, serverWith({ ...item, category_id: 5 }), {
@@ -192,9 +192,10 @@ describe('The Corriger sheet corrects the category, the type and the tags', () =
     });
 
     await press(row('Catégorie'));
-    const listed = choices('category-choices');
+    await unfold('Dev');
+    await unfold('Java & Spring');
+    const listed = sheet().getAllByRole('checkbox');
     expect(listed.map((c) => String(c.props.accessibilityLabel).split(', ')[0])).toEqual([
-      'À trier',
       'Cuisine',
       'Dev',
       'Java & Spring',
@@ -205,16 +206,15 @@ describe('The Corriger sheet corrects the category, the type and the tags', () =
     expect(listed.map((c) => styleOf(c).paddingLeft)).toEqual([
       lg,
       lg,
-      lg,
       lg + sm,
       lg + 2 * sm,
       lg + sm,
     ]);
-    await press(choice('category-choices', 'Spring Boot'));
+    await press(box('Spring Boot'));
     await ok();
     await settle();
 
-    expect(patches(app)).toEqual([{ category_id: 5 }]);
+    expect(patches(app)).toEqual([filed(5)]);
   });
 
   test('The category choice tells apart two categories of the same name', async () => {
@@ -235,17 +235,23 @@ describe('The Corriger sheet corrects the category, the type and the tags', () =
     );
 
     await press(row('Catégorie'));
+    await unfold('Tech');
+    await unfold('Dev');
+    await unfold('Maison');
 
-    expect(choices('category-choices').map((c) => c.props.accessibilityLabel)).toEqual([
-      'À trier, 1 élément',
-      'Maison, 0 élément',
-      'Outillage, dans Maison, Proposée, 0 élément',
+    expect(
+      sheet()
+        .getAllByRole('checkbox')
+        .map((c) => c.props.accessibilityLabel),
+    ).toEqual([
+      'Maison',
+      'Outillage, dans Maison, proposée, 0 élément',
       'Outils, dans Maison, 0 élément',
-      'Tech, 0 élément',
-      'Dev, dans Tech, 0 élément',
+      'Tech',
+      'Dev, dans Tech',
       'Outils, dans Tech › Dev, 0 élément',
     ]);
-    expect(within(screen.getByTestId('category-choices')).getAllByText('Outils')).toHaveLength(2);
+    expect(sheet().getAllByText('Outils')).toHaveLength(2);
   });
 
   test('The type choice lists the types with their proposals', async () => {
@@ -253,9 +259,9 @@ describe('The Corriger sheet corrects the category, the type and the tags', () =
 
     await press(row('Type'));
 
-    expect(choices('type-choices')).toHaveLength(8);
-    expect(within(choice('type-choices', 'Guide vidéo')).getByText('Proposé')).toBeVisible();
-    expect(within(choice('type-choices', 'Recette')).queryByText('Proposé')).toBeNull();
+    expect(types()).toHaveLength(8);
+    expect(within(typeChoice('Guide vidéo')).getByText('Proposé')).toBeVisible();
+    expect(within(typeChoice('Recette')).queryByText('Proposé')).toBeNull();
   });
 
   test('Annuler and an unchanged value write nothing', async () => {
@@ -263,7 +269,9 @@ describe('The Corriger sheet corrects the category, the type and the tags', () =
     const app = await correct(item, serverWith(null));
 
     await press(row('Catégorie'));
-    await press(choice('category-choices', 'Cuisine'));
+    await press(box('Cuisine'));
+    await press(screen.getByRole('button', { name: 'Corriger' }));
+    expect(row('Catégorie').props.accessibilityLabel).toBe('Catégorie, Dev, Cuisine');
     await press(screen.getByRole('button', { name: 'Annuler' }));
     expect(app.pathname()).toBe(`/item/${item.id}`);
     await chooseFromMenu('Corriger…');
@@ -290,6 +298,241 @@ describe('The Corriger sheet corrects the category, the type and the tags', () =
       initialUrl: String(correctionHref('01JB8Z6Q4M1X2Y3Z4A99999999')),
     });
     expect(sheet().getByText("Cet élément n'est plus dans ta bibliothèque.")).toBeVisible();
+  });
+});
+
+describe('Every category of an item is corrected in the tree of Ranger', () => {
+  const IA = 7;
+  const INFRA = 8;
+  const content: PageContent = {
+    ...library,
+    categories: [...(library.categories ?? []), aCategory(IA, 'IA'), aCategory(INFRA, 'Infra')],
+  };
+
+  test('Unchecking its only category puts the item in À trier with OK', async () => {
+    const item = anItemIn();
+    const app = await correct(item, serverWith({ ...item, category_id: null }));
+
+    await press(row('Catégorie'));
+    await press(box('Dev'));
+    expect(sheet().getByText("Sans catégorie, l'élément est dans À trier.")).toBeVisible();
+    await press(screen.getByRole('button', { name: 'Corriger' }));
+    expect(row('Catégorie').props.accessibilityLabel).toBe('Catégorie, À trier');
+    await settle();
+    expect(patches(app)).toEqual([]);
+    await ok();
+    await settle();
+
+    expect(patches(app)).toEqual([filed(null)]);
+  });
+
+  test('Several categories are corrected at once with OK', async () => {
+    const item = anItemIn({ category_id: IA });
+    const app = await correct(
+      item,
+      serverWith({ ...item, secondary_category_ids: [INFRA] }),
+      content,
+    );
+
+    await press(row('Catégorie'));
+    await press(box('Infra'));
+    await press(screen.getByRole('button', { name: 'Corriger' }));
+    expect(row('Catégorie').props.accessibilityLabel).toBe('Catégorie, IA, Infra');
+    await ok();
+    await settle();
+
+    expect(patches(app)).toEqual([filed(IA, INFRA)]);
+    expect(fiche().getByText('Aussi dans Infra')).toBeVisible();
+  });
+
+  test('checked then unchecked again, the categories are not written', async () => {
+    const item = anItemIn({ category_id: IA, secondary_category_ids: [INFRA] });
+    const app = await correct(item, serverWith(null), content);
+
+    await press(row('Catégorie'));
+    await press(box('Infra'));
+    await press(box('Infra'));
+    await ok();
+    await settle();
+
+    expect(patches(app)).toEqual([]);
+  });
+
+  test('A category of the draft deleted meanwhile leaves the others', async () => {
+    const item = anItemIn({ category_id: IA });
+    const app = await correct(item, serverWith(null), content);
+    await press(row('Catégorie'));
+    for (const name of ['Cuisine', 'Infra', 'Dev', 'IA']) {
+      await press(box(name));
+    }
+    await press(screen.getByRole('button', { name: 'Corriger' }));
+    expect(row('Catégorie').props.accessibilityLabel).toBe('Catégorie, Cuisine, Infra, Dev');
+
+    await app.syncs({ deletedCategories: [INFRA] }, 'T3');
+    expect(row('Catégorie').props.accessibilityLabel).toBe('Catégorie, Cuisine, Dev');
+    // Its main one now: the first of the others takes its place.
+    await app.syncs({ deletedCategories: [CUISINE] }, 'T4');
+    expect(row('Catégorie').props.accessibilityLabel).toBe('Catégorie, Dev');
+    await ok();
+    await settle();
+
+    expect(patches(app)).toEqual([filed(DEV)]);
+  });
+
+  test('A draft left without any category goes back to those of the item', async () => {
+    const item = anItemIn({ category_id: IA });
+    const app = await correct(item, serverWith(null), content);
+    await press(row('Catégorie'));
+    await press(box('Cuisine'));
+    await press(box('IA'));
+    await press(screen.getByRole('button', { name: 'Corriger' }));
+    expect(row('Catégorie').props.accessibilityLabel).toBe('Catégorie, Cuisine');
+
+    await app.syncs({ deletedCategories: [CUISINE] }, 'T3');
+    expect(row('Catégorie').props.accessibilityLabel).toBe('Catégorie, IA');
+    await ok();
+    await settle();
+
+    expect(patches(app)).toEqual([]);
+  });
+
+  test('a draft emptied by hand stays in À trier when a category goes', async () => {
+    const item = anItemIn({ category_id: IA });
+    const app = await correct(item, serverWith(null), content);
+    await press(row('Catégorie'));
+    await press(box('IA'));
+    await press(screen.getByRole('button', { name: 'Corriger' }));
+
+    await app.syncs({ deletedCategories: [CUISINE] }, 'T3');
+    expect(row('Catégorie').props.accessibilityLabel).toBe('Catégorie, À trier');
+    await ok();
+    await settle();
+
+    expect(patches(app)).toEqual([filed(null)]);
+  });
+
+  test('A category merged meanwhile gives its place in the draft', async () => {
+    const item = anItemIn({ category_id: IA });
+    const moved = { ...item, category_id: INFRA };
+    const app = await correct(item, serverWith(moved), content);
+    await press(row('Catégorie'));
+    await press(box('Cuisine'));
+
+    await app.syncs({ items: [moved], deletedCategories: [IA] }, 'T3');
+    await press(screen.getByRole('button', { name: 'Corriger' }));
+    expect(row('Catégorie').props.accessibilityLabel).toBe('Catégorie, Infra, Cuisine');
+    await ok();
+    await settle();
+
+    expect(patches(app)).toEqual([filed(INFRA, CUISINE)]);
+  });
+
+  test('a category merged meanwhile, untouched here, is not written', async () => {
+    const item = anItemIn({ category_id: IA });
+    const moved = { ...item, category_id: INFRA };
+    const app = await correct(item, serverWith(moved), content);
+    await press(row('Type'));
+    await press(typeChoice('Tutoriel'));
+
+    await app.syncs({ items: [moved], deletedCategories: [IA] }, 'T3');
+    expect(row('Catégorie').props.accessibilityLabel).toBe('Catégorie, Infra');
+    await ok();
+    await settle();
+
+    expect(patches(app)).toEqual([{ content_type: 'tutorial' }]);
+  });
+
+  test('opened again before the copy has its last correction, it starts from it', async () => {
+    const item = anItemIn({ category_id: IA, tag_ids: [1] });
+    const app = await openFiche([item], { content, ...serverWith(null) });
+    app.writes.networkOff = true;
+    const free = busyCopy(app);
+    const writes = createItemWrites(app.engine);
+    void writes.setFiling(item.id, { main: CUISINE, others: [INFRA] });
+    void writes.setTags(item.id, ['java', 'nouveau']);
+    void writes.setContentType(item.id, 'tutorial');
+
+    await chooseFromMenu('Corriger…');
+
+    expect(['Catégorie', 'Type', 'Tags'].map((of) => row(of).props.accessibilityLabel)).toEqual([
+      'Catégorie, Cuisine, Infra',
+      'Type, Tutoriel',
+      'Tags, java, nouveau',
+    ]);
+    await free();
+  });
+
+  test('OK keeps every changed field at once, before the copy shows them', async () => {
+    const item = anItemIn({ category_id: IA });
+    const app = await correct(item, serverWith(null), content);
+    app.writes.networkOff = true;
+    await press(row('Catégorie'));
+    await press(box('Cuisine'));
+    await press(screen.getByRole('button', { name: 'Corriger' }));
+    await press(row('Type'));
+    await press(typeChoice('Tutoriel'));
+    const free = busyCopy(app);
+
+    await ok();
+
+    expect((await app.queue.pending()).map(({ body }) => body)).toEqual([
+      filed(IA, CUISINE),
+      { content_type: 'tutorial' },
+    ]);
+    await free();
+    expect(app.pathname()).toBe(`/item/${item.id}`);
+  });
+});
+
+describe('A correction the iPhone could not keep is said', () => {
+  /** The categories, the type and a tag changed, the sheet back on its rows. */
+  async function changeAll(): Promise<void> {
+    await press(row('Catégorie'));
+    await press(box('Cuisine'));
+    await press(screen.getByRole('button', { name: 'Corriger' }));
+    await press(row('Type'));
+    await press(typeChoice('Tutoriel'));
+  }
+  const shown = () => ['Catégorie', 'Type'].map((of) => row(of).props.accessibilityLabel);
+
+  test('OK that could not be kept leaves the sheet open with its draft', async () => {
+    const item = anItemIn();
+    const app = await correct(item, following(item));
+    await changeAll();
+    // The categories only: the type is kept.
+    jest.spyOn(app.engine, 'writeItem').mockRejectedValueOnce(new Error('disk I/O error'));
+
+    await ok();
+    await settle();
+
+    expect(alertsShown()).toMatchObject([{ title: 'Enregistrement impossible' }]);
+    expect(app.pathname()).toBe(`/correct/${item.id}`);
+    expect(shown()).toEqual(['Catégorie, Dev, Cuisine', 'Type, Tutoriel']);
+    expect(patches(app)).toEqual([{ content_type: 'tutorial' }]);
+
+    // Again: only what is missing is written.
+    await ok();
+    await settle();
+
+    expect(app.pathname()).toBe(`/item/${item.id}`);
+    expect(alertsShown()).toHaveLength(1);
+    expect(patches(app)).toEqual([{ content_type: 'tutorial' }, filed(DEV, CUISINE)]);
+  });
+
+  test('OK pressed again while the copy is slow writes nothing more', async () => {
+    const item = anItemIn();
+    const app = await correct(item, following(item));
+    await changeAll();
+    const free = busyCopy(app);
+    const written = jest.spyOn(app.engine, 'writeItem');
+
+    await ok();
+    await ok();
+    await free();
+
+    expect(written).toHaveBeenCalledTimes(2);
+    expect(patches(app)).toEqual([filed(DEV, CUISINE), { content_type: 'tutorial' }]);
+    expect(app.pathname()).toBe(`/item/${item.id}`);
   });
 });
 

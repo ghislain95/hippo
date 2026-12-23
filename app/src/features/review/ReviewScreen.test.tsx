@@ -14,16 +14,22 @@ import {
   analysed,
   at,
   bottomDone,
+  cardShown,
   copyWithBlock,
   drawnBefore,
   headerDone,
   inReview,
+  itemCard,
   itemRow,
   MONDAY,
+  passAll,
+  pressCard,
   proposal,
   proposalOrder,
   requested,
   rowTitles,
+  showAll,
+  showList,
   showReview,
   TITLE,
   today,
@@ -74,7 +80,7 @@ describe('The review screen reads the review from the server, once per opening',
     expect(requested(app)).toEqual([['GET', '/api/review']]);
     expect(app.writes.requests[0]?.authorization).toBe(`Bearer ${TEST_TOKEN}`);
     expect(app.server.requests).toHaveLength(syncsBefore + 1);
-    expect(rowTitles()).toEqual([item.title]);
+    expect(cardShown()).toBe(item.title);
   });
 
   test('Opening the review again reads it again', async () => {
@@ -130,24 +136,29 @@ describe('The review says how many items were filed and since when', () => {
   });
 });
 
-describe('The proposals come first, each with its reason and three gestures', () => {
+describe('The proposals come first, each with its reason, its count and three gestures', () => {
   test('A proposed subcategory is shown with its root, count and reason', async () => {
     await showReview(aReview({ proposed_categories: [kubernetes()] }), {
       content: copyWithBlock({ categories: [aCategory(3, 'Infra & DevOps')] }),
     });
 
+    const expectShown = () => {
+      const card = proposal('category', 7);
+      expect(card.getByText('Catégorie proposée')).toBeVisible();
+      expect(card.getByText('Kubernetes')).toBeVisible();
+      expect(card.getByText('Sous Infra & DevOps · 3 éléments')).toBeVisible();
+      expect(
+        card.getByText(quoted("Plusieurs éléments portent sur l'orchestration de conteneurs.")),
+      ).toBeVisible();
+      for (const verb of ['Accepter', 'Renommer', 'Fusionner']) {
+        expect(card.getByRole('button', { name: `${verb} Kubernetes` })).toBeVisible();
+        expect(card.getByText(verb)).toBeVisible();
+      }
+    };
+    expectShown();
+    await showAll();
     expect(inReview().getByText('Propositions')).toBeVisible();
-    const card = proposal('category', 7);
-    expect(card.getByText('Catégorie proposée')).toBeVisible();
-    expect(card.getByText('Kubernetes')).toBeVisible();
-    expect(card.getByText('Sous Infra & DevOps · 3 éléments')).toBeVisible();
-    expect(
-      card.getByText(quoted("Plusieurs éléments portent sur l'orchestration de conteneurs.")),
-    ).toBeVisible();
-    for (const verb of ['Accepter', 'Renommer', 'Fusionner']) {
-      expect(card.getByRole('button', { name: `${verb} Kubernetes` })).toBeVisible();
-      expect(card.getByText(verb)).toBeVisible();
-    }
+    expectShown();
   });
 
   test('A proposed category under a subcategory shows the path above it', async () => {
@@ -162,17 +173,25 @@ describe('The proposals come first, each with its reason and three gestures', ()
     ).toBeVisible();
   });
 
-  test('A proposed type is shown with its count and generic fiche', async () => {
+  test('A proposed type is shown with its count alone', async () => {
     await showReview(aReview({ proposed_content_types: [videoGuide()] }));
 
-    const card = proposal('type', 'video_guide');
-    expect(card.getByText('Type proposé')).toBeVisible();
-    expect(card.getByText('Guide vidéo')).toBeVisible();
-    expect(card.getByText('4 éléments · fiche générique')).toBeVisible();
-    expect(card.getByText(quoted("Vidéos pas à pas, différentes d'un tuto écrit."))).toBeVisible();
-    for (const verb of ['Accepter', 'Renommer', 'Fusionner']) {
-      expect(card.getByRole('button', { name: `${verb} Guide vidéo` })).toBeVisible();
-    }
+    const expectShown = () => {
+      const card = proposal('type', 'video_guide');
+      expect(card.getByText('Type proposé')).toBeVisible();
+      expect(card.getByText('Guide vidéo')).toBeVisible();
+      expect(card.getByText('4 éléments')).toBeVisible();
+      expect(
+        card.getByText(quoted("Vidéos pas à pas, différentes d'un tuto écrit.")),
+      ).toBeVisible();
+      for (const verb of ['Accepter', 'Renommer', 'Fusionner']) {
+        expect(card.getByRole('button', { name: `${verb} Guide vidéo` })).toBeVisible();
+      }
+      expect(today().queryByText(/fiche générique/)).toBeNull();
+    };
+    expectShown();
+    await showAll();
+    expectShown();
   });
 
   test('A proposed root category and a proposal without reason', async () => {
@@ -193,7 +212,7 @@ describe('The proposals come first, each with its reason and three gestures', ()
   test('Categories come before types, in the order answered', async () => {
     await showReview(
       aReview({
-        items: analysed('02:00'),
+        items: [anItem({ title: 'Helm', analyzed_at: at('02:00') })],
         proposed_categories: [
           kubernetes(),
           aCategory(9, 'Jardin', { status: 'proposed', item_count: 1 }),
@@ -202,11 +221,10 @@ describe('The proposals come first, each with its reason and three gestures', ()
       }),
     );
 
-    expect(proposalOrder()).toEqual([
-      'proposal:category:7',
-      'proposal:category:9',
-      'proposal:type:video_guide',
-    ]);
+    const order = ['proposal:category:7', 'proposal:category:9', 'proposal:type:video_guide'];
+    expect((await passAll()).cards).toEqual([...order, 'Helm']);
+    await showAll();
+    expect(proposalOrder()).toEqual(order);
     expect(drawnBefore('Guide vidéo', 'Rangés cette nuit')).toBe(true);
   });
 
@@ -214,6 +232,8 @@ describe('The proposals come first, each with its reason and three gestures', ()
     const items = analysed('02:00', '02:01');
     await showReview(aReview({ items }));
 
+    expect(itemCard()).toBeVisible();
+    await showAll();
     expect(inReview().queryByText('Propositions')).toBeNull();
     expect(rowTitles()).toHaveLength(2);
   });
@@ -246,7 +266,7 @@ describe('The items are listed latest analysis first, with their category, type 
   };
 
   test('Items are listed in the order of the review with their names', async () => {
-    await showReview(aReview({ items: [helm, tatin] }), {
+    await showList(aReview({ items: [helm, tatin] }), {
       content: copyWithBlock({ ...names, items: [tatin, helm] }),
     });
 
@@ -266,7 +286,7 @@ describe('The items are listed latest analysis first, with their category, type 
       content_type: 'video_guide',
       analyzed_at: at('02:00'),
     });
-    await showReview(aReview({ items: [helm, guide] }), {
+    await showList(aReview({ items: [helm, guide] }), {
       content: copyWithBlock({
         ...names,
         categories: [
@@ -290,7 +310,49 @@ describe('The items are listed latest analysis first, with their category, type 
       content: copyWithBlock({ categories: [aCategory(5, 'Cuisine')] }),
     });
 
+    expect(cardShown()).toBe('Tarte tatin');
+    expect(within(itemCard()!).getByText('Cuisine')).toBeVisible();
+    expect(within(itemCard()!).getByText('Lire la fiche entière')).toBeVisible();
+    await showAll();
     expect(within(itemRow('Tarte tatin')).getByText('Cuisine')).toBeVisible();
+  });
+
+  test('The other categories of an item are named in the review', async () => {
+    const dev = aCategory(5, 'Dev');
+    const helm = anItem({
+      title: 'Helm',
+      category_id: 7,
+      secondary_category_ids: [5],
+      analyzed_at: at('02:01'),
+    });
+    const late = anItem({
+      title: 'Tarte tatin',
+      category_id: 3,
+      secondary_category_ids: [5],
+      analyzed_at: at('02:00'),
+    });
+    await showReview(aReview({ items: [helm, late] }), {
+      content: copyWithBlock({
+        categories: [
+          aCategory(3, 'Infra & DevOps'),
+          aCategory(7, 'Kubernetes', { parent_id: 3 }),
+          dev,
+        ],
+        items: [helm],
+      }),
+    });
+
+    expect(cardShown()).toBe('Helm');
+    expect(within(itemCard()!).getByText('Infra & DevOps › Kubernetes')).toBeVisible();
+    expect(within(itemCard()!).getByText('Aussi dans Dev')).toBeVisible();
+    await showAll();
+    expect(within(itemRow('Helm')).getByText('Infra & DevOps › Kubernetes')).toBeVisible();
+    expect(within(itemRow('Helm')).getByText('Aussi dans Dev')).toBeVisible();
+    expect(itemRow('Helm').props.accessibilityLabel).toMatch(
+      /^Helm, Infra & DevOps › Kubernetes, aussi dans Dev, /,
+    );
+    // Not in the copy yet: as the review answered it.
+    expect(within(itemRow('Tarte tatin')).getByText('Aussi dans Dev')).toBeVisible();
   });
 
   test('A private item with a result is listed', async () => {
@@ -304,11 +366,13 @@ describe('The items are listed latest analysis first, with their category, type 
       content: copyWithBlock({ categories: [aCategory(5, 'Cuisine')], items: [secret] }),
     });
 
+    expect(within(itemCard()!).getByLabelText('Privé')).toBeVisible();
+    await showAll();
     expect(within(itemRow('Secret')).getByLabelText('Privé')).toBeVisible();
   });
 
   test("Touching an item opens it in the Aujourd'hui tab", async () => {
-    const app = await showReview(aReview({ items: [helm] }), {
+    const app = await showList(aReview({ items: [helm] }), {
       content: copyWithBlock({ ...names, items: [{ ...helm, user_note: 'Ouvert' }] }),
     });
 
@@ -334,13 +398,14 @@ describe('The review screen says when it cannot show a review', () => {
     expect(inReview().getByText('Pas de réseau')).toBeVisible();
     expect(inReview().getByText(NO_NETWORK)).toBeVisible();
     expect(headerDone()).toBeNull();
+    expect(today().queryByText('Tout voir')).toBeNull();
     expect(bottomDone()).toBeNull();
 
     await press(inReview().getByRole('button', { name: 'Réessayer' }));
     await settle();
 
     expect(requested(app)).toHaveLength(2);
-    expect(rowTitles()).toHaveLength(1);
+    expect(itemCard()).toBeVisible();
     expect(inReview().queryByText('Pas de réseau')).toBeNull();
     expect(headerDone()).not.toBeNull();
   });
@@ -383,12 +448,20 @@ describe('An empty review says there is nothing new and can still be completed',
 
     expect(inReview().getByText('Rien de neuf')).toBeVisible();
     expect(inReview().getByText('Aucun élément rangé depuis ta dernière revue.')).toBeVisible();
+    expect(today().queryByText('Tout voir')).toBeNull();
+    expect(itemCard()).toBeNull();
     expect(headerDone()).not.toBeNull();
   });
 
   test('Proposals without item are shown alone', async () => {
     await showReview(aReview({ proposed_categories: [kubernetes()] }));
 
+    await pressCard('Plus tard');
+    expect(cardShown()).toBeNull();
+    expect(inReview().getByText('Aucun élément rangé depuis ta dernière revue.')).toBeOnTheScreen();
+
+    await showAll();
+    expect(inReview().getByText('Propositions')).toBeVisible();
     expect(proposal('category', 7).getByText('Kubernetes')).toBeVisible();
     expect(inReview().getByText('Aucun élément rangé depuis ta dernière revue.')).toBeVisible();
     expect(drawnBefore('Kubernetes', 'Aucun élément rangé depuis ta dernière revue.')).toBe(true);
@@ -411,23 +484,20 @@ describe('The review is drawn as its validated mockup', () => {
     await act(async () => Dimensions.set({ window }));
   });
 
-  test('the three gestures share one row, wrapped only at accessibility sizes', async () => {
+  test('the three gestures share one row, and wrap as soon as one would not be whole', async () => {
     await showReview(aReview({ proposed_categories: [kubernetes()] }));
     const row = () => proposal('category', 7).getByTestId('proposal-gestures');
     const buttons = () => proposal('category', 7).getAllByRole('button');
 
-    for (const [scale, wrap] of [
-      [1, 'nowrap'],
-      [1.353, 'nowrap'],
-      [1.786, 'wrap'],
-    ] as const) {
+    for (const scale of [1, 1.353, 1.786]) {
       await act(async () => Dimensions.set({ window: { ...window, fontScale: scale } }));
-      expect(styleOf(row())).toMatchObject({ flexDirection: 'row', flexWrap: wrap });
-    }
-    await act(async () => Dimensions.set({ window: { ...window, fontScale: 1 } }));
-    expect(buttons()).toHaveLength(3);
-    for (const button of buttons()) {
-      expect(styleOf(button)).toMatchObject({ flexGrow: 1, flexBasis: 0 });
+      expect(styleOf(row())).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+      expect(buttons()).toHaveLength(3);
+      for (const button of buttons()) {
+        // As wide as its word at least: « Renommer » was cut in the middle.
+        expect(styleOf(button).flexGrow).toBe(1);
+        expect(styleOf(button).flexBasis).toBeUndefined();
+      }
     }
   });
 
@@ -469,7 +539,7 @@ describe('The review is drawn as its validated mockup', () => {
       content_type: 'video_guide',
       analyzed_at: at('02:00'),
     });
-    await showReview(aReview({ items: [helm] }), {
+    await showList(aReview({ items: [helm] }), {
       content: copyWithBlock({
         categories: [aCategory(3, 'Infra'), kubernetes()],
         contentTypes: [videoGuide()],
@@ -486,7 +556,7 @@ describe('The review is drawn as its validated mockup', () => {
 
   test('the tags of an item are chips, and its title is cut as in the library', async () => {
     const helm = anItem({ title: 'Helm', tag_ids: [1, 2], analyzed_at: at('02:00') });
-    await showReview(aReview({ items: [helm] }), {
+    await showList(aReview({ items: [helm] }), {
       content: copyWithBlock({ tags: [aTag(1, 'kubernetes'), aTag(2, 'helm')], items: [helm] }),
     });
 
@@ -514,8 +584,14 @@ describe('The review is drawn as its validated mockup', () => {
       aReview({ proposed_categories: [kubernetes()], last_review_at: null, reviewed_until: null }),
     );
 
+    await pressCard('Plus tard');
+    for (const show of [async () => undefined, showAll]) {
+      await show();
+      expect(inReview().getByText("Aucun élément rangé pour l'instant.")).toBeOnTheScreen();
+      expect(inReview().queryByText('Aucun élément rangé depuis ta dernière revue.')).toBeNull();
+    }
+    // In the list, nothing enters.
     expect(inReview().getByText("Aucun élément rangé pour l'instant.")).toBeVisible();
-    expect(inReview().queryByText('Aucun élément rangé depuis ta dernière revue.')).toBeNull();
   });
 
   test('the review being read is said', async () => {

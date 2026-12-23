@@ -158,9 +158,9 @@ Each row SHALL be one element for VoiceOver, read with its place among its sibli
 - **THEN** « Cuisine est dans Maison », then « Ménage est tout en haut » are announced, the screen shows both at their place, and nothing was sent
 
 ### Requirement: Every list of categories has the same order
-The shelves, « Organiser », the filter, « Corriger », « Emplacement », « Déplacer vers… », « Fusionner dans… » and the subcategories of a page SHALL list the categories in the one order the copy gives (`offline-cache`), online or not (RG-97, RG-132).
+The shelves, « Organiser », the filter, « Ranger », « Corriger », « Emplacement », « Déplacer vers… », « Fusionner dans… » and the subcategories of a page SHALL list the categories in the one order the copy gives (`offline-cache`), online or not (RG-97, RG-132).
 
 #### Scenario: Every list follows the order of the user
 - **GIVEN** a copy with the roots Tech, Cuisine and Actus arranged in that order, IA then Dev arranged under Tech, an item, and no network
-- **WHEN** each of these lists is opened
+- **WHEN** each of these lists is opened, Tech unfolded where it can be
 - **THEN** each shows the categories it offers in the order Tech, IA, Dev, Cuisine, Actus

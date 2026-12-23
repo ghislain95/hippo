@@ -30,7 +30,7 @@ type Metrics = {
   offsetY: number;
   /** What the native header covers, status bar included. */
   insetTop: number;
-  /** What the native tab bar covers. */
+  /** What the native tab bar and the bar of the fiche above it cover. */
   insetBottom: number;
   /** The scroll view's height, what the bars cover included; null until laid out. */
   height: number | null;
@@ -84,12 +84,14 @@ export type ReadingPosition = {
  * copy answered for the item as it is now: the opening is decided once, on that answer. Only a
  * fiche records a position, only while recording is on, and only a position the user scrolled to:
  * the insets iOS adjusts at the opening move the content without the user reading anything.
+ * `coveredBottom` is what the fiche lays over its own bottom: what is under it is not seen.
  */
 export function useReadingPosition(
   itemId: string,
   reading: Reading,
   ready: boolean,
   scrollRef: RefObject<ScrollViewInstance | null>,
+  { coveredBottom = 0 }: { coveredBottom?: number } = {},
 ): ReadingPosition {
   const writes = useItemWrites();
   const latest = useRef(reading);
@@ -106,7 +108,8 @@ export function useReadingPosition(
   // The insets iOS adjusts are in no event: the `contentInset` of a scroll event is the scroll
   // view's own, zero here (`_scrollViewMetrics` of RCTScrollViewComponentView.mm).
   const insetTop = useHeaderHeight();
-  const { bottom: insetBottom } = useSafeAreaInsets();
+  const { bottom } = useSafeAreaInsets();
+  const insetBottom = bottom + coveredBottom;
   useEffect(() => {
     metrics.current.insetTop = insetTop;
     metrics.current.insetBottom = insetBottom;
@@ -166,9 +169,10 @@ export function useReadingPosition(
     }
     last.current = opening.progress;
     if (opening.status === 'to_read') {
-      record(0, true);
+      // Rejects only when the copy is unavailable: the screen already says so.
+      writes.startReading(itemId, opening.analyzedAt).catch(() => undefined);
     }
-  }, [openedWith, record]);
+  }, [openedWith, itemId, writes]);
 
   // A sync that replaces the fiche shown (another analysis, RG-62): what was measured on the
   // fiche before means nothing on this one. Its reading starts again from what the copy says.

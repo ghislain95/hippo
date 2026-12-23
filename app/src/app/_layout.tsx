@@ -14,6 +14,7 @@ import { ReplayRefusals } from '@/features/offline/ReplayRefusals';
 import { SyncProvider } from '@/features/offline/SyncProvider';
 import { createThemeChoiceStore } from '@/features/settings/deviceSettings';
 import { sheetTexts } from '@/features/shopping/texts';
+import { GestureRoot } from '@/ui/motion/GestureRoot';
 import { navigationThemeFor } from '@/ui/theme/theme';
 import { ThemeChoiceProvider } from '@/ui/theme/themeChoice';
 import { ToastProvider } from '@/ui/Toast';
@@ -41,9 +42,11 @@ export default function RootLayout() {
     clearLeftoverPhotos();
   }, []);
   return (
-    <ThemeChoiceProvider store={store}>
-      <RootStack />
-    </ThemeChoiceProvider>
+    <GestureRoot>
+      <ThemeChoiceProvider store={store}>
+        <RootStack />
+      </ThemeChoiceProvider>
+    </GestureRoot>
   );
 }
 
@@ -103,6 +106,8 @@ function RootStack() {
                       name="shopping/[id]"
                       options={{ ...sheet, sheetAllowedDetents: [1], title: sheetTexts.title }}
                     />
+                    <Stack.Screen name="filing/[id]" options={sheet} />
+                    <Stack.Screen name="item-type/[id]" options={sheet} />
                     <Stack.Screen
                       name="correct/[id]"
                       options={{

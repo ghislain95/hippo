@@ -1,6 +1,13 @@
 /** A run of a fiche text with one look. */
 export type InlinePiece = { text: string; bold: boolean; code: boolean };
 
+/** A fiche text as it is read, without its marks. */
+export function plainText(text: string): string {
+  return inlineText(text)
+    .map((piece) => piece.text)
+    .join('');
+}
+
 type Token = { kind: 'text'; text: string } | { kind: 'code'; text: string } | { kind: 'mark' };
 
 /**

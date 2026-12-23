@@ -124,8 +124,8 @@ export interface paths {
         /**
          * Item detail
          * @description The live item of the user, private or not (RG-11), complete: fiche, content type key,
-         *     category id, tag ids in ascending order and images, the same body capture and `PATCH`
-         *     answer. Never its extracted content (`content_text`). An unknown, deleted, another
+         *     category id, ids of its other categories and of its tags in ascending order and images, the
+         *     same body capture and `PATCH` answer. Never its extracted content (`content_text`). An unknown, deleted, another
          *     user's (RG-90) or malformed `item_id` answers `404` with `about:blank`, as `PATCH` does.
          */
         get: operations["getItem"];
@@ -134,7 +134,7 @@ export interface paths {
         /**
          * Delete an item
          * @description Deletes the item for good (RG-79): its fiche, extracted content, note, annotations,
-         *     URL, tags and images; only a tombstone `{id, deleted_at}` stays for the sync, purged
+         *     URL, other categories, tags and images; only a tombstone `{id, deleted_at}` stays for the sync, purged
          *     after 30 days. Capturing the same link or replaying the same `client_id` afterwards
          *     creates a new item. An item in tonight's batch or under an immediate analysis can be
          *     deleted; its result is dropped. Deleting an item already deleted and not purged yet
@@ -153,14 +153,21 @@ export interface paths {
          *     member answers `400 about:blank`. A write advances `updated_at` and the modification
          *     sequence once; a body that changes nothing writes nothing (RG-77, RG-78).
          *
-         *     **Corrections** (RG-60): a `content_type`, `category_id` or `tags` set to a value
-         *     different from the current one adds `content_type`, `category` or `tags` to
-         *     `user_edited`, once; the current value sent again records nothing (tags compared as a
-         *     set). No reanalysis overwrites a correction (RG-61). A content type or category may be
-         *     a proposed one; choosing it does not accept it. Changing the content type keeps the
+         *     **Corrections** (RG-60): a `content_type`, `category_id`, `secondary_category_ids` or
+         *     `tags` set to a value different from the current one adds `content_type`, `category` (for
+         *     the main category and the others alike) or `tags` to `user_edited`, once; the current value
+         *     sent again records nothing (tags and other categories compared as sets). No reanalysis
+         *     overwrites a correction (RG-61). A content type or category may be a proposed one; choosing
+         *     it does not accept it. Changing the content type keeps the
          *     fiche with its own template and queues no reanalysis (RG-63): render by
          *     `fiche.template`. An unknown or deleted content type answers `unknown-content-type`; an
          *     unknown, deleted or another user's category answers `unknown-category` (RG-90).
+         *
+         *     **Categories** (RG-50): `category_id` is the main one; it leaves the others as they are, but
+         *     the one that becomes the main one. `secondary_category_ids` replaces the others, as a set:
+         *     a repeated id counts once, the main one is left out, at any place of the tree. `null` for
+         *     `category_id` takes the item out of every category. Other categories for an item left
+         *     without a main one answer `no-main-category`.
          *
          *     **Tags** replace the item's tags by name: each name is normalised as the AI's tags are
          *     (lower case, no accent, spaces and `_` as dashes, 40 characters at most, RG-58),
@@ -1026,9 +1033,9 @@ export interface paths {
         post?: never;
         /**
          * Delete an empty category
-         * @description Deletes for good a category, active or proposed, that holds no live item, private ones
-         *     included, and no live subcategory, proposed ones included; otherwise `409
-         *     category-not-empty` and nothing is written (RG-74). Only a tombstone `{id, deleted_at}`
+         * @description Deletes for good a category, active or proposed, that holds no live item, private ones and
+         *     those it is only another category of included, and no live subcategory, proposed ones
+         *     included; otherwise `409 category-not-empty` and nothing is written (RG-74). Only a tombstone `{id, deleted_at}`
          *     stays for the sync, purged after 30 days (RG-79). A category already deleted or merged,
          *     and not purged yet, answers `204` and writes nothing; an unknown, purged or another
          *     user's one answers `404` (RG-90).
@@ -1093,6 +1100,8 @@ export interface paths {
          *       others move under the target. The merged category itself never counts among those under
          *       the target: merged into a category above it, it gives its place to the category of the
          *       same name that it holds.
+         *     - The target takes the place of the category among the other categories of an item too; an
+         *       item is then in the target once, as its main category when either was (RG-50).
          *     - A `proposed` target becomes `active` when the category merged into it is `active`, and
          *       so does a subcategory of the target, at any level, when the one reunited with it is. No
          *       other status changes.
@@ -1577,7 +1586,7 @@ export interface components {
          */
         AnalysisError: "invalid_response" | "request_errored" | "too_long" | "storage_failed";
         /**
-         * @description A field the user corrected by hand (RG-60).
+         * @description A field the user corrected by hand (RG-60). `category` stands for the main category and the others together.
          * @enum {string}
          */
         CorrectedField: "content_type" | "category" | "tags";
@@ -1664,9 +1673,11 @@ export interface components {
             content_type: components["schemas"]["ContentTypeKey"] | null;
             /**
              * Format: int64
-             * @description Category; null means À trier.
+             * @description Main category, which gives the item its colour, its icon, its path and its export folder (RG-50); null means À trier.
              */
             category_id: number | null;
+            /** @description The other categories of the item, ascending, never the main one; empty without any, as in À trier (RG-50). */
+            secondary_category_ids: number[];
             tag_ids: number[];
             is_pinned: boolean;
             read_status: components["schemas"]["ReadStatus"];
@@ -1713,9 +1724,11 @@ export interface components {
             content_type: components["schemas"]["ContentTypeKey"] | null;
             /**
              * Format: int64
-             * @description Category; null means À trier.
+             * @description Main category, which gives the item its colour, its icon, its path and its export folder (RG-50); null means À trier.
              */
             category_id: number | null;
+            /** @description The other categories of the item, ascending, never the main one; empty without any, as in À trier (RG-50). */
+            secondary_category_ids: number[];
             tag_ids: number[];
             fiche?: components["schemas"]["Fiche"];
             content_ok: boolean | null;
@@ -1817,9 +1830,11 @@ export interface components {
             content_type?: components["schemas"]["ContentTypeKey"];
             /**
              * Format: int64
-             * @description New category; null moves the item to À trier.
+             * @description New main category; the others stay, but the one that becomes the main one. Null moves the item to À trier, out of every category.
              */
             category_id?: number | null;
+            /** @description Replaces the other categories of the item: live categories of the user, active or proposed, as a set from which the main one is left out. `[]` removes them all. At most 50 ids, a technical bound; refused for an item left without a main category. */
+            secondary_category_ids?: number[];
             /** @description Replaces the tags of the item by name: normalised as the AI's (RG-58), duplicates merged, unknown names created; 0 to 5 distinct tags once normalised, so a longer list whose names merge is accepted. `[]` removes every tag. */
             tags?: string[];
             is_pinned?: boolean;
@@ -1875,7 +1890,7 @@ export interface components {
              *     may have holes. Not the reading position of an item, `read_progress`.
              */
             position: number | null;
-            /** @description Items in the category and in every category below it. */
+            /** @description Items in the category, as their main one or another one, and in every category below it, each item once (RG-51). */
             item_count: number;
             /** Format: date-time */
             created_at: string;
@@ -3018,7 +3033,7 @@ export interface operations {
                 q?: string;
                 /** @description Content type key; an unknown or deleted key answers an empty page. */
                 type?: components["schemas"]["ContentTypeKey"];
-                /** @description Category id; includes every category below it, at any level (RG-51). An unknown, deleted or another user's category answers an empty page. */
+                /** @description Category id: the items it is the main category of, or another one, and those of every category below it, at any level, each item once (RG-50, RG-51). An unknown, deleted or another user's category answers an empty page. */
                 category?: number;
                 /** @description Tag id; repeat the parameter to require several tags (every one required). A repeated id counts once; at most 20 distinct ids. An unknown, deleted or another user's tag answers an empty page. */
                 tag?: number[];
@@ -3164,7 +3179,7 @@ export interface operations {
                     "application/json": components["schemas"]["Item"];
                 };
             };
-            /** @description `unknown-content-type`, `unknown-category`, `invalid-tag`, `too-many-tags`, `empty-note`; `about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, `null` for a member that cannot be cleared, malformed content type key). */
+            /** @description `unknown-content-type`, `unknown-category`, `no-main-category`, `invalid-tag`, `too-many-tags`, `empty-note`; `about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, `null` for a member that cannot be cleared, malformed content type key, a category id below 1, more than 50 other categories). */
             400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];

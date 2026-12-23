@@ -94,6 +94,42 @@ func TestMergeCategory(t *testing.T) {
 		}
 	})
 
+	t.Run("A merge replaces the category among the others of an item", func(t *testing.T) {
+		f := newFixture(t)
+		ia, dev := f.categoryID(t, "IA"), f.categoryID(t, "Dev")
+		k8s, kubernetes := f.under(t, 0, "K8s"), f.under(t, 0, "Kubernetes")
+		id := f.filedAlso(t, ia, k8s, dev)
+		assertMembers(t, f.merged(t, k8s, kubernetes), map[string]any{"item_count": float64(1)})
+		wantCategories(t, f.listEntry(t, id), ia, dev, kubernetes)
+		assertMembers(t, f.listed(t, kubernetes), map[string]any{"item_count": float64(1)})
+		wantIDs(t, "Kubernetes", f.list(t, "category="+idKey(kubernetes)).IDs, id)
+	})
+
+	t.Run("An item in both categories is in the target once", func(t *testing.T) {
+		f := newFixture(t)
+		ia := f.categoryID(t, "IA")
+		k8s, kubernetes := f.under(t, 0, "K8s"), f.under(t, 0, "Kubernetes")
+		source, target, other := f.filedAlso(t, k8s, kubernetes), f.filedAlso(t, kubernetes, k8s), f.filedAlso(t, ia, k8s, kubernetes)
+		f.merged(t, k8s, kubernetes)
+		wantCategories(t, f.listEntry(t, source), kubernetes)
+		wantCategories(t, f.listEntry(t, target), kubernetes)
+		wantCategories(t, f.listEntry(t, other), ia, kubernetes)
+		assertMembers(t, f.listed(t, kubernetes), map[string]any{"item_count": float64(3)})
+	})
+
+	t.Run("The other categories follow the subcategories reunited", func(t *testing.T) {
+		f := newFixture(t)
+		ia, dev, photo := f.categoryID(t, "IA"), f.categoryID(t, "Dev"), f.under(t, 0, "Photo")
+		theirs, tools := f.under(t, photo, "Outils"), f.under(t, dev, "Outils")
+		id := f.filedAlso(t, ia, theirs)
+		f.merged(t, photo, dev)
+		item := f.listEntry(t, id)
+		wantCategories(t, item, ia, tools)
+		if stored := f.storedItem(t, f.userID, id); len(stored.UserEdited) != 0 {
+			t.Errorf("user_edited = %v, want empty as before", stored.UserEdited)
+		}
+	})
+
 	t.Run("Subcategories move under the target", func(t *testing.T) {
 		f := newFixture(t)
 		dev, ia := f.categoryID(t, "Dev"), f.categoryID(t, "IA")
