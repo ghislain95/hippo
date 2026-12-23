@@ -68,6 +68,16 @@ export function failureOutcome(_error: unknown): WriteOutcome<never> {
   return { kind: 'noAnswer' };
 }
 
+/**
+ * The outcome of a creation: a 404 is a refusal like another, from a server that does not know the
+ * route yet. There is nothing to be gone, and what was typed is kept.
+ */
+export function creationOutcome<T>(outcome: WriteOutcome<T>): WriteOutcome<T> {
+  return outcome.kind === 'gone'
+    ? { kind: 'refused', status: 404, type: null, detail: null }
+    : outcome;
+}
+
 export type AlertText = { title: string; message?: string };
 
 const gone: Record<Subject, string> = {

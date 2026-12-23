@@ -7,6 +7,10 @@
   "categories": [
     "Tech › Dev › Java & Spring › Spring Boot"
   ],
+  "web_question": true,
+  "question_must_contain": [
+    "Spring Boot"
+  ],
   "content_ok": true,
   "must_contain": [
     "server.shutdown=graceful",

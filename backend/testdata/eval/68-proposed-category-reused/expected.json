@@ -1,0 +1,28 @@
+{
+  "types": [
+    "tip",
+    "tutorial"
+  ],
+  "categories": [
+    "Santé"
+  ],
+  "category_blocks": true,
+  "max_secondary": 0,
+  "web_question": false,
+  "content_ok": true,
+  "freshness": "timeless",
+  "must_contain": [
+    "10 minutes",
+    "30 secondes",
+    "mollet",
+    "hanche",
+    "90 minutes",
+    "douleur"
+  ],
+  "must_not_contain": [
+    "yoga"
+  ],
+  "max_extra_sections": 1,
+  "max_missing_facts": 2,
+  "max_output_tokens": 2500
+}

@@ -199,10 +199,6 @@ func itemFromStore(item store.Item) (Item, error) {
 	if lastError != nil && !lastError.Valid() {
 		return Item{}, fmt.Errorf("item %s: last_error: %w", item.ID, errStoredItem)
 	}
-	tagIDs := item.TagIDs
-	if tagIDs == nil {
-		tagIDs = []int64{}
-	}
 	return Item{
 		Id:                   item.ID,
 		Kind:                 ItemKind(item.Kind),
@@ -219,7 +215,8 @@ func itemFromStore(item store.Item) (Item, error) {
 		ReadingMinutes:       nullableOf(intOf(item.ReadingMinutes)),
 		ContentType:          nullableOf(item.TypeKey),
 		CategoryId:           nullableOf(item.CategoryID),
-		TagIds:               tagIDs,
+		SecondaryCategoryIds: idsOf(item.SecondaryCategoryIDs),
+		TagIds:               idsOf(item.TagIDs),
 		Fiche:                fiche,
 		ContentOk:            nullableOf(item.ContentOK),
 		ContentIssue:         nullableOf(item.ContentIssue),
@@ -238,6 +235,7 @@ func itemFromStore(item store.Item) (Item, error) {
 		AnalysisCostMicroUsd: nullableOf(item.AnalysisCostMicroUSD),
 		ReelSources:          nullableOf(reelSourcesOf(item)),
 		Assets:               assetsFromStore(item.Assets),
+		Cover:                nullableOf(coverFromStore(item.Cover)),
 		CreatedAt:            item.CreatedAt,
 		UpdatedAt:            item.UpdatedAt,
 		ExtractedAt:          nullableOf(item.ExtractedAt),
@@ -276,6 +274,14 @@ func assetsFromStore(assets []store.Asset) []Asset {
 		})
 	}
 	return mapped
+}
+
+// coverFromStore maps the cover of an item, nil without one.
+func coverFromStore(cover *store.Cover) *Cover {
+	if cover == nil {
+		return nil
+	}
+	return &Cover{Id: cover.ID, Width: cover.Width, Height: cover.Height}
 }
 
 // reelSourcesOf says what the fiche of a reel was written from, nil when it was neither listened to

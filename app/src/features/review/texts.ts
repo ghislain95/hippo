@@ -1,5 +1,6 @@
 // The texts of the « Revue de la nuit » block and of the review screen (review design D5, D6, D11).
 // Pure.
+import { alsoInLabel } from '@/features/classification/filingTexts';
 import { oneLine } from '@/features/classification/names';
 import { alertOf, type AlertText, type WriteOutcome } from '@/features/classification/problems';
 import { categoryPath, metaParts, NO_BREAK_SPACE, standingOf } from '@/features/library/itemText';
@@ -106,6 +107,7 @@ export function reviewRowLabel(entry: ReviewEntry): string {
     summary.title,
     categoryPath(entry.category) ?? (standing.unsorted && 'À trier'),
     entry.category !== null && entry.categoryProposed && 'proposée',
+    alsoInLabel(entry.otherCategories),
     ...meta,
     entry.contentTypeName !== null && entry.typeProposed && 'proposé',
     standing.pending && 'en attente',

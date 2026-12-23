@@ -240,8 +240,12 @@ func (r *Run) writeItem(ctx context.Context, zw *zip.Writer, root string, item s
 	if err != nil {
 		return err
 	}
+	otherPaths, err := r.otherPaths(ctx, item.SecondaryCategoryIDs)
+	if err != nil {
+		return err
+	}
 	name := dir.child(dir.itemFile(item.Title, item.ID))
-	body := r.markdown(item, categoryPath, dir.depth, images)
+	body := r.markdown(item, categoryPath, otherPaths, dir.depth, images)
 	entry, err := zw.CreateHeader(&zip.FileHeader{Name: root + name, Method: zip.Deflate, Modified: item.UpdatedAt})
 	if err != nil {
 		return fmt.Errorf("write item %s: %w", item.ID, err)
@@ -291,12 +295,29 @@ func (r *Run) folderOf(ctx context.Context, id *int64) (*folder, []string, error
 	return r.tree.unsorted, []string{}, nil
 }
 
+// otherPaths returns the paths of the other categories ids of an item, in their order, as the app
+// shows them: a list of lists would not be read by Obsidian (secondary-categories design D5). A
+// category gone is left out, one the tree does not hold being looked for as folderOf does.
+func (r *Run) otherPaths(ctx context.Context, ids []int64) ([]string, error) {
+	paths := make([]string, 0, len(ids))
+	for _, id := range ids {
+		_, names, err := r.folderOf(ctx, &id)
+		if err != nil {
+			return nil, err
+		}
+		if len(names) > 0 {
+			paths = append(paths, strings.Join(names, " › "))
+		}
+	}
+	return paths, nil
+}
+
 // markdown writes the item's file (design D5): front matter, title, images, capture note or text,
 // fiche, annotations.
-func (r *Run) markdown(item store.ExportItem, categoryPath []string, depth int, images []openImage) string {
+func (r *Run) markdown(item store.ExportItem, categoryPath, otherPaths []string, depth int, images []openImage) string {
 	m := meta{
 		Title: item.Title, URL: item.URL, Type: item.TypeName, TypeKey: item.TypeKey, Category: categoryPath,
-		Tags: item.Tags, CapturedAt: item.CreatedAt, AnalyzedAt: item.AnalyzedAt, ID: item.ID, Private: item.IsPrivate,
+		OtherCategories: otherPaths, Tags: item.Tags, CapturedAt: item.CreatedAt, AnalyzedAt: item.AnalyzedAt, ID: item.ID, Private: item.IsPrivate,
 	}
 	title := aiHeading(item.Title)
 	if title == "" {

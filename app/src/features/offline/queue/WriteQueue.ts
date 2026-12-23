@@ -1,5 +1,6 @@
 import type { components } from '@/api/schema.gen';
 import type { CacheDb, CacheExecutor, SqlValue } from '@/features/offline/db/CacheDb';
+import type { Filing } from '@/features/offline/itemCategories';
 
 type ItemPatch = components['schemas']['ItemPatch'];
 type ReadingProgress = components['schemas']['ReadingProgress'];
@@ -70,9 +71,17 @@ export class WriteQueue {
     );
   }
 
-  /** Null moves the item to À trier. */
-  setCategory(itemId: string, categoryId: number | null, writtenMs: number): Promise<void> {
-    return this.replace(itemId, 'category', { category_id: categoryId }, writtenMs);
+  /**
+   * The main category (null: À trier) and the others, always both (secondary-categories design D7):
+   * a former write may have reached the server without its answer, and this one replaces it.
+   */
+  setFiling(itemId: string, { main, others }: Filing, writtenMs: number): Promise<void> {
+    return this.replace(
+      itemId,
+      'category',
+      { category_id: main, secondary_category_ids: [...others] },
+      writtenMs,
+    );
   }
 
   setContentType(itemId: string, key: string, writtenMs: number): Promise<void> {
@@ -119,15 +128,23 @@ export class WriteQueue {
   ): Promise<void> {
     return this.db.write(async (tx) => {
       const current = await readingRow(tx, itemId);
-      await tx.run("DELETE FROM writes WHERE item_id = ? AND kind = 'reading'", [itemId]);
-      await insert(
-        tx,
-        itemId,
-        'reading',
-        { ...current?.body, read_progress: position },
-        analyzedAt,
-        writtenMs,
-      );
+      await writePosition(tx, { itemId, position, analyzedAt, writtenMs, current });
+    });
+  }
+
+  /**
+   * A fiche to read is opened (RG-75): position 0, unless the queue already says that it is read or
+   * how far it was read. The screen may not know it yet, when the fiche is opened again right after.
+   */
+  startReading(itemId: string, analyzedAt: string, writtenMs: number): Promise<void> {
+    return this.db.write(async (tx) => {
+      const current = await readingRow(tx, itemId);
+      const isKnown =
+        current?.body.read_status === 'read' ||
+        (current?.body.read_progress !== undefined && current.analyzedAt === analyzedAt);
+      if (!isKnown) {
+        await writePosition(tx, { itemId, position: 0, analyzedAt, writtenMs, current });
+      }
     });
   }
 
@@ -151,12 +168,16 @@ export class WriteQueue {
   }
 
   /** The rows of one item still in the queue, pending or accepted, in `seq` order. */
-  async pendingFor(itemId: string): Promise<QueuedWrite[]> {
-    const rows = await this.db.all<StoredRow>(
-      `SELECT ${COLUMNS} FROM writes WHERE item_id = ? ORDER BY seq`,
-      [itemId],
-    );
-    return rows.map(writeOf);
+  pendingFor(itemId: string): Promise<QueuedWrite[]> {
+    return rowsOf(this.db, itemId);
+  }
+
+  /**
+   * The same, once every write asked before is made: what a sheet that changes the item starts from,
+   * opened right after a gesture.
+   */
+  pendingAfterWrites(itemId: string): Promise<QueuedWrite[]> {
+    return this.db.write((tx) => rowsOf(tx, itemId));
   }
 
   /** The rows of one item the server has not accepted yet. */
@@ -229,6 +250,14 @@ export class WriteQueue {
   }
 }
 
+async function rowsOf(db: CacheExecutor, itemId: string): Promise<QueuedWrite[]> {
+  const rows = await db.all<StoredRow>(
+    `SELECT ${COLUMNS} FROM writes WHERE item_id = ? ORDER BY seq`,
+    [itemId],
+  );
+  return rows.map(writeOf);
+}
+
 async function insert(
   tx: CacheExecutor,
   itemId: string,
@@ -255,6 +284,28 @@ async function readingRow(
   return row === null
     ? null
     : { seq: row.seq, body: JSON.parse(row.body) as ReadingProgress, analyzedAt: row.analyzed_at };
+}
+
+/** Replaces the reading row of an item, `current`, by the same with `position`, at the end. */
+async function writePosition(
+  tx: CacheExecutor,
+  {
+    itemId,
+    position,
+    analyzedAt,
+    writtenMs,
+    current,
+  }: {
+    itemId: string;
+    position: number;
+    analyzedAt: string;
+    writtenMs: number;
+    current: Awaited<ReturnType<typeof readingRow>>;
+  },
+): Promise<void> {
+  await tx.run("DELETE FROM writes WHERE item_id = ? AND kind = 'reading'", [itemId]);
+  const body = { ...current?.body, read_progress: position };
+  await insert(tx, itemId, 'reading', body, analyzedAt, writtenMs);
 }
 
 /** A stored row as the app reads it; its body is the JSON the queue wrote. */

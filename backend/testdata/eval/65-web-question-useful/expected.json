@@ -1,0 +1,42 @@
+{
+  "types": [
+    "resource",
+    "tech_article",
+    "tip"
+  ],
+  "categories": [
+    "Dev › Architecture & pratiques",
+    "Dev",
+    "Infra & DevOps › CI/CD"
+  ],
+  "max_secondary": 1,
+  "subjects": [
+    "Quenotte"
+  ],
+  "web_question": true,
+  "question_must_contain": [
+    "Quenotte"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "Quenotte",
+    "50",
+    "Cache-Control",
+    "fuseau",
+    "base jetable"
+  ],
+  "must_not_contain": [
+    "outil open source qui",
+    "outil open source pour",
+    "outil open source de",
+    "outil gratuit qui",
+    "outil gratuit pour",
+    "outil gratuit de",
+    "licence MIT",
+    "licence Apache",
+    "WireMock",
+    "Postman"
+  ],
+  "max_missing_facts": 2,
+  "max_output_tokens": 3000
+}

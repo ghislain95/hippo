@@ -2,6 +2,7 @@ package promptev_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis"
+	"github.com/ghislain95/hippo/backend/internal/analysis/envelopetest"
 	"github.com/ghislain95/hippo/backend/internal/analysis/prompt"
 	"github.com/ghislain95/hippo/backend/internal/imagecopy"
 	"github.com/ghislain95/hippo/backend/internal/promptev"
@@ -104,7 +106,7 @@ func linkCases(t *testing.T, names ...string) []promptev.Case {
 
 // tipAnswer is a valid classify_item input: a tip filed in Ménage, the 17th starting category.
 func tipAnswer() object {
-	return object{
+	return envelopetest.Filled(object{
 		"type": object{"key": "tip"}, "category": object{"id": 17}, "tags": []string{"menage", "calcaire"},
 		"title": "Détartrer une douche au vinaigre",
 		"fiche": object{
@@ -112,7 +114,7 @@ func tipAnswer() object {
 			"steps": []string{"Laisser agir **15 minutes**."}, "materials": []string{"Vinaigre blanc"}, "warnings": []string{},
 		},
 		"language": "fr", "freshness": "timeless", "content_ok": true, "content_issue": nil,
-	}
+	})
 }
 
 // answered is the message that calls classify_item with in: 1 000 tokens in, 100 out.
@@ -122,6 +124,22 @@ func answered(t *testing.T, in object) analysis.Result {
 		StopReason: "tool_use", ToolCalls: []analysis.ToolCall{{Name: "classify_item", Input: in.raw(t)}},
 		Usage: analysis.Usage{Input: 1000, Output: 100},
 	}
+}
+
+// ficheAsText is answer with its fiche written as a text, which goes on with the members of the answer
+// named swallowed: the answer lacks them (RG-35).
+func ficheAsText(t *testing.T, answer object, swallowed ...string) object {
+	t.Helper()
+	text := string(answer["fiche"].(object).raw(t))
+	for _, name := range swallowed {
+		value, err := json.Marshal(answer[name])
+		if err != nil {
+			t.Fatal(err)
+		}
+		text += fmt.Sprintf(", %q: %s", name, value)
+		answer = answer.without(name)
+	}
+	return answer.with("fiche", text+"}")
 }
 
 // modelA and modelB are two models at 1 and 5, then 2 and 10 dollars per million tokens.

@@ -1,3 +1,4 @@
+import type { Filing } from '@/features/offline/itemCategories';
 import type { SyncEngine } from '@/features/offline/sync';
 
 export type ForcedReadStatus = 'read' | 'to_read';
@@ -11,11 +12,13 @@ export type ItemWrites = {
   setPinned(itemId: string, pinned: boolean): Promise<void>;
   /** Trimmed at its edges (RG-09); a blank text clears the annotations. */
   setAnnotations(itemId: string, text: string): Promise<void>;
-  /** Null moves the item to À trier. */
-  setCategory(itemId: string, categoryId: number | null): Promise<void>;
+  /** Every category of the item, always together (RG-50); no main one moves it to À trier. */
+  setFiling(itemId: string, filing: Filing): Promise<void>;
   setContentType(itemId: string, key: string): Promise<void>;
   /** Names already normalised and checked (RG-58), five at most. */
   setTags(itemId: string, names: readonly string[]): Promise<void>;
+  /** A fiche to read is opened (RG-75); nothing when the queue already knows how far it was read. */
+  startReading(itemId: string, analyzedAt: string): Promise<void>;
   /**
    * A position measured on the fiche analysed at `analyzedAt`: only a fiche records one (RG-76);
    * `notify: false` keeps the screens around
@@ -44,12 +47,14 @@ export function createItemWrites(engine: SyncEngine): ItemWrites {
       engine.writeItem(itemId, (queue, ms) => queue.setPinned(itemId, pinned, ms), notified),
     setAnnotations: (itemId, text) =>
       engine.writeItem(itemId, (queue, ms) => queue.setAnnotations(itemId, text, ms), notified),
-    setCategory: (itemId, categoryId) =>
-      engine.writeItem(itemId, (queue, ms) => queue.setCategory(itemId, categoryId, ms), notified),
+    setFiling: (itemId, filing) =>
+      engine.writeItem(itemId, (queue, ms) => queue.setFiling(itemId, filing, ms), notified),
     setContentType: (itemId, key) =>
       engine.writeItem(itemId, (queue, ms) => queue.setContentType(itemId, key, ms), notified),
     setTags: (itemId, names) =>
       engine.writeItem(itemId, (queue, ms) => queue.setTags(itemId, names, ms), notified),
+    startReading: (itemId, analyzedAt) =>
+      engine.writeItem(itemId, (queue, ms) => queue.startReading(itemId, analyzedAt, ms), notified),
     recordPosition: (itemId, position, analyzedAt, options) =>
       engine.writeItem(
         itemId,

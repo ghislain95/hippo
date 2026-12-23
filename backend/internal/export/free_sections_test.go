@@ -88,6 +88,22 @@ func TestFreeSections(t *testing.T) {
 		}
 	})
 
+	// The number of sections has no bound (RG-103, analysis-prompt-13).
+	t.Run("nine free sections are all exported, in their order", func(t *testing.T) {
+		fiche := example(t, "resource")
+		var sections []any
+		want := ""
+		for i := 1; i <= 9; i++ {
+			heading, body := fmt.Sprintf("Sujet %d", i), fmt.Sprintf("Le texte du sujet %d.", i)
+			sections = append(sections, map[string]any{"heading": heading, "body": body})
+			want += "\n## " + heading + "\n\n" + body + "\n"
+		}
+		fiche["extra_sections"] = sections
+		if got := exported(t, "resource", encoded(t, fiche)); !strings.HasSuffix(got, want+annotations) {
+			t.Errorf("file =\n%s\nwant it to end with\n%s", got, want+annotations)
+		}
+	})
+
 	t.Run("A fiche without free sections is exported as before", func(t *testing.T) {
 		got := exported(t, "tip", `{"template":"tip","tip":"Une astuce.","steps":["Faire ceci."],"materials":[],"warnings":["Aérer."]}`)
 		want := "\n## Astuce\n\nUne astuce.\n\n## Étapes\n\n1. Faire ceci.\n\n## Précautions\n\n- Aérer.\n" + annotations

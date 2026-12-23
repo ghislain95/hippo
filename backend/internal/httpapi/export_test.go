@@ -463,6 +463,7 @@ func TestExportArchive(t *testing.T) {
 type exportLibrary struct {
 	java, spring, jardinage, ciSlash, ciDash, imagesCategory int64
 	fourthLevel                                              int64 // Tech › Dev › Java › Spring Boot
+	ia, infra, models                                        int64 // « Modèles » under « IA »
 
 	analysedLink, waitingNote, yamlTitle, orderedLink, analysedNote seeded
 	templates                                                       map[string]seeded
@@ -474,6 +475,7 @@ type exportLibrary struct {
 	boldAndCode, multiLineWarning, fencedCode, place, linkLabel     seeded
 	markdownAnnotations, openFence, imageInAnotherCategory          seeded
 	inJardinage, inGoneCategory, deepImage                          seeded
+	inSeveral, alsoInGoneCategory                                   seeded
 	all                                                             []string // every item seeded
 }
 
@@ -602,6 +604,12 @@ func (f fixture) seedLibrary(t *testing.T) exportLibrary {
 	l.inJardinage = add(seed{title: "Semis", category: &l.jardinage})
 	// Its category row is deleted under it: neither the tree nor the tree read again holds it.
 	l.inGoneCategory = add(seed{title: "Catégorie disparue", category: &gone})
+	l.ia, l.infra = f.categoryID(t, "IA"), f.rootCategory(t, u, "Infra", "active")
+	l.models = f.categoryID(t, "Modèles")
+	l.inSeveral = add(seed{title: "Rangé à trois endroits", category: &l.ia})
+	storetest.SetSecondaryCategories(t, f.dbPath, u, l.inSeveral.id, l.infra, l.models)
+	l.alsoInGoneCategory = add(seed{title: "Autre catégorie disparue", category: &l.ia})
+	storetest.SetSecondaryCategories(t, f.dbPath, u, l.alsoInGoneCategory.id, gone)
 	storetest.DeleteCategory(t, f.dbPath, u, gone)
 	return l
 }
@@ -637,6 +645,12 @@ func TestExportContent(t *testing.T) {
 				t.Errorf("category = %v, want %v", values["category"], want)
 			}
 			wantContains(t, body, "\n![Image](../../../../images/"+l.deepImage.assetID+".jpg)\n")
+		})
+		t.Run("An item in several categories has one file", func(t *testing.T) {
+			wantIn(t, l.inSeveral, "IA/")
+			if got := a.holding(t, "id: "+l.inSeveral.id); len(got) != 1 {
+				t.Errorf("files %v, want one", got)
+			}
 		})
 		t.Run("An item in a proposed category is in its folder", func(t *testing.T) {
 			wantIn(t, l.inJardinage, "Jardinage/")
@@ -683,6 +697,29 @@ func TestExportContent(t *testing.T) {
 			}
 			if url := unquoted(t, values["url"][0]); !strings.HasPrefix(url, "https://example.com/export/") {
 				t.Errorf("url = %q", url)
+			}
+		})
+
+		t.Run("The other categories are in the front matter", func(t *testing.T) {
+			_, body := file(t, l.inSeveral)
+			keys, values := frontMatterOf(t, body)
+			at := slices.Index(keys, "other_categories")
+			if at < 1 || at+1 >= len(keys) || keys[at-1] != "category" || keys[at+1] != "tags" {
+				t.Errorf("keys = %v, want other_categories between category and tags", keys)
+			}
+			if want := []string{`"IA"`}; !slices.Equal(values["category"], want) {
+				t.Errorf("category = %v, want %v", values["category"], want)
+			}
+			// In the order of the ids, that of the contract.
+			if want := []string{`"IA › Modèles"`, `"Infra"`}; !slices.Equal(values["other_categories"], want) {
+				t.Errorf("other_categories = %v, want %v", values["other_categories"], want)
+			}
+		})
+
+		t.Run("another category gone is left out", func(t *testing.T) {
+			_, body := file(t, l.alsoInGoneCategory)
+			if keys, _ := frontMatterOf(t, body); slices.Contains(keys, "other_categories") {
+				t.Errorf("keys = %v, want no other_categories", keys)
 			}
 		})
 

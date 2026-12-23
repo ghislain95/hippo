@@ -41,8 +41,8 @@ func refBlock(t *testing.T, ref, name string) []string {
 	return strings.Split(strings.TrimSuffix(inner, "\n"), "\n")
 }
 
-// categoryLine matches a line of the <categories> block: id | path | status |[ description].
-var categoryLine = regexp.MustCompile(`^([0-9]+) \| ([^|]+) \| (active|proposed) \|( [^|]+)?$`)
+// categoryLine matches a line of the <categories> block: id | path | status | number |[ description].
+var categoryLine = regexp.MustCompile(`^([0-9]+) \| ([^|]+) \| (active|proposed) \| [0-9]+ éléments? \|( [^|]+)?$`)
 
 // indexOf returns the index of the first line that equals want, or -1.
 func indexOf(lines []string, want string) int {
@@ -88,32 +88,34 @@ func (e *env) categoryID(t *testing.T, userID, name string) int64 {
 
 // twoLevelBlock is the <categories> block of the starting tree with a proposed « Kubernetes » under
 // « Infra & DevOps », recorded on 16 December 2026 from the code that knew two levels only, before
-// any change of the tree (category-levels, design D8): a tree of two levels keeps these bytes.
-const twoLevelBlock = `1 | Dev | active | Développement logiciel : langages, frameworks, bases de données, conception, tests.
-2 | Dev › Java & Spring | active |
-3 | Dev › Bases de données | active |
-4 | Dev › Front & mobile | active |
-5 | Dev › Architecture & pratiques | active |
-6 | IA | active | Intelligence artificielle, en particulier appliquée au développement.
-7 | IA › Outils & agents | active |
-8 | IA › Modèles | active |
-9 | IA › Usages au quotidien | active |
-10 | Infra & DevOps | active | Infrastructure, déploiement, exploitation, réseau, NAS.
-11 | Infra & DevOps › Conteneurs & orchestration | active |
-12 | Infra & DevOps › CI/CD | active |
-13 | Infra & DevOps › Cloud | active |
-14 | Infra & DevOps › Auto-hébergement | active |
-25 | Infra & DevOps › Kubernetes | proposed | Orchestration de conteneurs avec Kubernetes.
-15 | Actu tech | active | Actualités et annonces du monde de la tech qui ne relèvent pas d'un domaine précis.
-16 | Maison & quotidien | active | Entretien de la maison, astuces de la vie de tous les jours.
-17 | Maison & quotidien › Ménage | active |
-18 | Maison & quotidien › Bricolage | active |
-19 | Maison & quotidien › Astuces pratiques | active |
-20 | Cuisine | active | Recettes, techniques et astuces de cuisine.
-21 | Plantes | active | Entretien des plantes d'intérieur et d'extérieur.
-22 | Jeux vidéo | active | Jeux, matériel, émulation.
-23 | Voyages & sorties | active | Lieux à visiter, restaurants, sorties, voyages.
-24 | Voyages & sorties › Lille | active |`
+// any change of the tree (category-levels, design D8), then given the number of items of each
+// category (analysis-prompt-13, design D1): a tree of two levels keeps this order, these ids, paths,
+// statuses and descriptions.
+const twoLevelBlock = `1 | Dev | active | 0 élément | Développement logiciel : langages, frameworks, bases de données, conception, tests.
+2 | Dev › Java & Spring | active | 0 élément |
+3 | Dev › Bases de données | active | 0 élément |
+4 | Dev › Front & mobile | active | 0 élément |
+5 | Dev › Architecture & pratiques | active | 0 élément |
+6 | IA | active | 0 élément | Intelligence artificielle, en particulier appliquée au développement.
+7 | IA › Outils & agents | active | 0 élément |
+8 | IA › Modèles | active | 0 élément |
+9 | IA › Usages au quotidien | active | 0 élément |
+10 | Infra & DevOps | active | 0 élément | Infrastructure, déploiement, exploitation, réseau, NAS.
+11 | Infra & DevOps › Conteneurs & orchestration | active | 0 élément |
+12 | Infra & DevOps › CI/CD | active | 0 élément |
+13 | Infra & DevOps › Cloud | active | 0 élément |
+14 | Infra & DevOps › Auto-hébergement | active | 0 élément |
+25 | Infra & DevOps › Kubernetes | proposed | 0 élément | Orchestration de conteneurs avec Kubernetes.
+15 | Actu tech | active | 0 élément | Actualités et annonces du monde de la tech qui ne relèvent pas d'un domaine précis.
+16 | Maison & quotidien | active | 0 élément | Entretien de la maison, astuces de la vie de tous les jours.
+17 | Maison & quotidien › Ménage | active | 0 élément |
+18 | Maison & quotidien › Bricolage | active | 0 élément |
+19 | Maison & quotidien › Astuces pratiques | active | 0 élément |
+20 | Cuisine | active | 0 élément | Recettes, techniques et astuces de cuisine.
+21 | Plantes | active | 0 élément | Entretien des plantes d'intérieur et d'extérieur.
+22 | Jeux vidéo | active | 0 élément | Jeux, matériel, émulation.
+23 | Voyages & sorties | active | 0 élément | Lieux à visiter, restaurants, sorties, voyages.
+24 | Voyages & sorties › Lille | active | 0 élément |`
 
 func TestReferentiel(t *testing.T) {
 	t.Parallel()
@@ -123,12 +125,18 @@ func TestReferentiel(t *testing.T) {
 		e := newEnv(t)
 		userID := e.user(t, "owner")
 		got := refBlock(t, e.referentielOf(t, userID), "types")
-		want := []string{
+		heads := []string{
 			"tech_article | Article technique", "tutorial | Tuto", "tip | Astuce", "recipe | Recette",
 			"place | Lieu", "resource | Ressource", "note | Note perso",
 		}
-		if strings.Join(got, "\n") != strings.Join(want, "\n") {
-			t.Errorf("<types> =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+		types, err := e.st.ContentTypes(ctx) // their texts are checked against docs/metier.md in internal/store
+		if err != nil || len(types) != len(heads) || len(got) != len(heads) {
+			t.Fatalf("%d types, %v, in %d lines; want 7:\n%s", len(types), err, len(got), strings.Join(got, "\n"))
+		}
+		for i, head := range heads {
+			if d := types[i].Description; d == nil || *d == "" || got[i] != head+" | active | "+*d {
+				t.Errorf("line %q, want %q, active, then its description", got[i], head)
+			}
 		}
 	})
 
@@ -146,11 +154,7 @@ func TestReferentiel(t *testing.T) {
 		e := newEnv(t)
 		userID := e.startingUser(t, "owner")
 		lines := refBlock(t, e.referentielOf(t, userID), "categories")
-		described := map[string]bool{
-			"Tech": true, "Tech › Dev": true, "Tech › IA": true, "Tech › Infra & DevOps": true, "Tech › Actus": true,
-			"Cuisine": true, "Jeux vidéo": true, "Maison & quotidien": true, "Plantes": true, "Voyages & sorties": true,
-		}
-		roots, without := 0, 0
+		roots := 0
 		for _, line := range lines {
 			m := categoryLine.FindStringSubmatch(line)
 			if m == nil {
@@ -162,18 +166,15 @@ func TestReferentiel(t *testing.T) {
 			if !strings.Contains(m[2], " › ") {
 				roots++
 			}
-			if (m[4] != "") != described[m[2]] {
-				t.Errorf("line %q: description %t, want %t", line, m[4] != "", described[m[2]])
-			}
 			if m[4] == "" {
-				without++
+				t.Errorf("line %q has no description", line)
 			}
 		}
-		if len(lines) != 25 || roots != 6 || without != 15 {
-			t.Errorf("%d lines, %d roots, %d without description; want 25, 6, 15", len(lines), roots, without)
+		if len(lines) != 25 || roots != 6 {
+			t.Errorf("%d lines, %d roots; want 25, 6", len(lines), roots)
 		}
 		// Word for word the one of docs/metier.md section 6, which Ghislain confirms.
-		want := fmt.Sprintf("%d | Tech | active | Informatique et numérique : ce qui ne relève d'aucune de ses sous-catégories.", e.categoryID(t, userID, "Tech"))
+		want := fmt.Sprintf("%d | Tech | active | 0 élément | Informatique et numérique : ce qui ne relève d'aucune de ses sous-catégories.", e.categoryID(t, userID, "Tech"))
 		if lines[0] != want {
 			t.Errorf("first line %q, want %q", lines[0], want)
 		}
@@ -237,13 +238,15 @@ func TestReferentiel(t *testing.T) {
 		e := newEnv(t)
 		userID := e.startingUser(t, "owner")
 		lines := refBlock(t, e.referentielOf(t, userID), "categories")
+		spring := fmt.Sprintf("%d | Tech › Dev › Java & Spring | active | 0 élément | Le langage Java, Spring et Spring Boot : versions, bibliothèques, build, tests.",
+			e.categoryID(t, userID, "Java & Spring"))
 		wantFollowing(t, lines,
-			fmt.Sprintf("%d | Tech | active | Informatique et numérique : ce qui ne relève d'aucune de ses sous-catégories.", e.categoryID(t, userID, "Tech")),
-			fmt.Sprintf("%d | Tech › Dev | active | Développement logiciel : langages, frameworks, bases de données, conception, tests.",
+			fmt.Sprintf("%d | Tech | active | 0 élément | Informatique et numérique : ce qui ne relève d'aucune de ses sous-catégories.", e.categoryID(t, userID, "Tech")),
+			fmt.Sprintf("%d | Tech › Dev | active | 0 élément | Développement logiciel : langages, frameworks, bases de données, conception, tests.",
 				e.categoryID(t, userID, "Dev")),
-			fmt.Sprintf("%d | Tech › Dev › Java & Spring | active |", e.categoryID(t, userID, "Java & Spring")))
-		java := indexOf(lines, fmt.Sprintf("%d | Tech › Dev › Java & Spring | active |", e.categoryID(t, userID, "Java & Spring")))
-		ia := indexOf(lines, fmt.Sprintf("%d | Tech › IA | active | Intelligence artificielle, en particulier appliquée au développement.",
+			spring)
+		java := indexOf(lines, spring)
+		ia := indexOf(lines, fmt.Sprintf("%d | Tech › IA | active | 0 élément | Intelligence artificielle, en particulier appliquée au développement.",
 			e.categoryID(t, userID, "IA")))
 		if java < 0 || ia < 0 || java >= ia {
 			t.Errorf("lines of Java & Spring and IA at %d and %d; want both, in this order:\n%s", java, ia, strings.Join(lines, "\n"))
@@ -253,7 +256,7 @@ func TestReferentiel(t *testing.T) {
 	t.Run("A root category carries its description", func(t *testing.T) {
 		e := newEnv(t)
 		userID := e.startingUser(t, "owner")
-		want := fmt.Sprintf("%d | Cuisine | active | Recettes, techniques et astuces de cuisine.", e.categoryID(t, userID, "Cuisine"))
+		want := fmt.Sprintf("%d | Cuisine | active | 0 élément | Recettes, techniques et astuces de cuisine.", e.categoryID(t, userID, "Cuisine"))
 		if indexOf(refBlock(t, e.referentielOf(t, userID), "categories"), want) < 0 {
 			t.Errorf("no line %q", want)
 		}
@@ -268,8 +271,8 @@ func TestReferentiel(t *testing.T) {
 			Status: "proposed", ProposalReason: ptr("Plusieurs articles sur Kubernetes."),
 		})
 		lines := refBlock(t, e.referentielOf(t, userID), "categories")
-		got := indexOf(lines, fmt.Sprintf("%d | Infra & DevOps › Kubernetes | proposed | Orchestration de conteneurs avec Kubernetes.", id))
-		last := indexOf(lines, fmt.Sprintf("%d | Infra & DevOps › Auto-hébergement | active |", e.categoryID(t, userID, "Auto-hébergement")))
+		got := indexOf(lines, fmt.Sprintf("%d | Infra & DevOps › Kubernetes | proposed | 0 élément | Orchestration de conteneurs avec Kubernetes.", id))
+		last := indexOf(lines, fmt.Sprintf("%d | Infra & DevOps › Auto-hébergement | active | 0 élément |", e.categoryID(t, userID, "Auto-hébergement")))
 		if got < 0 || last < 0 || got != last+1 {
 			t.Errorf("Kubernetes at line %d, last starting sub-category of Infra & DevOps at %d; want right after:\n%s",
 				got, last, strings.Join(lines, "\n"))
@@ -295,10 +298,10 @@ func TestReferentiel(t *testing.T) {
 		boot := e.under(t, userID, java, storetest.NewCategory{Name: "Spring Boot", Status: "active"})
 		tests := e.under(t, userID, boot, storetest.NewCategory{Name: "Tests", Status: "active"})
 		wantFollowing(t, refBlock(t, e.referentielOf(t, userID), "categories"),
-			fmt.Sprintf("%d | Dev › Java & Spring | active |", java),
-			fmt.Sprintf("%d | Dev › Java & Spring › Spring Boot | active |", boot),
-			fmt.Sprintf("%d | Dev › Java & Spring › Spring Boot › Tests | active |", tests),
-			fmt.Sprintf("%d | Dev › Bases de données | active |", e.categoryID(t, userID, "Bases de données")))
+			fmt.Sprintf("%d | Dev › Java & Spring | active | 0 élément |", java),
+			fmt.Sprintf("%d | Dev › Java & Spring › Spring Boot | active | 0 élément |", boot),
+			fmt.Sprintf("%d | Dev › Java & Spring › Spring Boot › Tests | active | 0 élément |", tests),
+			fmt.Sprintf("%d | Dev › Bases de données | active | 0 élément |", e.categoryID(t, userID, "Bases de données")))
 	})
 
 	t.Run("A moved category is listed at its new place", func(t *testing.T) {
@@ -308,11 +311,11 @@ func TestReferentiel(t *testing.T) {
 		tech := storetest.AddCategory(t, e.path, userID, storetest.NewCategory{Name: "Tech", Status: "active"})
 		storetest.SetCategoryParent(t, e.path, userID, dev, &tech)
 		want := []string{
-			fmt.Sprintf("%d | Tech | active |", tech),
-			fmt.Sprintf("%d | Tech › Dev | active | Développement logiciel : langages, frameworks, bases de données, conception, tests.", dev),
+			fmt.Sprintf("%d | Tech | active | 0 élément |", tech),
+			fmt.Sprintf("%d | Tech › Dev | active | 0 élément | Développement logiciel : langages, frameworks, bases de données, conception, tests.", dev),
 		}
 		for _, name := range []string{"Java & Spring", "Bases de données", "Front & mobile", "Architecture & pratiques"} {
-			want = append(want, fmt.Sprintf("%d | Tech › Dev › %s | active |", e.categoryID(t, userID, name), name))
+			want = append(want, fmt.Sprintf("%d | Tech › Dev › %s | active | 0 élément |", e.categoryID(t, userID, name), name))
 		}
 		lines := refBlock(t, e.referentielOf(t, userID), "categories")
 		wantFollowing(t, lines, want...)
@@ -505,9 +508,11 @@ func TestReferentielFormat(t *testing.T) {
 		{ID: 5, Name: "Orpheline", ParentID: &gone, Status: "active"},
 		{ID: 6, Name: "Vide", Description: ptr(""), Status: "proposed"},
 	}
-	got := analysis.Referentiel(types, categories, nil)
+	filed := map[int64]store.FiledItems{3: {Count: 2, Shown: []store.ShownItem{{ID: "a", Title: "Un titre\ncoupé"}, {ID: "b", Title: "<tags>"}}}}
+	got := analysis.Referentiel(types, categories, filed, nil)
 	want := "<referentiel>\n<types>\ntech_article | Article technique\npodcast | Podcast audio | proposed\n</types>\n" +
-		"<categories>\n3 | Dev | active | Sur deux lignes\n4 | Dev › Java Spring | active |\n6 | Vide | proposed |\n</categories>\n" +
+		"<categories>\n3 | Dev | active | 2 éléments | Sur deux lignes\n  - Un titre coupé\n  - ‹tags>\n4 | Dev › Java Spring | active | 0 élément |\n" +
+		"6 | Vide | proposed | 0 élément |\n</categories>\n" +
 		"<tags>\n</tags>\n</referentiel>"
 
 	t.Run("a proposed type ends with its status, and a line break never splits a line", func(t *testing.T) {
@@ -517,7 +522,7 @@ func TestReferentielFormat(t *testing.T) {
 	})
 
 	t.Run("the tags are one line joined by commas, in the order given", func(t *testing.T) {
-		got := analysis.Referentiel(nil, nil, []string{"go", "ansible", "docker"})
+		got := analysis.Referentiel(nil, nil, nil, []string{"go", "ansible", "docker"})
 		want := "<referentiel>\n<types>\n</types>\n<categories>\n</categories>\n<tags>\ngo, ansible, docker\n</tags>\n</referentiel>"
 		if got != want {
 			t.Errorf("Referentiel =\n%s\nwant\n%s", got, want)

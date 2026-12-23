@@ -9,9 +9,11 @@ import { FormSection } from '@/ui/FormSection';
 import { HeaderButton } from '@/ui/HeaderButton';
 import { RowGroup } from '@/ui/RowGroup';
 import { TextArea } from '@/ui/TextArea';
+import { SheetScroll } from '@/ui/SheetScroll';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useAnnounced } from '@/ui/useAnnounced';
+import { useLeaving } from '@/ui/useLeaving';
 import { useNow } from '@/ui/useNow';
 
 import {
@@ -24,13 +26,12 @@ import {
 } from './choices';
 import { lookOf } from './looks';
 import { NewsGate } from './NewsGate';
+import { NoticeBar } from './NoticeBar';
 import { useTellNews } from './NewsNotices';
-import { SheetScroll } from './SheetScroll';
 import { sourceRowTexts } from './sources';
 import { collapsed, followedText, formTexts, nameError, newsTexts, wordsError } from './texts';
 import { TickRow } from './TickRow';
 import { TopicIcon } from './TopicIcon';
-import { useLeaving } from './useLeaving';
 import { useNewsWrites, wasDone } from './useNewsWrites';
 
 /** What the form does: follow a proposal, change a topic, or create one. */
@@ -84,6 +85,7 @@ export function TopicForm({ mode }: { mode: TopicFormMode }) {
           )}
         </NewsGate>
       </SheetScroll>
+      <NoticeBar />
     </>
   );
 }

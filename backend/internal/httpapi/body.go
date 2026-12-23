@@ -37,6 +37,7 @@ var strictBodies = map[string]func() any{
 	arrangeCategoriesPattern:     func() any { return &CategoryArrangement{} },
 	updateCategoryPattern:        func() any { return &CategoryPatch{} },
 	mergeCategoryPattern:         func() any { return &CategoryMerge{} },
+	createContentTypePattern:     func() any { return &ContentTypeCreate{} },
 	updateContentTypePattern:     func() any { return &ContentTypePatch{} },
 	mergeContentTypePattern:      func() any { return &ContentTypeMerge{} },
 	updateTagPattern:             func() any { return &TagPatch{} },
@@ -72,13 +73,13 @@ func strictBody(pattern string) (any, bool) {
 func nonNullMembers(pattern string) []string {
 	switch pattern {
 	case updateItemPattern:
-		return []string{"content_type", "tags", "is_pinned", "is_private"}
+		return []string{"content_type", "secondary_category_ids", "tags", "is_pinned", "is_private"}
 	case updateReadingProgressPattern:
 		return []string{"read_progress", "read_status"}
 	case completeReviewPattern:
 		// A null date decodes to the zero date without error.
 		return []string{"reviewed_until"}
-	case createCategoryPattern:
+	case createCategoryPattern, createContentTypePattern:
 		return []string{"name"}
 	case arrangeCategoriesPattern:
 		return []string{"moves", "orders"}
@@ -440,7 +441,9 @@ const (
 	mergeCategoryPattern  = "POST /api/categories/{category_id}/merge"
 	// arrangeCategoriesPattern writes several categories at once (category-order).
 	arrangeCategoriesPattern = "PATCH /api/categories"
-	// The writes of the content types and the tags (manage-types-and-tags, E4-08).
+	// The writes of the content types and the tags that have a body (manage-types-and-tags, E4-08;
+	// content-type-create, E9-08).
+	createContentTypePattern = "POST " + contentTypesPath
 	updateContentTypePattern = "PATCH /api/content-types/{type_key}"
 	mergeContentTypePattern  = "POST /api/content-types/{type_key}/merge"
 	updateTagPattern         = "PATCH /api/tags/{tag_id}"

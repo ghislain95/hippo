@@ -23,16 +23,25 @@ type Answer struct {
 	// CategoryPath is every name from the root down to the category, joined by « › ».
 	CategoryPath     string
 	CategoryProposed bool
-	Tags             []string
-	Fiche            json.RawMessage
-	ContentOK        bool
-	ContentIssue     string
-	Freshness        string
-	OutputTokens     int64
+	// SecondaryPaths are the paths of its other categories (RG-50); LeftOutCategories is the number of
+	// those of the answer that did not suit.
+	SecondaryPaths    []string
+	LeftOutCategories int
+	Tags              []string
+	// Subjects are what the item is about, as kept (RG-34).
+	Subjects []string
+	// WebQuestion is the question to search that Hippo kept, WrittenQuestion the one the AI wrote, which
+	// Hippo may have dropped (RG-34); empty for none.
+	WebQuestion, WrittenQuestion string
+	Fiche                        json.RawMessage
+	ContentOK                    bool
+	ContentIssue                 string
+	Freshness                    string
+	OutputTokens                 int64
 }
 
 // Failure is a check an answer did not pass. A blocking one is a regression: the prompt does not
-// ship (docs/prompt/eval-set.md, points 1, 4 and 5).
+// ship (docs/prompt/eval-set.md, « Notation »).
 type Failure struct {
 	Blocking bool
 	// Check says what failed, in French, the language of the report.
@@ -62,7 +71,7 @@ func Check(e Expected, a Answer) []Failure {
 		for _, parent := range e.ProposedUnder {
 			expected = append(expected, "une proposition sous "+parent)
 		}
-		fail(false, checkCategory, classified(a.CategoryPath, a.CategoryProposed, expected))
+		fail(e.CategoryBlocks, checkCategory, classified(a.CategoryPath, a.CategoryProposed, expected))
 	}
 	if e.ContentOK != nil && *e.ContentOK != a.ContentOK {
 		fail(false, "`content_ok` inattendu", fmt.Sprint(a.ContentOK))
@@ -70,6 +79,7 @@ func Check(e Expected, a Answer) []Failure {
 	if e.Freshness != "" && e.Freshness != a.Freshness {
 		fail(false, "`freshness` inattendu", a.Freshness)
 	}
+	failures = append(failures, checkBeside(e, a)...)
 
 	flat, err := analysis.SearchText(a.Fiche)
 	var fiche map[string]any
@@ -88,8 +98,8 @@ func Check(e Expected, a Answer) []Failure {
 		}
 	}
 	for _, unwanted := range e.MustNotContain {
-		if containsWords(text, strings.ToLower(unwanted)) {
-			fail(true, "texte interdit présent", unwanted)
+		if found := a.placesOf(unwanted, text); len(found) > 0 {
+			fail(true, "texte interdit présent", unwanted+" ("+strings.Join(found, ", ")+")")
 		}
 	}
 	for _, want := range e.CodeVerbatim {
@@ -107,6 +117,32 @@ func Check(e Expected, a Answer) []Failure {
 		fail(false, "réponse trop longue", fmt.Sprintf("%d tokens, attendu au plus %d", a.OutputTokens, e.MaxOutputTokens))
 	}
 	return failures
+}
+
+// placesOf says, in French, where a states the words unwanted: everything the AI writes is looked up,
+// not only its title and its fiche, in lower case in text. The question is not: it may well ask what
+// the source leaves out, and QuestionMustNotContain is its own list.
+func (a Answer) placesOf(unwanted, text string) []string {
+	var proposedType, proposedCategory string
+	if a.TypeProposed {
+		proposedType = a.TypeKey
+	}
+	if a.CategoryProposed {
+		_, proposedCategory = splitPath(a.CategoryPath)
+	}
+	var found []string
+	for _, place := range []struct{ name, text string }{
+		{"titre ou fiche", text},
+		{"tags", strings.Join(a.Tags, "\n")},
+		{"sujets", strings.Join(a.Subjects, "\n")},
+		{"type proposé", proposedType},
+		{"catégorie proposée", proposedCategory},
+	} {
+		if containsWords(strings.ToLower(place.text), strings.ToLower(unwanted)) {
+			found = append(found, place.name)
+		}
+	}
+	return found
 }
 
 // CheckMissing tells whether the fiche kept, which lacks missing of its source, lacks more facts than e
@@ -218,8 +254,12 @@ func ficheValues(e Expected, fiche map[string]any) []string {
 	if len(e.FicheValues) == 0 {
 		return nil
 	}
-	if template, _ := fiche["template"].(string); !slices.Contains(e.templates(), template) {
-		return []string{fmt.Sprintf("template : %s, attendu : %s", template, strings.Join(e.templates(), " ou "))}
+	templates, err := e.templates()
+	if err != nil {
+		return []string{err.Error()} // the schemas are embedded: a programming error, never a pass
+	}
+	if template, _ := fiche["template"].(string); !slices.Contains(templates, template) {
+		return []string{fmt.Sprintf("template : %s, attendu : %s", template, strings.Join(templates, " ou "))}
 	}
 	var wrong []string
 	for _, member := range slices.Sorted(maps.Keys(e.FicheValues)) {

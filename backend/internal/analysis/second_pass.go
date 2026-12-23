@@ -115,19 +115,33 @@ func (p *Pass) runSecondPass(ctx context.Context, s *secondPass, requests func()
 		return failed()
 	}
 	defer closeFiles(bodyW, bodyR)
-	size, err := reqs.WriteCompletion(bodyW, item, missing.Passages)
-	if err != nil {
-		return failed()
-	}
+	var size int64
+	for {
+		if err := emptyFile(bodyW); err != nil {
+			return failed()
+		}
+		if size, err = reqs.WriteCompletion(bodyW, item, missing.Passages); err != nil {
+			return failed()
+		}
 
-	// 3. The last checks before the send (RG-12, RG-81).
-	if p.cfg.beforeSecond != nil {
-		p.cfg.beforeSecond(ctx, s.userID, s.itemID)
-	}
-	if outcome, err := p.refuseSecond(ctx, s, item.AnalyzedAt); err != nil {
-		return failed()
-	} else if outcome != "" {
-		return end(outcome, slog.LevelInfo)
+		// 3. The last checks before the send (RG-12, RG-81), those of the titles last: one that may no
+		// longer leave asks for the request again, twice at most (analysis-prompt-13 design D2).
+		if p.cfg.beforeSecond != nil {
+			p.cfg.beforeSecond(ctx, s.userID, s.itemID)
+		}
+		outcome, withdrawn, err := p.refuseSecond(ctx, s, item.AnalyzedAt, reqs)
+		if err != nil {
+			return failed()
+		}
+		if outcome != "" {
+			return end(outcome, slog.LevelInfo)
+		}
+		if !withdrawn {
+			break
+		}
+		if err := reqs.Renew(ctx, p.cfg.Store); err != nil {
+			return failed()
+		}
 	}
 
 	// 4. The call, once, then its cost, whatever becomes of its answer.
@@ -170,36 +184,40 @@ func checkedItem(item store.CompletionItem) (factcheck.Item, bool) {
 // refuseSecond reads again, just before the second call, what may forbid it (design D7, in this
 // order): a stop, the item deleted, private, or no longer analyzed with the fiche of analyzedAt,
 // the month's spend at the budget. It returns the outcome class of the refusal, "" when the call
-// may be made.
-func (p *Pass) refuseSecond(ctx context.Context, s *secondPass, analyzedAt time.Time) (string, error) {
+// may be made, unless withdrawn: the title of an item the référentiel of reqs shows may no longer
+// leave.
+func (p *Pass) refuseSecond(ctx context.Context, s *secondPass, analyzedAt time.Time, reqs *Requests) (outcome string, withdrawn bool, err error) {
 	if p.stopping(ctx) {
 		s.blocked = true
-		return outcomeStopped, nil
+		return outcomeStopped, false, nil
 	}
 	item, err := p.cfg.Store.ItemForCompletion(ctx, s.userID, s.itemID)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
-		return outcomeChanged, nil
+		return outcomeChanged, false, nil
 	case err != nil:
-		return "", err
+		return "", false, err
 	case item.IsPrivate:
-		return immediatePrivate, nil
+		return immediatePrivate, false, nil
 	case item.Status != "analyzed" || !item.AnalyzedAt.Equal(analyzedAt):
-		return outcomeChanged, nil
+		return outcomeChanged, false, nil
 	}
 	reached, err := p.budgetReached(ctx, s.userID)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	if reached {
 		s.blocked = true
-		return outcomeBudget, nil
+		return outcomeBudget, false, nil
 	}
-	if p.stopping(ctx) { // Abort may have come while the item was read
+	if withdrawn, err = p.cfg.Store.TitleWithdrawn(ctx, s.userID, reqs.ShownItems()); err != nil {
+		return "", false, err
+	}
+	if p.stopping(ctx) { // Abort may have come while the items were read
 		s.blocked = true
-		return outcomeStopped, nil
+		return outcomeStopped, false, nil
 	}
-	return "", nil
+	return "", withdrawn, nil
 }
 
 // applySecond replaces the fiche of item by that of answer when the answer is valid and loses

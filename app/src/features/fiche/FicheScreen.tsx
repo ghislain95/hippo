@@ -13,6 +13,8 @@ import {
 
 import { correctionHref } from '@/features/classification';
 import { WritePending } from '@/features/classification/WritePending';
+import { CoverImage } from '@/features/covers/CoverImage';
+import type { Cover } from '@/features/covers/coverOf';
 import { CopyGate } from '@/features/offline/CopyGate';
 import type { FicheEntry } from '@/features/offline/queries';
 import { useCopyGate } from '@/features/offline/useCopyGate';
@@ -50,16 +52,17 @@ import { transcriptHref } from './TranscriptSheet';
 import { useFicheActions, type FicheActions } from './useFicheActions';
 import { useFicheEntry } from '@/features/offline/useFicheEntry';
 import { useReadingPosition, type Reading } from './useReadingPosition';
+import { useSteadyCover } from './useSteadyCover';
 
 type Props = {
   id: string;
 };
 
 /**
- * The fiche of an item (E1 to G6, design D9): one scroll view, with the offer to resume, the image,
- * the header, the notices, the template (or why there is none), « Lu ✓ », the notes, the
- * original, the transcript and the sources of a reel, and the cost; the reading progress is laid
- * over it, under the native bar.
+ * The fiche of an item (E1 to G6, design D9): one scroll view, with the offer to resume, the image
+ * or the cover, the header, the notices, the template (or why there is none), « Lu ✓ », the notes,
+ * the original, the transcript and the sources of a reel, and the cost; the reading progress is
+ * laid over it, under the native bar.
  */
 export function FicheScreen({ id }: Props) {
   const theme = useTheme();
@@ -75,6 +78,7 @@ export function FicheScreen({ id }: Props) {
         : { analyzedAt, status: item.read_status, progress: item.read_progress },
     [item, analyzedAt],
   );
+  const cover = useSteadyCover(item, reading !== null && fiche.settled);
   const scrollRef = useRef<ScrollViewInstance | null>(null);
   const position = useReadingPosition(id, reading, gate === 'content' && fiche.settled, scrollRef);
   const actions = useFicheActions(id, position.stop);
@@ -176,6 +180,7 @@ export function FicheScreen({ id }: Props) {
         ) : entry !== null ? (
           <FicheContent
             entry={entry}
+            cover={cover}
             offline={fiche.offline}
             actions={actions}
             onAnnotate={() => openSheet(annotationsHref(id))}
@@ -212,6 +217,8 @@ function hasFiche(item: FicheEntry['item']): boolean {
 
 type ContentProps = {
   entry: FicheEntry;
+  /** Not the item's at any time: `useSteadyCover`. */
+  cover: Cover | null;
   offline: boolean;
   actions: FicheActions;
   onAnnotate: () => void;
@@ -227,6 +234,7 @@ type ContentProps = {
  */
 function FicheContent({
   entry,
+  cover,
   offline,
   actions,
   onAnnotate,
@@ -248,10 +256,12 @@ function FicheContent({
       {item.kind === 'image' && asset !== undefined ? (
         <ItemImage asset={asset} label={item.title} />
       ) : null}
+      <CoverImage cover={cover} kind={item.kind} place="fiche" />
       <FicheHeader
         entry={entry}
         showPending={offline && entry.pendingCount > 0}
         readLabel={withFiche && item.read_status === 'in_progress' ? readLabel(percent) : null}
+        onOpenSheet={onOpenSheet}
         onLayout={onHeaderLayout}
       />
       <WritePending

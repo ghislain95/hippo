@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ghislain95/hippo/backend/internal/analysis/envelopetest"
 	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
 	"github.com/ghislain95/hippo/backend/internal/analysis/schema"
 )
@@ -16,7 +17,7 @@ import (
 // tip wraps a member list in the fiche of an otherwise valid tip answer.
 func tip(members string) string {
 	return `{"type":{"key":"tip"},"category":{"id":5},"tags":["a-b","c-d"],"title":"T","fiche":{` + members +
-		`},"language":"fr","freshness":"timeless","content_ok":true,"content_issue":null}`
+		`},"language":"fr","freshness":"timeless","content_ok":true,"content_issue":null,` + envelopetest.Rest + `}`
 }
 
 const tipMembers = `"template":"tip","tip":"x","steps":[],"materials":[],"warnings":[]`
@@ -206,7 +207,7 @@ func TestRepairRepeated(t *testing.T) {
 	}
 	answer := func(key, title, fiche string) string {
 		return `{"type":{"key":"` + key + `"},"category":{"id":5},"tags":["a-b","c-d"],"title":"` + title + `","fiche":` + fiche +
-			`,"language":"fr","freshness":"timeless","content_ok":true,"content_issue":null}`
+			`,"language":"fr","freshness":"timeless","content_ok":true,"content_issue":null,` + envelopetest.Rest + `}`
 	}
 	const (
 		recipe = `"servings":"6 personnes","prep_minutes":25,"cook_minutes":null,"ingredients":[{"name":"courge","quantity":"1,2 kg"}],` +
@@ -379,7 +380,7 @@ func TestRepairFicheText(t *testing.T) {
 		`"extra_sections":[{"heading":"Configuration","body":"HTTP 429.","code":[{"language":"text","code":"a.b=\"1\"\nc.d=2"}]}]}`
 	answer := func(fiche string) string {
 		return `{"type":{"key":"resource"},"category":{"id":5},"tags":["a-b","c-d"],"title":"Vannelle 0.9.2","language":"en",` +
-			`"freshness":"dated","content_ok":true,"fiche":` + fiche + `,"content_issue":""}`
+			`"freshness":"dated","content_ok":true,"fiche":` + fiche + `,"content_issue":"",` + envelopetest.Rest + `}`
 	}
 	want := strings.Replace(answer(fiche), `"content_issue":""`, `"content_issue":null`, 1)
 	for _, tc := range []struct {
@@ -444,30 +445,30 @@ func TestRepairFicheText(t *testing.T) {
 
 	// The text holds the end of the envelope, which the answer lacks (free-sections design D14).
 	t.Run("members of the envelope after the fiche", func(t *testing.T) {
-		const head = `{"type":{"key":"resource"},"category":{"id":5},"tags":["a-b","c-d"]`
+		const head = `{"type":{"key":"resource"},"category":{"id":5},"secondary_category_ids":[],"tags":["a-b","c-d"],"subjects":[]`
 		for _, tc := range []struct {
 			name, before, rest string
 			want               string // empty: left as a text
 			removed            int
 		}{
 			{
-				"take their place", `,"title":"V"`, `, "language": "en", "freshness": "dated", "content_ok": true, "content_issue": ""}`,
-				`,"title":"V","fiche":` + fiche + `,"language":"en","freshness":"dated","content_ok":true,"content_issue":null}`, 0,
+				"take their place", `,"title":"V"`, `, "language": "en", "freshness": "dated", "content_ok": true, "content_issue": "", "web_question": ""}`,
+				`,"title":"V","fiche":` + fiche + `,"language":"en","freshness":"dated","content_ok":true,"content_issue":null,"web_question":null}`, 0,
 			},
 			{
 				"some take their place, some are there already", `,"title":"V","language":"en"`,
-				`, "language": "en", "best_time": "", "freshness": "dated", "content_ok": false, "content_issue": "Page coupée."}`,
-				`,"title":"V","language":"en","fiche":` + fiche + `,"freshness":"dated","content_ok":false,"content_issue":"Page coupée."}`, 2,
+				`, "language": "en", "best_time": "", "freshness": "dated", "content_ok": false, "content_issue": "Page coupée.", "web_question": "Quel prix ?"}`,
+				`,"title":"V","language":"en","fiche":` + fiche + `,"freshness":"dated","content_ok":false,"content_issue":"Page coupée.","web_question":"Quel prix ?"}`, 2,
 			},
 			{
 				"the title among them holds the figure of another", ``,
-				`, "summary": "Vannelle 0.9.2.", "title": "Vannelle 0.9.2", "language": "en", "freshness": "dated", "content_ok": true, "content_issue": null}`,
-				`,"fiche":` + fiche + `,"title":"Vannelle 0.9.2","language":"en","freshness":"dated","content_ok":true,"content_issue":null}`, 1,
+				`, "summary": "Vannelle 0.9.2.", "title": "Vannelle 0.9.2", "language": "en", "freshness": "dated", "content_ok": true, "content_issue": null, "web_question": null}`,
+				`,"fiche":` + fiche + `,"title":"Vannelle 0.9.2","language":"en","freshness":"dated","content_ok":true,"content_issue":null,"web_question":null}`, 1,
 			},
-			{"one contradicts", `,"title":"V","language":"fr"`, `, "language": "en", "freshness": "dated", "content_ok": true, "content_issue": ""}`, "", 0},
+			{"one contradicts", `,"title":"V","language":"fr"`, `, "language": "en", "freshness": "dated", "content_ok": true, "content_issue": "", "web_question": ""}`, "", 0},
 			{
 				"a member of the fiche in the wrong place", `,"title":"V"`,
-				`, "tips": ["Une idée."], "extra_sections_": [], "pricing_note": "", "language": "en", "freshness": "dated", "content_ok": true, "fiche": "x"}`, "", 0,
+				`, "tips": ["Une idée."], "extra_sections_": [], "pricing_note": "", "language": "en", "freshness": "dated", "content_ok": true, "content_issue": "", "web_question": "", "fiche": "x"}`, "", 0,
 			},
 		} {
 			text, err := json.Marshal(fiche + tc.rest)

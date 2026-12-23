@@ -276,10 +276,11 @@ func TestMigrationReelVoice(t *testing.T) {
 	seed := storetest.SeedBeforeItemCost(t, path)
 	storetest.CreateAtVersion(t, path, 25)
 	before := dumpRows(t, rawDB(t, path))
+	migrated := dumpRows(t, upToDescriptions(t, path))
 	st := storetest.OpenAt(t, path, time.Now)
 
 	t.Run("no row is written again", func(t *testing.T) {
-		after := dumpRows(t, rawDB(t, path))
+		after := withoutTypeDescription(migrated)
 		for i, line := range after {
 			after[i] = strings.TrimSuffix(line, ", voice_outcome=<nil>, voice_at=<nil>, transcript=<nil>, transcript_model=<nil>"+
 				", screen_outcome=<nil>, screen_at=<nil>, screen_text=<nil>, screen_shown=<nil>, screen_model=<nil>, screen_prompt_version=<nil>")

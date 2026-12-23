@@ -3,13 +3,13 @@
   "$id": "https://hippo.local/schemas/classify-item.schema.json",
   "title": "classify_item",
   "description": "Range un élément du deuxième cerveau de Ghislain et rédige sa fiche. À appeler une seule fois par élément.",
-  "x-schema-version": 1,
+  "x-schema-version": 2,
   "type": "object",
   "additionalProperties": false,
-  "required": ["type", "category", "tags", "title", "fiche", "language", "freshness", "content_ok", "content_issue"],
+  "required": ["type", "category", "secondary_category_ids", "tags", "subjects", "title", "fiche", "language", "freshness", "content_ok", "content_issue", "web_question"],
   "properties": {
     "type": {
-      "description": "Type de contenu : un type existant par sa clé, OU une proposition de nouveau type si aucun ne convient.",
+      "description": "Type de contenu : un type existant par sa clé (celle de type_choisi si <element> la donne), OU une proposition de nouveau type si aucun ne convient.",
       "anyOf": [
         {
           "type": "object",
@@ -43,7 +43,7 @@
       ]
     },
     "category": {
-      "description": "Catégorie du sujet principal : une catégorie existante (active ou proposée) par son id, OU une proposition, seulement dans les deux cas de l'étape 2.",
+      "description": "Catégorie du sujet principal : une catégorie existante (active ou proposée) par son id (celui de catégorie_choisie si <element> le donne), OU une proposition, seulement dans les deux cas de l'étape 2.",
       "anyOf": [
         {
           "type": "object",
@@ -76,6 +76,11 @@
         }
       ]
     },
+    "secondary_category_ids": {
+      "type": "array",
+      "items": { "type": "integer" },
+      "description": "Ids d'autres catégories de la liste fournie, seulement quand le contenu parle vraiment d'un second sujet. Deux au plus. Liste vide le plus souvent."
+    },
     "tags": {
       "type": "array",
       "minItems": 2,
@@ -84,6 +89,11 @@
       "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 40 },
       "description": "2 à 5 tags. Réutiliser en priorité les tags existants. Nouveau tag : minuscules, mots séparés par des tirets, sans accent."
     },
+    "subjects": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "De quoi parle le contenu : 1 à 3 noms, le plus important d'abord, noms propres en priorité, sans version. Jamais un mot large ni le nom d'une catégorie."
+    },
     "title": {
       "type": "string",
       "minLength": 1,
@@ -91,7 +101,7 @@
       "description": "Titre clair et informatif, en français sauf nom propre ou titre officiel. Pas de titre racoleur."
     },
     "fiche": {
-      "description": "Fiche au format du type choisi. Le champ « template » doit être égal à la clé du type ; pour un type proposé, utiliser « generic ».",
+      "description": "Fiche au format du type choisi. Le champ « template » doit être égal à la clé du type ; pour un type sans fiche à son nom, proposé ou non, utiliser « generic ».",
       "anyOf": [
         { "$ref": "fiches/tech_article.schema.json" },
         { "$ref": "fiches/tutorial.schema.json" },
@@ -121,6 +131,10 @@
       "type": ["string", "null"],
       "maxLength": 300,
       "description": "Si content_ok est false : ce qui manque, en une phrase. Sinon null."
+    },
+    "web_question": {
+      "type": ["string", "null"],
+      "description": "Une question à chercher sur internet, si la réponse aiderait à comprendre ou à choisir et que le contenu ne la donne pas : l'essentiel d'un outil, un nom exact, ce qui a changé depuis une version ancienne, une réponse sur une autre page. 150 caractères au plus. Tirée du contenu seul, jamais de la note de capture. Sinon null, le cas le plus fréquent ; toujours null pour une note ou une image."
     }
   }
 }

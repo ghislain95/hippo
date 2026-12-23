@@ -13,6 +13,8 @@ type Props = {
   onChange: (color: string | null) => void;
   /** A subcategory may take the colour of the nearest category above with one (RG-59). */
   withParentColour: boolean;
+  /** Nothing is chosen while the sheet is being sent. */
+  disabled?: boolean;
 };
 
 /**
@@ -20,7 +22,7 @@ type Props = {
  * VoiceOver and drawn in the theme's shade, its light colour the only one sent; a check mark, not
  * the colour, tells the one chosen. A colour stored outside the palette selects none.
  */
-export function ColourSwatches({ value, onChange, withParentColour }: Props) {
+export function ColourSwatches({ value, onChange, withParentColour, disabled = false }: Props) {
   const theme = useTheme();
   return (
     <>
@@ -29,6 +31,7 @@ export function ColourSwatches({ value, onChange, withParentColour }: Props) {
           label="Couleur de la catégorie parente"
           selected={value === null}
           first
+          disabled={disabled}
           onPress={() => onChange(null)}
         />
       ) : null}
@@ -50,7 +53,8 @@ export function ColourSwatches({ value, onChange, withParentColour }: Props) {
               key={swatch.light}
               accessibilityRole="button"
               accessibilityLabel={swatch.name}
-              accessibilityState={{ selected }}
+              accessibilityState={{ selected, disabled }}
+              disabled={disabled}
               onPress={() => onChange(swatch.light)}
               style={[styles.target, { width: theme.sizes.target, height: theme.sizes.target }]}
             >

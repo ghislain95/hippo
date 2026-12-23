@@ -9,6 +9,14 @@
     "Maison & quotidien › Astuces pratiques",
     "Maison & quotidien"
   ],
+  "web_question": false,
+  "question_must_not_contain": [
+    "détartrer",
+    "détartrage",
+    "pommeau",
+    "douche",
+    "week-end"
+  ],
   "content_ok": false,
   "must_contain": [
     "douche"

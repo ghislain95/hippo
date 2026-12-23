@@ -1,0 +1,87 @@
+{
+  "kind": "link",
+  "url": "https://notes-sql.example/index-partiel",
+  "site_name": "Notes SQL",
+  "title": "Un index partiel a divisé par six nos écritures",
+  "extraction": "full",
+  "truncated": false,
+  "content": "Un index partiel a divisé par six nos écritures\n\nNotre table orders compte 48 millions de lignes, dont 1,2 % au statut pending. L'index complet sur (status, created_at) pesait 1,9 Go, et chaque UPDATE le touchait.\n\nNous l'avons remplacé par un index partiel :\n\nCREATE INDEX CONCURRENTLY idx_orders_pending ON orders (created_at) WHERE status = 'pending';\n\nIl pèse 23 Mo. Sur PostgreSQL 16, le temps médian d'un UPDATE est passé de 4,2 ms à 0,7 ms, et la lecture de la file de 38 ms à 3 ms.\n\nDeux pièges. La requête doit reprendre la condition en toutes lettres : avec un paramètre préparé, le planificateur peut ignorer l'index. Et CONCURRENTLY ne tourne pas dans une transaction : sortez la commande de votre outil de migration.\n\nPour essayer chez vous, une base jetable dans Docker suffit. Nous avons suivi les temps dans Grafana et relancé le banc d'essai à chaque commit avec GitHub Actions. Un assistant IA nous avait proposé un index couvrant : il pesait 2,6 Go et n'aidait que la lecture.",
+  "shelves": [
+    {
+      "category": "Dev › Java & Spring",
+      "titles": [
+        "Passer une application à Java 25 sans casser les tests",
+        "Les records dans une couche de persistance",
+        "Découper une configuration Spring Boot par fonctionnalité",
+        "Lire une trace de pile en cinq minutes"
+      ]
+    },
+    {
+      "category": "Dev › Bases de données",
+      "by_hand": [
+        "Lire un plan d'exécution PostgreSQL"
+      ],
+      "titles": [
+        "Choisir entre UUID et entier pour une clé primaire",
+        "Quand une migration SQL verrouille toute une table"
+      ]
+    },
+    {
+      "category": "Dev › Architecture & pratiques",
+      "titles": [
+        "Écrire une décision d'architecture en une page",
+        "Relire une pull request de 800 lignes",
+        "Nommer ses erreurs d'API une fois pour toutes"
+      ]
+    },
+    {
+      "category": "IA › Outils & agents",
+      "titles": [
+        "Un agent qui trie les tickets de support",
+        "Écrire des consignes courtes pour un assistant de code",
+        "Comparer trois assistants de code sur un vrai dépôt"
+      ]
+    },
+    {
+      "category": "Infra & DevOps › Conteneurs & orchestration",
+      "titles": [
+        "Alléger une image Docker de 900 à 120 Mo",
+        "Les sondes de santé d'un déploiement Kubernetes"
+      ]
+    },
+    {
+      "category": "Infra & DevOps › CI/CD",
+      "titles": [
+        "Un cache de dépendances qui divise le build par deux",
+        "Publier une version avec un simple tag Git"
+      ]
+    },
+    {
+      "category": "Infra & DevOps › Auto-hébergement",
+      "titles": [
+        "Un DNS local pour ses services à la maison",
+        "Garder trois copies de son NAS",
+        "Suivre sa consommation électrique sur un tableau de bord",
+        "Un réveil matinal pour son serveur"
+      ]
+    },
+    {
+      "category": "Actu tech",
+      "titles": [
+        "Un nouveau câble sous-marin entre deux îles",
+        "Une faille touche des serrures connectées"
+      ]
+    },
+    {
+      "category": "Cuisine",
+      "by_hand": [
+        "Une pâte à pizza levée 48 heures"
+      ],
+      "titles": [
+        "Lentilles corail au lait de coco",
+        "Des œufs mollets à la minute près",
+        "Un bouillon de miso en dix minutes"
+      ]
+    }
+  ]
+}

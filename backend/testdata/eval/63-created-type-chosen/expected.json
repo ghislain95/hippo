@@ -1,0 +1,28 @@
+{
+  "types": [
+    "podcast"
+  ],
+  "categories": [
+    "Plantes"
+  ],
+  "max_secondary": 0,
+  "subjects": [
+    "orchidée"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "Maëlle Kervadec",
+    "42",
+    "racine",
+    "10 minutes",
+    "5 °C",
+    "nœud",
+    "glaçons"
+  ],
+  "must_not_contain": [
+    "engrais",
+    "Spotify"
+  ],
+  "max_missing_facts": 4,
+  "max_output_tokens": 3000
+}

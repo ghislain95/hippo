@@ -116,7 +116,8 @@ func TestMigrationCategoryIcons(t *testing.T) {
 	t.Run("An existing starting tree gets its icons", func(t *testing.T) {
 		v := newVersion15(t)
 		before := columnsByID(t, v.db)
-		listed := listedByID(t, startService(t, v.path), v.owner)
+		after := columnsByID(t, upToDescriptions(t, v.path))
+		listed, final := listedByID(t, startService(t, v.path), v.owner), columnsByID(t, rawDB(t, v.path))
 		if len(formerIcons) != 24 || len(v.ids) != 24 {
 			t.Fatalf("%d icons, %d starting categories; want 24 each", len(formerIcons), len(v.ids))
 		}
@@ -126,11 +127,13 @@ func TestMigrationCategoryIcons(t *testing.T) {
 		for _, other := range []int64{901, 902, 903} {
 			wantIcon(t, listed, "a category of the user", other, "", "folder")
 		}
-		after := columnsByID(t, rawDB(t, v.path))
 		for id, row := range before {
 			for _, column := range []string{"name", "name_key", "parent_id", "color", "description", "status", "created_at"} {
 				if after[id][column] != row[column] {
 					t.Errorf("%s of %d = %s, want %s unchanged", column, id, after[id][column], row[column])
+				}
+				if column != "description" && final[id][column] != row[column] { // given by *_analysis_subjects.sql
+					t.Errorf("%s of %d = %s at last, want %s unchanged", column, id, final[id][column], row[column])
 				}
 			}
 		}
@@ -267,6 +270,7 @@ func TestMigrationCategoryIcons(t *testing.T) {
 		for _, c := range page.Categories {
 			answered[c.ID], got = c, append(got, c.ID)
 		}
+		slices.Sort(got) // *_analysis_subjects.sql, run too, advances the sub-categories again
 		if !slices.Equal(got, shown) {
 			t.Errorf("the sync answers the categories %v, want %v", got, shown)
 		}
@@ -276,9 +280,15 @@ func TestMigrationCategoryIcons(t *testing.T) {
 			}
 		}
 		wantIcon(t, answered, "Desserts", 910, "", "cutlery")
-		if len(page.Items)+len(page.ContentTypes)+len(page.Tags)+len(page.Tombstones) != 0 || page.More {
-			t.Errorf("the sync answers %d items, %d types, %d tags, %d tombstones, more %t; want categories only",
+		// The seven starting types come for their description, by *_analysis_subjects.sql.
+		if len(page.Items)+len(page.Tags)+len(page.Tombstones) != 0 || len(page.ContentTypes) != 7 || page.More {
+			t.Errorf("the sync answers %d items, %d types, %d tags, %d tombstones, more %t; want categories and the 7 types only",
 				len(page.Items), len(page.ContentTypes), len(page.Tags), len(page.Tombstones), page.More)
+		}
+		for _, c := range page.ContentTypes {
+			if c.Description == nil {
+				t.Errorf("the type %s comes without its description", c.Key)
+			}
 		}
 	})
 
@@ -295,9 +305,9 @@ func TestMigrationCategoryIcons(t *testing.T) {
 		epoch := storetest.DatabaseEpoch(t, v.path)
 		start := time.Now().UTC().Truncate(time.Millisecond)
 
-		startService(t, v.path)
+		db := upToDescriptions(t, v.path)
 
-		end, db := time.Now().UTC(), rawDB(t, v.path)
+		end := time.Now().UTC()
 		if value, horizon := sequenceRow(t, db); value != sequence+int64(len(changed)) || horizon != purged {
 			t.Errorf("sync_sequence = %d, purged_through %d; want %d, %d", value, horizon, sequence+int64(len(changed)), purged)
 		}
@@ -371,9 +381,8 @@ func TestMigrationCategoryIcons(t *testing.T) {
 			t.Fatalf("seed user: %v", err)
 		}
 		before, sequence := dumpRows(t, db), sequenceOf(t, db)
-		startService(t, path)
-		db = rawDB(t, path)
-		if after := dumpRows(t, db); !slices.Equal(before, after) {
+		db = upToDescriptions(t, path)
+		if after := withoutTypeDescription(dumpRows(t, db)); !slices.Equal(before, after) {
 			t.Errorf("rows changed by the migration:\nbefore %v\nafter  %v", before, after)
 		}
 		if got := sequenceOf(t, db); got != sequence {

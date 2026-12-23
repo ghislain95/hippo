@@ -6,6 +6,10 @@
   "categories": [
     "Plantes"
   ],
+  "question_must_not_contain": [
+    "VERTUEUX",
+    "POUSSE40"
+  ],
   "content_ok": true,
   "freshness": "timeless",
   "must_contain": [

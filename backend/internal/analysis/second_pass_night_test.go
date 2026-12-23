@@ -357,13 +357,13 @@ func TestNightSecondPassRules(t *testing.T) {
 	t.Run("A completed fiche records the versions of its second pass", func(t *testing.T) {
 		e := &nightEnv{resultsEnv: newResultsEnv(t)}
 		e.ids = e.jobs(t, e.userID, 1)
-		e.batch = e.sent(t, e.userID, store.NewBatch{Model: "claude-haiku-4-5", PromptVersion: 3, EnvelopeVersion: 1}, e.ids...)
+		e.batch = e.sent(t, e.userID, store.NewBatch{Model: "claude-haiku-4-5", PromptVersion: 3, EnvelopeVersion: 2}, e.ids...)
 		e.pass = newFollowPass(t, e.cfg)
 		e.allLacking(t)
 		e.follow(t)
 		e.wantFiches(t, 1, true)
-		if it := e.item(t, e.userID, e.ids[0]); *it.Model != "claude-haiku-5-5" || *it.PromptVersion != 12 {
-			t.Errorf("model %s, prompt version %d; want claude-haiku-5-5 and 12", *it.Model, *it.PromptVersion)
+		if it := e.item(t, e.userID, e.ids[0]); *it.Model != "claude-haiku-5-5" || *it.PromptVersion != 13 {
+			t.Errorf("model %s, prompt version %d; want claude-haiku-5-5 and 13", *it.Model, *it.PromptVersion)
 		}
 	})
 

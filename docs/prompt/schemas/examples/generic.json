@@ -1,7 +1,9 @@
 {
   "type": { "proposed": { "key": "event", "name": "Évènement", "reason": "Exemple fictif : un évènement daté n'entre dans aucun type existant." } },
   "category": { "proposed": { "name": "Conférences", "parent_id": 1, "description": "Conférences et meetups à suivre.", "reason": "Aucune catégorie ne regroupe les évènements tech." } },
+  "secondary_category_ids": [],
   "tags": ["conference", "go"],
+  "subjects": ["Conférence Go de Lille"],
   "title": "Une conférence Go fictive à Lille",
   "fiche": {
     "template": "generic",
@@ -14,5 +16,6 @@
   "language": "fr",
   "freshness": "dated",
   "content_ok": true,
-  "content_issue": null
+  "content_issue": null,
+  "web_question": null
 }

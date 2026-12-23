@@ -243,7 +243,10 @@ func TestWireDescriptions(t *testing.T) {
 func TestWireOrder(t *testing.T) {
 	raw := string(wire(t))
 	for _, members := range [][]string{
-		{"type", "category", "tags", "title", "fiche", "language", "freshness", "content_ok", "content_issue"},
+		{
+			"type", "category", "secondary_category_ids", "tags", "subjects", "title", "fiche", "language", "freshness", "content_ok",
+			"content_issue", "web_question",
+		},
 		{"template", "tldr", "key_changes", "details", "versions", "pitfalls", "links"},
 		{"heading", "code", "body"},
 		{"template", "goal", "prerequisites", "steps", "expected_result", "troubleshooting", "extra_sections"},

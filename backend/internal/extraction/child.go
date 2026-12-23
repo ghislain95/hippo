@@ -81,8 +81,10 @@ type childResult struct {
 	ContentTruncated bool    `json:"content_truncated"`
 	ReadingMinutes   *int64  `json:"reading_minutes"`
 	// Video is the answer for formatInstagramVideo, absent for any other format.
-	Video     *reelMedia `json:"video,omitempty"`
-	PeakBytes uint64     `json:"peak_bytes"`
+	Video *reelMedia `json:"video,omitempty"`
+	// Cover is the address of the image of the page, absent when it gives none (RG-147).
+	Cover     string `json:"cover,omitempty"`
+	PeakBytes uint64 `json:"peak_bytes"`
 }
 
 // RunChild is the child process: it reads one request from stdin, reads the page with
@@ -132,6 +134,9 @@ func runChild(stdin io.Reader, stdout io.Writer, opts childOptions) int {
 		switch req.Format {
 		case formatYouTube:
 			out = readYouTube(body, req.VideoID, l)
+			if out.Reason == reasonNoMetadata {
+				out.Cover = declaredCover(body, pageURL)
+			}
 		case formatInstagram:
 			out = readInstagram(body, req.PostID, l)
 		case formatInstagramVideo:
@@ -143,7 +148,8 @@ func runChild(stdin io.Reader, stdout io.Writer, opts childOptions) int {
 	e := out.Extraction
 	result := childResult{
 		Reason: out.Reason, Mode: e.Mode, Title: e.Title, SiteName: e.SiteName, ContentText: e.ContentText,
-		ContentTruncated: e.ContentTruncated, ReadingMinutes: e.ReadingMinutes, Video: out.Video, PeakBytes: watch.Peak(),
+		ContentTruncated: e.ContentTruncated, ReadingMinutes: e.ReadingMinutes, Video: out.Video, Cover: out.Cover,
+		PeakBytes: watch.Peak(),
 	}
 	encoder := json.NewEncoder(stdout)
 	encoder.SetEscapeHTML(false) // <, > and & stay one byte: the answer stays under maxChildOutput
@@ -335,7 +341,7 @@ func (r *pageReader) run(ctx context.Context, req childRequest, body []byte, pdf
 	out := outcome{Reason: result.Reason, Extraction: store.Extraction{
 		Mode: result.Mode, Title: result.Title, SiteName: result.SiteName, ContentText: result.ContentText,
 		ContentTruncated: result.ContentTruncated, ReadingMinutes: result.ReadingMinutes,
-	}, Video: result.Video}
+	}, Video: result.Video, Cover: result.Cover}
 	if format == formatPDF {
 		out.Format = formatPDF
 	}

@@ -7,6 +7,7 @@
     "Infra & DevOps › CI/CD",
     "Dev › Architecture & pratiques"
   ],
+  "web_question": false,
   "content_ok": true,
   "must_contain": [
     "migration",

@@ -1,6 +1,6 @@
 # ADR-0050 — Les images des reels : décodées sur le NAS en Go, choisies et lues par le modèle d'analyse
 
-- **Statut** : Accepté — complète l'[ADR-0047](0047-voix-des-reels-par-voxtral.md) (une vidéo pour la voix et l'écran) ; amende l'[ADR-0008](0008-extraction-et-reanalyse.md) (la couverture et les images d'un reel)
+- **Statut** : Accepté — complète l'[ADR-0047](0047-voix-des-reels-par-voxtral.md) (une vidéo pour la voix et l'écran) ; amende l'[ADR-0008](0008-extraction-et-reanalyse.md) (la couverture et les images d'un reel) ; amendé par l'[ADR-0054](0054-couverture-d-un-element.md) (la couverture d'un reel est gardée comme image de l'élément)
 - **Date** : 2026-12-20
 
 ## Contexte

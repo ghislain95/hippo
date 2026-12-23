@@ -70,13 +70,13 @@ func purgeFollows(ctx context.Context, st *store.Store, now time.Time, logger *s
 	logger.InfoContext(ctx, "purge follows", slog.Int("count", count))
 }
 
-// removeOrphanImages removes the image files no asset references: a crash between the rename of
-// a capture's file and its commit, or a deletion whose file could not be removed (RG-79,
-// ADR-0004). It runs at start-up only, before the server accepts captures, so that no file of
-// a capture under way is ever seen. Only the files named as an asset are considered
-// (assetfs.Dir.AssetFiles). When the database holds no asset at all while such files exist, it
-// removes nothing and warns: a new or wrong database must never empty the folder. A failure is
-// logged and stops nothing.
+// removeOrphanImages removes the image files no asset nor cover references: a crash between the
+// rename of the file of a capture or of a cover and its commit, or a deletion whose file could not be
+// removed (RG-79, RG-147, ADR-0004). It runs at start-up only, before the server accepts captures and
+// the extraction starts, so that no file under way is ever seen. Only the files named as an asset are
+// considered (assetfs.Dir.AssetFiles). When the database holds no asset nor cover at all while such
+// files exist, it removes nothing and warns: a new or wrong database must never empty the folder. A
+// failure is logged and stops nothing.
 func removeOrphanImages(ctx context.Context, st *store.Store, assets *assetfs.Dir, logger *slog.Logger) {
 	files, err := assets.AssetFiles()
 	if err != nil {

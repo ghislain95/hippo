@@ -15,6 +15,7 @@ import (
 
 	"github.com/ghislain95/hippo/backend/internal/analysis"
 	"github.com/ghislain95/hippo/backend/internal/analysis/analysistest"
+	"github.com/ghislain95/hippo/backend/internal/analysis/envelopetest"
 	"github.com/ghislain95/hippo/backend/internal/analysis/prompt"
 	"github.com/ghislain95/hippo/backend/internal/assetfs"
 	"github.com/ghislain95/hippo/backend/internal/capture"
@@ -147,7 +148,7 @@ func (e *analysisEnv) validResult(t *testing.T, id string) analysis.Result {
 	}
 	input := fmt.Sprintf(`{"type":{"key":"tip"},"category":{"id":%d},"tags":["go","testing"],"title":"Un titre fictif",`+
 		`"fiche":{"template":"tip","tip":"Une astuce fictive.","steps":["Faire ceci."],"materials":[],"warnings":[]},`+
-		`"language":"en","freshness":"timeless","content_ok":true,"content_issue":null}`, dev)
+		`"language":"en","freshness":"timeless","content_ok":true,"content_issue":null,`+envelopetest.Rest+`}`, dev)
 	return analysis.Result{
 		CustomID: id, Kind: analysis.ResultSucceeded, StopReason: "tool_use",
 		ToolCalls: []analysis.ToolCall{{Name: "classify_item", Input: json.RawMessage(input)}},

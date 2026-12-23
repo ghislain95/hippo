@@ -14,6 +14,7 @@ const bundledContract = "../../../api/openapi.bundled.gen.json"
 // requestBodies holds one valid JSON body per operation whose request body is required. A new
 // operation with a required body and no entry here fails the test, so that it gets a case.
 var requestBodies = map[string]string{
+	"createContentType": `{"name": "Évènement"}`,
 	"updateContentType": `{"name": "Évènement"}`,
 	"mergeContentType":  `{"target_key": "note"}`,
 	"updateTag":         `{"name": "go"}`,
@@ -79,6 +80,8 @@ var implementedOperations = map[string]bool{
 	"listContentTypes":  true,
 	"updateContentType": true,
 	"mergeContentType":  true,
+	"createContentType": true, // content-type-create (E9-08)
+	"deleteContentType": true, // content-type-create (E9-08)
 	"listTags":          true,
 	"updateTag":         true,
 	"mergeTag":          true,

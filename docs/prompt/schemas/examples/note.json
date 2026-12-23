@@ -1,7 +1,9 @@
 {
   "type": { "key": "note" },
   "category": { "id": 1 },
+  "secondary_category_ids": [],
   "tags": ["idee", "outillage"],
+  "subjects": ["coût IA de la semaine"],
   "title": "Idée : un rapport de coût IA par semaine",
   "fiche": {
     "template": "note",
@@ -12,5 +14,6 @@
   "language": "fr",
   "freshness": "timeless",
   "content_ok": true,
-  "content_issue": null
+  "content_issue": null,
+  "web_question": null
 }

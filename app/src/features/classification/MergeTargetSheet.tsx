@@ -61,6 +61,8 @@ type Target = {
   send: () => Promise<WriteOutcome<{ name: string }>>;
 };
 
+const OWN_TEMPLATE = 'Ce type a son propre format : il ne se fusionne pas.';
+
 /** Said instead of an empty « Dans »: a search without result, or nothing to merge into. */
 const noTarget: Record<MergeKind, string> = {
   category: 'Aucune catégorie',
@@ -124,8 +126,8 @@ export function MergeTargetSheet({ kind, id }: Props) {
       };
     }
   } else if (value !== undefined && kind === 'type') {
-    // Only a proposed type is merged (RG-72): an active one is no source.
-    const type = value.types.find((t) => t.key === id && t.status === 'proposed');
+    // Only a type without its own template is merged (RG-72): another one is no source.
+    const type = value.types.find((t) => t.key === id && !t.has_template);
     if (type !== undefined) {
       source = {
         name: type.name,
@@ -208,7 +210,12 @@ export function MergeTargetSheet({ kind, id }: Props) {
       >
         {copy.unavailable ? <CopyGate gate="unavailable" /> : null}
         {value !== undefined && source === null ? (
-          <ThemedText color="textMuted">{alertOf({ kind: 'gone' }, kind)?.title}</ThemedText>
+          <ThemedText color="textMuted">
+            {/* Opened by a link, or given its own template while the sheet was open. */}
+            {kind === 'type' && value.types.some((t) => t.key === id)
+              ? OWN_TEMPLATE
+              : alertOf({ kind: 'gone' }, kind)?.title}
+          </ThemedText>
         ) : null}
         <WritePending pending={writes.pending} />
         {source === null ? null : (

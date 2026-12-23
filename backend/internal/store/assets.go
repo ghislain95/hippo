@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"time"
 )
@@ -39,20 +38,6 @@ func (s *Store) NewID() (string, error) {
 	return s.newID(s.now().UTC())
 }
 
-// Asset returns the asset id of userID, or ErrNotFound, for an unknown asset as for another
-// user's (RG-90).
-func (s *Store) Asset(ctx context.Context, userID, id string) (Asset, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT `+assetColumns+` FROM assets WHERE user_id = ? AND id = ?`, userID, id)
-	var asset Asset
-	if err := scanAsset(row.Scan, &asset); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return Asset{}, ErrNotFound
-		}
-		return Asset{}, err
-	}
-	return asset, nil
-}
-
 // insertAsset stores the asset of the new item itemID inside the capture transaction. It does
 // not advance the sequence itself: the item it belongs to was inserted with a new change_seq in
 // the same transaction, and assets travel inside their item (ADR-0035).
@@ -69,7 +54,7 @@ func insertAsset(ctx context.Context, tx *sql.Tx, userID, itemID string, in NewA
 const assetColumns = `id, item_id, user_id, path, mime_type, width, height, size_bytes, created_at`
 
 // assetsOfItem returns the assets of the item itemID of userID, oldest first; none for another
-// user's item. Every item read back carries them (withAssetsAndTags).
+// user's item. Every item read back carries them (withRelated).
 func assetsOfItem(ctx context.Context, db querier, userID, itemID string) ([]Asset, error) {
 	rows, err := db.QueryContext(ctx,
 		`SELECT `+assetColumns+` FROM assets WHERE user_id = ? AND item_id = ? ORDER BY id`, userID, itemID)
@@ -91,8 +76,7 @@ func assetsOfItem(ctx context.Context, db querier, userID, itemID string) ([]Ass
 	return assets, nil
 }
 
-// scanAsset reads a row of assetColumns through scan (a *sql.Row or *sql.Rows Scan). It returns
-// sql.ErrNoRows unwrapped, for Asset to tell a missing row.
+// scanAsset reads a row of assetColumns through scan (the Scan of a *sql.Rows).
 func scanAsset(scan func(dest ...any) error, asset *Asset) error {
 	var (
 		width, height sql.Null[int64]
@@ -100,9 +84,6 @@ func scanAsset(scan func(dest ...any) error, asset *Asset) error {
 	)
 	err := scan(&asset.ID, &asset.ItemID, &asset.UserID, &asset.Path, &asset.MimeType, &width, &height,
 		&asset.SizeBytes, &createdAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return err
-	}
 	if err != nil {
 		return fmt.Errorf("read asset: %w", err)
 	}

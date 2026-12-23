@@ -1,0 +1,51 @@
+{
+  "types": [
+    "resource",
+    "tutorial"
+  ],
+  "categories": [
+    "Infra & DevOps › Auto-hébergement",
+    "Infra & DevOps"
+  ],
+  "max_secondary": 0,
+  "subjects": [
+    "Coffrelune"
+  ],
+  "web_question": false,
+  "content_ok": true,
+  "freshness": "dated",
+  "must_contain": [
+    "3.4",
+    "AGPL-3.0",
+    "5.10",
+    "512",
+    "24 mots",
+    "COFFRELUNE_LOG_LEVEL",
+    "10.6",
+    "hook_timeout",
+    "600",
+    "--apply",
+    "--overwrite",
+    "verify --sample",
+    "3 h 20",
+    "AES",
+    "Argon2id",
+    "8470",
+    "liens physiques",
+    "20 millions",
+    "migrate",
+    "15 minutes"
+  ],
+  "must_not_contain": [
+    "Restic",
+    "BorgBackup",
+    "Duplicati"
+  ],
+  "code_verbatim": [
+    "docker run -d --name coffrelune -v /srv/coffre:/data -p 8470:8470 ghcr.example/coffrelune:3.4",
+    "keep: { daily: 7, weekly: 5, monthly: 12 }",
+    "coffrelune restore photos --at 2026-11-02 --to /srv/restauration"
+  ],
+  "max_missing_facts": 3,
+  "max_output_tokens": 7000
+}

@@ -59,7 +59,7 @@ Every live content type SHALL be answered to every user, a proposed type's `prop
 - **THEN** the type `recipe` is answered with `item_count` 2
 
 ### Requirement: Categories and tags carry their counts and colours
-A category's `item_count` SHALL count the user's live items in it and in every category below it; a tag's `item_count` the user's live items carrying it. A category's `display_color` SHALL be its own colour, else that of the nearest category above it that has one, else the default category colour `#3F71D3`, the Dev blue of the category palette (RG-51, RG-58, RG-59, ADR-0035).
+A category's `item_count` SHALL count the user's live items in it, as their main category or another one, and in every category below it, each item once; a tag's `item_count` the user's live items carrying it. A category's `display_color` SHALL be its own colour, else that of the nearest category above it that has one, else the default category colour `#3F71D3`, the Dev blue of the category palette (RG-50, RG-51, RG-58, RG-59, ADR-0035).
 
 #### Scenario: A category counts the items of its subcategories
 - **GIVEN** a root category with one live item, its subcategory with two live items and one deleted item
@@ -90,6 +90,11 @@ A category's `item_count` SHALL count the user's live items in it and in every c
 - **GIVEN** a root coloured `#3A7D44`, a category without colour under it, and one without colour under that one
 - **WHEN** the user sends a full sync
 - **THEN** the last is answered with `color` null and `display_color` `#3A7D44`
+
+#### Scenario: An item in several categories counts once in each and above them
+- **GIVEN** « Tech » holding « Dev » and « IA », « Cuisine », and one live item in « Dev », and in « IA » and « Cuisine » as other categories
+- **WHEN** the user sends a full sync
+- **THEN** « Tech », « Dev », « IA » and « Cuisine » are each answered with `item_count` 1
 
 ### Requirement: An incremental sync returns what changed since its token
 With `sync_token`, a sync SHALL answer every row of the user, and every content type, written since the sync that returned the token: live rows complete, deleted rows as tombstones `{id, deleted_at}` without any other member (a content type by its key). Nothing changed SHALL answer one empty last page with a new token (RG-79, RG-97, ADR-0035).
@@ -301,7 +306,7 @@ Every page of a sync SHALL carry `last_review_at`, the date of the authenticated
 - **THEN** every page carries the date of the first review
 
 ### Requirement: A change of the categories comes with the rows it changes
-An incremental sync SHALL answer every category created, edited, accepted, moved or given another position, every item moved by a merge, and the tombstone of every category deleted or merged since its token; it MUST NOT answer a category for a change of its `item_count` only, nor for an edit that changed nothing (RG-72, RG-74, RG-97, ADR-0018, ADR-0035).
+An incremental sync SHALL answer every category created, edited, accepted, moved or given another position, every item whose main or other categories a merge changed, and the tombstone of every category deleted or merged since its token; it MUST NOT answer a category for a change of its `item_count` only, nor for an edit that changed nothing (RG-72, RG-74, RG-97, ADR-0018, ADR-0035).
 
 #### Scenario: A created, an edited and a deleted category come
 - **GIVEN** a full sync done, then a category created, one renamed, one deleted, and one edited with its current values
@@ -317,6 +322,11 @@ An incremental sync SHALL answer every category created, edited, accepted, moved
 - **GIVEN** a proposed root, a full sync done, then an active category merged into the root
 - **WHEN** the user sends a sync with the token
 - **THEN** the answer holds the root, `active`
+
+#### Scenario: A merge comes with the items it is another category of
+- **GIVEN** an item in « IA », and in « K8s » as another category, a full sync done, then « K8s » merged into « Kubernetes »
+- **WHEN** the user sends a sync with the token
+- **THEN** the answer holds the item with « Kubernetes » among its other categories, the tombstone of « K8s », and no other row
 
 ### Requirement: A merge is answered after what left the category
 The rows a merge moves or makes active SHALL come, in the order of a sync, before the tombstones it leaves, the tombstone of a category before that of the one it was under, so that a copy that applied some pages only does not lack the category of a row it holds, as long as nothing wrote these rows again since the merge (RG-97, ADR-0035).
@@ -395,7 +405,7 @@ When the displayed colour of a category changes, the category SHALL be answered 
 - **THEN** the answer holds « Argentique » and « Labo » with the `display_color` of « Dev », the tombstone of « Photo », and no other row
 
 ### Requirement: A change of the types and tags comes with the rows it changes
-An incremental sync SHALL answer every type accepted, renamed or merged, to every user, every tag of the user renamed or merged, every item of the user a merge moved, and the tombstone of every merged type or tag since its token. It MUST NOT answer an item for a tag rename, a row for a change of its `item_count` only, nor anything for an edit that changed nothing (RG-72, RG-74, RG-97, ADR-0018, ADR-0035).
+An incremental sync SHALL answer every type created, accepted, renamed or described, to every user, every tag of the user renamed or merged, every item of the user a merge moved, and the tombstone of every merged or deleted type and merged tag since its token. It MUST NOT answer an item for a tag rename, a row for a change of its `item_count` only, nor anything for an edit that changed nothing (RG-72, RG-74, RG-97, ADR-0018, ADR-0035).
 
 #### Scenario: An accepted and a renamed type come to every user
 - **GIVEN** a full sync done by the user, then another user accepting the proposed `podcast` and renaming `tip`
@@ -426,6 +436,16 @@ An incremental sync SHALL answer every type accepted, renamed or merged, to ever
 - **GIVEN** a full sync done, then `tip` edited with its current name and the tag `go` renamed « Go »
 - **WHEN** the user sends a sync with the token
 - **THEN** the answer is an empty last page
+
+#### Scenario: A created type comes to every user with its description
+- **GIVEN** a full sync done by the user, then another user creating « Podcast » with a description
+- **WHEN** the user sends a sync with the token
+- **THEN** the answer holds `podcast` `active` with its description and `item_count` 0, and no other row
+
+#### Scenario: A type deleted then created again comes alive only
+- **GIVEN** a full sync done holding `podcast`, then `podcast` deleted, a second sync, then « Podcast » created again
+- **WHEN** the user sends a sync with the first token, then with the second
+- **THEN** the second sync held the tombstone of `podcast` only, and each of these two answers holds `podcast` live and no tombstone
 
 ### Requirement: A type or tag merge is answered after what left it
 The items a type or tag merge moves SHALL come, in the order of a sync, before the tombstone it leaves, so that a copy that applied some pages only does not lack the type or tag of an item it holds, as long as nothing wrote these items again since the merge (RG-97, ADR-0035).

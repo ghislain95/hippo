@@ -59,9 +59,9 @@ func TestDeleteCategory(t *testing.T) {
 		plantes := f.categoryID(t, "Plantes")
 		f.deletedCategory(t, plantes)
 		f.wantNotListed(t, plantes)
-		referentiel, err := analysis.LoadReferentiel(ctx, f.store, f.userID)
-		if err != nil || strings.Contains(referentiel, "Plantes") || !strings.Contains(referentiel, "Cuisine") {
-			t.Errorf("référentiel (%v):\n%s\nwant it without Plantes", err, referentiel)
+		referentiel, err := analysis.LoadReferentiel(ctx, f.store, f.userID, true)
+		if err != nil || strings.Contains(referentiel.Text, "Plantes") || !strings.Contains(referentiel.Text, "Cuisine") {
+			t.Errorf("référentiel (%v):\n%s\nwant it without Plantes", err, referentiel.Text)
 		}
 	})
 
@@ -114,6 +114,17 @@ func TestDeleteCategory(t *testing.T) {
 		assertMembers(t, f.listed(t, plantes), map[string]any{"item_count": float64(0)})
 		f.answered(t, f.newLink(t, testToken, false), store.CategoryChoice{ID: plantes})
 		f.keptCategory(t, plantes)
+	})
+
+	t.Run("Another category of an item is kept", func(t *testing.T) {
+		f := newFixture(t)
+		maison, plantes := f.categoryID(t, "Maison & quotidien"), f.categoryID(t, "Plantes")
+		id := f.syncLink(t, testToken, true)
+		f.patchOK(t, id, members{"category_id": maison, "secondary_category_ids": []int64{plantes}}.json(t))
+		f.keptCategory(t, plantes)
+		wantCategories(t, f.listEntry(t, id), maison, plantes)
+		f.patchOK(t, id, `{"secondary_category_ids": []}`)
+		f.deletedCategory(t, plantes)
 	})
 
 	t.Run("a deleted subcategory does not keep its root", func(t *testing.T) {

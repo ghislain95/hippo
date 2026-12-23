@@ -73,7 +73,7 @@ describe('Without network a gesture is refused and nothing is queued', () => {
   });
 });
 
-describe('A refusal of the server is said', () => {
+describe('A refused gesture says why', () => {
   test('A refused token is said', async () => {
     const app = await showShelves({ content: { categories: [kubernetes] } });
     app.writes.answer(writeAnswers.problem(401));
