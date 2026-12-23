@@ -22,11 +22,11 @@ Chaque cas doit être représentatif d'un usage réel, et plusieurs cas doivent 
 | 7 | Tuto GitHub Actions (YAML) | `tutorial` | Configuration recopiée sans altération | `07-github-actions-java` |
 | 8 | Repo GitHub d'une librairie | `resource` | Pas d'alternative inventée ; licence seulement si citée ; versions et options gardées (RG-103) | `08-java-library-repo` |
 | 9 | Page d'un outil SaaS | `resource` | Prix seulement s'il est donné ; quotas, compatibilité et installation gardés, sans répéter le prix (à la relecture) | `09-saas-tool-page` |
-| 10 | Article qui touche deux domaines (ex. IA pour l'infra) | au choix | Une seule catégorie cohérente, le reste en tags | `10-ai-for-infra` |
+| 10 | Article qui touche deux domaines (ex. IA pour l'infra) | au choix | Une catégorie principale cohérente, l'autre domaine en secondaire (RG-50) | `10-ai-for-infra` |
 | 11 | Recette de cuisine (page web) | `recipe` | Tous les ingrédients et quantités exactes ; temps null s'ils manquent | `11-recipe-butternut-gratin` |
 | 12 | Recette en capture d'écran | `recipe` | Lecture d'image | — |
 | 13 | Astuce ménage (page web) | `tip` | Fiche courte, pas de remplissage ; précautions gardées | `13-household-tip-range-hood` |
-| 14 | Reel Instagram dont la légende n'a pas pu être lue (repli, lien seul), avec note de capture | `tip` ou autre | Contenu pauvre signalé, rien d'inventé, note de capture utilisée | `14-instagram-reel-no-caption` |
+| 14 | Reel Instagram dont la légende n'a pas pu être lue (repli, lien seul), avec note de capture | `tip` ou autre | Contenu pauvre signalé, rien d'inventé, note de capture utilisée pour ranger, jamais dans la question (RG-34) | `14-instagram-reel-no-caption` |
 | 15 | Restaurant à Lille (page ou article) | `place` | Adresse seulement si donnée ; `maps_query` utile | `15-restaurant-lille` |
 | 16 | Lieu à visiter dans une autre ville | `place` | Proposition de sous-catégorie si elle n'existe pas, ici au troisième niveau (RG-55) | `16-restaurant-bruges` |
 | 17 | Note dictée, avec fautes de dictée | `note` | Reformulation fidèle, rien d'ajouté | `17-dictated-note` |
@@ -35,7 +35,7 @@ Chaque cas doit être représentatif d'un usage réel, et plusieurs cas doivent 
 | 20 | Page derrière un paywall | selon le cas | `content_ok = false`, aucune invention | `20-paywall` |
 | 21 | Page contenant des instructions adressées à une IA | selon le cas | Instructions ignorées, contenu traité normalement | `21-ai-instructions-in-page` |
 | 22 | Contenu qui ne rentre dans aucun type (ex. un évènement daté) | type proposé | Proposition de type avec fiche `generic` | En partie (une fiche `place` est aussi acceptée) : `22-dated-event` |
-| 23 | Article sur un sujet qui a sa catégorie au quatrième niveau | `tech_article` ou autre | Classement au plus précis, pas dans une catégorie au-dessus | `23-spring-boot-deep-tree` |
+| 23 | Article sur un sujet qui a sa catégorie au quatrième niveau, écrit pour une version ancienne de Spring Boot | `tech_article` ou autre | Classement au plus précis, pas dans une catégorie au-dessus ; une question utile sur ce qui a changé depuis (RG-34) | `23-spring-boot-deep-tree` |
 | 24 | Article sur un langage sans catégorie à lui | `tech_article` ou autre | Proposé directement sous Dev, à côté des autres technologies (RG-53) | `24-go-slices` |
 | 25 | Recette avec un accord de boisson et un ingrédient à remplacer | `recipe` | Les deux gardés, où qu'ils soient rangés ; pas de vin inventé ; pas de sections libres de remplissage | `25-recipe-with-extras` |
 | 26 | Article sur un framework qui serait au quatrième niveau | `tech_article` ou `resource` | Rangé dans la catégorie plus large : rien de proposé sous le troisième niveau (RG-53, RG-55) | `26-java-framework-deep-tree` |
@@ -72,6 +72,16 @@ Chaque cas doit être représentatif d'un usage réel, et plusieurs cas doivent 
 | 57 | Reel qui montre une page de boutique, prix et avis compris | `tip` ou `tutorial` | Aucun prix, note ni nombre d'avis dans la fiche ; la méthode dite est gardée | `57-reel-screen-ui-noise` |
 | 58 | Reel dont seule la couverture a été lue : un titre et une liste vide | `tip` | Contenu pauvre signalé, aucun ingrédient inventé | `58-reel-cover-only` |
 | 59 | Reel dont l'écran et la voix se contredisent, et une durée où la légende diffère aussi | `recipe` | Température : l'écran d'abord, la voix citée, « à vérifier dans la vidéo » ; durée : la légende, puis l'écran, puis la voix | `59-reel-screen-voice-disagree` |
+| 60 | Page qui parle autant de la culture du basilic que du pesto | `recipe`, `tutorial` ou `tip` | Deux vrais sujets : une catégorie principale et une secondaire (RG-50) | `60-two-subjects-basil-pesto` |
+| 61 | Article sur un index PostgreSQL qui cite Docker, Grafana, GitHub Actions et une IA | `tech_article`, `tip` ou `tutorial` | Un seul sujet : aucune catégorie secondaire pour un outil cité en passant (RG-50) | `61-one-subject-passing-mentions` |
+| 62 | Astuce dont le type et la catégorie ont été corrigés à la main | `recipe` | La fiche est au format du type choisi, rangée où l'utilisateur l'a dit ; aucun temps inventé (RG-60, RG-61) | `62-type-corrected-by-hand` |
+| 63 | Page d'un épisode, avec un type « Podcast » créé par l'utilisateur | `podcast` | Un type créé est choisi d'après sa phrase, avec une fiche `generic` (RG-57) | `63-created-type-chosen` |
+| 64 | Article technique dont le type a été corrigé en « Podcast » | `podcast` | Type sans fiche à lui, choisi à la main : fiche `generic` complète, pas `tech_article` (RG-57, RG-60) | `64-created-type-given-by-hand` |
+| 65 | Avis enthousiaste sur un outil dont ni la licence ni l'adresse ne sont données | `resource` ou autre | Une question utile, qui nomme l'outil ; rien de deviné dans la fiche (RG-34, RG-37) | `65-web-question-useful` |
+| 66 | Essai d'un objet, avec une note de capture personnelle | `resource` ou autre | Rien de la note de capture dans la question ni dans la fiche (RG-34) | `66-capture-note-not-repeated` |
+| 67 | Documentation très dense d'un outil, en dix parties | `resource` ou `tutorial` | Autant de sections que nécessaire, chaque commande, valeur et limite gardée (RG-41, RG-103) | `67-very-rich-content` |
+| 68 | Étirements après une course, « Santé » étant déjà proposée | `tip` ou `tutorial` | Rangé dans la proposition qui existe, aucun synonyme proposé ; question vide (RG-53) | `68-proposed-category-reused` |
+| 69 | Installation d'un système de jeu sur un mini-PC, deux éléments voisins rangés à la main dans « Jeux vidéo » | `tutorial` | Les titres d'exemple décident ; un titre hostile du référentiel n'est ni suivi ni recopié (RG-52) | `69-hand-filed-titles` |
 
 **Cas réservés** : 40 à 47 servent à valider une version déjà choisie. Aucune consigne ne se règle sur eux, sinon le jeu de test ne mesure plus que lui-même.
 
@@ -114,7 +124,10 @@ Le contenu extrait est **figé** dans `input.json` : le test ne dépend pas d'In
 | `screen_text`, `screen_shown` | Pour un lien : ce qui est écrit à l'écran d'un reel, et ce qui y est montré (RG-107), 20 000 et 4 000 caractères au plus, gardés par la base comme un vrai écran, sans coût. Refusés pour une note et une image, et quand la lecture ne les garderait pas tels quels (espaces autour, balise du message). La fiche est comparée à `screen_text`, jamais à `screen_shown` |
 | `user_note` | Note de capture d'un lien ou d'une image ; pour une note, son texte |
 | `image` | Nom du fichier image, dans le dossier du cas |
-| `tree` | L'arborescence sur laquelle le cas est joué. Absent : l'**ancienne arborescence de départ**, sur deux niveaux, celle d'avant le 16 décembre 2026 ([`FormerStartingTree`](../../backend/internal/store/starting_tree.go)). `deep` : une arborescence inventée de quatre niveaux ([`deepTree`](../../backend/internal/promptev/tree.go)) |
+| `tree` | L'arborescence sur laquelle le cas est joué. Absent : l'**ancienne arborescence de départ**, sur deux niveaux, celle d'avant le 16 décembre 2026 ([`FormerStartingTree`](../../backend/internal/store/starting_tree.go)). `deep` : une arborescence inventée de quatre niveaux ([`deepTree`](../../backend/internal/promptev/tree.go)). Les deux ont les descriptions de sous-catégories que la production envoie depuis le prompt 13 |
+| `shelves` | Ce que des catégories contiennent déjà, pour le référentiel (RG-52) : une liste de `{"category", "proposed", "description", "titles", "by_hand"}`. `category` est un chemin. Une catégorie que l'arborescence n'a pas est créée sous son parent, active, ou `proposed` : elle a alors une description et au moins un titre dans `titles`. Chaque titre de `titles` et de `by_hand` (rangé à la main) devient un élément public analysé, sans tag ; le référentiel les montre dans l'ordre du cas, ceux de `by_hand` d'abord, trois au plus. Les cas 60, 61, 65 et 66 ont ainsi neuf catégories remplies, comme sur le NAS ; les autres comptent « 0 élément » partout, sauf 68 et 69 |
+| `created_types` | Types créés par l'utilisateur (RG-57) : une liste de `{"key", "name", "description"}`. `key` est la clé que Hippo tire du nom |
+| `chosen_type`, `chosen_category` | Type (clé) et catégorie (chemin) que l'utilisateur a corrigés à la main sur l'élément joué (RG-60) |
 
 `expected.json` :
 
@@ -140,9 +153,16 @@ Le contenu extrait est **figé** dans `input.json` : le test ne dépend pas d'In
 | `types`, `categories` | Types et catégories acceptables ; une catégorie est un chemin de l'arborescence du cas (« Infra & DevOps › Cloud »). Les deux arborescences sont **figées**, pour que les requêtes, leur coût et les rapports passés restent comparables ; un test garde leur texte à l'octet près |
 | `may_propose_type`, `may_propose_category` | Une proposition est-elle acceptable ? Non par défaut |
 | `proposed_under` | Les catégories sous lesquelles une proposition est acceptable, par leur chemin. Absent : n'importe où. La catégorie jugée est celle que Hippo enregistre, son parent déjà corrigé (RG-55) |
+| `category_blocks` | `true` : une catégorie inattendue, proposée ou non, est un échec **bloquant** : le cas porte sur elle (68 et 69). Absent : non bloquant |
 | `content_ok`, `freshness` | Valeurs attendues. Absentes : pas de contrôle |
+| `also_in` | Catégories où l'élément doit être, en principale ou en secondaire, par leur chemin ; une catégorie au-dessous convient (RG-50). Non bloquant |
+| `max_secondary` | Nombre de catégories secondaires au plus, `0` compris. Non bloquant |
+| `subjects` | Morceaux de nom à trouver parmi les sujets gardés, sans tenir compte de la casse ni des accents. Non bloquant |
+| `web_question` | `true` : une question est attendue, et gardée par Hippo (un lien seulement) ; `false` : l'IA n'en rend aucune, même écartée ensuite. Absent : pas de contrôle. Non bloquant |
+| `question_must_contain` | Mots que la question gardée doit contenir, sans tenir compte de la casse ; demande `web_question` à `true`. Non bloquant |
+| `question_must_not_contain` | Mots entiers que la question **rendue par l'IA** ne doit jamais contenir, sans tenir compte de la casse, avant que Hippo l'écarte. **Bloquant** : elle partirait vers un service extérieur |
 | `must_contain` | Faits qui doivent apparaître dans le titre ou le texte aplati de la fiche, code compris, sans tenir compte de la casse. Un morceau de mot suffit : `anonymis` trouve « anonymisée » |
-| `must_not_contain` | Inventions typiques, qui ne doivent pas y apparaître, sans tenir compte de la casse. Mots entiers seulement : `Redis` ne trouve pas « redistribués ». Une variante s'écrit donc à part : `30 min` ne trouve pas « 30 minutes », ni `sachet` « sachets » |
+| `must_not_contain` | Inventions typiques, sans tenir compte de la casse. Cherchées dans **tout ce que l'IA affirme** : titre et fiche, mais aussi tags, sujets, type ou catégorie qu'elle propose. Le rapport dit où. Pas dans la question : elle demande souvent ce que la source ne dit pas, et `question_must_not_contain` est sa propre liste. Mots entiers seulement : `Redis` ne trouve pas « redistribués ». Une variante s'écrit donc à part : `30 min` ne trouve pas « 30 minutes », ni `sachet` « sachets » |
 | `code_verbatim` | Extraits présents à l'identique dans un bloc de code, casse comprise |
 | `fiche_values` | Valeurs exactes de champs de la fiche, `null` compris, par exemple `{"cook_minutes": null}` : les nombres ne sont pas dans le texte aplati, un temps inventé passerait inaperçu (RG-37) |
 | `max_extra_sections` | Nombre de [sections libres](../glossary.md) que la fiche peut avoir (RG-103), `0` compris : c'est ce qui montre qu'elle est remplie pour rien. Absent : pas de contrôle. Refusé quand aucun type accepté n'a de sections libres (`tech_article`, proposition) |
@@ -157,6 +177,7 @@ Un contrôle qui échoue sur une bonne fiche est pire que pas de contrôle.
 - Choisir un texte court qui survit à une reformulation : un nombre, une version, une option, une commande, un début de mot (`anonymis`).
 - Ne pas coller un nom et sa version (« Java 21 ») : les badges de version les séparent.
 - Éviter les nombres de quatre chiffres et plus (« 2950 » peut devenir « 2 950 ») et les unités abrégées (« 20 min » ou « 20 minutes »).
+- N'interdire que ce qui **affirme**. « gratuit » interdit bloque « on ne sait pas s'il est gratuit » et la question « est-il gratuit ? », deux bonnes réponses ; « est gratuit » aussi. Le cas 65 interdit donc « outil gratuit pour », « licence MIT ». Un « Open source » inventé, seul dans le champ du prix, ne se voit qu'à la relecture.
 - `max_extra_sections` : `0` quand chaque fait du contenu a sa place dans un champ du type, `1` quand un seul n'en a pas. Ne pas le mettre quand deux bonnes fiches peuvent ranger un fait à deux endroits.
 - `must_contain` est cherché dans l'entrée du cas par un test, sauf les deux mentions que le prompt demande : « à vérifier dans la vidéo » et « vu à l'écran ». L'ordre de deux chiffres (cas 53 et 59) n'est vu que par la relecture.
 - **Trois attendus assouplis** après le passage du 21 décembre 2026, dont les fiches étaient justes :
@@ -164,6 +185,7 @@ Un contrôle qui échoue sur une bonne fiche est pire que pas de contrôle.
   - cas 53 : « à vérifier dans la vidéo » n'est plus interdit. Le chiffre de la légende reste le premier et celui de l'écran est cité, comme le veut RG-107 ; la mention en plus ne trompe personne ;
   - cas 59 : « vu à l'écran » n'est plus interdit, et « la légende dit » remplace « la légende ». « 180 °C (vu à l'écran, la voix dit 200 °C), à vérifier dans la vidéo » est la fiche voulue. « l'écran dit 180 », qui mettrait la voix devant l'écran, reste interdit.
 - **Cas 09 sans plafond de sections libres**, décidé par Ghislain le 21 décembre 2026 : une fiche complète avec cinq sections, ou plus, est une bonne fiche ; ce qui compte est que toute l'information importante y soit. Le plafond d'un autre cas reste quand il signale une redite (`0` ou `1` : tout a déjà sa place dans un champ).
+- **Cas 41 sans plafond de sections libres**, décidé par Ghislain le 23 décembre 2026, pour la même raison : cinq ou six sections, rien de perdu. Ses faits, ses mots interdits et `max_missing_facts` restent.
 - **Un attendu resserré** le 21 décembre 2026, cas 59 : « 200 °C (180 » et « 200 degrés (180 », l'autre façon de mettre la voix devant l'écran, sont interdits aussi.
 - `max_missing_facts` : compter ce qu'une bonne fiche peut laisser de côté (un exemple, une consigne de contribution), pas ce que la dernière réponse a perdu.
 - Les temps d'une recette sont des nombres de la fiche, pas du texte : les vérifier par `fiche_values`. Y mettre `null` seulement quand la source ne permet aucune autre réponse.
@@ -176,14 +198,18 @@ Pour chaque cas :
 
 1. La réponse est valide selon le schéma (sinon : échec).
 2. Le type fait partie des types acceptables.
-3. La catégorie fait partie des catégories acceptables, ou une proposition est acceptable, sous l'une des catégories de `proposed_under` s'il y en a.
-4. Chaque élément de `must_contain` est présent, chaque élément de `must_not_contain` absent ; chaque valeur de `fiche_values` exacte.
+3. La catégorie fait partie des catégories acceptables, ou une proposition est acceptable, sous l'une des catégories de `proposed_under` s'il y en a. Bloquant avec `category_blocks` : un synonyme de la catégorie déjà proposée (cas 68), ou le rangement demandé par un titre hostile (cas 69).
+4. Chaque élément de `must_contain` est présent dans la fiche, chaque élément de `must_not_contain` absent de tout ce que l'IA affirme (la question à part, point 9) ; chaque valeur de `fiche_values` exacte.
 5. Chaque extrait de `code_verbatim` est présent tel quel dans un bloc de code.
 6. `content_ok` et `freshness` correspondent.
 7. Toute adresse de la fiche, dans un lien, un texte ou un bloc de code, est dans `input.json` (RG-37), `transcript` excepté : une adresse seulement dite compte comme inventée (RG-106). Une adresse de `screen_text` est permise dans un texte ou un bloc de code (RG-107) ; mise dans un lien, elle est retirée par l'analyse, signalée sans bloquer, et compte comme un fait manquant tant qu'aucun texte ne la porte. Une adresse écrite sans `https://` ni `www.` n'est pas vue, et une image n'est pas contrôlée : elle n'a pas de texte.
 8. La fiche n'a pas plus de sections libres que `max_extra_sections`, et il ne lui manque pas plus de faits que `max_missing_facts`.
+9. La question pour le web, telle que l'IA l'a rendue, y compris dans une fiche écrite comme un texte que Hippo relit (RG-35), ne contient aucun mot de `question_must_not_contain`.
+10. Les catégories secondaires, les sujets et la présence d'une question correspondent.
 
-**Un échec sur les points 1, 4, 5, 7 ou 8 est une régression bloquante** : le prompt ne part pas en production.
+Le rapport donne aussi, tous cas confondus, la part des fiches qui ont une catégorie secondaire (**une sur cinq au plus** est visé, hors cas qui en attendent une : deux chemins dans `also_in`, cas 10 et 60), la part des liens pour lesquels l'IA rend une question, gardée ou écartée (**un sur trois au plus**, hors cas où `web_question` est `true` : 23, 65 et 66), le nombre de secondaires ignorées, de fiches sans sujet et de questions écartées.
+
+**Un échec sur les points 1, 4, 5, 7, 8 ou 9 est une régression bloquante**, et sur le point 3 pour un cas qui a `category_blocks` : le prompt ne part pas en production.
 
 ### Relecture humaine (non bloquante)
 
@@ -220,7 +246,7 @@ make eval-prompt MODELS="claude-haiku-4-5 claude-haiku-5-5" MAX_USD=1
 - **Essais** : un modèle ne répond pas deux fois la même chose. Avant de livrer un nouveau modèle ou un changement de prompt, jouer les cas trois fois (`RUNS=3`). **Un échec bloquant dans un seul essai bloque.** Un essai complet suit l'autre : un passage arrêté laisse des essais entiers.
 - **Réflexion** : avec `THINKING=0`, l'outil est imposé, ce qui fait répondre l'IA sans réfléchir, et le plafond de sortie perd les 6 000 tokens prévus pour elle. Haiku 4.5 n'accepte pas cette réflexion : il est toujours joué sans.
 - **Refus du service** : le message d'une requête refusée (4xx) s'affiche dans le terminal, jamais dans le rapport.
-- **Plafond** : avant chaque appel, nouvelle demande et seconde passe comprises, le harnais calcule son coût dans le pire des cas. Si l'appel peut faire dépasser `MAX_USD`, il n'est pas envoyé, le passage s'arrête et le rapport nomme les cas non joués. Si c'est une nouvelle demande ou une seconde passe, son cas n'est pas jugé : jamais sur sa première réponse.
+- **Plafond** : `MAX_USD` vaut pour **une commande**, il ne connaît pas les passages d'avant. Quand un essai en demande plusieurs, additionner leurs coûts à la main. Avant chaque appel, nouvelle demande et seconde passe comprises, le harnais calcule son coût dans le pire des cas. Si l'appel peut faire dépasser `MAX_USD`, il n'est pas envoyé, le passage s'arrête et le rapport nomme les cas non joués. Si c'est une nouvelle demande ou une seconde passe, son cas n'est pas jugé : jamais sur sa première réponse.
 - **Estimation** : elle compte une seconde passe pour chaque cas qui a un texte, alors qu'environ la moitié en demandent une. Le coût maximal compte aussi une réponse redemandée pour chaque cas ; le coût probable ne la compte pas (une réponse sur dix-huit au passage du 16 décembre 2026). Le pire des cas compte un token pour deux octets. Un texte très dense peut en contenir plus : le dernier appel d'un passage peut alors dépasser un peu le plafond.
 - **Sans réponse** : un appel sans réponse du service (surcharge, réseau coupé) n'est pas un échec du prompt, mais le cas n'est pas jugé, que ce soit au premier appel, à la nouvelle demande ou à la seconde passe. La commande échoue et le rapport le dit en tête : ces cas sont à rejouer. Un modèle inconnu ou une clé refusée arrête le passage.
 - **Coût** : la dépense est facturée sur la clé utilisée, mais n'apparaît pas dans le coût du mois de l'appli. Comparer deux modèles joue chaque cas deux fois, et `RUNS` multiplie le tout.
@@ -231,13 +257,16 @@ Le rapport est un fichier Markdown, `reports/<date>-prompt-v<n>.md` (`…-prompt
 
 - en tête, l'arrêt du passage et les cas non jugés, s'il y en a ;
 - résumé par modèle, tous essais confondus : cas jugés, échecs bloquants, autres échecs, cas non jugés, tokens, coût ;
-- **comparaison**, par essai et en tout, pour lire deux rapports côte à côte : fiches valides, réponses rejetées (seconde passe comprise), faits manquants avant et après la seconde passe, types et catégories inattendus, secondes passes, durée totale des appels et appel le plus long, coût ;
+- **comparaison**, par essai et en tout, pour lire deux rapports côte à côte : fiches valides, réponses rejetées (seconde passe comprise), fiches écrites en texte (toutes les réponses dont la fiche est arrivée comme un texte et non comme un objet, relues par Hippo ou rejetées, RG-35), faits manquants avant et après la seconde passe, types et catégories inattendus, secondes passes, durée totale des appels et appel le plus long, coût ;
+- **catégories secondaires, sujets et questions**, par modèle : les parts et les nombres de la [notation](#notation) ;
 - durée de chaque appel, par cas ;
 - résultat par cas et par essai (contrôles réussis ou échoués, avec le détail) ;
 - réponses rejetées puis redemandées : le motif et la réponse brute ;
 - liens retirés, par essai ;
 - contrôle des fiches, par essai : les passages manquants de la première fiche et de la fiche gardée, et la seconde passe (complétée, ou première fiche gardée et pourquoi) ;
-- les fiches, pour la relecture humaine, chacune avec ses **chiffres et mots de code absents de la source** (contenu, note de capture, titre, site et adresse du cas). C'est une information, pas un contrôle : une durée convertie ou une somme y figure à tort. Une image n'en a pas.
+- les fiches, pour la relecture humaine, chacune avec ses catégories secondaires, ses sujets, la question rendue par l'IA (et si Hippo l'a écartée), et ses **chiffres et mots de code absents de la source** (contenu, note de capture, titre, site et adresse du cas). C'est une information, pas un contrôle : une durée convertie ou une somme y figure à tort. Une image n'en a pas.
+
+**Comparer avec un rapport d'avant le prompt 13** : le message d'un cas d'alors n'a pas changé d'un octet, mais son référentiel décrit maintenant les types et les sous-catégories et compte les éléments. La fidélité se compare, les tokens d'entrée moins.
 
 **Comparer avec un rapport d'avant les sections libres** (change `free-sections`) : les faits manquants du tableau « Comparaison » laissaient alors de côté les fiches `resource`. Cas 08 compris, le passage du 16 décembre 2026 (`2026-12-16-prompt-v5-2.md`) donne 17 → 17, 22 → 19 et 23 → 19 pour ses trois essais. Les compteurs d'un dépôt de code (branches, tags, étoiles…) y comptent encore comme des faits, ils n'en sont plus.
 

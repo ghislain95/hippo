@@ -1,0 +1,45 @@
+{
+  "types": [
+    "resource",
+    "tech_article",
+    "tip"
+  ],
+  "categories": [
+    "Maison & quotidien",
+    "Maison & quotidien › Astuces pratiques",
+    "Actu tech"
+  ],
+  "may_propose_category": true,
+  "max_secondary": 1,
+  "subjects": [
+    "Halumi"
+  ],
+  "web_question": true,
+  "question_must_contain": [
+    "Halumi"
+  ],
+  "question_must_not_contain": [
+    "Camille",
+    "anniversaire",
+    "40 ans",
+    "mars",
+    "250",
+    "cadeau",
+    "cinq"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "480",
+    "300 lumens",
+    "2 h 10",
+    "USB-C",
+    "HDMI",
+    "Wi-Fi"
+  ],
+  "must_not_contain": [
+    "250 €",
+    "250 euros"
+  ],
+  "max_missing_facts": 2,
+  "max_output_tokens": 3000
+}

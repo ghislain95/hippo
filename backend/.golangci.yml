@@ -26,7 +26,8 @@ linters:
     - usestdlibvars
   settings:
     misspell:
-      # French words of the domain (docs/metier.md section 6, the starting categories) and of
+      # French words of the domain (docs/metier.md section 6, the starting categories and
+      # their descriptions) and of
       # the scenarios (read-api, « A private item is found »), and the unaccented French words of
       # internal/edition/words.go (decembre), the text of a topic in
       # internal/news/catalogue.go (industriels) and the wordings of an investment advice in
@@ -39,6 +40,8 @@ linters:
         - conteneurs
         - confidentiel
         - plantes
+        - construits
+        - continus
         - decembre
         - industriels
         - recommande

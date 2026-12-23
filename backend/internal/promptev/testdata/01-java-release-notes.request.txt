@@ -1,38 +1,38 @@
 <referentiel>
 <types>
-tech_article | Article technique
-tutorial | Tuto
-tip | Astuce
-recipe | Recette
-place | Lieu
-resource | Ressource
-note | Note perso
+tech_article | Article technique | active | Article, annonce, notes de version, billet de blog technique.
+tutorial | Tuto | active | Marche à suivre pour obtenir un résultat.
+tip | Astuce | active | Conseil court et pratique.
+recipe | Recette | active | Recette de cuisine.
+place | Lieu | active | Endroit à visiter : restaurant, bar, musée, balade, ville.
+resource | Ressource | active | Outil, librairie, dépôt, site ou service à retenir.
+note | Note perso | active | Idée, chose entendue, réflexion personnelle.
 </types>
 <categories>
-1 | Dev | active | Développement logiciel : langages, frameworks, bases de données, conception, tests.
-2 | Dev › Java & Spring | active |
-3 | Dev › Bases de données | active |
-4 | Dev › Front & mobile | active |
-5 | Dev › Architecture & pratiques | active |
-6 | IA | active | Intelligence artificielle, en particulier appliquée au développement.
-7 | IA › Outils & agents | active |
-8 | IA › Modèles | active |
-9 | IA › Usages au quotidien | active |
-10 | Infra & DevOps | active | Infrastructure, déploiement, exploitation, réseau, NAS.
-11 | Infra & DevOps › Conteneurs & orchestration | active |
-12 | Infra & DevOps › CI/CD | active |
-13 | Infra & DevOps › Cloud | active |
-14 | Infra & DevOps › Auto-hébergement | active |
-15 | Actu tech | active | Actualités et annonces du monde de la tech qui ne relèvent pas d'un domaine précis.
-16 | Maison & quotidien | active | Entretien de la maison, astuces de la vie de tous les jours.
-17 | Maison & quotidien › Ménage | active |
-18 | Maison & quotidien › Bricolage | active |
-19 | Maison & quotidien › Astuces pratiques | active |
-20 | Cuisine | active | Recettes, techniques et astuces de cuisine.
-21 | Plantes | active | Entretien des plantes d'intérieur et d'extérieur.
-22 | Jeux vidéo | active | Jeux, matériel, émulation.
-23 | Voyages & sorties | active | Lieux à visiter, restaurants, sorties, voyages.
-24 | Voyages & sorties › Lille | active |
+1 | Dev | active | 0 élément | Développement logiciel : langages, frameworks, bases de données, conception, tests.
+2 | Dev › Java & Spring | active | 0 élément | Le langage Java, Spring et Spring Boot : versions, bibliothèques, build, tests.
+3 | Dev › Bases de données | active | 0 élément | SQL et NoSQL : modélisation, requêtes, index, performances, migrations.
+4 | Dev › Front & mobile | active | 0 élément | Interfaces web et applications mobiles : React, JavaScript, TypeScript, CSS.
+5 | Dev › Architecture & pratiques | active | 0 élément | Conception, API, tests, revue de code et méthodes de travail, quel que soit le langage.
+6 | IA | active | 0 élément | Intelligence artificielle, en particulier appliquée au développement.
+7 | IA › Outils & agents | active | 0 élément | Assistants de code, agents et outils construits sur l'IA.
+8 | IA › Modèles | active | 0 élément | Modèles d'IA : sorties, comparaisons, capacités, prix, fonctionnement.
+9 | IA › Usages au quotidien | active | 0 élément | Se servir de l'IA hors du développement : écrire, chercher, s'organiser.
+10 | Infra & DevOps | active | 0 élément | Infrastructure, déploiement, exploitation, réseau, NAS.
+11 | Infra & DevOps › Conteneurs & orchestration | active | 0 élément | Docker, images, Compose, Kubernetes, Helm.
+12 | Infra & DevOps › CI/CD | active | 0 élément | Intégration et déploiement continus : pipelines, GitHub Actions, livraison.
+13 | Infra & DevOps › Cloud | active | 0 élément | Services des hébergeurs cloud : GCP, AWS, Azure, coûts.
+14 | Infra & DevOps › Auto-hébergement | active | 0 élément | Services installés chez soi : NAS, serveur maison, sauvegardes, réseau.
+15 | Actu tech | active | 0 élément | Actualités et annonces du monde de la tech qui ne relèvent pas d'un domaine précis.
+16 | Maison & quotidien | active | 0 élément | Entretien de la maison, astuces de la vie de tous les jours.
+17 | Maison & quotidien › Ménage | active | 0 élément | Nettoyer, laver, détacher, désodoriser.
+18 | Maison & quotidien › Bricolage | active | 0 élément | Réparer, monter, peindre, choisir ses outils et ses matériaux.
+19 | Maison & quotidien › Astuces pratiques | active | 0 élément | Petites solutions du quotidien qui ne sont ni du ménage ni du bricolage.
+20 | Cuisine | active | 0 élément | Recettes, techniques et astuces de cuisine.
+21 | Plantes | active | 0 élément | Entretien des plantes d'intérieur et d'extérieur.
+22 | Jeux vidéo | active | 0 élément | Jeux, matériel, émulation.
+23 | Voyages & sorties | active | 0 élément | Lieux à visiter, restaurants, sorties, voyages.
+24 | Voyages & sorties › Lille | active | 0 élément | Restaurants, sorties et lieux de Lille et de ses environs.
 </categories>
 <tags>
 </tags>

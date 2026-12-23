@@ -75,6 +75,7 @@ func atOnce(t *testing.T, n int, refusal error, write func(i int) error) (done i
 }
 
 func TestNewsChangesAtOnce(t *testing.T) {
+	t.Parallel()
 	t.Run("two topics of one name, and one proposal twice", func(t *testing.T) {
 		st, _, userID, _ := newsStore(t)
 		names := []string{"Vélo à Lille", "velo a LILLE", "VÉLO  à Lille"}
@@ -159,6 +160,7 @@ func TestNewsChangesAtOnce(t *testing.T) {
 }
 
 func TestNewsChangesRefused(t *testing.T) {
+	t.Parallel()
 	// start is a user with a general source, one of a topic, and a link-only one of the topic ai.
 	start := func(t *testing.T) (st *store.Store, path, userID string) {
 		t.Helper()
@@ -326,6 +328,7 @@ func TestNewsChangesRefused(t *testing.T) {
 // TestNewsChangesIsolateUsers checks that no change reaches the topics and sources of another user
 // (RG-90).
 func TestNewsChangesIsolateUsers(t *testing.T) {
+	t.Parallel()
 	st, path, userID, otherID := newsStore(t)
 	for _, id := range []string{userID, otherID} {
 		storetest.StartNews(t, st, id, marais, octet)
@@ -390,6 +393,7 @@ func TestNewsChangesIsolateUsers(t *testing.T) {
 }
 
 func TestStartWithAnAddressFollowed(t *testing.T) {
+	t.Parallel()
 	t.Run("a starting source at an address of the user is that source, for new topics", func(t *testing.T) {
 		st, path, userID, _ := newsStore(t)
 		// The reading was off: the user added by hand what the catalogue starts with, and cut it.

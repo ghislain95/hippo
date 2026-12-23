@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -399,32 +400,37 @@ func (p *Pass) sendUser(ctx context.Context, line *userPass, reels *reelPass) {
 		}
 	}
 
+	notBuilt := func(outcome string, err error) {
+		level := slog.LevelError
+		if outcome == outcomeStopped {
+			level = slog.LevelWarn
+		}
+		fail(outcome, level, err)
+	}
 	reqs, outcome, err := p.build(ctx, userID, queue)
 	if reqs != nil {
 		defer func() { _ = reqs.Close() }() // the data of its unnamed files goes with them
 		line.imagesWithoutCopy = reqs.ImagesWithoutCopy()
 	}
 	if err != nil {
-		level := slog.LevelError
-		if outcome == outcomeStopped {
-			level = slog.LevelWarn
+		notBuilt(outcome, err)
+		return
+	}
+	batchID, moved, err := p.submit(ctx, userID, reqs)
+	for errors.Is(err, store.ErrTitleWithdrawn) {
+		// The requests again, with another référentiel: twice at most, the second one shows no title.
+		if err := reqs.Renew(ctx, p.cfg.Store); err != nil {
+			notBuilt(buildOutcome(err), err)
+			return
 		}
-		fail(outcome, level, err)
-		return
+		outcome, fillErr := fill(ctx, reqs, queue)
+		line.imagesWithoutCopy = reqs.ImagesWithoutCopy()
+		if fillErr != nil {
+			notBuilt(outcome, fillErr)
+			return
+		}
+		batchID, moved, err = p.submit(ctx, userID, reqs)
 	}
-	ids := reqs.IDs()
-	if len(ids) == 0 {
-		line.outcome = outcomeNothing
-		return
-	}
-	if p.cfg.beforeSubmit != nil {
-		p.cfg.beforeSubmit(ctx, userID, ids)
-	}
-
-	// Submission: the last word on privacy, re-read under BEGIN IMMEDIATE (RG-12, design.md D7).
-	batchID, moved, err := p.cfg.Store.SubmitBatch(ctx, userID, store.NewBatch{
-		Model: p.cfg.Model, PromptVersion: p.cfg.Prompt.Version, EnvelopeVersion: p.cfg.Prompt.EnvelopeVersion,
-	}, ids)
 	if err != nil {
 		fail(outcomeFailed, slog.LevelError, err)
 		return
@@ -437,7 +443,23 @@ func (p *Pass) sendUser(ctx context.Context, line *userPass, reels *reelPass) {
 	if p.cfg.afterSubmit != nil {
 		p.cfg.afterSubmit(ctx, userID, batchID)
 	}
-	p.send(ctx, line, reqs, moved)
+	p.send(ctx, line, reqs, queue, moved)
+}
+
+// submit submits the requests of reqs: the last word on privacy, that of the items and that of the
+// titles the référentiel shows, re-read under BEGIN IMMEDIATE (RG-12, design.md D7).
+func (p *Pass) submit(ctx context.Context, userID string, reqs *Requests) (batchID string, moved []string, err error) {
+	ids := reqs.IDs()
+	if len(ids) == 0 {
+		return "", nil, nil
+	}
+	if p.cfg.beforeSubmit != nil {
+		p.cfg.beforeSubmit(ctx, userID, ids)
+	}
+	return p.cfg.Store.SubmitBatch(ctx, userID, store.NewBatch{
+		Model: p.cfg.Model, PromptVersion: p.cfg.Prompt.Version, EnvelopeVersion: p.cfg.Prompt.EnvelopeVersion,
+		ShownItems: reqs.ShownItems(), Notes: reqs.Notes(),
+	}, ids)
 }
 
 // budgetReached tells whether the recorded spend of userID in the current Paris month reached the
@@ -455,25 +477,31 @@ func (p *Pass) build(ctx context.Context, userID string, queue []store.AnalysisQ
 	if err != nil {
 		return nil, outcome, err
 	}
+	outcome, err = fill(ctx, reqs, queue)
+	return reqs, outcome, err
+}
+
+// fill writes in reqs the requests of queue, as build does.
+func fill(ctx context.Context, reqs *Requests, queue []store.AnalysisQueueItem) (string, error) {
 	for _, item := range queue {
 		added, err := reqs.Add(ctx, item)
 		switch {
 		case errors.Is(err, ErrItemGone):
 			continue
 		case err != nil:
-			return reqs, buildOutcome(err), err
+			return buildOutcome(err), err
 		case !added:
 			// The body is full: this item and the later ones wait for the next pass (RG-32).
-			return reqs, "", nil
+			return "", nil
 		}
 	}
-	return reqs, "", nil
+	return "", nil
 }
 
 // newRequests returns the request writer of userID, its body bounded at limit, with the
 // référentiel of the user. It returns the outcome class of an error.
 func (p *Pass) newRequests(ctx context.Context, userID string, limit int64) (*Requests, string, error) {
-	referentiel, err := LoadReferentiel(ctx, p.cfg.Store, userID)
+	referentiel, err := LoadReferentiel(ctx, p.cfg.Store, userID, true)
 	if err != nil {
 		return nil, outcomeFailed, err
 	}
@@ -507,8 +535,9 @@ func buildOutcome(err error) string {
 }
 
 // send assembles the body of the moved items, sends it once and records the outcome
-// (design.md D7). The batch batchID is pending with its items submitted.
-func (p *Pass) send(ctx context.Context, line *userPass, reqs *Requests, moved []string) {
+// (design.md D7). The batch batchID is pending with its items submitted; queue holds them, to write
+// their requests again.
+func (p *Pass) send(ctx context.Context, line *userPass, reqs *Requests, queue []store.AnalysisQueueItem, moved []string) {
 	userID, batchID := line.userID, line.batchID
 	// The writes after the transaction happen even when the pass is stopped, bounded.
 	record := func() (context.Context, context.CancelFunc) {
@@ -546,8 +575,9 @@ func (p *Pass) send(ctx context.Context, line *userPass, reqs *Requests, moved [
 	// until a round leaves nothing out, so that an item checked Privé during a rewrite is left
 	// out too: the window left is the upload itself. When none is left, nothing is sent (RG-12,
 	// RG-14, design.md D7, D11).
-	// The loop ends: each round that goes on leaves out at least one item of a batch of at most
-	// 200, and a batch left empty is failed.
+	// The loop ends: each round that goes on either leaves out at least one item of a batch of at
+	// most 200, a batch left empty being failed, or takes every title out of the référentiel, which
+	// happens once.
 	for {
 		dropped, remaining, err := p.cfg.Store.DropPrivateFromBatch(ctx, userID, batchID)
 		if err != nil {
@@ -559,7 +589,26 @@ func (p *Pass) send(ctx context.Context, line *userPass, reqs *Requests, moved [
 			return
 		}
 		if len(dropped) == 0 {
-			break
+			// The titles the référentiel shows, whose items may have become private since the submission
+			// too: the requests are written again without any title, so never larger, and the loop reads
+			// the items once more (RG-12, analysis-prompt-13 design D2).
+			withdrawn, err := p.cfg.Store.TitleWithdrawn(ctx, userID, reqs.ShownItems())
+			if err == nil && !withdrawn {
+				break
+			}
+			if err == nil {
+				size, err = p.withoutTitles(ctx, reqs, queue, remaining, bodyW)
+			}
+			if err != nil {
+				putBack()
+				line.outcome, line.level, line.err = buildOutcome(err), slog.LevelError, err
+				if ctx.Err() != nil {
+					line.outcome, line.level = outcomeStopped, slog.LevelWarn
+				}
+				return
+			}
+			line.bodyBytes = size
+			continue
 		}
 		p.cfg.Logger.Warn("analysis pass: items made private or deleted before the send left out",
 			slog.String("user_id", userID), slog.String("batch_id", batchID), slog.String("outcome", outcomePrivateAfter),
@@ -629,15 +678,37 @@ func (p *Pass) send(ctx context.Context, line *userPass, reqs *Requests, moved [
 	}
 }
 
+// withoutTitles writes again the requests of the items ids of queue with a référentiel that shows no
+// title, then the body in w. An item deleted meanwhile has no request: the next read of the batch
+// leaves it out.
+func (p *Pass) withoutTitles(ctx context.Context, reqs *Requests, queue []store.AnalysisQueueItem, ids []string, w *os.File) (int64, error) {
+	if err := reqs.renew(ctx, p.cfg.Store, false); err != nil {
+		return 0, err
+	}
+	kept := slices.DeleteFunc(slices.Clone(queue), func(item store.AnalysisQueueItem) bool { return !slices.Contains(ids, item.ID) })
+	if _, err := fill(ctx, reqs, kept); err != nil {
+		return 0, err
+	}
+	return rewriteBody(reqs, w, reqs.IDs())
+}
+
 // rewriteBody empties the body file w and writes in it the body of ids, from the segments.
 func rewriteBody(reqs *Requests, w *os.File, ids []string) (int64, error) {
-	if err := w.Truncate(0); err != nil {
-		return 0, fmt.Errorf("%w: truncate body: %w", errStorage, pathless(err))
-	}
-	if _, err := w.Seek(0, io.SeekStart); err != nil {
-		return 0, fmt.Errorf("%w: rewind body: %w", errStorage, pathless(err))
+	if err := emptyFile(w); err != nil {
+		return 0, err
 	}
 	return reqs.WriteBody(w, ids)
+}
+
+// emptyFile empties the body file w, which is written again from its start.
+func emptyFile(w *os.File) error {
+	if err := w.Truncate(0); err != nil {
+		return fmt.Errorf("%w: truncate body: %w", errStorage, pathless(err))
+	}
+	if _, err := w.Seek(0, io.SeekStart); err != nil {
+		return fmt.Errorf("%w: rewind body: %w", errStorage, pathless(err))
+	}
+	return nil
 }
 
 // closeFiles closes the two ends of an unnamed temporary file; its data goes with them.

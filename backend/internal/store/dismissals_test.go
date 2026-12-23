@@ -89,6 +89,7 @@ func titlesOf(dismissals []store.WeighingDismissal) (titles []string) {
 }
 
 func TestWeighingDismissals(t *testing.T) {
+	t.Parallel()
 	t.Run("A dismissal weighs seven days", func(t *testing.T) {
 		st, _, userID, _ := readingStore(t)
 		for _, date := range []string{"2026-12-09", "2026-12-10", "2026-12-16", "2026-12-17"} {
@@ -210,6 +211,7 @@ func closeOf(section, name string, dismissedID int64, at time.Time) store.CloseS
 }
 
 func TestCloseStories(t *testing.T) {
+	t.Parallel()
 	t.Run("Close events are kept apart from the events", func(t *testing.T) {
 		st, _, userID, _ := readingStore(t)
 		storetest.AddEdition(t, st, userID, topicEdition(t, "2026-12-15", 0, 1))
@@ -361,6 +363,7 @@ func TestCloseStories(t *testing.T) {
 }
 
 func TestEditionCandidatesClose(t *testing.T) {
+	t.Parallel()
 	t.Run("A page close to a dismissal does not come back", func(t *testing.T) {
 		st, path, userID, otherID := newsStore(t)
 		at := editionTime.Add(-time.Hour)

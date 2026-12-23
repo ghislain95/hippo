@@ -29,6 +29,7 @@ func withoutTypeDescription(lines []string) []string {
 // TestMigrationTypeDescription checks the migration of the description of a content type
 // (content-type-create design D1), on the pinned driver.
 func TestMigrationTypeDescription(t *testing.T) {
+	t.Parallel()
 	// before is a database just before the migration: the seven starting types, a live proposed type
 	// and a deleted one, of version12.
 	before := func(t *testing.T) string {

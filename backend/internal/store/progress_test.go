@@ -14,6 +14,7 @@ import (
 // live item's state in the transaction, hands it to the rule with the store's clock, and writes
 // only a state that differs.
 func TestUpdateReading(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("a changed state is written with a new change_seq and updated_at", func(t *testing.T) {

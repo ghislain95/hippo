@@ -13,6 +13,7 @@ import (
 // tags go from the start of their chains, a target stays as long as what points at it, and a
 // former name goes after 30 days, before the tags.
 func TestPurgeTypesAndTags(t *testing.T) {
+	t.Parallel()
 	t.Run("Merged types are purged in their order", func(t *testing.T) {
 		e := newResultsEnv(t)
 		now := e.clock.Now()

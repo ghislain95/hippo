@@ -48,6 +48,7 @@ func version12(t *testing.T) (store.Version6ForTest, string) {
 }
 
 func TestMigrationTypesAndTags(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 
 	t.Run("adds null columns and an empty table, changes no row and leaves the sequence", func(t *testing.T) {

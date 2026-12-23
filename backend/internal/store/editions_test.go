@@ -59,6 +59,7 @@ func wantEditions(t *testing.T, path, userID string, want ...store.Edition) {
 }
 
 func TestEditionFacts(t *testing.T) {
+	t.Parallel()
 	facts := func(t *testing.T, st *store.Store, userID string) store.EditionFacts {
 		t.Helper()
 		got, err := st.EditionFacts(t.Context(), userID, "2026-12-16", editionTime)
@@ -143,6 +144,7 @@ func TestEditionFacts(t *testing.T) {
 }
 
 func TestEditionCandidates(t *testing.T) {
+	t.Parallel()
 	oldest := editionTime.Add(-48 * time.Hour)
 	// collect has the source key of userID announce, at at, one article published at published.
 	collect := func(t *testing.T, st *store.Store, path, userID, key, name string, at, published time.Time) {
@@ -271,6 +273,7 @@ func TestEditionCandidates(t *testing.T) {
 // TestEditionCandidatesLinkOnly checks that a page a link-only source announced is kept from the AI
 // wherever it comes from, whenever that was (RG-112).
 func TestEditionCandidatesLinkOnly(t *testing.T) {
+	t.Parallel()
 	st, path, userID, otherID := newsStore(t)
 	for _, id := range []string{userID, otherID} {
 		storetest.StartNews(t, st, id, octet, phare)
@@ -303,6 +306,7 @@ func TestEditionCandidatesLinkOnly(t *testing.T) {
 }
 
 func TestEditionCandidatesGiven(t *testing.T) {
+	t.Parallel()
 	t.Run("a page an edition of the user gave is left out, whatever its source and the date of that edition", func(t *testing.T) {
 		st, path, userID, otherID := newsStore(t)
 		at := editionTime.Add(-time.Hour)
@@ -326,6 +330,7 @@ func TestEditionCandidatesGiven(t *testing.T) {
 }
 
 func TestSaveEdition(t *testing.T) {
+	t.Parallel()
 	t.Run("keeps the edition with its groups and articles in order, one a day for each user", func(t *testing.T) {
 		st, path, userID, otherID := newsStore(t)
 		edition, others := editionOf("2026-12-16", editionTime), editionOf("2026-12-16", editionTime)
@@ -381,6 +386,7 @@ func TestSaveEdition(t *testing.T) {
 }
 
 func TestPurgeEditions(t *testing.T) {
+	t.Parallel()
 	t.Run("deletes the editions made before the cutoff, of every user, with all they hold", func(t *testing.T) {
 		st, path, userID, otherID := newsStore(t)
 		cutoff := editionTime
@@ -410,6 +416,7 @@ func TestPurgeEditions(t *testing.T) {
 }
 
 func TestToldStories(t *testing.T) {
+	t.Parallel()
 	told := func(t *testing.T, st *store.Store, userID, from, to string) []store.ToldStory {
 		t.Helper()
 		got, err := st.ToldStories(t.Context(), userID, from, to)

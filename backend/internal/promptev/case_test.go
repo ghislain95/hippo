@@ -104,6 +104,35 @@ func TestLoad(t *testing.T) {
 			expected: linkExpected.with("max_missing_facts", 2), want: "max_missing_facts",
 		},
 		{name: "an empty text to look up", input: linkInput, expected: linkExpected.with("must_contain", []string{" "}), want: "must_contain"},
+		// What the user already has (analysis-prompt-13 design D11).
+		{name: "an unknown member of a shelf", input: linkInput.with("shelves", []object{{"category": "Cuisine", "title": []string{"x"}}}), expected: linkExpected, want: "title"},
+		{name: "an unknown member of a created type", input: linkInput.with("created_types", []object{{"key": "podcast", "name": "Podcast", "status": "active"}}), expected: linkExpected, want: "status"},
+		{name: "a shelf that holds nothing", input: linkInput.with("shelves", []object{{"category": "Cuisine"}}), expected: linkExpected, want: "shelves"},
+		{name: "a shelf with an empty title", input: linkInput.with("shelves", []object{{"category": "Cuisine", "by_hand": []string{" "}}}), expected: linkExpected, want: "shelves"},
+		{name: "a shelf under a category the tree does not have", input: linkInput.with("shelves", []object{{"category": "Sport › Course"}}), expected: linkExpected, want: "Sport"},
+		{
+			name:     "a description for a category of the tree",
+			input:    linkInput.with("shelves", []object{{"category": "Cuisine", "description": "Autre.", "titles": []string{"x"}}}),
+			expected: linkExpected, want: "Cuisine",
+		},
+		{
+			name:     "a proposed category without an item it was proposed for",
+			input:    linkInput.with("shelves", []object{{"category": "Santé", "proposed": true, "description": "Sommeil.", "by_hand": []string{"x"}}}),
+			expected: linkExpected, want: "Santé",
+		},
+		{name: "a key that Hippo does not make from the name", input: linkInput.with("created_types", []object{{"key": "pod", "name": "Podcast"}}), expected: linkExpected, want: "podcast"},
+		{name: "a created type that is a starting one", input: linkInput.with("created_types", []object{{"key": "tip", "name": "Tip"}}), expected: linkExpected, want: "tip"},
+		{name: "an unknown chosen type", input: linkInput.with("chosen_type", "podcast"), expected: linkExpected, want: "chosen_type"},
+		{name: "an unknown chosen category", input: linkInput.with("chosen_category", "Santé"), expected: linkExpected, want: "chosen_category"},
+		// What the answer gives beside its fiche.
+		{name: "a negative number of other categories", input: linkInput, expected: linkExpected.with("max_secondary", -1), want: "max_secondary"},
+		{name: "an empty subject", input: linkInput, expected: linkExpected.with("subjects", []string{""}), want: "subjects"},
+		{name: "an empty word of the question", input: linkInput, expected: linkExpected.with("question_must_not_contain", []string{""}), want: "question_must_not_contain"},
+		{name: "words of a question that is not expected", input: linkInput, expected: linkExpected.with("question_must_contain", []string{"douche"}), want: "question_must_contain"},
+		{
+			name: "a question expected of a note", input: object{"kind": "note", "user_note": "x"},
+			expected: linkExpected.with("web_question", true), want: "web_question",
+		},
 	}
 	for _, tt := range refused {
 		t.Run("refuses "+tt.name, func(t *testing.T) {
@@ -119,6 +148,14 @@ func TestLoad(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("a created type without a template of its own has a generic fiche", func(t *testing.T) {
+		t.Parallel()
+		folder := t.TempDir()
+		podcast := linkInput.with("created_types", []object{{"key": "podcast", "name": "Podcast"}})
+		writeCase(t, folder, "01-case", podcast, linkExpected.with("types", []string{"podcast"}).with("fiche_values", object{"key_points": []string{}}), nil)
+		load(t, folder)
+	})
 
 	t.Run("refuses a folder without any case", func(t *testing.T) {
 		t.Parallel()

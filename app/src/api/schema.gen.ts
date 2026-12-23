@@ -2753,11 +2753,11 @@ export interface components {
             code?: components["schemas"]["FicheCodeBlock"][];
             heading: string;
         };
-        /** Fiche : générique (type proposé) */
+        /** Fiche : générique (type sans fiche à lui) */
         FicheGeneric: {
             /** @description Points clés à retenir. */
             key_points: components["schemas"]["FicheTextList"];
-            /** @description Le contenu détaillé, organisé en sections. Liste vide si le résumé suffit. */
+            /** @description Tout le détail du contenu, une section par sujet, dans l'ordre utile à la lecture. Liste vide si le résumé suffit. */
             sections: components["schemas"]["FicheSection"][];
             /** @description L'essentiel en quelques phrases. */
             summary: components["schemas"]["FicheText"];
@@ -2767,7 +2767,7 @@ export interface components {
              */
             template: "generic";
         };
-        /** @description Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. Quatre sections au plus. */
+        /** @description Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Une section par sujet, autant que le contenu en demande, dans l'ordre utile à la lecture. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. */
         FicheExtraSections: components["schemas"]["FicheSection"][];
         /** Fiche : note perso */
         FicheNote: {

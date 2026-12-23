@@ -17,6 +17,7 @@ const newsFollowVersion = 27
 // TestMigrationNewsFollow checks the migration of the followed events (news-follow design D2, D11),
 // on the pinned driver.
 func TestMigrationNewsFollow(t *testing.T) {
+	t.Parallel()
 	const checkRefused, keyRefused = "CHECK constraint failed", "FOREIGN KEY constraint failed"
 
 	// before is a database just before the migration: the editions of beforeEditionText, and a

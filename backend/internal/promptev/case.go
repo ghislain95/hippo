@@ -58,6 +58,13 @@ type Input struct {
 	Image string `json:"image"`
 	// Tree names the categories the item is filed in: empty, the former starting tree (Case.Tree).
 	Tree string `json:"tree"`
+	// What the user already has: items filed in categories, and types of their own (Case.checkOwned).
+	Shelves      []Shelf       `json:"shelves"`
+	CreatedTypes []CreatedType `json:"created_types"`
+	// ChosenType and ChosenCategory are the type, by its key, and the category, by its path, that the
+	// user corrected by hand on the item (RG-60).
+	ChosenType     string `json:"chosen_type"`
+	ChosenCategory string `json:"chosen_category"`
 }
 
 // Expected is expected.json: what the answer must be (design D3 of prompt-eval).
@@ -67,7 +74,22 @@ type Expected struct {
 	Categories         []string `json:"categories"` // paths, « Dev › Java & Spring »
 	MayProposeCategory bool     `json:"may_propose_category"`
 	// ProposedUnder are the paths of the parents that a proposed category may have; empty: any.
-	ProposedUnder  []string `json:"proposed_under"`
+	ProposedUnder []string `json:"proposed_under"`
+	// CategoryBlocks makes an unexpected category blocking: the case is about it.
+	CategoryBlocks bool `json:"category_blocks"`
+	// AlsoIn are paths where the item must be, by its main category or another one, a category below
+	// counting too (RG-50). MaxSecondary bounds the others; nil: not checked, since 0 is a bound.
+	AlsoIn       []string `json:"also_in"`
+	MaxSecondary *int     `json:"max_secondary"`
+	// Subjects are pieces of names to find among the subjects kept (RG-34).
+	Subjects []string `json:"subjects"`
+	// WebQuestion tells whether a question to search is expected; nil: not checked. The words the
+	// question must hold are those of the one Hippo kept, the words it must not those of the one the AI
+	// wrote: it would leave to an outside service (RG-34).
+	WebQuestion            *bool    `json:"web_question"`
+	QuestionMustContain    []string `json:"question_must_contain"`
+	QuestionMustNotContain []string `json:"question_must_not_contain"`
+
 	ContentOK      *bool    `json:"content_ok"` // nil: not checked
 	Freshness      string   `json:"freshness"`  // empty: not checked
 	MustContain    []string `json:"must_contain"`
@@ -131,7 +153,11 @@ func loadCase(folder, name string) (Case, error) {
 	if err := c.checkInput(); err != nil {
 		return Case{}, fmt.Errorf("input.json: %w", err)
 	}
-	if _, err := c.Tree(); err != nil {
+	tree, err := c.Tree()
+	if err == nil {
+		err = c.checkOwned(tree)
+	}
+	if err != nil {
 		return Case{}, fmt.Errorf("input.json: %w", err)
 	}
 	if err := c.Expected.check(); err != nil {
@@ -139,6 +165,9 @@ func loadCase(folder, name string) (Case, error) {
 	}
 	if c.Expected.MaxMissingFacts != nil && !sourceOf(c).HasText() {
 		return Case{}, errors.New("expected.json: max_missing_facts: the case has no text to check")
+	}
+	if c.Expected.wantsQuestion() && c.Input.Kind != capture.KindLink {
+		return Case{}, errors.New("expected.json: web_question: Hippo keeps the question of a link only")
 	}
 	return c, nil
 }
@@ -245,10 +274,16 @@ func (e Expected) check() error {
 		return errors.New("max_extra_sections: want 0 or more")
 	case e.MaxMissingFacts != nil && *e.MaxMissingFacts < 0:
 		return errors.New("max_missing_facts: want 0 or more")
+	case e.MaxSecondary != nil && *e.MaxSecondary < 0:
+		return errors.New("max_secondary: want 0 or more")
+	case len(e.QuestionMustContain) > 0 && !e.wantsQuestion():
+		return errors.New("question_must_contain: no question is expected without web_question")
 	}
 	blank := func(s string) bool { return strings.TrimSpace(s) == "" }
 	for member, texts := range map[string][]string{
 		"must_contain": e.MustContain, "must_not_contain": e.MustNotContain, "code_verbatim": e.CodeVerbatim,
+		"also_in": e.AlsoIn, "subjects": e.Subjects,
+		"question_must_contain": e.QuestionMustContain, "question_must_not_contain": e.QuestionMustNotContain,
 	} {
 		if slices.ContainsFunc(texts, blank) {
 			return fmt.Errorf("%s: an empty text checks nothing", member)
@@ -257,14 +292,48 @@ func (e Expected) check() error {
 	return e.checkFicheMembers()
 }
 
+// wantsQuestion tells whether a question to search is expected.
+func (e Expected) wantsQuestion() bool { return e.WebQuestion != nil && *e.WebQuestion }
+
+// genericTemplate is the template of the fiche of a type without one of its own (RG-57).
+const genericTemplate = "generic"
+
 // templates are the templates a fiche may have: the key of an accepted type, and generic for a
-// proposed one (docs/prompt/schemas/classify-item.schema.json).
-func (e Expected) templates() []string {
-	templates := slices.Clone(e.Types)
-	if e.MayProposeType {
-		templates = append(templates, "generic")
+// proposed one or one the user created (docs/prompt/schemas/classify-item.schema.json).
+func (e Expected) templates() ([]string, error) {
+	members, err := ficheMembers()
+	if err != nil {
+		return nil, err
 	}
-	return templates
+	templates := slices.Clone(e.Types)
+	for i, key := range templates {
+		if _, ok := members[key]; !ok {
+			templates[i] = genericTemplate
+		}
+	}
+	if e.MayProposeType {
+		templates = append(templates, genericTemplate)
+	}
+	return templates, nil
+}
+
+// ficheMembers returns the schema of each member of the fiche of each template, by its name.
+func ficheMembers() (map[string]map[string]any, error) {
+	var bundle struct {
+		Defs map[string]struct {
+			Properties map[string]any `json:"properties"`
+		} `json:"$defs"`
+	}
+	if err := json.Unmarshal(schema.ClassifyItem, &bundle); err != nil {
+		return nil, fmt.Errorf("read the fiche schemas: %w", err)
+	}
+	members := map[string]map[string]any{}
+	for name, fiche := range bundle.Defs {
+		if template, ok := strings.CutPrefix(name, "fiche_"); ok {
+			members[template] = fiche.Properties
+		}
+	}
+	return members, nil
 }
 
 // extraSections is the member of the free sections in a fiche.
@@ -273,27 +342,27 @@ const extraSections = "extra_sections"
 // checkFicheMembers refuses a check on a member that no fiche of an accepted type has: an absent
 // member counts as null, and an absent list as empty, so a typo would pass unseen.
 func (e Expected) checkFicheMembers() error {
-	members := map[string]string{} // the expectation of each member
+	checked := map[string]string{} // the expectation of each member
 	for member := range e.FicheValues {
-		members[member] = "fiche_values"
+		checked[member] = "fiche_values"
 	}
 	if e.MaxExtraSections != nil {
-		members[extraSections] = "max_extra_sections"
+		checked[extraSections] = "max_extra_sections"
 	}
-	if len(members) == 0 {
+	if len(checked) == 0 {
 		return nil
 	}
-	var bundle struct {
-		Defs map[string]struct {
-			Properties map[string]any `json:"properties"`
-		} `json:"$defs"`
+	members, err := ficheMembers()
+	if err != nil {
+		return err
 	}
-	if err := json.Unmarshal(schema.ClassifyItem, &bundle); err != nil {
-		return fmt.Errorf("read the fiche schemas: %w", err)
+	templates, err := e.templates()
+	if err != nil {
+		return err
 	}
-	for member, expectation := range members {
-		if !slices.ContainsFunc(e.templates(), func(template string) bool {
-			_, ok := bundle.Defs["fiche_"+template].Properties[member]
+	for member, expectation := range checked {
+		if !slices.ContainsFunc(templates, func(template string) bool {
+			_, ok := members[template][member]
 			return ok
 		}) {
 			return fmt.Errorf("%s: no fiche of the expected types has a member %q", expectation, member)

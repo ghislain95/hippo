@@ -704,7 +704,7 @@ Each category of the starting tree of `metier.md` §6 SHALL carry the icon of th
 #### Scenario: An existing starting tree gets its icons
 - **GIVEN** a database at version 15 whose user has the 24 starting categories of before, untouched
 - **WHEN** the backend migrates it and the user lists the categories
-- **THEN** each of the 24 has the icon a new user's category of the same name has, « Actu tech » `newspaper`, and the same name, parent, colour and description as before
+- **THEN** each of the 24 has the icon a new user's category of the same name has, « Actu tech » `newspaper`, and the same name, parent and colour as before; its description is the one of before until the migration of the starting descriptions
 
 #### Scenario: A starting category keeps its icon where the user moved it
 - **GIVEN** a database at version 15 where the user created a root « Tech », moved « Dev », « IA », « Infra & DevOps » and « Actu tech » under it, and « Cloud » to the root
@@ -732,7 +732,7 @@ Each category of the starting tree of `metier.md` §6 SHALL carry the icon of th
 - **THEN** « Cuisine » has `icon` null and `display_icon` `folder`, and « Plantes » `tree`
 
 ### Requirement: A category has a position among its siblings
-Every answer that holds a category SHALL give its `position` among its siblings, the roots or the categories directly under one same category: a number from 1, or null when it has none. The order of the siblings is: those with a position first, by position, then the others by name; the server gives the positions, the client sorts. A category created, proposed by the AI, moved under another parent by an edit or given another parent by a merge MUST have none, and no sibling is written for it; an edit that keeps the parent, and a merge for its target and for a category others are reunited with, MUST keep it. A database migrated from version 16 SHALL give a null position to every category, writing no row (RG-72, RG-74, RG-90, RG-132, ADR-0032).
+Every answer that holds a category SHALL give its `position` among its siblings, the roots or the categories directly under one same category: a number from 1, or null when it has none. The order of the siblings is: those with a position first, by position, then the others by name; the server gives the positions, the client sorts. A category created, proposed by the AI, moved under another parent by an edit or given another parent by a merge MUST have none, and no sibling is written for it; an edit that keeps the parent, and a merge for its target and for a category others are reunited with, MUST keep it. A database migrated from version 16 SHALL give a null position to every category, writing no row for it (RG-72, RG-74, RG-90, RG-132, ADR-0032).
 
 #### Scenario: A category that arrives has no position
 - **GIVEN** « Ménage » and « Bricolage » arranged in that order under « Maison & quotidien », and « Plantes », arranged among the roots
@@ -756,8 +756,8 @@ Every answer that holds a category SHALL give its `position` among its siblings,
 
 #### Scenario: An existing database gives no position
 - **GIVEN** a database at version 16 with two users, their categories and a sync token of each
-- **WHEN** the backend migrates it
-- **THEN** every category of each user is listed with `position` null and is otherwise as before, the modification sequence is unchanged, and a sync with each token answers no row
+- **WHEN** the backend applies every migration before that of the starting descriptions, then that one too
+- **THEN** every category of each user is listed with `position` null; before the last migration, each is otherwise as before and the modification sequence is unchanged; and a sync with each token answers only the starting types and sub-categories it describes
 
 ### Requirement: An arrangement moves and orders categories in one write
 `PATCH /api/categories` SHALL apply together `moves`, each giving a category its new parent or none, and `orders`, each listing siblings in their order, then answer `204`. Moves are applied first; a move to the current parent changes nothing. Under the parent of an order, the listed categories that are there SHALL take the positions 1, 2, 3 and so on, and every other sibling lose its own; a listed category that is elsewhere MUST stay there unchanged. What is below a moved category follows it. Items, names, colours, icons and statuses MUST NOT change; only a category whose parent, position or displayed colour or icon changes is written, once (RG-51, RG-59, RG-72, RG-130, RG-132).

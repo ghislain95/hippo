@@ -65,6 +65,7 @@ func settle(t *testing.T, st *store.Store, userID string, id int64, tokens store
 }
 
 func TestReserveEditionCall(t *testing.T) {
+	t.Parallel()
 	limits := limitsAt(t, editionTime)
 
 	t.Run("records the highest cost of the call for its user, without token", func(t *testing.T) {
@@ -281,6 +282,7 @@ func TestReserveEditionCall(t *testing.T) {
 }
 
 func TestEditionSends(t *testing.T) {
+	t.Parallel()
 	st, path, userID, otherID := newsStore(t)
 	limits := limitsAt(t, editionTime)
 	date := editionTime.Format(time.DateOnly)
@@ -309,6 +311,7 @@ func TestEditionSends(t *testing.T) {
 }
 
 func TestSettleEditionCall(t *testing.T) {
+	t.Parallel()
 	limits := limitsAt(t, editionTime)
 	tokens := store.EditionTokens{Input: 62000, Output: 2000}
 

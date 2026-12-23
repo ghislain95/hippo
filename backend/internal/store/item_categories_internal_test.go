@@ -10,6 +10,7 @@ import (
 // (secondary-categories design D2, RG-50, ADR-0052). 1 is the main category unless said, 2 to 4 the
 // others.
 func TestFilingAfter(t *testing.T) {
+	t.Parallel()
 	id := func(id int64) *int64 { return &id }
 	sent := func(main *int64) Change[int64] { return Change[int64]{Set: true, Value: main} }
 	ids := func(ids ...int64) *[]int64 { return &ids }

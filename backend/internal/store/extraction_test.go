@@ -11,6 +11,7 @@ import (
 )
 
 func TestMigrationExtractionAttempts(t *testing.T) {
+	t.Parallel()
 	t.Run("refuses an attempt row for another user's item", func(t *testing.T) {
 		st, _ := openWithClock(t)
 		owner, other := newUser(t, st, "owner"), newUser(t, st, "other")
@@ -28,6 +29,7 @@ func TestMigrationExtractionAttempts(t *testing.T) {
 }
 
 func TestUserIDs(t *testing.T) {
+	t.Parallel()
 	t.Run("lists every user", func(t *testing.T) {
 		st, _ := openWithClock(t)
 		first, second := newUser(t, st, "a"), newUser(t, st, "b")
@@ -45,6 +47,7 @@ func TestUserIDs(t *testing.T) {
 }
 
 func TestQueuedItems(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("lists the queued items of the user, oldest first", func(t *testing.T) {
@@ -138,6 +141,7 @@ func TestQueuedItems(t *testing.T) {
 }
 
 func TestExtractionAttempts(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("a released attempt no longer marks the item and keeps no download under way", func(t *testing.T) {
@@ -233,6 +237,7 @@ func TestExtractionAttempts(t *testing.T) {
 }
 
 func TestWriteExtraction(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("writes the extraction columns, advances the sequence and drops the attempt", func(t *testing.T) {
@@ -348,6 +353,7 @@ func TestWriteExtraction(t *testing.T) {
 // TestStartExtractionAttemptOfDeletedItem: an extraction selected before a deletion cannot
 // recreate an attempt for the tombstone (design D7 of edit-and-delete).
 func TestStartExtractionAttemptOfDeletedItem(t *testing.T) {
+	t.Parallel()
 	t.Run("an attempt of a deleted item is refused and writes nothing", func(t *testing.T) {
 		st, _ := openWithClock(t)
 		ctx := context.Background()

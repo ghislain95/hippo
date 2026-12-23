@@ -37,12 +37,12 @@ func TestSectionHeadings(t *testing.T) {
 	}
 }
 
-// TestSectionLimits: the bounds that a moved section keeps are those of the schema, or of its words.
+// TestSectionLimits: the bound that a moved section keeps is that of the schema, which has no other.
 func TestSectionLimits(t *testing.T) {
 	if !strings.Contains(string(ClassifyItem), `"maxLength": 120`) || maxHeading != 120 {
 		t.Errorf("a heading has %d characters at most here, 120 in the schema", maxHeading)
 	}
-	if !strings.Contains(string(ClassifyItem), "Quatre sections au plus.") || maxExtraSections != 4 {
-		t.Errorf("%d free sections at most here, four in the schema", maxExtraSections)
+	if strings.Contains(string(ClassifyItem), "sections au plus") {
+		t.Error("the schema bounds the number of free sections: a moved one has no such bound")
 	}
 }

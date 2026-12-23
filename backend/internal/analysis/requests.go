@@ -47,7 +47,7 @@ type RequestsConfig struct {
 	// Prompt is the fixed part of the prompt and the classify_item tool.
 	Prompt prompt.Prompt
 	// Referentiel is the référentiel of the user (LoadReferentiel), the same in every request.
-	Referentiel string
+	Referentiel UserReferentiel
 	// WithoutThinking forces the tool, which makes the model answer without thinking. By default the
 	// tool is offered and the model thinks first, when it can (haiku-5-5 design D14).
 	WithoutThinking bool
@@ -92,10 +92,12 @@ type Requests struct {
 	copyW, copyR *os.File // the image copy, created at the first image
 
 	segments map[string]segment
+	notes    map[string]string // the capture note each request holds, by item
 	ids      []string
 	end      int64              // size of the segment file
 	body     int64              // size of the body of every segment written
 	without  int                // images sent without their copy
+	renewals int                // times Renew gave it another référentiel
 	pending  []imageWithoutCopy // images without copy of the request being written
 	closed   bool
 }
@@ -103,7 +105,7 @@ type Requests struct {
 // NewRequests creates the segment file of a batch and prepares the parts every request shares.
 func NewRequests(cfg RequestsConfig) (*Requests, error) {
 	switch {
-	case cfg.UserID == "" || cfg.Model == "" || cfg.Referentiel == "":
+	case cfg.UserID == "" || cfg.Model == "" || cfg.Referentiel.Text == "":
 		return nil, errors.New("request writer: user, model and référentiel are required")
 	case cfg.Prompt.Fixed == "" || cfg.Prompt.ToolDescription == "" || len(cfg.Prompt.InputSchema) == 0:
 		return nil, errors.New("request writer: the prompt is not loaded")
@@ -127,8 +129,41 @@ func NewRequests(cfg RequestsConfig) (*Requests, error) {
 	}
 	return &Requests{
 		cfg: cfg, limit: limit, shared: shared, segW: segW, segR: segR,
-		segments: map[string]segment{}, body: int64(len(bodyOpen) + len(bodyClose)),
+		segments: map[string]segment{}, notes: map[string]string{}, body: int64(len(bodyOpen) + len(bodyClose)),
 	}, nil
+}
+
+// Notes are the capture notes that the requests hold, by item.
+func (r *Requests) Notes() map[string]string { return r.notes }
+
+// ShownItems are the ids of the items whose titles the requests show, all different.
+func (r *Requests) ShownItems() []string { return r.cfg.Referentiel.ShownItems }
+
+// Renew drops every request written and gives r another référentiel, read now from catalog, because the
+// title of an item it showed may no longer leave: with titles the first time, without any after, so
+// that titles that keep changing never hold a send (RG-12, analysis-prompt-13 design D2). The caller
+// writes the requests again.
+func (r *Requests) Renew(ctx context.Context, catalog Catalog) error {
+	return r.renew(ctx, catalog, r.renewals == 0)
+}
+
+func (r *Requests) renew(ctx context.Context, catalog Catalog, titles bool) error {
+	cfg := r.cfg
+	var err error
+	if cfg.Referentiel, err = LoadReferentiel(ctx, catalog, cfg.UserID, titles); err != nil {
+		return err
+	}
+	shared, err := sharedParams(cfg)
+	if err != nil {
+		return err
+	}
+	if err := r.segW.Truncate(0); err != nil {
+		return fmt.Errorf("%w: truncate: %w", errStorage, pathless(err))
+	}
+	r.cfg, r.shared = cfg, shared
+	r.segments, r.notes, r.ids, r.end, r.body, r.without = map[string]segment{}, map[string]string{}, nil, 0, int64(len(bodyOpen)+len(bodyClose)), 0
+	r.renewals++
+	return nil
 }
 
 // sharedParams returns `"tools":…,"tool_choice":…,"system":[…],"thinking":…,"output_config":…`:
@@ -172,7 +207,7 @@ func sharedParams(cfg RequestsConfig) ([]byte, error) {
 		ToolChoice: toolChoice{Type: "auto"},
 		System: []textBlock{
 			{Type: "text", Text: cfg.Prompt.Fixed},
-			{Type: "text", Text: cfg.Referentiel, CacheControl: &cacheControl{Type: "ephemeral"}},
+			{Type: "text", Text: cfg.Referentiel.Text, CacheControl: &cacheControl{Type: "ephemeral"}},
 		},
 	}
 	if !cfg.thinks() {
@@ -268,6 +303,9 @@ func (r *Requests) Add(ctx context.Context, item store.AnalysisQueueItem) (added
 	}
 	r.segments[item.ID] = segment{offset: r.end, length: length, prefix: prefix}
 	r.ids = append(r.ids, item.ID)
+	if item.UserNote != nil {
+		r.notes[item.ID] = *item.UserNote
+	}
 	r.end += length
 	r.body += separator + length
 	// Only an image whose request is kept is logged and counted as sent without its copy.

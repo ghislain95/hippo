@@ -124,20 +124,22 @@ lint-backend: ## Lint the Go code (golangci-lint, depguard architecture rules)
 	cd backend && golangci-lint run ./...
 
 # The default limit of go test (10 minutes per package) catches a hung test: since the tests
-# open a copy of a migrated database and those of internal/httpapi run in parallel
-# (docs/dev/testing.md), the longest package under -race on a CI runner takes under 5 minutes
-# (internal/analysis, 275 s on 2026-12-07).
-# PART plays a part of the packages, for the parallel jobs of the CI: httpapi, analysis (with the
-# store and the commands that take long), or others, which is every package that the two first leave, so that a new package is never forgotten.
+# open a copy of a migrated database and those of the longest packages run in parallel
+# (docs/dev/testing.md), a package under -race on a CI runner stays well under it. internal/store,
+# played one test after another beside internal/analysis, reached it on 2026-12-23.
+# PART plays a part of the packages, for the parallel jobs of the CI: httpapi, store, analysis (with
+# the commands that take long), or others, which is every package that the first three leave, so that
+# a new package is never forgotten.
 TEST_PART_httpapi := /internal/httpapi$$
-TEST_PART_analysis := /internal/(analysis|store)$$|/cmd/(hippo|tryedition)$$
+TEST_PART_store := /internal/store$$
+TEST_PART_analysis := /internal/analysis$$|/cmd/(hippo|tryedition)$$
 .PHONY: test-backend
-test-backend: ## Run the Go tests (unit and integration on a real SQLite), with the race detector (PART=httpapi|analysis|others)
+test-backend: ## Run the Go tests (unit and integration on a real SQLite), with the race detector (PART=httpapi|store|analysis|others)
 	@cd backend && case "$(PART)" in \
 		"") packages=./... ;; \
-		others) packages=$$(go list ./... | grep -Ev '$(TEST_PART_httpapi)|$(TEST_PART_analysis)') ;; \
-		httpapi|analysis) packages=$$(go list ./... | grep -E '$(TEST_PART_$(PART))') ;; \
-		*) echo "PART: httpapi, analysis or others" >&2; exit 2 ;; \
+		others) packages=$$(go list ./... | grep -Ev '$(TEST_PART_httpapi)|$(TEST_PART_store)|$(TEST_PART_analysis)') ;; \
+		httpapi|store|analysis) packages=$$(go list ./... | grep -E '$(TEST_PART_$(PART))') ;; \
+		*) echo "PART: httpapi, store, analysis or others" >&2; exit 2 ;; \
 	esac && echo "go test -race -cover: $(or $(PART),every package)" && go test -race -cover $$packages
 
 # Under the race detector the child accepts a longer decoding (framegrab.MaxSoftStop): the bound of

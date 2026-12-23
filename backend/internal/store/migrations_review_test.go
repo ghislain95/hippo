@@ -26,6 +26,7 @@ func version10(t *testing.T) (store.Version6ForTest, string) {
 }
 
 func TestMigrationReview(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 
 	t.Run("creates an empty settings table and changes no existing row", func(t *testing.T) {

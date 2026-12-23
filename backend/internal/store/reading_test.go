@@ -93,6 +93,7 @@ func words(q string) []string { return strings.Fields(q) }
 func at(hour, minute int) time.Time { return time.Date(2026, 11, 2, hour, minute, 0, 0, time.UTC) }
 
 func TestListItemsOrder(t *testing.T) {
+	t.Parallel()
 	t.Run("lists the user's live items newest first, then by greater id", func(t *testing.T) {
 		e := newListEnv(t)
 		x1, x2, x3 := e.item(t, e.owner, ""), e.item(t, e.owner, ""), e.item(t, e.owner, "")
@@ -164,6 +165,7 @@ func TestListItemsOrder(t *testing.T) {
 }
 
 func TestListItemsFilters(t *testing.T) {
+	t.Parallel()
 	t.Run("type selects the items of a live content type", func(t *testing.T) {
 		e := newListEnv(t)
 		recipe, tip := e.item(t, e.owner, ""), e.item(t, e.owner, "")
@@ -269,6 +271,7 @@ func TestListItemsFilters(t *testing.T) {
 }
 
 func TestListItemsSearch(t *testing.T) {
+	t.Parallel()
 	t.Run("every word must match, from the start of a word, ignoring case and accents", func(t *testing.T) {
 		e := newListEnv(t)
 		both, kube := e.item(t, e.owner, "Kubernetes et Docker"), e.item(t, e.owner, "Kubernetes avancé")
@@ -367,6 +370,7 @@ func TestListItemsSearch(t *testing.T) {
 }
 
 func TestListItemsLoading(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("a page of 100 items answers each item with exactly its own tags and assets", func(t *testing.T) {
@@ -487,6 +491,7 @@ func idsOf(items []store.Item) []string {
 // separators for unicode61 (read-api design D4). The word is an empty phrase: no error, ignored
 // next to other words, and alone it matches nothing.
 func TestSearchWordWithoutToken(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	t.Run("a word the tokenizer keeps nothing of is ignored, and alone finds nothing", func(t *testing.T) {
 		e := newListEnv(t)

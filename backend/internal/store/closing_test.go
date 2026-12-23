@@ -20,6 +20,7 @@ func fivePerMillion(tokens store.BatchTokens) float64 {
 }
 
 func TestCloseBatch(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	tokens := store.BatchTokens{Input: 10000, Output: 2000, CacheCreation: 4000, CacheRead: 36000}
 
@@ -111,6 +112,7 @@ func TestCloseBatch(t *testing.T) {
 }
 
 func TestCloseBatchUnavailable(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("a batch closed without any read costs nothing and requeues its items", func(t *testing.T) {
@@ -213,6 +215,7 @@ func TestCloseBatchUnavailable(t *testing.T) {
 }
 
 func TestBatchesToFollow(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("lists the user's batches in progress and ended without cost, oldest first", func(t *testing.T) {
@@ -262,6 +265,7 @@ func TestBatchesToFollow(t *testing.T) {
 }
 
 func TestReferentielTags(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	// carried captures count notes of userID, each carrying the tags names (created once).
@@ -366,6 +370,7 @@ func TestReferentielTags(t *testing.T) {
 }
 
 func TestItemClassification(t *testing.T) {
+	t.Parallel()
 	t.Run("an analysed item carries its type, category, tags and fiche", func(t *testing.T) {
 		e := newResultsEnv(t)
 		batchID, ids := e.submitted(t, e.users[0], 1)

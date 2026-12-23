@@ -11,12 +11,12 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/promptev"
 )
 
-// TestRequestWithoutDescriptions proves that the measures of the eval set hold without a paid run
-// (content-type-create, design D6): a case plays the starting types, none described, and what
-// changes from one request to another, its référentiel and its message, is byte for byte what was
-// recorded on 22 December 2026 before a type could have a description (main, 43c92b1). The rest,
-// the fixed text and the tool, is that of prompt_version.
-func TestRequestWithoutDescriptions(t *testing.T) {
+// TestRecordedRequest pins what changes from one request of the eval set to another, its référentiel
+// and its message: a change of either shows here, before a paid run measures it. Recorded on
+// 23 December 2026 for prompt 13, the starting types and sub-categories described and the items of each
+// category counted (analysis-prompt-13, design D1 and D11). The rest, the fixed text and the tool, is
+// that of prompt_version.
+func TestRecordedRequest(t *testing.T) {
 	t.Parallel()
 	const name = "01-java-release-notes"
 	cases := load(t, filepath.Join("..", "..", "testdata", "eval"))

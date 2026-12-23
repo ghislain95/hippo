@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"slices"
 	"time"
+
+	"github.com/ghislain95/hippo/backend/internal/naming"
 )
 
 // MaxAttempts is the number of attempts after which an item is failed (RG-35).
@@ -117,10 +119,21 @@ type ProposedCategory struct {
 
 // Analysis is a response that passed the validation steps outside the database (design D5).
 type Analysis struct {
-	Type          TypeChoice
-	Template      string // the template of the fiche
-	Category      CategoryChoice
-	Tags          []string // normalised and distinct (RG-58)
+	Type     TypeChoice
+	Template string // the template of the fiche
+	Category CategoryChoice
+	// SecondaryCategoryIDs are the other categories, as the response gives them: those that do not
+	// suit are left out, never a reason to reject (RG-50).
+	SecondaryCategoryIDs []int64
+	Tags                 []string // normalised and distinct (RG-58)
+	// Subjects are what the item is about, in order: three at most, as written, distinct by
+	// naming.CategoryKey (RG-34).
+	Subjects []string
+	// WebQuestion is what to search on the internet to complete the fiche, nil for nothing (RG-34). It
+	// is left out when the capture note is no longer the one of the request: SentNote for a direct call,
+	// nil for none; NewBatch.Notes told that of a batch.
+	WebQuestion   *string
+	SentNote      *string
 	Title         string
 	FicheJSON     json.RawMessage
 	SearchText    string // the fiche flattened (ADR-0007)
@@ -137,6 +150,9 @@ type AnalysisWrite struct {
 	// Reason is set when a database step rejected the response (Reject*): the attempt was
 	// counted, nothing else written.
 	Reason string
+	// LeftOutCategories is the number of other categories of the response that were left out, 0 when
+	// the user's own were kept.
+	LeftOutCategories int
 }
 
 // resultTarget is where a result comes from, and so which items it may be written on (design
@@ -196,7 +212,23 @@ type lockedItem struct {
 	typeID     sql.Null[int64]
 	categoryID sql.Null[int64]
 	userEdited []string
+	private    bool
+	// note is the capture note, and noteChanged tells that it is no longer that of the last batch.
+	note        sql.Null[string]
+	noteChanged bool
 }
+
+// readAnotherNote tells whether the request that a answers for target held another capture note than
+// that of i (RG-12, RG-34).
+func (i lockedItem) readAnotherNote(target resultTarget, a Analysis) bool {
+	if !target.direct {
+		return i.noteChanged
+	}
+	return i.note.Valid != (a.SentNote != nil) || i.note.Valid && i.note.V != *a.SentNote
+}
+
+// corrected tells whether the user corrected field, one of the edited* fields, by hand (RG-60).
+func (i lockedItem) corrected(field string) bool { return slices.Contains(i.userEdited, field) }
 
 // lockItem reads the item itemID of userID inside tx and tells whether the target may write it
 // and it is not deleted (design D4 of apply-batch-results, D3 of analyze-and-retry). A
@@ -211,9 +243,10 @@ func lockItem(ctx context.Context, tx *sql.Tx, userID, itemID string, target res
 	)
 	err := tx.QueryRowContext(ctx,
 		`SELECT `+inTarget+`, deleted_at IS NOT NULL, status = 'failed', attempts, last_error, incomplete_retried, type_id,
-		   category_id, user_edited
+		   category_id, user_edited, is_private, user_note, note_changed
 		 FROM items WHERE user_id = ? AND id = ?`, append(target.targetArgs(), userID, itemID)...).Scan(
-		&matches, &deleted, &failed, &item.attempts, &item.lastError, &item.retried, &item.typeID, &item.categoryID, &userEdited)
+		&matches, &deleted, &failed, &item.attempts, &item.lastError, &item.retried, &item.typeID, &item.categoryID, &userEdited, &item.private,
+		&item.note, &item.noteChanged)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return lockedItem{}, SettledNotSubmitted, nil
@@ -393,7 +426,9 @@ type Provenance struct {
 // counts one attempt as an invalid response, in the same transaction, and writes nothing else:
 // no proposal, no tag (RG-35). Otherwise, in order: the proposed type is created or reused, the
 // proposed category's parent corrected and its normalised name matched or created (RG-53 to
-// RG-57, RG-59), the tags reused or created (RG-58), each new row with its own change_seq;
+// RG-57, RG-59), the other categories resolved on the final main one (suitingCategories, RG-50), the
+// subjects replaced and the question too, none when the capture note is no longer the one of the request
+// (RG-34), the tags reused or created (RG-58), each new row with its own change_seq;
 // nothing existing is changed (RG-56). A field of user_edited keeps its value and proposes
 // nothing (RG-61). The item gets status analyzed, the model, prompt and envelope versions of
 // its batch row (RG-64), and its failure counters reset. When it already had a fiche, its
@@ -453,7 +488,7 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, itemID st
 	}
 
 	// Validation steps that read the database; nothing is written before they all pass.
-	chosenType, reason, err := checkType(ctx, tx, a)
+	chosenType, reason, err := checkType(ctx, tx, item, a)
 	var chosenCategory int64
 	if err == nil && reason == "" {
 		chosenCategory, reason, err = checkCategory(ctx, tx, userID, a.Category)
@@ -468,8 +503,8 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, itemID st
 
 	now := s.now().UTC()
 	date := now.Format(TimeLayout)
-	typeID, categoryID := item.typeID, item.categoryID
-	if !slices.Contains(item.userEdited, editedContentType) {
+	typeID, categoryID, leftOut := item.typeID, item.categoryID, 0
+	if !item.corrected(editedContentType) {
 		if chosenType == 0 {
 			if chosenType, err = insertProposedType(ctx, tx, *a.Type.Proposed, date); err != nil {
 				return AnalysisWrite{}, err
@@ -477,16 +512,31 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, itemID st
 		}
 		typeID = sql.Null[int64]{V: chosenType, Valid: true}
 	}
-	if !slices.Contains(item.userEdited, editedCategory) {
+	if !item.corrected(editedCategory) {
 		// The id the answer ends at, never the one it names: that one may be a tombstone.
 		if a.Category.Proposed != nil {
 			if chosenCategory, err = resolveProposedCategory(ctx, tx, userID, *a.Category.Proposed, date); err != nil {
 				return AnalysisWrite{}, err
 			}
 		}
-		categoryID = sql.Null[int64]{V: chosenCategory, Valid: true}
+		others, err := suitingCategories(ctx, tx, userID, chosenCategory, a.SecondaryCategoryIDs)
+		if err != nil {
+			return AnalysisWrite{}, err
+		}
+		filed := newFiling(&chosenCategory, others)
+		// Even without any: those of the former analysis go (RG-61).
+		if err := replaceSecondaryCategories(ctx, tx, userID, itemID, filed.others); err != nil {
+			return AnalysisWrite{}, err
+		}
+		categoryID, leftOut = sql.Null[int64]{V: *filed.main, Valid: true}, len(a.SecondaryCategoryIDs)-len(filed.others)
 	}
-	if !slices.Contains(item.userEdited, editedTags) {
+	if item.readAnotherNote(target, a) {
+		a.WebQuestion = nil
+	}
+	if err := replaceSubjects(ctx, tx, userID, itemID, a.Subjects); err != nil {
+		return AnalysisWrite{}, err
+	}
+	if !item.corrected(editedTags) {
 		tagIDs := make([]int64, 0, len(a.Tags))
 		for _, name := range a.Tags {
 			id, err := resolveAnswerTag(ctx, tx, userID, name, date)
@@ -513,12 +563,13 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, itemID st
 	result, err := tx.ExecContext(ctx,
 		`UPDATE items SET status = 'analyzed', `+clearBatch+`type_id = ?, category_id = ?, title = ?, fiche_json = ?,
 		   search_text = ?, language = ?, freshness = ?, content_ok = ?, content_issue = ?, model = ?, prompt_version = ?,
-		   envelope_version = ?, schema_version = ?, analyzed_at = ?, updated_at = ?, attempts = 0, last_error = NULL,
+		   envelope_version = ?, schema_version = ?, web_question = ?, analyzed_at = ?, updated_at = ?, attempts = 0, last_error = NULL,
 		   incomplete_retried = 0, read_progress = CASE WHEN fiche_json IS NULL THEN read_progress ELSE 0 END,
 		   change_seq = ?`+targetWhere,
 		append([]any{
 			target.clearArg(), typeID, categoryID, a.Title, string(a.FicheJSON), a.SearchText, a.Language, a.Freshness,
-			boolInt(a.ContentOK), a.ContentIssue, p.Model, p.PromptVersion, p.EnvelopeVersion, a.SchemaVersion, analyzedAt, date, seq,
+			boolInt(a.ContentOK), a.ContentIssue, p.Model, p.PromptVersion, p.EnvelopeVersion, a.SchemaVersion,
+			a.WebQuestion, analyzedAt, date, seq,
 		}, target.whereArgs(userID, itemID)...)...)
 	if err != nil {
 		return AnalysisWrite{}, fmt.Errorf("write item: %w", err)
@@ -534,7 +585,7 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, itemID st
 	if _, err := raiseItemCost(ctx, tx, userID, itemID, target.costUSD); err != nil {
 		return AnalysisWrite{}, err
 	}
-	return AnalysisWrite{Settlement: SettledAnalyzed}, nil
+	return AnalysisWrite{Settlement: SettledAnalyzed, LeftOutCategories: leftOut}, nil
 }
 
 // latestAnalysisQuery reads the latest analysis date of a user, tombstones included, from the
@@ -584,7 +635,12 @@ func nextAnalysisDate(ctx context.Context, tx *sql.Tx, userID string, now time.T
 // deleted by hand or merged into one deleted since, is free for a proposal, which takes its row back
 // (insertProposedType); chosen without being proposed, it is a rejection, as a category deleted by
 // hand is (content-type-create design D3).
-func checkType(ctx context.Context, tx *sql.Tx, a Analysis) (int64, string, error) {
+//
+// The fiche of an item whose type was corrected by hand is in the format of that type, generic when
+// it has none, whatever type the answer names: that one is not written (RG-60, analysis-prompt-13
+// design D4). An item that became private meanwhile keeps the fiche received, in the format of the
+// type the answer names: nothing can be asked again (RG-12, RG-14).
+func checkType(ctx context.Context, tx *sql.Tx, item lockedItem, a Analysis) (int64, string, error) {
 	key := a.Type.Key
 	if a.Type.Proposed != nil {
 		key = a.Type.Proposed.Key
@@ -606,6 +662,11 @@ func checkType(ctx context.Context, tx *sql.Tx, a Analysis) (int64, string, erro
 	if found && !deleted && a.Type.Proposed == nil && hasTemplate {
 		want = key
 	}
+	if item.corrected(editedContentType) && item.typeID.Valid && !item.private {
+		if want, err = templateOf(ctx, tx, item.typeID.V); err != nil {
+			return 0, "", err
+		}
+	}
 	if a.Template != want {
 		return 0, RejectTemplate, nil
 	}
@@ -625,6 +686,22 @@ func checkType(ctx context.Context, tx *sql.Tx, a Analysis) (int64, string, erro
 	return 0, RejectUnknownType, nil
 }
 
+// templateOf returns the template of the fiche of the content type id: its key, or the generic one
+// when it has none of its own (RG-57).
+func templateOf(ctx context.Context, tx *sql.Tx, id int64) (string, error) {
+	var (
+		key         string
+		hasTemplate bool
+	)
+	if err := tx.QueryRowContext(ctx, `SELECT key, has_template FROM content_types WHERE id = ?`, id).Scan(&key, &hasTemplate); err != nil {
+		return "", fmt.Errorf("read the template of content type %d: %w", id, err)
+	}
+	if !hasTemplate {
+		return genericTemplate, nil
+	}
+	return key, nil
+}
+
 // checkCategory runs the category step of the validation (design D6 step 3). It returns the id of
 // the category to file the item under, 0 for a proposed one, or a rejection reason: a chosen id
 // must be a live category of userID, or one merged into a live one, which is then the category
@@ -642,6 +719,55 @@ func checkCategory(ctx context.Context, tx *sql.Tx, userID string, c CategoryCho
 		return 0, RejectUnknownCategory, nil
 	}
 	return id, "", nil
+}
+
+// maxAnswerCategories is the number of other categories an analysis gives an item at most; by hand
+// there is no bound (RG-50).
+const maxAnswerCategories = 2
+
+// suitingCategories returns the other categories of a response that suit an item of userID filed in
+// main, a live category, in their order and two at most: each id leads to the live category its merges
+// end at, which is neither main, nor above or below it, nor kept already. The others are left out,
+// unknown ones included, never a reason to reject (RG-41, RG-50, RG-74, analysis-prompt-13 design D5).
+func suitingCategories(ctx context.Context, tx *sql.Tx, userID string, main int64, ids []int64) ([]int64, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	tree, err := readCategoryTree(ctx, tx, userID)
+	if err != nil {
+		return nil, err
+	}
+	var kept []int64
+	for _, id := range ids {
+		if len(kept) == maxAnswerCategories {
+			break
+		}
+		final, found, err := finalTarget(ctx, tx, userID, id)
+		if err != nil {
+			return nil, err
+		}
+		if !found || final == main || tree.isBelow(final, main) || tree.isBelow(main, final) || slices.Contains(kept, final) {
+			continue
+		}
+		kept = append(kept, final)
+	}
+	return kept, nil
+}
+
+// replaceSubjects sets the subjects of the item itemID of userID to names, in their order, inside tx.
+// They are not synced: the change_seq of the item is the caller's.
+func replaceSubjects(ctx context.Context, tx *sql.Tx, userID, itemID string, names []string) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM item_subjects WHERE user_id = ? AND item_id = ?`, userID, itemID); err != nil {
+		return fmt.Errorf("replace subjects: %w", err)
+	}
+	for i, name := range names {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO item_subjects (item_id, user_id, position, name, normalized_name) VALUES (?, ?, ?, ?, ?)`,
+			itemID, userID, i+1, name, naming.CategoryKey(name)); err != nil {
+			return fmt.Errorf("replace subjects: %w", err)
+		}
+	}
+	return nil
 }
 
 // BatchTokens are the token sums of a batch's succeeded lines, as batches records them (RG-80).

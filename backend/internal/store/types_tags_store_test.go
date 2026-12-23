@@ -15,6 +15,7 @@ import (
 // the scenarios of internal/httpapi cannot see from the API.
 
 func TestUpdateContentType(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	name := func(s string) *string { return &s }
 
@@ -67,6 +68,7 @@ func TestUpdateContentType(t *testing.T) {
 }
 
 func TestCreateContentTypeStore(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	podcast := store.ContentTypeCreate{Name: "Podcast", Key: "podcast"}
 
@@ -131,6 +133,7 @@ func TestCreateContentTypeStore(t *testing.T) {
 }
 
 func TestDeleteContentTypeStore(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("the refusals come in their order and write nothing", func(t *testing.T) {
@@ -179,6 +182,7 @@ func TestDeleteContentTypeStore(t *testing.T) {
 }
 
 func TestMergeContentTypeStore(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("the refusals come in their order and write nothing", func(t *testing.T) {
@@ -263,6 +267,7 @@ func sameItem(a, b store.Item) bool {
 }
 
 func TestRenameTagStore(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("the old name is recorded, and dropped when a live tag takes it", func(t *testing.T) {
@@ -329,6 +334,7 @@ func TestRenameTagStore(t *testing.T) {
 }
 
 func TestMergeTagStore(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("items move once, former names follow, the tombstone comes last", func(t *testing.T) {

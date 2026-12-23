@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hippo.local/schemas/fiches/generic.schema.json",
-  "title": "Fiche : générique (type proposé)",
+  "title": "Fiche : générique (type sans fiche à lui)",
   "x-schema-version": 1,
   "type": "object",
   "additionalProperties": false,
@@ -15,7 +15,7 @@
     "sections": {
       "type": "array",
       "items": { "$ref": "_common.schema.json#/$defs/section" },
-      "description": "Le contenu détaillé, organisé en sections. Liste vide si le résumé suffit."
+      "description": "Tout le détail du contenu, une section par sujet, dans l'ordre utile à la lecture. Liste vide si le résumé suffit."
     },
     "key_points": {
       "$ref": "_common.schema.json#/$defs/textList",

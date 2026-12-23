@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/ghislain95/hippo/backend/internal/analysis/envelopetest"
 )
 
 func decodeAny(t *testing.T, raw []byte) any {
@@ -22,7 +24,7 @@ func decodeAny(t *testing.T, raw []byte) any {
 
 func answerWith(fiche string) []byte {
 	return []byte(`{"type":{"key":"tip"},"category":{"id":5},"tags":["a-b","c-d"],"title":"T","fiche":` + fiche +
-		`,"language":"fr","freshness":"timeless","content_ok":true,"content_issue":null}`)
+		`,"language":"fr","freshness":"timeless","content_ok":true,"content_issue":null,` + envelopetest.Rest + `}`)
 }
 
 // TestLinkMembers ties the links that RemoveLinks finds to the bundle: a new member whose name or

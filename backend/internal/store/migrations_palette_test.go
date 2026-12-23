@@ -286,7 +286,7 @@ func wantListed(t *testing.T, listed map[int64]store.SyncCategory, what string, 
 }
 
 // latestVersion is the version of a database the service opened: its last migration.
-const latestVersion = 34
+const latestVersion = 35
 
 // startService starts the service on the database at path: store.Open applies 00014 and the
 // migrations after it.
@@ -296,6 +296,7 @@ func startService(t *testing.T, path string) *store.Store {
 }
 
 func TestMigrationCategoryPalette(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 
 	// Requirement « The starting roots carry the colours of the category palette ».
@@ -636,15 +637,14 @@ func TestMigrationCategoryPalette(t *testing.T) {
 		}
 		before, sequence := dumpRows(t, db), sequenceOf(t, db)
 
-		startService(t, path)
-
-		db = rawDB(t, path)
+		db = upToDescriptions(t, path)
 		if after := withoutTypeDescription(dumpRows(t, db)); !slices.Equal(before, after) {
 			t.Errorf("rows changed by the migration:\nbefore %v\nafter  %v", before, after)
 		}
 		if got := sequenceOf(t, db); got != sequence {
 			t.Errorf("sequence = %d, want %d unchanged", got, sequence)
 		}
+		startService(t, path)
 		if got := storetest.MigrationVersion(t, path); got != latestVersion {
 			t.Errorf("version = %d, want %d", got, latestVersion)
 		}

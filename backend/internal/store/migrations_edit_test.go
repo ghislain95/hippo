@@ -23,6 +23,7 @@ func version9(t *testing.T) (store.Version6ForTest, string) {
 }
 
 func TestMigrationEditAndDelete(t *testing.T) {
+	t.Parallel()
 	t.Run("adds a zero purge horizon and keeps the sequence", func(t *testing.T) {
 		_, path := version9(t)
 		// Up to 00010 only: 00014 advances the sequence for the categories whose displayed colour

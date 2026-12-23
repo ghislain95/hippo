@@ -107,5 +107,6 @@ type ImageCopier interface {
 type Catalog interface {
 	ContentTypes(ctx context.Context) ([]store.ContentType, error)
 	Categories(ctx context.Context, userID string) ([]store.Category, error)
+	FiledItems(ctx context.Context, userID string, shown int) (map[int64]store.FiledItems, error)
 	ReferentielTags(ctx context.Context, userID string, limit int) ([]string, error)
 }

@@ -34,6 +34,7 @@ func planOf(t *testing.T, s *Store, query string, args ...any) string {
 
 // The columns of the review are those of an item, the six contents left out aside.
 func TestReviewColumns(t *testing.T) {
+	t.Parallel()
 	want := strings.NewReplacer("i.user_note", "NULL", "i.annotations", "NULL", "i.fiche_json", "NULL", "i.transcript", "NULL",
 		"i.screen_text", "NULL", "i.screen_shown", "NULL").Replace(itemColumns)
 	if reviewColumns != want || strings.Count(want, "NULL") != 6 {
@@ -44,6 +45,7 @@ func TestReviewColumns(t *testing.T) {
 // The plan of the review's date reads, on the pinned driver (morning-review design D1): the index
 // items_user_analyzed serves them in its order, without a sort nor a scan of the table.
 func TestReviewQueryPlans(t *testing.T) {
+	t.Parallel()
 	st, err := Open(t.Context(), filepath.Join(t.TempDir(), "hippo.db"))
 	if err != nil {
 		t.Fatalf("Open: %v", err)

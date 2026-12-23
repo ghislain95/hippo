@@ -51,6 +51,7 @@ func exportIDs(items []store.ExportItem) []string {
 }
 
 func TestExportPage(t *testing.T) {
+	t.Parallel()
 	t.Run("reads the live items in ascending capture order, by id within a date", func(t *testing.T) {
 		e := newListEnv(t)
 		a, b, c, d := e.item(t, e.owner, ""), e.item(t, e.owner, ""), e.item(t, e.owner, ""), e.item(t, e.owner, "")

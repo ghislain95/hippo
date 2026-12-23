@@ -33,6 +33,7 @@ func follow(t *testing.T, st *store.Store, userID, id string, origin store.Follo
 }
 
 func TestFollowCopy(t *testing.T) {
+	t.Parallel()
 	t.Run("the step is the event as the edition holds it, the facts and the disagreements with their sources", func(t *testing.T) {
 		st, _, userID, _ := readingStore(t)
 		edition := writtenOf("2026-12-16", editionTime)
@@ -60,6 +61,7 @@ func TestFollowCopy(t *testing.T) {
 }
 
 func TestFollowPurge(t *testing.T) {
+	t.Parallel()
 	// purgeStore is a store on clock, with the edition of 16 December 2026 of the owner, from which
 	// the owner follows two events.
 	purgeStore := func(t *testing.T) (st *store.Store, path, userID string, clock *testClock) {
@@ -144,6 +146,7 @@ func TestFollowPurge(t *testing.T) {
 }
 
 func TestActiveFollows(t *testing.T) {
+	t.Parallel()
 	t.Run("gives the active follows of the user, each with its last step, and never the shown title of a step", func(t *testing.T) {
 		st, path, userID, otherID := readingStore(t)
 		edition := writtenOf("2026-12-16", editionTime)
@@ -176,6 +179,7 @@ func TestActiveFollows(t *testing.T) {
 }
 
 func TestActiveFollowsLinkOnly(t *testing.T) {
+	t.Parallel()
 	t.Run("an article of a step without text is link-only when its host is the one of a link-only source", func(t *testing.T) {
 		st, _, userID, otherID := readingStore(t)
 		storetest.StartNews(t, st, userID, marais, phare)
@@ -196,6 +200,7 @@ func TestActiveFollowsLinkOnly(t *testing.T) {
 }
 
 func TestSaveEditionSteps(t *testing.T) {
+	t.Parallel()
 	// stepsStore is a store whose owner follows the event of the general news of 16 December 2026.
 	stepsStore := func(t *testing.T) (st *store.Store, path, userID, otherID string, seq int64) {
 		t.Helper()

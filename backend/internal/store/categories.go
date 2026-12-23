@@ -13,7 +13,7 @@ import (
 type Category struct {
 	ID          int64
 	Name        string
-	Description *string // given to the AI (RG-52); nil for the starting sub-categories
+	Description *string // given to the AI (RG-52); nil when there is none
 	ParentID    *int64
 	Status      string // active or proposed
 	ChangeSeq   int64

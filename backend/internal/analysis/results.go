@@ -103,6 +103,9 @@ type followCounts struct {
 	FichesAsText int
 	// RemovedLinks counts the links removed from the fiches (RG-37, haiku-5-5 design D12).
 	RemovedLinks int
+	// LeftOutCategories counts the other categories of the responses left out (RG-50,
+	// analysis-prompt-13 design D5); their ids are never logged.
+	LeftOutCategories int
 }
 
 // itemReport is the outcome of one line: the item id, the outcome class, and the reason class
@@ -111,12 +114,13 @@ type followCounts struct {
 // (logged as the invalid class with ErrorType store, design.md D8); it names ids and columns
 // at most. RemovedMembers is the number of unknown members removed from the response, MovedMembers that of
 // those that became free sections, FicheAsText tells that its fiche was written as a text,
-// RemovedLinks that of the links removed from its fiche. Rejected tells a response to ask again at
+// RemovedLinks that of the links removed from its fiche, LeftOutCategories that of its other
+// categories left out. Rejected tells a response to ask again at
 // once (RG-35, haiku-5-5 design D11): rejected, not a refusal of the model, its item not failed.
 type itemReport struct {
 	ItemID, Outcome, Reason, ErrorType string
 	RemovedMembers, RemovedLinks       int
-	MovedMembers                       int
+	MovedMembers, LeftOutCategories    int
 	FicheAsText                        bool
 	Rejected                           bool
 	Err                                error
@@ -330,15 +334,18 @@ func (r *followReport) count(item appliedItem) {
 		c.FichesAsText++
 	}
 	c.RemovedLinks += item.RemovedLinks
+	c.LeftOutCategories += item.LeftOutCategories
 }
 
 // resultTarget is where a result comes from: a line of the batch batchID, or the answer of a
-// direct call (call set: the versions its request was built with), analyze-and-retry design D3.
+// direct call (call set: the versions its request was built with, and note, the capture note it held,
+// nil for none), analyze-and-retry design D3.
 // costUSD is what a line was billed, for its item (RG-105); recordCall gives that of a call.
 type resultTarget struct {
 	batchID string
 	costUSD float64
 	call    *store.Provenance
+	note    *string
 }
 
 // batchTarget is the target of a line of the batch batchID billed costUSD.
@@ -346,8 +353,11 @@ func batchTarget(batchID string, costUSD float64) resultTarget {
 	return resultTarget{batchID: batchID, costUSD: costUSD}
 }
 
-// callTarget is the target of the answer of a direct call built with prov.
-func callTarget(prov store.Provenance) resultTarget { return resultTarget{call: &prov} }
+// callTarget is the target of the answer of a direct call built with prov, whose request held the
+// capture note note.
+func callTarget(prov store.Provenance, note *string) resultTarget {
+	return resultTarget{call: &prov, note: note}
+}
 
 // settle writes outcome on the item of userID for the target.
 func (p *Pass) settle(ctx context.Context, userID, itemID string, target resultTarget, outcome store.Outcome) (store.Settlement, error) {
@@ -360,6 +370,7 @@ func (p *Pass) settle(ctx context.Context, userID, itemID string, target resultT
 // write writes the valid response a on the item of userID for the target.
 func (p *Pass) write(ctx context.Context, userID, itemID string, target resultTarget, a store.Analysis) (store.AnalysisWrite, error) {
 	if target.call != nil {
+		a.SentNote = target.note
 		return p.cfg.Store.WriteCallAnalysis(ctx, userID, itemID, *target.call, a)
 	}
 	return p.cfg.Store.WriteAnalysis(ctx, userID, target.batchID, itemID, target.costUSD, a)
@@ -412,7 +423,7 @@ func (p *Pass) applyResult(ctx context.Context, userID string, target resultTarg
 		return settled, err
 	}
 	var written store.AnalysisWrite
-	a, links, err := p.withKnownLinks(ctx, userID, r.CustomID, a)
+	a, links, err := p.withItsItem(ctx, userID, r.CustomID, a)
 	if err == nil {
 		written, err = p.write(ctx, userID, r.CustomID, target, a)
 	}
@@ -440,7 +451,7 @@ func (p *Pass) applyResult(ctx context.Context, userID string, target resultTarg
 		return item, nil
 	}
 	if written.Settlement == store.SettledAnalyzed {
-		item.RemovedLinks = links
+		item.RemovedLinks, item.LeftOutCategories = links, written.LeftOutCategories
 	}
 	return item, nil
 }
@@ -476,9 +487,10 @@ func (p *Pass) validate(r Result) (a store.Analysis, repaired schema.Repaired, r
 	if _, ok := decodeObject(input); !ok || schema.HasRepeatedMember(input) {
 		return store.Analysis{}, repaired, reasonSchema
 	}
-	// Then a fiche written as a text read, its unknown members that are empty, or that repeat its fiche, removed and the empty strings that stand for null replaced
-	// (RG-35, haiku-5-5 design D5, D13, free-sections design D11), after the check above so that a removal never hides a
-	// repeated member.
+	// Then a fiche written as a text read, its unknown members that are empty, or that repeat its fiche,
+	// removed, as the empty other form of the type or of the category, and the empty strings that stand
+	// for null replaced (RG-35, haiku-5-5 design D5, D13, free-sections design D11, analysis-prompt-13
+	// design D12), after the check above so that a removal never hides a repeated member.
 	repaired, err := p.validator.Repair(input, factcheck.Repeats)
 	if err != nil {
 		return store.Analysis{}, schema.Repaired{}, reasonSchema
@@ -570,12 +582,16 @@ type answer struct {
 			Reason      string `json:"reason"`
 		} `json:"proposed"`
 	} `json:"category"`
-	Title        string          `json:"title"`
-	Fiche        json.RawMessage `json:"fiche"`
-	Language     string          `json:"language"`
-	Freshness    string          `json:"freshness"`
-	ContentOK    bool            `json:"content_ok"`
-	ContentIssue *string         `json:"content_issue"`
+	// Numbers rather than integers: one that fits no id is no category, not a rejection.
+	SecondaryCategoryIDs []json.Number   `json:"secondary_category_ids"`
+	Subjects             []string        `json:"subjects"`
+	WebQuestion          *string         `json:"web_question"`
+	Title                string          `json:"title"`
+	Fiche                json.RawMessage `json:"fiche"`
+	Language             string          `json:"language"`
+	Freshness            string          `json:"freshness"`
+	ContentOK            bool            `json:"content_ok"`
+	ContentIssue         *string         `json:"content_issue"`
 }
 
 // typed decodes the fields of an input that passed the schema (design D5 step 5). The fiche is
@@ -606,7 +622,14 @@ func (p *Pass) typed(input json.RawMessage, tags []string) (store.Analysis, bool
 	a := store.Analysis{
 		Template: head.Template, Tags: tags, Title: in.Title, FicheJSON: fiche.Bytes(), SearchText: text,
 		Language: in.Language, Freshness: in.Freshness, ContentOK: in.ContentOK, ContentIssue: in.ContentIssue,
-		SchemaVersion: version,
+		SchemaVersion: version, Subjects: subjects(in.Subjects), WebQuestion: in.WebQuestion,
+	}
+	for _, id := range in.SecondaryCategoryIDs {
+		n, err := id.Int64()
+		if err != nil {
+			n = 0 // the id of no category: left out and counted like any unknown one
+		}
+		a.SecondaryCategoryIDs = append(a.SecondaryCategoryIDs, n)
 	}
 	switch {
 	case in.Type.Proposed != nil:
