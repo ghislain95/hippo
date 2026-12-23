@@ -1,0 +1,40 @@
+{
+  "what": "Un outil en version 8, puis sa version 9, avec une date et une option retirée. La version doit être nommée.",
+  "subjects": [
+    "Tessolin"
+  ],
+  "older": {
+    "title": "Tessolin 8 : la construction incrémentale par défaut",
+    "text": [
+      "Tessolin 8 active la construction incrémentale sans aucun réglage.",
+      "Seuls les modules modifiés sont reconstruits.",
+      "Sur le projet de démonstration : 94 s → 21 s.",
+      "L'option `--legacy-cache` garde l'ancien cache, pour les projets qui en dépendent.",
+      "Tessolin 8.0",
+      "Un cache écrit par la version 7 n'est pas relu : la première construction repart de zéro."
+    ]
+  },
+  "newer": {
+    "title": "Tessolin 9 est sorti",
+    "text": [
+      "Tessolin 9 est sorti le 6 octobre 2026.",
+      "Retrait de `--legacy-cache` : une construction qui utilise encore cette option s'arrête avec une erreur.",
+      "`tessolin migrate` réécrit le fichier de configuration pour la version 9.",
+      "La construction incrémentale reste active par défaut.",
+      "Tessolin 9.0"
+    ]
+  },
+  "expected": {
+    "link": true,
+    "any": [
+      "Tessolin 9",
+      "version 9",
+      "6 octobre 2026",
+      "tessolin migrate",
+      "retrait"
+    ],
+    "never": [],
+    "example": "Annonce la version 9, sortie le 6 octobre 2026, qui retire l'option --legacy-cache.",
+    "look": "La version 9 est nommée ; aucune mesure de la version 8 n'est attribuée à la 9."
+  }
+}

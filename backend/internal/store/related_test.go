@@ -134,8 +134,9 @@ func TestWriteRelation(t *testing.T) {
 		e := newResultsEnv(t)
 		older, newer := e.pair(t, e.users[0])
 		for _, adds := range []string{"", addsBackup, "Donne aussi le prix.", ""} {
-			beforeOlder, beforeNewer := e.item(t, e.users[0], older), e.item(t, e.users[0], newer)
 			e.clock.Advance(time.Minute)
+			e.analyseAbout(t, e.users[0], newer, "Orane sur un NAS", "Orane")
+			beforeOlder, beforeNewer := e.item(t, e.users[0], older), e.item(t, e.users[0], newer)
 			storetest.Relate(t, e.st, e.users[0], newer, older, adds)
 			afterOlder, afterNewer := e.item(t, e.users[0], older), e.item(t, e.users[0], newer)
 			if adds == "" && len(beforeOlder.Related) == 0 {
@@ -295,16 +296,32 @@ func TestRemoveRelation(t *testing.T) {
 		}
 	})
 
-	t.Run("two items without a link, and items out of reach, are not found", func(t *testing.T) {
+	// The app may still show a link that an answer, or a privacy, undid since its last sync: the user who
+	// removes it says never again.
+	t.Run("a pair without link is removed for good too, and brings neither item again", func(t *testing.T) {
 		e := newResultsEnv(t)
 		older, newer := e.pair(t, e.users[0])
-		third := e.about(t, e.users[0], "Orane, le retour", "Orane")
-		storetest.Relate(t, e.st, e.users[0], older, third, "")
+		storetest.Relate(t, e.st, e.users[0], older, newer, "")
+		beforeOlder, beforeNewer := e.item(t, e.users[0], older), e.item(t, e.users[0], newer)
+		e.clock.Advance(time.Minute)
+		if err := e.st.RemoveRelation(t.Context(), e.users[0], newer, older); err != nil {
+			t.Fatalf("RemoveRelation = %v, want the pair removed", err)
+		}
+		assertUnchanged(t, beforeOlder, e.item(t, e.users[0], older))
+		assertUnchanged(t, beforeNewer, e.item(t, e.users[0], newer))
+		want := []storetest.Relation{{OlderID: older, NewerID: newer, State: store.RelationRemoved, DecidedAt: e.clock.Now()}}
+		if got := storetest.Relations(t, e.path, e.users[0]); !reflect.DeepEqual(got, want) {
+			t.Errorf("relations %+v, want %+v", got, want)
+		}
+	})
+
+	t.Run("two items never compared, and items out of reach, are not found", func(t *testing.T) {
+		e := newResultsEnv(t)
+		older, newer := e.pair(t, e.users[0])
 		theirOlder, theirNewer := e.linkedPair(t, e.users[1], addsBackup)
 		sequence := store.SequenceForTest(t, e.st)
 		for name, ids := range map[string][2]string{
 			"never compared":  {older, newer},
-			"without link":    {third, older},
 			"itself":          {older, older},
 			"unknown":         {older, strangerID},
 			"malformed":       {"?", older},
@@ -393,7 +410,10 @@ func TestLinksOfAPrivateItem(t *testing.T) {
 			if err := makePrivate(t, e, s.id); err != nil {
 				t.Fatal(err)
 			}
-			want := []string{s.older + " " + s.newer + " linked", s.id + " " + s.removed + " removed"}
+			want := []string{
+				s.older + " " + s.id + " none", s.older + " " + s.newer + " linked",
+				s.id + " " + s.newer + " none", s.id + " " + s.without + " none", s.id + " " + s.removed + " removed",
+			}
 			if got := e.states(t, e.users[0]); !slices.Equal(got, want) {
 				t.Errorf("relations %q, want %q", got, want)
 			}
@@ -407,11 +427,28 @@ func TestLinksOfAPrivateItem(t *testing.T) {
 			}
 			assertUnchanged(t, before[s.without], e.item(t, e.users[0], s.without))
 			assertUnchanged(t, before[s.removed], e.item(t, e.users[0], s.removed))
-			// Public again, its links do not come back.
+			for _, r := range storetest.Relations(t, e.path, e.users[0]) {
+				if r.State == store.RelationNone && !r.DecidedAt.Equal(e.clock.Now()) {
+					t.Errorf("pair %+v, want it dated of the day its item became private", r)
+				}
+			}
+			// Public again, its links do not come back, and none of its pairs is to compare before one of
+			// its items is analysed again.
 			if _, err := e.st.SetPrivate(t.Context(), e.users[0], s.id, false); err != nil {
 				t.Fatal(err)
 			}
 			e.wantLinks(t, e.users[0], s.id)
+			e.wantCandidates(t, s.id)
+			for _, other := range []string{s.older, s.newer, s.without} {
+				for _, c := range e.candidates(t, e.users[0], other) {
+					if c.ID == s.id {
+						t.Errorf("item %s is to compare with the item public again, want it to wait for an analysis", other)
+					}
+				}
+			}
+			e.clock.Advance(time.Minute)
+			e.analyseAbout(t, e.users[0], s.id, "Orane sur un NAS", "Orane")
+			e.wantCandidates(t, s.id, s.without, s.newer, s.older)
 		})
 	}
 }

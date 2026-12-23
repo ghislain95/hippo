@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ghislain95/hippo/backend/internal/store"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
@@ -261,7 +262,31 @@ func TestRemoveRelatedItem(t *testing.T) {
 			wantBrought(t, f.broughtBy(t, token), map[string][]linkBody{})
 		})
 
-		t.Run("Two items without a link answer 404", func(t *testing.T) {
+		t.Run("A link that a new analysis had undone is still removed for good", func(t *testing.T) {
+			f := newFixture(t)
+			older, newer := f.linkedItems(t, addsBackup)
+			storetest.Relate(t, f.store, f.userID, older, newer, "") // the answer of the comparison that followed
+			_, token := f.fullSync(t)
+			f.clock.Advance(time.Minute)
+			f.linkRemoved(t, older, newer)
+			wantBrought(t, f.broughtBy(t, token), map[string][]linkBody{})
+			if pairs := storetest.Relations(t, f.dbPath, f.userID); len(pairs) != 1 || pairs[0].State != store.RelationRemoved {
+				t.Errorf("relations %+v, want the pair removed", pairs)
+			}
+		})
+
+		t.Run("A link that the privacy of an item had undone is still removed for good", func(t *testing.T) {
+			f := newFixture(t)
+			older, newer := f.linkedItems(t, addsBackup)
+			f.patchOK(t, newer, `{"is_private": true}`)
+			f.linkRemoved(t, older, newer)
+			f.patchOK(t, newer, `{"is_private": false}`)
+			if pairs := storetest.Relations(t, f.dbPath, f.userID); len(pairs) != 1 || pairs[0].State != store.RelationRemoved {
+				t.Errorf("relations %+v, want the pair removed", pairs)
+			}
+		})
+
+		t.Run("Two items never compared answer 404", func(t *testing.T) {
 			f := newFixture(t)
 			var ids []string
 			for _, name := range []string{"a", "b", "c"} {
@@ -270,7 +295,7 @@ func TestRemoveRelatedItem(t *testing.T) {
 			}
 			storetest.Relate(t, f.store, f.userID, ids[0], ids[1], "")
 			before := storetest.Relations(t, f.dbPath, f.userID)
-			for _, pair := range [][2]string{{ids[0], ids[2]}, {ids[0], ids[1]}, {ids[1], ids[0]}, {ids[0], ids[0]}} {
+			for _, pair := range [][2]string{{ids[0], ids[2]}, {ids[2], ids[1]}, {ids[0], ids[0]}} {
 				assertProblemType(t, f.removeLink(t, testToken, pair[0], pair[1]), http.StatusNotFound, blankType)
 			}
 			if after := storetest.Relations(t, f.dbPath, f.userID); !reflect.DeepEqual(before, after) {

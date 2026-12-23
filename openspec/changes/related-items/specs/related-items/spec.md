@@ -49,7 +49,7 @@ After each analysis that gave an item at least one subject, the service SHALL lo
 - **THEN** the two items are compared
 
 ### Requirement: A subject too broad does not link by itself
-A subject whose normalised name is the one of a live category of the user SHALL be ignored. A subject carried by more than 10 other public items of the user that have a fiche SHALL lead to a comparison only between two items that share a second subject. A subject of fewer than 4 characters SHALL be matched with the subjects of other items only, never by its title nor its tags (RG-54, RG-144).
+A subject whose normalised name is the one of a live category of the user SHALL be ignored. A subject carried by more than 10 other public items of the user that have a fiche SHALL lead to a comparison only between two items that share a second subject. A subject of fewer than 4 letters and digits, other signs left out, SHALL be matched with the subjects of other items only, never by its title nor its tags (RG-54, RG-144).
 
 #### Scenario: The name of a category links nothing
 - **GIVEN** a category « Jardin » and two items with the subject « jardin »
@@ -108,7 +108,7 @@ A link SHALL hold one sentence that says what the item captured last contains an
 - **THEN** neither item has a link, and the AI service received one comparison
 
 ### Requirement: The sentence of a link is checked before it is kept
-A sentence SHALL be kept only when it is one line of 200 characters at most, without any web address, and when each figure, version, date and command it cites is in the title or the text of the newer fiche. Otherwise, as for an answer that cannot be read, there SHALL be no link: the sentence is never corrected nor asked again (RG-37, RG-144).
+A sentence SHALL be kept only when it is one line of 200 characters at most, without tabulation, separator of lines, formatting nor any address, and when each number, version and option of a command it cites is in the title or the text of the newer fiche. A command in plain words, another month beside the same day and another currency beside the same amount are not seen by this check: the prompt forbids them, and its trial reads for them. Otherwise, as for an answer that cannot be read, there SHALL be no link: the sentence is never corrected nor asked again (RG-37, RG-144).
 
 #### Scenario: A figure the newer fiche does not hold drops the link
 - **GIVEN** a newer fiche that says « 12 € par mois », and a sentence that says « 15 € par mois »
@@ -121,7 +121,11 @@ A sentence SHALL be kept only when it is one line of 200 characters at most, wit
 - **THEN** neither item has a link
 
 #### Scenario: A sentence out of its form drops the link
-- **WHEN** the AI service answers a sentence of 201 characters, a sentence with a line break, or a sentence with a web address
+- **WHEN** the AI service answers a sentence of 201 characters, a sentence with a line break, a tabulation, U+2028 or U+2029, or a sentence with an address, with or without its scheme
+- **THEN** neither item has a link
+
+#### Scenario: A sentence with formatting drops the link
+- **WHEN** the AI service answers a sentence that holds `**`, a backquote, a Markdown link or a tag
 - **THEN** neither item has a link
 
 #### Scenario: An answer that cannot be read drops the link
@@ -129,7 +133,7 @@ A sentence SHALL be kept only when it is one line of 200 characters at most, wit
 - **THEN** neither item has a link, the real cost counts, and the pair is not asked again
 
 ### Requirement: The comparisons follow the analyses, a few at a time
-The comparisons SHALL be made by the regular follow-up of the analyses, never during an immediate analysis nor in the batch of the night, the item analysed last first. The service SHALL start at most 40 comparisons per user in 24 hours and none after the first minute of a follow-up; what is left waits, also through a restart (RG-81, RG-144).
+The comparisons SHALL be made by the regular follow-up of the analyses, never during an immediate analysis nor in the batch of the night, the item analysed last first. An item that waits for a new analysis SHALL wait for it; one whose new analysis failed SHALL be compared with the fiche it kept. The service SHALL start at most 40 comparisons per user in 24 hours and none after the first minute of a follow-up; what is left waits, also through a restart (RG-81, RG-144).
 
 #### Scenario: A night is compared at the follow-up that applies it
 - **GIVEN** a batch of the night with an item that shares its subject with an analysed one
@@ -157,7 +161,7 @@ The comparisons SHALL be made by the regular follow-up of the analyses, never du
 - **THEN** its comparison is made
 
 ### Requirement: A service that does not answer is left alone
-When a comparison gets no answer, or an answer that says the service is overloaded, limited or refuses the key, the service SHALL stop the comparisons and start none for 6 hours; the item compared SHALL keep its fiche and wait. No more than three comparisons that may have been billed SHALL be made for one analysis of an item, lost ones included (RG-81, RG-144).
+When a comparison gets no answer, or an answer that says the service is overloaded, limited or refuses the key, the credit or the model, the service SHALL stop the comparisons and start none for 6 hours; the item compared SHALL keep its fiche and wait. A request refused for a reason that may be its own SHALL be judged by the ones that follow, also in the next follow-ups: once the service accepts another one, the pair refused SHALL stay without link; after three refusals in a row, the service SHALL stop the comparisons for 6 hours, log a warning, and leave every pair refused to be compared. No more than three comparisons that may have been billed SHALL be made for one analysis of an item, lost ones included (RG-81, RG-144).
 
 #### Scenario: The first comparison without answer stops the others
 - **GIVEN** two items to compare and an AI service that does not answer
@@ -169,18 +173,33 @@ When a comparison gets no answer, or an answer that says the service is overload
 - **WHEN** the analyses are followed 6 hours later, the AI service answering
 - **THEN** the two items are linked
 
+#### Scenario: Three refusals in a row pause the comparisons and leave their pairs to compare
+- **GIVEN** four pairs to compare, and an AI service that refuses every request with the status 400
+- **WHEN** the analyses are followed, then followed again 6 hours later, the AI service answering
+- **THEN** the AI service received three comparisons the first time, a warning says it with the status, and all four pairs are compared the second time
+
+#### Scenario: A request that the service refuses alone leaves its pair without link
+- **GIVEN** an AI service that refuses the requests of two pairs, then answers for a third
+- **WHEN** the analyses are followed twice
+- **THEN** the two pairs have no link and are not asked again
+
 #### Scenario: Three lost answers end the comparison of an item
 - **GIVEN** an item with one candidate, and an AI service that does not answer
 - **WHEN** the analyses are followed four times, 6 hours apart
 - **THEN** the AI service received three comparisons
 
 ### Requirement: The budget is checked and the highest cost reserved before each comparison
-Before each comparison the service SHALL record its highest cost, in the write that lets it leave, and SHALL refuse it when it could bring the spend of the month to the budget. The answer SHALL replace the highest cost by the real one, which SHALL raise the cost of the item compared; a comparison without answer SHALL keep its highest cost, and one the service refuses to do SHALL cost nothing (RG-80, RG-81, RG-105, RG-144).
+Before each comparison the service SHALL record its highest cost, in the write that lets it leave, and SHALL refuse it when it could bring the spend of the month to the budget. The answer SHALL replace the highest cost by the real one, which SHALL raise the cost of the item compared; a comparison without answer SHALL keep its highest cost, and one the service refuses or is too overloaded to do SHALL cost nothing. The highest cost rests on an assumption, a token for two bytes of the request: an answer that costs more SHALL be logged as a warning, in figures (RG-80, RG-81, RG-105, RG-144).
 
 #### Scenario: A comparison that could reach the budget does not leave
 - **GIVEN** a month whose spend plus the highest cost of a comparison reaches the budget
 - **WHEN** the analyses are followed
 - **THEN** the AI service receives no comparison, and the items wait for the next month
+
+#### Scenario: A comparison that costs more than its reserve is said, in figures
+- **GIVEN** an answer whose tokens cost more than what was reserved for it
+- **WHEN** the analyses are followed
+- **THEN** a warning gives its tokens, the size of the request, its cost and the reserve, and nothing of the fiches
 
 #### Scenario: A comparison counts at its real cost
 - **GIVEN** prices of 0.10 and 0.50 US dollars per million tokens, and a comparison of 3 000 input and 100 output tokens
@@ -224,12 +243,22 @@ Neither item of a comparison SHALL be private, deleted, kept as a link alone or 
 - **THEN** the AI service receives no comparison
 
 ### Requirement: Only the two fiches leave for a comparison
-A comparison SHALL hold the titles and the texts of the two fiches, each cut at 8 000 characters, and the subjects they share, and nothing else of the items: neither capture note, annotations, address, category, tags, extracted content, identifier nor date. The sentence of a link SHALL never be sent to an AI service (RG-12, RG-92, RG-144).
+A comparison SHALL hold the titles and the texts of the two fiches and the subjects they share, and nothing else of the items: neither capture note, annotations, category, tags, extracted content, identifier nor date, nor any address, of the item or cited by its fiche, whose sentence stays. The times and the servings of a recipe SHALL leave with their names. The text of the newer fiche SHALL be cut at a whole line under 8 000 characters. The older one SHALL never be cut: over 16 000 characters, the pair SHALL NOT be compared, and SHALL stay without link until one of the two is analysed again. The sentence of a link SHALL never be sent to an AI service (RG-12, RG-92, RG-144).
 
 #### Scenario: The notes and the address of the items do not leave
-- **GIVEN** two items to compare, each with a capture note, annotations, an address, a category and a tag that hold a word of their own
+- **GIVEN** two items to compare, each with a capture note, annotations, an address that its fiche cites, a category and a tag that hold a word of their own
 - **WHEN** the analyses are followed
 - **THEN** no byte the AI service received for the comparison holds any of these words
+
+#### Scenario: The times of a recipe leave with their names
+- **GIVEN** two recipes of the same dish, prepared in 20 minutes, the newer one alone with a cooking time, of 55 minutes
+- **WHEN** the analyses are followed, the AI service answering a sentence that cites « 55 min »
+- **THEN** the comparison held « Préparation : 20 min » twice and « Cuisson : 55 min » once, and the two items are linked
+
+#### Scenario: A long older fiche is not compared
+- **GIVEN** an older fiche of more than 16 000 characters, and a newer one with the same subject
+- **WHEN** the analyses are followed
+- **THEN** the AI service receives no comparison, no cost is recorded, and neither item waits any more
 
 #### Scenario: The sentence of a link never leaves
 - **GIVEN** two linked items whose sentence holds a word that neither fiche holds
@@ -237,7 +266,7 @@ A comparison SHALL hold the titles and the texts of the two fiches, each cut at 
 - **THEN** no byte the AI service received holds this word
 
 ### Requirement: Making an item private removes its links
-Making an item private SHALL remove its links in the same write, on both sides. Making it public again SHALL NOT bring them back by itself: they can come back with the next analysis of one of the two items (RG-12, RG-14, RG-144).
+Making an item private SHALL remove its links in the same write, on both sides. Making it public again SHALL NOT bring them back by itself: they can come back with the next analysis of one of the two items, and the answer of a comparison that had left makes no link either (RG-12, RG-14, RG-144).
 
 #### Scenario: A link disappears when one item becomes private
 - **GIVEN** two linked items
@@ -286,7 +315,7 @@ Making, replacing or removing a link SHALL change neither the fiche, the analysi
 - **THEN** both items answer the same link
 
 ### Requirement: A new analysis keeps the links that still hold
-A new analysis of an item SHALL keep its links. A link whose sentence cites a figure, a version, a date or a command that the new fiche of its newer item no longer holds SHALL be removed and the pair compared again; a pair without link SHALL be compared again (RG-62, RG-63, RG-144).
+A new analysis of an item SHALL keep its links. When the sentence of a link cites a number, a version or an option of a command that the new fiche of its newer item no longer holds, the pair SHALL be compared again: the link stays until the answer, which replaces or removes it, and goes without one when the pair has no reason to be compared any more; a pair without link SHALL be compared again (RG-62, RG-63, RG-144).
 
 #### Scenario: A link stays after a new analysis
 - **GIVEN** two linked items
@@ -298,13 +327,18 @@ A new analysis of an item SHALL keep its links. A link whose sentence cites a fi
 - **WHEN** the newer one is analysed again, its fiche no longer holding this version, then the analyses are followed
 - **THEN** the AI service received a comparison of the pair, and the link holds the new sentence
 
+#### Scenario: A link that no longer holds stays until the answer
+- **GIVEN** a link whose sentence no longer holds, and an AI service that does not answer
+- **WHEN** the analyses are followed, then followed 6 hours later, the AI service answering
+- **THEN** both items answer the link as it was after the first follow-up, and the new sentence after the second
+
 #### Scenario: A pair without link is compared again after a new analysis
 - **GIVEN** two items that a comparison did not link
 - **WHEN** one of them is analysed again, then the analyses are followed
 - **THEN** the AI service received a second comparison of the pair
 
 ### Requirement: The user removes a link for good
-`DELETE /api/items/{item_id}/related/{other_id}` SHALL remove the link between the two items, whichever is named first, and answer `204`; the service SHALL never compare nor link them again. A link already removed by the user SHALL answer `204` and change nothing. An item unknown, deleted or another user's, a malformed identifier, or two items without a link SHALL answer `404` with type `about:blank` and change nothing (RG-90, RG-144).
+`DELETE /api/items/{item_id}/related/{other_id}` SHALL remove the link between the two items, whichever is named first, and answer `204`; the service SHALL never compare nor link them again. A link that a new analysis or the privacy of an item had undone, which the app may still show, SHALL be removed for good too and answer `204`. A link already removed by the user SHALL answer `204` and change nothing. An item unknown, deleted or another user's, a malformed identifier, or two items never compared SHALL answer `404` with type `about:blank` and change nothing (RG-90, RG-144).
 
 #### Scenario: A removed link leaves both items
 - **GIVEN** two linked items
@@ -321,10 +355,20 @@ A new analysis of an item SHALL keep its links. A link whose sentence cites a fi
 - **WHEN** the user removes it again
 - **THEN** the answer is `204`, and the next sync brings neither item
 
-#### Scenario: Two items without a link answer 404
-- **GIVEN** two items of the user that were never linked, and two that a comparison did not link
-- **WHEN** the user removes the link of each pair
-- **THEN** both answers are `404` with type `about:blank`
+#### Scenario: A link that a new analysis had undone is still removed for good
+- **GIVEN** a link that the app shows, and that the comparison after a new analysis undid
+- **WHEN** the user removes it, then each of the two items is analysed again and the analyses are followed
+- **THEN** the answer is `204`, there is no link, and the AI service received no other comparison of this pair
+
+#### Scenario: A link that the privacy of an item had undone is still removed for good
+- **GIVEN** a link that the app shows, one of whose items was made private since, then public again
+- **WHEN** the user removes it, then each of the two items is analysed again and the analyses are followed
+- **THEN** the answer is `204`, there is no link, and the AI service received no other comparison of this pair
+
+#### Scenario: Two items never compared answer 404
+- **GIVEN** two items of the user that were never compared
+- **WHEN** the user removes their link
+- **THEN** the answer is `404` with type `about:blank`
 
 #### Scenario: A removal does not reach another user's items
 - **GIVEN** two linked items of another user

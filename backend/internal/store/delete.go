@@ -95,7 +95,7 @@ func (s *Store) DeleteItem(ctx context.Context, userID, itemID string) (DeletedI
 			return DeletedItem{}, fmt.Errorf("delete item: %w", err)
 		}
 	}
-	if err := dropRelations(ctx, tx, userID, itemID, s.now(), true); err != nil {
+	if err := dropRelations(ctx, tx, userID, itemID, s.now()); err != nil {
 		return DeletedItem{}, fmt.Errorf("delete item: %w", err)
 	}
 	if err := tx.Commit(); err != nil {

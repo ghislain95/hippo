@@ -240,9 +240,11 @@ export interface paths {
          * Remove the link between two items
          * @description Removes the link between the two items for good, whichever is named first: neither carries it
          *     any more, the next sync brings both, and Hippo never compares nor links them again, even after
-         *     a new analysis (RG-144). Neither fiche changes. A link the user removed already answers `204`
-         *     and changes nothing. An unknown, deleted, another user's (RG-90) or malformed identifier, and
-         *     two items without a link, answer `404`. The app sends it online only (RG-102).
+         *     a new analysis (RG-144). Neither fiche changes. A link that a new analysis, or an item made
+         *     private, undid since the last sync of the app is removed for good too, with a `204`. A link
+         *     the user removed already answers `204` and changes nothing. An unknown, deleted, another
+         *     user's (RG-90) or malformed identifier, and two items never compared, answer `404`. The app
+         *     sends it online only (RG-102).
          */
         delete: operations["removeRelatedItem"];
         options?: never;

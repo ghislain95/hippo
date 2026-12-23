@@ -29,22 +29,22 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 5. The prompt and the request
 
-- [ ] 5.1 `docs/prompt/related/` (D13, appendix A) through `prompt-engineer`; `cmd/schemabundle` assembles it into `internal/analysis/prompt`; `make generate`, `make check-generated`; `docs/prompt/README.md` names it
-- [ ] 5.2 The body of the request and the reading of the answer (D6, D8): « The notes and the address of the items do not leave », the cut at 8,000 characters on a whole line, a hostile title that cannot close the frame, the highest cost never under the real one of the pairs of appendix B; every scenario of « The sentence of a link is checked before it is kept »
+- [x] 5.1 `docs/prompt/related/` (D13, appendix A) through `prompt-engineer`; `cmd/schemabundle` assembles it into `internal/analysis/prompt`; `make generate`, `make check-generated`; `docs/prompt/README.md` names it
+- [x] 5.2 The body of the request and the reading of the answer (D6, D8): « The notes and the address of the items do not leave », the numbers with their names, no address, the newer text cut at 8,000 characters on a whole line and the older one never, a hostile title that cannot close the frame, the highest cost never under the real one of the pairs of appendix B; every scenario of « The sentence of a link is checked before it is kept »
 
 ## 6. The step in the follow-up
 
-- [ ] 6.1 **The mandatory test of RG-12 first**, `TestPrivateItemIsNeverCompared` (D6): every scenario of « A private item is never compared » and « The sentence of a link never leaves », seen failing with the last reading taken out; its row in `docs/dev/testing.md`
-- [ ] 6.2 `relate.go` and its place in `Follow` (D4): the scenarios of « The comparisons follow the analyses, a few at a time », « A service that does not answer is left alone », « The budget is checked and the highest cost reserved before each comparison » and « A link is one sentence that says what the newer item brings »
-- [ ] 6.3 What changes a link (D7): « A new analysis keeps the links that still hold », « An item public again is linked at the next analysis », « An item deleted during its comparison gets no link », « A removed link never comes back », « A link removed while the pair is compared again stays removed », « A comparison without link does not bring the older item »
-- [ ] 6.4 The log line (D14): « A follow-up logs figures only ». `make test-backend` with `-race`. Docs: `docs/spec-v1.md` (the follow-up, the related items), `docs/runbook-nas.md` (the line `related items`)
+- [x] 6.1 **The mandatory test of RG-12 first**, `TestPrivateItemIsNeverCompared` (D6): every scenario of « A private item is never compared » and « The sentence of a link never leaves », seen failing with the last reading taken out; its row in `docs/dev/testing.md`
+- [x] 6.2 `relate.go` and its place in `Follow` (D4): the scenarios of « The comparisons follow the analyses, a few at a time », « A service that does not answer is left alone », « The budget is checked and the highest cost reserved before each comparison » and « A link is one sentence that says what the newer item brings »
+- [x] 6.3 What changes a link (D7): « A new analysis keeps the links that still hold », « An item public again is linked at the next analysis », « An item deleted during its comparison gets no link », « A removed link never comes back », « A link removed while the pair is compared again stays removed », « A comparison without link does not bring the older item »
+- [x] 6.4 The log line (D14): « A follow-up logs figures only ». `make test-backend` with `-race`. Docs: `docs/spec-v1.md` (the follow-up, the related items), `docs/runbook-nas.md` (the line `related items`)
 
 ## 7. The trial, with Ghislain's agreement
 
-- [ ] 7.1 The 14 pairs of appendix B with their expected words, a test that loads them and builds their requests; `cmd/tryrelated`, `make try-related` (`DRY_RUN=1`, `PAIRS`, `RUNS`, `MAX_USD`), the cap a constant; `docs/prompt/eval-set.md`. **Ghislain can read the pairs in the pull request; nothing in them is real**
-- [ ] 7.2 `code-reviewer` on the prompt, the pairs and the command before any paid call; `make try-related DRY_RUN=1`, its figures written in design.md
-- [ ] 7.3 **Stop: Ghislain's yes on step 1**, 0.02 $ at most. Read every sentence. A wording changed: the pairs it touches again, 0.02 $ at most, with his yes
-- [ ] 7.4 **Stop: Ghislain's yes on step 2**, 0.06 $ at most. The gate of D13; the results in design.md, the report committed. Gate missed after one correction: stop and tell him
+- [x] 7.1 The 14 pairs of appendix B with their expected words, a test that loads them (`cmd/tryrelated`) and builds their requests (`TestHighestRelateCost`); a sentence without any of the expected words counts as a missed link; `cmd/tryrelated`, `make try-related` (`DRY_RUN=1`, `PAIRS`, `RUNS`, `MAX_USD`), the cap a constant; `docs/prompt/eval-set.md`. **Ghislain can read the pairs in the pull request; nothing in them is real**
+- [x] 7.2 `code-reviewer` on the prompt, the pairs and the command before any paid call; `make try-related DRY_RUN=1`, its figures written in design.md
+- [ ] 7.3 **Stop: Ghislain's yes on the trial**, 42 plays, 0.02 $ at most. Read every sentence; the gate of D13, the results in design.md, the report committed
+- [ ] 7.4 Gate missed: one correction, version 2, the 42 plays again, 0.02 $ at most, **with his yes**. Missed again: stop and tell him
 
 ## 8. The app
 

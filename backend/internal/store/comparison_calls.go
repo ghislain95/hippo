@@ -59,7 +59,8 @@ func (c NewComparison) valid(limits SpendLimits) error {
 // lets them leave (RG-12, RG-81, RG-90). It refuses, in this order: with ErrNotFound an item unknown,
 // deleted or another user's, with ErrPrivate a private one, with ErrLinkOnly a link-only one, with
 // ErrAnalyzedAgain one whose fiche is no longer the one of the request, with ErrLinkRemoved a pair whose
-// link the user removed; with ErrComparisonsOfDay and ErrComparisonsOfAnalysis a comparison over its
+// link the user removed, with ErrPairWaits one that waits for a new analysis, an item having been private
+// since it was read; with ErrComparisonsOfDay and ErrComparisonsOfAnalysis a comparison over its
 // bounds; with ErrComparisonBudget one that could make the month's spend reach the budget, to the
 // micro-dollar. A refusal, like any other error, writes nothing: the fiches must not leave.
 func (s *Store) ReserveComparison(ctx context.Context, userID string, call NewComparison, limits SpendLimits) (id int64, err error) {

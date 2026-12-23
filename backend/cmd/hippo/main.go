@@ -143,9 +143,13 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 		return err
 	}
 
-	// The fixed part of the prompt and the classify_item tool are embedded: an unreadable copy is
-	// a broken build, which must not start.
+	// The fixed part of the prompt and the classify_item tool are embedded, as the prompt of the
+	// comparison of two fiches: an unreadable copy is a broken build, which must not start.
 	analysisPrompt, err := prompt.Load()
+	if err != nil {
+		return err
+	}
+	relatedPrompt, err := prompt.LoadRelated()
 	if err != nil {
 		return err
 	}
@@ -262,6 +266,7 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 		Reels:         reelConfig(analyzer, transcriber, executable, tmp),
 		Model:         cfg.AnalysisModel,
 		Prompt:        analysisPrompt,
+		Related:       relatedPrompt,
 		BudgetUSD:     cfg.MonthlyBudgetUSD,
 		Prices:        analysis.Prices(cfg.Prices),
 		Schedule:      cfg.BatchSchedule,

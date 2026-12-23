@@ -83,6 +83,9 @@ type PassConfig struct {
 	Assets AssetOpener
 	Copier ImageCopier
 	Temp   TempFiles
+	// Related is the prompt of the comparison of two fiches (prompt.LoadRelated, RG-144); nil compares
+	// none, as the eval set, which only analyses.
+	Related *prompt.Related
 	// Reels listens to the voice of the public reels and reads their screen before their analysis
 	// (RG-106, RG-107); nil looks at none: no key of the AI service is configured. Its Voice is nil
 	// without a key of the transcription service.
@@ -139,6 +142,12 @@ type Pass struct {
 	life   context.Context
 	abort  context.CancelFunc
 	closed atomic.Bool
+	// relatedAfter is when the comparisons may leave again, after a service that answers none; under mu.
+	// It lives in memory: a restart tries again, once (related-items design D4).
+	relatedAfter time.Time
+	// refused are the comparisons refused one after the other since the last one the service accepted,
+	// fewer than refusedInARow; under mu, in memory too.
+	refused []refusedPair
 	// afterLock runs in Analyze right after the lock is taken (test hook, export_test.go).
 	afterLock func()
 	// validator checks every response against the bundled schema, compiled once (design D5 of
@@ -153,6 +162,8 @@ func NewPass(cfg PassConfig) (*Pass, error) {
 		return nil, errors.New("analysis pass: a store and a location are required")
 	case cfg.Model == "" || cfg.Prompt.Version < 1 || cfg.Prompt.EnvelopeVersion < 1:
 		return nil, errors.New("analysis pass: the model and the prompt are required")
+	case cfg.Related != nil && cfg.Related.Version < 1:
+		return nil, errors.New("analysis pass: the prompt of the comparison is empty")
 	case cfg.Assets == nil || cfg.Copier == nil || cfg.Temp == nil:
 		return nil, errors.New("analysis pass: assets, copier and temporary files are required")
 	case !(cfg.Prices.InputPerMTok > 0) || !(cfg.Prices.OutputPerMTok > 0):

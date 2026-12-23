@@ -15,12 +15,24 @@ import (
 // named language inside a nested object (a code block's language). Keys, numbers, booleans and
 // null are never emitted; code is kept, so that a command can be found (RG-41).
 func SearchText(fiche json.RawMessage) (string, error) {
+	var lines []string
+	err := ficheValues(fiche, func(at []jsonFrame, value json.Token) {
+		if text, ok := value.(string); ok && !skipString(at) {
+			lines = append(lines, text)
+		}
+	})
+	if err != nil {
+		return "", err
+	}
+	return strings.Join(lines, "\n"), nil
+}
+
+// ficheValues gives to value each string, number (json.Number), boolean and null of fiche, in document
+// order, with the objects and the arrays it is in, the innermost last.
+func ficheValues(fiche json.RawMessage, value func(at []jsonFrame, value json.Token)) error {
 	dec := json.NewDecoder(bytes.NewReader(fiche))
 	dec.UseNumber()
-	var (
-		stack []jsonFrame
-		lines []string
-	)
+	var stack []jsonFrame
 	// valueDone marks the value of the innermost object member as read: a key comes next.
 	valueDone := func() {
 		if n := len(stack); n > 0 && stack[n-1].object {
@@ -31,12 +43,12 @@ func SearchText(fiche json.RawMessage) (string, error) {
 		tok, err := dec.Token()
 		if errors.Is(err, io.EOF) {
 			if len(stack) > 0 {
-				return "", errors.New("flatten fiche: unexpected end")
+				return errors.New("flatten fiche: unexpected end")
 			}
-			break
+			return nil
 		}
 		if err != nil {
-			return "", fmt.Errorf("flatten fiche: %w", err)
+			return fmt.Errorf("flatten fiche: %w", err)
 		}
 		if n := len(stack); n > 0 && stack[n-1].object && stack[n-1].expectKey {
 			if d, ok := tok.(json.Delim); ok && d == '}' {
@@ -46,7 +58,7 @@ func SearchText(fiche json.RawMessage) (string, error) {
 			}
 			key, ok := tok.(string)
 			if !ok {
-				return "", errors.New("flatten fiche: an object key is not a string")
+				return errors.New("flatten fiche: an object key is not a string")
 			}
 			stack[n-1].key, stack[n-1].expectKey = key, false
 			continue
@@ -62,16 +74,11 @@ func SearchText(fiche json.RawMessage) (string, error) {
 				stack = stack[:len(stack)-1]
 				valueDone()
 			}
-		case string:
-			if !skipString(stack) {
-				lines = append(lines, v)
-			}
-			valueDone()
-		default: // numbers, booleans, null
+		default: // a string, a number, a boolean or null
+			value(stack, tok)
 			valueDone()
 		}
 	}
-	return strings.Join(lines, "\n"), nil
 }
 
 // jsonFrame is an open object or array of the fiche: for an object, the member whose value

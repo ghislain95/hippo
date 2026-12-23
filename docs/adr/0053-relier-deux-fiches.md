@@ -19,7 +19,7 @@ Comparer deux fiches, c'est envoyer deux éléments à l'IA. C'est nouveau pour 
 - **Aucune fiche n'est réécrite.** Le lien vit à part, dans la table `related_items`, une ligne par paire, dans l'ordre de capture. Statut, position de lecture et revue ne bougent pas.
 - **Hippo trouve, l'IA confirme.** Les candidats viennent des sujets, du titre et des tags, en une requête sans IA. Claude Haiku lit ensuite la paire, trois paires au plus par analyse, dit si elles parlent de la même chose, et écrit la phrase. Dans le doute, rien.
 - **Un appel direct par paire, dans le suivi des analyses**, toutes les 15 minutes, hors de « Analyser maintenant » : 40 par jour au plus, sous le budget (RG-81), avec le coût le plus élevé réservé avant le départ.
-- **Les deux éléments sont relus dans la transaction qui réserve le coût**, puis avant d'écrire la réponse. Un élément qui devient privé ou qui est supprimé perd ses liens dans la même écriture : la ligne est effacée, pas cachée.
+- **Les deux éléments sont relus dans la transaction qui réserve le coût**, puis avant d'écrire la réponse. Un élément qui devient privé ou qui est supprimé perd ses liens dans la même écriture : la phrase est effacée, pas cachée.
 - **Une phrase qui cite un chiffre absent de la fiche la plus récente est abandonnée** par un contrôle sans IA.
 - **Un lien retiré par l'utilisateur ne revient jamais.**
 
@@ -27,7 +27,7 @@ La recherche par le sens et ses vecteurs restent en V1.5, comme l'ADR-0024 le di
 
 ## Conséquences
 
-- Environ 0,17 $ par mois pour 600 éléments (estimation), au plus 0,41 $ au plafond de chaque jour.
+- Environ 0,18 $ par mois pour 600 éléments (estimation du 23 décembre 2026, avec la consigne écrite), au plus 0,44 $ au plafond de chaque jour.
 - Un chemin de plus vers l'IA, avec son propre test obligatoire de RG-12.
 - Le lien arrive jusqu'à 15 minutes après l'analyse.
 - Deux noms différents pour un même sujet donnent un lien manqué. C'est voulu : le silence coûte moins que le bruit.

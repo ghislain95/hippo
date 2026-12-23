@@ -1,6 +1,8 @@
 package store_test
 
 import (
+	"encoding/json"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -27,15 +29,23 @@ func (e *resultsEnv) described(t *testing.T, userID string, change func(a *store
 	return id
 }
 
+// ficheOf is a tip fiche that says text.
+func ficheOf(text string) json.RawMessage {
+	return json.RawMessage(`{"template":"tip","tip":"` + text + `","steps":[],"materials":[],"warnings":[]}`)
+}
+
 // aboutSubjects is an analysed item that nothing but its subjects brings near another one.
 func (e *resultsEnv) aboutSubjects(t *testing.T, userID string, subjects ...string) string {
 	t.Helper()
 	return e.described(t, userID, func(a *store.Analysis) { a.Subjects = subjects })
 }
 
+// everyLinkHolds is a check that no sentence of a link fails.
+func everyLinkHolds(string, string, json.RawMessage) bool { return true }
+
 func (e *resultsEnv) candidates(t *testing.T, userID, id string) []store.Candidate {
 	t.Helper()
-	_, candidates, err := e.st.RelatedCandidates(t.Context(), userID, id)
+	_, candidates, err := e.st.RelatedCandidates(t.Context(), userID, id, everyLinkHolds)
 	if err != nil {
 		t.Fatalf("RelatedCandidates: %v", err)
 	}
@@ -59,22 +69,22 @@ func TestRelatedCandidates(t *testing.T) {
 		t.Run("Two items with the same subject are linked", func(t *testing.T) {
 			e := newResultsEnv(t)
 			older := e.described(t, e.users[0], func(a *store.Analysis) {
-				a.Title, a.SearchText, a.Subjects = "Orane 9 arrive", "Le texte de la première fiche.", []string{"Orane", "Tyl"}
+				a.Title, a.FicheJSON, a.Subjects = "Orane 9 arrive", ficheOf("Le texte de la première fiche."), []string{"Orane", "Tyl"}
 			})
 			newer := e.described(t, e.users[0], func(a *store.Analysis) {
-				a.Title, a.SearchText, a.Subjects = "Une autre page", "Le texte de la seconde fiche.", []string{"Pavane", "orane"}
+				a.Title, a.FicheJSON, a.Subjects = "Une autre page", ficheOf("Le texte de la seconde fiche."), []string{"Pavane", "orane"}
 			})
-			item, got, err := e.st.RelatedCandidates(t.Context(), e.users[0], newer)
+			item, got, err := e.st.RelatedCandidates(t.Context(), e.users[0], newer, everyLinkHolds)
 			if err != nil || len(got) != 1 {
 				t.Fatalf("RelatedCandidates = %+v, %v; want one candidate", got, err)
 			}
 			want := func(id, title, text string) store.ComparedFiche {
-				return store.ComparedFiche{Compared: store.Compared{ID: id, AnalyzedAt: *e.item(t, e.users[0], id).AnalyzedAt}, Title: title, Text: text}
+				return store.ComparedFiche{Compared: store.Compared{ID: id, AnalyzedAt: *e.item(t, e.users[0], id).AnalyzedAt}, Title: title, Fiche: ficheOf(text)}
 			}
-			if item != want(newer, "Une autre page", "Le texte de la seconde fiche.") {
+			if !reflect.DeepEqual(item, want(newer, "Une autre page", "Le texte de la seconde fiche.")) {
 				t.Errorf("item = %+v", item)
 			}
-			if got[0].ComparedFiche != want(older, "Orane 9 arrive", "Le texte de la première fiche.") || !slices.Equal(got[0].Subjects, []string{"orane"}) {
+			if !reflect.DeepEqual(got[0].ComparedFiche, want(older, "Orane 9 arrive", "Le texte de la première fiche.")) || !slices.Equal(got[0].Subjects, []string{"orane"}) {
 				t.Errorf("candidate = %+v, want the first item with the subject they share", got[0])
 			}
 			e.wantCandidates(t, older, newer) // the same pair, from its other side
@@ -176,7 +186,9 @@ func TestRelatedCandidates(t *testing.T) {
 				ids = append(ids, e.aboutSubjects(t, e.users[0], "Orane"))
 			}
 			for range 3 {
-				e.aboutSubjects(t, e.users[1], "Orane")
+				e.described(t, e.users[1], func(a *store.Analysis) {
+					a.Title, a.Tags, a.Subjects = "Orane 9 arrive", []string{"orane"}, []string{"Orane"}
+				})
 			}
 			private := e.aboutSubjects(t, e.users[0], "Orane")
 			if _, err := e.st.SetPrivate(t.Context(), e.users[0], private, true); err != nil {
@@ -205,6 +217,11 @@ func TestRelatedCandidates(t *testing.T) {
 			e := newResultsEnv(t)
 			e.described(t, e.users[0], func(a *store.Analysis) { a.Title, a.Tags = "Go, on y va", []string{"go"} })
 			e.wantCandidates(t, e.aboutSubjects(t, e.users[0], "Go"))
+			// The signs of a name do not make it longer.
+			for _, short := range []string{"Go !!", ".NET", "C / C++"} {
+				e.described(t, e.users[0], func(a *store.Analysis) { a.Title = short + ", on y va" })
+				e.wantCandidates(t, e.aboutSubjects(t, e.users[0], short))
+			}
 			// By its subject, it is.
 			first := e.aboutSubjects(t, e.users[0], "Tyl")
 			e.wantCandidates(t, e.aboutSubjects(t, e.users[0], "tyl"), first)
@@ -251,7 +268,7 @@ func TestRelatedCandidates(t *testing.T) {
 			}
 			storetest.Relate(t, e.st, e.users[0], item, ids[4], "")
 			e.wantCandidates(t, item, ids[3], ids[2], ids[1])
-			// Analysed again, the item is compared again with the pair without link, alone.
+			// Analysed again, the item is compared again with the pair without link, not with the two others.
 			e.clock.Advance(time.Minute)
 			e.analyseAbout(t, e.users[0], item, "Une page fictive", "Orane")
 			e.wantCandidates(t, item, ids[4], ids[3], ids[2])
@@ -279,7 +296,7 @@ func TestRelatedCandidates(t *testing.T) {
 				t.Errorf("candidates of the other user = %+v, want none", got)
 			}
 			// Another user's item is no item at all.
-			if item, got, err := e.st.RelatedCandidates(t.Context(), e.users[0], theirs); err != nil || len(got) != 0 || item != (store.ComparedFiche{}) {
+			if item, got, err := e.st.RelatedCandidates(t.Context(), e.users[0], theirs, everyLinkHolds); err != nil || len(got) != 0 || !reflect.DeepEqual(item, store.ComparedFiche{}) {
 				t.Errorf("RelatedCandidates = %+v, %+v, %v; want nothing", item, got, err)
 			}
 		})
@@ -306,7 +323,7 @@ func TestRelatedCandidates(t *testing.T) {
 					t.Fatal(err)
 				}
 				e.wantCandidates(t, other)
-				if item, got, err := e.st.RelatedCandidates(t.Context(), e.users[0], gone); err != nil || len(got) != 0 || item != (store.ComparedFiche{}) {
+				if item, got, err := e.st.RelatedCandidates(t.Context(), e.users[0], gone, everyLinkHolds); err != nil || len(got) != 0 || !reflect.DeepEqual(item, store.ComparedFiche{}) {
 					t.Errorf("RelatedCandidates = %+v, %+v, %v; want nothing", item, got, err)
 				}
 			})

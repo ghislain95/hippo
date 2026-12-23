@@ -139,8 +139,9 @@ func InsertComparisonCall(t testing.TB, path, userID string, sentAt time.Time, c
 	}
 }
 
-// SetRelatedAnalyzedAt marks, by SQL, the comparisons of the analysis of analyzedAt of an item as over:
-// no function of the store writes the mark yet. No route answers it, so that its revision does not move.
+// SetRelatedAnalyzedAt marks, by SQL, the comparisons of the analysis of analyzedAt of an item as over,
+// on an item that has none: Store.FinishRelating marks the last analysis of an item only. No route
+// answers it, so that its revision does not move.
 func SetRelatedAnalyzedAt(t testing.TB, path, userID, itemID string, analyzedAt time.Time) {
 	t.Helper()
 	db := openForWrite(t, path)

@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"unicode/utf8"
+	"unicode"
 )
 
 // This file finds the pairs of items to compare (E9-11, RG-144, related-items design D2), without the
@@ -20,15 +20,16 @@ const (
 	MaxCandidates = 3
 	// commonSubject is the number of other items above which a subject brings none near by itself.
 	commonSubject = 10
-	// shortSubject is the length, in characters, under which a subject is looked for in the subjects of
-	// the other items only: « Go » is an ordinary word of a title.
+	// shortSubject is the length, in letters and digits, under which a subject is looked for in the subjects of
+	// the other items only: « Go », « .NET » are ordinary words of a title.
 	shortSubject = 4
 )
 
-// ComparedFiche is what a comparison reads of an item: its title, and the plain text of its fiche.
+// ComparedFiche is what a comparison reads of an item: its title, and its fiche as stored.
 type ComparedFiche struct {
 	Compared
-	Title, Text string
+	Title string
+	Fiche json.RawMessage
 }
 
 // Candidate is an item to compare with another one, and the subjects of this other item, as written,
@@ -47,10 +48,12 @@ type Candidate struct {
 //
 // Neither side is ever private, deleted, a link alone, without a fiche or another user's (RG-12, RG-90,
 // RG-125), and the last captured has a sufficient content: a poor one completes nothing. A pair linked,
-// one whose link the user removed, and one judged since the analysis of the item take no place. An item
+// one whose link the user removed, and one judged since the analysis of the item take no place. A link
+// whose sentence no longer holds is judged again like any other pair; it stays until the answer
+// (WriteRelation), or until the end of the comparisons (FinishRelating). An item
 // that may not be compared answers nothing. It reads in one read-only transaction: the texts are those
 // of the analyses it names.
-func (s *Store) RelatedCandidates(ctx context.Context, userID, itemID string) (ComparedFiche, []Candidate, error) {
+func (s *Store) RelatedCandidates(ctx context.Context, userID, itemID string, holds Holds) (ComparedFiche, []Candidate, error) {
 	tx, err := readOnlyTx(ctx, s.db)
 	if err != nil {
 		return ComparedFiche{}, nil, fmt.Errorf("related candidates: %w", err)
@@ -58,20 +61,21 @@ func (s *Store) RelatedCandidates(ctx context.Context, userID, itemID string) (C
 	defer func() { _ = tx.Rollback() }() // read only: nothing to commit
 
 	var (
-		item      ComparedFiche
-		analysed  string
-		contentOK sql.Null[bool]
+		item            ComparedFiche
+		fiche, analysed string
+		contentOK       sql.Null[bool]
 	)
 	err = tx.QueryRowContext(ctx,
-		`SELECT id, title, search_text, analyzed_at, content_ok FROM items
+		`SELECT id, title, fiche_json, analyzed_at, content_ok FROM items
 		 WHERE user_id = ? AND id = ? AND fiche_json IS NOT NULL AND analyzed_at IS NOT NULL AND `+mayLeave,
-		userID, itemID).Scan(&item.ID, &item.Title, &item.Text, &analysed, &contentOK)
+		userID, itemID).Scan(&item.ID, &item.Title, &fiche, &analysed, &contentOK)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ComparedFiche{}, nil, nil
 	}
 	if err != nil {
 		return ComparedFiche{}, nil, fmt.Errorf("related candidates: %w", err)
 	}
+	item.Fiche = json.RawMessage(fiche)
 	if item.AnalyzedAt, err = parseTime(analysed); err != nil {
 		return ComparedFiche{}, nil, fmt.Errorf("related candidates of item %s: analyzed_at: %w", itemID, err)
 	}
@@ -82,7 +86,14 @@ func (s *Store) RelatedCandidates(ctx context.Context, userID, itemID string) (C
 	if len(subjects) == 0 {
 		return item, nil, nil
 	}
-	query, args := candidatesQuery(userID, itemID, analysed, !contentOK.Valid || contentOK.V, subjects)
+	doubtful, err := doubtfulLinks(ctx, tx, userID, itemID, holds)
+	if err != nil {
+		return ComparedFiche{}, nil, fmt.Errorf("related candidates: %w", err)
+	}
+	query, args, err := candidatesQuery(userID, itemID, analysed, !contentOK.Valid || contentOK.V, subjects, doubtful)
+	if err != nil {
+		return ComparedFiche{}, nil, err
+	}
 	candidates, err := readCandidates(ctx, tx, query, args, subjects)
 	if err != nil {
 		return ComparedFiche{}, nil, err
@@ -120,10 +131,26 @@ func telling(ctx context.Context, db querier, userID, itemID string) ([]subject,
 	return subjects, nil
 }
 
+// letters is the number of letters and digits of s: the search splits the words on every other sign.
+func letters(s string) int {
+	n := 0
+	for _, r := range s {
+		if unicode.IsLetter(r) || unicode.IsNumber(r) {
+			n++
+		}
+	}
+	return n
+}
+
 // candidatesQuery is the query of RelatedCandidates for the item itemID, analysed at analysed, about
-// subjects, of which there is one at least. The CROSS JOINs keep the order of the tables: from the few
+// subjects, of which there is one at least; doubtful, never nil, are the other items of its links that
+// no longer hold. The CROSS JOINs keep the order of the tables: from the few
 // matches of the indexes to the items.
-func candidatesQuery(userID, itemID, analysed string, contentOK bool, subjects []subject) (string, []any) {
+func candidatesQuery(userID, itemID, analysed string, contentOK bool, subjects []subject, doubtful []string) (string, []any, error) {
+	again, err := json.Marshal(doubtful)
+	if err != nil {
+		return "", nil, fmt.Errorf("related candidates: %w", err)
+	}
 	var (
 		matches []string
 		args    []any
@@ -131,7 +158,7 @@ func candidatesQuery(userID, itemID, analysed string, contentOK bool, subjects [
 	for i, s := range subjects {
 		matches = append(matches, `SELECT ?, item_id FROM item_subjects WHERE user_id = ? AND normalized_name = ?`)
 		args = append(args, i, userID, s.normalized)
-		if utf8.RuneCountInString(s.name) >= shortSubject {
+		if letters(s.name) >= shortSubject {
 			// The index of the search is every user's: the items below are userID's only (RG-90).
 			matches = append(matches, `SELECT ?, m.item_id FROM items_fts CROSS JOIN items_fts_rowids m ON m.fts_rowid = items_fts.rowid
 				WHERE items_fts MATCH ?`)
@@ -149,14 +176,15 @@ func candidatesQuery(userID, itemID, analysed string, contentOK bool, subjects [
 			 WHERE IIF(c.id > ?, c.content_ok, ?) IS NOT 0
 			   AND NOT EXISTS (SELECT 1 FROM related_items r
 			                    WHERE r.user_id = ? AND r.older_id = MIN(c.id, ?) AND r.newer_id = MAX(c.id, ?)
-			                      AND (r.state <> '` + RelationNone + `' OR r.decided_at >= ?))
+			                      AND CASE r.state WHEN '` + RelationNone + `' THEN r.decided_at >= ?
+			                          WHEN '` + RelationLinked + `' THEN c.id NOT IN (SELECT value FROM json_each(?)) ELSE 1 END)
 			 GROUP BY c.id HAVING COUNT(*) > 1 OR MIN(s.items) <= ?
 			 ORDER BY COUNT(*) DESC, MIN(s.items), c.id DESC LIMIT ?)
-		SELECT closest.id, closest.subjects, i.title, i.search_text, i.analyzed_at
+		SELECT closest.id, closest.subjects, i.title, i.fiche_json, i.analyzed_at
 		  FROM closest CROSS JOIN items i ON i.id = closest.id AND i.user_id = ?
 		 ORDER BY closest.shared DESC, closest.rarest, closest.id DESC`
 	return query, append(args, userID, itemID, itemID, boolInt(contentOK), userID, itemID, itemID, analysed,
-		commonSubject, MaxCandidates, userID)
+		string(again), commonSubject, MaxCandidates, userID), nil
 }
 
 // readCandidates runs the query of candidatesQuery. An error of the search index quotes what it was
@@ -170,13 +198,14 @@ func readCandidates(ctx context.Context, db querier, query string, args []any, s
 	var candidates []Candidate
 	for rows.Next() {
 		var (
-			c                Candidate
-			shared, analysed string
-			positions        []int
+			c                       Candidate
+			shared, fiche, analysed string
+			positions               []int
 		)
-		if err := rows.Scan(&c.ID, &shared, &c.Title, &c.Text, &analysed); err != nil {
+		if err := rows.Scan(&c.ID, &shared, &c.Title, &fiche, &analysed); err != nil {
 			return nil, fmt.Errorf("related candidates: %w", searchError(err))
 		}
+		c.Fiche = json.RawMessage(fiche)
 		if c.AnalyzedAt, err = parseTime(analysed); err != nil {
 			return nil, fmt.Errorf("related candidate %s: analyzed_at: %w", c.ID, err)
 		}

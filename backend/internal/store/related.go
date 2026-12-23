@@ -38,6 +38,9 @@ var (
 	ErrAnalyzedAgain = errors.New("item analysed again since its fiche was read")
 	// ErrLinkRemoved: the user removed the link of the two items, for good (RG-144).
 	ErrLinkRemoved = errors.New("link removed by the user")
+	// ErrPairWaits: the two items were compared, or one was private, since their last analyses: they wait
+	// for the next one (RG-144).
+	ErrPairWaits = errors.New("pair that waits for a new analysis")
 )
 
 // RelatedItem is a link of an item with another one of the same user.
@@ -80,8 +83,8 @@ func (r Relation) valid() error {
 
 // WriteRelation writes what the comparison of two items of userID answered: a link, or a pair without
 // link, in place of what an earlier comparison said. It reads both items again first: when one of them
-// is now private, deleted, a link alone or analysed again, or when the user removed their link
-// meanwhile, nothing is written and written is false (RG-12, RG-79, RG-144). A link made, replaced or
+// is now private, deleted, a link alone or analysed again, when one was private since, or when the user
+// removed their link meanwhile, nothing is written and written is false (RG-12, RG-79, RG-144). A link made, replaced or
 // undone brings both items in the next sync; a pair that has none, neither. Nothing else of the items
 // moves: neither fiche, analysis date, reading nor corrections (RG-70).
 func (s *Store) WriteRelation(ctx context.Context, userID string, r Relation) (written bool, err error) {
@@ -95,7 +98,7 @@ func (s *Store) WriteRelation(ctx context.Context, userID string, r Relation) (w
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
 
 	before, err := readPair(ctx, tx, userID, r.Older, r.Newer)
-	if withdrawn(err) {
+	if PairWithdrawn(err) {
 		return false, nil
 	}
 	if err != nil {
@@ -135,8 +138,10 @@ func (s *Store) WriteRelation(ctx context.Context, userID string, r Relation) (w
 
 // RemoveRelation removes for good the link between two items of userID, whichever is named first: its
 // sentence is erased, and the pair stays as removed, so that it is never compared nor linked again
-// (RG-144). Both items come in the next sync. A link removed already writes nothing. Two items without
-// a link, like an item unknown, deleted or another user's, are ErrNotFound (RG-90): the pairs of an
+// (RG-144). Both items come in the next sync. A pair without link becomes removed too, and brings
+// neither item: the app may still show a link that an analysis or a privacy undid since its last sync,
+// and the next analysis would make it again. A link removed already writes nothing. Two items never
+// compared, like an item unknown, deleted or another user's, are ErrNotFound (RG-90): the pairs of an
 // item go with it, so that a pair found joins two live items.
 func (s *Store) RemoveRelation(ctx context.Context, userID, itemID, otherID string) error {
 	older, newer := min(itemID, otherID), max(itemID, otherID)
@@ -146,13 +151,13 @@ func (s *Store) RemoveRelation(ctx context.Context, userID, itemID, otherID stri
 	}
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
 
-	state, err := relationState(ctx, tx, userID, older, newer)
+	state, _, err := relationState(ctx, tx, userID, older, newer)
 	switch {
 	case err != nil:
 		return fmt.Errorf("remove relation: %w", err)
 	case state == RelationRemoved:
 		return nil
-	case state != RelationLinked:
+	case state == "":
 		return ErrNotFound
 	}
 	now := s.now()
@@ -162,8 +167,10 @@ func (s *Store) RemoveRelation(ctx context.Context, userID, itemID, otherID stri
 		now.UTC().Format(TimeLayout), userID, older, newer); err != nil {
 		return fmt.Errorf("remove relation: %w", err)
 	}
-	if err := advanceItems(ctx, tx, userID, []string{older, newer}, now); err != nil {
-		return fmt.Errorf("remove relation: %w", err)
+	if state == RelationLinked {
+		if err := advanceItems(ctx, tx, userID, []string{older, newer}, now); err != nil {
+			return fmt.Errorf("remove relation: %w", err)
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("remove relation: %w", err)
@@ -171,22 +178,25 @@ func (s *Store) RemoveRelation(ctx context.Context, userID, itemID, otherID stri
 	return nil
 }
 
-// relationState returns the state of a pair of userID, "" for two items never compared.
-func relationState(ctx context.Context, db querier, userID, olderID, newerID string) (string, error) {
-	var state string
-	err := db.QueryRowContext(ctx, `SELECT state FROM related_items WHERE user_id = ? AND older_id = ? AND newer_id = ?`,
-		userID, olderID, newerID).Scan(&state)
+// relationState returns the state of a pair of userID and its date as stored, "" for two items never
+// compared.
+func relationState(ctx context.Context, db querier, userID, olderID, newerID string) (state, decidedAt string, err error) {
+	err = db.QueryRowContext(ctx, `SELECT state, decided_at FROM related_items WHERE user_id = ? AND older_id = ? AND newer_id = ?`,
+		userID, olderID, newerID).Scan(&state, &decidedAt)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return "", fmt.Errorf("read a pair of items: %w", err)
+		return "", "", fmt.Errorf("read a pair of items: %w", err)
 	}
-	return state, nil
+	return state, decidedAt, nil
 }
 
 // readPair reads two items of userID again inside tx, and returns the state of their pair. Its error
-// says what keeps them from being compared or linked (withdrawn): an item unknown, deleted or another
+// says what keeps them from being compared or linked (PairWithdrawn): an item unknown, deleted or another
 // user's (ErrNotFound), private (ErrPrivate, RG-12), a link alone (ErrLinkOnly, RG-125) or analysed
-// again since its fiche was read (ErrAnalyzedAgain), or a link the user removed (ErrLinkRemoved).
+// again since its fiche was read (ErrAnalyzedAgain), a link the user removed (ErrLinkRemoved), or a pair
+// without link since both analyses (ErrPairWaits): either was made private meanwhile, public again or
+// not (madePrivate).
 func readPair(ctx context.Context, tx *sql.Tx, userID string, older, newer Compared) (state string, err error) {
+	var last string // the last of the two analyses
 	for _, c := range []Compared{older, newer} {
 		var (
 			private, linkOnly bool
@@ -207,69 +217,62 @@ func readPair(ctx context.Context, tx *sql.Tx, userID string, older, newer Compa
 		case !analysed.Valid || analysed.V != c.AnalyzedAt.UTC().Format(TimeLayout):
 			return "", ErrAnalyzedAgain
 		}
+		last = max(last, analysed.V)
 	}
-	if state, err = relationState(ctx, tx, userID, older.ID, newer.ID); err != nil {
+	state, decidedAt, err := relationState(ctx, tx, userID, older.ID, newer.ID)
+	switch {
+	case err != nil:
 		return "", err
-	}
-	if state == RelationRemoved {
+	case state == RelationRemoved:
 		return "", ErrLinkRemoved
+	case state == RelationNone && decidedAt >= last:
+		return "", ErrPairWaits
 	}
 	return state, nil
 }
 
-// withdrawn tells whether err is a refusal of readPair, not a failure of the database.
-func withdrawn(err error) bool {
-	return slices.ContainsFunc([]error{ErrNotFound, ErrPrivate, ErrLinkOnly, ErrAnalyzedAgain, ErrLinkRemoved},
+// PairWithdrawn tells whether err says that two items may not be compared any more, one of them having
+// changed since they were read, rather than a failure of the database.
+func PairWithdrawn(err error) bool {
+	return slices.ContainsFunc([]error{ErrNotFound, ErrPrivate, ErrLinkOnly, ErrAnalyzedAgain, ErrLinkRemoved, ErrPairWaits},
 		func(refusal error) bool { return errors.Is(err, refusal) })
 }
 
 // madePrivate applies to the item itemID of userID, just made private inside tx, what its privacy
-// takes away: a queued reanalysis (RG-14), and its links (RG-144). The three writers of the privacy
-// call it, so that no sentence drawn from a private item stays in the fiche of another one.
+// takes away: a queued reanalysis (RG-14), and its links, both items coming in the next sync (RG-144).
+// The three writers of the privacy call it, so that no sentence drawn from a private item stays in the
+// fiche of another one. Its pairs stay, without link: public again, the item is linked by a new analysis
+// only, and the answer of a comparison that has left makes no link (readPair). The revision of the item
+// itself is its caller's.
 func madePrivate(ctx context.Context, tx *sql.Tx, userID, itemID string, now time.Time) error {
 	if err := cancelQueuedReanalysis(ctx, tx, userID, []string{itemID}); err != nil {
 		return err
 	}
-	return dropRelations(ctx, tx, userID, itemID, now, false)
+	linked, err := linkedWith(ctx, tx, userID, itemID)
+	if err != nil {
+		return err
+	}
+	if err := pairsLeft(ctx, tx, userID, itemID, now); err != nil {
+		return err
+	}
+	if err := pairsWait(ctx, tx, userID, itemID, nil, now); err != nil {
+		return err
+	}
+	return advanceItems(ctx, tx, userID, linked, now)
 }
 
-// dropRelations deletes the pairs of the item itemID of userID inside tx, the ones whose link the user
-// removed only with removedToo, and brings in the next sync each other item that loses a link. The revision of the item
-// itself is its caller's, which writes it in the same transaction.
-func dropRelations(ctx context.Context, tx *sql.Tx, userID, itemID string, now time.Time, removedToo bool) error {
-	others, err := deleteRelations(ctx, tx, userID, itemID, removedToo)
+// dropRelations deletes every pair of the item itemID of userID, just deleted inside tx, and brings in
+// the next sync each other item that loses a link. The revision of the item itself is its caller's.
+func dropRelations(ctx context.Context, tx *sql.Tx, userID, itemID string, now time.Time) error {
+	linked, err := linkedWith(ctx, tx, userID, itemID)
 	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM related_items WHERE user_id = ? AND (older_id = ? OR newer_id = ?)`,
+		userID, itemID, itemID); err != nil {
 		return fmt.Errorf("delete the links of item %s: %w", itemID, err)
 	}
-	return advanceItems(ctx, tx, userID, others, now)
-}
-
-// deleteRelations is the deletion of dropRelations: it returns the other items of the links deleted, in
-// the order of their capture. Its rows are closed before the next statement of tx.
-func deleteRelations(ctx context.Context, tx *sql.Tx, userID, itemID string, removedToo bool) ([]string, error) {
-	rows, err := tx.QueryContext(ctx,
-		`DELETE FROM related_items WHERE user_id = ? AND (older_id = ? OR newer_id = ?) AND (? OR state <> ?)
-		 RETURNING IIF(older_id = ?, newer_id, older_id), state`,
-		userID, itemID, itemID, removedToo, RelationRemoved, itemID)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }() // rows.Err below reports what matters
-	var others []string
-	for rows.Next() {
-		var other, state string
-		if err := rows.Scan(&other, &state); err != nil {
-			return nil, err
-		}
-		if state == RelationLinked {
-			others = append(others, other)
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	slices.Sort(others)
-	return others, nil
+	return advanceItems(ctx, tx, userID, linked, now)
 }
 
 // advanceItems gives each item of ids of userID a revision of its own inside tx, for a change of what

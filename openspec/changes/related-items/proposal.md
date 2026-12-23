@@ -36,7 +36,7 @@ Ghislain decided on 2026-12-22: **link the two fiches, without rewriting the old
 
 ### Cost
 
-At the prices of ADR-0043 (0.10 $ and 0.50 $ per million tokens, direct calls): about **0.0003 $ a call**, 2,900 input tokens and 80 output tokens without thinking. For 600 items a month, half of them with 1.7 candidates (assumption): **about 0.17 $ a month**; the study said 0.15 $. At the daily bound every day, 0.41 $ (design, appendix C).
+At the prices of ADR-0043 (0.10 $ and 0.50 $ per million tokens, direct calls): about **0.0004 $ a call**, 3,100 input tokens and 80 output tokens without thinking. For 600 items a month, half of them with 1.7 candidates (assumption): **about 0.18 $ a month**; the study said 0.15 $. At the daily bound every day, 0.44 $ (design, appendix C).
 
 **Trial: 0.10 $ at most** on fictional pairs, within the total of 1.50 $ agreed by Ghislain for the redesign, of which `analysis-prompt-13` reserves up to 0.90 $. Two paid steps, each after his yes.
 

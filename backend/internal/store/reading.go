@@ -279,9 +279,9 @@ func searchError(err error) error {
 	return fmt.Errorf("search items: %w", err)
 }
 
-// loadParts reads the assets, the covers, the links with other items, the live tags and the other
-// categories of items in bulk, a query per table and per bulkChunk ids, and sets them on each item;
-// every query is filtered by userID (RG-90).
+// loadParts reads the assets, the covers, the live tags and the other categories of items in bulk, a
+// query per table and per bulkChunk ids, and sets them on each item; every query is filtered by userID
+// (RG-90). It leaves the links with other items to loadLinks: a list shows none.
 func loadParts(ctx context.Context, db querier, userID string, items []Item) error {
 	for i := range items {
 		items[i].Assets = []Asset{}
@@ -292,9 +292,6 @@ func loadParts(ctx context.Context, db querier, userID string, items []Item) err
 		return err
 	}
 	if err := loadCovers(ctx, db, userID, items); err != nil {
-		return err
-	}
-	if err := loadLinks(ctx, db, userID, items); err != nil {
 		return err
 	}
 	return loadClassification(ctx, db, userID, items)

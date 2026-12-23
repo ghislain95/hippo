@@ -352,7 +352,7 @@ Index `batches_user_created` sur `(user_id, created_at)`, pour le coût du mois.
 | normalized_name | TEXT | Le même, normalisé comme un nom de catégorie (RG-54, `naming.CategoryKey`) |
 
 - Clé primaire `(item_id, position)`, unicité de `(item_id, normalized_name)`, clé étrangère `(item_id, user_id)` vers `items (id, user_id)` (RG-90). Index `item_subjects_name` sur `(user_id, normalized_name)`. Table `STRICT`, `WITHOUT ROWID`.
-- Remplacés à chaque analyse, supprimés avec l'élément. Aucune route ne les donne : ni synchronisés, ni cherchés, ni exportés. Les relisent le [jeu de test du prompt](prompt/eval-set.md) (`store.SubjectsAndQuestion`) et la recherche des éléments à comparer (`store.RelatedCandidates`).
+- Remplacés à chaque analyse, supprimés avec l'élément. Aucune route ne les donne : ni synchronisés, ni cherchés, ni exportés. Les relisent le [jeu de test du prompt](prompt/eval-set.md) (`store.SubjectsAndQuestion`) et la [comparaison de deux fiches](#comparaison-de-deux-fiches) (`store.ItemsToRelate`, `store.RelatedCandidates`).
 
 **related_items** — les paires d'éléments comparées, et les liens entre elles (RG-144, RG-145, [ADR-0053](adr/0053-relier-deux-fiches.md)), créée par E9-11 (change `related-items`, migration `00036_related_items.sql`). Vide à sa création.
 
@@ -360,14 +360,14 @@ Index `batches_user_created` sur `(user_id, created_at)`, pour le coût du mois.
 | --- | --- | --- |
 | user_id | TEXT | Propriétaire, le même que celui des deux éléments |
 | older_id, newer_id | TEXT (ULID) | Les deux éléments, le premier capturé d'abord : un identifiant est tiré à la capture, donc `older_id < newer_id` (`CHECK`) est l'ordre de capture |
-| state | TEXT | `linked` (un lien), `none` (comparés, sans lien) ou `removed` (lien retiré par l'utilisateur, pour de bon) |
+| state | TEXT | `linked` (un lien), `none` (sans lien, jusqu'à la prochaine analyse de l'un des deux) ou `removed` (lien retiré par l'utilisateur, pour de bon) |
 | adds | TEXT, nullable | La phrase du lien : ce que l'élément le plus récent apporte. Présente pour un lien, et pour lui seul (`CHECK`) |
-| prompt_version, model | INTEGER, TEXT | Ce qui a écrit la réponse |
-| decided_at | TEXT | Date de la réponse ou du retrait, jamais avant l'analyse des deux fiches comparées |
+| prompt_version, model | INTEGER, TEXT | Ce qui a écrit la réponse ; version 0 pour une paire comparée au moment où l'un des deux est devenu privé |
+| decided_at | TEXT | Date de la réponse, du retrait ou du passage en privé, jamais avant l'analyse des deux fiches |
 
 - Clé primaire `(older_id, newer_id)`, clés étrangères `(older_id, user_id)` et `(newer_id, user_id)` vers `items (id, user_id)` (RG-90). Index `related_items_newer` sur `newer_id`. Table `STRICT`, `WITHOUT ROWID`.
 - La table n'est pas synchronisée seule : les liens voyagent dans `Item` (`related`), et un lien fait, remplacé, retiré ou supprimé avance le `change_seq` de ses deux éléments dans la même transaction. Une paire sans lien n'avance rien.
-- Un élément rendu privé perd ses paires `linked` et `none` ; un élément supprimé, toutes. Une paire `removed` ne porte aucun texte et survit au privé : elle n'est plus jamais comparée.
+- Un élément rendu privé perd ses liens : ses paires `linked` passent à `none`, phrase effacée, datées du jour, comme ses paires `none`. Redevenu public, il attend donc la prochaine analyse de l'un des deux (RG-144). Une comparaison déjà partie laisse une paire `none` elle aussi : sa réponse ne crée aucun lien. Une paire `removed` ne porte aucun texte et ne change plus. Un élément supprimé perd toutes ses paires.
 
 **analysis_calls** — les **appels directs** des analyses immédiates, créée par E3-06 à E3-08 (change `analyze-and-retry`, migration `00009_analysis_calls.sql`). Une ligne par appel qui a reçu une réponse, pour la [dépense du mois](#tokens-et-coût) (RG-80, RG-81). Non synchronisée vers l'appli : ni `updated_at` ni `change_seq`.
 
@@ -1066,7 +1066,7 @@ Mise en œuvre de RG-12 à RG-14, RG-30, RG-35 à RG-37, RG-50 à RG-59, RG-61, 
 
 #### Suivi (étape 4)
 
-- **Quand** : au démarrage, après la réconciliation ; puis toutes les 15 minutes (`analysis.FollowInterval`), l'attente suivante ne commençant qu'à la fin du suivi en cours (aucun suivi en file) ; et dans la passe de nuit, pour chaque utilisateur, après la réconciliation de ses batchs `pending` et avant la garde « batch sans coût ». Le suivi prend le même verrou que la passe et la réconciliation.
+- **Quand** : au démarrage, après la réconciliation ; puis toutes les 15 minutes (`analysis.FollowInterval`), l'attente suivante ne commençant qu'à la fin du suivi en cours (aucun suivi en file), chaque suivi finissant par la [comparaison des fiches](#comparaison-de-deux-fiches) ; et dans la passe de nuit, pour chaque utilisateur, après la réconciliation de ses batchs `pending` et avant la garde « batch sans coût ». Le suivi prend le même verrou que la passe et la réconciliation.
 - Sans clé d'API, rien n'est suivi et rien n'est logué à chaque passage.
 - **Batchs suivis**, par utilisateur (RG-90) : ceux `in_progress`, du plus ancien au plus récent, et ceux `ended` sans coût (aucun écrivain n'en laisse depuis E3-02). Rien à suivre : aucun appel.
 - **État du batch**, demandé à Anthropic (1 minute au plus, nouvelles tentatives du SDK comprises) :
@@ -1174,7 +1174,7 @@ Le bloc `<tags>` du référentiel (RG-52, format dans [`prompt/system-prompt.md`
 
 - **Coût d'une écoute** (RG-106, change `reel-voice`) : 0,0035 $ la minute, plus 10 % pour le point d'accès européen, donc 0,00385 $, dans le code avec le modèle. `store.ReserveTranscription` enregistre avant le départ le coût des minutes commencées, dans la transaction qui relit l'élément (existant, public, pas en lien seul) et refuse un envoi qui ferait **atteindre** le budget. `store.SettleTranscription` le remplace par celui des secondes entendues, arrondies à la seconde supérieure, et écrit la transcription et le coût de l'élément. Les issues comptent comme celles d'un appel d'édition : le vrai coût pour une réponse lue, zéro pour un refus (4xx), le plus élevé pour tout le reste.
 - **Coût d'un appel de l'écran** (RG-107, change `reel-images`) : le plein tarif de l'analyse (`CallCost`, mêmes prix), deux appels par reel, le repérage puis la lecture. `store.ReserveScreenCall` enregistre avant le départ le coût le plus élevé, calculé sur ce que Hippo envoie (images bornées en taille, plafond de sortie), dans la transaction qui relit l'élément (existant, public, pas en lien seul) et refuse un appel qui ferait **atteindre** le budget. `store.SettleScreenCall` le remplace par le vrai, jamais au-dessus, et l'ajoute au coût de l'élément ; l'issue s'écrit à part (`store.WriteScreenOutcome`). Les issues comptent comme celles d'une écoute : le vrai coût pour une réponse lue, zéro pour un refus (4xx), le plus élevé pour tout le reste.
-- **Coût d'une comparaison** (RG-144, change `related-items`) : le plein tarif de l'analyse, un appel par paire. `store.ReserveComparison` enregistre avant le départ le coût le plus élevé, dans la transaction qui relit **les deux** éléments (existants, publics, pas en lien seul, la même analyse que celle des textes de la requête, lien pas retiré entre-temps). Elle refuse la quarante et unième comparaison d'un utilisateur en 24 heures, la quatrième d'une même analyse, et celle qui ferait **atteindre** le budget, au micro-dollar. Ces deux bornes comptent les comparaisons qui ont pu être facturées, réponses perdues comprises, pas les refus du service. `store.SettleComparison` remplace ce coût par le vrai, jamais au-dessus, et l'ajoute au coût de l'élément comparé, jamais à celui de l'autre ; le lien s'écrit à part (`store.WriteRelation`). Les issues comptent comme celles d'une écoute.
+- **Coût d'une comparaison** (RG-144, change `related-items`) : le plein tarif de l'analyse, un appel par paire. `store.ReserveComparison` enregistre avant le départ le coût le plus élevé, dans la transaction qui relit **les deux** éléments (existants, publics, pas en lien seul, la même analyse que celle des textes de la requête, lien pas retiré, ni privé entre-temps). Elle refuse la quarante et unième comparaison d'un utilisateur en 24 heures, la quatrième d'une même analyse, et celle qui ferait **atteindre** le budget, au micro-dollar. Ces deux bornes comptent les comparaisons qui ont pu être facturées, réponses perdues comprises, pas les refus du service. `store.SettleComparison` remplace ce coût par le vrai, jamais au-dessus, et l'ajoute au coût de l'élément comparé, jamais à celui de l'autre ; le lien s'écrit à part (`store.WriteRelation`). Les issues comptent comme celles d'une écoute.
 - **Dépense du mois** (`store.MonthSpend`) : somme des `cost_usd` des batchs, des appels directs des analyses, des écoutes, des appels de l'écran, des comparaisons et des appels d'édition de l'utilisateur dont `created_at` tombe dans `[début, fin)` du mois de Paris, chaque table filtrée par `user_id`. Toutes les gardes du budget lisent cette même somme : la passe de nuit, chaque appel direct d'une analyse, la réservation d'une écoute, celle d'un appel de l'écran, celle d'une comparaison et celle d'un appel d'édition. Les bornes du mois viennent de `schedule.MonthBounds`. `GET /api/stats` montre la même somme, par la même requête lue dans son instantané (`store.Stats`), entre les mêmes bornes (E4-11) ; un batch dont le coût n'est pas encore enregistré n'y compte pas.
 
 #### Logs
@@ -1305,6 +1305,42 @@ Sinon la première fiche reste. Il n'y a jamais de troisième passe.
 - `outcome` : `completed` ; première fiche gardée après une réponse, `invalid`, `cut`, `other_template`, `nothing_added`, `fact_lost`, `fact_invented`, `link_invented`, `list_shortened`, `member_emptied`, `code_altered`, `text_shortened`, `changed` (élément supprimé ou remis en file) ; sans réponse utilisable, `errored`, `server_error`, `rejected`, `billing`, `no_answer`, `unreadable`, `stopped` ; non envoyée, `no_time`, `private_item`, `changed`, `budget_reached`, `stopped` ; `failed`.
 - Une ligne par utilisateur pour les appels directs d'un suivi (`second passes`) : `retried` (réponses redemandées), `completed` et `kept` (secondes passes), `not_reached`, `duration_ms`. `not_reached` compte les éléments restants quand la série s'arrête, contrôlés ou non.
 - Jamais un passage, un fait, une fiche ni un message d'erreur ; un test le vérifie.
+
+### Comparaison de deux fiches
+
+E9-11, change `related-items` (23 décembre 2026) ; RG-144, avec RG-12, RG-37, RG-81, RG-90, RG-92 et RG-105. L'étape vit dans `internal/analysis/relate.go`, la requête et la lecture de la réponse dans `relate_request.go`, la file dans `internal/store/relating.go`. La consigne, la requête et les contrôles de la réponse : [`docs/prompt/related/`](prompt/related/README.md).
+
+**Quand** — dernière étape d'un suivi (au démarrage, puis toutes les 15 minutes), après les réponses redemandées et les secondes passes. Jamais pendant une analyse immédiate ni dans la passe de nuit : le lien arrive au suivi d'après, par la synchronisation.
+
+**La file** est une requête (`ItemsToRelate`), pas une liste en mémoire : les éléments publics, avec une fiche, `analyzed` ou `failed` (une réanalyse échouée garde sa fiche et ses sujets), dont `related_analyzed_at` n'est pas l'`analyzed_at`, avec un sujet, ou un lien à contrôler. Le dernier analysé passe d'abord. Un élément `extracted` ou `submitted` attend : sa fiche va être remplacée.
+
+**Une comparaison**
+
+- **Candidats** (`RelatedCandidates`) : trois au plus, les plus proches d'abord, sans IA. Un sujet de moins de quatre lettres ou chiffres (« Go », « .NET ») n'est cherché que dans les sujets des autres éléments, pas dans leurs titres.
+- **Ce qui part** : les sujets communs, puis le titre et le texte de chaque fiche. Le texte (`comparedText`) est celui de la recherche, avec les temps et les portions d'une recette nommés (« Cuisson : 55 min ») et sans aucune adresse : ni le site d'un lieu, ni le lien d'un outil, ni les liens d'un article ; une adresse ou un e-mail écrits dans une phrase y laissent « … ».
+- **Longueur** : la nouvelle est coupée à une ligne entière sous 8 000 caractères. L'ancienne n'est jamais coupée, sinon ce qu'elle dit plus loin passerait pour nouveau : au-delà de 16 000 caractères, titre compris, la paire est notée sans lien, sans appel ni coût.
+- **Dernière relecture** : `ReserveComparison`, dans la transaction qui réserve le coût ([dépense du mois](#tokens-et-coût)). Puis un seul appel, de 20 secondes au plus.
+- **Réponse** : un lien si l'IA dit que c'est la même chose et si sa phrase passe les contrôles ; sinon une paire sans lien, jamais redemandée avant une nouvelle analyse de l'un des deux. `WriteRelation` relit encore les deux éléments : supprimé, privé, réanalysé ou lien retiré pendant l'appel, rien n'est écrit et le coût compte.
+
+**Bornes** : 3 comparaisons par analyse et 40 par utilisateur en 24 heures, réponses perdues comprises ; aucune ne part après la première minute du suivi ; le budget. Ce qui reste attend, aussi après un redémarrage.
+
+**Quand le service ne répond pas**
+
+| Réponse | Coût | Suite |
+| --- | --- | --- |
+| Aucune, ou `5xx` | le plus élevé reste | pause de 6 heures pour tous les utilisateurs ; la paire attend |
+| `529` (surcharge) | aucun | la même pause |
+| `401`, `402`, `403`, `404`, `429`, crédit ou limite de dépense | aucun | la même pause : les requêtes suivantes seraient refusées aussi |
+| Autre refus (`400`, `413`…) | aucun | la paire attend, la suivante part. Une requête acceptée ensuite dit que le refus tenait à la paire : sans lien. Trois refus de suite, même d'un suivi à l'autre : la même pause, et ces paires restent à comparer |
+| Réponse illisible | le plus élevé reste | paire sans lien ; la suivante part |
+
+La pause et la suite de refus vivent en mémoire : un redémarrage essaie de nouveau.
+
+**La réserve est une hypothèse** : un token pour deux octets de la requête, et la réponse la plus longue. Une réponse qui coûte plus écrit une ligne `comparison over its reserve` (warn) : tokens, octets, coût et réserve ; le budget garde la réserve.
+
+**Ce que devient un lien après une nouvelle analyse** : il reste, tant que sa phrase tient avec la nouvelle fiche du plus récent. Sinon la paire est comparée de nouveau. L'ancien lien reste affiché jusqu'à la réponse, qui le remplace ou l'enlève ; ainsi, le retirer pendant l'appel le retire pour de bon. Si la paire n'est plus candidate (sujet perdu), il disparaît à la fin des comparaisons de l'élément (`FinishRelating`).
+
+**Logs** : une ligne `related items` par utilisateur et par suivi qui a comparé une paire : `comparisons`, `links`, `without_link`, `dropped` et le détail par classe (`form`, `invented`, `unreadable`), `refused` (requêtes refusées), `not_compared` (ancienne fiche trop longue), `withdrawn` (élément changé entre-temps), `waiting` (éléments restants), tokens, `cost_usd`, `duration_ms`, et `stopped_by` si la file n'est pas finie (`no_time`, `daily_bound`, `budget_reached`, `stopped`, `failed`, ou la classe de la panne avec `status`). Les identifiants sont au niveau debug (`related pair`). Jamais un titre, un sujet, un texte ni une phrase ; un test le vérifie.
 
 ### Relancer
 
@@ -1550,7 +1586,7 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 | PATCH | /api/items/{item_id} | Corriger type, catégorie principale, catégories secondaires, tags ; épingle, annotations, note, privé ; tous les membres appliqués, tout ou rien ; `200` avec l'élément ; `400` `invalid-tag`, `too-many-tags`, `unknown-category`, `no-main-category`, `unknown-content-type`, `empty-note` ([détail](#modifier-un-élément)) |
 | PUT | /api/items/{item_id}/progress | Position (`read_progress`, 0 à 1) et statut forcé (`read_status`, schéma `ForcedReadStatus` : `read` ou `to_read`) selon RG-75 ; `200` avec l'élément, `read_progress_at` compris ; `in_progress` forcé, `{}` ou position hors de 0 à 1 : `400 about:blank` ([détail](#position-de-lecture)) |
 | DELETE | /api/items/{item_id} | Supprimer pour de bon (RG-79) : `204`, aussi pour un élément déjà supprimé et pas encore purgé ; `404` pour un élément inconnu, purgé ou d'un autre utilisateur ([détail](#supprimer-un-élément)) |
-| DELETE | /api/items/{item_id}/related/{other_id} | Retirer pour de bon le lien entre deux éléments (RG-144), dans un ordre ou dans l'autre : `204`, aussi pour un lien déjà retiré ; `404` pour deux éléments sans lien, un élément inconnu, supprimé ou d'un autre utilisateur, ou un id mal formé ([détail](#retirer-un-lien)) |
+| DELETE | /api/items/{item_id}/related/{other_id} | Retirer pour de bon le lien entre deux éléments (RG-144), dans un ordre ou dans l'autre : `204`, aussi pour un lien déjà retiré ou défait entre-temps ; `404` pour deux éléments jamais comparés, un élément inconnu, supprimé ou d'un autre utilisateur, ou un id mal formé ([détail](#retirer-un-lien)) |
 | POST | /api/items/{item_id}/analyze | Analyse immédiate, synchrone ([détail](#analyse-immédiate)) : `200` avec l'élément quelle que soit l'issue de la réponse de l'IA ; `409` `private-item`, `link-only-item`, `not-ready`, `already-submitted`, `analysis-busy`, `budget-exceeded` ; `503 analysis-unavailable`. Non idempotente (ci-dessous) |
 | POST | /api/items/{item_id}/retry | « Relancer » : remettre un élément `failed`, ou `analyzed` pour sa réanalyse, dans la file de la nuit ([détail](#relancer)) ; `200` avec l'élément ; `409` `private-item`, `not-retryable` |
 | GET, PUT | /api/item-gestures | Gestes de « À lire » : l'action de chaque côté du balayage d'une carte, `{right, left}` ; le changer en entier : `200` ; `400` ([détail](#gestes-de--à-lire-)) |
@@ -1623,7 +1659,7 @@ E4-03, change `edit-and-delete` (2 décembre 2026) ; remplace l'application du s
 - **Catégories** (RG-50, change `secondary-categories`) : `category_id` donne la principale, `secondary_category_ids` remplace les secondaires par un ensemble (ordre et doublons sans effet, la principale en est retirée). Le membre absent garde ce que l'élément avait : changer la principale garde les secondaires, sauf celle qui devient principale, et l'ancienne principale n'y entre pas d'elle-même. `category_id` nul retire l'élément de toutes ; des secondaires pour un élément qui reste sans principale répondent `400 no-main-category`. Principale et secondaires sont une seule valeur, le champ `category` de `user_edited` (RG-60). Un identifiant nul ou inférieur à 1, ou plus de 50 identifiants par corps, répond `400 about:blank` ; 50 est une borne technique et non une règle.
 - **Catégorie et type** : un `proposed` peut être choisi sans être accepté (RG-73). Une catégorie inconnue, supprimée ou d'un autre utilisateur répond `400 unknown-category` ; un type inconnu ou supprimé, `400 unknown-content-type`. Changer le type garde la fiche et son format, sans réanalyse (RG-63).
 - **Note et annotations** : nettoyées comme une capture, vides effacées (RG-09, RG-78). Le texte d'une note ne se vide pas : `400 empty-note` (RG-02). Avant la première analyse, le titre provisoire suit la note (RG-26). Rien n'est réanalysé.
-- **Privé** : `is_private` ne change jamais le statut de traitement ; rendre un élément privé annule sa réanalyse en file (RG-14) et supprime ses liens, des deux côtés, dans la même écriture (RG-144, `madePrivate`) ; le rendre public ne les ramène pas.
+- **Privé** : `is_private` ne change jamais le statut de traitement ; rendre un élément privé annule sa réanalyse en file (RG-14) et retire ses liens, des deux côtés, dans la même écriture (RG-144, `madePrivate`) ; le rendre public ne les ramène pas.
 - Log `edit item` en debug : l'id de l'élément et le nom des membres reçus, jamais leur valeur.
 
 ### Retirer un lien
@@ -1631,7 +1667,8 @@ E4-03, change `edit-and-delete` (2 décembre 2026) ; remplace l'application du s
 E9-11, change `related-items` (22 décembre 2026) ; RG-144. La règle vit dans `store.RemoveRelation`, appelée par `editing.RemoveRelation` ; les réponses exactes, dans le contrat (`removeRelatedItem`).
 
 - **Pour de bon** : la paire passe à `removed` et sa phrase est effacée ; elle n'est plus jamais comparée ni liée, même après une nouvelle analyse. Les deux éléments reviennent à la synchronisation suivante, sans le lien ; rien d'autre d'eux ne change.
-- **Rejouable** : un lien déjà retiré répond `204` sans rien écrire. Deux éléments comparés sans lien, ou jamais comparés, répondent `404`, comme un élément d'un autre utilisateur (RG-90).
+- **Lien défait entre-temps** : l'iPhone montre un lien jusqu'à sa synchronisation suivante, même si une nouvelle analyse ou le passage en privé l'a déjà défait. Le retirer passe quand même la paire de `none` à `removed` et répond `204` ; aucun élément ne revient à la synchronisation, aucun des deux ne portait plus le lien.
+- **Rejouable** : un lien déjà retiré répond `204` sans rien écrire. Deux éléments jamais comparés répondent `404`, comme un élément d'un autre utilisateur (RG-90).
 - Log `remove link` en debug : les deux identifiants, jamais la phrase.
 
 ### Position de lecture
@@ -2667,7 +2704,7 @@ Deux conteneurs : le service Go et un sidecar Tailscale qui le publie en HTTPS s
 - **Sections libres** (change `free-sections`) : 0,10 à 0,30 $ de plus, une estimation, surtout pour les secondes passes des fiches `resource`. Le jeu de test ne mesure pas un mois, mais il ne la contredit pas : 67 fiches pour 0,1067 $ en appels directs ([trois essais de chaque cas](../backend/testdata/eval/reports/2026-12-16-prompt-v7-10.md), [huit des deux plus difficiles](../backend/testdata/eval/reports/2026-12-16-prompt-v7-11.md)), soit 0,0016 $ en moyenne par fiche, nouvelles demandes et secondes passes comprises : 0,0014 $ sur les trois essais de chaque cas, autant qu'avant les sections libres à un dix-millième près, et 0,0022 $ sur les deux cas difficiles. Une seconde passe peut ne servir à rien : une page de dépôt dont la seule ligne manquante est une version datée (« Latest: 0.9.2, 14 September 2026. ») en demande une, et l'IA laisse la date de côté.
 - **Voix des reels** (RG-106) : 0,0039 $ par minute de son, une seule fois par reel, soit environ 0,12 $ pour 30 reels d'une minute. Pas de tarif de nuit.
 - **Écran des reels** (RG-107) : environ 0,003 $ par reel public avec vidéo (essais du 19 décembre 2026 : 0,0005 à 0,001 $ pour le repérage, 0,0014 à 0,0027 $ pour la lecture), une seule fois par reel, soit environ 0,10 $ pour 30 reels et 0,35 $ pour 100. Plein tarif : ce sont des appels directs. Réservé au plus haut avant chaque appel : 0,0029 $ pour le repérage sur 7 planches, 0,0062 $ pour la lecture de 16 images.
-- **Éléments liés** (RG-144) : environ 0,0003 $ par comparaison, 0,0011 $ réservé au plus haut, soit environ 0,17 $ par mois. Une estimation (la moitié des éléments avec un candidat, 1,7 chacun), à mesurer à l'usage ; 0,41 $ à la borne de 40 par jour.
+- **Éléments liés** (RG-144) : environ 0,0004 $ par comparaison, environ 0,0016 $ réservé pour deux fiches très longues, soit environ 0,18 $ par mois. Une estimation (la moitié des éléments avec un candidat, 1,7 chacun), à mesurer à l'usage ; 0,44 $ à la borne de 40 par jour.
 - **Au pire** : rien que des articles techniques, chacun redemandé puis complété, environ 4,70 $ par mois, tout près du budget de 5 $, qui arrête alors le reste (RG-81).
 
 Tarifs de Haiku 5.5 relevés le 15 décembre 2026 : 0,10 $ / 0,50 $ par million de tokens (entrée / sortie), moitié prix via l'API Batch. Ils sont en configuration, à vérifier sur la page de tarifs d'Anthropic quand le modèle change ([prix et formule du coût](#tokens-et-coût)).

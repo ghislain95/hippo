@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "relate_fiches",
+  "description": "Dit si deux fiches parlent de la même chose, et ce que la nouvelle apporte de plus.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["same_subject", "adds"],
+  "properties": {
+    "same_subject": {
+      "type": "boolean",
+      "description": "Les deux fiches parlent de la même chose précise. Dans le doute, false."
+    },
+    "adds": {
+      "type": "string",
+      "description": "Une phrase, 160 caractères au plus : ce que la nouvelle contient et pas l'ancienne. Vide si rien de plus, ou si same_subject vaut false."
+    }
+  }
+}

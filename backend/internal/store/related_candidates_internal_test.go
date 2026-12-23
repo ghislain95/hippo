@@ -1,6 +1,7 @@
 package store
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -55,7 +56,7 @@ func TestRelatedCandidatesOfALargeLibrary(t *testing.T) {
 	var slowest time.Duration
 	for range 20 {
 		start := time.Now()
-		_, got, err := st.RelatedCandidates(ctx, user, id+"05000")
+		_, got, err := st.RelatedCandidates(ctx, user, id+"05000", func(string, string, json.RawMessage) bool { return true })
 		if err != nil || len(got) != MaxCandidates {
 			t.Fatalf("RelatedCandidates = %d candidates, %v; want %d", len(got), err, MaxCandidates)
 		}
@@ -70,7 +71,10 @@ func TestRelatedCandidatesOfALargeLibrary(t *testing.T) {
 	if err != nil || len(subjects) != 3 {
 		t.Fatalf("telling = %v, %v; want 3 subjects", subjects, err)
 	}
-	query, args := candidatesQuery(user, id+"05000", "2026-12-22T09:00:00.000Z", true, subjects)
+	query, args, err := candidatesQuery(user, id+"05000", "2026-12-22T09:00:00.000Z", true, subjects, []string{})
+	if err != nil {
+		t.Fatal(err)
+	}
 	plan := planOf(t, st, query, args...)
 	for _, want := range []string{
 		"SEARCH item_subjects USING COVERING INDEX item_subjects_name (user_id=? AND normalized_name=?)",
