@@ -36,6 +36,7 @@ import { ItemText } from './ItemText';
 import { ficheActions, type FicheActionKey } from './menu';
 import { analysisStateOf, noticesOf } from './notices';
 import { OpenOriginal } from './OpenOriginal';
+import { RelatedFiches } from './RelatedFiches';
 import { ResumeOffer } from './ResumeOffer';
 import { machineTextsOf, reelSourcesOf, sourcesText, waitingHint } from './sources';
 import { FicheTemplate } from './templates/FicheTemplate';
@@ -60,9 +61,9 @@ type Props = {
 
 /**
  * The fiche of an item (E1 to G6, design D9): one scroll view, with the offer to resume, the image
- * or the cover, the header, the notices, the template (or why there is none), « Lu ✓ », the notes,
- * the original, the transcript and the sources of a reel, and the cost; the reading progress is
- * laid over it, under the native bar.
+ * or the cover, the header, the notices, the template (or why there is none), « Lu ✓ », the other
+ * fiches, the notes, the original, the transcript and the sources of a reel, and the cost; the
+ * reading progress is laid over it, under the native bar.
  */
 export function FicheScreen({ id }: Props) {
   const theme = useTheme();
@@ -290,6 +291,7 @@ function FicheContent({
         </View>
       ) : null}
       {item.read_status === 'read' ? <ReadMark /> : null}
+      <RelatedFiches entry={entry} offline={offline} />
       <Annotations annotations={item.annotations} onEdit={onAnnotate} />
       <ItemText item={item} />
       {item.url === null ? null : <OpenOriginal url={item.url} />}

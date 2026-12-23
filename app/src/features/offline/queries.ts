@@ -12,6 +12,7 @@ import type { CacheExecutor, SqlValue } from '@/features/offline/db/CacheDb';
 import { otherCategoryIds } from '@/features/offline/itemCategories';
 import { overlayItem, tagIdsByName } from '@/features/offline/overlay';
 import type { QueuedWrite } from '@/features/offline/queue/WriteQueue';
+import { relatedTitlesOf } from '@/features/offline/relatedItems';
 import { isBlank, matchExpression, searchWords } from '@/features/offline/searchQuery';
 
 type Item = components['schemas']['Item'];
@@ -72,13 +73,15 @@ export type ItemEntry = Names & { item: Item };
 
 /**
  * An item as the fiche shows it (item-fiche design D8): the Item with its writes of the queue,
- * its names, the names of its new tags the copy holds no tag for (id null), and how many of its
- * writes the server has not accepted yet.
+ * its names, the names of its new tags the copy holds no tag for (id null), how many of its
+ * writes the server has not accepted yet, and the titles of the items linked to it.
  */
 export type FicheEntry = Omit<Names, 'tags'> & {
   item: Item;
   tags: { id: number | null; name: string }[];
   pendingCount: number;
+  /** The title of each item linked to it that the copy holds, by id (RG-144). */
+  relatedTitles: Record<string, string>;
 };
 
 export const DEFAULT_LIST_LIMIT = 50;
@@ -302,6 +305,7 @@ export async function getFicheEntry(
     tags,
     item: shown,
     pendingCount: writes.filter((write) => write.itemId === id && write.acceptedMs === null).length,
+    relatedTitles: await relatedTitlesOf(db, shown),
   };
 }
 

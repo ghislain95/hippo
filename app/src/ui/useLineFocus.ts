@@ -1,9 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { AccessibilityInfo, type ViewInstance } from 'react-native';
 
-/** The most lines a list draws: a card of the edition, 10 events, all shown, or 10 next steps. */
-const MOST = 10;
-
 type LineRef = (view: ViewInstance | null) => void;
 
 /**
@@ -13,10 +10,11 @@ type LineRef = (view: ViewInstance | null) => void;
  * écartées · Revoir ») when it was the last. `keys` names the lines drawn, in order, each without a
  * space: a folded list keeps its number of lines, the one that left gives way to the next. The
  * focus is given at the first change of the lines after the leaving, or not at all: nothing waits.
- * The same callbacks at each render, for the memoised lines.
+ * One callback for each line drawn, however many, the same at each render for the memoised lines.
  */
 export function useLineFocus(keys: readonly string[], firstOther: number | null) {
   const [focus] = useState(createLineFocus);
+  const { lines, left } = focus.callbacksFor(keys.length);
   const drawn = keys.join(' ');
   useLayoutEffect(() => focus.drawn(keys));
 
@@ -32,25 +30,33 @@ export function useLineFocus(keys: readonly string[], firstOther: number | null)
     return target === null ? undefined : focusLater(target);
   }, [drawn, focus]);
 
-  return { lines: focus.lines, leftAt: focus.left, endLine: focus.end };
+  return { lines, leftAt: left, endLine: focus.end };
 }
 
 /** What the focus needs, held outside React: views and a gesture, no drawing depends on them. */
 function createLineFocus() {
   const views: (ViewInstance | null)[] = [];
+  const lines: LineRef[] = [];
+  const left: (() => void)[] = [];
   let endView: ViewInstance | null = null;
   let keys: readonly string[] = [];
   /** The line that just left, and where it was. */
   let pending: { key: string; index: number } | null = null;
 
   return {
-    lines: Array.from({ length: MOST * 2 }, (_, index): LineRef => (view) => {
-      views[index] = view;
-    }),
-    left: Array.from({ length: MOST * 2 }, (_, index) => () => {
-      const key = keys[index];
-      pending = key === undefined ? null : { key, index };
-    }),
+    /** Those of the first `count` lines, at least: made once, kept when the list gets shorter. */
+    callbacksFor: (count: number) => {
+      for (let index = lines.length; index < count; index += 1) {
+        lines.push((view) => {
+          views[index] = view;
+        });
+        left.push(() => {
+          const key = keys[index];
+          pending = key === undefined ? null : { key, index };
+        });
+      }
+      return { lines, left };
+    },
     end: ((view) => {
       endView = view;
     }) as LineRef,
