@@ -90,6 +90,7 @@ describe('the label of an item of the review', () => {
       icon: 'folder',
       parents: [{ id: 3, name: 'Infra & DevOps' }],
     },
+    otherCategories: [],
     contentTypeName: 'Tuto',
     tags: [
       { id: 1, name: 'helm' },

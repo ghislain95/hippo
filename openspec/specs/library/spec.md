@@ -1,7 +1,7 @@
 # library Specification
 
 ## Purpose
-The lists of the library, opened from its shelves (`library-shelves`) or from Aujourd'hui: the items of the local copy named by a shortcut, a category, a type or a tag, as compact rows under bands of date, with their search, filters and states, and the page of a category; a row opens the item's fiche (`item-fiche`).
+The lists of the library, opened from its shelves (`library-shelves`) or from Aujourd'hui: the items of the local copy named by a shortcut, a category (the main one of the item or another of its own), a type or a tag, as compact rows under bands of date, with their search, filters and states, and the page of a category; a row opens the item's fiche (`item-fiche`).
 
 Terms used below: **the copy** is the app's local copy (`offline-cache`), the only thing the library reads; a **pending** item is in the analysis queue (`queued`, `extracted`, `submitted`) and not private. Every scenario runs in jest on a real SQLite copy filled by fake sync pages.
 
@@ -215,7 +215,7 @@ A list SHALL read the next items as the user scrolls and SHALL follow every sync
 - **THEN** the new item comes first of « Cette semaine », the removed one is gone, the third is in « Épinglés » only, and no item is listed twice
 
 ### Requirement: A row tells what the item is
-A row SHALL show, at its left, the icon of its category, or that of its kind without one; the title; the name of its category, its site, or its kind without site, and its reading time when known, without an orphan separator; at its right a check when read, the progress in percent when in progress, else the mark of an item to read; a pin when pinned and a lock when private (RG-11, RG-59, RG-75, RG-77, RG-130).
+A row SHALL show, at its left, the icon of its main category, or that of its kind without one; the title; the name of its main category, its site, or its kind without site, and its reading time when known, without an orphan separator; at its right a check when read, the progress in percent when in progress, else the mark of an item to read; a pin when pinned and a lock when private (RG-11, RG-50, RG-59, RG-75, RG-77, RG-130).
 
 #### Scenario: A row shows its category, its site and its time
 - **GIVEN** a link of spring.io in Dev › Java & Spring, of 8 minutes
@@ -236,6 +236,11 @@ A row SHALL show, at its left, the icon of its category, or that of its kind wit
 - **GIVEN** a category whose `display_color` is not a colour
 - **WHEN** the row of one of its items is shown
 - **THEN** its icon has the theme's accent colour
+
+#### Scenario: On the page of another category a row keeps its main one
+- **GIVEN** a link of spring.io in IA, and in Infra as another category
+- **WHEN** the page of Infra is opened
+- **THEN** it says 1 item, and the row of the link shows the icon of IA and « IA · spring.io »
 
 ### Requirement: A row tells where the item stands
 A row SHALL show the states of a card (`today`) under the same conditions: « En attente », « Échec », « À trier », on a line of their own, absent without any. An item whose category is not in the copy SHALL show neither a category nor « À trier ». A link-only item waits for nothing: without a category it SHALL show « À trier », and never « En attente » (RG-12, RG-13, RG-36, RG-125).

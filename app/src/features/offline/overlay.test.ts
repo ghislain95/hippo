@@ -1,7 +1,10 @@
+import type { components } from '@/api/schema.gen';
 import { anItem, type Item } from '@/features/offline/__fixtures__/builders';
 import type { QueuedWrite } from '@/features/offline/queue/WriteQueue';
 
 import { overlayItem } from './overlay';
+
+type ItemPatch = components['schemas']['ItemPatch'];
 
 const FICHE_AT = '2026-11-20T03:00:00Z';
 const OTHER_FICHE_AT = '2026-12-01T03:00:00Z';
@@ -59,6 +62,38 @@ describe('overlayItem, the item as the copy shows it (design D5)', () => {
       content_type: 'tutorial',
       tag_ids: [2, 1],
     });
+  });
+
+  test.each<[string, Partial<Item>, ItemPatch, [number | null, number[]]]>([
+    ['the main one and the others', {}, { category_id: 4, secondary_category_ids: [3] }, [4, [3]]],
+    [
+      'another main one, without any other',
+      {},
+      { category_id: 9, secondary_category_ids: [] },
+      [9, []],
+    ],
+    [
+      'À trier takes it out of all of them',
+      {},
+      { category_id: null, secondary_category_ids: [] },
+      [null, []],
+    ],
+    // Written by an app older than the other categories.
+    ['the main one alone keeps the others', {}, { category_id: 9 }, [9, [2, 3]]],
+    ['the main one alone, that was another one', {}, { category_id: 2 }, [2, [3]]],
+    ['À trier alone', {}, { category_id: null }, [null, []]],
+    [
+      'an item an older server answered, without the member',
+      { secondary_category_ids: undefined },
+      { category_id: 9 },
+      [9, []],
+    ],
+  ])('a write of the categories: %s', (_name, overrides, body, [main, others]) => {
+    const filed = anItem({ category_id: 1, secondary_category_ids: [2, 3], ...overrides });
+
+    const { shown } = overlayItem(filed, [write(filed, { kind: 'category', body })], TAGS);
+
+    expect([shown.category_id, shown.secondary_category_ids]).toEqual([main, others]);
   });
 
   test('a forced Non lu resets the reading', () => {

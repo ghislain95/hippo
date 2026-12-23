@@ -225,8 +225,8 @@ func TestDeleteItem(t *testing.T) {
 		if n := store.CaptureIDCountForTest(t, e.st, e.owner, img.ID); n != 0 {
 			t.Errorf("%d capture ids, want 0", n)
 		}
-		if _, err := e.st.Asset(ctx, e.owner, in.Asset.ID); !errors.Is(err, store.ErrNotFound) {
-			t.Errorf("Asset after the deletion: %v, want ErrNotFound", err)
+		if _, err := e.st.ServedImage(ctx, e.owner, in.Asset.ID); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("ServedImage after the deletion: %v, want ErrNotFound", err)
 		}
 		// The other item keeps its two tags, its attempt and its client id.
 		if n := store.ItemTagRowsForTest(t, e.st, e.owner); n != 2 {

@@ -46,7 +46,7 @@ func (f fixture) extract(t *testing.T, id string, site http.Handler) {
 	worker := extraction.NewWorker(extraction.Options{
 		Store: f.store, Policy: func(a netip.AddrPort) bool { return a == addr }, Resolver: oneSite{addr},
 		Logger: slog.New(slog.NewJSONHandler(f.logs, nil)), Version: "test",
-		ReaderCommand: []string{os.Args[0], extraction.ChildCommand}, TempDir: tmp,
+		ReaderCommand: []string{os.Args[0], extraction.ChildCommand}, TempDir: tmp, Covers: f.covers(),
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})

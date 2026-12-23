@@ -2,6 +2,8 @@ import { useRouter } from 'expo-router';
 import { memo, useCallback, useState, type Ref } from 'react';
 import { StyleSheet, View, type ViewInstance } from 'react-native';
 
+import { CoverImage } from '@/features/covers/CoverImage';
+import { coverOf } from '@/features/covers/coverOf';
 import { HighlightedTitle } from '@/features/library/HighlightedTitle';
 import {
   cardLabel,
@@ -23,6 +25,7 @@ import { menuAccessibility } from '@/ui/menuAccessibility';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ProgressBar } from '@/ui/ProgressBar';
 import { SwipeRow } from '@/ui/SwipeRow';
+import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -53,6 +56,7 @@ export const ItemCard = memo(function ItemCard({
 }: Props) {
   const theme = useTheme();
   const router = useRouter();
+  const large = useAccessibilityTextSize();
   // A plain style for the menu's link (`ContextMenu`): the pressed look by hand.
   const [pressed, setPressed] = useState(false);
   const { summary, category } = entry;
@@ -148,12 +152,20 @@ export const ItemCard = memo(function ItemCard({
                 ) : null}
               </View>
             </View>
-            <HighlightedTitle title={summary.title} q="" lines={3} muted={read} />
-            <View style={[styles.row, styles.start, { gap: theme.spacing.sm }]}>
-              <Icon name={kindIcons[summary.kind]} />
-              <ThemedText size="caption" color="textMuted" style={styles.shrink}>
-                {meta.join(' · ')}
-              </ThemedText>
+            <View style={[styles.beside, { gap: theme.spacing.md }]}>
+              <View style={[styles.texts, { gap: theme.spacing.xs }]}>
+                <HighlightedTitle title={summary.title} q="" lines={3} muted={read} />
+                <View style={[styles.row, styles.start, { gap: theme.spacing.sm }]}>
+                  <Icon name={kindIcons[summary.kind]} />
+                  <ThemedText size="caption" color="textMuted" style={styles.shrink}>
+                    {meta.join(' · ')}
+                  </ThemedText>
+                </View>
+              </View>
+              {/* At the largest sizes it would leave the title no room. */}
+              {large ? null : (
+                <CoverImage cover={coverOf(summary)} kind={summary.kind} place="card" />
+              )}
             </View>
           </View>
           {inProgress ? (
@@ -181,6 +193,13 @@ const styles = StyleSheet.create({
   },
   start: {
     flexWrap: 'nowrap',
+  },
+  beside: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+  },
+  texts: {
+    flex: 1,
   },
   end: {
     marginLeft: 'auto',

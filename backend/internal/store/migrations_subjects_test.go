@@ -17,7 +17,7 @@ import (
 
 // subjectsVersion is the number of *_analysis_subjects.sql: the one place of this file to change
 // when the migration is renumbered (with latestVersion, for the whole package).
-const subjectsVersion = 34
+const subjectsVersion = 35
 
 // startingSubDescriptions is the description of each starting sub-category that had none before
 // *_analysis_subjects.sql, by name, from the oracle of the starting tree.

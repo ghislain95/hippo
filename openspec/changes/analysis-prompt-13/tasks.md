@@ -4,9 +4,9 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 1. Rules, migration, prompt and schemas
 
-- [ ] 1.1 `main` merged into the branch; numbers of the migration, the prompt and the envelope checked; the MODIFIED blocks of the deltas compared with `openspec/specs/`.
+- [x] 1.1 `main` merged into the branch; numbers of the migration, the prompt and the envelope checked; the MODIFIED blocks of the deltas compared with `openspec/specs/`.
 - [x] 1.2 `docs/metier.md`: the rules and the two tables, word for word from `design.md`. `docs/glossary.md`: section « Vocabulary ». `docs/backlog.md`: E9-10, and the review of the whole library as a story to frame. Verify `make check-docs`.
-- [x] 1.3 `00035_analysis_subjects.sql` (D7, D8), written as 00034 until `main` is merged (« Numbers to verify at the merge » of `design.md`), and `latestVersion`; failing tests first: the three scenarios of « The starting descriptions reach the users who have none », the migration and `startingTree` compared text by text, a base of version 34 that keeps every item.
+- [x] 1.3 `00035_analysis_subjects.sql` (D7, D8) (« Numbers to verify at the merge » of `design.md`) and `latestVersion`; failing tests first: the three scenarios of « The starting descriptions reach the users who have none », the migration and `startingTree` compared text by text, a base of version 34 that keeps every item.
 - [x] 1.4 `docs/prompt/`: apply appendix A (command in `design.md`), then `make generate`, `make check-schemas`; `wire.golden.json` refreshed.
 - [x] 1.5 Fixtures of the tests that hold an answer moved to the envelope 2 through one shared helper; the tests naming the versions 12 and 1 updated. No expectation loosened.
 

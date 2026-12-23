@@ -119,6 +119,8 @@ type Item struct {
 	// EnvelopeVersion is the envelope version of the batch that wrote the fiche (RG-64).
 	EnvelopeVersion *int64
 	Assets          []Asset // never nil
+	// Cover is the cover of a link, nil without one (RG-147). It never holds the path of its file.
+	Cover *Cover
 }
 
 // CaptureItem stores a capture of userID, in one write transaction (RG-04, RG-08, RG-90):
@@ -465,8 +467,8 @@ func itemByNormalizedURL(ctx context.Context, db querier, userID, normalizedURL 
 	return withRelated(ctx, db, row)
 }
 
-// withRelated reads the item of row, its assets, its tags and its other categories, so that every
-// item read back carries them.
+// withRelated reads the item of row, its assets, its tags, its other categories and its cover, so that
+// every item read back carries them.
 func withRelated(ctx context.Context, db querier, row *sql.Row) (Item, error) {
 	item, err := scanItem(row.Scan)
 	if err != nil {
@@ -481,7 +483,11 @@ func withRelated(ctx context.Context, db querier, row *sql.Row) (Item, error) {
 	if item.SecondaryCategoryIDs, err = secondaryCategoriesOf(ctx, db, item.UserID, item.ID); err != nil {
 		return Item{}, fmt.Errorf("read item %s: %w", item.ID, err)
 	}
-	return item, nil
+	covered := []Item{item}
+	if err := loadCovers(ctx, db, item.UserID, covered); err != nil {
+		return Item{}, fmt.Errorf("read item %s: %w", item.ID, err)
+	}
+	return covered[0], nil
 }
 
 // scanItem reads a row of itemColumns through scan (a *sql.Row or *sql.Rows Scan); a missing

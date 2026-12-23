@@ -273,8 +273,9 @@ func searchError(err error) error {
 	return fmt.Errorf("search items: %w", err)
 }
 
-// loadRelated reads the assets, the live tags and the other categories of items in bulk, a query per
-// table and per bulkChunk ids, and sets them on each item; every query is filtered by userID (RG-90).
+// loadRelated reads the assets, the covers, the live tags and the other categories of items in bulk, a
+// query per table and per bulkChunk ids, and sets them on each item; every query is filtered by userID
+// (RG-90).
 func loadRelated(ctx context.Context, db querier, userID string, items []Item) error {
 	for i := range items {
 		items[i].Assets = []Asset{}
@@ -282,6 +283,9 @@ func loadRelated(ctx context.Context, db querier, userID string, items []Item) e
 	if err := inChunks(userID, items, func(in string, args []any, index map[string]int) error {
 		return bulkAssets(ctx, db, in, args, items, index)
 	}); err != nil {
+		return err
+	}
+	if err := loadCovers(ctx, db, userID, items); err != nil {
 		return err
 	}
 	return loadClassification(ctx, db, userID, items)

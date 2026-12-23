@@ -1,12 +1,11 @@
 import type { components } from '@/api/schema.gen';
 import { oneLine } from '@/features/classification/names';
+import { menuTitle, rowLabel } from '@/features/classification/tree/labels';
+import { ShelfRow } from '@/features/classification/tree/ShelfRow';
 import type { MenuAction } from '@/ui/ContextMenu';
 import { CreationRow } from '@/ui/CreationRow';
 import { Icon, type IconName } from '@/ui/Icon';
 import { itemCount } from '@/ui/itemCount';
-
-import { menuTitle, rowLabel } from './labels';
-import { ShelfRow } from './ShelfRow';
 
 type ContentType = components['schemas']['ContentType'];
 

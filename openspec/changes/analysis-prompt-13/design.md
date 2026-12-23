@@ -2,7 +2,7 @@
 
 ## Context
 
-Framed with Ghislain on 2026-12-22 (points B3, B4, C5, C6 and D). Four neighbours were framed the same day. Three come first and are not on `main` yet: `content-type-create` (migration 00032, description of a type), `secondary-categories` (00033, table `item_categories`, ADR-0052) and `item-covers` (00034). Two come after and read what this one keeps: `related-items` (00036, the subjects) and `web-supplement` (00037, the question). The MODIFIED blocks start from the specs of `feat/secondary-categories` at a8ffb47, the patch from `docs/prompt/` of `feat/content-type-create` at fd111b6, the same files on both.
+Framed with Ghislain on 2026-12-22 (points B3, B4, C5, C6 and D). Four neighbours were framed the same day. Three came first and are on `main`: `content-type-create` (migration 00032, description of a type), `item-covers` (00033) and `secondary-categories` (00034, table `item_categories`, ADR-0052). Two come after and read what this one keeps: `related-items` (00036, the subjects) and `web-supplement` (00037, the question). The MODIFIED blocks start from the specs of `feat/secondary-categories` at a8ffb47, the patch from `docs/prompt/` of `feat/content-type-create` at fd111b6, the same files on both.
 
 **The texts of `docs/prompt/` are in this file, not in place**, because five checks refuse them without the code: `make check-schemas` (bundled schema out of date), `make check-generated` (`prompt.gen.json`, `classify-item.bundled.json`, `fiches.gen.json` and what follows from them), `TestWireGolden`, the tests whose answers follow the envelope 1, and `TestCommittedCases`, since an unknown member of a case file is refused. Appendix A is a patch, appendix B the cases, both ready to apply:
 
@@ -314,9 +314,9 @@ To be read by Ghislain; the first three touch his data or his rules.
 
 ## Numbers to verify at the merge
 
-On this branch the migrations stop at 00033 and a test refuses a gap, so the migration is **00034** for now. It becomes **00035** once `main` is merged (the covers take 00033, the categories 00034). The number is written in three places:
+The migration is **00035**: `main` holds the covers (00033) and the categories (00034) since 2026-12-23. The number is written in three places:
 
-1. the file name, `backend/internal/store/migrations/00034_analysis_subjects.sql`;
+1. the file name, `backend/internal/store/migrations/00035_analysis_subjects.sql`;
 2. `subjectsVersion`, in `backend/internal/store/migrations_subjects_test.go`;
 3. `latestVersion`, in `backend/internal/store/migrations_palette_test.go`.
 

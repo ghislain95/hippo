@@ -71,7 +71,7 @@ Conventions de ce document :
 
    Une tâche existante qui inclut l'un de ces dossiers : l'en exclure, ou s'arrêter et le signaler.
 
-5. **Alimentation** : UGOS › Panneau de configuration › Matériel et alimentation. Aucune extinction ni mise en veille programmée entre 2 h et 4 h 30 : le batch de nuit (2 h), la sauvegarde de nuit (3 h) et la mise à jour automatique (4 h) manqués ne sont pas rattrapés, ils partent la nuit suivante (RG-30, RG-98, RG-99).
+5. **Alimentation** : UGOS › Panneau de configuration › Matériel et alimentation. Aucune extinction ni mise en veille programmée entre 2 h et 4 h 30 : le batch de nuit (2 h), les couvertures des liens déjà là (2 h 15), la sauvegarde de nuit (3 h) et la mise à jour automatique (4 h) manqués ne sont pas rattrapés, ils partent la nuit suivante (RG-30, RG-147, RG-98, RG-99).
 
 6. **Console Tailscale** ([login.tailscale.com/admin](https://login.tailscale.com/admin)) :
    - **Machines** : aucune machine ne s'appelle déjà `hippo` (par exemple un essai depuis le Mac). Sinon, la supprimer d'abord : la nouvelle s'appellerait `hippo-1`, et ce nom finirait dans les journaux publics de certificats et dans l'adresse compilée dans l'appli.
@@ -676,6 +676,7 @@ Juste avant, une ligne `purge tombstones` : les suppressions de plus de 30 jours
 | Le Mac ne résout pas `hippo.<tailnet>.ts.net` | « Use Tailscale DNS » coupé sur le Mac |
 | `curl: (6) Could not resolve host` dans la session SSH | les tests `curl` se lancent depuis le Mac, pas depuis le NAS |
 | Rien n'est analysé la nuit | `ANTHROPIC_API_KEY` vide ? budget du mois atteint (RG-81) ? NAS éteint à 2 h ? Lire la ligne `analysis pass` (son `outcome`) |
+| Des liens déjà là restent sans image | « Couvertures de la nuit », à la fin de cette section |
 | L'interface montre `healthy` mais rien ne répond par Tailscale | le conteneur Tailscale a été redémarré seul, ou a planté et été relancé par Docker : redémarrer les deux conteneurs en SSH (section 6) |
 | Aucune ligne `news round` depuis plus de 2 heures, ou une ligne `news source failing` | section 12 |
 | Aucun reel n'est écouté, ou une ligne `reel voice` avec `unavailable` | section 13 |
@@ -688,6 +689,14 @@ Juste avant, une ligne `purge tombstones` : les suppressions de plus de 30 jours
 | Le script lancé à la main refuse de tourner et parle de propriétaire, de droits, de lien symbolique ou d'ACL | le dossier du projet n'est plus réservé à root : section 11, « Vérifications », point 4 |
 | Le script lancé à la main affiche `hippo-update: cannot copy docker-compose.yml and .env into /var/lib/hippo-update/run.` | le disque système du NAS est sans doute plein : `df -h /var/lib`, libérer de la place, relancer. Rien n'a changé |
 | Une nouvelle version a démarré sans ligne `updated` ni sauvegarde | `docker compose pull`, ou `up -d` sans tag `latest` local, avec `HIPPO_IMAGE_TAG=latest` : section 11, « Avec `latest` » ; revenir en arrière si besoin (section 8) |
+
+**Couvertures de la nuit** (RG-147), le matin (NAS) :
+
+```bash
+sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" logs --since 24h hippo | grep -E '"msg":"item cover"|"schedule":"covers"'
+```
+
+Attendu : à partir de 2 h 15, 20 lignes `item cover` au plus, avec `"outcome":"kept"` (gardée), `"none"` (la page n'a pas d'image utilisable, elle n'est plus redemandée) ou `"later"` (nouvel essai une autre nuit). 200 liens prennent 10 nuits. Une ligne `scheduled run missed` : le NAS dormait à 2 h 15 (section 0, point 5). Aucune ligne la nuit : NAS éteint, ou tous les liens ont déjà été cherchés. Les liens Instagram sont laissés à une autre nuit tant qu'un reel attend son extraction ou son analyse. Dans la journée, une ligne `item cover` suit chaque lien capturé.
 
 ## 11. Mise à jour automatique
 
