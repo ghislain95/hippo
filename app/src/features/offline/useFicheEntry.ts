@@ -10,9 +10,9 @@ export type FicheQuery = CopyQuery<FicheEntry | null> & {
 };
 
 /**
- * An item as the fiche and its sheets show it (item-fiche design D8), read by the fiche, the
- * annotations sheet and the Corriger sheet: the copy's item with its writes of the queue,
- * pending and accepted, its names and its count of pending writes; null for an id the copy lacks.
+ * An item as the fiche shows it (item-fiche design D8): the copy's item with its writes of the
+ * queue, pending and accepted, its names and its count of pending writes; null for an id the copy
+ * lacks. A sheet that changes the item reads it with `useOpenedItem`.
  */
 export function useFicheEntry(itemId: string): FicheQuery {
   const engine = useContext(SyncContext);

@@ -129,7 +129,8 @@ async function addCovers(tx: CacheExecutor, target: CopyTarget): Promise<void> {
  * Adds the other categories of a target's items (RG-50, secondary-categories design D6), and fills
  * them from the Item stored, as the server answered it: none without the member (an older server),
  * nor for an item in À trier, and never the main one the copy shows, a pending write included. The
- * summaries say them too. Frozen with entry 11.
+ * summaries say them too: `json` around the subquery, since some versions of SQLite make a text of the
+ * list it answers. Frozen with entry 11.
  */
 async function addItemCategories(tx: CacheExecutor, target: CopyTarget): Promise<void> {
   const { items, itemCategories } = tablesOf(target);
@@ -142,8 +143,8 @@ async function addItemCategories(tx: CacheExecutor, target: CopyTarget): Promise
     INSERT OR IGNORE INTO ${itemCategories} (item_id, category_id)
       SELECT i.id, other.value FROM ${items} i, json_each(i.item, '$.secondary_category_ids') other
       WHERE other.type = 'integer' AND other.value <> i.category_id;
-    UPDATE ${items} SET summary = json_set(summary, '$.secondary_category_ids', (
-        SELECT json_group_array(category_id) FROM ${itemCategories} WHERE item_id = ${items}.id))
+    UPDATE ${items} SET summary = json_set(summary, '$.secondary_category_ids', json((
+        SELECT json_group_array(category_id) FROM ${itemCategories} WHERE item_id = ${items}.id)))
       WHERE id IN (SELECT item_id FROM ${itemCategories});`);
 }
 

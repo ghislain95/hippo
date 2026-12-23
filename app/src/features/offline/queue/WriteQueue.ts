@@ -128,15 +128,23 @@ export class WriteQueue {
   ): Promise<void> {
     return this.db.write(async (tx) => {
       const current = await readingRow(tx, itemId);
-      await tx.run("DELETE FROM writes WHERE item_id = ? AND kind = 'reading'", [itemId]);
-      await insert(
-        tx,
-        itemId,
-        'reading',
-        { ...current?.body, read_progress: position },
-        analyzedAt,
-        writtenMs,
-      );
+      await writePosition(tx, { itemId, position, analyzedAt, writtenMs, current });
+    });
+  }
+
+  /**
+   * A fiche to read is opened (RG-75): position 0, unless the queue already says that it is read or
+   * how far it was read. The screen may not know it yet, when the fiche is opened again right after.
+   */
+  startReading(itemId: string, analyzedAt: string, writtenMs: number): Promise<void> {
+    return this.db.write(async (tx) => {
+      const current = await readingRow(tx, itemId);
+      const isKnown =
+        current?.body.read_status === 'read' ||
+        (current?.body.read_progress !== undefined && current.analyzedAt === analyzedAt);
+      if (!isKnown) {
+        await writePosition(tx, { itemId, position: 0, analyzedAt, writtenMs, current });
+      }
     });
   }
 
@@ -276,6 +284,28 @@ async function readingRow(
   return row === null
     ? null
     : { seq: row.seq, body: JSON.parse(row.body) as ReadingProgress, analyzedAt: row.analyzed_at };
+}
+
+/** Replaces the reading row of an item, `current`, by the same with `position`, at the end. */
+async function writePosition(
+  tx: CacheExecutor,
+  {
+    itemId,
+    position,
+    analyzedAt,
+    writtenMs,
+    current,
+  }: {
+    itemId: string;
+    position: number;
+    analyzedAt: string;
+    writtenMs: number;
+    current: Awaited<ReturnType<typeof readingRow>>;
+  },
+): Promise<void> {
+  await tx.run("DELETE FROM writes WHERE item_id = ? AND kind = 'reading'", [itemId]);
+  const body = { ...current?.body, read_progress: position };
+  await insert(tx, itemId, 'reading', body, analyzedAt, writtenMs);
 }
 
 /** A stored row as the app reads it; its body is the JSON the queue wrote. */
