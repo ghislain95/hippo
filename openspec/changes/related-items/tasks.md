@@ -44,7 +44,8 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 - [x] 7.1 The first 14 pairs of appendix B with their expected words, a test that loads them (`cmd/tryrelated`) and builds their requests (`TestHighestRelateCost`); a sentence without any of the expected words counts as a missed link; `cmd/tryrelated`, `make try-related` (`DRY_RUN=1`, `PAIRS`, `RUNS`, `MAX_USD`), the cap a constant; `docs/prompt/eval-set.md`. **Ghislain can read the pairs in the pull request; nothing in them is real**
 - [x] 7.2 `code-reviewer` on the prompt, the pairs and the command before any paid call; `make try-related DRY_RUN=1`, its figures written in design.md
 - [x] 7.3 **Stop: Ghislain's yes on the trial**, 42 plays, 0.02 $ at most. Read every sentence; the gate of D13, the results in design.md, the report committed. Played on 23 December 2026: gate missed, 0.0134 $ (D13)
-- [ ] 7.4 Gate missed: one correction, version 2 (the facts compared before the sentence, 4 new pairs, a reserve at 1.5 bytes a token), 54 plays, 0.04 $ at most, **with his yes**. Missed again: stop and tell him. Played on 23 December 2026: gate missed by one link on each side, 0.0270 $ (D13); waiting for his decision
+- [x] 7.4 Gate missed: one correction, version 2 (the facts compared before the sentence, 4 new pairs, a reserve at 1.5 bytes a token), 54 plays, 0.04 $ at most, **with his yes**. Missed again: stop and tell him. Played on 23 December 2026: gate missed by one link on each side, 0.0270 $ (D13). His decision the same day: « Corriger encore »
+- [ ] 7.5 Last correction, version 3 (what is new first, the same version compared, pairs 19 and 20), 60 plays, 0.04 $ at most, **launched by him**. The gate and what follows are written in D13 before the run; no fourth run. Results in design.md, `prompt.md` and its history, the report committed
 
 ## 8. The app
 

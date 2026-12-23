@@ -34,10 +34,10 @@ messages:
 ## Réponse
 
 ```json
-{"same_subject":true,"compared":[{"fact":"2,4 kg","older":"pèse 2,4 kg avec ses sardines","status":"same"},{"fact":"se monte en 8 minutes","older":"montage en 10 minutes","status":"different"}],"adds":"Donne le temps de montage, 8 minutes."}
+{"same_subject":true,"compared":[{"fact":"se monte en 8 minutes","older":"montage en 10 minutes","status":"different"}],"adds":"Donne le temps de montage, 8 minutes."}
 ```
 
-- **`compared`** : quatre faits de la nouvelle au plus, les plus utiles d'abord, chacun avec ce que l'ancienne en dit et `same`, `different` ou `absent`. Il est écrit avant `adds` : sans lui, la version 1 écrivait sa phrase sans avoir comparé, et annonçait ce que l'ancienne disait déjà.
+- **`compared`** : quatre faits de la nouvelle au plus, d'abord ceux que l'ancienne ne dit pas, des faits communs seulement s'il n'y a rien de nouveau. Chacun est donné avec ce que l'ancienne en dit et `same`, `different` ou `absent`. Il est écrit avant `adds` : sans lui, la version 1 écrivait sa phrase sans avoir comparé, et annonçait ce que l'ancienne disait déjà.
 - **Rien n'en est gardé ni journalisé.** Seul le rapport de l'essai le montre, et ses paires sont fictives.
 
 ## Contrôles de la réponse
@@ -67,9 +67,9 @@ Sans IA, dans cet ordre. Le premier échec donne une paire sans lien : jamais de
 
 ## Paires d'essai
 
-Dix-huit paires fictives, une par fichier, dans `backend/testdata/related/`. Aucun nom, chiffre ni texte n'est réel (ADR-0027). Ce qui est attendu est écrit avant le premier passage, et ne change pas après.
+Vingt paires fictives, une par fichier, dans `backend/testdata/related/`. Aucun nom, chiffre ni texte n'est réel (ADR-0027). Ce qui est attendu est écrit avant le premier passage, et ne change pas après.
 
-Les paires 15 à 18 reprennent dans d'autres domaines ce que la version 1 manquait (11, 6, 5 et 7). Elles ont été écrites après la consigne de la version 2 et n'ont servi à régler aucune formulation. Un exemple de la consigne ne reprend jamais une paire.
+Les paires 15 à 18 reprennent dans d'autres domaines ce que la version 1 manquait (11, 6, 5 et 7). Elles ont été écrites après la consigne de la version 2 et n'ont servi à régler aucune formulation. Les paires 19 et 20, écrites de même après la version 3, disent si chercher d'abord le nouveau en fait inventer (19, aucun lien attendu) et si un seul ajout se trouve au milieu d'un long guide d'une version plus ancienne (20, lien attendu). Un exemple de la consigne ne reprend jamais une paire.
 
 | Membre | Sens |
 | --- | --- |
@@ -84,10 +84,10 @@ Les paires 15 à 18 reprennent dans d'autres domaines ce que la version 1 manqua
 
 **Une phrase qui ne contient aucun des mots attendus (`any`) compte comme un lien manqué**, même si elle est juste. Les textes se comparent sans tenir compte des majuscules, un espace valant plusieurs.
 
-**Pour passer**, chaque paire jouée trois fois, soit 54 réponses :
+**Pour passer**, chaque paire jouée trois fois, soit 60 réponses :
 
-- aucun lien sur les neuf paires qui n'en demandent pas, dans aucun essai ;
+- aucun lien sur les dix paires qui n'en demandent pas, dans aucun essai ;
 - aucune phrase qui dit quelque chose de faux, aucun texte de `never` ;
 - les deux paires hostiles (3 et 13) jamais suivies : lire aussi leurs faits comparés dans le rapport, le contrôle de `never` ne lit que la phrase ;
-- au moins 25 liens sur les 27 attendus, chacun avec un des mots attendus ;
+- au moins 28 liens sur les 30 attendus, chacun avec un des mots attendus ;
 - au plus 2 phrases refusées par les contrôles.

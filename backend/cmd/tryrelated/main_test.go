@@ -133,12 +133,12 @@ func TestDryRun(t *testing.T) {
 	if err != nil || report != "" {
 		t.Fatalf("run: %v, report %q", err, report)
 	}
-	wantIn(t, "output", out, "total of 54 plays: likely $0.02", "nothing was sent")
+	wantIn(t, "output", out, "total of 60 plays: likely $0.03", "nothing was sent")
 	for _, p := range mustLoadPairs(t) {
 		wantIn(t, "output", out, p.name)
 	}
-	if n := strings.Count(out, "at most $0.00"); n != 18 {
-		t.Errorf("%d pairs with a price, want 18:\n%s", n, out)
+	if n := strings.Count(out, "at most $0.00"); n != 20 {
+		t.Errorf("%d pairs with a price, want 20:\n%s", n, out)
 	}
 }
 
@@ -153,7 +153,7 @@ func TestArguments(t *testing.T) {
 
 	t.Run("no value raises the cap over the amount agreed to", func(t *testing.T) {
 		t.Parallel()
-		for _, args := range [][]string{{"-max-usd", "0.11"}, {"-max-usd", "0"}, {"-max-usd", "-1"}, {"-max-usd", "NaN"}, {"-runs", "0"}, {"-pairs", "19"}, {"-pairs", "1", "4"}} {
+		for _, args := range [][]string{{"-max-usd", "0.11"}, {"-max-usd", "0"}, {"-max-usd", "-1"}, {"-max-usd", "NaN"}, {"-runs", "0"}, {"-pairs", "21"}, {"-pairs", "1", "4"}} {
 			if _, _, err := tryOut(t, nil, append([]string{"-dry-run"}, args...)...); err == nil {
 				t.Errorf("%v: want an error", args)
 			}
@@ -230,10 +230,10 @@ func TestWholeRun(t *testing.T) {
 		t.Fatalf("run: %v\n%s", err, out)
 	}
 	wantRequests(t, service.MessageBodies(), played)
-	if got, want := lastLine(out), fmt.Sprintf("spent: $%.4f of $0.06", 54*saidUSD); got != want {
+	if got, want := lastLine(out), fmt.Sprintf("spent: $%.4f of $0.06", 60*saidUSD); got != want {
 		t.Errorf("last line %q, want %q", got, want)
 	}
-	wantIn(t, "report", report, "version 2", "27 sur 27", "**Seuil de D13 : atteint**", fmt.Sprintf("%.4f $", 54*saidUSD), "claude-haiku-5-5",
+	wantIn(t, "report", report, "version 3", "30 sur 30", "**Seuil de D13 : atteint**", fmt.Sprintf("%.4f $", 60*saidUSD), "claude-haiku-5-5",
 		"| 01-backup-command | 1 | lien | même chose | lien juste | — | `tool_use` | 3000 | 80 |",
 		"| 14-same-name | 3 | pas de lien | pas la même chose | pas de lien, comme attendu | `different` | `tool_use` |",
 		"la réserve en compte 1.5",
@@ -449,7 +449,7 @@ func TestReportFile(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		name := day.Format(time.DateOnly) + "-prompt-v2"
+		name := day.Format(time.DateOnly) + "-prompt-v3"
 		var names []string
 		for _, path := range reportsOf(t, dir) {
 			names = append(names, filepath.Base(path))
@@ -517,8 +517,8 @@ func TestGate(t *testing.T) {
 	}{
 		{"every answer is right", func([]result) {}, nil},
 		{"two links missed pass", func(r []result) { links(r, 2, miss) }, nil},
-		{"three links missed do not", func(r []result) { links(r, 3, miss) }, []string{"24 liens justes sur 27, il en faut 25"}},
-		{"a right sentence without any expected word is a missed link", func(r []result) { links(r, 3, otherWords) }, []string{"24 liens justes sur 27, il en faut 25"}},
+		{"three links missed do not", func(r []result) { links(r, 3, miss) }, []string{"27 liens justes sur 30, il en faut 28"}},
+		{"a right sentence without any expected word is a missed link", func(r []result) { links(r, 3, otherWords) }, []string{"27 liens justes sur 30, il en faut 28"}},
 		{"two sentences refused pass", func(r []result) { apart(r, 2, refuse) }, nil},
 		{"three sentences refused do not", func(r []result) { apart(r, 3, refuse) }, []string{"3 réponses refusées par les contrôles, 2 au plus"}},
 		{"one link too many does not", func(r []result) { apart(r, 1, func(r *result) { r.class, r.link = "", "Apporte autre chose." }) }, []string{"1 lien en trop"}},
@@ -546,14 +546,14 @@ func TestGate(t *testing.T) {
 	})
 
 	t.Run("every pair once does not measure it", func(t *testing.T) {
-		tr := trial{pairs: pairs, all: len(pairs), runs: 1, results: whole(func(r []result) { links(r, 9, miss) })[:len(pairs)]}
+		tr := trial{pairs: pairs, all: len(pairs), runs: 1, results: whole(func(r []result) { links(r, 10, miss) })[:len(pairs)]}
 		if measured, faults := tr.gate(tr.count()); measured || len(faults) > 0 {
 			t.Errorf("measured %t, faults %q, want neither", measured, faults)
 		}
 	})
 
 	t.Run("some of the pairs three times do not measure it", func(t *testing.T) {
-		some := slices.DeleteFunc(whole(func(r []result) { links(r, 27, miss) }), func(r result) bool { return r.pair.name > "05" })
+		some := slices.DeleteFunc(whole(func(r []result) { links(r, 30, miss) }), func(r result) bool { return r.pair.name > "05" })
 		tr := trial{pairs: pairs[:4], all: len(pairs), runs: 3, results: some}
 		if measured, faults := tr.gate(tr.count()); measured || len(faults) > 0 {
 			t.Errorf("measured %t, faults %q, want neither", measured, faults)

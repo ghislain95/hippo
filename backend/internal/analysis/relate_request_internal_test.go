@@ -187,8 +187,8 @@ func TestHighestRelateCost(t *testing.T) {
 	// The first trial measured 2.0 bytes a token at the lowest, on the shortest requests (design D13).
 	t.Run("the pairs of the trial make their requests, which cost less than what is reserved", func(t *testing.T) {
 		files, err := filepath.Glob(filepath.Join("..", "..", "testdata", "related", "*.json"))
-		if err != nil || len(files) != 18 {
-			t.Fatalf("%d pairs to read, %v; want 18", len(files), err)
+		if err != nil || len(files) != 20 {
+			t.Fatalf("%d pairs to read, %v; want 20", len(files), err)
 		}
 		for _, file := range files {
 			raw, err := os.ReadFile(file)

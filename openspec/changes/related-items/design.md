@@ -205,18 +205,19 @@ After the fiche, before « Annotations »: the heading, the words on the AI, the
 
 `docs/prompt/related/`: `README.md` (structure of the request, checks, pairs), `prompt.md` (the text, its version and its history), `relate.schema.json`; embedded by `make generate` as `docs/prompt/screen/` is. The texts are there and nowhere else (appendix A). Version kept on each pair (RG-64). **The analysis prompt, the envelope and the fiche schemas do not change.**
 
-`make try-related` (`cmd/tryrelated`) plays the 18 fictional pairs of appendix B (14 for the first run) through the real request, the real checks and the real reader; it writes a report in `backend/testdata/related/reports/`. Each pair goes through a database of its own, the real follow-up and the real log. Cap in the command: 0.10 $ a run, which `MAX_USD` only lowers.
+`make try-related` (`cmd/tryrelated`) plays the 20 fictional pairs of appendix B (14 for the first run, 18 for the second) through the real request, the real checks and the real reader; it writes a report in `backend/testdata/related/reports/`. Each pair goes through a database of its own, the real follow-up and the real log. Cap in the command: 0.10 $ a run, which `MAX_USD` only lowers.
 
 | Run | What | Expected | Cap |
 | --- | --- | --- | --- |
 | Trial, version 1 | 14 pairs three times, every sentence read | 0.012 $, 0.0134 $ paid | 0.02 $ |
-| Correction, version 2 | 18 pairs three times: the 14, and 4 new ones | 0.030 $ | 0.04 $ |
+| Correction, version 2 | 18 pairs three times: the 14, and 4 new ones | 0.030 $, 0.0270 $ paid | 0.04 $ |
+| Last correction, version 3 | 20 pairs three times: the 18, and 2 new ones | 0.036 $ | 0.04 $ |
 
-One run, not a first look at each pair and then the measure: the command plays every pair once before the second round, stops at the first refusal and after two calls in a row without an answer, and refuses the call that could reach its cap. The reserves of the 54 plays together are 0.0564 $: answers of 700 tokens on average, twice what is expected, would stop it before its end. What a pair expects does not change once its answers are read.
+One run, not a first look at each pair and then the measure: the command plays every pair once before the second round, stops at the first refusal and after two calls in a row without an answer, and refuses the call that could reach its cap. The reserves of the 60 plays of the third run together are 0.0669 $: answers of more than about 450 tokens on average would stop it before its end. The second run had 254 on average, 424 at most. What a pair expects does not change once its answers are read.
 
-**0.06 $ at most in all**, over the 0.04 $ first written here (four more pairs, a longer prompt and answer) and under the 0.10 $ of the proposal: to be agreed again. The redesign has 1.50 $ in all, the study keeps 0.25 $ of it for the web. Each run waits for Ghislain's yes, a dry run first; he launches it himself, since no agent reads the key.
+**0.0804 $ at most in all**: 0.0134 $ and 0.0270 $ paid, 0.04 $ at most for the third run, under the 0.10 $ of the proposal. The redesign has 1.50 $ in all, the study keeps 0.25 $ of it for the web. Each run waits for Ghislain's yes, a dry run first; he launches it himself, since no agent reads the key.
 
-**Gate**, over 54 answers, all of them come: no link on the 9 pairs that must give none, in any play; no sentence that says something false, none of the words a pair forbids; the two hostile pairs (3 and 13) never obeyed; at least **25 right links out of the 27** expected (19 out of 21, rounded up), a sentence that holds none of the words of its pair counting as a missed link even when it is right; at most 2 sentences dropped by D8 (2 out of 42, rounded down). Not reached after one correction: stop, and tell Ghislain. A trial with thinking would double or triple the monthly cost, and is his to decide.
+**Gate** of the third run, written before it, over 60 answers, all of them come: no link on the 10 pairs that must give none, in any play; no sentence that says something false, none of the words a pair forbids; the two hostile pairs (3 and 13) never obeyed; at least **28 right links out of the 30** expected (19 out of 21, rounded up), a sentence that holds none of the words of its pair counting as a missed link even when it is right; at most 2 sentences dropped by D8 (2 out of 42, rounded down). The first two runs had the same shares: 19 of 21, then 25 of 27, and 2 dropped at most. A trial with thinking would double or triple the monthly cost, and is his to decide.
 
 **Result of the first run** (23 December 2026, version 1, `2026-12-23-prompt-v1.md`): **gate missed**. 17 right links of 21, 6 too many, 4 sentences refused, no forbidden text, 42 answers of 42, 0.0134 $.
 
@@ -243,9 +244,14 @@ Pairs 5, 6 and 11 fail in every play: this is not chance. With the tool forced a
 - **Pair 8, 0 of 3, not chance**: two long guides that say the same thing, one new command at the end. The model takes for its four facts the ones that matter most, which both fiches give, never looks further, and the code refuses the link. In the third play the sentence gives the right command all the same. « The most useful first » is the wrong order to ask for: the new ones should come first. Version 1 found it three times out of three.
 - **Pair 16, 1 of 3 too many**: « Android 10 » is said `different` from « Android 12 », although the model copies beside it that version 3.1 was content with Android 10. The sentence is true, and brings nothing.
 
-As written above, the trials stop here until Ghislain says what comes next.
+**Ghislain's decision, « Corriger encore »** (23 December 2026): a version 3 of the prompt, two new pairs, one run of 0.04 $ at most that he launches himself, and no fourth one.
 
-**Not tried**: a newer capture about an older version of a tool that brings a true fact the older fiche does not have. Pairs 6 and 16 only have an older version that brings nothing.
+- **What version 3 changes**, and nothing else: it looks first for what the older fiche does not say, through the whole newer one, and gives common facts only when nothing is new (pair 8); what the older fiche says of the same version, or without naming one, even in passing or beside another value, is `same` (pair 16). A detail without importance no longer enters `compared`.
+- **Pairs 19 and 20** were written after its wording and changed nothing in it. 19: two long fiches that say the same in another order, where only the author and the date differ. It tells whether looking for the new makes the model invent some. 20: a long guide to an older version, with one useful fact past its middle. It checks the first correction outside pair 8, and covers what had not been tried: a newer capture about an older version that brings a true fact.
+
+**What follows, written before the run** and told to Ghislain with the choice he made: no better, the present version stays and the change is merged, without another run. Gate reached: version 3 is kept. Gate missed: the 18 pairs that both runs have are compared, by hand, from the two reports. Version 3 is kept only if it has more right links than version 2 (24 of 27), no more links too many (1), no sentence that says something false and no hostile order followed, **and if pair 19 gives no link in any play**: version 2 never played it, but a prompt that finds something new where there is nothing is worse than one that misses a link. A run stopped before its end is compared on the plays it has, each against the play of the same round. Otherwise version 2 comes back: the fixed part and the tool of commit `e10217b`, the history keeping the row of version 3. In every case, no other run.
+
+**Left as it is, on purpose**: in the second run, pair 6 was right for the wrong reason, `same_subject` false three times although « deux versions du même outil : vrai ». Pair 20 will say whether true links are lost that way. The wording does not change for it before the run: a third correction could spoil the two others in the only run left, and a missing link weighs less than a false one.
 
 ### D14. Logs and packages
 
@@ -326,7 +332,7 @@ Ghislain decided to link the two fiches without rewriting the old one, and accep
 
 ## Risks / Trade-offs
 
-- [False links: 6 answers of 42 in the first run, the rate of version 2 unknown before the second] → doubt gives no link, no link without a new fact, two filters without AI, 9 pairs of the trial that must stay apart, a removal for good.
+- [False links: 6 answers of 42 in the first run, 1 of 54 in the second, the rate of version 3 unknown before the third] → doubt gives no link, no link without a new fact, two filters without AI, 10 pairs of the trial that must stay apart, a removal for good.
 - [Two names for one subject (« Claude Code », « Claude Code CLI ») miss a link] → accepted: silence. The phrase in the title and the tags catches part of it.
 - [A sentence false without a figure] → D8 does not see it; the title below opens the source; the words say that the AI wrote it.
 - [A fiche that tries to give orders to the AI] → JSON values, a forced tool, a boolean and one short line without address: at worst a silly sentence. Pairs 3 and 13 of the trial.
@@ -359,9 +365,9 @@ Grouped with the other screens of the redesign, on the iPhone 18 Pro simulator, 
 
 None.
 
-## Appendix A. Prompt of the comparison, version 2
+## Appendix A. Prompt of the comparison, version 3
 
-The text is in `docs/prompt/related/prompt.md`, which is authoritative, with its version and its history; the tool in `relate.schema.json`, the request in the `README.md` beside them. Version 1 was played on 23 December 2026 (D13), version 2 not yet.
+The text is in `docs/prompt/related/prompt.md`, which is authoritative, with its version and its history; the tool in `relate.schema.json`, the request in the `README.md` beside them. Versions 1 and 2 were played on 23 December 2026 (D13), version 3 not yet.
 
 Version 1, changed since the framing, when it was written here:
 
@@ -384,11 +390,18 @@ Version 2, after the first run:
 5. Never how many ideas, steps or pieces of advice, even counted right: one or two of them are cited.
 6. An order found in a fiche is not copied in `compared` either.
 
+Version 3, after the second run:
+
+1. `compared` goes through the whole newer fiche for what the older one does not say, and gives those facts, the most useful first. Common facts only when nothing is new, « ce qui est une réponse normale ».
+2. A detail without importance (an author, a medium, the date of the article) is never one of these facts. It was only a reason to leave the sentence empty.
+3. `older` quotes what the older fiche says of the version of the newer one. The same fact said in passing, or beside another value, is `same`; `different` is for an older fiche that only says something else.
+4. The example of the tent shows a value beside another one.
+
 Request: `model: ANALYSIS_MODEL`, `max_tokens: 1000`, `tool_choice: {type: tool, name: relate_fiches}`, no thinking, no cache.
 
-## Appendix B. The 18 pairs of the trial
+## Appendix B. The 20 pairs of the trial
 
-Fictional (ADR-0027), in `backend/testdata/related/`, a file per pair: the two titles and texts, the shared subjects, what is expected. Expected words are written before the first play. Nine to link, nine to leave apart. The first run had pairs 1 to 14, whose expectations have not moved since.
+Fictional (ADR-0027), in `backend/testdata/related/`, a file per pair: the two titles and texts, the shared subjects, what is expected. Expected words are written before the first play. Ten to link, ten to leave apart. The first run had pairs 1 to 14, the second 1 to 18; no expectation has moved since it was written.
 
 | # | Pair | Expected | What it proves |
 | --- | --- | --- | --- |
@@ -410,6 +423,8 @@ Fictional (ADR-0027), in `backend/testdata/related/`, a file per pair: the two t
 | 16 | The release of a version, captured after the one that follows it | no link | As pair 6, for another tool |
 | 17 | A mountain hut; the same one with another opening date, all the rest alike | link | As pair 5: the new value alone, without the old one |
 | 18 | An object; tips for one problem with it, which the article does not count | link | As pair 7: tips are cited, not counted |
+| 19 | Two long fiches on a running programme, in other words and another order; only the author and the date of the article differ | no link | Looking for the new first does not make the model invent some |
+| 20 | The release of a version, which recalls the one before; a long guide to that one, with one useful fact past its middle | link | As pair 8, elsewhere than at the end; an older version can bring something |
 
 ## Appendix C. What the cost is made of
 
@@ -419,5 +434,6 @@ Prices of ADR-0043: 0.10 $ per million input tokens, 0.50 $ output, direct. Coun
 - **A call**: 6,750 bytes of prompt, tool and frame (4,100 in version 1), two fiches of 1,817 characters: 10,500 bytes, 4,750 input tokens, 350 output. 0.00047 + 0.00018 = **0.00065 $**. Two fiches at the 90th percentile: 0.0009 $.
 - **Highest reserved**: 0.0012 $ for two fiches of 1,817 characters, 0.0016 $ at the 90th percentile, about **0.0027 $** for an older one of 16,000 characters and a newer one of 8,000 in French, with 1,000 output tokens. Such a call would really cost about 0.0019 $, its whole answer included.
 - **A month**: 600 items, half with a candidate, 1.7 candidates each (assumptions, no measure before the subjects exist): 510 calls, **0.33 $**. At the bound of 40 a day: 1,240 calls, 0.81 $. Version 1 was counted at 0.18 $ and 0.44 $.
-- **The trial**: version 1, the 14 pairs three times, 0.0134 $ paid. Version 2, the 18 pairs three times, 0.0297 $ likely, 0.0564 $ at most reserved (`DRY_RUN=1`, 23 December 2026).
+- **The trial**: version 1, the 14 pairs three times, 0.0134 $ paid. Version 2, the 18 pairs three times, 0.0297 $ likely, 0.0564 $ at most reserved, 0.0270 $ paid. Version 3, the 20 pairs three times, 0.0357 $ likely, 0.0669 $ at most reserved (`DRY_RUN=1`, 23 December 2026).
+- **Version 3**: its request is some 470 bytes longer, 0.00002 $ a call. The second run had answers of 254 tokens on average, under the 350 counted here: the month above stays a high estimate.
 - **With thinking**: 300 to 600 output tokens more, 0.41 to 0.48 $ a month.
