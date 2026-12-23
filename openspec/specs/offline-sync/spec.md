@@ -381,7 +381,7 @@ When the displayed colour of a category changes, the category SHALL be answered 
 
 #### Scenario: A database without categories migrates without writing
 - **GIVEN** a database at version 13 without any category
-- **WHEN** the backend migrates it
+- **WHEN** the backend applies every migration before that of the starting descriptions
 - **THEN** the sequence is unchanged and no row is written
 
 #### Scenario: A recoloured category comes with every level that inherits from it
@@ -466,7 +466,7 @@ The items a type or tag merge moves SHALL come, in the order of a sync, before t
 - **THEN** the first answer is `410 sync-expired`, and the full sync holds the new `podcast`, `proposed`, with `item_count` 1
 
 ### Requirement: A category whose displayed icon changes comes with it
-When the displayed icon of a category changes, the category SHALL be answered by the next incremental sync with the new `display_icon` and a later `updated_at`: a category given another icon, or none, moved, or given another parent by a merge, with every live category below it whose displayed icon changes, at any level, each after the one above it; a category whose displayed icon and colour both change is answered once. A category whose displayed icon and colour do not change MUST NOT be answered for it. When a database is migrated from version 15, every live category of each user that then displays another icon than `folder`, its own or inherited, SHALL be answered, and no other row: the migration advances the modification sequence by one value per such category, in the order of their ids (RG-90, RG-130, ADR-0032, ADR-0035).
+When the displayed icon of a category changes, the category SHALL be answered by the next incremental sync with the new `display_icon` and a later `updated_at`: a category given another icon, or none, moved, or given another parent by a merge, with every live category below it whose displayed icon changes, at any level, each after the one above it; a category whose displayed icon and colour both change is answered once. A category whose displayed icon and colour do not change MUST NOT be answered for it. When a database is migrated from version 15, every live category of each user that then displays another icon than `folder`, its own or inherited, SHALL be answered, and no other row but those the starting descriptions change (RG-52): the migration of the icons advances the modification sequence by one value per such category, in the order of their ids (RG-90, RG-130, ADR-0032, ADR-0035).
 
 #### Scenario: A new icon comes with every level that inherits it
 - **GIVEN** a root, a category without icon under it and one without icon under that one; another under the root with the icon `film`, with one without icon under it; and a full sync done
@@ -496,11 +496,11 @@ When the displayed icon of a category changes, the category SHALL be answered by
 #### Scenario: The starting icons come at the update
 - **GIVEN** a database at version 15 where the user created « Desserts » under « Cuisine », a root « Tech » and « Cloud » under it, and merged « Jeux vidéo »
 - **WHEN** the backend migrates it and the user sends an incremental sync from the sequence the database had before
-- **THEN** the answer holds each starting category still live with its icon and « Desserts » with the `display_icon` of « Cuisine », and neither « Tech », the « Cloud » under it, a tombstone, nor any item, type or tag
+- **THEN** the answer holds each starting category still live with its icon and « Desserts » with the `display_icon` of « Cuisine », the seven starting types with their description, and neither « Tech », the « Cloud » under it, a tombstone, nor any item, other type or tag
 
 #### Scenario: The starting icons advance the sequence once per category
 - **GIVEN** the same database at version 15, with a second user holding its starting « Cuisine » and a root of its own
-- **WHEN** the backend migrates it
+- **WHEN** the backend applies every migration before that of the starting descriptions
 - **THEN** the categories that display an icon other than the folder, both users', take the values following the previous sequence, one each, in the order of their ids; the sequence advanced by their count; the epoch and the purge horizon are unchanged; and every other row of every table, and every other member of these categories, is as before
 
 #### Scenario: The starting icons end on a loop of categories
@@ -510,7 +510,7 @@ When the displayed icon of a category changes, the category SHALL be answered by
 
 #### Scenario: A database without categories gets its icons without writing
 - **GIVEN** a database at version 15 without any category
-- **WHEN** the backend migrates it
+- **WHEN** the backend applies every migration before that of the starting descriptions
 - **THEN** the sequence is unchanged and no row is written
 
 ### Requirement: An arrangement comes with the categories it changes, from the top down

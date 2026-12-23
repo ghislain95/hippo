@@ -14,12 +14,9 @@ import (
 // extraSections is the member of the free sections in a fiche.
 const extraSections = "extra_sections"
 
-// Bounds of the free sections. The schema only says the number, so that a model that writes five is not
-// rejected for it; Repair adds none over it.
-const (
-	maxExtraSections = 4
-	maxHeading       = 120 // in characters
-)
+// maxHeading is the number of characters of a heading at most, as in the schema. The number of sections
+// has no bound (RG-103).
+const maxHeading = 120
 
 // sectionHeadings are the members of a fiche that another type may keep as a free section, with the
 // heading that tells what they are. A member whose sections have their own headings has none here. The
@@ -133,8 +130,8 @@ func readSection(raw json.RawMessage) (section, bool, error) {
 }
 
 // withSections returns fiche, whose schema is nodes, with the members moved at the end of its free
-// sections, in their order; false when one of them cannot be moved, or when the fiche would have more
-// than maxExtraSections, a heading over maxHeading or twice the same: all of them move, or none.
+// sections, in their order; false when one of them cannot be moved, or when the fiche would have a
+// heading over maxHeading or twice the same: all of them move, or none.
 func (t *tree) withSections(nodes []*node, fiche, moved []member) ([]member, bool, error) {
 	schema := property(nodes, extraSections)
 	if len(schema) == 0 {
@@ -150,7 +147,7 @@ func (t *tree) withSections(nodes []*node, fiche, moved []member) ([]member, boo
 			return nil, false, err
 		}
 	}
-	headings := make([]string, 0, maxExtraSections)
+	headings := make([]string, 0, len(raws)+len(moved))
 	for _, raw := range raws {
 		if !bytes.HasPrefix(raw, []byte("{")) {
 			return nil, false, nil // for Validate
@@ -167,7 +164,7 @@ func (t *tree) withSections(nodes []*node, fiche, moved []member) ([]member, boo
 			return nil, false, err
 		}
 		for _, s := range sections {
-			if utf8.RuneCountInString(s.heading) > maxHeading || len(raws) >= maxExtraSections ||
+			if utf8.RuneCountInString(s.heading) > maxHeading ||
 				slices.ContainsFunc(headings, func(of string) bool { return strings.EqualFold(of, s.heading) }) {
 				return nil, false, nil
 			}

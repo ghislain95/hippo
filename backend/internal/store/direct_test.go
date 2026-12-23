@@ -92,6 +92,7 @@ func (e *resultsEnv) retried(t *testing.T, userID, itemID string) bool {
 }
 
 func TestItemForAnalysis(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("returns the item at every status, with its status and what its request needs", func(t *testing.T) {
@@ -133,6 +134,7 @@ func TestItemForAnalysis(t *testing.T) {
 }
 
 func TestWriteCallAnalysis(t *testing.T) {
+	t.Parallel()
 	for _, status := range []string{"extracted", "analyzed", "failed"} {
 		t.Run("writes a valid response over an item "+status, func(t *testing.T) {
 			e := newResultsEnv(t)
@@ -239,6 +241,7 @@ func TestWriteCallAnalysis(t *testing.T) {
 var newTipFiche = json.RawMessage(`{"template":"tip","summary":"Nouveau résumé","steps":["Do it again"]}`)
 
 func TestSettleCall(t *testing.T) {
+	t.Parallel()
 	// setup builds the starting item; want is the expected item after the outcome.
 	type want struct {
 		status    string
@@ -355,6 +358,7 @@ func TestSettleCall(t *testing.T) {
 }
 
 func TestReadingPositionOnReanalysis(t *testing.T) {
+	t.Parallel()
 	// reanalyse writes a valid response over the item, by its batch or by a direct call.
 	paths := []struct {
 		name      string
@@ -436,6 +440,7 @@ func (e *resultsEnv) submitPending(t *testing.T, userID string, ids ...string) s
 }
 
 func TestRetryItem(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("a failed item goes back to the queue with its counters reset and its cut-retry mark kept", func(t *testing.T) {
@@ -521,6 +526,7 @@ func TestRetryItem(t *testing.T) {
 }
 
 func TestCancelQueuedReanalysis(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	// A starting item: a private one queued for a reanalysis (with a fiche), a public one queued
@@ -661,6 +667,7 @@ func TestCancelQueuedReanalysis(t *testing.T) {
 }
 
 func TestDuplicateCaptureCancelsQueuedReanalysis(t *testing.T) {
+	t.Parallel()
 	t.Run("A duplicate capture checked Privé cancels a queued reanalysis", func(t *testing.T) {
 		e := newResultsEnv(t)
 		id := e.analysed(t, e.users[0])

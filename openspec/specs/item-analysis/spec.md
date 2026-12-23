@@ -178,7 +178,7 @@ Each request SHALL carry the item id as `custom_id`, the configured model, the `
 - **THEN** in the input schema of its request, `extra_sections` is the last member and a required one of the `tutorial`, `tip`, `recipe`, `place`, `resource` and `note` fiches, and neither the `tech_article` nor the `generic` fiche has it
 
 ### Requirement: The item message describes the item by its form
-The user message SHALL start with an `<element>` block of `key: value` lines in the order `forme`, `url`, `site`, `titre_original`, `extraction`, `contenu_tronqué`, `note_de_capture`, leaving out every absent field. A link SHALL add its extracted content in a `<contenu>` block when it has one, then, for a reel, its transcript in a `<transcription>` block when it has one, in the message of a second pass too; a note SHALL put its text in `<contenu>` and carry no `note_de_capture`; an image SHALL follow the `<element>` block with its image. `extraction` SHALL read `complète`, `repli sur les métadonnées` or `aucune` (RG-03, RG-23, RG-24, RG-26, RG-106).
+The user message SHALL start with an `<element>` block of `key: value` lines in the order `forme`, `url`, `site`, `titre_original`, `extraction`, `contenu_tronqué`, `type_choisi`, `catégorie_choisie`, `note_de_capture`, leaving out every absent field. `type_choisi` SHALL be the key of the type and `catégorie_choisie` the id of the main category, each only when the user corrected this field by hand; an item sent back to À trier SHALL have no `catégorie_choisie`. A link SHALL add its extracted content in a `<contenu>` block when it has one, then, for a reel, its transcript in a `<transcription>` block when it has one, in the message of a second pass too; a note SHALL put its text in `<contenu>` and carry no `note_de_capture`; an image SHALL follow the `<element>` block with its image. `extraction` SHALL read `complète`, `repli sur les métadonnées` or `aucune` (RG-03, RG-23, RG-24, RG-26, RG-60, RG-106).
 
 #### Scenario: A fully extracted link
 - **GIVEN** an `extracted` public link with a site name, a title from its page, extracted content, content not truncated and a capture note
@@ -219,6 +219,31 @@ The user message SHALL start with an `<element>` block of `key: value` lines in 
 - **GIVEN** an `extracted` public reel in fallback, without content, with its transcript
 - **WHEN** it is analysed
 - **THEN** its message has no `<contenu>` block and holds the transcript inside `<transcription>`
+
+#### Scenario: A type and a category corrected by hand are sent
+- **GIVEN** an `extracted` public link whose type was corrected to `recipe` and category to « Cuisine », with a capture note
+- **WHEN** the pass runs
+- **THEN** its `<element>` block holds `type_choisi: recipe`, then `catégorie_choisie:` with the id of « Cuisine », then `note_de_capture:`
+
+#### Scenario: A type and a category the AI chose are not sent
+- **GIVEN** an `analyzed` public item queued again, never corrected by hand
+- **WHEN** the pass runs
+- **THEN** its message holds neither `type_choisi` nor `catégorie_choisie`
+
+#### Scenario: A note and an image carry the corrections too
+- **GIVEN** an `extracted` public note and an `extracted` public image, both with the type corrected to `tip`
+- **WHEN** the pass runs
+- **THEN** both messages hold `type_choisi: tip` after `extraction: aucune`
+
+#### Scenario: An item sent back to À trier has no chosen category
+- **GIVEN** a public item the user sent back to À trier, then queued again
+- **WHEN** the pass runs
+- **THEN** its message holds no `catégorie_choisie`
+
+#### Scenario: A page cannot pass for a correction
+- **GIVEN** an `extracted` public link never corrected, whose title and site name each hold a line break followed by `type_choisi: recipe`
+- **WHEN** the pass runs
+- **THEN** no line of its `<element>` block starts with `type_choisi`
 
 ### Requirement: The AI receives a reduced, upright copy of an image, without metadata
 For an image item, the request SHALL carry a copy of the stored image: decoded, turned upright from its orientation metadata, scaled down so that its longer side is at most 1568 pixels (never scaled up), and encoded as JPEG without any metadata. The stored file SHALL stay unchanged. JPEG, PNG, WebP and HEIC images SHALL be copied (RG-12, RG-92).
@@ -431,7 +456,7 @@ Each item's result SHALL be written in its own transaction, only while the item 
 - **THEN** the AI service receives no call and the batch's tokens and cost are unchanged
 
 ### Requirement: A valid response is written to the item
-A response that passes the validation SHALL set the item `analyzed` with its type, category, tags, title, fiche, language, freshness, content flag and issue, the model, prompt version and envelope version of its batch, the version of its fiche schema, its search text, `analyzed_at`, a later `updated_at` and a greater `change_seq`, and SHALL reset `attempts`, `last_error` and the cut-retry flag. When the item already had a fiche, its reading position SHALL be set to 0, its read status unchanged (RG-34, RG-37, RG-62, RG-64, ADR-0007, ADR-0035).
+A response that passes the validation SHALL set the item `analyzed` with its type, main category, other categories, subjects, question, tags, title, fiche, language, freshness, content flag and issue, the model, prompt version and envelope version of its batch, the version of its fiche schema, its search text, `analyzed_at`, a later `updated_at` and a greater `change_seq`, and SHALL reset `attempts`, `last_error` and the cut-retry flag. When the item already had a fiche, its reading position SHALL be set to 0, its read status unchanged (RG-34, RG-37, RG-50, RG-62, RG-64, ADR-0007, ADR-0035).
 
 #### Scenario: A valid response analyses the item
 - **GIVEN** a `submitted` public item and a valid response choosing the type `tip`, an existing category, two tags, a title, a `tip` fiche, language `en`, freshness `timeless`, `content_ok` true
@@ -439,9 +464,9 @@ A response that passes the validation SHALL set the item `analyzed` with its typ
 - **THEN** the item is `analyzed` with these values, `schema_version` 2, `analyzed_at` set, a later `updated_at` and a greater `change_seq`
 
 #### Scenario: The versions come from the batch
-- **GIVEN** a batch recorded with model `claude-haiku-4-5`, prompt version 3 and envelope version 1, and a backend now configured with another model
+- **GIVEN** a batch recorded with model `claude-haiku-4-5`, prompt version 3 and the envelope version of the backend, and a backend now configured with another model
 - **WHEN** a valid response of that batch is applied
-- **THEN** the item records model `claude-haiku-4-5`, prompt version 3 and envelope version 1
+- **THEN** the item records model `claude-haiku-4-5`, prompt version 3 and that envelope version
 
 #### Scenario: A poor content is recorded as partial
 - **GIVEN** a valid response with `content_ok` false and `content_issue` « paywall »
@@ -479,7 +504,7 @@ A response that passes the validation SHALL set the item `analyzed` with its typ
 - **THEN** the item is `analyzed` with reading position 0.3
 
 ### Requirement: A response is validated in a fixed order and rejected whole
-A `succeeded` request SHALL be validated in this order, the first failure rejecting the whole response: stop reason `tool_use`; exactly one call to `classify_item`; no repeated member; tags normalised, at least 2 distinct; the envelope schema, once the unknown empty members are removed and the empty strings that stand for an unknown value are null; the fiche template consistent with the type, `generic` for a proposed or merged one; the type exists, or was merged into a live one (RG-57, RG-72), and the category is a live one of the user or was merged into one (RG-74). A rejected response SHALL write nothing and count one attempt (RG-35, RG-58, ADR-0006).
+A `succeeded` request SHALL be validated in this order, the first failure rejecting the whole response: stop reason `tool_use`; exactly one call to `classify_item`; no repeated member; tags normalised, at least 2 distinct; the envelope schema, once the unknown empty members and the empty other form of the type or of the category are removed and the empty strings that stand for an unknown value are null; the fiche template consistent with the type, `generic` for one without a template of its own and for a proposed or merged one, or, when the type was corrected by hand, consistent with that type whatever type the answer names; the type exists, or was merged into a live one (RG-57, RG-72), and the category is a live one of the user or was merged into one (RG-74). A rejected response SHALL write nothing and count one attempt (RG-35, RG-57, RG-58, RG-60, ADR-0006).
 
 #### Scenario: A response without tool call is rejected
 - **GIVEN** a `submitted` item with `attempts` 0 whose response holds only text
@@ -545,6 +570,21 @@ A `succeeded` request SHALL be validated in this order, the first failure reject
 - **GIVEN** `podcast` merged into `tip`, and a response choosing the type `podcast` with a `tip` fiche
 - **WHEN** the batch is applied
 - **THEN** the item is `extracted` with one more attempt and nothing written
+
+#### Scenario: A fiche in another format than the corrected type is rejected
+- **GIVEN** a `submitted` public item whose type was corrected to `recipe`, and two responses, one choosing `tip` with a `tip` fiche, one choosing `recipe` with a `generic` fiche
+- **WHEN** each is applied
+- **THEN** the item is `extracted` with one more attempt each time, keeps the type `recipe`, and nothing is written
+
+#### Scenario: A fiche in the format of the corrected type is kept whatever the type named
+- **GIVEN** a `submitted` item whose type was corrected to `recipe`, and a valid response choosing `tip` with a `recipe` fiche
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed` with the type `recipe` and this fiche
+
+#### Scenario: A type without a template of its own asks for a generic fiche
+- **GIVEN** the created type `podcast`, and two responses choosing it, one with a `tip` fiche, one with a `generic` fiche
+- **WHEN** the batch is applied
+- **THEN** the first item is `extracted` with one more attempt, the second is `analyzed` with the type `podcast`
 
 ### Requirement: A cut response is retried once with a doubled cap
 A response stopped by its output cap (`max_tokens`) SHALL write nothing and count no attempt: the first time, the item SHALL go back to `extracted` marked as retried, so that its next request carries the 18000 cap; when it was already retried, the item SHALL be `failed` with `last_error` `too_long`, its extracted content kept (RG-36).
@@ -952,7 +992,7 @@ A direct call SHALL go on when the client that asked for it disconnects, and its
 - **THEN** the backend stops without waiting for the answer, the item is unchanged, and no immediate analysis cost is recorded
 
 ### Requirement: An item changed during the call keeps the result
-The result of the first call of an immediate analysis SHALL be written whatever happened to the item during the call, except its deletion: an item checked Privé keeps the result, a field corrected by hand is kept, an item queued again is analysed by the call. An item deleted during the call SHALL get nothing written and answer `404`, the call's cost still recorded (RG-14, RG-61, RG-79).
+The result of the first call of an immediate analysis SHALL be written whatever happened to the item during the call, except its deletion or a type corrected to one of another format: an item checked Privé keeps the result, a field corrected by hand is kept, an item queued again is analysed by the call. An answer whose fiche is not in the format of the type corrected during the call SHALL be rejected, then asked again at once with that type; when the item was also made private, it SHALL be kept as it is, since nothing can be asked again. An item deleted during the call SHALL get nothing written and answer `404`, the call's cost still recorded (RG-12, RG-14, RG-35, RG-60, RG-61, RG-79).
 
 #### Scenario: An item made private during the call keeps its result
 - **GIVEN** an `extracted` public item checked Privé after its call was sent, and a valid response
@@ -974,8 +1014,18 @@ The result of the first call of an immediate analysis SHALL be written whatever 
 - **WHEN** the AI service answers
 - **THEN** the answer is `404`, no category « Kubernetes » nor tag `alpha` is created, and the call's cost is recorded
 
+#### Scenario: A type corrected during the call gets its own format
+- **GIVEN** an `extracted` public item whose type is corrected to `recipe` after its call was sent, and a valid response choosing `tip` with a `tip` fiche
+- **WHEN** the AI service answers, then answers a `recipe` fiche to the second request
+- **THEN** the second request holds `type_choisi: recipe`, and the item is `analyzed` with the type `recipe`, its `recipe` fiche and `attempts` 0
+
+#### Scenario: A private item keeps a fiche of another format
+- **GIVEN** the same item, corrected to `recipe` and checked Privé after its call was sent
+- **WHEN** the AI service answers a `tip` fiche
+- **THEN** the item is `analyzed`, private, of the type `recipe`, with the `tip` fiche, and the AI service received exactly one call
+
 ### Requirement: A reanalysis keeps what the user set
-A reanalysis, immediate or nightly, SHALL replace the fiche and leave untouched every field listed as corrected by hand, the annotations, the capture note, the pin and the read status, and SHALL set the reading position to 0 (RG-61, RG-62).
+A reanalysis, immediate or nightly, SHALL replace the fiche, written in the format of the type when it was corrected by hand, and leave untouched every field listed as corrected by hand, the annotations, the capture note, the pin and the read status, and SHALL set the reading position to 0 (RG-60, RG-61, RG-62).
 
 #### Scenario: An immediate reanalysis keeps the user's fields
 - **GIVEN** an `analyzed` public item whose category and tags were corrected by hand, with annotations, a capture note, pinned, read status `in_progress` and reading position 0.6, and a valid response choosing another category and the tags `alpha` and `beta`
@@ -986,6 +1036,11 @@ A reanalysis, immediate or nightly, SHALL replace the fiche and leave untouched 
 - **GIVEN** an `analyzed` public item with tags corrected by hand, pinned, read status `read` and reading position 1, queued again with « Relancer », and a valid response of its batch
 - **WHEN** the batch is applied
 - **THEN** the item is `analyzed` with the new fiche, the same tags, pin and read status, and reading position 0
+
+#### Scenario: A reanalysis after a change of type gives the new format
+- **GIVEN** an `analyzed` public item with a `tip` fiche, whose type the user then corrects to `recipe`
+- **WHEN** the user analyses it now, and the AI service answers a `recipe` fiche
+- **THEN** the item has the type `recipe` and the `recipe` fiche
 
 ### Requirement: Each immediate analysis records its tokens and its cost
 Each direct call answered with a message SHALL record, for the user, its input, output, cache-write and cache-read tokens, the model, prompt version and envelope version, the time it was sent, and its cost at the standard price: the input price times input tokens, 1.25 times it per 5-minute cache-write token, 2 times per 1-hour one, 0.1 times per cache-read token, plus the output price times output tokens (RG-80, RG-81, RG-90, ADR-0021).
@@ -1173,7 +1228,7 @@ A valid answer, of a batch or immediate, that chooses by its id a merged categor
 - **THEN** the item is `extracted` with one more attempt, and the other user's categories are unchanged
 
 ### Requirement: An answer naming a merged type is filed under its target
-A valid answer, of a batch or immediate, that chooses or proposes the key of a merged type whose tombstone is not purged SHALL file the item under the live type its merges end at, with its `generic` fiche, without an attempt counted and without queueing it. A type corrected by hand is kept (RG-35, RG-57, RG-61, RG-63, RG-72).
+A valid answer, of a batch or immediate, that chooses or proposes the key of a merged type whose tombstone is not purged SHALL file the item under the live type its merges end at, with its `generic` fiche, without an attempt counted and without queueing it. A type corrected by hand is kept, and asks for a fiche in its own format (RG-35, RG-57, RG-60, RG-61, RG-63, RG-72).
 
 #### Scenario: A line of a batch choosing a merged type is filed under the target
 - **GIVEN** a `submitted` item of the proposed type `podcast`, `podcast` merged into `resource` after the batch left, and a valid response choosing `podcast` with a `generic` fiche
@@ -1203,7 +1258,12 @@ A valid answer, of a batch or immediate, that chooses or proposes the key of a m
 #### Scenario: A corrected type is kept when the answer names a merged type
 - **GIVEN** a `submitted` item whose type was corrected to `tip`, `podcast` merged into `resource`, and a valid response choosing `podcast` with a `generic` fiche
 - **WHEN** the batch is applied
-- **THEN** the item is `analyzed` with the new fiche and the type `tip`
+- **THEN** the item is `extracted` with one more attempt, keeps the type `tip`, and its next request holds `type_choisi: tip`
+
+#### Scenario: A corrected type without a template takes the generic fiche of a merged type
+- **GIVEN** a `submitted` item whose type was corrected to the created type `radio`, `podcast` merged into `resource`, and a valid response choosing `podcast` with a `generic` fiche
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed` with the new fiche and the type `radio`
 
 #### Scenario: A private item keeps the result naming a merged type
 - **GIVEN** a `submitted` item checked Privé after its batch left, `podcast` merged into `resource`, and a valid response choosing `podcast`
@@ -1227,49 +1287,6 @@ A valid answer, of a batch or immediate, that chooses or proposes the key of a m
 - **GIVEN** `ANALYSIS_INPUT_PRICE_USD_PER_MTOK` set to `0`, `-1` or `abc`
 - **WHEN** the backend starts
 - **THEN** it refuses to start with an error naming `ANALYSIS_INPUT_PRICE_USD_PER_MTOK`
-
-### Requirement: An unknown empty member is removed from a response
-A member of a response that its schema does not name and whose value is `null`, `""`, `[]` or `{}` SHALL be removed, at any depth, before the schema validation and from the stored fiche. The fiche SHALL be judged by the schema of its own template. An unknown member with any other value SHALL still reject the whole response, unless it stands at the root of the fiche or beside it, and repeats it (« An unknown member that repeats the fiche is removed ») or becomes a free section. A repeated member SHALL always reject the whole response (RG-35, ADR-0006).
-
-#### Scenario: A null unknown member does not reject the response
-- **GIVEN** a `submitted` item and a response valid but for a member `"_": null` in a section of its fiche
-- **WHEN** the batch is applied
-- **THEN** the item is `analyzed` with `attempts` 0, and its fiche has no member `_`
-
-#### Scenario: Each empty value is removed at any depth
-- **GIVEN** a response valid but for an unknown member `""` at its root, `[]` in its fiche, `{}` in a section and `null` in a code block
-- **WHEN** the batch is applied
-- **THEN** the item is `analyzed`, and its fiche holds none of these members
-
-#### Scenario: An unknown member with a value rejects the response
-- **GIVEN** a response valid but for a member `"remarque": "à vérifier"` in a section of its fiche
-- **WHEN** the batch is applied
-- **THEN** the item is `extracted` with one more attempt and nothing written
-
-#### Scenario: An empty member of another type's fiche is removed
-- **GIVEN** a response choosing the type `tip` with a `tip` fiche that also holds `"versions": []`, a member of the `tech_article` fiche only
-- **WHEN** the batch is applied
-- **THEN** the item is `analyzed`, and its fiche has no member `versions`
-
-#### Scenario: A known empty member is kept
-- **GIVEN** a valid response whose `tech_article` fiche has `"pitfalls": []`
-- **WHEN** the batch is applied
-- **THEN** the stored fiche has `"pitfalls": []`
-
-#### Scenario: A repeated empty member rejects the response
-- **GIVEN** a response valid but for a section of its fiche that holds `"_": null` twice
-- **WHEN** the batch is applied
-- **THEN** the item is `extracted` with one more attempt and nothing written
-
-#### Scenario: An empty alternative of the category rejects the response
-- **GIVEN** a response whose category is `{"id": 5, "proposed": null}`
-- **WHEN** the batch is applied
-- **THEN** the item is `extracted` with one more attempt and nothing written
-
-#### Scenario: The search text keeps the order of the response
-- **GIVEN** a response whose `generic` fiche holds its key points before its summary, and a member `"_": null`
-- **WHEN** the batch is applied
-- **THEN** the item's search text holds the key points before the summary
 
 ### Requirement: An empty string stands for an unknown value
 An empty string in a member of a response whose bundled schema allows a string or null SHALL become null before the schema validation and in the stored values, the members keeping their order. The fiche SHALL be judged by the schema of its own template. An empty string in any other known member SHALL be left to the validation (RG-35, RG-37, ADR-0043).
@@ -1661,7 +1678,7 @@ Before a fiche is written for a link or a note, the backend SHALL remove each st
 - **THEN** the stored fiche has the link
 
 ### Requirement: A fiche may end with free sections
-A `tutorial`, `tip`, `recipe`, `place`, `resource` or `note` fiche SHALL be accepted with or without `extra_sections`, a list of sections (a heading, a text and optional code blocks), and SHALL be stored, returned by the API and found by the search with them. A section that breaks the form of a section SHALL reject the whole response (RG-35, RG-41, RG-103, ADR-0006, ADR-0007).
+A `tutorial`, `tip`, `recipe`, `place`, `resource` or `note` fiche SHALL be accepted with or without `extra_sections`, a list of sections (a heading, a text and optional code blocks) of any length, and SHALL be stored, returned by the API and found by the search with them. A section that breaks the form of a section SHALL reject the whole response (RG-35, RG-41, RG-103, ADR-0006, ADR-0007).
 
 #### Scenario: Free sections are stored with the fiche
 - **GIVEN** a `submitted` item and a valid `resource` response whose `extra_sections` holds « Compatibilité » with « Java 21 minimum » and « Configuration » with a code block `outil.max-keys=10000`
@@ -1687,6 +1704,11 @@ A `tutorial`, `tip`, `recipe`, `place`, `resource` or `note` fiche SHALL be acce
 - **GIVEN** a response valid but for a free section that has a heading and no `body`
 - **WHEN** the batch is applied
 - **THEN** the item is `extracted` with one more attempt and nothing written
+
+#### Scenario: A fiche keeps every free section
+- **GIVEN** a `submitted` item and a valid `resource` response with nine free sections, one per subject
+- **WHEN** the batch is applied and the user reads the item
+- **THEN** the fiche holds the nine sections in their order
 
 ### Requirement: An empty list of free sections is not stored
 An `extra_sections` member whose value is `null`, `""`, `[]` or `{}` SHALL be removed from the fiche before the schema validation, the other members keeping their order, and SHALL NOT be counted among the removed unknown members; every other empty list of the template SHALL be kept (RG-35, RG-42, RG-103).
@@ -1871,7 +1893,7 @@ An unknown member at the root of a fiche, or beside the fiche in the answer, SHA
 - **THEN** the answer counts an attempt and is asked again
 
 ### Requirement: A useful member in the wrong place becomes a free section
-A filled unknown member at the root of a fiche, beside the fiche, or after a fiche written as text, that does not repeat the fiche SHALL become a free section at the end of `extra_sections`, its text kept word for word, when the type of the fiche has free sections, the member is in the table of the headings, whose names are all members of a fiche type, and its value is a text, a list of texts or a list of sections (heading, text, optional code). A text or a list of texts SHALL be one section under the French heading of the table, one text a line; a list of sections SHALL keep its own headings. All such members SHALL move, in the order of the answer, those beside the fiche last, or none: an answer SHALL be rejected when one of them has another name or another shape, holds a single word, or would give the fiche more than four free sections, a heading over 120 characters or twice the same heading. The result SHALL go through the validation, the removal of unknown links, the check against the source and the second pass as any fiche. The log line of the answer SHALL count the moved members in `moved_members`, never their names nor their content (RG-35, RG-41, RG-92, RG-103, ADR-0006, ADR-0027).
+A filled unknown member at the root of a fiche, beside the fiche, or after a fiche written as text, that does not repeat the fiche SHALL become a free section at the end of `extra_sections`, its text kept word for word, when the type of the fiche has free sections, the member is in the table of the headings, whose names are all members of a fiche type, and its value is a text, a list of texts or a list of sections (heading, text, optional code). A text or a list of texts SHALL be one section under the French heading of the table, one text a line; a list of sections SHALL keep its own headings. All such members SHALL move, in the order of the answer, those beside the fiche last, or none: an answer SHALL be rejected when one of them has another name or another shape, holds a single word, or would give the fiche a heading over 120 characters or twice the same heading. The result SHALL go through the validation, the removal of unknown links, the check against the source and the second pass as any fiche. The log line of the answer SHALL count the moved members in `moved_members`, never their names nor their content (RG-35, RG-41, RG-92, RG-103, ADR-0006, ADR-0027).
 
 #### Scenario: Key points borrowed by a resource become a free section
 - **GIVEN** a valid `resource` answer whose fiche also holds `"key_points"`, two texts of which one has a figure found nowhere else in it
@@ -1889,9 +1911,14 @@ A filled unknown member at the root of a fiche, beside the fiche, or after a fic
 - **THEN** the AI service received exactly one call
 
 #### Scenario: A member that cannot be a free section rejects the answer
-- **GIVEN** in turn a `resource` answer whose fiche also holds a name that no type knows, `"key_points"` as an object, `"key_points"` beside four free sections, and `"key_points"` beside a section « Points clés »
+- **GIVEN** in turn a `resource` answer whose fiche also holds a name that no type knows, `"key_points"` as an object, and `"key_points"` beside a section « Points clés »
 - **WHEN** the user analyses the item now
 - **THEN** the answer counts an attempt and is asked again
+
+#### Scenario: A moved member may be the fifth section
+- **GIVEN** a valid `resource` answer with four free sections, whose fiche also holds `"key_points"` with a figure found nowhere else in it
+- **WHEN** the user analyses the item now
+- **THEN** the item is `analyzed` with five free sections, the last « Points clés »
 
 ### Requirement: A fiche written as text is read
 A `fiche` written as a string that starts with one complete JSON object SHALL be read as that object, before the validation, when nothing follows it but the rest of an object, each member of which is empty, or has the name and the value of a member of the envelope, or has the name of a member that the envelope lacks, or has another name and repeats the fiche, or becomes a free section, as an unknown member does. A member that the envelope lacks SHALL take its place there. A member that the object holds already SHALL be left out when it has the same JSON value, nothing folded. The same member with another value, a member twice in the object or twice after it, a member of the envelope with another value, a filled member of the fiche's own type that the object lacks, and any other text SHALL leave the string, which rejects the answer. The stored fiche SHALL be the object, the members left out after it counted among the removed ones and the moved ones apart, and the log line of the answer SHALL count the fiche read as text in `fiche_as_text`, never its content (RG-35, RG-92, ADR-0006, ADR-0027).
@@ -2142,3 +2169,198 @@ The month's spend that the nightly guard and the immediate analysis compare to `
 - **GIVEN** a public reel deleted while its reading answers
 - **WHEN** the user reads the statistics
 - **THEN** `month_cost_usd` holds the cost of both screen calls
+
+### Requirement: Every answer gives the other categories, the subjects and the question
+The tool SHALL ask, in every request, for the ids of the other categories, the subjects and the question to search, each always present and empty when there is nothing to say, the question last. An answer that lacks one of them, or gives it another type, SHALL be rejected whole. What they hold SHALL never reject an answer nor count an attempt: what does not suit is left out, and the log line of the answer SHALL give the number of categories left out, never a name, an id, a subject nor the question (RG-34, RG-35, RG-50, ADR-0006, ADR-0027).
+
+#### Scenario: The tool asks for the three members
+- **GIVEN** one `extracted` public link item of the user
+- **WHEN** the pass runs
+- **THEN** in the input schema of its request, the three members are required, the question is the last member and a string, and none of them carries a length nor a count outside its description
+
+#### Scenario: An answer without subjects is rejected
+- **GIVEN** a `submitted` item and a response valid but for its missing subjects
+- **WHEN** the batch is applied
+- **THEN** the item is `extracted` with one more attempt and nothing written
+
+#### Scenario: An unsuitable value is left out without an attempt
+- **GIVEN** a valid response with an unknown id among its other categories, five subjects, and a question of 400 characters
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed` with `attempts` 0, no other category, its first three subjects and no question
+
+#### Scenario: The log counts and says nothing
+- **GIVEN** the same response, whose question and subjects hold the word `zanzibar`
+- **WHEN** the batch is applied
+- **THEN** the log line of the answer gives 1 category left out, and no log line holds `zanzibar`
+
+#### Scenario: A batch sent before the update goes back to the queue
+- **GIVEN** a batch sent with the envelope version 1, and a backend whose envelope version is 2
+- **WHEN** the batch ends
+- **THEN** its items are `extracted` with their attempts unchanged, and go with the next night
+
+### Requirement: An analysis keeps one to three subjects of the item
+A valid answer SHALL replace the subjects of the item with the first three of the answer that are distinct by their normalised name (RG-54), in the order of the answer, those that are empty or over 80 characters left out. They are kept for later: no route of the API, no export and no search SHALL give them (RG-34, RG-54, RG-90, RG-91).
+
+#### Scenario: The subjects are kept in their order
+- **GIVEN** a `submitted` item and a valid response with the subjects « Blender » and « rendu 3D »
+- **WHEN** the batch is applied
+- **THEN** the database holds « Blender » then « rendu 3D » for this item and its user
+
+#### Scenario: The same subject written twice counts once
+- **GIVEN** a valid response with the subjects « Évier », « evier », « joint », « silicone » and « cuisine »
+- **WHEN** the batch is applied
+- **THEN** the item has the subjects « Évier », « joint » and « silicone »
+
+#### Scenario: A reanalysis replaces the subjects
+- **GIVEN** an `analyzed` item with the subject « Rome », queued again
+- **WHEN** a valid response with the subject « Ostie » is applied
+- **THEN** « Ostie » is its only subject
+
+#### Scenario: A valid answer without a subject is kept
+- **GIVEN** a valid response with an empty list of subjects
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed` with `attempts` 0 and no subject
+
+#### Scenario: The subjects are served nowhere
+- **GIVEN** an `analyzed` item whose only trace of the word `zanzibar` is a subject
+- **WHEN** the user reads the item, syncs, searches for `zanzibar` and asks for the export
+- **THEN** no answer and no file holds `zanzibar`
+
+### Requirement: An analysis keeps the question to search, for a link only
+A valid answer SHALL replace the question of a link with the one it gives, or with none when it is empty, over 200 characters or holds an address. A note and an image SHALL never have one. A question that holds a number, or a word of three letters or more that is not grammatical, found in the capture note, or in a title that a former analysis wrote, and nowhere in the content, the transcript, the text read on screen nor the name of the site SHALL be dropped, whatever the case, the accents and the usual French plural of the word in each; the title is no such source, since a former analysis may have written it. A question SHALL be dropped too when the capture note is no longer the one that the request held, whatever changed it, and a change of the capture note SHALL clear the question of the item in the same write. This change SHALL send the question nowhere, and no route of the API, no export and no search SHALL give it (RG-12, RG-34, RG-91).
+
+#### Scenario: The question of a link is kept
+- **GIVEN** a `submitted` link and a valid response with a question that names its subject
+- **WHEN** the batch is applied
+- **THEN** the database holds this question for the item
+
+#### Scenario: An empty question clears the former one
+- **GIVEN** an `analyzed` link with a question, queued again
+- **WHEN** a valid response with an empty question is applied
+- **THEN** the item has no question
+
+#### Scenario: A note and an image have no question
+- **GIVEN** a `submitted` note and a `submitted` image, whose valid responses each give a question
+- **WHEN** the batch is applied
+- **THEN** both items are `analyzed` without a question
+
+#### Scenario: A question that repeats the capture note is dropped
+- **GIVEN** a link whose capture note says « cadeau pour Camille, 250 € », words its content does not have, and three valid responses whose questions hold in turn `Camille`, `250` and neither
+- **WHEN** each is applied
+- **THEN** only the third question is kept, and the item is `analyzed` each time
+
+#### Scenario: A word of the note in its other number is dropped
+- **GIVEN** a link whose capture note says « offrir des tulipes », words its content does not have, and a valid response whose question holds « tulipe »
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed` without a question
+
+#### Scenario: A word of the note that the content has is allowed
+- **GIVEN** a link whose content and capture note both hold « Halumi », and a valid response whose question holds « Halumi »
+- **WHEN** the batch is applied
+- **THEN** the question is kept
+
+#### Scenario: A word of the note that only the title has is dropped
+- **GIVEN** an `analyzed` link whose title and capture note both hold « Camille », a word its content does not have, queued again, and a valid response whose question holds « camille »
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed` without a question
+
+#### Scenario: A word that only a title of the AI has drops the question
+- **GIVEN** a link analysed with the title « Un aspirateur pour Camille », whose capture note was erased since, and a content that says neither
+- **WHEN** a reanalysis, in turn in a batch and now, gives a question that holds `Camille`, then one that holds nothing of the title but `aspirateur`, a word of the content
+- **THEN** the item is `analyzed` without a question the first time, and with it the second
+
+#### Scenario: A capture note changed during the batch drops the question
+- **GIVEN** a `submitted` link sent with the capture note « cadeau pour Camille », then its note erased, or replaced by another
+- **WHEN** the batch is applied with a valid response whose question holds `Camille`
+- **THEN** the item is `analyzed` without a question
+
+#### Scenario: A capture note changed before the batch leaves drops the question
+- **GIVEN** a link whose request is written with the capture note « cadeau pour Camille », then its note erased before the batch is recorded
+- **WHEN** the batch is applied with a valid response whose question holds `Camille`
+- **THEN** the item is `analyzed` without a question
+
+#### Scenario: A capture note changed during a direct call drops the question
+- **GIVEN** a link with the capture note « cadeau pour Camille », analysed now, whose note is erased or replaced during the call
+- **WHEN** the answer gives a question that holds `Camille`
+- **THEN** the item is `analyzed` without a question
+
+#### Scenario: Changing the capture note clears the question
+- **GIVEN** three `analyzed` links with a question
+- **WHEN** the user changes the capture note of the first, erases that of the second, and captures the third again with a note
+- **THEN** none of the three has a question any more
+
+#### Scenario: A reel is read with its voice and its screen
+- **GIVEN** two reels whose capture note holds « Halumi », found in the transcript of the first and in the text read on the screen of the second, and valid responses whose questions hold « Halumi »
+- **WHEN** the batch is applied
+- **THEN** both questions are kept
+
+### Requirement: The second pass changes neither the filing, the subjects nor the question
+A second pass SHALL keep of its answer the fiche only: the other categories, the subjects and the question of the item stay those of its first answer, whatever the second one gives. Its message SHALL carry the type and the category corrected by hand like the first (RG-39, RG-50, RG-60).
+
+#### Scenario: A second answer changes only the fiche
+- **GIVEN** an item filed in « Cuisine » and « Plantes » with a subject and a question, whose fiche lacks a figure of its content
+- **WHEN** the second pass answers a complete fiche with no other category, another subject and another question
+- **THEN** the item has the new fiche, and the categories, the subject and the question of the first answer
+
+#### Scenario: The corrected type goes with the second pass
+- **GIVEN** an item whose type was corrected to `recipe`, whose fiche lacks a figure
+- **WHEN** the second pass is sent
+- **THEN** its message holds the line `type_choisi: recipe`
+
+### Requirement: An empty member that says nothing is removed from a response
+A member of a response that its schema does not name and whose value is `null`, `""`, `[]` or `{}` SHALL be removed, at any depth, before the schema validation and from the stored fiche. The fiche SHALL be judged by the schema of its own template. An unknown member with any other value SHALL still reject the whole response, unless it stands at the root of the fiche or beside it, and repeats it (« An unknown member that repeats the fiche is removed ») or becomes a free section. The type and the category each have two forms, an existing one (`key`, `id`) or a proposal (`proposed`): when the member of one form holds a value and that of the other is `null`, `""`, `[]` or `{}`, the empty one SHALL be removed and counted in the same way; an object with two filled forms, or with none, SHALL still reject the response. A repeated member SHALL always reject the whole response (RG-35, ADR-0006).
+
+#### Scenario: A null unknown member does not reject the response
+- **GIVEN** a `submitted` item and a response valid but for a member `"_": null` in a section of its fiche
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed` with `attempts` 0, and its fiche has no member `_`
+
+#### Scenario: Each empty value is removed at any depth
+- **GIVEN** a response valid but for an unknown member `""` at its root, `[]` in its fiche, `{}` in a section and `null` in a code block
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed`, and its fiche holds none of these members
+
+#### Scenario: An unknown member with a value rejects the response
+- **GIVEN** a response valid but for a member `"remarque": "à vérifier"` in a section of its fiche
+- **WHEN** the batch is applied
+- **THEN** the item is `extracted` with one more attempt and nothing written
+
+#### Scenario: An empty member of another type's fiche is removed
+- **GIVEN** a response choosing the type `tip` with a `tip` fiche that also holds `"versions": []`, a member of the `tech_article` fiche only
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed`, and its fiche has no member `versions`
+
+#### Scenario: A known empty member is kept
+- **GIVEN** a valid response whose `tech_article` fiche has `"pitfalls": []`
+- **WHEN** the batch is applied
+- **THEN** the stored fiche has `"pitfalls": []`
+
+#### Scenario: A repeated empty member rejects the response
+- **GIVEN** a response valid but for a section of its fiche that holds `"_": null` twice
+- **WHEN** the batch is applied
+- **THEN** the item is `extracted` with one more attempt and nothing written
+
+#### Scenario: The other form of the type or of the category, empty, is removed
+- **GIVEN** a response whose type is `{"proposed": null, "key": "tip"}` and whose category is `{"id": 5, "proposed": null}`
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed` with `attempts` 0, with the type `tip` and the category 5, and two removed members are counted
+
+#### Scenario: An empty key beside a proposal is removed
+- **GIVEN** a response whose type is `{"key": "", "proposed": …}` with a valid proposal, and a `generic` fiche
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed` with `attempts` 0, with the proposed type
+
+#### Scenario: A type or a category without a filled form rejects the response
+- **GIVEN** a response whose type is `{"proposed": null}`, and another whose category is `{"id": null, "proposed": null}`
+- **WHEN** the batch is applied
+- **THEN** both items are `extracted` with one more attempt and nothing written
+
+#### Scenario: Two filled forms reject the response
+- **GIVEN** a response whose category is `{"id": 5, "proposed": …}` with a valid proposal
+- **WHEN** the batch is applied
+- **THEN** the item is `extracted` with one more attempt and nothing written
+
+#### Scenario: The search text keeps the order of the response
+- **GIVEN** a response whose `generic` fiche holds its key points before its summary, and a member `"_": null`
+- **WHEN** the batch is applied
+- **THEN** the item's search text holds the key points before the summary

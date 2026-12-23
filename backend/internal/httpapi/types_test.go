@@ -235,13 +235,14 @@ func TestEditContentType(t *testing.T) {
 		f := newAnalysisFixture(t)
 		got := f.editedType(t, "tip", members{"name": "Astuce rapide"})
 		assertMembers(t, got, map[string]any{"key": "tip", "name": "Astuce rapide", "status": "active"})
-		if lines := referentielBlock(t, f.nextReferentiel(t, f.userID), "types"); !slices.Contains(lines, "tip | Astuce rapide") {
-			t.Errorf("<types> = %v, want the line tip | Astuce rapide", lines)
+		if lines := referentielBlock(t, f.nextReferentiel(t, f.userID), "types"); !slices.Contains(lines, "tip | Astuce rapide | active | Conseil court et pratique.") {
+			t.Errorf("<types> = %v, want the line tip | Astuce rapide, with its description", lines)
 		}
 	})
 
 	t.Run("An edit that changes nothing writes nothing", func(t *testing.T) {
 		f := newFixture(t)
+		f.editedType(t, "recipe", members{"description": nil}) // a blank one is then its current one
 		before := f.listedType(t, "recipe")
 		f.writesNothing(t, func() {
 			assertMembers(t, f.editedType(t, "recipe", members{"name": "  Recette  ", "description": "  ", "status": "active"}), before)

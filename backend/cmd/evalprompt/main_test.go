@@ -13,6 +13,7 @@ import (
 
 	"github.com/ghislain95/hippo/backend/internal/analysis"
 	"github.com/ghislain95/hippo/backend/internal/analysis/analysistest"
+	"github.com/ghislain95/hippo/backend/internal/analysis/envelopetest"
 	"github.com/ghislain95/hippo/backend/internal/config"
 	"github.com/ghislain95/hippo/backend/internal/imagecopy"
 	"github.com/ghislain95/hippo/backend/internal/promptev"
@@ -51,11 +52,11 @@ func folderWith(t *testing.T, names ...string) string {
 
 // noteAnswer is a valid answer holding idea.
 func noteAnswer(idea string) analysistest.Answer {
-	input, _ := json.Marshal(map[string]any{
+	input, _ := json.Marshal(envelopetest.Filled(map[string]any{
 		"type": map[string]any{"key": "note"}, "category": map[string]any{"id": 1}, "tags": []string{"un", "deux"},
 		"title": "Une note", "fiche": map[string]any{"template": "note", "idea": idea, "key_points": []string{}, "leads": []string{}},
 		"language": "fr", "freshness": "timeless", "content_ok": true, "content_issue": nil,
-	})
+	}))
 	return analysistest.Answered(analysis.Result{
 		StopReason: "tool_use", ToolCalls: []analysis.ToolCall{{Name: "classify_item", Input: input}},
 		Usage: analysis.Usage{Input: 1000, Output: 100},

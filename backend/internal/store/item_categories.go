@@ -14,11 +14,10 @@ var ErrNoMainCategory = errors.New("other categories without a main one")
 
 // filing is the categories of an item (RG-50, ADR-0052): the main one, nil in À trier, and the
 // others, ascending, each once, never the main one. An item without a main one has no other.
-// items.category_id holds the first, item_categories the others. An edit and a merge write both
-// through newFiling, which keeps these rules. The result of an analysis does not: writeAnalysis
-// writes category_id alone, when category is not in user_edited. The rules hold there because an item
-// was given its others by hand, which put category in user_edited. An analysis that gives others
-// itself must go through newFiling (secondary-categories design D2).
+// items.category_id holds the first, item_categories the others. An edit, a merge and the result of an
+// analysis write both through newFiling, which keeps these rules. It bounds nothing: an analysis gives
+// two others at most (suitingCategories), the user as many as they like (secondary-categories design
+// D2, analysis-prompt-13 design D5).
 type filing struct {
 	main   *int64
 	others []int64

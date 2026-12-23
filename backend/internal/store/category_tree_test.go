@@ -31,6 +31,7 @@ func (e *editEnv) deepTree(t *testing.T) deepTree {
 // TestCategoryTree follows design D1 of category-levels: the walks of the tree of a user, at any
 // depth, each ending on a loop (RG-51, RG-59, RG-90, RG-130).
 func TestCategoryTree(t *testing.T) {
+	t.Parallel()
 	read := func(t *testing.T, e *editEnv) store.CategoryTreeForTest {
 		t.Helper()
 		return store.ReadCategoryTreeForTest(t, e.st, e.owner)

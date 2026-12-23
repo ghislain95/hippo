@@ -109,6 +109,7 @@ func titleOf(called *int) func(kind string, note *string, createdAt time.Time) (
 }
 
 func TestEditItem(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("refuses an unknown or deleted content type and writes nothing", func(t *testing.T) {

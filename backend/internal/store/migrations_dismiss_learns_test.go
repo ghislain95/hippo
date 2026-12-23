@@ -29,6 +29,7 @@ const (
 // TestMigrationDismissLearns checks the migration of the dismissals that weigh and of the weight
 // of a topic (dismiss-learns design D4, D5, D6), on the pinned driver.
 func TestMigrationDismissLearns(t *testing.T) {
+	t.Parallel()
 	const checkRefused, keyRefused = "CHECK constraint failed", "FOREIGN KEY constraint failed"
 
 	// before is a database just before the migration: the editions of beforeEditionText, where the

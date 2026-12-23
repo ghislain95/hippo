@@ -1,0 +1,17 @@
+{
+  "kind": "link",
+  "url": "https://radio-commit.example/emissions/monolithe",
+  "site_name": "Radio Commit",
+  "title": "Nous avons redécoupé notre monolithe sans microservices",
+  "extraction": "full",
+  "truncated": false,
+  "content": "Nous avons redécoupé notre monolithe sans microservices\n\nUne application de 610 000 lignes, onze équipes, un seul dépôt. Il y a deux ans, le build prenait 34 minutes et chaque livraison attendait celle des autres.\n\nNous n'avons pas créé de microservices. Nous avons découpé le code en 14 modules, chacun avec une interface publique et une base de tests à lui. Une règle vérifiée à chaque build refuse tout import qui passe à côté de l'interface.\n\nTrois étapes : dessiner les frontières avec les équipes, pendant six semaines ; déplacer le code sans le changer ; couper les 212 dépendances interdites, une par une, avec un compteur affiché à tous.\n\nRésultat : 9 minutes de build, quatre livraisons par jour au lieu d'une par semaine. Le plus dur a été la base de données : 38 tables étaient lues par plus de trois modules. Nous en avons encore 7.\n\nCe que nous referions autrement : commencer par la facturation, le module le plus isolé, et pas par le catalogue.",
+  "created_types": [
+    {
+      "key": "podcast",
+      "name": "Podcast",
+      "description": "Un épisode ou une émission à écouter."
+    }
+  ],
+  "chosen_type": "podcast"
+}

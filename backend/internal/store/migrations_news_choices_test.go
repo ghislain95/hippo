@@ -35,6 +35,7 @@ func fortyFourSources() []store.FeedSource {
 // TestMigrationNewsChoices checks the migration of the topics and the choices of the watch
 // (news-sources design D2).
 func TestMigrationNewsChoices(t *testing.T) {
+	t.Parallel()
 	const uniqueRefused, checkRefused, keyRefused = "UNIQUE constraint failed", "CHECK constraint failed", "FOREIGN KEY constraint failed"
 
 	t.Run("deletes nothing, names the events of the five topics and clears the validators", func(t *testing.T) {

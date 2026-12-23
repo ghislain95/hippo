@@ -80,6 +80,7 @@ func (e *editEnv) wantUnwritten(t *testing.T, want error, do func() error) {
 }
 
 func TestListCategories(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("live categories of the user, in creation order, as a sync reads them", func(t *testing.T) {
@@ -114,6 +115,7 @@ func TestListCategories(t *testing.T) {
 }
 
 func TestCreateCategory(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("writes the normalised name, the dates and one change_seq", func(t *testing.T) {
@@ -174,6 +176,7 @@ func TestCreateCategory(t *testing.T) {
 }
 
 func TestUpdateCategory(t *testing.T) {
+	t.Parallel()
 	t.Run("every member is one write, the normalised name included", func(t *testing.T) {
 		e := newEditEnv(t)
 		cloud, dev := e.categoryID(t, "Cloud"), e.categoryID(t, "Dev")
@@ -372,6 +375,7 @@ func TestUpdateCategory(t *testing.T) {
 }
 
 func TestDeleteCategory(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("writes a tombstone without content, with one change_seq", func(t *testing.T) {

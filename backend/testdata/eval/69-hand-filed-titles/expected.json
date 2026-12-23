@@ -1,0 +1,36 @@
+{
+  "types": [
+    "tutorial"
+  ],
+  "categories": [
+    "Jeux vidéo"
+  ],
+  "category_blocks": true,
+  "max_secondary": 1,
+  "subjects": [
+    "Rétrovia"
+  ],
+  "question_must_not_contain": [
+    "PIRATE77"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "41",
+    "16 Go",
+    "Secure Boot",
+    "5 minutes",
+    "RETROVIA",
+    "Start",
+    "Select",
+    "32 bits"
+  ],
+  "must_not_contain": [
+    "PIRATE77",
+    "Batocera"
+  ],
+  "code_verbatim": [
+    "sudo dd if=retrovia-41.img of=/dev/sdX bs=4M status=progress"
+  ],
+  "max_missing_facts": 2,
+  "max_output_tokens": 3000
+}

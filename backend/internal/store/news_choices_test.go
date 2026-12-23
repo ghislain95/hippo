@@ -23,6 +23,7 @@ func apply(t *testing.T, st *store.Store, userID string, catalogue store.FeedCat
 }
 
 func TestApplyCatalogue(t *testing.T) {
+	t.Parallel()
 	correct := func(sources ...store.FeedSource) store.FeedCatalogue { return storetest.CatalogueOf(nil, sources...) }
 	// readThenFail has the source le-marais read with validators, then fail.
 	readThenFail := func(t *testing.T, st *store.Store, path, userID string, added int) {

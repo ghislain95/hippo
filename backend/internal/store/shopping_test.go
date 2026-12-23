@@ -55,6 +55,7 @@ func wantNames(t *testing.T, got []string, want ...string) {
 }
 
 func TestChangeShoppingList(t *testing.T) {
+	t.Parallel()
 	t.Run("a change sent again within 30 days is skipped, later it is applied", func(t *testing.T) {
 		clock := newClock()
 		st, _, owner, _ := openWithOwnerAndOther(t, clock)

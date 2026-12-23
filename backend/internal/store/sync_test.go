@@ -86,6 +86,7 @@ func (e *listEnv) follow(t *testing.T, userID string, w store.SyncWindow) []entr
 func idOf(id int64) string { return strconv.FormatInt(id, 10) }
 
 func TestDisplayColor(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name             string
 		color, inherited *string
@@ -108,6 +109,7 @@ func TestDisplayColor(t *testing.T) {
 }
 
 func TestDisplayIcon(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name            string
 		icon, inherited *string
@@ -127,6 +129,7 @@ func TestDisplayIcon(t *testing.T) {
 }
 
 func TestSyncState(t *testing.T) {
+	t.Parallel()
 	t.Run("answers the epoch and the current value of the sequence", func(t *testing.T) {
 		e := newListEnv(t)
 		e.item(t, e.owner, "")
@@ -141,6 +144,7 @@ func TestSyncState(t *testing.T) {
 }
 
 func TestReadSyncLastReview(t *testing.T) {
+	t.Parallel()
 	t.Run("the page carries the review date of its user, which is no entry", func(t *testing.T) {
 		e := newListEnv(t)
 		e.item(t, e.owner, "")
@@ -180,6 +184,7 @@ func TestReadSyncLastReview(t *testing.T) {
 }
 
 func TestReadSync(t *testing.T) {
+	t.Parallel()
 	t.Run("a full sync answers the user's live rows and every live content type, without tombstone", func(t *testing.T) {
 		e := newListEnv(t)
 		live, gone := e.item(t, e.owner, ""), e.item(t, e.owner, "")

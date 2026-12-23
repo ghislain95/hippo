@@ -24,6 +24,9 @@ type StartingCategory struct {
 // below it, UpdateCategory refuses a parent below the category, and MergeCategory a target below
 // it.
 //
+// Every category has the description the AI reads (RG-52). *_analysis_subjects.sql repeats those of
+// the sub-categories in SQL for the trees seeded before it; a test proves both agree.
+//
 // Nine categories carry the nine colours of the category palette chosen by Ghislain on 7 December
 // 2026, the light colours of app/src/ui/categoryPalette.ts: Tech has the blue, which Dev inherits
 // (category-icons design D6). Each carries its icon (RG-130).
@@ -34,27 +37,27 @@ var startingTree = []StartingCategory{
 			{
 				Name: "Dev", Description: "Développement logiciel : langages, frameworks, bases de données, conception, tests.", Icon: "code",
 				Children: []StartingCategory{
-					{Name: "Java & Spring", Icon: "cup"},
-					{Name: "Bases de données", Icon: "database"},
-					{Name: "Front & mobile", Icon: "smartphone"},
-					{Name: "Architecture & pratiques", Icon: "layers"},
+					{Name: "Java & Spring", Description: "Le langage Java, Spring et Spring Boot : versions, bibliothèques, build, tests.", Icon: "cup"},
+					{Name: "Bases de données", Description: "SQL et NoSQL : modélisation, requêtes, index, performances, migrations.", Icon: "database"},
+					{Name: "Front & mobile", Description: "Interfaces web et applications mobiles : React, JavaScript, TypeScript, CSS.", Icon: "smartphone"},
+					{Name: "Architecture & pratiques", Description: "Conception, API, tests, revue de code et méthodes de travail, quel que soit le langage.", Icon: "layers"},
 				},
 			},
 			{
 				Name: "IA", Description: "Intelligence artificielle, en particulier appliquée au développement.", Color: "#895FC9", Icon: "sparkles",
 				Children: []StartingCategory{
-					{Name: "Outils & agents", Icon: "magic_wand"},
-					{Name: "Modèles", Icon: "brain"},
-					{Name: "Usages au quotidien", Icon: "person"},
+					{Name: "Outils & agents", Description: "Assistants de code, agents et outils construits sur l'IA.", Icon: "magic_wand"},
+					{Name: "Modèles", Description: "Modèles d'IA : sorties, comparaisons, capacités, prix, fonctionnement.", Icon: "brain"},
+					{Name: "Usages au quotidien", Description: "Se servir de l'IA hors du développement : écrire, chercher, s'organiser.", Icon: "person"},
 				},
 			},
 			{
 				Name: "Infra & DevOps", Description: "Infrastructure, déploiement, exploitation, réseau, NAS.", Color: "#088187", Icon: "server",
 				Children: []StartingCategory{
-					{Name: "Conteneurs & orchestration", Icon: "package"},
-					{Name: "CI/CD", Icon: "cycle"},
-					{Name: "Cloud", Icon: "cloud"},
-					{Name: "Auto-hébergement", Icon: "hard_drive"},
+					{Name: "Conteneurs & orchestration", Description: "Docker, images, Compose, Kubernetes, Helm.", Icon: "package"},
+					{Name: "CI/CD", Description: "Intégration et déploiement continus : pipelines, GitHub Actions, livraison.", Icon: "cycle"},
+					{Name: "Cloud", Description: "Services des hébergeurs cloud : GCP, AWS, Azure, coûts.", Icon: "cloud"},
+					{Name: "Auto-hébergement", Description: "Services installés chez soi : NAS, serveur maison, sauvegardes, réseau.", Icon: "hard_drive"},
 				},
 			},
 			{Name: "Actus", Description: "Actualités et annonces du monde de la tech qui ne relèvent pas d'un domaine précis.", Color: "#667789", Icon: "newspaper"},
@@ -65,16 +68,16 @@ var startingTree = []StartingCategory{
 	{
 		Name: "Maison & quotidien", Description: "Entretien de la maison, astuces de la vie de tous les jours.", Color: "#946F04", Icon: "house",
 		Children: []StartingCategory{
-			{Name: "Ménage", Icon: "bubbles"},
-			{Name: "Bricolage", Icon: "hammer"},
-			{Name: "Astuces pratiques", Icon: "light_bulb"},
+			{Name: "Ménage", Description: "Nettoyer, laver, détacher, désodoriser.", Icon: "bubbles"},
+			{Name: "Bricolage", Description: "Réparer, monter, peindre, choisir ses outils et ses matériaux.", Icon: "hammer"},
+			{Name: "Astuces pratiques", Description: "Petites solutions du quotidien qui ne sont ni du ménage ni du bricolage.", Icon: "light_bulb"},
 		},
 	},
 	{Name: "Plantes", Description: "Entretien des plantes d'intérieur et d'extérieur.", Color: "#32851B", Icon: "leaf"},
 	{
 		Name: "Voyages & sorties", Description: "Lieux à visiter, restaurants, sorties, voyages.", Color: "#C64955", Icon: "airplane",
 		Children: []StartingCategory{
-			{Name: "Lille", Icon: "map_pin"},
+			{Name: "Lille", Description: "Restaurants, sorties et lieux de Lille et de ses environs.", Icon: "map_pin"},
 		},
 	},
 }

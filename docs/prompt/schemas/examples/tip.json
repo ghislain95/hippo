@@ -1,7 +1,9 @@
 {
   "type": { "key": "tip" },
   "category": { "id": 20 },
+  "secondary_category_ids": [],
   "tags": ["menage", "vinaigre-blanc", "salle-de-bain"],
+  "subjects": ["paroi de douche", "vinaigre blanc"],
   "title": "Détartrer une paroi de douche au vinaigre blanc",
   "fiche": {
     "template": "tip",
@@ -17,5 +19,6 @@
   "language": "fr",
   "freshness": "timeless",
   "content_ok": true,
-  "content_issue": null
+  "content_issue": null,
+  "web_question": null
 }

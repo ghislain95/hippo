@@ -23,6 +23,7 @@ var everyItem = regexp.MustCompile(`(SEARCH i USING INDEX \w+ \(user_id=\?\)|SCA
 // GET /api/categories reads every category with its item_count: the count searches the items of the
 // category, never every item of the user once per category (secondary-categories design D3).
 func TestCategoryCountQueryPlan(t *testing.T) {
+	t.Parallel()
 	st := openForPlans(t)
 	wantInPlan(t, planOf(t, st, syncCategoriesSelect()+placeholders(1), "01JB8Z6Q4M1X2Y3Z4A5B6C7DB0", 1), filedUnderSearches...)
 }
@@ -31,6 +32,7 @@ func TestCategoryCountQueryPlan(t *testing.T) {
 // every item of the user (secondary-categories design D3); a search starts from its words, and reads
 // each item found by its id.
 func TestCategoryListQueryPlan(t *testing.T) {
+	t.Parallel()
 	st := openForPlans(t)
 	category, key, status, read := int64(1), "tip", "analyzed", "to_read"
 	filters := map[string]ListQuery{

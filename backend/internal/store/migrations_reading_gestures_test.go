@@ -17,6 +17,7 @@ const readingGesturesVersion = 29
 // TestMigrationReadingGestures checks the migration of the swipe setting of « À lire »
 // (reading-gestures design D2), on the pinned driver.
 func TestMigrationReadingGestures(t *testing.T) {
+	t.Parallel()
 	const checkRefused = "CHECK constraint failed"
 
 	// before is a database just before the migration: the editions of beforeEditionText, and a swipe

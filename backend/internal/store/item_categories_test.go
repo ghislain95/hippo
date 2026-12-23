@@ -24,6 +24,7 @@ func (e *editEnv) filedAlso(t *testing.T, main int64, others ...int64) store.Ite
 }
 
 func TestEditSecondaryCategories(t *testing.T) {
+	t.Parallel()
 	t.Run("both sides in one write: one correction, one step of the sequence", func(t *testing.T) {
 		e := newEditEnv(t)
 		dev, ia, cuisine := e.categoryID(t, "Dev"), e.categoryID(t, "IA"), e.categoryID(t, "Cuisine")
@@ -86,6 +87,7 @@ func (e *editEnv) listed(t *testing.T, userID string, q store.ListQuery) []strin
 // item of another user stays out of it even when its row points at the category, which the database
 // lets items.category_id do, and the category of another user lists nothing.
 func TestCategoryListIsOfOneUser(t *testing.T) {
+	t.Parallel()
 	e := newEditEnv(t)
 	ia := e.categoryID(t, "IA")
 	mine := []string{e.filed(t, ia), e.filedAlso(t, e.categoryID(t, "Dev"), ia).ID}
@@ -110,6 +112,7 @@ func TestCategoryListIsOfOneUser(t *testing.T) {
 // A merge reads the other categories of the items it moves by chunks of 100 (bulkChunk): an item of
 // the second chunk moves like those of the first.
 func TestMergeBeyondOneChunk(t *testing.T) {
+	t.Parallel()
 	const n = 101
 	e := newEditEnv(t)
 	main, source, target := e.categoryID(t, "Dev"), e.newCategories(t, "Source fictive")[0], e.newCategories(t, "Cible fictive")[0]
@@ -281,6 +284,7 @@ func (e *editEnv) wantLibrary(t *testing.T, m libraryModel, step string) {
 // of the categories, then deletes those left empty, and compares each step with the naive model: an
 // item counts and comes once in each of its categories and in each one above.
 func TestSecondaryCategoriesAgainstModel(t *testing.T) {
+	t.Parallel()
 	const trees, categories, items, merges = 8, 14, 10, 5
 	for seed := range uint64(trees) {
 		t.Run(fmt.Sprintf("tree %d", seed), func(t *testing.T) {

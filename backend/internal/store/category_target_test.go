@@ -10,6 +10,7 @@ import (
 // TestFinalTarget follows design D8 of manage-categories: the live category a category id of a
 // user is or ends at, every hop filtered by the user (RG-74, RG-90).
 func TestFinalTarget(t *testing.T) {
+	t.Parallel()
 	// chain writes four roots a, b, c, d of the owner, and merges the first hops of them in turn.
 	chain := func(t *testing.T, hops int) (*editEnv, []int64) {
 		t.Helper()

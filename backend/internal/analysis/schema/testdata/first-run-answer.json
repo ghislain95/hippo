@@ -5,12 +5,14 @@
   "category": {
     "id": 5
   },
+  "secondary_category_ids": [],
   "tags": [
     "java",
     "virtual-threads",
     "spring-boot",
     "retour-d-experience"
   ],
+  "subjects": [],
   "title": "Virtual threads en production : six mois de mesures sur une API Spring Boot",
   "fiche": {
     "template": "tech_article",
@@ -123,5 +125,6 @@
   "language": "fr",
   "freshness": "dated",
   "content_ok": true,
-  "content_issue": null
+  "content_issue": null,
+  "web_question": null
 }

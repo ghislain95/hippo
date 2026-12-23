@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/capture"
@@ -104,6 +105,7 @@ type immediateLine struct {
 	movedMembers    int  // unknown members that became free sections (RG-103)
 	ficheAsText     bool // the fiche was written as a text (RG-35)
 	removedLinks    int  // links that are not in the source removed from the fiche (RG-37)
+	leftOut         int  // other categories of the answer left out (RG-50)
 	level           slog.Level
 	err             error
 	start           time.Time
@@ -250,46 +252,29 @@ func (p *Pass) requestsOf(work context.Context, line *immediateLine) (*Requests,
 // as a result line of a batch: the one path of an immediate analysis and of a rejected answer asked
 // again. It returns the item as written; line has the rest.
 func (p *Pass) ask(work context.Context, line *immediateLine, reqs *Requests, item store.AnalysisQueueItem) (store.Item, error) {
-	// 1. The request of the nightly batch, as one call's params (design D4).
-	added, err := reqs.Add(work, item)
-	switch {
-	case errors.Is(err, ErrItemGone):
-		line.outcome, line.level = immediateNotFound, slog.LevelWarn
-		return store.Item{}, fmt.Errorf("analyze item: %w", store.ErrNotFound)
-	case err != nil && p.stopping(work):
-		return p.unavailable(line, outcomeStopped, err)
-	case err != nil:
-		return p.unavailable(line, buildOutcome(err), err)
-	case !added:
-		return p.unavailable(line, immediateTooLarge, nil)
-	}
 	bodyW, bodyR, err := p.cfg.Temp.NewFile()
 	if err != nil {
 		return p.unavailable(line, outcomeStorage, fmt.Errorf("%w: body file: %w", errStorage, err))
 	}
 	defer closeFiles(bodyW, bodyR)
-	size, err := reqs.WriteParams(bodyW, item.ID)
-	if err != nil {
-		return p.unavailable(line, outcomeStorage, err)
-	}
-
-	// 2. The last checks before the send: the item may have been made private or deleted while its
-	// request was built (RG-12), and the call before this one may have reached the budget (RG-81).
-	if p.cfg.beforeSend != nil {
-		p.cfg.beforeSend(work, line.userID, line.itemID)
-	}
-	if p.stopping(work) {
-		return p.unavailable(line, outcomeStopped, nil)
-	}
-	if _, err := p.refusal(work, line); err != nil {
-		return store.Item{}, err
-	}
-	if err := p.underBudget(work, line); err != nil {
-		return store.Item{}, err
-	}
-	// Abort may have come while the item was read.
-	if p.stopping(work) {
-		return p.unavailable(line, outcomeStopped, nil)
+	var size int64
+	for {
+		// 1. The request of the nightly batch, as one call's params (design D4).
+		if size, err = p.writeCall(work, line, reqs, item, bodyW); err != nil {
+			return store.Item{}, err
+		}
+		// 2. The last checks before the send, those of the titles last. One that may no longer leave asks
+		// for the request again, with another référentiel: twice at most, the second one shows none (RG-12).
+		withdrawn, err := p.lastChecks(work, line, reqs)
+		if err != nil {
+			return store.Item{}, err
+		}
+		if !withdrawn {
+			break
+		}
+		if err := reqs.Renew(work, p.cfg.Store); err != nil {
+			return p.unavailable(line, buildOutcome(err), err)
+		}
 	}
 
 	// 3. The call, once.
@@ -303,7 +288,7 @@ func (p *Pass) ask(work context.Context, line *immediateLine, reqs *Requests, it
 		if isRequestFault(err) {
 			// One attempt, as an errored line (design D10).
 			line.status, line.errorType = 400, invalidRequestType
-			return p.applyCall(work, line, prov, Result{CustomID: item.ID, Kind: ResultErrored, ErrorType: invalidRequestType})
+			return p.applyCall(work, line, callTarget(prov, item.UserNote), Result{CustomID: item.ID, Kind: ResultErrored, ErrorType: invalidRequestType})
 		}
 		// No usable answer: nothing written, no attempt, no cost (decision Q7).
 		line.noAnswer = true
@@ -320,7 +305,67 @@ func (p *Pass) ask(work context.Context, line *immediateLine, reqs *Requests, it
 		p.cfg.Logger.Error("immediate analysis: cost not recorded", slog.String("user_id", line.userID),
 			slog.String("item_id", item.ID), slog.String("outcome", costNotRecorded), slog.String("error", err.Error()))
 	}
-	return p.applyCall(work, line, prov, answer)
+	return p.applyCall(work, line, callTarget(prov, item.UserNote), answer)
+}
+
+// writeCall writes the request of item with reqs, then in w, emptied, the params of its direct call,
+// and returns their size.
+func (p *Pass) writeCall(work context.Context, line *immediateLine, reqs *Requests, item store.AnalysisQueueItem, w *os.File) (int64, error) {
+	refuse := func(outcome string, err error) (int64, error) {
+		_, err = p.unavailable(line, outcome, err)
+		return 0, err
+	}
+	added, err := reqs.Add(work, item)
+	switch {
+	case errors.Is(err, ErrItemGone):
+		line.outcome, line.level = immediateNotFound, slog.LevelWarn
+		return 0, fmt.Errorf("analyze item: %w", store.ErrNotFound)
+	case err != nil && p.stopping(work):
+		return refuse(outcomeStopped, err)
+	case err != nil:
+		return refuse(buildOutcome(err), err)
+	case !added:
+		return refuse(immediateTooLarge, nil)
+	}
+	if err := emptyFile(w); err != nil {
+		return refuse(outcomeStorage, err)
+	}
+	size, err := reqs.WriteParams(w, item.ID)
+	if err != nil {
+		return refuse(outcomeStorage, err)
+	}
+	return size, nil
+}
+
+// lastChecks runs the checks that come right before the call of line: the item may have been made
+// private or deleted while its request was built (RG-12), and the call before this one may have
+// reached the budget (RG-81). withdrawn tells that the title of an item the référentiel of reqs shows
+// may no longer leave (RG-12).
+func (p *Pass) lastChecks(work context.Context, line *immediateLine, reqs *Requests) (withdrawn bool, err error) {
+	if p.cfg.beforeSend != nil {
+		p.cfg.beforeSend(work, line.userID, line.itemID)
+	}
+	if p.stopping(work) {
+		_, err := p.unavailable(line, outcomeStopped, nil)
+		return false, err
+	}
+	if _, err := p.refusal(work, line); err != nil {
+		return false, err
+	}
+	if err := p.underBudget(work, line); err != nil {
+		return false, err
+	}
+	withdrawn, err = p.cfg.Store.TitleWithdrawn(work, line.userID, reqs.ShownItems())
+	// Abort may have come while the items were read.
+	if p.stopping(work) {
+		_, err := p.unavailable(line, outcomeStopped, nil)
+		return false, err
+	}
+	if err != nil {
+		_, err := p.unavailable(line, outcomeFailed, err)
+		return false, err
+	}
+	return withdrawn, nil
 }
 
 // provenance is what the requests of the pass are built with (RG-64).
@@ -432,19 +477,19 @@ func (p *Pass) noAnswerClass(err error, line *immediateLine) string {
 	return immediateNoAnswer
 }
 
-// applyCall applies the answer r of a direct call as a result line (design D3) and returns the
+// applyCall applies the answer r of the direct call target as a result line (design D3) and returns the
 // item as written: ErrNotFound when it was deleted during the call (RG-79).
-func (p *Pass) applyCall(ctx context.Context, line *immediateLine, prov store.Provenance, r Result) (store.Item, error) {
+func (p *Pass) applyCall(ctx context.Context, line *immediateLine, target resultTarget, r Result) (store.Item, error) {
 	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancel()
-	applied, err := p.applyResult(wctx, line.userID, callTarget(prov), true, r)
+	applied, err := p.applyResult(wctx, line.userID, target, true, r)
 	if err != nil {
 		line.outcome, line.level, line.err = outcomeFailed, slog.LevelError, err
 		return store.Item{}, fmt.Errorf("analyze item: %w", err)
 	}
 	line.outcome, line.reason, line.rejected = applied.Outcome, applied.Reason, applied.Rejected
 	line.removedMembers, line.movedMembers, line.ficheAsText = applied.RemovedMembers, applied.MovedMembers, applied.FicheAsText
-	line.removedLinks = applied.RemovedLinks
+	line.removedLinks, line.leftOut = applied.RemovedLinks, applied.LeftOutCategories
 	if applied.ErrorType == errorTypeStore {
 		line.errorType, line.err, line.level = errorTypeStore, applied.Err, slog.LevelError
 	}
@@ -484,6 +529,9 @@ func (p *Pass) logImmediate(ctx context.Context, line *immediateLine) {
 	}
 	if line.removedLinks > 0 {
 		attrs = append(attrs, slog.Int("removed_links", line.removedLinks))
+	}
+	if line.leftOut > 0 {
+		attrs = append(attrs, slog.Int("left_out_categories", line.leftOut))
 	}
 	if line.usage != nil {
 		attrs = append(attrs, usageAttrs(*line.usage, line.costUSD)...)

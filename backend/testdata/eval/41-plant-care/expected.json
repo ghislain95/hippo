@@ -22,7 +22,6 @@
     "neem",
     "http"
   ],
-  "max_extra_sections": 4,
   "max_missing_facts": 1,
   "max_output_tokens": 2500
 }

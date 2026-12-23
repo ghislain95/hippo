@@ -3,22 +3,27 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 )
 
 // AnalysisQueueItem is an item waiting for the nightly batch, with what its message to the AI
 // needs except its content, read one item at a time with ItemSource while the request is
 // written, so that a single content is in memory at once.
 type AnalysisQueueItem struct {
-	ID                string
-	Kind              string
-	URL               *string // as captured
-	SiteName          *string
-	Title             string
-	ExtractionMode    *string
-	ContentTruncated  bool
-	UserNote          *string
+	ID               string
+	Kind             string
+	URL              *string // as captured
+	SiteName         *string
+	Title            string
+	ExtractionMode   *string
+	ContentTruncated bool
+	UserNote         *string
+	// TitleByAI tells that an analysis wrote the title, after reading the capture note of then: a word it
+	// alone holds may be the note's (RG-12).
+	TitleByAI         bool
 	IncompleteRetried bool // the response was cut once already: the cap is doubled (RG-36)
 	// IsPrivate is always false as selected; it is returned so that the request builder checks
 	// it again rather than trust the selection (RG-12, fail closed).
@@ -33,23 +38,42 @@ type AnalysisQueueItem struct {
 	VoiceOutcome *string
 	// ScreenOutcome is how the screen of a reel was read, nil when it never was (RG-107).
 	ScreenOutcome *string
-	Assets        []Asset // never nil
+	// ChosenType is the key of the type the user corrected by hand, and ChosenCategoryID the id of the
+	// main category they corrected by hand, each nil when the AI chose it; an item sent back to À trier
+	// has none. They are given to the AI, which writes the fiche in the format of that type (RG-60).
+	ChosenType       *string
+	ChosenCategoryID *int64
+	Assets           []Asset // never nil
 }
 
 // analysisItemColumns are the columns of an AnalysisQueueItem, read by scanAnalysisItem.
 const analysisItemColumns = `id, kind, url, site_name, title, extraction_mode, content_truncated, user_note, incomplete_retried,
-	is_private, link_only, status, voice_outcome, screen_outcome`
+	is_private, link_only, status, voice_outcome, screen_outcome, user_edited,
+	(SELECT t.key FROM content_types t WHERE t.id = items.type_id), category_id, analyzed_at IS NOT NULL`
 
 // scanAnalysisItem reads the analysisItemColumns of a row, without the assets.
 func scanAnalysisItem(scan func(dest ...any) error) (AnalysisQueueItem, error) {
 	var (
 		item                                AnalysisQueueItem
 		url, siteName, extractionMode, note sql.Null[string]
-		voice, screen                       sql.Null[string]
+		voice, screen, typeKey              sql.Null[string]
+		categoryID                          sql.Null[int64]
+		userEdited                          string
 	)
 	if err := scan(&item.ID, &item.Kind, &url, &siteName, &item.Title, &extractionMode, &item.ContentTruncated,
-		&note, &item.IncompleteRetried, &item.IsPrivate, &item.LinkOnly, &item.Status, &voice, &screen); err != nil {
+		&note, &item.IncompleteRetried, &item.IsPrivate, &item.LinkOnly, &item.Status, &voice, &screen,
+		&userEdited, &typeKey, &categoryID, &item.TitleByAI); err != nil {
 		return AnalysisQueueItem{}, err
+	}
+	var edited []string
+	if err := json.Unmarshal([]byte(userEdited), &edited); err != nil {
+		return AnalysisQueueItem{}, fmt.Errorf("item %s: user_edited: %w", item.ID, err)
+	}
+	if slices.Contains(edited, editedContentType) {
+		item.ChosenType = ptr(typeKey)
+	}
+	if slices.Contains(edited, editedCategory) {
+		item.ChosenCategoryID = ptr(categoryID)
 	}
 	item.URL, item.SiteName, item.ExtractionMode, item.UserNote = ptr(url), ptr(siteName), ptr(extractionMode), ptr(note)
 	item.VoiceOutcome, item.ScreenOutcome = ptr(voice), ptr(screen)

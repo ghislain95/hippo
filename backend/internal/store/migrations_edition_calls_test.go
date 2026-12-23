@@ -30,6 +30,7 @@ func beforeEditionCalls(t *testing.T) (store.Version6ForTest, string) {
 // TestMigrationEditionCalls checks the migration of the calls of the editions (news-writing
 // design D4).
 func TestMigrationEditionCalls(t *testing.T) {
+	t.Parallel()
 	t.Run("creates an empty edition_calls table and changes no existing row", func(t *testing.T) {
 		_, path := beforeEditionCalls(t)
 		db := rawDB(t, path)

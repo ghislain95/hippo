@@ -72,6 +72,7 @@ func dismissedTech(t *testing.T, st *store.Store, userID string, topicID int64, 
 }
 
 func TestTopicWeight(t *testing.T) {
+	t.Parallel()
 	t.Run("A topic starts at Normal", func(t *testing.T) {
 		st, _, userID, _, _ := weightStore(t)
 		storetest.AddTopic(t, st, userID, "Vélo à Lille", "Les pistes cyclables.")
@@ -128,6 +129,7 @@ func TestTopicWeight(t *testing.T) {
 }
 
 func TestLessProposals(t *testing.T) {
+	t.Parallel()
 	never := time.Time{}
 
 	t.Run("Three dismissals of a topic propose less room", func(t *testing.T) {

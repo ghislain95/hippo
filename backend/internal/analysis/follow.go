@@ -96,7 +96,7 @@ func (p *Pass) logFollow(ctx context.Context, userID string, r followReport, too
 		slog.Int("deleted", c.Deleted), slog.Int("unknown", c.Unknown), slog.Int("unreadable_lines", c.UnreadableLines),
 		slog.Int("without_result", c.WithoutResult), slog.Int("removed_members", c.RemovedMembers),
 		slog.Int("moved_members", c.MovedMembers), slog.Int("fiche_as_text", c.FichesAsText),
-		slog.Int("removed_links", c.RemovedLinks),
+		slog.Int("removed_links", c.RemovedLinks), slog.Int("left_out_categories", c.LeftOutCategories),
 		slog.Int64("input_tokens", r.Tokens.Input), slog.Int64("output_tokens", r.Tokens.Output),
 		slog.Int64("cache_creation_input_tokens", r.Tokens.CacheWrite5m+r.Tokens.CacheWrite1h),
 		slog.Int64("cache_read_input_tokens", r.Tokens.CacheRead),
@@ -150,6 +150,9 @@ func (p *Pass) logFollow(ctx context.Context, userID string, r followReport, too
 		}
 		if item.RemovedLinks > 0 {
 			attrs = append(attrs, slog.Int("removed_links", item.RemovedLinks))
+		}
+		if item.LeftOutCategories > 0 {
+			attrs = append(attrs, slog.Int("left_out_categories", item.LeftOutCategories))
 		}
 		if item.Err != nil {
 			itemLevel = slog.LevelError

@@ -115,6 +115,7 @@ func tableRows(t *testing.T, db *sql.DB, name string) []string {
 }
 
 func TestMigrationAnalysisCalls(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("creates an empty analysis_calls table and changes no existing row", func(t *testing.T) {

@@ -17,6 +17,7 @@ const itemCoversVersion = 33
 // TestMigrationItemCovers checks the migration of the covers (RG-147, item-covers design D1), on the
 // pinned driver.
 func TestMigrationItemCovers(t *testing.T) {
+	t.Parallel()
 	// before is a database just before the migration, with items of two users.
 	before := func(t *testing.T) (seed store.Version6ForTest, path string) {
 		t.Helper()

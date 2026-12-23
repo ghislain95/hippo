@@ -1,7 +1,9 @@
 {
   "type": { "key": "resource" },
   "category": { "id": 5 },
+  "secondary_category_ids": [12],
   "tags": ["sqlite", "go", "outil"],
+  "subjects": ["sqlite-inspect", "SQLite"],
   "title": "Un outil fictif pour inspecter une base SQLite",
   "fiche": {
     "template": "resource",
@@ -33,5 +35,6 @@
   "language": "en",
   "freshness": "dated",
   "content_ok": true,
-  "content_issue": null
+  "content_issue": null,
+  "web_question": "sqlite-inspect est-il encore maintenu, et sous quelle licence ?"
 }

@@ -150,7 +150,8 @@ func TestCreatedTypeAnswers(t *testing.T) {
 			t.Fatalf("EditItem: %v", err)
 		}
 		e.deleteType(t, "podcast")
-		e.apply(t, b, valid(t, ids[0], proposing(t, "podcast", "Podcast", "Un épisode audio.", e.categoryID(t, e.userID, "Dev"))))
+		e.apply(t, b, valid(t, ids[0], proposing(t, "podcast", "Podcast", "Un épisode audio.", e.categoryID(t, e.userID, "Dev")).
+			with("fiche", tipFiche))) // in the format of the corrected type (RG-60)
 		if it := e.item(t, e.userID, ids[0]); it.Status != "analyzed" || it.TypeKey == nil || *it.TypeKey != "tip" {
 			t.Errorf("item %s of type %v, want analyzed, tip kept", it.Status, it.TypeKey)
 		}

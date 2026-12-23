@@ -110,10 +110,11 @@ func (s *Store) EditItem(ctx context.Context, userID, itemID string, edit ItemEd
 	// transaction, the tag one reading the row already written. Every editable column is
 	// written with its final value, unchanged ones with the value read above.
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE items SET type_id = ?, category_id = ?, is_pinned = ?, annotations = ?, user_note = ?, title = ?,
-		   is_private = ?, user_edited = ?, updated_at = ?, change_seq = ?
+		`UPDATE items SET type_id = ?, category_id = ?, is_pinned = ?, annotations = ?, title = ?,
+		   `+replaceNote+`is_private = ?, user_edited = ?, updated_at = ?, change_seq = ?
 		 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`,
-		plan.typeID, plan.filing.main, boolInt(plan.isPinned), plan.annotations, plan.userNote, plan.title,
+		plan.typeID, plan.filing.main, boolInt(plan.isPinned), plan.annotations, plan.title,
+		plan.userNote, plan.userNote, plan.userNote,
 		boolInt(plan.isPrivate), plan.userEdited, date, seq, userID, itemID); err != nil {
 		return Item{}, fmt.Errorf("edit item: %w", err)
 	}
@@ -140,6 +141,13 @@ func (s *Store) EditItem(ctx context.Context, userID, itemID string, edit ItemEd
 	}
 	return item, nil
 }
+
+// replaceNote is the SET fragment that writes a capture note, the only one: a note that changes takes
+// the question to search with it, since the AI may have drawn it from the former one, and is no longer
+// the one that a request under way holds (RG-12, RG-34). Its arguments are the note, nil for none, three
+// times.
+const replaceNote = `web_question = CASE WHEN user_note IS ? THEN web_question END,
+	note_changed = note_changed OR user_note IS NOT ?, user_note = ?, `
 
 // editPlan is what an edit writes: the final value of every editable column of the items
 // row, the categories of the item and whether the others change, the tag names when the set

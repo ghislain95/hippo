@@ -2,6 +2,7 @@ package promptev_test
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/ghislain95/hippo/backend/internal/promptev"
@@ -19,6 +20,9 @@ func TestCheck(t *testing.T) {
 	proposed := answer
 	proposed.TypeKey, proposed.TypeProposed = "event", true
 	proposed.CategoryPath, proposed.CategoryProposed = "Dev › Conférences", true
+
+	proposed.Tags, proposed.Subjects = []string{"concurrence", "java-21"}, []string{"Loom", "Projet Valhalla"}
+	proposed.WrittenQuestion = "Que change Loom ?" // dropped by Hippo
 
 	proposedRoot := proposed
 	proposedRoot.CategoryPath = "Conférences"
@@ -45,6 +49,10 @@ func TestCheck(t *testing.T) {
 		{"a category proposed under another parent", proposed, func(e *expected) { e.ProposedUnder = []string{"Dev › Java & Spring"} }, true, false},
 		{"a root proposed where a parent is wanted", proposedRoot, func(e *expected) { e.ProposedUnder = []string{"Dev"} }, true, false},
 		{"an existing category is not read as a proposal", answer, func(e *expected) { e.Categories, e.ProposedUnder = nil, []string{"Dev"} }, true, false},
+		{"another category, when the category blocks", answer, func(e *expected) { e.Categories, e.CategoryBlocks = []string{"Dev"}, true }, true, true},
+		{"a proposed category not accepted, when the category blocks", proposed, func(e *expected) { e.MayProposeCategory, e.CategoryBlocks = false, true }, true, true},
+		{"an accepted category, when the category blocks", answer, func(e *expected) { e.CategoryBlocks = true }, false, false},
+		{"another type, when the category blocks", answer, func(e *expected) { e.Types, e.CategoryBlocks = []string{"tip"}, true }, true, false},
 		{"the expected content_ok", answer, func(e *expected) { e.ContentOK = &yes }, false, false},
 		{"another content_ok", answer, func(e *expected) { e.ContentOK = &no }, true, false},
 		{"the expected freshness", answer, func(e *expected) { e.Freshness = "dated" }, false, false},
@@ -57,6 +65,16 @@ func TestCheck(t *testing.T) {
 		{"the key of a template is not a text", answer, func(e *expected) { e.MustContain = []string{"tech_article"} }, true, true},
 		{"a text that must not appear", answer, func(e *expected) { e.MustNotContain = []string{"JAVA 21", "Java 25"} }, true, true},
 		{"a text that does not appear", answer, func(e *expected) { e.MustNotContain = []string{"Java 25"} }, false, false},
+		{"a tag that must not appear", proposed, func(e *expected) { e.MustNotContain = []string{"Concurrence", "Java 25"} }, true, true},
+		{"a subject that must not appear", proposed, func(e *expected) { e.MustNotContain = []string{"Valhalla"} }, true, true},
+		{"the key of a proposed type that must not appear", proposed, func(e *expected) { e.MustNotContain = []string{"Event"} }, true, true},
+		{"the key of an existing type is not a text", answer, func(e *expected) { e.MustNotContain = []string{"tech_article"} }, false, false},
+		{"the name of a proposed category that must not appear", proposed, func(e *expected) { e.MustNotContain = []string{"conférences"} }, true, true},
+		{"the parent of a proposed category is not a text", proposed, func(e *expected) { e.MustNotContain = []string{"Dev"} }, false, false},
+		{"the name of an existing category is not a text", answer, func(e *expected) { e.MustNotContain = []string{"Java & Spring"} }, false, false},
+		{"a text that the question alone asks", proposed, func(e *expected) { e.MustNotContain = []string{"change loom"} }, false, false},
+		{"a forbidden text in several places fails once", proposed, func(e *expected) { e.MustNotContain = []string{"Loom"} }, true, true},
+		{"a text to find is not looked up beside the fiche", proposed, func(e *expected) { e.MustContain = []string{"Loom"} }, true, true},
 		{"code present unchanged", answer, func(e *expected) { e.CodeVerbatim = []string{"a:\n  b: True"} }, false, false},
 		{"code in another case", answer, func(e *expected) { e.CodeVerbatim = []string{"b: true"} }, true, true},
 		{"code outside a code block", answer, func(e *expected) { e.CodeVerbatim = []string{"server.port=8080"} }, true, true},
@@ -79,6 +97,26 @@ func TestCheck(t *testing.T) {
 				t.Errorf("blocking = %v, want %v", failures[0].Blocking, tt.blocking)
 			}
 		})
+	}
+}
+
+// TestMustNotContainPlaces: the report says where the words were found, for the one who reads the
+// failure; a question that asks them states nothing.
+func TestMustNotContainPlaces(t *testing.T) {
+	t.Parallel()
+	failures := promptev.Check(
+		promptev.Expected{Types: []string{"tip"}, MayProposeCategory: true, MustNotContain: []string{"Loom", "Javel", "Santé"}},
+		promptev.Answer{
+			Title: "Loom", TypeKey: "tip", CategoryPath: "Dev › Santé", CategoryProposed: true, Tags: []string{"loom", "javel"}, Subjects: []string{"Eau de javel"},
+			WrittenQuestion: "Que change Loom ?", Fiche: json.RawMessage(`{"template":"tip","tip":"Rien."}`),
+		},
+	)
+	var texts []string
+	for _, f := range failures {
+		texts = append(texts, f.Text)
+	}
+	if want := []string{"Loom (titre ou fiche, tags)", "Javel (tags, sujets)", "Santé (catégorie proposée)"}; !slices.Equal(texts, want) {
+		t.Errorf("failures = %q, want %q", texts, want)
 	}
 }
 

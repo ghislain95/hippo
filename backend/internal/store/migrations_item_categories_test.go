@@ -17,6 +17,7 @@ const itemCategoriesVersion = 34
 // TestMigrationItemCategories checks the migration of the other categories of an item
 // (secondary-categories design D1), on the pinned driver.
 func TestMigrationItemCategories(t *testing.T) {
+	t.Parallel()
 	// before is a database just before the migration: the rows of version12, with an item of each
 	// user filed in a category, the first of the user's under « Racine fictive » (901).
 	before := func(t *testing.T) (store.Version6ForTest, string) {

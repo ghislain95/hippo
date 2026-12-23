@@ -18,6 +18,7 @@ const editionRedesignVersion = 28
 // TestMigrationEditionRedesign checks the migration of the state of the events and of the swipe
 // setting (edition-redesign design D2), on the pinned driver.
 func TestMigrationEditionRedesign(t *testing.T) {
+	t.Parallel()
 	const checkRefused = "CHECK constraint failed"
 
 	// before is a database just before the migration: the editions of beforeEditionText (16

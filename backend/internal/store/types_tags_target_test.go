@@ -10,6 +10,7 @@ import (
 // TestFinalTypeAndTag follows design D2 of manage-types-and-tags: the live content type or tag an
 // id is or ends at; for tags, every hop filtered by the user (RG-74, RG-90).
 func TestFinalTypeAndTag(t *testing.T) {
+	t.Parallel()
 	wantType := func(t *testing.T, e *resultsEnv, id, target int64) {
 		t.Helper()
 		got, found := store.FinalTypeForTest(t, e.st, id)

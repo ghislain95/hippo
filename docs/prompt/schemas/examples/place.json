@@ -1,7 +1,9 @@
 {
   "type": { "key": "place" },
   "category": { "id": 31 },
+  "secondary_category_ids": [],
   "tags": ["restaurant", "lille", "brunch"],
+  "subjects": ["Café Exemple"],
   "title": "Un café de brunch dans le Vieux-Lille",
   "fiche": {
     "template": "place",
@@ -18,5 +20,6 @@
   "language": "fr",
   "freshness": "dated",
   "content_ok": true,
-  "content_issue": null
+  "content_issue": null,
+  "web_question": null
 }

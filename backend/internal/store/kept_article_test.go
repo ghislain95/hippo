@@ -10,6 +10,7 @@ import (
 
 // TestKeptArticle checks what the watch knows of a page (news-keep design D3).
 func TestKeptArticle(t *testing.T) {
+	t.Parallel()
 	const page = "https://example.com/a"
 	// editionWith is an edition of day with the page, told by media.
 	editionWith := func(day, media, title string, linkOnly bool) store.Edition {
@@ -67,6 +68,7 @@ func TestKeptArticle(t *testing.T) {
 // TestLinkOnlyItemNeverWaits checks the one condition of the nightly queue (news-keep design D2): the
 // selection, the submission and both counts leave a link-only item out.
 func TestLinkOnlyItemNeverWaits(t *testing.T) {
+	t.Parallel()
 	clock := newClock()
 	st, _, userID, _ := openWithOwnerAndOther(t, clock)
 	refused := extracted(t, st, userID, link("https://le-cap.example.com/a"), store.Extraction{Mode: "fallback", LinkOnly: true})

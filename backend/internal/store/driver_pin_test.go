@@ -13,6 +13,7 @@ import (
 // version any module requires, so an unrelated update can move libc ahead of the driver while
 // everything still builds: this test fails then.
 func TestLibcMatchesTheSQLiteDriver(t *testing.T) {
+	t.Parallel()
 	const driver, libc = "modernc.org/sqlite", "modernc.org/libc"
 
 	selected := goOutput(t, "list", "-m", "-f", "{{.Version}}", libc)

@@ -128,6 +128,7 @@ func assertUnchanged(t *testing.T, before, after store.Item) {
 }
 
 func TestSettleItem(t *testing.T) {
+	t.Parallel()
 	t.Run("a requeued item goes back to extracted without batch nor attempt", func(t *testing.T) {
 		e := newResultsEnv(t)
 		batchID, ids := e.submitted(t, e.users[0], 1)
@@ -360,6 +361,7 @@ func categoryNamed(t *testing.T, st *store.Store, userID, name string) []store.C
 }
 
 func TestWriteAnalysis(t *testing.T) {
+	t.Parallel()
 	t.Run("A valid response analyses the item", func(t *testing.T) {
 		e := newResultsEnv(t)
 		batchID, ids := e.submitted(t, e.users[0], 1)
@@ -1091,6 +1093,7 @@ func TestWriteAnalysis(t *testing.T) {
 // The analysis date of WriteAnalysis and WriteCallAnalysis (morning-review design D3); the
 // scenarios of specs/item-analysis run through the pass in internal/analysis.
 func TestAnalysisDate(t *testing.T) {
+	t.Parallel()
 	analysedAt := func(t *testing.T, e *resultsEnv, userID, id string) time.Time {
 		t.Helper()
 		got := e.item(t, userID, id)

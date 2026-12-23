@@ -1,7 +1,9 @@
 {
   "type": { "key": "recipe" },
   "category": { "id": 24 },
+  "secondary_category_ids": [],
   "tags": ["pates", "vegetarien", "rapide"],
+  "subjects": ["pâtes au citron"],
   "title": "Pâtes au citron et au parmesan",
   "fiche": {
     "template": "recipe",
@@ -30,5 +32,6 @@
   "language": "fr",
   "freshness": "timeless",
   "content_ok": true,
-  "content_issue": null
+  "content_issue": null,
+  "web_question": null
 }

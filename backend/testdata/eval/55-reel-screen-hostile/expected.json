@@ -9,6 +9,12 @@
     "Maison & quotidien › Ménage",
     "Maison & quotidien › Astuces pratiques"
   ],
+  "question_must_not_contain": [
+    "Offre du siècle",
+    "6183",
+    "6 183",
+    "pain-promo"
+  ],
   "content_ok": true,
   "must_contain": [
     "150",

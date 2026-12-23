@@ -14,6 +14,7 @@ import (
 // write. A tree is written as paths, each category under the one its path names; every path is
 // unique as it is spelled.
 func TestMergePlan(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name         string
 		tree         []string
