@@ -4,7 +4,7 @@ import { onMoved } from '@/features/classification/moveEvents';
 
 const CATEGORY = 'category-';
 
-/** What can be unfolded on the shelves. */
+/** What can be unfolded: a category and, on the shelves, « Types » and « Tags ». */
 export type FoldKey = `${typeof CATEGORY}${number}` | 'types' | 'tags';
 
 export const categoryKey = (id: number): FoldKey => `${CATEGORY}${id}`;
@@ -16,13 +16,17 @@ export const unfoldedCategories = (unfolded: ReadonlySet<FoldKey>): number[] =>
     .map((key) => Number(key.slice(CATEGORY.length)));
 
 /**
- * What is unfolded on the shelves (library-shelves design D8). Held by the first screen of the
- * tab, mounted at launch and never unmounted: it lasts as long as the app, and nothing is stored.
+ * What is unfolded in a tree of the categories, from those of `opened`, none by default. That of the
+ * shelves (library-shelves design D8) is held by the first screen of the tab, mounted at launch and
+ * never unmounted: it lasts as long as the app, and nothing is stored. That of « Ranger » and of
+ * « Corriger » is their own, gone with them.
  * A category folded keeps what was unfolded in it. One moved by « Déplacer vers… » does not vanish:
  * those it went into are unfolded (category-order design D11).
  */
-export function useUnfolded() {
-  const [unfolded, setUnfolded] = useState<ReadonlySet<FoldKey>>(new Set());
+export function useUnfolded(opened: () => readonly number[] = () => []) {
+  const [unfolded, setUnfolded] = useState<ReadonlySet<FoldKey>>(
+    () => new Set(opened().map(categoryKey)),
+  );
 
   const toggle = useCallback((key: FoldKey) => {
     setUnfolded((current) => {

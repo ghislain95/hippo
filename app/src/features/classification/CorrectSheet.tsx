@@ -1,22 +1,25 @@
 import { Stack, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { ITEM_GONE } from '@/ui/itemGone';
-import { useFicheEntry } from '@/features/offline/useFicheEntry';
 import { CopyGate } from '@/features/offline/CopyGate';
-import { listCategories, listContentTypes, type FicheEntry } from '@/features/offline/queries';
-import { useCopyQuery } from '@/features/offline/useCopyQuery';
+import type { Filing } from '@/features/offline/itemCategories';
+import type { FicheEntry } from '@/features/offline/queries';
 import { useItemWrites } from '@/features/offline/useItemWrites';
+import { useOpenedItem } from '@/features/offline/useOpenedItem';
 import { HeaderButton } from '@/ui/HeaderButton';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { ValueRow } from '@/ui/ValueRow';
 
 import { findInTree } from './categoryChanges';
-import { CategorySheet } from './CategorySheet';
-import { ContentTypeSheet } from './ContentTypeSheet';
+import { ContentTypeList } from './ContentTypeList';
 import { correctTexts } from './correctTexts';
+import { tell } from './dialogs';
+import { carriedOver, categoriesOf, openFiling, sameFiling } from './filing';
+import { NOT_KEPT } from './filingTexts';
+import { FilingTree } from './FilingTree';
 import { oneLine } from './names';
 import { sameTags } from './tagChoice';
 import { TagsSheet } from './TagsSheet';
@@ -26,8 +29,8 @@ type Props = {
   itemId: string;
 };
 
-/** What the sheet corrects: the category (null: À trier), the type and the tags, by name. */
-type Draft = { categoryId: number | null; contentType: string | null; tags: string[] };
+/** What the sheet corrects: the categories, the type and the tags, by name. */
+type Draft = { filing: Filing; contentType: string | null; tags: string[] };
 
 type Step = 'rows' | 'category' | 'type' | 'tags';
 
@@ -40,80 +43,100 @@ const stepTitles: Record<Step, string> = {
 
 function draftOf(entry: FicheEntry): Draft {
   return {
-    categoryId: entry.item.category_id,
+    filing: openFiling(entry),
     contentType: entry.item.content_type,
     tags: entry.tags.map((tag) => tag.name),
   };
 }
 
+const isKept = ({ status }: PromiseSettledResult<unknown>) => status === 'fulfilled';
+
 /**
  * The Corriger sheet of an item (F2, F3, design D16): the rows Catégorie, Type and Tags with their
- * value as it stands with the pending writes, each opening its choice in place; « OK » writes each
- * changed field alone through the queue, with or without network (RG-102); « Annuler » writes
- * nothing. Opened by an item id (`correctionHref`), from the fiche and from the review.
+ * value as it stands with the pending writes, each opening its choice in place, that of the category
+ * being the tree of « Ranger » (secondary-categories design D8); « OK » writes each changed field
+ * alone through the queue, with or without network (RG-102), and leaves the sheet open when the
+ * iPhone could not keep one; « Annuler » writes nothing. Opened by an item id (`correctionHref`),
+ * from the fiche and from the review.
  */
 export function CorrectSheet({ itemId }: Props) {
   const theme = useTheme();
   const router = useRouter();
   const close = useCloseSheet();
   const writes = useItemWrites();
-  const fiche = useFicheEntry(itemId);
-  const names = useCopyQuery(['correct', 'names'], async (db) => ({
-    tree: await listCategories(db),
-    types: await listContentTypes(db),
-  }));
-  const [opened, setOpened] = useState<Draft | null>(null);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const { value: read, unavailable } = useOpenedItem(itemId);
+  const [changed, setChanged] = useState<{ opened: Draft; draft: Draft } | null>(null);
   const [step, setStep] = useState<Step>('rows');
+  /** « OK » is being written: pressed again meanwhile, it does nothing. */
+  const saving = useRef(false);
 
-  // The values are taken once, at the first fresh read of the copy: a sync does not reset them.
-  if (opened === null && fiche.settled && fiche.value) {
-    const values = draftOf(fiche.value);
-    setOpened(values);
-    setDraft(values);
-  }
-  const gone = opened === null && fiche.settled && fiche.value === null;
+  const entry = read?.entry ?? null;
+  const tree = read?.tree ?? [];
+  const types = read?.types ?? [];
+  const now = entry === null ? null : draftOf(entry);
+  // The item is followed until something is changed: a sync does not reset the draft. Only a
+  // category that left the copy leaves it too.
+  const kept = (values: Draft): Draft | null =>
+    changed === null || now === null
+      ? null
+      : {
+          ...values,
+          filing: carriedOver(values.filing, {
+            before: changed.opened.filing,
+            now: now.filing,
+            tree,
+          }),
+        };
+  const opened = changed === null ? now : kept(changed.opened);
+  const draft = changed === null ? now : kept(changed.draft);
+  const gone = read !== undefined && entry === null;
 
   const save = async () => {
-    if (opened !== null && draft !== null) {
-      try {
-        if (draft.categoryId !== opened.categoryId) {
-          await writes.setCategory(itemId, draft.categoryId);
-        }
-        if (draft.contentType !== null && draft.contentType !== opened.contentType) {
-          await writes.setContentType(itemId, draft.contentType);
-        }
-        if (!sameTags(draft.tags, opened.tags)) {
-          await writes.setTags(itemId, draft.tags);
-        }
-      } catch {
-        // Only an unavailable copy rejects: the fiche says so.
-      }
+    if (opened === null || draft === null || saving.current) {
+      return;
     }
-    close();
+    saving.current = true;
+    // Asked together: each is in the queue even if the copy is slow to show the one before.
+    const [filing, contentType, tags] = await Promise.allSettled([
+      sameFiling(draft.filing, opened.filing) ? null : writes.setFiling(itemId, draft.filing),
+      draft.contentType === null || draft.contentType === opened.contentType
+        ? null
+        : writes.setContentType(itemId, draft.contentType),
+      sameTags(draft.tags, opened.tags) ? null : writes.setTags(itemId, draft.tags),
+    ]);
+    saving.current = false;
+    if ([filing, contentType, tags].every(isKept)) {
+      close();
+      return;
+    }
+    // What is in the queue is what the item is now: « OK » again writes the rest alone.
+    setChanged({
+      opened: {
+        filing: isKept(filing) ? draft.filing : opened.filing,
+        contentType: isKept(contentType) ? draft.contentType : opened.contentType,
+        tags: isKept(tags) ? draft.tags : opened.tags,
+      },
+      draft,
+    });
+    tell(NOT_KEPT);
   };
 
   const change = (next: Partial<Draft>, back = true) => {
-    setDraft((current) => (current === null ? current : { ...current, ...next }));
+    if (opened !== null && draft !== null) {
+      setChanged({ opened, draft: { ...draft, ...next } });
+    }
     if (back) {
       setStep('rows');
     }
   };
 
-  const categoryName = (id: number | null): string => {
-    if (id === null) {
-      return correctTexts.unsorted;
-    }
-    const found = names.value === undefined ? null : findInTree(names.value.tree, id);
-    return oneLine(found?.category.name ?? fiche.value?.category?.name ?? correctTexts.unsorted);
+  /** « IA, Infra », the main one first; « À trier » without any. */
+  const filingText = (filing: Filing): string => {
+    const names = categoriesOf(filing).flatMap((id) => findInTree(tree, id)?.category.name ?? []);
+    return names.length === 0 ? correctTexts.unsorted : names.map(oneLine).join(', ');
   };
-  const typeName = (key: string | null): string => {
-    if (key === null) {
-      return correctTexts.none;
-    }
-    const found = names.value?.types.find((type) => type.key === key);
-    return oneLine(found?.name ?? fiche.value?.contentTypeName ?? key);
-  };
+  const typeName = (key: string | null): string =>
+    key === null ? correctTexts.none : oneLine(types.find((type) => type.key === key)?.name ?? key);
 
   return (
     <>
@@ -143,17 +166,21 @@ export function CorrectSheet({ itemId }: Props) {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.lg }}
       >
-        {fiche.unavailable ? <CopyGate gate="unavailable" /> : null}
+        {unavailable ? <CopyGate gate="unavailable" /> : null}
         {gone ? <ThemedText color="textMuted">{ITEM_GONE}</ThemedText> : null}
         {draft === null ? null : step === 'category' ? (
-          <CategorySheet
-            selected={draft.categoryId}
-            onChoose={(categoryId) => change({ categoryId })}
+          <FilingTree
+            tree={tree}
+            filing={draft.filing}
+            onChange={(filing) => change({ filing }, false)}
+            footnote={correctTexts.correctionKept}
           />
         ) : step === 'type' ? (
-          <ContentTypeSheet
+          <ContentTypeList
+            types={types}
             selected={draft.contentType}
             onChoose={(contentType) => change({ contentType })}
+            footnote={correctTexts.correctionKept}
           />
         ) : step === 'tags' ? (
           <TagsSheet selected={draft.tags} onChange={(tags) => change({ tags }, false)} />
@@ -161,7 +188,7 @@ export function CorrectSheet({ itemId }: Props) {
           <View style={{ borderRadius: theme.radius.control, overflow: 'hidden' }}>
             <ValueRow
               label={correctTexts.category}
-              value={categoryName(draft.categoryId)}
+              value={filingText(draft.filing)}
               onPress={() => setStep('category')}
               first
             />

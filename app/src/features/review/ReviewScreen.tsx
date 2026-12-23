@@ -68,6 +68,7 @@ function bareEntry(summary: ItemSummary): ReviewEntry {
   return {
     summary,
     category: null,
+    otherCategories: [],
     contentTypeName: null,
     tags: [],
     categoryProposed: false,

@@ -134,6 +134,8 @@ func TestExportPage(t *testing.T) {
 		storetest.SetAnnotations(t, e.path, e.owner, linked.ID, ptr("annotation marker"))
 		category := e.category(t, e.owner, "Cuisine", nil)
 		storetest.SetItemCategory(t, e.path, e.owner, linked.ID, &category)
+		other := e.category(t, e.owner, "Desserts", nil)
+		storetest.SetSecondaryCategories(t, e.path, e.owner, linked.ID, other)
 		storetest.SetSearchText(t, e.path, e.owner, linked.ID, "search marker")
 		waiting, _ := capture(t, e.st, e.owner, note("un texte"), nil)
 
@@ -149,7 +151,7 @@ func TestExportPage(t *testing.T) {
 		want := store.ExportItem{
 			ID: linked.ID, Kind: "link", Title: "Pâtes au citron", URL: ptr("https://example.com/recipe"),
 			UserNote: ptr("note marker"), Annotations: ptr("annotation marker"),
-			TypeKey: ptr("recipe"), TypeName: ptr("Recette"), CategoryID: &category, Tags: []string{},
+			TypeKey: ptr("recipe"), TypeName: ptr("Recette"), CategoryID: &category, SecondaryCategoryIDs: []int64{other}, Tags: []string{},
 			CreatedAt: read.CreatedAt, UpdatedAt: read.UpdatedAt, AnalyzedAt: &analyzed,
 			FicheJSON: []byte(`{"template":"recipe"}`), Assets: []store.Asset{},
 		}
@@ -159,7 +161,7 @@ func TestExportPage(t *testing.T) {
 
 		w := items[1]
 		if w.ID != waiting.ID || w.Kind != "note" || w.URL != nil || w.TypeKey != nil || w.TypeName != nil ||
-			w.AnalyzedAt != nil || w.FicheJSON != nil || w.CategoryID != nil || w.UserNote == nil || *w.UserNote != "un texte" {
+			w.AnalyzedAt != nil || w.FicheJSON != nil || w.CategoryID != nil || w.SecondaryCategoryIDs == nil || len(w.SecondaryCategoryIDs) != 0 || w.UserNote == nil || *w.UserNote != "un texte" {
 			t.Errorf("waiting note = %+v, want no url, type, analysis date, fiche nor category, and its text", w)
 		}
 		for _, field := range reflect.VisibleFields(reflect.TypeFor[store.ExportItem]()) {

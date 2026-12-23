@@ -119,7 +119,7 @@ describe('Keeping can be undone while nothing would be lost', () => {
       seen.path === `/api/items/${pending.id}` && seen.method === 'PATCH'
         ? writeAnswers.problem(503)
         : answer(seen);
-    await act(() => createItemWrites(app.engine).setCategory(pending.id, 1));
+    await act(() => createItemWrites(app.engine).setFiling(pending.id, { main: 1, others: [] }));
     await settle();
     expect(await app.queue.pending()).toHaveLength(1);
 

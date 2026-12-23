@@ -71,35 +71,40 @@ func (h *handlers) GetItem(ctx context.Context, request GetItemRequestObject) (G
 }
 
 // itemSummaryFromStore maps a stored item to the ItemSummary of a list: its classification
-// (type key, category, live tag ids ascending), never its fiche, note nor extracted content.
-// Every nullable member is set explicitly, as in itemFromStore.
+// (type key, main category, ids of the others and of the live tags ascending), never its fiche, note
+// nor extracted content. Every nullable member is set explicitly, as in itemFromStore.
 func itemSummaryFromStore(item store.Item) ItemSummary {
-	tagIDs := item.TagIDs
-	if tagIDs == nil {
-		tagIDs = []int64{}
-	}
 	return ItemSummary{
-		Id:             item.ID,
-		Kind:           ItemKind(item.Kind),
-		Title:          item.Title,
-		Url:            nullableOf(item.URL),
-		SiteName:       nullableOf(item.SiteName),
-		IsPrivate:      item.IsPrivate,
-		LinkOnly:       item.LinkOnly,
-		IsPinned:       item.IsPinned,
-		Status:         ProcessingStatus(item.Status),
-		ReadStatus:     ReadStatus(item.ReadStatus),
-		ReadProgress:   item.ReadProgress,
-		ReadProgressAt: nullableOf(item.ReadProgressAt),
-		ReadingMinutes: nullableOf(intOf(item.ReadingMinutes)),
-		ContentOk:      nullableOf(item.ContentOK),
-		ContentType:    nullableOf(item.TypeKey),
-		CategoryId:     nullableOf(item.CategoryID),
-		TagIds:         tagIDs,
-		Cover:          nullableOf(coverFromStore(item.Cover)),
-		CreatedAt:      item.CreatedAt,
-		UpdatedAt:      item.UpdatedAt,
+		Id:                   item.ID,
+		Kind:                 ItemKind(item.Kind),
+		Title:                item.Title,
+		Url:                  nullableOf(item.URL),
+		SiteName:             nullableOf(item.SiteName),
+		IsPrivate:            item.IsPrivate,
+		LinkOnly:             item.LinkOnly,
+		IsPinned:             item.IsPinned,
+		Status:               ProcessingStatus(item.Status),
+		ReadStatus:           ReadStatus(item.ReadStatus),
+		ReadProgress:         item.ReadProgress,
+		ReadProgressAt:       nullableOf(item.ReadProgressAt),
+		ReadingMinutes:       nullableOf(intOf(item.ReadingMinutes)),
+		ContentOk:            nullableOf(item.ContentOK),
+		ContentType:          nullableOf(item.TypeKey),
+		CategoryId:           nullableOf(item.CategoryID),
+		SecondaryCategoryIds: idsOf(item.SecondaryCategoryIDs),
+		TagIds:               idsOf(item.TagIDs),
+		Cover:                nullableOf(coverFromStore(item.Cover)),
+		CreatedAt:            item.CreatedAt,
+		UpdatedAt:            item.UpdatedAt,
 	}
+}
+
+// idsOf is ids as a member of an answer: [] and never null.
+func idsOf(ids []int64) []int64 {
+	if ids == nil {
+		return []int64{}
+	}
+	return ids
 }
 
 // stringOf is the value of an enum parameter as a plain string, nil when absent.

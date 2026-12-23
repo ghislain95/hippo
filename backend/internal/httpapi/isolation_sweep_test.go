@@ -186,6 +186,7 @@ func (f fixture) sweepLibrary(t *testing.T, lib *userLibrary, other bool) {
 	})
 	capturedItem(t, f.patchItem(t, lib.token, lib.link, members{
 		"annotations": "annotation " + m, "is_pinned": true, "tags": []string{m + "-etiquette", m + "-autre"}, "category_id": lib.sub,
+		"secondary_category_ids": []int64{lib.fourth},
 	}.json(t)), http.StatusOK)
 	tags := storetest.TagIDs(t, f.dbPath, lib.userID)
 	lib.tag, lib.secondTag = tags[m+"-etiquette"], tags[m+"-autre"]
@@ -519,12 +520,15 @@ var sweepEntries = []sweepEntry{
 		calls := []sweepCall{
 			sweepSend("the user's link", http.MethodPatch, "/api/items/"+u.link, members{
 				"annotations": "autre annotation " + m, "is_pinned": false, "tags": []string{m + "-etiquette", m + "-troisieme"},
-				"category_id": u.root, "content_type": "tip", "user_note": "autre note " + m,
+				"category_id": u.root, "secondary_category_ids": []int64{u.sub, u.fourth}, "content_type": "tip", "user_note": "autre note " + m,
 			}.json(t), http.StatusOK),
 			sweepSend("the user's note made private", http.MethodPatch, "/api/items/"+u.note, `{"is_private": true}`, http.StatusOK),
 			sweepSend("the user's link in the other user's category", http.MethodPatch, "/api/items/"+u.link,
 				members{"category_id": o.root}.json(t), http.StatusBadRequest).refused(problemUnknownCategory).
 				asUnknown("/api/items/"+u.link, members{"category_id": unknownNumber}.json(t)),
+			sweepSend("the user's link also in the other user's category", http.MethodPatch, "/api/items/"+u.link,
+				members{"secondary_category_ids": []int64{u.sub, o.root}}.json(t), http.StatusBadRequest).refused(problemUnknownCategory).
+				asUnknown("/api/items/"+u.link, members{"secondary_category_ids": []int64{u.sub, unknownNumber}}.json(t)),
 		}
 		return append(calls, foreignItemCalls(http.MethodPatch, "", `{"is_pinned": true, "annotations": "intrus"}`, http.StatusNotFound,
 			namedItem{"link", o.link}, namedItem{"private note", o.privateNote}, namedItem{"image", o.image},
@@ -1211,8 +1215,9 @@ func (v foreignValues) leaks(t *testing.T, op, sent string, header http.Header, 
 }
 
 // walkIDs calls visit with every numeric identifier of doc, of a category, a tag, a topic or a source:
-// the id of an object of kind, the members category_id, parent_id, tag_ids, feed_id and feed_ids, and
-// the ids of the objects of the arrays categories, proposed_categories, tags, topics and feeds.
+// the id of an object of kind, the members category_id, secondary_category_ids, parent_id, tag_ids,
+// feed_id and feed_ids, and the ids of the objects of the arrays categories, proposed_categories, tags,
+// topics and feeds.
 func walkIDs(doc any, kind string, visit func(kind string, id int64)) {
 	switch doc := doc.(type) {
 	case map[string]any:
@@ -1230,6 +1235,8 @@ func walkIDs(doc any, kind string, visit func(kind string, id int64)) {
 				if n, ok := child.(float64); ok {
 					visit("source", int64(n))
 				}
+			case "secondary_category_ids":
+				walkIDs(child, "category ids", visit)
 			case "tag_ids":
 				walkIDs(child, "tag ids", visit)
 			case "feed_ids":

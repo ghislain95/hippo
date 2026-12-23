@@ -126,6 +126,51 @@ describe('Categories, types and tags carry counts computed from the copy', () =>
     ]);
   });
 
+  test('An item in several categories counts once in each and above them', async () => {
+    const h = await setUp();
+    await syncLast(
+      h,
+      {
+        items: [
+          anItem({ category_id: 1, secondary_category_ids: [2, 5] }),
+          anItem({ category_id: 1 }),
+        ],
+        categories: [
+          aCategory(9, 'Tech'),
+          aCategory(1, 'Dev', { parent_id: 9 }),
+          aCategory(2, 'IA', { parent_id: 9 }),
+          aCategory(5, 'Cuisine'),
+        ],
+      },
+      'T1',
+    );
+
+    expect(await treeRows(h)).toEqual([
+      [['Cuisine'], 1],
+      [['Tech'], 2],
+      [['Tech', 'Dev'], 2],
+      [['Tech', 'IA'], 1],
+    ]);
+  });
+
+  test('a deleted item leaves none of its categories', async () => {
+    const h = await setUp();
+    const item = anItem({ category_id: 1, secondary_category_ids: [2] });
+    await syncLast(h, { items: [item], categories: [ROOT, SUB] }, 'T1');
+    const others = () => h.db.all('SELECT category_id FROM item_categories');
+    expect(await others()).toEqual([{ category_id: 2 }]);
+
+    await syncLast(h, { deletedItems: [item.id] }, 'T2');
+
+    // No screen counts a row without its item: only the table tells that it is gone.
+    expect(await others()).toEqual([]);
+
+    expect(await treeRows(h)).toEqual([
+      [['Cuisine'], 0],
+      [['Cuisine', 'Desserts'], 0],
+    ]);
+  });
+
   test('Categories left under each other halfway through a sync are still given', async () => {
     const h = await setUp();
     await syncLast(

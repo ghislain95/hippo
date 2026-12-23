@@ -101,6 +101,14 @@ func TestItemDeletion(t *testing.T) {
 			}
 		})
 
+		t.Run("A deleted item leaves its other categories empty", func(t *testing.T) {
+			f := newFixture(t)
+			plantes := f.categoryID(t, "Plantes")
+			id := f.filedAlso(t, f.categoryID(t, "IA"), plantes)
+			f.deleted(t, id)
+			f.deletedCategory(t, plantes)
+		})
+
 		t.Run("A tag no longer counts a deleted item", func(t *testing.T) {
 			f := newFixture(t)
 			kept, gone := f.newLink(t, testToken, false), f.readItem(t, testToken, "")

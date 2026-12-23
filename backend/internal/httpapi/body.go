@@ -73,7 +73,7 @@ func strictBody(pattern string) (any, bool) {
 func nonNullMembers(pattern string) []string {
 	switch pattern {
 	case updateItemPattern:
-		return []string{"content_type", "tags", "is_pinned", "is_private"}
+		return []string{"content_type", "secondary_category_ids", "tags", "is_pinned", "is_private"}
 	case updateReadingProgressPattern:
 		return []string{"read_progress", "read_status"}
 	case completeReviewPattern:

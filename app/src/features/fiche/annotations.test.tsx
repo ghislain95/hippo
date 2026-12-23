@@ -1,11 +1,14 @@
 // The annotations of an item, written from its fiche (RG-09, RG-78, RG-102): the sheet
 // `annotations/[id]`, its « Enregistrer » and its discard question. On the app's real routes.
-import { fireEvent, screen } from 'expo-router/testing-library';
+import { router } from 'expo-router';
+import { act, fireEvent, screen } from 'expo-router/testing-library';
 
+import { busyCopy } from '@/features/classification/__fixtures__/followedItem';
 import { anAnalysedItem, genericExample, openFiche } from '@/features/fiche/__fixtures__/fiche';
 import { lastPage, type Item } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
+import { createItemWrites } from '@/features/offline/itemWrites';
 import { writeAnswers } from '@/testing/fakeWrites';
 import {
   alertsShown,
@@ -113,5 +116,113 @@ describe('Annotations are written from the fiche', () => {
     expect(alertsShown()).toEqual([]);
     expect(app.pathname()).toBe(`/item/${item.id}`);
     expect(screen.queryByLabelText('Annotations')).toBeNull();
+  });
+
+  test('Opened again before the copy has the last text, the sheet starts from it', async () => {
+    const item = readItem({ annotations: 'À relire.' });
+    const app = await openFiche([item]);
+    app.writes.networkOff = true;
+    const free = busyCopy(app);
+    void createItemWrites(app.engine).setAnnotations(item.id, 'À relire avant la migration.');
+
+    await press(fiche().getByRole('button', { name: 'Modifier les annotations' }));
+
+    expect(input().props.value).toBe('À relire avant la migration.');
+    await free();
+    expect(input().props.value).toBe('À relire avant la migration.');
+  });
+
+  test('A text the iPhone could not keep is said, and stays in the sheet', async () => {
+    const item = readItem({ annotations: 'À relire.' });
+    const app = await openFiche([item]);
+    app.writes.networkOff = true;
+    await press(fiche().getByRole('button', { name: 'Modifier les annotations' }));
+    await fireEvent.changeText(input(), 'À relire avant la migration.');
+    jest.spyOn(app.engine, 'writeItem').mockRejectedValueOnce(new Error('disk I/O error'));
+
+    await press(screen.getByRole('button', { name: 'Enregistrer' }));
+    await settle();
+
+    expect(alertsShown()).toMatchObject([{ title: 'Enregistrement impossible' }]);
+    expect(input().props.value).toBe('À relire avant la migration.');
+
+    await press(screen.getByRole('button', { name: 'Enregistrer' }));
+    await settle();
+
+    expect(app.pathname()).toBe(`/item/${item.id}`);
+    expect((await app.queue.pending()).map(({ body }) => body)).toEqual([
+      { annotations: 'À relire avant la migration.' },
+    ]);
+  });
+
+  test('Back to the first text after one the iPhone could not keep, it is written again', async () => {
+    // The first text may be in the queue: only the copy failed.
+    const item = readItem({ annotations: 'À relire.' });
+    const app = await openFiche([item]);
+    app.writes.networkOff = true;
+    await press(fiche().getByRole('button', { name: 'Modifier les annotations' }));
+    await fireEvent.changeText(input(), 'À jeter.');
+    jest.spyOn(app.engine, 'writeItem').mockRejectedValueOnce(new Error('disk I/O error'));
+    await press(screen.getByRole('button', { name: 'Enregistrer' }));
+    await settle();
+    await fireEvent.changeText(input(), 'À relire.');
+
+    await press(screen.getByRole('button', { name: 'Enregistrer' }));
+    await settle();
+
+    expect((await app.queue.pending()).map(({ body }) => body)).toEqual([
+      { annotations: 'À relire.' },
+    ]);
+  });
+
+  test('Nothing changes in the sheet while the text is being kept', async () => {
+    const item = readItem({ annotations: 'À relire.' });
+    const app = await openFiche([item]);
+    app.writes.networkOff = true;
+    await press(fiche().getByRole('button', { name: 'Modifier les annotations' }));
+    await fireEvent.changeText(input(), 'À relire avant la migration.');
+    const free = busyCopy(app);
+
+    await press(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    expect(input().props.editable).toBe(false);
+    for (const name of ['Annuler', 'Enregistrer']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled();
+    }
+    await free();
+    expect(app.pathname()).toBe(`/item/${item.id}`);
+    expect(fiche().getByText('À relire avant la migration.')).toBeVisible();
+  });
+
+  test('An item deleted meanwhile leaves the text, which cannot be saved', async () => {
+    const item = readItem({ annotations: 'À relire.' });
+    const app = await openFiche([item]);
+    await press(fiche().getByRole('button', { name: 'Modifier les annotations' }));
+    await fireEvent.changeText(input(), 'À relire avant la migration.');
+
+    await app.syncs({ deletedItems: [item.id] }, 'T3');
+
+    expect(input().props.value).toBe('À relire avant la migration.');
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
+  });
+
+  test('A sheet covered while its text was kept can be used again', async () => {
+    const item = readItem({ annotations: 'À relire.' });
+    const app = await openFiche([item]);
+    app.writes.networkOff = true;
+    await press(fiche().getByRole('button', { name: 'Modifier les annotations' }));
+    await fireEvent.changeText(input(), 'À relire avant la migration.');
+    const free = busyCopy(app);
+    await press(screen.getByRole('button', { name: 'Enregistrer' }));
+    await act(async () => router.push('/settings'));
+    await free();
+
+    await act(async () => router.back());
+
+    expect(input().props.value).toBe('À relire avant la migration.');
+    expect(input().props.editable).toBe(true);
+    await press(screen.getByRole('button', { name: 'Annuler' }));
+    expect(alertsShown()).toEqual([]);
+    expect(app.pathname()).toBe(`/item/${item.id}`);
   });
 });

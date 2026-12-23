@@ -166,6 +166,24 @@ export async function storedToken(db: CacheDb): Promise<string | null> {
   return (await readSyncState(db)).syncToken;
 }
 
+/**
+ * Puts in the queue a write of the category as an app older than the other categories made it: the
+ * main one alone. The app of today cannot write it.
+ */
+export async function writtenByAnOlderApp(
+  h: Harness,
+  itemId: string,
+  body: { category_id: number | null },
+): Promise<void> {
+  await h.queueDb.write((tx) =>
+    tx.run("INSERT INTO writes (item_id, kind, body, written_ms) VALUES (?, 'category', ?, ?)", [
+      itemId,
+      JSON.stringify(body),
+      h.clock.ms,
+    ]),
+  );
+}
+
 /** Ends the app of `h`, its files left; `setUp(h.folder)` opens it again. */
 export async function closeApp(h: Harness): Promise<void> {
   await h.engine.idle();

@@ -11,7 +11,13 @@ import {
   type PageContent,
 } from '@/features/offline/__fixtures__/builders';
 import { answers, TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
-import { setUp, syncLast, tearDown, type Harness } from '@/features/offline/__fixtures__/harness';
+import {
+  setUp,
+  syncLast,
+  tearDown,
+  writtenByAnOlderApp,
+  type Harness,
+} from '@/features/offline/__fixtures__/harness';
 import { createItemWrites, type ItemWrites } from '@/features/offline/itemWrites';
 import { getItem, listItems } from '@/features/offline/queries';
 import type { Refusal } from '@/features/offline/replay';
@@ -110,19 +116,48 @@ describe('Each field is sent alone, the last write of a field winning', () => {
 
     expect(bodies(h)).toEqual([{ is_pinned: true }]);
   });
+
+  test('The main category and the others are one write', async () => {
+    const item = anItem({ category_id: 2 });
+    const h = await offlineCopyWith({
+      items: [item],
+      categories: [aCategory(2, 'IA'), aCategory(4, 'Infra'), DEV, CUISINE],
+    });
+    await h.itemWrites.setFiling(item.id, { main: 1, others: [] });
+    await h.itemWrites.setFiling(item.id, { main: 1, others: [4] });
+    await h.itemWrites.setFiling(item.id, { main: 5, others: [] });
+
+    await backOnline(h);
+
+    expect(bodies(h)).toEqual([{ category_id: 5, secondary_category_ids: [] }]);
+  });
+
+  test('a write of an older app, the main category alone, still leaves as it was made', async () => {
+    const item = anItem({ category_id: 1 });
+    const h = await offlineCopyWith({ items: [item], categories: [DEV, CUISINE] });
+    await writtenByAnOlderApp(h, item.id, { category_id: 5 });
+
+    await backOnline(h);
+
+    expect(bodies(h)).toEqual([{ category_id: 5 }]);
+    expect(await h.queue.pending()).toEqual([]);
+  });
 });
 
 describe('The writes are replayed in the order they were made', () => {
   test('Writes are replayed in their order', async () => {
     const item = anItem({ category_id: 1 });
     const h = await offlineCopyWith({ items: [item], categories: [DEV, CUISINE, KUBERNETES] });
-    await h.itemWrites.setCategory(item.id, 5);
+    await h.itemWrites.setFiling(item.id, { main: 5, others: [] });
     await h.itemWrites.setPinned(item.id, true);
-    await h.itemWrites.setCategory(item.id, 9);
+    await h.itemWrites.setFiling(item.id, { main: 9, others: [] });
 
     await backOnline(h);
 
-    expect(bodies(h)).toEqual([{ is_pinned: true }, { category_id: 9 }]);
+    expect(bodies(h)).toEqual([
+      { is_pinned: true },
+      { category_id: 9, secondary_category_ids: [] },
+    ]);
   });
 });
 
@@ -297,13 +332,16 @@ describe('A refused write is dropped and said once', () => {
       { items: [item], categories: [DEV, KUBERNETES] },
       { items: [{ ...item, is_pinned: true }] },
     );
-    await h.itemWrites.setCategory(item.id, 9);
+    await h.itemWrites.setFiling(item.id, { main: 9, others: [] });
     await h.itemWrites.setPinned(item.id, true);
     h.writes.answer(writeAnswers.problem(400, 'urn:hippo:problem:unknown-category'));
 
     await backOnline(h);
 
-    expect(bodies(h)).toEqual([{ category_id: 9 }, { is_pinned: true }]);
+    expect(bodies(h)).toEqual([
+      { category_id: 9, secondary_category_ids: [] },
+      { is_pinned: true },
+    ]);
     expect(await h.queue.pending()).toEqual([]);
     expect((await listItems(h.db, { pinned: true })).map((e) => e.summary.id)).toEqual([item.id]);
     expect((await listItems(h.db, { categoryId: 1 })).map((e) => e.summary.id)).toEqual([item.id]);
