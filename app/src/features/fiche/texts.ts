@@ -1,6 +1,11 @@
 // Every text of the fiche screen and its accessibility labels (design D10 to D13, « Texts »),
 // as the mockups E1 to G6 give them. Pure: no React.
-import { originalPortions, servingsText, type Servings } from '@/features/recipe/servings';
+import {
+  originalPortions,
+  readServings,
+  servingsText,
+  type Servings,
+} from '@/features/recipe/servings';
 
 /** Between « and », and before %, never on two lines. */
 export const NO_BREAK_SPACE = ' ';
@@ -208,6 +213,31 @@ export function stepPortionsText(portions: Portions): string | null {
     return `Pour ${servingsText(servings, chosen)}`;
   }
   return chosen === originalPortions(servings) ? null : portionsValue(portions);
+}
+
+/**
+ * How big a recipe is, « 4 personnes · 12 ingrédients · 8 étapes », what it does not say left out:
+ * « Pour 4 » for a number alone, and portions that are not one number as they are written. Empty
+ * when it says nothing.
+ */
+export function recipeSizeText(recipe: {
+  servings: string;
+  ingredients: number;
+  steps: number;
+}): string {
+  const servings = readServings(recipe.servings);
+  const portions =
+    servings === null
+      ? recipe.servings.trim()
+      : `${servings.unit === '' ? `Pour${NO_BREAK_SPACE}` : ''}${servingsText(servings, servings.count)}`;
+  return [portions, countText(recipe.ingredients, 'ingrédient'), countText(recipe.steps, 'étape')]
+    .filter((part) => part !== '')
+    .join(' · ');
+}
+
+/** « 12 ingrédients », « 1 étape »; empty for none. */
+function countText(count: number, word: string): string {
+  return count === 0 ? '' : `${count}${NO_BREAK_SPACE}${word}${count < 2 ? '' : 's'}`;
 }
 
 /** Ended by one point: « 4 pers. » has its own. */

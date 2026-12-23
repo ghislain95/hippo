@@ -1,0 +1,576 @@
+// The whole fiche from a card of the review, and « Corriger » and « Bien rangé » at its bottom
+// (RG-148, review-deck design D6, D7), on the app's real routes. The native zoom of the link is
+// replaced by the ordinary push in jest (`renderApp`), which starts at an accessibility text size.
+import { router } from 'expo-router';
+import { act, fireEvent, screen, within } from 'expo-router/testing-library';
+import { Dimensions } from 'react-native';
+
+import {
+  ficheLines,
+  genericExample,
+  noteExample,
+  placeExample,
+  recipeExample,
+  resourceExample,
+  techArticleFiche,
+  tipExample,
+  tutorialFiche,
+} from '@/features/fiche/__fixtures__/fiche';
+import {
+  aCategory,
+  aContentType,
+  anItem,
+  lastPage,
+  type Item,
+  type PageContent,
+} from '@/features/offline/__fixtures__/builders';
+import { answers } from '@/features/offline/__fixtures__/fakeServer';
+import { tearDown } from '@/features/offline/__fixtures__/harness';
+import { writeAnswers } from '@/testing/fakeWrites';
+import {
+  alertsShown,
+  allTexts,
+  endTransition,
+  goBack,
+  inLibraryList,
+  layOutFiche,
+  openList,
+  press,
+  pressTab,
+  renderApp,
+  screenText,
+  scrollFiche,
+  settle,
+  shownTab,
+  styleOf,
+  type App,
+} from '@/testing/renderApp';
+import { aReview } from '@/testing/review';
+
+import {
+  at,
+  cardShown,
+  copyWithBlock,
+  headerDone,
+  itemCard,
+  itemRow,
+  MONDAY,
+  passAll,
+  place,
+  pressCard,
+  requested,
+  sentWrites,
+  showAll,
+  showReview,
+  today,
+} from './__fixtures__/review';
+import { announcePassed } from './passedEvents';
+
+const window = Dimensions.get('window');
+const setFontScale = (fontScale: number) =>
+  act(async () => Dimensions.set({ window: { ...window, fontScale } }));
+
+afterEach(async () => {
+  await act(async () => Dimensions.set({ window }));
+  jest.restoreAllMocks();
+  await tearDown();
+});
+
+const CUISINE = 9;
+const names: PageContent = {
+  categories: [aCategory(CUISINE, 'Cuisine')],
+  contentTypes: [
+    aContentType('tutorial', 'Tuto'),
+    aContentType('tech_article', 'Article technique'),
+  ],
+};
+const filed = (title: string, overrides: Partial<Item> = {}) =>
+  anItem({
+    title,
+    status: 'analyzed',
+    category_id: CUISINE,
+    content_type: 'tutorial',
+    analyzed_at: at('02:00'),
+    fiche: tutorialFiche(),
+    ...overrides,
+  });
+
+/** The app on the review of `items`, the copy holding `held`. */
+const showItems = (items: Item[], held: Item[] = items): Promise<App> =>
+  showReview(aReview({ items }), { content: copyWithBlock({ ...names, items: held }) });
+
+async function openCard(): Promise<void> {
+  const card = itemCard();
+  if (card === null) {
+    throw new Error('No card of an item is shown');
+  }
+  await press(card);
+  await settle();
+}
+const bar = () => screen.queryByTestId('fiche-review-bar');
+const pressBar = async (label: string) => {
+  await press(within(screen.getByTestId('fiche-review-bar')).getByRole('button', { name: label }));
+  await settle();
+  await endTransition();
+};
+const barButton = (name: string) =>
+  within(screen.getByTestId('fiche-review-bar')).getByRole('button', { name });
+/** Presses made before the screen drew anything of the first one, as a quick finger does. */
+const pressTwice = (button: ReturnType<typeof barButton>) =>
+  act(async () => {
+    button.props.onClick({ nativeEvent: {} });
+    button.props.onClick({ nativeEvent: {} });
+  });
+const reads = (app: App) => requested(app).filter(([method]) => method === 'GET');
+
+describe('Touching a card opens the whole fiche and comes back to the same card', () => {
+  test('Going back from the fiche shows the same card', async () => {
+    const items = ['A', 'B', 'C', 'D'].map((title) => filed(title));
+    const app = await showItems(items);
+    await pressCard('Bien rangé');
+    await pressCard('Bien rangé');
+    expect(place()).toBe('3 sur 4');
+
+    await openCard();
+    expect(app.pathname()).toBe(`/item/${items[2]!.id}`);
+    expect(shownTab()).toBe('today');
+    expect(screen.getByTestId('fiche-template')).toBeVisible();
+    await goBack();
+    await settle();
+
+    expect(app.pathname()).toBe('/review');
+    expect([cardShown(), place()]).toEqual(['C', '3 sur 4']);
+    expect(reads(app)).toEqual([['GET', '/api/review']]);
+  });
+
+  test('The next touch opens the fiche of the next card', async () => {
+    const [helm, tatin] = [filed('Helm'), filed('Tarte tatin')];
+    const app = await showItems([helm, tatin]);
+
+    await openCard();
+    await pressBar('Bien rangé');
+    await openCard();
+
+    expect(app.pathname()).toBe(`/item/${tatin.id}`);
+  });
+});
+
+describe('A fiche opened from a card of the review can be settled there', () => {
+  test('Bien rangé in the fiche closes it and passes the card', async () => {
+    const app = await showItems([filed('Helm'), filed('Tarte tatin')]);
+    await openCard();
+
+    await pressBar('Bien rangé');
+
+    expect(app.pathname()).toBe('/review');
+    expect([cardShown(), place()]).toEqual(['Tarte tatin', '2 sur 2']);
+    expect(sentWrites(app).map(([, path]) => path)).not.toContain('/api/review/done');
+  });
+
+  test('two presses on Bien rangé pass one card and stay on the review', async () => {
+    const app = await showItems([filed('A'), filed('B'), filed('C')]);
+    await openCard();
+
+    await pressTwice(barButton('Bien rangé'));
+    await settle();
+    await endTransition();
+
+    expect(app.pathname()).toBe('/review');
+    expect([cardShown(), place()]).toEqual(['B', '2 sur 3']);
+  });
+
+  test('Corriger in the fiche opens the sheet and keeps the fiche', async () => {
+    const helm = filed('Helm');
+    const app = await showItems([helm, filed('Tarte tatin')]);
+    const corrected = { ...helm, content_type: 'tech_article' };
+    app.writes.fallback = () => writeAnswers.ok(corrected);
+    app.server.fallback = () =>
+      answers.page(lastPage({ items: [corrected], lastReviewAt: '2026-12-04T07:12:00Z' }, 'T5'));
+    await openCard();
+
+    await pressBar('Corriger');
+    expect(app.pathname()).toBe(`/correct/${helm.id}`);
+    const sheet = within(screen.getByTestId('correct-sheet'));
+    await press(sheet.getByRole('button', { name: /^Type, / }));
+    await press(
+      within(screen.getByTestId('type-choices')).getByRole('button', {
+        name: /^Article technique, /,
+      }),
+    );
+    await press(screen.getByRole('button', { name: 'OK' }));
+    await settle();
+
+    expect(app.pathname()).toBe(`/item/${helm.id}`);
+    expect(within(screen.getByTestId('fiche-header')).getByText(/Article technique/)).toBeVisible();
+    for (const name of ['Corriger', 'Bien rangé']) {
+      expect(within(bar()!).getByRole('button', { name })).toBeVisible();
+    }
+    await goBack();
+    await settle();
+    expect(cardShown()).toBe('Helm');
+    expect(within(itemCard()!).getByText(/Article technique/)).toBeVisible();
+  });
+
+  test('Bien rangé pressed while Corriger opens does nothing, and answers once it is closed', async () => {
+    const helm = filed('Helm');
+    const app = await showItems([helm, filed('Tarte tatin')]);
+    await openCard();
+    const pass = barButton('Bien rangé');
+    await pressBar('Corriger');
+
+    await press(pass);
+    await settle();
+    expect(app.pathname()).toBe(`/correct/${helm.id}`);
+    await press(screen.getByRole('button', { name: 'Annuler' }));
+    await settle();
+    expect(app.pathname()).toBe(`/item/${helm.id}`);
+    await pressBar('Bien rangé');
+
+    expect(app.pathname()).toBe('/review');
+    expect([cardShown(), place()]).toEqual(['Tarte tatin', '2 sur 2']);
+  });
+
+  test('Two presses on Corriger open one sheet', async () => {
+    const helm = filed('Helm');
+    const app = await showItems([helm]);
+
+    await pressTwice(today().getByRole('button', { name: 'Corriger' }));
+    await settle();
+    expect(app.pathname()).toBe(`/correct/${helm.id}`);
+    await press(screen.getByRole('button', { name: 'Annuler' }));
+    await settle();
+    expect(app.pathname()).toBe('/review');
+
+    await openCard();
+    await pressTwice(barButton('Corriger'));
+    await settle();
+    expect(app.pathname()).toBe(`/correct/${helm.id}`);
+    await press(screen.getByRole('button', { name: 'Annuler' }));
+    await settle();
+    expect(app.pathname()).toBe(`/item/${helm.id}`);
+  });
+
+  // RG-76: a fiche whose end shows without scrolling is read once it is left.
+  test('Corriger in a short fiche does not mark it as read, going back does', async () => {
+    const helm = filed('Helm', { read_status: 'to_read' });
+    const app = await showItems([helm]);
+    app.writes.fallback = () => writeAnswers.ok(helm);
+    const positions = () =>
+      sentWrites(app)
+        .filter(([, path]) => path === `/api/items/${helm.id}/progress`)
+        .map(([, , body]) => (body as { read_progress: number }).read_progress);
+    await openCard();
+    await layOutFiche({ templateBottom: 300, height: 800 });
+
+    await pressBar('Corriger');
+    await press(screen.getByRole('button', { name: 'Annuler' }));
+    await settle();
+    expect(positions()).toEqual([0]);
+
+    await pressBar('Bien rangé');
+    expect(positions()).toEqual([0, 1]);
+  });
+
+  test('The card leaves once the fiche is closed', async () => {
+    const [helm, tatin] = [filed('Helm'), filed('Tarte tatin')];
+    const app = await showItems([helm, tatin]);
+    await openCard();
+    await press(barButton('Bien rangé'));
+    await settle(300);
+    expect(app.pathname()).toBe('/review');
+    expect([cardShown(), place()]).toEqual(['Helm', '1 sur 2']);
+
+    await endTransition();
+
+    expect([cardShown(), place()]).toEqual(['Tarte tatin', '2 sur 2']);
+    // Once: nothing is left to pass.
+    await settle(2_000);
+    await endTransition();
+    expect(cardShown()).toBe('Tarte tatin');
+  });
+
+  test('the card leaves all the same when iOS never tells the end of the closing', async () => {
+    const [helm, tatin] = [filed('Helm'), filed('Tarte tatin')];
+    await showItems([helm, tatin]);
+    await openCard();
+    await press(barButton('Bien rangé'));
+    await settle(600);
+    expect(cardShown()).toBe('Helm');
+
+    await settle(400);
+
+    expect([cardShown(), place()]).toEqual(['Tarte tatin', '2 sur 2']);
+  });
+
+  test('left again before the end of the closing, the review still passes the card', async () => {
+    const [helm, tatin] = [filed('Helm'), filed('Tarte tatin')];
+    await showItems([helm, tatin]);
+    await openCard();
+    await press(barButton('Bien rangé'));
+    await act(async () =>
+      router.push({ pathname: '/item/[id]', params: { id: tatin.id, from: 'review' } }),
+    );
+    await settle(2_000);
+    await goBack();
+    await endTransition();
+
+    expect([cardShown(), place()]).toEqual(['Tarte tatin', '2 sur 2']);
+  });
+
+  test('a card called back does not leave again by itself when its fiche is opened and left', async () => {
+    await showItems([filed('Helm'), filed('Tarte tatin')]);
+    await openCard();
+    await pressBar('Bien rangé');
+    expect(cardShown()).toBe('Tarte tatin');
+    await pressCard('Précédente');
+
+    await openCard();
+    await goBack();
+    await endTransition();
+    await settle(2_000);
+
+    expect([cardShown(), place()]).toEqual(['Helm', '1 sur 2']);
+  });
+
+  test('a card does not leave under its fiche, opened again before the end of the closing', async () => {
+    const helm = filed('Helm');
+    const app = await showItems([helm, filed('Tarte tatin')]);
+    await openCard();
+    await press(barButton('Bien rangé'));
+    await settle(300);
+    await openCard();
+    expect(app.pathname()).toBe(`/item/${helm.id}`);
+
+    await settle(2_000);
+
+    const card = screen.queryByTestId(`card:item:${helm.id}`, { includeHiddenElements: true });
+    expect(card).toHaveProp('pointerEvents', 'auto');
+    // Settled all the same: it leaves once this fiche is closed.
+    await goBack();
+    await endTransition();
+    expect([cardShown(), place()]).toEqual(['Tarte tatin', '2 sur 2']);
+  });
+
+  test('the card is passed once the review is shown again, not under the fiche', async () => {
+    const [helm, tatin] = [filed('Helm'), filed('Tarte tatin')];
+    await showItems([helm, tatin]);
+    await openCard();
+    /** The card in front of the review, under the fiche. */
+    const under = () =>
+      screen
+        .getAllByTestId(/^card:/, { includeHiddenElements: true })
+        .filter((node) => node.props.pointerEvents === 'auto')
+        .map((node) => String(node.props.testID));
+
+    await act(async () => announcePassed(helm.id));
+    await settle();
+    expect(under()).toEqual([`card:item:${helm.id}`]);
+    await goBack();
+    await endTransition();
+
+    expect([cardShown(), place()]).toEqual(['Tarte tatin', '2 sur 2']);
+  });
+
+  test('Bien rangé in the fiche of another item leaves the card shown', async () => {
+    const [helm, tatin] = [filed('Helm'), filed('Tarte tatin')];
+    const app = await showItems([helm, tatin]);
+    await act(async () =>
+      router.push({ pathname: '/item/[id]', params: { id: tatin.id, from: 'review' } }),
+    );
+    await settle();
+    expect(app.pathname()).toBe(`/item/${tatin.id}`);
+
+    await pressBar('Bien rangé');
+
+    expect([cardShown(), place()]).toEqual(['Helm', '1 sur 2']);
+  });
+
+  test('At the largest text sizes the bar ends the fiche instead of covering it', async () => {
+    await setFontScale(1);
+    await showItems([filed('Helm'), filed('Tarte tatin')]);
+    await openCard();
+    const inScroll = () => within(screen.getByTestId('fiche-scroll'));
+    const freeUnder = () => {
+      const { contentContainerStyle } = screen.getByTestId('fiche-scroll').props;
+      return Number(styleOf({ props: { style: contentContainerStyle } } as never).paddingBottom);
+    };
+    const alone = freeUnder();
+    await fireEvent(bar()!, 'layout', {
+      nativeEvent: { layout: { x: 0, y: 620, width: 390, height: 180 } },
+    });
+    expect(inScroll().queryByTestId('fiche-review-bar')).toBeNull();
+    expect(styleOf(bar()!)).toMatchObject({ position: 'absolute' });
+    expect(freeUnder()).toBe(alone + 180);
+
+    await setFontScale(1.786);
+    expect(inScroll().getByTestId('fiche-review-bar')).toBeVisible();
+    expect(styleOf(bar()!).position).toBeUndefined();
+    expect(freeUnder()).toBe(alone);
+    const lines = screenText(screen.getByTestId('fiche-scroll')).split('\n');
+    expect(lines.slice(-2)).toEqual(['Corriger', 'Bien rangé']);
+
+    await pressBar('Bien rangé');
+    expect(cardShown()).toBe('Tarte tatin');
+  });
+
+  test('A fiche opened from elsewhere has no such bar', async () => {
+    const helm = filed('Helm');
+    const app = await renderApp({
+      now: MONDAY,
+      content: copyWithBlock({ ...names, items: [helm] }),
+      writes: (writes) => {
+        // The review, and the position each opening records.
+        writes.fallback = ({ path }) =>
+          writeAnswers.ok(path === '/api/review' ? aReview({ items: [helm] }) : helm);
+      },
+    });
+    const expectNoBar = () => {
+      expect(screen.getByTestId('fiche-template')).toBeVisible();
+      expect(bar()).toBeNull();
+      expect(screen.queryByText('Bien rangé')).toBeNull();
+    };
+
+    await press(today().getByRole('button', { name: /^Helm, / }));
+    await settle();
+    expectNoBar();
+    await goBack();
+
+    await openList({ kind: 'all' });
+    await press(inLibraryList().getByRole('button', { name: /^Helm/ }));
+    await settle();
+    expectNoBar();
+    await goBack();
+
+    await pressTab('today');
+    await press(today().getByRole('button', { name: /^Revue de la nuit, / }));
+    await settle();
+    await showAll();
+    await press(itemRow('Helm'));
+    await settle();
+    expect(app.pathname()).toBe(`/item/${helm.id}`);
+    expectNoBar();
+  });
+
+  test.each([
+    ['tech_article', techArticleFiche()],
+    ['tutorial', tutorialFiche()],
+    ['tip', tipExample()],
+    ['recipe', recipeExample()],
+    ['place', placeExample()],
+    ['resource', resourceExample()],
+    ['note', noteExample()],
+    ['generic', genericExample()],
+  ])('The fiche opened from a card is whole: %s', async (_template, fiche) => {
+    await showItems([filed('Exemple', { fiche })]);
+    const fromCard = await (async () => {
+      await openCard();
+      const shown = screenText(screen.getByTestId('fiche-template'));
+      await goBack();
+      return shown;
+    })();
+
+    await openList({ kind: 'all' });
+    await press(inLibraryList().getByRole('button', { name: /^Exemple/ }));
+    await settle();
+
+    expect(fromCard).toBe(screenText(screen.getByTestId('fiche-template')));
+    expect(fromCard.split('\n').length).toBeGreaterThan(5);
+  });
+
+  test('The bar does not count as fiche already seen', async () => {
+    await setFontScale(1);
+    await showItems([filed('Helm')]);
+    await openCard();
+    await fireEvent(screen.getByTestId('fiche-review-bar'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 720, width: 390, height: 80 } },
+    });
+    await layOutFiche({ templateBottom: 3000, height: 800 });
+    const percent = () =>
+      (
+        screen.getByTestId('fiche-progress', { includeHiddenElements: true }).props
+          .accessibilityValue as { now: number }
+      ).now;
+
+    await scrollFiche(2200, { height: 800 });
+    expect(percent()).toBeLessThan(100);
+
+    await scrollFiche(2280, { height: 800 });
+    expect(percent()).toBe(100);
+    const { contentContainerStyle } = screen.getByTestId('fiche-scroll').props;
+    const free = styleOf({ props: { style: contentContainerStyle } } as never).paddingBottom;
+    expect(free).toBeGreaterThanOrEqual(80);
+  });
+
+  test('An item whose last analysis failed is settled the same way', async () => {
+    const failed = filed('Raté', { status: 'failed', last_error: 'too_long' });
+    await showItems([failed, filed('B')]);
+    expect(within(itemCard()!).getByText('Échec')).toBeVisible();
+
+    await openCard();
+
+    const shown = screenText(screen.getByTestId('fiche-template'));
+    for (const line of ficheLines(tutorialFiche())) {
+      expect(shown).toContain(line);
+    }
+    expect(screen.getByText('Analyse en échec')).toBeVisible();
+    await pressBar('Bien rangé');
+    expect(cardShown()).toBe('B');
+  });
+
+  test('An item the copy does not hold yet has no bar', async () => {
+    const late = filed('Tarte tatin');
+    await showItems([late], []);
+    await openCard();
+
+    expect(allTexts().length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('fiche-template')).toBeNull();
+    expect(bar()).toBeNull();
+    await goBack();
+    await settle();
+    expect(cardShown()).toBe('Tarte tatin');
+  });
+
+  test('Opening a fiche from a card starts its reading', async () => {
+    const helm = filed('Helm', { read_status: 'to_read' });
+    const app = await showItems([helm]);
+    expect(await app.queue.pending()).toEqual([]);
+    expect(sentWrites(app)).toEqual([]);
+
+    await openCard();
+    await goBack();
+    await settle();
+
+    // A fiche to read is in progress once its position is recorded, 0 at the opening (RG-75).
+    expect(sentWrites(app)).toEqual([
+      ['PUT', `/api/items/${helm.id}/progress`, expect.objectContaining({ read_progress: 0 })],
+    ]);
+    await goBack();
+    await settle();
+    expect(today().getByText('Reprendre la lecture')).toBeVisible();
+  });
+});
+
+describe('The review read before the network was lost can still be gone through', () => {
+  test('Cards are passed and fiches read without network', async () => {
+    const items = ['A', 'B', 'C'].map((title) => filed(title));
+    const app = await showItems(items);
+    app.writes.networkOff = true;
+    app.server.fallback = () => answers.noAnswer();
+
+    await pressCard('Bien rangé');
+    await openCard();
+    expect(screen.getByTestId('fiche-template')).toBeVisible();
+    await pressBar('Bien rangé');
+    expect(cardShown()).toBe('C');
+    expect(alertsShown()).toEqual([]);
+    expect(screen.queryByText('Pas de réseau')).toBeNull();
+
+    await press(headerDone()!);
+    await settle();
+
+    expect(alertsShown().at(-1)?.title).toBe('Pas de réseau');
+    expect(app.pathname()).toBe('/review');
+    expect(cardShown()).toBe('C');
+    await passAll();
+  });
+});

@@ -2,7 +2,7 @@ import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 import { sha256Hex } from '@/features/offline/sha256';
 
 /** The schema version of the copy this build creates (`PRAGMA user_version`, design D3). */
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 /** The live copy's tables, or the next copy's a full sync fills (design D8). */
 export type CopyTarget = 'live' | 'next';
@@ -278,6 +278,19 @@ export const MIGRATIONS: readonly ((tx: CacheExecutor) => Promise<void>)[] = [
       await addItemCategories(tx, 'next');
     }
   },
+  // Entry 12 (review-deck design D4): the cards passed of a review left before « Terminer », one row
+  // each, in the order they were passed (`position`): the key of the card, the analysis the card of
+  // an item showed, and the `last_review_at` of that review as answered, null for a first one. The
+  // iPhone's own, never sent. Not in `tablesOf` either: a full sync keeps them.
+  async (tx) => {
+    await tx.exec(`
+      CREATE TABLE passed_cards (
+        position INTEGER PRIMARY KEY,
+        key TEXT NOT NULL UNIQUE,
+        analyzed_ms INTEGER,
+        last_review_at TEXT
+      ) STRICT;`);
+  },
 ];
 
 /**
@@ -326,7 +339,7 @@ export async function openCopy(db: CacheDb, fingerprint: string): Promise<void> 
         DELETE FROM categories;
         DELETE FROM content_types; DELETE FROM tags; DELETE FROM items_fts;
         DELETE FROM editions; DELETE FROM shopping_list; DELETE FROM follows;
-        DELETE FROM gesture_settings; DELETE FROM less_proposals;
+        DELETE FROM gesture_settings; DELETE FROM less_proposals; DELETE FROM passed_cards;
         UPDATE sync_state SET sync_token = NULL, next_cursor = NULL, last_success_ms = NULL,
           review_known = 0, last_review_ms = NULL, editions_checked_ms = NULL;`);
     } else if (state?.next_cursor == null) {

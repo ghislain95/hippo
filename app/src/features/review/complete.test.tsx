@@ -28,8 +28,10 @@ import {
   headerDone,
   inReview,
   MONDAY,
+  passAll,
   rowTitles,
   sentWrites,
+  showList,
   showReview,
   TITLE,
   today,
@@ -72,8 +74,21 @@ describe('Terminer completes the review with the date it was answered', () => {
   });
 
   test('Terminer la revue below the items does the same', async () => {
-    const app = await showReview(aReview({ items: analysed('02:00'), reviewed_until: UNTIL }));
+    const app = await showList(aReview({ items: analysed('02:00'), reviewed_until: UNTIL }));
     app.writes.answer(writeAnswers.ok(DONE));
+
+    await pressDone('bottom');
+
+    expect(sentWrites(app)).toEqual([completion()]);
+    expect(app.pathname()).toBe('/');
+  });
+
+  test('Terminer la revue on the last page does the same', async () => {
+    const app = await showReview(
+      aReview({ items: analysed('02:00', '02:01'), reviewed_until: UNTIL }),
+    );
+    app.writes.answer(writeAnswers.ok(DONE));
+    await passAll();
 
     await pressDone('bottom');
 
@@ -187,7 +202,7 @@ describe('A completion without answer can be sent again with the same date', () 
   });
 
   test('Terminer offline stays on the review', async () => {
-    const app = await showReview(aReview({ items: analysed('02:00'), reviewed_until: UNTIL }));
+    const app = await showList(aReview({ items: analysed('02:00'), reviewed_until: UNTIL }));
     app.writes.answer(writeAnswers.noAnswer());
 
     await pressDone();
@@ -201,7 +216,7 @@ describe('A completion without answer can be sent again with the same date', () 
   });
 
   test('A refused completion is said', async () => {
-    const app = await showReview(aReview({ items: analysed('02:00') }));
+    const app = await showList(aReview({ items: analysed('02:00') }));
     app.writes.answer(writeAnswers.problem(400, 'about:blank', 'Corps invalide.'));
 
     await pressDone();
