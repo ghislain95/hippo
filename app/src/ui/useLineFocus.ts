@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
-import { AccessibilityInfo, type ViewInstance } from 'react-native';
+import type { ViewInstance } from 'react-native';
+
+import { focusLater } from './useFocusWhen';
 
 /** The most lines a list draws: a card of the edition, 10 events, all shown, or 10 next steps. */
 const MOST = 10;
@@ -68,15 +70,4 @@ function createLineFocus() {
       return () => (was.index < now.length ? (views[was.index] ?? null) : endView);
     },
   };
-}
-
-/** In a later task: React Native (0.88) sends the event before it mounts what was just drawn. */
-function focusLater(view: () => ViewInstance | null): () => void {
-  const sending = setTimeout(() => {
-    const target = view();
-    if (target !== null) {
-      AccessibilityInfo.sendAccessibilityEvent(target, 'focus');
-    }
-  }, 0);
-  return () => clearTimeout(sending);
 }

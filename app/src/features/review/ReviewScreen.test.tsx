@@ -458,7 +458,7 @@ describe('An empty review says there is nothing new and can still be completed',
 
     await pressCard('Plus tard');
     expect(cardShown()).toBeNull();
-    expect(inReview().getByText('Aucun élément rangé depuis ta dernière revue.')).toBeOnTheScreen();
+    expect(inReview().getByText('Aucun élément rangé depuis ta dernière revue.')).toBeVisible();
 
     await showAll();
     expect(inReview().getByText('Propositions')).toBeVisible();
@@ -587,7 +587,7 @@ describe('The review is drawn as its validated mockup', () => {
     await pressCard('Plus tard');
     for (const show of [async () => undefined, showAll]) {
       await show();
-      expect(inReview().getByText("Aucun élément rangé pour l'instant.")).toBeOnTheScreen();
+      expect(inReview().getByText("Aucun élément rangé pour l'instant.")).toBeVisible();
       expect(inReview().queryByText('Aucun élément rangé depuis ta dernière revue.')).toBeNull();
     }
     // In the list, nothing enters.

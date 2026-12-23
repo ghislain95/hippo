@@ -165,7 +165,7 @@ describe('A card passed goes to its category', () => {
     }
     await settle();
 
-    expect(screen.getByText('Tout est vu')).toBeOnTheScreen();
+    expect(screen.getByText('Tout est vu')).toBeVisible();
     expect(tiles()).toEqual([
       [TECH, '1'],
       [CUISINE, '1'],

@@ -1,0 +1,116 @@
+// The « Sommaire » of a fiche (RG-149, fiche-redesign design D1, D5): what it lists, where a part is
+// gone to, and which one the reader is at. Pure.
+import type { components } from '@/api/schema.gen';
+
+import type { Place } from './Anchor';
+import { outlineOf, type OutlineEntry } from './templates/outline';
+import { templateFor } from './templates/templateFor';
+import { annotationTexts, isShown, noteTexts } from './texts';
+
+type Item = components['schemas']['Item'];
+
+/** From how many titled sections a fiche has a « Sommaire »: with fewer, the eye finds them alone. */
+export const MIN_SECTIONS = 3;
+
+/** The key of « Début de la fiche ». */
+export const TOP = 'top';
+/** The key of « Revenir à N % ». */
+export const BACK = 'back';
+
+type Noted = Pick<Item, 'kind' | 'annotations' | 'user_note'>;
+
+/**
+ * The parts below the template, in the order of the screen, each with its title when it is there. A
+ * new block adds its line here, and an `Anchor` around it under the same key.
+ */
+const BELOW: readonly { key: string; titleIn: (item: Noted) => string | null }[] = [
+  {
+    key: 'annotations',
+    titleIn: ({ annotations }) => (isShown(annotations) ? annotationTexts.heading : null),
+  },
+  {
+    key: 'note',
+    titleIn: ({ kind, user_note }) => {
+      if (!isShown(user_note)) {
+        return null;
+      }
+      return kind === 'note' ? noteTexts.note : noteTexts.capture;
+    },
+  },
+];
+
+export type Contents = { sections: OutlineEntry[]; below: OutlineEntry[] };
+
+/** The titled sections the fiche of an item shows, then what is below it, in the screen's order. */
+export function contentsOf(item: Item): Contents {
+  return { sections: outlineOf(templateFor(item.fiche)).sections, below: belowOf(item) };
+}
+
+/** What is present below the template, in the order of the screen. */
+export function belowOf(item: Noted): OutlineEntry[] {
+  return BELOW.flatMap(({ key, titleIn }) => {
+    const title = titleIn(item);
+    return title === null ? [] : [{ key, title }];
+  });
+}
+
+/** The scroll view of a fiche as it is laid out; null until it is. */
+export type Frame = {
+  /** `contentOffset.y`: minus `barHeight` at rest. */
+  offsetY: number;
+  /** What the native header covers. */
+  barHeight: number;
+  /** What iOS leaves free under the content: the tab bar. */
+  insetBottom: number;
+  height: number | null;
+  /** The top of the template in the content. */
+  templateY: number | null;
+  contentHeight: number | null;
+};
+
+/** Where a part is in the content; null until it, and the template around it, are laid out. */
+export function yOf(
+  key: string,
+  place: Place | null,
+  { templateY }: Pick<Frame, 'templateY'>,
+): number | null {
+  if (place === null) {
+    return null;
+  }
+  // Counted from the top of the content, not of the template.
+  if (BELOW.some((part) => part.key === key)) {
+    return place.y;
+  }
+  return templateY === null ? null : templateY + place.y;
+}
+
+/**
+ * The scroll that puts what is at `y` under the native bar and `above` (the progress bar and a little
+ * air), never above the top of the fiche nor past the end of its content. The end is ours to keep:
+ * with `scrollToOverflowEnabled`, iOS scrolls as far as it is told.
+ */
+export function offsetOf(y: number, frame: Frame, above: number): number {
+  const { barHeight, insetBottom, height, contentHeight } = frame;
+  const end =
+    height === null || contentHeight === null ? Infinity : contentHeight + insetBottom - height;
+  return Math.max(Math.min(y - barHeight - above, end), -barHeight);
+}
+
+/** iOS stops a scroll on a pixel: a title a third of a point lower has reached the top. */
+const ROUNDING = 1;
+
+/** The last part, in the order of `keys`, whose title has reached the top; null before the first. */
+export function hereOf(
+  keys: readonly string[],
+  places: ReadonlyMap<string, Place>,
+  frame: Frame,
+  above: number,
+): string | null {
+  const top = frame.offsetY + frame.barHeight + above + ROUNDING;
+  return (
+    keys.findLast((key) => {
+      const y = yOf(key, places.get(key) ?? null, frame);
+      return y !== null && y <= top;
+    }) ?? null
+  );
+}

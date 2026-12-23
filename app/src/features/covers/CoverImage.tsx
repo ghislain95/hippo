@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ComponentProps } from 'react';
 import { Image, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { assetSource } from '@/features/fiche/imageSource';
@@ -11,12 +11,12 @@ import { useTheme } from '@/ui/theme/useTheme';
 import type { Cover } from './coverOf';
 
 /**
- * Where a cover is shown: a card of Aujourd'hui, a row of the Bibliothèque, the head of a fiche, a card
- * of the review.
+ * Where a cover is shown: a card of Aujourd'hui, a row of the Bibliothèque, a card of the review. At
+ * the top of a fiche, it follows the scroll: `FicheCover`.
  */
-type Place = 'card' | 'row' | 'fiche' | 'review';
+type Place = 'card' | 'row' | 'review';
 
-type Kind = keyof typeof kindIcons;
+export type Kind = keyof typeof kindIcons;
 
 type Props = {
   /** Null for an item without one (`coverOf`). */
@@ -26,36 +26,51 @@ type Props = {
   place: Place;
 };
 
-/** The tallest frame of a fiche: a taller cover is cut, so that the title still shows. */
-const TALLEST_RATIO = 16 / 9;
-
 /** The frame on a card of the review: twice as wide as tall. */
 const REVIEW_RATIO = 2;
 
 /**
  * The cover of an item where it stands (RG-147, item-covers design D9). What an item without cover
- * shows there is decided here only: nothing, not even a place.
+ * shows is the same everywhere, `FicheCover` included: nothing, not even a place.
  */
 export function CoverImage({ cover, ...where }: Props) {
   return cover === null ? null : <Framed cover={cover} {...where} />;
 }
 
-/**
- * The image, asked with the token and kept by the system's cache. Its frame never depends on it:
- * nothing moves when it comes, nor when it does not. Decorative: VoiceOver never meets it.
- */
+/** Its frame never depends on the image: nothing moves when it comes, nor when it does not. */
 function Framed({ cover, kind, place }: Props & { cover: Cover }) {
   const theme = useTheme();
+  return (
+    <View testID="cover" {...DECORATIVE} style={[styles.frame, frameOf(place, theme)]}>
+      <CoverPicture cover={cover} kind={kind} size={place === 'review' ? 'heading' : 'body'} />
+    </View>
+  );
+}
+
+/** VoiceOver never meets a cover. */
+export const DECORATIVE = {
+  accessibilityElementsHidden: true,
+  importantForAccessibility: 'no-hide-descendants',
+} as const;
+
+/**
+ * What a frame holds: the image, asked with the token and kept by the system's cache, over the icon
+ * shown until it comes, or when it does not.
+ */
+export function CoverPicture({
+  cover,
+  kind,
+  size,
+}: {
+  cover: Cover;
+  kind: Kind;
+  size: ComponentProps<typeof Icon>['size'];
+}) {
   const [failed, onError] = useFailedImage();
   const source = useMemo(() => assetSource(cover.id), [cover.id]);
   return (
-    <View
-      testID="cover"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={[styles.frame, frameOf(place, cover, theme)]}
-    >
-      <WithoutImage kind={kind} place={place} />
+    <>
+      <Icon name={kindIcons[kind]} size={size} />
       {failed ? null : (
         <Image
           testID="cover-image"
@@ -65,26 +80,11 @@ function Framed({ cover, kind, place }: Props & { cover: Cover }) {
           style={StyleSheet.absoluteFill}
         />
       )}
-    </View>
+    </>
   );
 }
 
-/** What the frame shows until the image covers it, and when it does not come: only here. */
-function WithoutImage({ kind, place }: Pick<Props, 'kind' | 'place'>) {
-  return (
-    <Icon name={kindIcons[kind]} size={place === 'card' || place === 'row' ? 'body' : 'heading'} />
-  );
-}
-
-function frameOf(place: Place, cover: Cover, theme: Theme): ViewStyle {
-  if (place === 'fiche') {
-    return {
-      aspectRatio: Math.max(cover.width / cover.height, TALLEST_RATIO),
-      borderRadius: theme.radius.card,
-      // On the screen itself, whose colour is the one a thumbnail has on its card.
-      backgroundColor: theme.colors.surface,
-    };
-  }
+function frameOf(place: Place, theme: Theme): ViewStyle {
   if (place === 'review') {
     // The same for every cover, so that the texts of two cards start at the same height.
     return {

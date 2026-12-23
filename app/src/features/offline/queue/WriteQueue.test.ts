@@ -140,7 +140,7 @@ describe('WriteQueue, the queuing rules (design D3)', () => {
     ]);
   });
 
-  test('a fiche opened again does not take back what the queue says of its reading', async () => {
+  test('A fiche opened again does not take back what the queue says of its reading', async () => {
     const queue = await newQueue();
     await queue.recordPosition(A, 0.6, FICHE_AT, 1);
     await queue.forceReadStatus(B, 'read', 2);
@@ -154,7 +154,7 @@ describe('WriteQueue, the queuing rules (design D3)', () => {
     ]);
   });
 
-  test('a position on a fiche replaced since does not count for the new one', async () => {
+  test('A position on a fiche replaced since does not count for the new one', async () => {
     const queue = await newQueue();
     await queue.recordPosition(A, 0.6, '2026-11-01T03:00:00Z', 1);
 

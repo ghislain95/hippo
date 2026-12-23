@@ -1,9 +1,11 @@
-import { StyleSheet, Text, type TextProps } from 'react-native';
+import type { Ref } from 'react';
+import { StyleSheet, Text, type TextInstance, type TextProps } from 'react-native';
 
 import type { ColorName, TextSize } from './theme/theme';
 import { useTheme } from './theme/useTheme';
 
 type Props = Omit<TextProps, 'allowFontScaling' | 'maxFontSizeMultiplier'> & {
+  ref?: Ref<TextInstance>;
   size?: TextSize;
   color?: ColorName;
   weight?: 'regular' | 'semibold' | 'bold';

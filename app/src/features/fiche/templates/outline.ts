@@ -4,11 +4,17 @@ import { recipeSizeText, templateTexts } from '../texts';
 import { plainText } from './inlineText';
 import { extraSectionsOf, type TemplateChoice } from './templateFor';
 
+/** A titled part of a fiche. Its key is its identity inside one fiche: two may have one title. */
+export type OutlineEntry = { key: string; title: string };
+
 export type Outline = {
   /** The field the fiche puts first, as it is read; null without one. */
   essential: string | null;
-  /** The titles of first level the fiche shows, in order, the one of the essential left out. */
-  sections: string[];
+  /**
+   * The titled sections the fiche shows, in the order of the screen, the essential left out: what
+   * the « Sommaire » lists. The key is the field it shows, or its rank.
+   */
+  sections: OutlineEntry[];
 };
 
 const NOTHING: Outline = { essential: null, sections: [] };
@@ -18,7 +24,7 @@ export function outlineOf(choice: TemplateChoice): Outline {
   const text = essential?.trim() ?? '';
   return {
     essential: text === '' ? null : text,
-    sections: [...sections, ...(extraSectionsOf(choice) ?? []).map(({ heading }) => heading)],
+    sections: [...sections, ...ranked('extra', extraSectionsOf(choice) ?? [])],
   };
 }
 
@@ -30,10 +36,10 @@ function chosenOutline(choice: TemplateChoice): Outline {
       return {
         essential: plainText(fiche.tldr),
         sections: [
-          ...titled(templateTexts.keyChanges, fiche.key_changes),
-          ...fiche.details.map(({ heading }) => heading),
-          ...titled(templateTexts.pitfalls, fiche.pitfalls),
-          ...titled(templateTexts.links, fiche.links),
+          ...titled('key_changes', templateTexts.keyChanges, fiche.key_changes),
+          ...ranked('section', fiche.details),
+          ...titled('pitfalls', templateTexts.pitfalls, fiche.pitfalls),
+          ...titled('links', templateTexts.links, fiche.links),
         ],
       };
     }
@@ -42,10 +48,10 @@ function chosenOutline(choice: TemplateChoice): Outline {
       return {
         essential: plainText(fiche.goal),
         sections: [
-          ...titled(templateTexts.prerequisites, fiche.prerequisites),
-          ...titled(templateTexts.steps, fiche.steps),
-          ...titled(templateTexts.expectedResult, fiche.expected_result),
-          ...titled(templateTexts.troubleshooting, fiche.troubleshooting),
+          ...titled('prerequisites', templateTexts.prerequisites, fiche.prerequisites),
+          ...titled('steps', templateTexts.steps, fiche.steps),
+          ...titled('expected_result', templateTexts.expectedResult, fiche.expected_result),
+          ...titled('troubleshooting', templateTexts.troubleshooting, fiche.troubleshooting),
         ],
       };
     }
@@ -54,9 +60,9 @@ function chosenOutline(choice: TemplateChoice): Outline {
       return {
         essential: plainText(fiche.tip),
         sections: [
-          ...titled(templateTexts.steps, fiche.steps),
-          ...titled(templateTexts.materials, fiche.materials),
-          ...titled(templateTexts.warnings, fiche.warnings),
+          ...titled('warnings', templateTexts.warnings, fiche.warnings),
+          ...titled('materials', templateTexts.materials, fiche.materials),
+          ...titled('steps', templateTexts.steps, fiche.steps),
         ],
       };
     }
@@ -70,9 +76,9 @@ function chosenOutline(choice: TemplateChoice): Outline {
           steps: fiche.steps.length,
         }),
         sections: [
-          ...titled(templateTexts.ingredients, fiche.ingredients),
-          ...titled(templateTexts.steps, fiche.steps),
-          ...titled(templateTexts.tips, fiche.tips),
+          ...titled('ingredients', templateTexts.ingredients, fiche.ingredients),
+          ...titled('steps', templateTexts.steps, fiche.steps),
+          ...titled('tips', templateTexts.tips, fiche.tips),
         ],
       };
     }
@@ -81,9 +87,9 @@ function chosenOutline(choice: TemplateChoice): Outline {
       return {
         essential: plainText(fiche.what_to_do),
         sections: [
-          ...titled(templateTexts.practicalInfo, fiche.practical_info),
-          ...titled(templateTexts.bestTime, fiche.best_time),
-          ...titled(templateTexts.website, fiche.website),
+          ...titled('practical_info', templateTexts.practicalInfo, fiche.practical_info),
+          ...titled('best_time', templateTexts.bestTime, fiche.best_time),
+          ...titled('website', templateTexts.website, fiche.website),
         ],
       };
     }
@@ -92,9 +98,9 @@ function chosenOutline(choice: TemplateChoice): Outline {
       return {
         essential: plainText(fiche.what_it_is),
         sections: [
-          ...titled(templateTexts.useCases, fiche.use_cases),
-          ...titled(templateTexts.whenToUse, fiche.when_to_use),
-          ...titled(templateTexts.alternatives, fiche.alternatives),
+          ...titled('use_cases', templateTexts.useCases, fiche.use_cases),
+          ...titled('when_to_use', templateTexts.whenToUse, fiche.when_to_use),
+          ...titled('alternatives', templateTexts.alternatives, fiche.alternatives),
         ],
       };
     }
@@ -103,8 +109,8 @@ function chosenOutline(choice: TemplateChoice): Outline {
       return {
         essential: plainText(fiche.idea),
         sections: [
-          ...titled(templateTexts.keyPoints, fiche.key_points),
-          ...titled(templateTexts.leads, fiche.leads),
+          ...titled('key_points', templateTexts.keyPoints, fiche.key_points),
+          ...titled('leads', templateTexts.leads, fiche.leads),
         ],
       };
     }
@@ -113,8 +119,8 @@ function chosenOutline(choice: TemplateChoice): Outline {
       return {
         essential: plainText(fiche.summary),
         sections: [
-          ...fiche.sections.map(({ heading }) => heading),
-          ...titled(templateTexts.keyPoints, fiche.key_points),
+          ...titled('key_points', templateTexts.keyPoints, fiche.key_points),
+          ...ranked('section', fiche.sections),
         ],
       };
     }
@@ -124,6 +130,20 @@ function chosenOutline(choice: TemplateChoice): Outline {
 }
 
 /** A section with its title, unless it is an empty list or a missing value (RG-42). */
-function titled(title: string, content: readonly unknown[] | string | object | null): string[] {
-  return content === null || (Array.isArray(content) && content.length === 0) ? [] : [title];
+function titled(
+  key: string,
+  title: string,
+  content: readonly unknown[] | string | object | null,
+): OutlineEntry[] {
+  return content === null || (Array.isArray(content) && content.length === 0)
+    ? []
+    : [{ key, title }];
+}
+
+/** The sections the AI titled itself, by their rank. */
+function ranked(kind: 'section' | 'extra', sections: readonly { heading: string }[]) {
+  return sections.map(({ heading }, index): OutlineEntry => ({
+    key: `${kind}:${index}`,
+    title: heading,
+  }));
 }

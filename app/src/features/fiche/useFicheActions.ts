@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useMemo } from 'react';
 
 import { confirm, tell } from '@/features/classification/dialogs';
 import {
@@ -48,9 +49,12 @@ export type FicheActions = {
 /** Whether a network action of an item, or a management write, waits: read when it is called. */
 export function useNetworkBusy(): () => boolean {
   const queryClient = useQueryClient();
-  return () =>
-    queryClient.isMutating({ mutationKey: FICHE_MUTATION_KEY }) > 0 ||
-    queryClient.isMutating({ mutationKey: CLASSIFICATION_MUTATION_KEY }) > 0;
+  return useCallback(
+    () =>
+      queryClient.isMutating({ mutationKey: FICHE_MUTATION_KEY }) > 0 ||
+      queryClient.isMutating({ mutationKey: CLASSIFICATION_MUTATION_KEY }) > 0,
+    [queryClient],
+  );
 }
 
 /**
@@ -58,7 +62,8 @@ export function useNetworkBusy(): () => boolean {
  * cette nuit » (retry) at once, « Réanalyser maintenant » (analyze, bounded to 330 s) and
  * « Supprimer » after their confirmation. Never queued nor sent again (RG-33, RG-102); one at a
  * time with the management writes; a sync requested after each attempt. `onDeleted` is called
- * before a deleted item leaves the copy: the reading stops recording.
+ * before a deleted item leaves the copy: the reading stops recording. The same object until
+ * `pending` changes: the fiche is not drawn again for it.
  */
 export function useFicheActions(itemId: string, onDeleted: () => void): FicheActions {
   const busy = useNetworkBusy();
@@ -87,34 +92,42 @@ export function useFicheActions(itemId: string, onDeleted: () => void): FicheAct
     retry: 0,
   });
 
-  const send = async (action: NetworkAction) => {
-    if (busy()) {
-      return;
-    }
-    const outcome = await mutateAsync(action);
-    // Shows the server's state after a success, a refusal or a lost answer. Not awaited.
-    void requestSync();
-    if (itemGone(action, outcome)) {
-      close();
-      return;
-    }
-    const text = actionAlertOf(action, outcome);
-    if (text !== null) {
-      tell(text);
-    }
-  };
+  const send = useCallback(
+    async (action: NetworkAction) => {
+      if (busy()) {
+        return;
+      }
+      const outcome = await mutateAsync(action);
+      // Shows the server's state after a success, a refusal or a lost answer. Not awaited.
+      void requestSync();
+      if (itemGone(action, outcome)) {
+        close();
+        return;
+      }
+      const text = actionAlertOf(action, outcome);
+      if (text !== null) {
+        tell(text);
+      }
+    },
+    [busy, mutateAsync, requestSync, close],
+  );
 
-  const confirmed = async (action: NetworkAction, confirmation: Parameters<typeof confirm>[0]) => {
-    if (!busy() && (await confirm(confirmation))) {
-      await send(action);
-    }
-  };
-
-  return {
-    pending: isPending ? (variables ?? null) : null,
-    retry: () => void send('retry'),
-    analyze: () => void confirmed('analyze', analyzeConfirmation),
-    analyzeFirst: () => void confirmed('analyze', firstAnalysisConfirmation),
-    delete: () => void confirmed('delete', deleteConfirmation),
-  };
+  const pending = isPending ? (variables ?? null) : null;
+  return useMemo(() => {
+    const confirmed = async (
+      action: NetworkAction,
+      confirmation: Parameters<typeof confirm>[0],
+    ) => {
+      if (!busy() && (await confirm(confirmation))) {
+        await send(action);
+      }
+    };
+    return {
+      pending,
+      retry: () => void send('retry'),
+      analyze: () => void confirmed('analyze', analyzeConfirmation),
+      analyzeFirst: () => void confirmed('analyze', firstAnalysisConfirmation),
+      delete: () => void confirmed('delete', deleteConfirmation),
+    };
+  }, [pending, busy, send]);
 }

@@ -9,7 +9,7 @@ import { inlineText, withEdits, type TextEdit } from './inlineText';
 
 type Props = {
   text: string;
-  size?: 'heading' | 'body' | 'callout' | 'caption';
+  size?: 'heading' | 'subheading' | 'body' | 'callout' | 'caption';
   color?: 'text' | 'textMuted';
   weight?: 'regular' | 'semibold';
   /** What is shown in another way than written, from its text without marks: in accent. */

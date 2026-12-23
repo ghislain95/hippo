@@ -61,6 +61,7 @@ export function ProposalCard({
 }: Props) {
   const theme = useTheme();
   const view = useFocusWhen(takesFocus);
+  const onCard = place !== undefined;
   const { ref, line } = proposal;
   const name = oneLine(ref.name);
   const reason = reasonText(proposal.reason);
@@ -78,6 +79,8 @@ export function ProposalCard({
     <View
       testID={`proposal:${proposalKey(ref)}`}
       style={{
+        // As high as the card of an item: the next one, behind, shows only by its edge.
+        ...(onCard ? styles.whole : {}),
         gap: theme.spacing.sm,
         padding: theme.spacing.lg,
         borderRadius: theme.radius.card,
@@ -109,7 +112,9 @@ export function ProposalCard({
         >
           {treated === null ? proposalKicker(ref.kind) : treated.kicker}
         </ThemedText>
-        <ThemedText weight="semibold">{treated === null ? name : treated.title}</ThemedText>
+        <ThemedText size={onCard ? 'subheading' : 'body'} weight={onCard ? 'bold' : 'semibold'}>
+          {treated === null ? name : treated.title}
+        </ThemedText>
         <ThemedText size="callout" color="textMuted">
           {treated === null ? line : treated.line}
         </ThemedText>
@@ -140,6 +145,10 @@ export function ProposalCard({
 }
 
 const styles = StyleSheet.create({
+  whole: {
+    flexGrow: 1,
+    justifyContent: 'space-between',
+  },
   kicker: {
     textTransform: 'uppercase',
   },

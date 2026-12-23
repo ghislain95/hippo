@@ -169,7 +169,7 @@ describe('A card follows the finger and a gesture never writes', () => {
       await letGo();
     }
 
-    expect(inReview().getByText('Tout est vu')).toBeOnTheScreen();
+    expect(inReview().getByText('Tout est vu')).toBeVisible();
     expect(sentWrites(app)).toEqual([]);
   });
 
