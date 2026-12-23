@@ -59,6 +59,7 @@ func factsOf(edition store.Edition) store.Edition {
 }
 
 func TestEditionHeads(t *testing.T) {
+	t.Parallel()
 	t.Run("gives the editions of the user between two dates, both included, the latest first", func(t *testing.T) {
 		st, _, userID, otherID := readingStore(t)
 		for _, date := range []string{"2026-12-14", "2026-12-12", "2026-12-16", "2026-12-13", "2026-12-17"} {
@@ -94,6 +95,7 @@ func TestEditionHeads(t *testing.T) {
 }
 
 func TestKeptEdition(t *testing.T) {
+	t.Parallel()
 	t.Run("gives the events, articles and sentences in their order, with the sources of each sentence", func(t *testing.T) {
 		st, _, userID, otherID := readingStore(t)
 		written, others := writtenOf("2026-12-16", editionTime), editionOf("2026-12-16", editionTime)
@@ -138,6 +140,7 @@ func TestKeptEdition(t *testing.T) {
 }
 
 func TestMarkEditionRead(t *testing.T) {
+	t.Parallel()
 	t.Run("two marks at once keep the first date", func(t *testing.T) {
 		st, path, userID, _ := readingStore(t)
 		edition := writtenOf("2026-12-16", editionTime)

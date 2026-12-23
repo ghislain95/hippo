@@ -12,6 +12,7 @@ import (
 // « A proposed type is created without template and keeps a generic fiche » of specs/
 // classification (design D7): a proposal of a key held by a merged type's tombstone.
 func TestMergedTypeProposals(t *testing.T) {
+	t.Parallel()
 	propose := func(t *testing.T, e *resultsEnv) store.Analysis {
 		t.Helper()
 		a := e.genericAnswer(t, "")

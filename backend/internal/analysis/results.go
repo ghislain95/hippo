@@ -487,9 +487,10 @@ func (p *Pass) validate(r Result) (a store.Analysis, repaired schema.Repaired, r
 	if _, ok := decodeObject(input); !ok || schema.HasRepeatedMember(input) {
 		return store.Analysis{}, repaired, reasonSchema
 	}
-	// Then a fiche written as a text read, its unknown members that are empty, or that repeat its fiche, removed and the empty strings that stand for null replaced
-	// (RG-35, haiku-5-5 design D5, D13, free-sections design D11), after the check above so that a removal never hides a
-	// repeated member.
+	// Then a fiche written as a text read, its unknown members that are empty, or that repeat its fiche,
+	// removed, as the empty other form of the type or of the category, and the empty strings that stand
+	// for null replaced (RG-35, haiku-5-5 design D5, D13, free-sections design D11, analysis-prompt-13
+	// design D12), after the check above so that a removal never hides a repeated member.
 	repaired, err := p.validator.Repair(input, factcheck.Repeats)
 	if err != nil {
 		return store.Analysis{}, schema.Repaired{}, reasonSchema

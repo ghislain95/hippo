@@ -691,3 +691,29 @@ describe('The screens log nothing', () => {
     expect(printed()).not.toContain('marker.example.com');
   });
 });
+
+describe('A sheet of the fiche opens once', () => {
+  test.each([
+    ['Ranger', /^Ranger, /, '/filing/'],
+    ['the type', /^Type, /, '/item-type/'],
+    ['the annotations', 'Ajouter une annotation', '/annotations/'],
+    ['Annoter in the menu', 'Annoter', '/annotations/'],
+    ['Corriger in the menu', 'Corriger…', '/correct/'],
+  ])('two presses in a row on %s open one sheet', async (_sheet, name, path) => {
+    const item = anAnalysedItem(genericExample(), { category_id: 1, content_type: 'note' });
+    const app = await openFiche([item], {
+      content: { categories: [aCategory(1, 'Dev')], contentTypes: [aContentType('note', 'Note')] },
+    });
+    const opener = screen.getByRole('button', { name });
+
+    await act(async () => {
+      opener.props.onClick(pressEvent);
+      opener.props.onClick(pressEvent);
+    });
+    await settle();
+    expect(app.pathname()).toContain(path);
+    await goBack();
+
+    expect(app.pathname()).toBe(`/item/${item.id}`);
+  });
+});

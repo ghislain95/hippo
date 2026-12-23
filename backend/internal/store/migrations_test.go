@@ -24,6 +24,7 @@ func openVersion5(t *testing.T) (st *store.Store, userID string, itemIDs []strin
 }
 
 func TestMigrationAnalysis(t *testing.T) {
+	t.Parallel()
 	t.Run("seeds the seven starting content types in the order of metier.md", func(t *testing.T) {
 		st, _, _, sequence := openVersion5(t)
 

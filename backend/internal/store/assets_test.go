@@ -28,6 +28,7 @@ func image(t *testing.T, st *store.Store, userID string, clientID *string) store
 }
 
 func TestMigrationAssets(t *testing.T) {
+	t.Parallel()
 	t.Run("refuses an asset whose user is not the user of its item", func(t *testing.T) {
 		st, _ := openWithClock(t)
 		owner, other := newUser(t, st, "owner"), newUser(t, st, "other")
@@ -58,6 +59,7 @@ func TestMigrationAssets(t *testing.T) {
 }
 
 func TestAssets(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("inserts the asset with its item and reads it back", func(t *testing.T) {

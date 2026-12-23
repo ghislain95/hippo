@@ -143,6 +143,7 @@ func newStartingUser(t *testing.T, st *store.Store, name string) string {
 }
 
 func TestCategorySeeding(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("A user created before the categories gets them once", func(t *testing.T) {
@@ -347,6 +348,7 @@ func TestCategorySeeding(t *testing.T) {
 }
 
 func TestContentTypes(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("lists the seven starting types in the order of metier.md, for every user alike", func(t *testing.T) {
@@ -374,6 +376,7 @@ func TestContentTypes(t *testing.T) {
 }
 
 func TestCategories(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("lists the starting tree of a new user by id", func(t *testing.T) {

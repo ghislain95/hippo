@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState, type Ref } from 'react';
+import { useCallback, useEffect, useRef, useState, type Ref } from 'react';
 import {
   AccessibilityInfo,
   Pressable as PlainPressable,
@@ -15,7 +15,9 @@ import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useLineFocus } from '@/ui/useLineFocus';
 
-import { foldOf, linksOf, LINKS_SHOWN, type Link } from './related';
+import { Anchor, useTitleOf } from './Anchor';
+import { RELATED } from './contents';
+import { foldOf, LINKS_SHOWN, type Link } from './related';
 import {
   menuTexts,
   relatedLabel,
@@ -25,7 +27,7 @@ import {
   removeLinkLabel,
   seeOtherLinks,
 } from './texts';
-import { useLinkRemoval, useRemovedLinks } from './useLinkRemoval';
+import { useLinkRemoval, useLinksOf } from './useLinkRemoval';
 
 type Props = {
   entry: FicheEntry;
@@ -43,11 +45,20 @@ export function RelatedFiches({ entry, offline }: Props) {
   const router = useRouter();
   const removal = useLinkRemoval(entry.item.id);
   const [unfolded, setUnfolded] = useState(false);
-  const links = linksOf(entry, useRemovedLinks());
+  const links = useLinksOf(entry);
   const { shown, others } = foldOf(links, unfolded);
   const { lines, leftAt, endLine } = useLineFocus(
     shown.map((link) => link.id),
     unfolded ? LINKS_SHOWN : null,
+  );
+  /** Where VoiceOver goes from the « Sommaire », and once the last line is removed. */
+  const title = useTitleOf(RELATED);
+  const heading = useCallback(
+    (view: ViewInstance | null) => {
+      endLine(view);
+      title(view);
+    },
+    [endLine, title],
   );
   // Once the only link is removed, nothing is left here to give the focus to: it is said.
   const removedHere = useRef(false);
@@ -61,11 +72,11 @@ export function RelatedFiches({ entry, offline }: Props) {
     return null;
   }
   return (
-    <View style={{ gap: theme.spacing.sm }}>
+    <Anchor id={RELATED} style={{ gap: theme.spacing.sm }}>
       <View style={{ gap: theme.spacing.xxs }}>
         {/* A view of its own, that VoiceOver can go to; not a `SectionTitle`, read a second time. */}
         <View
-          ref={endLine}
+          ref={heading}
           accessible
           accessibilityRole="header"
           accessibilityLabel={relatedTexts.heading}
@@ -128,7 +139,7 @@ export function RelatedFiches({ entry, offline }: Props) {
           </PlainPressable>
         )}
       </View>
-    </View>
+    </Anchor>
   );
 }
 

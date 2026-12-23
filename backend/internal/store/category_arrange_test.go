@@ -54,6 +54,7 @@ func (e *editEnv) arrangedPaths(t *testing.T, paths map[int64]string, a store.Ca
 // (category-order design D4). Its behaviour is tested through the API
 // (internal/httpapi/categories_arrange_test.go).
 func TestArrangeWrites(t *testing.T) {
+	t.Parallel()
 	move := func(id int64, parent *int64) store.CategoryMove { return store.CategoryMove{ID: id, ParentID: parent} }
 
 	t.Run("each category is written once, after the one above it, whatever the ids", func(t *testing.T) {

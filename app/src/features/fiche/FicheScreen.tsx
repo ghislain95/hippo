@@ -1,71 +1,115 @@
-import { Stack, useRouter, type Href } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRouter, type Href } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { useMemo, useRef, useState } from 'react';
 import {
-  ScrollView,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
+import {
   StyleSheet,
   type ScrollViewInstance,
-  View,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { correctionHref } from '@/features/classification';
 import { WritePending } from '@/features/classification/WritePending';
-import { CoverImage } from '@/features/covers/CoverImage';
 import type { Cover } from '@/features/covers/coverOf';
+import { FicheCover } from '@/features/covers/FicheCover';
 import { CopyGate } from '@/features/offline/CopyGate';
 import type { FicheEntry } from '@/features/offline/queries';
 import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useItemWrites } from '@/features/offline/useItemWrites';
 import { Button } from '@/ui/Button';
 import { categoryColour } from '@/ui/colour';
-import { ProgressBar } from '@/ui/ProgressBar';
+import { isOpenable } from '@/ui/links';
+import { EntranceScope } from '@/ui/motion/EntranceScope';
+import { RevealScope, useReveals } from '@/ui/motion/Reveal';
+import { useFollowedScroll, type ScrollDistance } from '@/ui/motion/scroll';
+import { useAccessibilityTextSize } from '@/ui/textScale';
+import type { SpokenAction } from '@/ui/menuAccessibility';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { AnalysisState } from './AnalysisState';
+import { AnchorsContext, useAnchors } from './Anchor';
 import { Annotations } from './Annotations';
 import { annotationsHref } from './AnnotationsSheet';
+import { BarTitle } from './BarTitle';
+import { ContentsButton, useContentsButtonSize } from './ContentsButton';
+import { FicheFooter } from './FicheFooter';
 import { FicheMenu, type FicheMenuProps } from './FicheMenu';
 import { FicheHeader } from './FicheHeader';
 import { FicheNotices } from './FicheNotices';
 import { ItemImage } from './ItemImage';
 import { ItemText } from './ItemText';
+import { TitleActionsContext } from './ItemTitle';
+import { createLive, type Live } from './live';
 import { ficheActions, type FicheActionKey } from './menu';
 import { analysisStateOf, noticesOf } from './notices';
+import { markOpened, wasOpened } from './openedFiches';
 import { OpenOriginal } from './OpenOriginal';
+import { OriginLine } from './OriginLine';
+import { ReadingProgress } from './ReadingProgress';
 import { RelatedFiches } from './RelatedFiches';
 import { ResumeOffer } from './ResumeOffer';
 import { machineTextsOf, reelSourcesOf, sourcesText, waitingHint } from './sources';
 import { FicheTemplate } from './templates/FicheTemplate';
+import { SectionTitle } from './templates/SectionTitle';
 import {
   actionTexts,
   analysisCostText,
+  contentsTexts,
   GONE,
   menuTexts,
+  NOTED_BY_YOU,
+  originalTexts,
   plainSpaces,
   readingTexts,
-  readLabel,
+  resumeLabel,
 } from './texts';
 import { transcriptHref } from './TranscriptSheet';
+import { useContents } from './useContents';
 import { useFicheActions, type FicheActions } from './useFicheActions';
 import { useFicheEntry } from '@/features/offline/useFicheEntry';
 import { useReadingPosition, type Reading } from './useReadingPosition';
 import { useSteadyCover } from './useSteadyCover';
 
+/** What a bar laid at the bottom of the fiche is given. */
+export type FicheBarProps = {
+  itemId: string;
+  /** Opens the sheet « Corriger », which is not leaving the fiche. */
+  onCorrect: () => void;
+  /** Laid over the bottom of the screen; at the accessibility text sizes, it ends the fiche. */
+  fixed: boolean;
+  /** Fixed, what stands at its right: the button « Sommaire »; null without one. */
+  aside: ReactNode;
+  /** Fixed, its height is left free under the fiche, and does not count as seen. */
+  onLayout: (event: LayoutChangeEvent) => void;
+};
+
 type Props = {
   id: string;
+  /** At the bottom of the fiche of an item the copy holds. */
+  bar?: ComponentType<FicheBarProps>;
 };
 
 /**
- * The fiche of an item (E1 to G6, design D9): one scroll view, with the offer to resume, the image
- * or the cover, the header, the notices, the template (or why there is none), « Lu ✓ », the other
- * fiches, the notes, the original, the transcript and the sources of a reel, and the cost; the
- * reading progress is laid over it, under the native bar.
+ * The fiche of an item (E1 to G6, design D9): one scroll view, with the image or the cover, the
+ * header, where the fiche comes from, the notices, the template (or why there is none), « Lu ✓ »,
+ * the user's other fiches, what they noted, the original, the transcript and the sources of a reel,
+ * and the cost. Laid over it: the reading progress, under the native bar; at its bottom the button
+ * « Sommaire », the offer to resume and `bar`, which ends the fiche instead with large texts.
  */
-export function FicheScreen({ id }: Props) {
+export function FicheScreen({ id, bar: Bar }: Props) {
   const theme = useTheme();
   const fiche = useFicheEntry(id);
   const gate = useCopyGate(fiche.unavailable);
@@ -81,32 +125,112 @@ export function FicheScreen({ id }: Props) {
   );
   const cover = useSteadyCover(item, reading !== null && fiche.settled);
   const scrollRef = useRef<ScrollViewInstance | null>(null);
-  const position = useReadingPosition(id, reading, gate === 'content' && fiche.settled, scrollRef);
+  const [bottomBarHeight, setBottomBarHeight] = useState(0);
+  const barFixed = !useAccessibilityTextSize();
+  const covered = Bar === undefined || item === null || !barFixed ? 0 : bottomBarHeight;
+  const barHeight = useHeaderHeight();
+  const { ref: followedRef, position: scrolled, take } = useFollowedScroll(scrollRef, -barHeight);
+  // Decided once, when the item comes: a fiche already read, even in part, or already opened since the
+  // app started, plays no entrance. An answer that is being read again was shown a moment ago.
+  const client = useQueryClient();
+  const [plays, setPlays] = useState<boolean | null>(null);
+  if (plays === null && item !== null) {
+    setPlays(fiche.settled && !hasPlaceRead(item) && !wasOpened(client, id, analyzedAt));
+  }
+  const known = item !== null;
+  useEffect(() => {
+    if (known) {
+      markOpened(client, id, analyzedAt);
+    }
+  }, [client, known, id, analyzedAt]);
+  const reveals = useReveals(scrolled);
+  const position = useReadingPosition(id, reading, gate === 'content' && fiche.settled, scrollRef, {
+    coveredBottom: covered,
+    beforeScroll: reveals.settle,
+  });
   const actions = useFicheActions(id, position.stop);
   const writes = useItemWrites();
   const router = useRouter();
-  const [titleBottom, setTitleBottom] = useState<number | null>(null);
-  const [titleShown, setTitleShown] = useState(false);
-  const barHeight = useHeaderHeight();
+  const titleBottom = useRef<number | null>(null);
+  const [titlePassed] = useState(() => createLive(false));
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     position.onScroll(event);
     const { contentOffset } = event.nativeEvent;
-    const shown = titleBottom !== null && contentOffset.y + barHeight > titleBottom;
-    if (shown !== titleShown) {
-      setTitleShown(shown);
-    }
+    const bottom = titleBottom.current;
+    titlePassed.set(bottom !== null && contentOffset.y + barHeight > bottom);
   };
-  const onHeaderLayout = (event: LayoutChangeEvent) => {
+  /** Where a finger lets the fiche go, then where it stops: once each a gesture, not at each frame. */
+  const onStopped = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) =>
+    reveals.stopped(nativeEvent.contentOffset.y + barHeight);
+  const onHeaderLayout = useCallback((event: LayoutChangeEvent) => {
     const { y, height } = event.nativeEvent.layout;
-    setTitleBottom(y + height);
-  };
+    titleBottom.current = y + height;
+  }, []);
 
-  /** A sheet of the fiche itself: going there is not leaving the fiche. */
-  const openSheet = (href: Href) => {
-    position.openSheet();
-    router.push(href);
-  };
+  /** A sheet of the fiche itself: going there is not leaving the fiche. Two presses open one. */
+  const { openSheet: keepReading } = position;
+  const openSheet = useCallback(
+    (href: Href) => {
+      keepReading();
+      router.navigate(href);
+    },
+    [keepReading, router],
+  );
+
+  const anchors = useAnchors();
+  const contents = useContents(id, entry, position, anchors, openSheet);
+  const buttonSize = useContentsButtonSize();
+  const contentsButton =
+    contents.count === null ? null : (
+      <ContentsButton count={contents.count} percent={position.percent} onPress={contents.open} />
+    );
+  // The two are drawn after the whole fiche: VoiceOver finds them at its title too.
+  const titleActions: SpokenAction[] = [
+    ...(position.offer === null
+      ? []
+      : [{ key: 'resume', title: resumeLabel(position.offer), onPress: position.acceptOffer }]),
+    ...(contents.count === null
+      ? []
+      : [{ key: 'contents', title: contentsTexts.title, onPress: contents.open }]),
+  ];
+  const hasBar = Bar !== undefined && item !== null;
+  // A corner, not a band: its height is left free under the content, and still counts as seen.
+  const buttonInCorner = contentsButton !== null && !(hasBar && barFixed);
+  const { onTemplateLayout: measureTemplate, frame } = position;
+  const { serve } = contents;
+  const { measure, settle } = reveals;
+  /** What shows of the fiche, for its sections to know which are below it. */
+  const measureArea = useCallback(() => {
+    const { height, templateY, insetBottom } = frame();
+    if (height !== null && templateY !== null) {
+      const under = insetBottom + covered;
+      measure({ top: templateY, height: height - barHeight - under, under });
+    }
+  }, [frame, measure, barHeight, covered]);
+  // The bars are told after the fiche is laid out.
+  useEffect(measureArea, [measureArea]);
+  const onTemplateLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      measureTemplate(event);
+      measureArea();
+      serve();
+    },
+    [measureTemplate, measureArea, serve],
+  );
+  // Another fiche under the reader's eyes (RG-62), or the first one: it is simply there.
+  useEffect(() => (known ? settle : undefined), [known, analyzedAt, settle]);
+
+  const bottomBar =
+    Bar === undefined || item === null ? null : (
+      <Bar
+        itemId={id}
+        fixed={barFixed}
+        aside={barFixed ? contentsButton : null}
+        onCorrect={() => openSheet(correctionHref(id))}
+        onLayout={(event) => setBottomBarHeight(event.nativeEvent.layout.height)}
+      />
+    );
 
   const colour = categoryColour(entry?.category?.color, theme.scheme, theme.colors.accent);
 
@@ -142,10 +266,10 @@ export function FicheScreen({ id }: Props) {
 
   return (
     <>
-      <Stack.Screen options={{ title: titleShown && item !== null ? item.title : '' }} />
+      <BarTitle title={item?.title ?? ''} passed={titlePassed} />
       {menu === null ? null : <FicheMenu pin={menu.pin} actions={menu.actions} />}
-      <ScrollView
-        ref={scrollRef}
+      <Animated.ScrollView
+        ref={followedRef}
         testID="fiche-scroll"
         style={{ backgroundColor: theme.colors.background }}
         contentInsetAdjustmentBehavior="automatic"
@@ -154,60 +278,81 @@ export function FicheScreen({ id }: Props) {
         scrollToOverflowEnabled
         scrollEventThrottle={16}
         onScroll={onScroll}
-        onScrollBeginDrag={position.onScrollBeginDrag}
-        onLayout={position.onLayout}
+        onScrollBeginDrag={() => {
+          take();
+          reveals.touch();
+          contents.forget();
+          position.onScrollBeginDrag();
+        }}
+        onScrollEndDrag={onStopped}
+        onMomentumScrollEnd={onStopped}
+        onLayout={(event) => {
+          position.onLayout(event);
+          measureArea();
+        }}
+        onContentSizeChange={position.onContentSizeChange}
         contentContainerStyle={[
           styles.content,
           {
             gap: theme.spacing.lg,
             paddingHorizontal: theme.spacing.lg,
-            paddingBottom: theme.spacing.xxl,
+            paddingTop: theme.spacing.lg,
+            paddingBottom:
+              theme.spacing.xxl + covered + (buttonInCorner ? buttonSize + theme.spacing.sm : 0),
           },
         ]}
       >
-        {/* The progress bar covers the top of the content at rest: its height is left free. */}
-        <View style={{ paddingTop: reading === null ? 0 : theme.sizes.thinBar }}>
-          {position.offer === null ? null : (
+        {gate !== 'content' ? (
+          <CopyGate gate={gate} />
+        ) : entry !== null ? (
+          <AnchorsContext.Provider value={anchors}>
+            <TitleActionsContext.Provider value={titleActions}>
+              {/* None in a fiche already read: its sections listen to no scroll. */}
+              <RevealScope value={plays === true ? reveals : null}>
+                {/* From a card of the review, the zoom of iOS brings the first screen. */}
+                <EntranceScope plays={plays === true && Bar === undefined} entrance="firstReading">
+                  <FicheContent
+                    entry={entry}
+                    cover={cover}
+                    scrolled={scrolled}
+                    coverStretches={Bar === undefined}
+                    offline={fiche.offline}
+                    actions={actions}
+                    onOpenSheet={openSheet}
+                    percent={position.percent}
+                    onHeaderLayout={onHeaderLayout}
+                    onTemplateLayout={onTemplateLayout}
+                  />
+                </EntranceScope>
+              </RevealScope>
+            </TitleActionsContext.Provider>
+          </AnchorsContext.Provider>
+        ) : fiche.settled ? (
+          <ThemedText>{GONE}</ThemedText>
+        ) : null}
+        {barFixed ? null : bottomBar}
+      </Animated.ScrollView>
+      {/* After the scroll view, which the native screen looks for first. */}
+      <ReadingProgress
+        percent={position.percent}
+        shown={reading !== null}
+        colour={colour}
+        top={barHeight}
+      />
+      <FicheFooter
+        over={covered}
+        offer={
+          position.offer === null ? null : (
             <ResumeOffer
               percent={position.offer}
               onResume={position.acceptOffer}
               onDismiss={position.dismissOffer}
-              onLayout={position.onOfferLayout}
             />
-          )}
-        </View>
-        {gate !== 'content' ? (
-          <CopyGate gate={gate} />
-        ) : entry !== null ? (
-          <FicheContent
-            entry={entry}
-            cover={cover}
-            offline={fiche.offline}
-            actions={actions}
-            onAnnotate={() => openSheet(annotationsHref(id))}
-            onOpenSheet={openSheet}
-            percent={position.percent}
-            onHeaderLayout={onHeaderLayout}
-            onTemplateLayout={position.onTemplateLayout}
-          />
-        ) : fiche.settled ? (
-          <ThemedText>{GONE}</ThemedText>
-        ) : null}
-      </ScrollView>
-      {/* Not a sticky child: React Native would stick it behind the native bar, whose height it
-          does not know. After the scroll view, which the native screen looks for first. */}
-      <View
-        testID="fiche-progress"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        accessibilityValue={{ min: 0, max: 100, now: position.percent }}
-        pointerEvents="none"
-        style={[styles.progress, { top: barHeight }]}
-      >
-        {reading === null ? null : (
-          <ProgressBar percent={position.percent} colour={colour} height="thinBar" />
-        )}
-      </View>
+          )
+        }
+        button={buttonInCorner ? contentsButton : null}
+      />
+      {barFixed ? bottomBar : null}
     </>
   );
 }
@@ -216,34 +361,45 @@ function hasFiche(item: FicheEntry['item']): boolean {
   return item.fiche !== undefined && item.fiche !== null;
 }
 
+/** Whether a part of the item was read: it opens on a fiche the user knows. */
+function hasPlaceRead({ read_status, read_progress }: FicheEntry['item']): boolean {
+  return read_status === 'read' || Math.round(read_progress * 100) >= 1;
+}
+
 type ContentProps = {
   entry: FicheEntry;
   /** Not the item's at any time: `useSteadyCover`. */
   cover: Cover | null;
+  /** How far the fiche is from its top. */
+  scrolled: ScrollDistance;
+  /** Not from a card of the review: pulling the fiche down closes it. */
+  coverStretches: boolean;
   offline: boolean;
   actions: FicheActions;
-  onAnnotate: () => void;
   onOpenSheet: (href: Href) => void;
-  percent: number;
+  percent: Live<number>;
   onHeaderLayout: (event: LayoutChangeEvent) => void;
   onTemplateLayout: (event: LayoutChangeEvent) => void;
 };
 
 /**
  * What the fiche shows of a known item; a fragment: each part is a child of the scroll view, so
- * that the template's layout gives its bottom in the content (design D12).
+ * that the template's layout gives its bottom in the content (design D12). Memoised: neither a scroll
+ * nor what is laid over the fiche draws it again.
  */
-function FicheContent({
+const FicheContent = memo(function FicheContent({
   entry,
   cover,
+  scrolled,
+  coverStretches,
   offline,
   actions,
-  onAnnotate,
   onOpenSheet,
   percent,
   onHeaderLayout,
   onTemplateLayout,
 }: ContentProps) {
+  const theme = useTheme();
   const { item } = entry;
   const [asset] = item.assets;
   const analysis = analysisStateOf(item, { offline });
@@ -252,19 +408,27 @@ function FicheContent({
   // Absent from an item an older server answered, its screen from one synced before the screens.
   const reelSources = reelSourcesOf(item);
   const machineTexts = machineTextsOf(reelSources);
+  const opensOriginal = item.url !== null && isOpenable(item.url);
   return (
     <>
       {item.kind === 'image' && asset !== undefined ? (
         <ItemImage asset={asset} label={item.title} />
       ) : null}
-      <CoverImage cover={cover} kind={item.kind} place="fiche" />
+      <FicheCover
+        cover={cover}
+        kind={item.kind}
+        position={scrolled}
+        bleed={theme.spacing.lg}
+        stretches={coverStretches}
+      />
       <FicheHeader
         entry={entry}
         showPending={offline && entry.pendingCount > 0}
-        readLabel={withFiche && item.read_status === 'in_progress' ? readLabel(percent) : null}
+        percent={withFiche && item.read_status === 'in_progress' ? percent : null}
         onOpenSheet={onOpenSheet}
         onLayout={onHeaderLayout}
       />
+      <OriginLine item={item} />
       <WritePending
         pending={actions.pending !== null}
         text={analyzing ? actionTexts.analyzing : undefined}
@@ -286,15 +450,25 @@ function FicheContent({
         />
       )}
       {withFiche ? (
-        <View testID="fiche-template" onLayout={onTemplateLayout}>
-          <FicheTemplate fiche={item.fiche} itemId={item.id} onOpenSheet={onOpenSheet} />
-        </View>
+        <FicheTemplate
+          fiche={item.fiche}
+          itemId={item.id}
+          onOpenSheet={onOpenSheet}
+          onLayout={onTemplateLayout}
+        />
       ) : null}
       {item.read_status === 'read' ? <ReadMark /> : null}
       <RelatedFiches entry={entry} offline={offline} />
-      <Annotations annotations={item.annotations} onEdit={onAnnotate} />
+      <SectionTitle title={NOTED_BY_YOU} />
+      <Annotations
+        annotations={item.annotations}
+        onEdit={() => onOpenSheet(annotationsHref(item.id))}
+      />
       <ItemText item={item} />
-      {item.url === null ? null : <OpenOriginal url={item.url} />}
+      {opensOriginal || machineTexts !== null ? (
+        <SectionTitle title={originalTexts.heading} />
+      ) : null}
+      {item.url !== null && opensOriginal ? <OpenOriginal url={item.url} /> : null}
       {machineTexts === null ? null : (
         <Button
           label={machineTexts.open}
@@ -307,7 +481,7 @@ function FicheContent({
       <AnalysisCost microUsd={item.analysis_cost_micro_usd ?? null} />
     </>
   );
-}
+});
 
 /** « Lu ✓ » below the template once the item is read (E4, RG-75). */
 function ReadMark() {
@@ -351,10 +525,5 @@ const styles = StyleSheet.create({
   },
   centred: {
     textAlign: 'center',
-  },
-  progress: {
-    left: 0,
-    position: 'absolute',
-    right: 0,
   },
 });

@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import { annotationTexts } from './texts';
+import { Anchor, useAnchorTitle } from './Anchor';
+import { annotationTexts, isShown } from './texts';
 
 type Props = {
   annotations: string | null;
@@ -16,8 +17,7 @@ type Props = {
  */
 export function Annotations({ annotations, onEdit }: Props) {
   const theme = useTheme();
-  const text = annotations?.trim() ? annotations : null;
-  if (text === null) {
+  if (!isShown(annotations)) {
     return (
       <Pressable
         accessibilityRole="button"
@@ -32,7 +32,8 @@ export function Annotations({ annotations, onEdit }: Props) {
     );
   }
   return (
-    <View
+    <Anchor
+      id="annotations"
       style={{
         gap: theme.spacing.xs,
         padding: theme.spacing.lg,
@@ -41,15 +42,7 @@ export function Annotations({ annotations, onEdit }: Props) {
       }}
     >
       <View style={[styles.row, { gap: theme.spacing.sm }]}>
-        <ThemedText
-          size="caption"
-          weight="semibold"
-          color="textMuted"
-          accessibilityRole="header"
-          style={styles.heading}
-        >
-          {annotationTexts.heading}
-        </ThemedText>
+        <Heading />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={annotationTexts.editLabel}
@@ -61,8 +54,24 @@ export function Annotations({ annotations, onEdit }: Props) {
           </ThemedText>
         </Pressable>
       </View>
-      <ThemedText selectable>{text}</ThemedText>
-    </View>
+      <ThemedText selectable>{annotations}</ThemedText>
+    </Anchor>
+  );
+}
+
+/** Its own component: the « Sommaire » finds it through the anchor around it. */
+function Heading() {
+  return (
+    <ThemedText
+      ref={useAnchorTitle()}
+      size="caption"
+      weight="semibold"
+      color="textMuted"
+      accessibilityRole="header"
+      style={styles.heading}
+    >
+      {annotationTexts.heading}
+    </ThemedText>
   );
 }
 

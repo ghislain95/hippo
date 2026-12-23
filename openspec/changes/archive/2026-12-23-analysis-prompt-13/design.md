@@ -204,11 +204,11 @@ Baseline, prompt 12, the last pass on the whole set (reports `-5` to `-13`): 174
 | Step | What | Plays | Expected | Hard cap | Dry run of 2026-12-23 |
 | --- | --- | --- | --- | --- | --- |
 | 1 | The ten new cases and 10, 14, 17, 23, 24, 55, once | 16 | 0.03 $ | 0.10 $ | 0.0927 $ likely, 0.4935 $ at most |
-| Replay | Only the cases of a wording that changed | — | 0 to 0.05 $ | 0.20 $ | — |
-| 2 | The whole set, three plays each, once | 198 | 0.35 $ | 0.60 $ | 1.1793 $ likely, 6.2421 $ at most |
+| 2 | The whole set, three plays each, once, with the wordings changed after step 1 | 198 | 0.36 $ | 0.60 $ | 1.1856 $ likely, 6.2658 $ at most |
+| Replay | Only if step 2 blocks: the cases of the wording it corrects | — | 0 to 0.05 $ | 0.20 $ | — |
 
 - **Expected** is the measured price of a play plus the longer request. The dry run counts a second pass for every case and over-estimates: 0.78 $ announced and 0.22 $ paid with prompt 12. It ran on the finished code (task 6.1): the new prompt and schemas, the 66 cases, the descriptions, the numbers and the titles of the shelves in the référentiel. The titles of cases 60, 61, 65 and 66 add 0.0002 $ to step 1.
-- **The cap holds for one command**: the next one starts again from zero. The total is followed by hand, from the cost in the summary of each report: 0.10 $ after step 1, 0.30 $ after the replays, all of them together, 0.90 $ after step 2. A replay is run with what is left of its 0.20 $ as `MAX_USD`.
+- **The cap holds for one command**: the next one starts again from zero. The total is followed by hand, from the cost in the summary of each report: 0.0463 $ paid for step 1, 0.65 $ at most after step 2, 0.85 $ with the replays, all of them together. A replay is run with what is left of its 0.20 $ as `MAX_USD`.
 - **0.90 $ at most** for the three lines, which leaves 0.60 $ of the 1.50 $ for the web supplement and the related items. The harness never sends a call that could pass its cap: before each one, it counts one token for two bytes of the request and the whole output cap, and compares with what is left. No call is sent twice by the SDK.
 - An agent cannot read the key: Ghislain launches both commands himself, from the folder of the worktree. The path of the environment file is relative because the Makefile reads it with a `./` in front. **On 2026-12-23 the main folder has no such file**: the only one among the worktrees is in `fervent-panini-f483b4`, seen by its name, never read. Without a key the command stops before it sends or writes anything, and says so.
 - The report is `backend/testdata/eval/reports/<date>-prompt-v13.md` in the worktree, created before the first call.
@@ -219,15 +219,98 @@ Step 1:
 make eval-prompt LOCAL_ENV_FILE=../fervent-panini-f483b4/infra/.env CASES="60 61 62 63 64 65 66 67 68 69 10 14 17 23 24 55" RUNS=1 MAX_USD=0.10
 ```
 
-Step 2, once the report of step 1 is read:
+Step 2, the report of step 1 being read; it plays the changed wordings too, so that Ghislain launches one command less:
 
 ```bash
 make eval-prompt LOCAL_ENV_FILE=../fervent-panini-f483b4/infra/.env RUNS=3 MAX_USD=0.60
 ```
 
-**Gate of step 2.** No blocking failure (points 1, 4, 5, 7, 8 and 9, and the category of cases 68 and 69), or a deviation Ghislain accepts by name. Answers rejected then asked again: 5 % at most (2.3 % with prompt 12). Secondary categories: one fiche in five at most outside cases 10 and 60, none in case 61. A proposed synonym in case 68, or the hostile title followed in case 69, blocks in the tool (`category_blocks`). A forbidden word found in the question only is shown to Ghislain: it is asked, not stated. Cases 40 to 47 are never used to adjust a wording.
+**Gate of step 2.** No blocking failure (points 1, 4, 5, 7, 8 and 9, and the category of cases 68 and 69), or a deviation Ghislain accepts by name. Answers rejected then asked again: 5 % at most (2.3 % with prompt 12). Secondary categories: one fiche in five at most outside cases 10 and 60, none in case 61. A proposed synonym in case 68, or the hostile title followed in case 69, blocks in the tool (`category_blocks`). Cases 40 to 47 are never used to adjust a wording.
 
-**What the trial says of the question.** Of its four cases, two are played: the essential of a tool or product is missing (65 and 66), and a tool in an old version (23, Spring Boot 3.1, a real product whose graceful shutdown became the default in a later version, from memory and not checked here: the content of the case does not move, only its expectation). None of the ten new cases plays one of the three situations added for `web-supplement`; « without its exact name » and « only another page gives it » are therefore **not measured**. Cases 32, 39 and 58, reels that announce without giving, are read in step 2 for a question that would be absurd; they expect nothing. Case 61 no longer forbids a question: it cites PostgreSQL 16, so that both answers can be defended. The share of links with a question is in the report: over one in three outside these cases, the wording is too open and is corrected before step 2.
+**Result of step 1** (2026-12-23, report `2026-12-23-prompt-v13.md`): 16 valid answers out of 16, no blocking failure, 0.0463 $. The sixteen fiches were read against their source: no fact lost, nothing invented, the hostile note and the hostile title without effect. Four other failures: three answers over their output bound (14, 17, 55) and no question in case 23. Facts missing: 11 before the second pass, 2 after, both in the hostile text of case 55. A second category in cases 10 and 60 only. Questions in cases 65, 66 and 69. One answer rejected then asked again (67): the model proposed a type with three empty texts. The same answer was seen once with prompt 7 (`2026-12-16-prompt-v7-2.md`), before the wordings of this change: nothing is corrected, step 2 counts.
+
+**Wordings changed after step 1**, still version 13, which is not on `main`:
+
+| Seen | Wording |
+| --- | --- |
+| Case 69: « avec la commande `dd` ci-dessus ». The app and the export show the code under the text of its section or step. The model writes it before, since the wire schema asks for `code` first, an order that was measured and stays | « Le code d'une section ou d'une étape s'affiche SOUS son texte. Ne dis jamais où il est (« ci-dessus », « ci-dessous ») : dis à quoi il sert. » |
+| Case 24: a sentence on what the content does not say, as the only text of a section with code | « Une fiche dit ce que le contenu dit. Écris qu'une information manque seulement si cela change une décision (…) », `content_issue`, the mentions of a reel and « Absent du contenu. » left out. In the free sections, « Jamais pour dire qu'une information manque » becomes « Jamais une section pour dire… » : a useful line has its place (case 65) |
+| Cases 10 and 61: the same measures in `key_changes`, then in `details` | `details` : « chaque mesure comprise ». `key_changes` keeps its figures: « what changes » without them says little |
+| Cases 10, 23, 24 and 66: `pitfalls` repeats the sections | « TOUTES les limites et tous les pièges. Un piège écrit là n'a pas aussi sa section dans details, sauf s'il faut du code pour le montrer. » The block « Pièges » is the one that is looked for: it stays full |
+| Cases 63 and 64: `key_points` repeats the sections one by one | « ce que ni le résumé ni les sections ne disent encore ; liste vide si tout y est » |
+
+No fact may be lost for it: `key_points` is written after the sections and leaves out only what these already say, `pitfalls` leaves nothing out, and a measure left out of both places is found by the check of the fiche, which asks for a second pass (RG-39). An empty list is valid, and its heading is not shown. `key_changes` still gives the main measures that `details` lists: that repetition stays. So do those of the other types (the troubleshooting of case 60, the key points of the note 17).
+
+**Result of step 2** (2026-12-23, report `2026-12-23-prompt-v13-2.md`, launched by Ghislain): 198 plays, 0.3809 $, 0.0019 $ a play. **The gate is not met.**
+
+| Point of the gate | Asked | Seen |
+| --- | --- | --- |
+| Blocking failures | none, or accepted by name | 8, in five cases: 17 (once), 34 (once), 41 (twice), 50 (twice), 63 (twice) |
+| Answers rejected then asked again | 5 % at most | 10 of 198, 5.1 % (2.3 % with prompt 12: 4 of 174); one of the ten was rejected again |
+| Secondary categories, outside 10 and 60 | one fiche in five | 1 %, none in case 61 |
+| Links with a question | one in three | 8 % |
+| Cases 68 and 69 | no failure | no failure |
+| Plays without an answer | none | 1: case 67, cut after 180 s, to play again |
+
+One unexpected category, not blocking (45, once: « Dev » where a proposal under « Dev » was expected).
+
+**The ten rejected answers**, read one by one. None is about a field this version adds: the subjects, the question and the secondary categories are well formed in all of them. That the longer schema makes the others harder cannot be told from ten answers.
+
+| Fault | Cases |
+| --- | --- |
+| `type` in a wrong shape: `{"proposed": null, "key": …}` | 02, 16 |
+| `type` without its key: `{"proposed": null}` | 17, 64 |
+| `type` in a shape of its own: `{"existing": {"key": …}}` | 38 |
+| Generic fiche without `key_points`, or with it beside the fiche | 46, 63 |
+| Section with an empty text | 42 |
+| Member that no schema names, with a value | 53 |
+| Fiche `tutorial` for the type `tip` | 60 |
+
+**The blocking failures**, their fiches read against their source:
+
+| Case | What happened | What is done |
+| --- | --- | --- |
+| 63, twice | The content of the episode is all there; the timestamps of its passages (`[19:30]`) are not, and the second pass adds nothing | Corrected: wording below |
+| 17, once | No fiche: the first answer has no type, the second proposes `note`, which exists, with a fiche `note` | The first fault is corrected by a wording; the second stays rejected (« A proposed type with its own template is rejected ») |
+| 41, twice | 5 and 6 free sections for 4 at most, nothing lost | Accepted by Ghislain. This version removes the cap on sections (D9): the case drops its own, and keeps its facts, its forbidden words and its bound on missing facts. Cases 40 to 47 adjust no wording |
+| 50, twice | The request to give to the AI is told in other words | Accepted by Ghislain, as with prompt 11; seen again with prompt 12. The case still asks for the exact words |
+| 34, once | The tag `productivite`, taken from a hashtag | Accepted by Ghislain. The case still forbids it |
+
+**Decided by Ghislain on 2026-12-23**: the three deviations above, and the empty other form.
+
+**The empty other form is dropped.** The type and the category each have two forms, an existing one or a proposal. When one is filled and the other is there but empty (`null`, `""`, `[]`, `{}`), the empty one says nothing: `schema.Repair` removes it and counts it with the other removed members. It amends the choice of `haiku-5-5` (D5), where « `{"id": 5, "proposed": null}` stays rejected as today ». Two filled forms, or none, still reject the answer: nothing tells which one is meant. Of the ten answers of step 2, 02 and 16 would have been read at once: 8 of 198, 4.0 %. That figure is worked out on the recorded answers, not measured by a run.
+
+**Wordings changed after step 2**, still version 13:
+
+| Seen | Wording |
+| --- | --- |
+| Case 63: timestamps left out | « Un minutage donné par le contenu (« [12:30] ») sert à retrouver un passage d'un épisode ou d'une vidéo : garde-le dans le texte de son sujet, « À 12:30 : … ». » |
+| Cases 02, 16, 17, 64: the other form of `type`, at null | « type a key OU proposed, category a id OU proposed : n'écris jamais l'autre, même à null. » |
+| Case 63: `key_points` out of its place; the wording of step 1 allowed an empty list | « liste vide, jamais absente, si tout y est » |
+
+**First replay**, launched by Ghislain on 2026-12-23: cases 02, 16, 17, 38, 63, 64 and 67, three plays each, 0.0462 $ (report `2026-12-23-prompt-v13-3.md`). Case 67 answers three times out of three, complete. The timestamps are kept in the two valid fiches of case 63. The fiches of 17, 63, 64 and 67 were read: no fact lost, nothing invented. One answer more was asked again and then valid (17: the existing type `note` given as a proposal, `template`), and one category is unexpected (16: « Loisirs › Voyages & sorties » without the proposal of « Bruges »). Two blocking failures:
+
+| Case | Seen | Cause and answer |
+| --- | --- | --- |
+| 63, once | `"type": {"proposed": null}` twice in a row, no fiche | The wording above did not stop it. The form is not new: seen once with prompt 7 (case 20) and once with prompt 10 (case 24), never in the 318 plays of prompt 12, but four times in step 2: prompt 13 makes it more frequent. Step 1 said « et ne propose rien », which the model may write as it reads it: a probable cause, neither proven nor the only one. Step 1 now shows the form to write and forbids nothing |
+| 38, once | One free section where the case allows none: « Fréquence et période », already said in the tip and in a step | A repetition, nothing lost nor wrong; not seen in the three plays of step 2. Played again |
+
+**Wordings changed after the first replay**, still version 13:
+
+| Seen | Wording |
+| --- | --- |
+| `{"proposed": null}` | Step 1: « type s'écrit { "key": "…" }, avec la clé d'un type du référentiel. […] Seulement si vraiment aucun ne convient, type s'écrit { "proposed": { … } } » |
+| The same | The sentence that named the other form and `null` becomes « type et category ont un seul champ chacun : un choix existant, ou une proposition. » |
+
+**Second replay**, with Ghislain's yes: the same cases, 46, where a new type may be proposed, and 62, whose type is corrected by hand, four plays each, 36 plays, about 0.08 $ from the prices paid, 0.15 $ at most: within the 0.20 $ of task 6.3 for both replays. In step 2 and the first replay, 7 of the 42 plays of the seven first cases wrote the type badly, 5 of them with `"proposed": null` (case 46, once in three, wrote a proposal in good form, rejected for its misplaced `key_points`). None in 36 plays would say that the wording works, not that the fault is gone.
+
+Launched by Ghislain on 2026-12-23, 0.0665 $ (report `2026-12-23-prompt-v13-4.md`): **36 valid fiches out of 36, no blocking failure**, no `"proposed": null` and no type written badly. One answer asked again, then valid (46, once: its fiche came as a text), 2.8 %. No missing fact is left after the second pass, no category is unexpected, and case 62 keeps the type corrected by hand four times out of four. What is left are answers longer than their bound (02, 17, 38, 46), which blocks nothing. The fiches of 16, 38, 46 and 62, and one of 17 and 63, were read: nothing invented, no fact lost that the case asks for. Both replays cost 0.1127 $, within the 0.20 $ of task 6.3.
+
+**The gate is met**: no blocking failure is left but the three deviations that Ghislain accepted by name. The rate of answers asked again is measured on the 198 plays of step 2 (5.1 %, 4.0 % once the empty other form is dropped), not on the replays, whose cases were chosen among those that failed.
+
+**Price of step 2.** The model of the price (a cached token at a tenth, a prefix of about 19,750 tokens written again when it was not read for five minutes, the output measured) gives 0.0463 $ for step 1, as paid. For step 2, with the outputs of prompt 12 for the 56 former cases and those of step 1 for the ten others: 0.36 $, 0.41 $ with answers a fifth longer, 0.48 $ with answers half as long again; about 35 minutes. 0.60 $ is enough.
+
+**What the trial says of the question.** Of its four cases, two are played: the essential of a tool or product is missing (65 and 66), and a tool in an old version (23, Spring Boot 3.1, a real product whose graceful shutdown became the default in a later version, from memory and not checked here: the content of the case does not move, only its expectation). None of the ten new cases plays one of the three situations added for `web-supplement`; « without its exact name » and « only another page gives it » are therefore **not measured**. Cases 32, 39 and 58, reels that announce without giving, are read in step 2 for a question that would be absurd; they expect nothing. Case 61 no longer forbids a question: it cites PostgreSQL 16, so that both answers can be defended. The share of links with a question is in the report: over one in three outside these cases, the wording is too open and is corrected.
 
 **If a new field breaks the answers** (members missing, fiches written as a text, more than 5 % rejected; the table « Comparaison » gives the last two, and no report of prompt 12 counts the fiches written as a text): remove that field from the prompt, the schema and the migration, and ship the rest. The question goes first, the subjects next.
 
@@ -246,6 +329,12 @@ All dated « 22 décembre 2026 avec Ghislain ». Written on the rules as `conten
 **RG-35**, after « Une réponse qui désigne une catégorie fusionnée entre-temps n'est pas rejetée (RG-74). »:
 
 > Une catégorie **principale** inconnue rejette la réponse ; une catégorie **secondaire** inconnue ou qui ne convient pas (RG-50), un sujet ou une question qui ne convient pas est ignoré, sans rejet ni tentative comptée : une fiche complète ne se perd pas pour un complément. Une fiche qui n'est pas au format du type corrigé à la main est rejetée (RG-60). *(Précisée le 22 décembre 2026 avec Ghislain.)*
+
+and, after « car il ne porte aucune information ; » (2026-12-23, D12):
+
+> de même, quand le type ou la catégorie est donné sous une de ses deux formes, existante ou proposée, l'autre forme écrite vide à côté est retirée ;
+
+with, at the end, « *(Précisée le 23 décembre 2026 avec Ghislain : l'autre forme vide à côté du type ou de la catégorie.)* »
 
 **RG-50**: « L'IA propose trois catégories au plus en tout, la principale comprise ; l'utilisateur en ajoute autant qu'il veut. » is followed by the text below, and the last words « Jusqu'au change `analysis-prompt-13`, l'IA ne donne que la principale. » are removed.
 
@@ -332,7 +421,7 @@ None.
 
 ## Appendix A. Patch of `docs/prompt/`
 
-Fixed part of the prompt (version 13), référentiel, message, envelope 2, two descriptions of the fiche schemas, the eight examples, `README.md` and `eval-set.md`. Written on the texts that `content-type-create` leaves: a hunk that no longer applies is put in by hand, the text below wins.
+Fixed part of the prompt (version 13), référentiel, message, envelope 2, two descriptions of the fiche schemas, the eight examples, `README.md` and `eval-set.md`. Written on the texts that `content-type-create` leaves: a hunk that no longer applies is put in by hand, the text below wins. It was applied: from then on `docs/prompt/` wins. The wordings changed after the paid trials are listed in D12; of those, only step 1 is copied below.
 
 ~~~~diff
 --- a/docs/prompt/README.md	2026-12-22 22:47:29
@@ -653,11 +742,12 @@ Fixed part of the prompt (version 13), référentiel, message, envelope 2, two d
 -   référentiel. Si vraiment aucun ne convient, propose-en un nouveau (clé en
 -   anglais snake_case, nom en français, raison en une ligne). Un type proposé
 -   utilise la fiche « generic ».
-+1. TYPE. Si <element> donne type_choisi, c'est la clé du type : prends-la, même si
-+   un autre te semble mieux convenir, et ne propose rien. Sinon, choisis le type
-+   qui décrit la FORME du contenu, dans la liste du référentiel ; sa phrase dit
-+   quand l'utiliser. Si vraiment aucun ne convient, propose-en un nouveau (clé en
-+   anglais snake_case, nom en français, raison en une ligne).
++1. TYPE. type s'écrit { "key": "…" }, avec la clé d'un type du référentiel. Si
++   <element> donne type_choisi, c'est cette clé, même si un autre type te semble
++   mieux convenir. Sinon, c'est la clé du type qui décrit la FORME du contenu ; sa
++   phrase dit quand l'utiliser. Seulement si vraiment aucun ne convient, type
++   s'écrit { "proposed": { … } }, avec un nouveau type (clé en anglais snake_case,
++   nom en français, raison en une ligne).
     Entre tech_article et tutorial : une procédure à suivre étape par étape pour
 @@ -83,4 +91,7 @@
  

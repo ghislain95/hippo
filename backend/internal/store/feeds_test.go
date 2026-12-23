@@ -47,6 +47,7 @@ func save(t *testing.T, st *store.Store, path, userID, key string, reading store
 func sameDate(got *time.Time, want time.Time) bool { return got != nil && got.Equal(want) }
 
 func TestActiveFeeds(t *testing.T) {
+	t.Parallel()
 	t.Run("a source that is not general is read while a topic of its user uses it", func(t *testing.T) {
 		st, _, userID, otherID := newsStore(t)
 		storetest.StartNews(t, st, userID, marais, octet)
@@ -99,6 +100,7 @@ func TestActiveFeeds(t *testing.T) {
 }
 
 func TestSaveReading(t *testing.T) {
+	t.Parallel()
 	// one is a user with the source le-marais.
 	one := func(t *testing.T) (st *store.Store, path, userID string) {
 		st, path, userID, _ = newsStore(t)
@@ -288,6 +290,7 @@ func TestSaveReading(t *testing.T) {
 }
 
 func TestPurgeFeedEntries(t *testing.T) {
+	t.Parallel()
 	t.Run("clears the validators of the sources not asked for a week, the sign of a wrong clock", func(t *testing.T) {
 		st, path, userID, _ := newsStore(t)
 		storetest.StartNews(t, st, userID, marais, octet)

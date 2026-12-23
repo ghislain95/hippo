@@ -1,7 +1,7 @@
 # app-motion Specification
 
 ## Purpose
-Says what moves in the app and what does not: a control that gives way under the finger, content that enters once, a drawing that follows the scroll, and how each behaves when iOS is set to reduce motion. No information is carried by a movement alone. Every scenario runs in jest; what only a device can show is listed in the design of the change.
+Says what moves in the app and what does not: a control that gives way under the finger, content that enters once, at the opening or when it first comes into view, a drawing that follows the scroll, and how each behaves when iOS is set to reduce motion. No information is carried by a movement alone. Every scenario runs in jest; what only a device can show is listed in the design of the change.
 
 ## Requirements
 
@@ -57,7 +57,7 @@ When iOS is set to reduce motion, a control SHALL keep its size under the finger
 - **THEN** the drawing does not move
 
 ### Requirement: Content enters once
-What enters together SHALL rise by 8 points and fade in, one element after another, the first time it is drawn, and never again: a line that a list draws anew, or that comes later, SHALL be shown at once (ADR-0051).
+What enters together SHALL rise by 8 points and fade in, in 240 ms, one element after another, 40 ms apart, the first time it is drawn, and never again: a line that a list draws anew, or that comes later, SHALL be shown at once. A text opened for the first time SHALL come from further and more slowly: 24 points, in 400 ms, 60 ms apart. What enters MUST be visible by default: a movement that does not start hides nothing (ADR-0051).
 
 #### Scenario: The first lines enter one after the other
 - **WHEN** three lines enter together
@@ -76,6 +76,10 @@ What enters together SHALL rise by 8 points and fade in, one element after anoth
 - **GIVEN** lines that have entered
 - **WHEN** a new line comes
 - **THEN** it is shown at once
+
+#### Scenario: A text opened for the first time comes from further, and more slowly
+- **WHEN** three parts of a text opened for the first time enter together
+- **THEN** each starts 24 points below its place, takes 400 ms, and comes 60 ms after the one before
 
 ### Requirement: What follows the scroll moves with it
 A drawing that follows the scroll of a screen SHALL move by a fixed share of the distance scrolled, and be at its place when the screen is at its top (ADR-0051).
@@ -100,3 +104,40 @@ An action SHALL run as soon as the finger lets go, whatever moves, and what ente
 #### Scenario: What enters is there before it has finished entering
 - **WHEN** lines start to enter
 - **THEN** the text of every line is already on the screen
+
+### Requirement: What is further down enters once, when it first comes into view
+In a screen that asks for it, a part laid out below the visible area at the opening SHALL rise by 24 points and fade in the first time a scroll by the user brings it into view, and never again. It SHALL be simply there, without any movement, when it was visible at the opening, even behind the bars at the bottom, when it is taller than the visible area, when iOS is set to reduce motion, when VoiceOver runs, and when the scroll goes over 1 500 points a second. Any scroll made by the app SHALL first put every part at its place. A part whose place is not known MUST be visible. A part that the user passed MUST be visible at the latest when the finger lets the screen go, then when the screen stops, even if the engine of the movements was told nothing of the scroll (ADR-0051).
+
+#### Scenario: A part enters when the scroll reaches it
+- **GIVEN** a screen whose third part is below the visible area
+- **WHEN** the user scrolls until its top is visible
+- **THEN** it rises by 24 points and fades in, in 400 ms, and scrolling away and back shows it at once
+
+#### Scenario: What was visible at the opening does not move
+- **WHEN** a screen opens with two parts in its visible area
+- **THEN** both are drawn at their place, fully visible, and stay so
+
+#### Scenario: A part taller than the screen is simply there
+- **GIVEN** a part of 2 000 points in a visible area of 800
+- **WHEN** the scroll reaches it
+- **THEN** it is drawn at its place, fully visible, from the first frame
+
+#### Scenario: A scroll made by the app plays nothing
+- **GIVEN** a screen with five parts below the visible area
+- **WHEN** the app scrolls to the last one
+- **THEN** the five are fully visible before the scroll starts, and none moves
+
+#### Scenario: With reduced motion or VoiceOver nothing waits to be seen
+- **GIVEN** iOS set to reduce motion, then VoiceOver running
+- **WHEN** a screen opens with parts below the visible area
+- **THEN** every part is fully visible at once, and none moves when scrolled into view
+
+#### Scenario: A part not laid out is visible
+- **GIVEN** a part whose layout was never told
+- **WHEN** the screen is drawn
+- **THEN** it is fully visible
+
+#### Scenario: A scroll that only JavaScript is told of leaves nothing hidden behind it
+- **GIVEN** a screen with parts below the visible area, whose scroll the engine of the movements is never told of
+- **WHEN** the user scrolls by 700 points, then lets go
+- **THEN** every part whose top is above the lower edge of the visible area is at its place, fully visible

@@ -2,12 +2,15 @@ import type { AccessibilityActionEvent, AccessibilityActionInfo } from 'react-na
 
 import type { MenuAction } from './ContextMenu';
 
+/** What VoiceOver needs of an action. */
+export type SpokenAction = Pick<MenuAction, 'key' | 'title' | 'onPress' | 'disabled'>;
+
 /**
  * The actions of a context menu offered to VoiceOver too (explore design D4): one list, two
  * outputs, so that every gesture is reached without the long press. A disabled action is listed
  * and does nothing, as in the menu.
  */
-export function menuAccessibility(actions: MenuAction[]): {
+export function menuAccessibility(actions: readonly SpokenAction[]): {
   accessibilityActions: AccessibilityActionInfo[];
   onAccessibilityAction: (event: AccessibilityActionEvent) => void;
 } {

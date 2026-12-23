@@ -296,6 +296,7 @@ func startService(t *testing.T, path string) *store.Store {
 }
 
 func TestMigrationCategoryPalette(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 
 	// Requirement « The starting roots carry the colours of the category palette ».

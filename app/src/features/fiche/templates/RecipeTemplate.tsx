@@ -11,11 +11,14 @@ import { RecipeShopping } from '@/features/shopping/RecipeShopping';
 import { recipeSheetHref } from '@/features/shopping/RecipeSheet';
 import { onSavedPortions } from '@/features/shopping/savedPortions';
 import { tint } from '@/ui/colour';
+import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
+import { Entrance } from '@/ui/motion/Entrance';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
+import { Anchor } from '../Anchor';
 import {
   cookingTexts,
   minutesText,
@@ -50,9 +53,9 @@ type Session = { recipe: string; ticked: ReadonlySet<number>; chosen: number | n
 const NONE: ReadonlySet<number> = new Set();
 
 /**
- * A recipe (H2, H3): its portions to change (RG-108), the times as tiles, the ingredients to tick,
- * the steps numbered with « Pas à pas », the tips; a null time or an empty list without its label
- * (RG-42). The ticks and the portions live while the fiche is open, in memory only (design D4,
+ * A recipe (H2, H3): its portions to change (RG-108), the times as tiles, « Pas à pas », the
+ * ingredients to tick, the steps numbered with « Pas à pas » again, the tips; a null time or an empty
+ * list without its label (RG-42). The ticks and the portions live while the fiche is open, in memory only (design D4,
  * recipe-portions D5); they start from the portions of the shopping list when the recipe is in it
  * (RG-108, RG-109).
  */
@@ -132,11 +135,17 @@ export function RecipeTemplate({ fiche, itemId, onOpenSheet }: { fiche: Fiche } 
   }
 
   return (
-    <View style={{ gap: theme.spacing.xl }}>
-      <PortionsControl portions={portions} onChange={choose} />
+    <>
+      {/* A recipe has no sentence that sums it up: it opens on its portions. */}
+      <Entrance testID="fiche-portions" order={1}>
+        <PortionsControl portions={portions} onChange={choose} />
+      </Entrance>
       <Facts facts={facts} layout="tiles" />
+      {steps.length === 0 ? null : (
+        <Button label={cookingTexts.open} onPress={() => setCooking(true)} />
+      )}
       {ingredients.length === 0 ? null : (
-        <Part title={templateTexts.ingredients}>
+        <Part id="ingredients" title={templateTexts.ingredients}>
           <Ingredients
             ingredients={ingredients}
             factor={factor}
@@ -152,7 +161,7 @@ export function RecipeTemplate({ fiche, itemId, onOpenSheet }: { fiche: Fiche } 
         </Part>
       )}
       {steps.length === 0 ? null : (
-        <View style={{ gap: theme.spacing.sm }}>
+        <Anchor id="steps" enters style={{ gap: theme.spacing.sm }}>
           <View style={[styles.stepsHeader, { gap: theme.spacing.sm }]}>
             <SectionTitle title={templateTexts.steps} />
             <CookingButton onPress={() => setCooking(true)} />
@@ -163,10 +172,10 @@ export function RecipeTemplate({ fiche, itemId, onOpenSheet }: { fiche: Fiche } 
             </ThemedText>
           )}
           <NumberedList items={steps} editsOf={editsOf} />
-        </View>
+        </Anchor>
       )}
       {fiche.tips.length === 0 ? null : (
-        <Part title={templateTexts.tips}>
+        <Part id="tips" title={templateTexts.tips}>
           <TextList items={fiche.tips} />
         </Part>
       )}
@@ -184,7 +193,7 @@ export function RecipeTemplate({ fiche, itemId, onOpenSheet }: { fiche: Fiche } 
           onClose={() => setCooking(false)}
         />
       )}
-    </View>
+    </>
   );
 }
 

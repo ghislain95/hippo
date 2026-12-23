@@ -7,9 +7,10 @@ import {
   sendBounded,
   type Send,
 } from '@/features/classification/useClassificationWrites';
+import type { FicheEntry } from '@/features/offline/queries';
 import { useRequestSync } from '@/features/offline/useSyncState';
 
-import { linkGone, removalAlertOf, type LinkedPair } from './related';
+import { linkGone, linksOf, removalAlertOf, type Link, type LinkedPair } from './related';
 import { removeLinkConfirmation } from './texts';
 import { FICHE_MUTATION_KEY, useNetworkBusy } from './useFicheActions';
 
@@ -28,7 +29,7 @@ type Removal = Mutation<WriteOutcome<unknown>, Error, LinkedPair>;
  * The pairs removed since the app started, from this fiche or another: a sync that has not come yet,
  * or fails, does not bring their link back, and a removal is for good (RG-144).
  */
-export function useRemovedLinks(): LinkedPair[] {
+function useRemovedLinks(): LinkedPair[] {
   return useMutationState({
     filters: { mutationKey: REMOVAL_KEY, status: 'success' },
     select: ({ state }: Removal) =>
@@ -36,6 +37,12 @@ export function useRemovedLinks(): LinkedPair[] {
         ? [state.variables]
         : [],
   }).flat();
+}
+
+/** The links the fiche of an entry shows; none without an entry. */
+export function useLinksOf(entry: FicheEntry | null): Link[] {
+  const removed = useRemovedLinks();
+  return entry === null ? [] : linksOf(entry, removed);
 }
 
 export type LinkRemoval = {

@@ -44,6 +44,7 @@ func (e *resultsEnv) uncoverable(t *testing.T) map[string]string {
 }
 
 func TestKeepCover(t *testing.T) {
+	t.Parallel()
 	t.Run("an item is read with its cover everywhere, under a new revision", func(t *testing.T) {
 		e := newResultsEnv(t)
 		id, bare := e.extractedLink(t, e.users[0]), e.extractedLink(t, e.users[0])
@@ -152,6 +153,7 @@ func TestKeepCover(t *testing.T) {
 }
 
 func TestWriteNoCover(t *testing.T) {
+	t.Parallel()
 	t.Run("changes nothing the item answers", func(t *testing.T) {
 		e := newResultsEnv(t)
 		for _, later := range []bool{false, true} {
@@ -197,6 +199,7 @@ func TestWriteNoCover(t *testing.T) {
 }
 
 func TestLinksWithoutCover(t *testing.T) {
+	t.Parallel()
 	// ids lists the ids of links.
 	ids := func(links []store.LinkWithoutCover) (list []string) {
 		for _, l := range links {
@@ -280,6 +283,7 @@ func TestLinksWithoutCover(t *testing.T) {
 }
 
 func TestWaitingLinks(t *testing.T) {
+	t.Parallel()
 	t.Run("the queued ones and those of the next batch, of this user alone", func(t *testing.T) {
 		e := newResultsEnv(t)
 		e.uncoverable(t) // one queued link among them, that of an extracted one of another user too
@@ -303,6 +307,7 @@ func TestWaitingLinks(t *testing.T) {
 }
 
 func TestServedCover(t *testing.T) {
+	t.Parallel()
 	e := newResultsEnv(t)
 	id := e.extractedLink(t, e.users[0])
 	cover := storetest.GiveCover(t, e.st, e.users[0], id)

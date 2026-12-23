@@ -2,7 +2,7 @@
 
 Backlog story: **E9-11** (new, « Relier deux fiches qui parlent du même sujet »).
 
-Rules: **RG-144 (new: related items)**, **RG-145 (new: where the content of a fiche comes from; this change brings its part on the other fiches, `web-supplement` the part on the web)**; amended: **RG-12, RG-79, RG-81, RG-91, RG-92, RG-95, RG-102, RG-105**; also RG-14, RG-37, RG-54, RG-62, RG-63, RG-70, RG-75, RG-76, RG-80, RG-82, RG-90, RG-97, RG-125 · ADRs: **a new one, ADR-0053 (two fiches are linked by one sentence, none is rewritten)**, which specifies the related items announced by ADR-0010 and ADR-0024; also ADR-0004, ADR-0005, ADR-0017, ADR-0018, ADR-0021, ADR-0022, ADR-0023, ADR-0027, ADR-0035, ADR-0043.
+Rules: **RG-144 (new: related items)**, **RG-145 (where the content of a fiche comes from, created by `fiche-redesign`; this change brings its part on the other fiches, `web-supplement` the part on the web)**; amended: **RG-149**, **RG-12, RG-79, RG-81, RG-91, RG-92, RG-95, RG-102, RG-105**; also RG-14, RG-37, RG-54, RG-62, RG-63, RG-70, RG-75, RG-76, RG-80, RG-82, RG-90, RG-97, RG-125 · ADRs: **a new one, ADR-0053 (two fiches are linked by one sentence, none is rewritten)**, which specifies the related items announced by ADR-0010 and ADR-0024; also ADR-0004, ADR-0005, ADR-0017, ADR-0018, ADR-0021, ADR-0022, ADR-0023, ADR-0027, ADR-0035, ADR-0043.
 
 Reserved numbers, settled against `main` just before the merge: migration `00036`, contract `0.26.0`, ADR-0053, RG-144 and RG-145. RG-138 and RG-139 do not exist and are not reused.
 
@@ -49,6 +49,7 @@ At the prices of ADR-0043 (0.10 $ and 0.50 $ per million tokens, direct calls): 
 - `item-reading`: the links in the detail of an item; the sentence is not searched.
 - `offline-sync`: a link brings its two items again.
 - `item-fiche`: the block « Dans tes autres fiches ».
+- `fiche-contents`: this block has its line in the « Sommaire », while a link is shown.
 - `markdown-export`: the block in the file of an item.
 - `statistics`: the comparisons count in the cost of the month.
 
@@ -59,7 +60,7 @@ At the prices of ADR-0043 (0.10 $ and 0.50 $ per million tokens, direct calls): 
 - Search by meaning, vectors (ADR-0024, V1.5), and links found without a shared subject.
 - Links made by hand; a graph; a screen of the subjects.
 - Links between an edition of the watch and an item, unless it was kept and analysed as an item.
-- The part of RG-145 on the web, and the line that says what a fiche was written from (« D'après l'article… »): `web-supplement` and the redesign of the fiche.
+- The part of RG-145 on the web, and the line that says what a fiche was written from (« Écrit par l'IA d'après l'article »): `web-supplement`, and `fiche-redesign`, already there.
 - A mention of the links in the review, the lists, « Aujourd'hui » or a notification.
 - Colours, drawing and type: the art direction comes later. This change gives the content, the words, the states and the accessibility.
 

@@ -10,6 +10,7 @@ import (
 )
 
 func TestOpen(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("creates the database and applies the migrations", func(t *testing.T) {
@@ -52,6 +53,7 @@ func TestOpen(t *testing.T) {
 }
 
 func TestEnsureSingleUser(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("creates the user at first start and keeps it", func(t *testing.T) {

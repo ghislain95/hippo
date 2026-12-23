@@ -49,6 +49,7 @@ func wantLastReview(t *testing.T, st *store.Store, userID string, want *time.Tim
 }
 
 func TestUpdateLastReview(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("gives the rule no date before any review and the store's clock, and stores its answer", func(t *testing.T) {

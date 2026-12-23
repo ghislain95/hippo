@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { Entrance } from '@/ui/motion/Entrance';
 import { ThemedText } from '@/ui/ThemedText';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -11,13 +12,13 @@ export type Fact =
 
 type Props = {
   facts: readonly Fact[];
-  /** Label/value rows in one box (place, resource), or tiles side by side (recipe). */
+  /** Label/value rows parted by hairlines (place, resource), or tiles side by side (recipe). */
   layout: 'rows' | 'tiles';
 };
 
 /**
  * The facts at the top of a fiche (I1, I2: rows; H2: tiles). A plain fact is read by VoiceOver
- * as one element, label then value. None: nothing is drawn.
+ * as one element, label then value. None: nothing is drawn. They arrive after the essential.
  */
 export function Facts({ facts, layout }: Props) {
   const theme = useTheme();
@@ -25,22 +26,19 @@ export function Facts({ facts, layout }: Props) {
   if (facts.length === 0) {
     return null;
   }
-  const frame = {
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-  };
   if (layout === 'tiles') {
     return (
-      <View style={[styles.tiles, { gap: theme.spacing.sm }]}>
+      <Entrance testID="fiche-facts" order={2} style={[styles.tiles, { gap: theme.spacing.sm }]}>
         {facts.map((fact) => (
           <View
             key={fact.label}
             testID="fiche-fact"
             {...grouped(fact)}
             style={[
-              styles.frame,
-              frame,
+              styles.tile,
               {
+                borderColor: theme.colors.border,
+                backgroundColor: theme.colors.surface,
                 borderRadius: theme.radius.control,
                 paddingVertical: theme.spacing.sm,
                 paddingHorizontal: theme.spacing.md,
@@ -59,11 +57,11 @@ export function Facts({ facts, layout }: Props) {
             )}
           </View>
         ))}
-      </View>
+      </Entrance>
     );
   }
   return (
-    <View style={[styles.frame, styles.rows, frame, { borderRadius: theme.radius.card }]}>
+    <Entrance testID="fiche-facts" order={2}>
       {facts.map((fact, index) => (
         <View
           key={fact.label}
@@ -74,7 +72,6 @@ export function Facts({ facts, layout }: Props) {
             {
               gap: stacked ? theme.spacing.xxs : theme.spacing.md,
               paddingVertical: theme.spacing.md,
-              paddingHorizontal: theme.spacing.lg,
               borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
               borderColor: theme.colors.border,
             },
@@ -92,7 +89,7 @@ export function Facts({ facts, layout }: Props) {
           </View>
         </View>
       ))}
-    </View>
+    </Entrance>
   );
 }
 
@@ -106,13 +103,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
   },
-  frame: {
+  tile: {
     // A long value wraps inside its tile rather than running off the screen.
     maxWidth: '100%',
     borderWidth: StyleSheet.hairlineWidth,
-  },
-  rows: {
-    overflow: 'hidden',
   },
   row: {
     flexDirection: 'row',

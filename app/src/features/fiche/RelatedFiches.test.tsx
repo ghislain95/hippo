@@ -2,7 +2,7 @@
 // the way to it and back, its removal with the network. On the app's real routes, the copy on a real
 // SQLite; the items and their sentences are invented.
 import { onlineManager } from '@tanstack/react-query';
-import { act, fireEvent } from 'expo-router/testing-library';
+import { act, fireEvent, screen } from 'expo-router/testing-library';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
 
 import { row as shelfRow } from '@/features/classification/__fixtures__/shelves';
@@ -27,6 +27,7 @@ import {
   inLibraryList,
   inTop,
   layOutFiche,
+  layOutSections,
   openList,
   press,
   pressAlertButton,
@@ -271,6 +272,50 @@ describe('A link opens the other fiche', () => {
     await openFiche([older, newer]);
 
     expect(link(`Complétée par Orane sur un NAS. ${ADDS}`)).toBeVisible();
+  });
+});
+
+describe('The table of contents lists what the fiche really shows', () => {
+  const contentsRows = () =>
+    within(screen.getByTestId('contents-scroll')).getAllByRole('button', { name: /./ });
+  const titles = () => contentsRows().map((row) => String(row.props.accessibilityLabel));
+  const threeSections = {
+    ...genericExample(),
+    sections: ['Un', 'Deux', 'Trois'].map((heading) => ({
+      heading,
+      body: `Le texte de ${heading}.`,
+    })),
+  };
+
+  test('The other fiches have their line', async () => {
+    const { older, newer } = aLinkedPair({ fiche: threeSections, annotations: 'À relire.' });
+    await openFiche([older, newer]);
+    await layOutFiche({ templateBottom: 3_000, templateTop: 300 });
+    await layOutSections({ related: 3_200, annotations: 3_600 }, { contentHeight: 6_000 });
+    await press(screen.getByRole('button', { name: /^Sommaire, / }));
+    expect(titles().slice(-2)).toEqual([HEADING, 'Mes annotations']);
+    scrollCommands();
+    focused();
+
+    await press(contentsRows().at(-2)!);
+    await settle(1_000);
+
+    expect(scrollCommands()).toEqual([expect.objectContaining({ y: 3_200 - 11 })]);
+    expect(focused()).toEqual([HEADING]);
+  });
+
+  test('a link just removed leaves the table of contents too', async () => {
+    const { older, newer } = aLinkedPair({ fiche: threeSections });
+    await openFiche([older, newer], {
+      writes: (writes) => {
+        writes.fallback = () => writeAnswers.noContent();
+      },
+    });
+    await remove('Orane sur un NAS');
+
+    await press(screen.getByRole('button', { name: /^Sommaire, / }));
+
+    expect(titles().at(-1)).toMatch(/^Trois, /);
   });
 });
 

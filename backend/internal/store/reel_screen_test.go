@@ -24,6 +24,7 @@ func screenCallOf(itemID, step string, at time.Time, maxCost float64) store.NewS
 }
 
 func TestReserveScreenCall(t *testing.T) {
+	t.Parallel()
 	t.Run("records the highest cost of each step, and writes nothing on the item", func(t *testing.T) {
 		e := newResultsEnv(t)
 		id := e.extractedLink(t, e.users[0])
@@ -138,6 +139,7 @@ func TestReserveScreenCall(t *testing.T) {
 }
 
 func TestSettleScreenCall(t *testing.T) {
+	t.Parallel()
 	reserved := func(t *testing.T, e *resultsEnv, itemID string) int64 {
 		t.Helper()
 		id, err := e.st.ReserveScreenCall(t.Context(), e.users[0], screenCallOf(itemID, store.ScreenRead, e.clock.Now(), 0.25), spendAt(e.clock.Now()))
@@ -268,6 +270,7 @@ func TestSettleScreenCall(t *testing.T) {
 }
 
 func TestWriteScreenOutcome(t *testing.T) {
+	t.Parallel()
 	read := store.Seen{Outcome: store.ScreenRead, Text: "$ fictif init --projet demo", Shown: "Un terminal.", Model: storetest.ScreenModel, PromptVersion: 1}
 
 	t.Run("writes the outcome and the texts of a screen read, with a new revision", func(t *testing.T) {
@@ -399,6 +402,7 @@ func TestWriteScreenOutcome(t *testing.T) {
 }
 
 func TestMigrationReelScreen(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "hippo.db")
 	seed := storetest.SeedBeforeItemCost(t, path)
 	storetest.CreateAtVersion(t, path, 30) // the version before

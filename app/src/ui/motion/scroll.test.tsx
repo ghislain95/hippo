@@ -1,13 +1,15 @@
 // The scroll position a screen shares (motion-foundation design D5), on the real engine of
 // Reanimated.
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AccessibilityInfo, Text } from 'react-native';
+import { useRef } from 'react';
+import { AccessibilityInfo, Text, type ScrollViewInstance } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { drawnStyle } from '@/testing/motion';
+import { followNativeScroll } from '@/testing/nativeScroll';
 import { Screen } from '@/ui/Screen';
 
-import { useParallax, useScrollPosition } from './scroll';
+import { useFollowedScroll, useParallax, useScrollPosition, useStretch } from './scroll';
 
 jest.unmock('react-native-reanimated');
 
@@ -25,6 +27,43 @@ function Scene({ from }: { from?: number }) {
   );
 }
 
+const onScroll = jest.fn();
+let view: ScrollViewInstance | null = null;
+let take: () => void;
+
+/** A screen that keeps its own `onScroll`, and a picture 200 points high that stretches. */
+function Followed({ from = -100 }: { from?: number }) {
+  const own = useRef<ScrollViewInstance | null>(null);
+  const { ref, position, take: taken } = useFollowedScroll(own, from);
+  const stretch = useStretch(position, 200);
+  const slower = useParallax(position, 0.25);
+  return (
+    <Animated.ScrollView
+      ref={ref}
+      testID="followed"
+      onScroll={onScroll}
+      onLayout={() => {
+        view = own.current;
+        take = taken;
+      }}
+    >
+      <Animated.View testID="picture" style={stretch} />
+      <Animated.View testID="inside" style={slower} />
+    </Animated.ScrollView>
+  );
+}
+
+/** The screen drawn and laid out, then taken by a finger unless said. */
+async function follow({ finger = true } = {}) {
+  const scroll = followNativeScroll();
+  const drawn = await render(<Followed />);
+  await fireEvent(screen.getByTestId('followed'), 'layout', {});
+  if (finger) {
+    await act(async () => take());
+  }
+  return { ...drawn, scroll };
+}
+
 const scrollTo = async (y: number) => {
   await fireEvent.scroll(screen.getByTestId('screen'), {
     nativeEvent: { contentOffset: { x: 0, y } },
@@ -34,6 +73,7 @@ const scrollTo = async (y: number) => {
 const movedBy = (y: number) => ({ transform: [{ translateY: y }] });
 
 beforeEach(() => {
+  onScroll.mockClear();
   jest.useFakeTimers();
   jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(false);
 });
@@ -61,6 +101,79 @@ describe('What follows the scroll moves with it', () => {
     await scrollTo(100);
     expect(drawnStyle(screen.getByTestId('follower'))).toEqual(movedBy(50));
   });
+});
+
+describe('A picture at the top stretches when the screen is pulled', () => {
+  const picture = () => drawnStyle(screen.getByTestId('picture'));
+  const inside = () => drawnStyle(screen.getByTestId('inside'));
+  const drawnAt = (scale: number) => ({ transform: [{ scale }], transformOrigin: 'bottom' });
+
+  test('it grows from its lower edge to fill what is opened, and comes back with the finger', async () => {
+    const { scroll } = await follow();
+    expect(picture()).toEqual(drawnAt(1));
+
+    await scroll(-150);
+    expect(picture()).toEqual(drawnAt(1.25));
+    // What is inside grows with it, and does not slide away from its lower edge.
+    expect(inside()).toEqual(movedBy(0));
+
+    await scroll(-120);
+    expect(picture()).toEqual(drawnAt(1.1));
+    await scroll(-100);
+    expect(picture()).toEqual(drawnAt(1));
+  });
+
+  test('scrolled, it keeps its size', async () => {
+    const { scroll } = await follow();
+
+    await scroll(0);
+
+    expect(picture()).toEqual(drawnAt(1));
+    expect(inside()).toEqual(movedBy(25));
+  });
+
+  test('it does not stretch with reduced motion', async () => {
+    jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(true);
+    const { scroll } = await follow();
+
+    await scroll(-150);
+
+    expect(picture()).toEqual(drawnAt(1));
+  });
+
+  test('it stays at rest while the height of the native bar is only guessed', async () => {
+    const { scroll, rerender } = await follow({ finger: false });
+
+    // The bar is 116 points high, not 100: iOS lays the content under it before it is told.
+    await scroll(-116);
+    expect(picture()).toEqual(drawnAt(1));
+    await rerender(<Followed from={-116} />);
+    await act(async () => take());
+    await act(async () => jest.advanceTimersByTime(50));
+    expect(picture()).toEqual(drawnAt(1));
+
+    await scroll(-166);
+    expect(picture()).toEqual(drawnAt(1.25));
+  });
+
+  test('scrolled by the app before any finger, what is inside follows', async () => {
+    const { scroll } = await follow({ finger: false });
+
+    await scroll(0);
+
+    expect(inside()).toEqual(movedBy(25));
+  });
+});
+
+test('a screen that is followed keeps its own scroll view and its own onScroll', async () => {
+  await follow();
+  expect(view?.scrollTo).toEqual(expect.any(Function));
+
+  await fireEvent.scroll(screen.getByTestId('followed'), {
+    nativeEvent: { contentOffset: { x: 0, y: 12 } },
+  });
+
+  expect(onScroll).toHaveBeenCalledTimes(1);
 });
 
 describe('Nothing moves with reduced motion', () => {

@@ -10,6 +10,7 @@ import (
 // unique index categories_user_parent_name would give the same answer and hide a missing check
 // (category-order design D3).
 func TestPlanArrangementNameTaken(t *testing.T) {
+	t.Parallel()
 	under := func(parent int64) sql.Null[int64] { return sql.Null[int64]{V: parent, Valid: true} }
 	// Two roots, each holding a category of the same normalised name.
 	tree := newCategoryTree(map[int64]categoryRow{

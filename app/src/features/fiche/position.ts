@@ -18,6 +18,26 @@ export type PositionInput = {
  */
 export type Position = { value: number; short: boolean };
 
+/**
+ * After a jump of the « Sommaire », whether the reading counts again (RG-149): once the fiche moved,
+ * by the finger, by a visible height, or by half of what it can be scrolled when that is less. The
+ * offsets stop at the ends of the template: reading what is below it never counts.
+ */
+export function readsAgain({
+  from,
+  to,
+  insetTop,
+  viewport,
+  templateBottom,
+}: Omit<PositionInput, 'offsetY'> & { from: number; to: number }): boolean {
+  const span = templateBottom - viewport;
+  if (span <= 0) {
+    return false;
+  }
+  const inside = (offsetY: number) => Math.min(Math.max(offsetY + insetTop, 0), span);
+  return Math.abs(inside(to) - inside(from)) >= Math.min(viewport, span / 2);
+}
+
 export function positionOf({
   offsetY,
   insetTop,

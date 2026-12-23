@@ -151,6 +151,16 @@ jest.mock('@/ui/ContextMenu', () => ({
     return children;
   },
 }));
+// The native zoom of a link draws nothing in jest, its child included (review-deck design D6): the
+// link alone is drawn, with the ordinary push it may become.
+jest.mock('@/ui/ZoomLink', () => {
+  const { createElement: h } = jest.requireActual<typeof import('react')>('react');
+  const { Link } = jest.requireActual<typeof import('expo-router')>('expo-router');
+  return {
+    ZoomLink: ({ href, children }: { href: import('expo-router').Href; children: ReactElement }) =>
+      h(Link, { href, asChild: true }, children),
+  };
+});
 // The build's configuration, as the fake servers know it (`TEST_SERVER_URL`, `TEST_TOKEN`):
 // written out, the factory runs before the fixtures' module can be read.
 jest.mock('@/config', () => ({
@@ -1068,6 +1078,13 @@ export async function goBack(): Promise<void> {
   await settle(50);
 }
 
+/** Ends the transition to the screen shown, as iOS tells it (`viewDidAppear`): jest never does. */
+export async function endTransition(): Promise<void> {
+  const shown = hosts((node) => node.type === 'RNSScreen' && node.props['aria-hidden'] !== true);
+  await act(async () => shown.forEach(({ props }) => props.onAppear?.({ nativeEvent: {} })));
+  await settle(50);
+}
+
 /**
  * Swipes the sheet shown above the tabs down, as iOS tells it: closed, or, while its screen prevents
  * its removal, the attempt alone (`presentationControllerDidAttemptToDismiss`, `RNSScreen.mm`).
@@ -1160,8 +1177,8 @@ export type FicheLayout = {
   tabBarHeight?: number;
   /** The bottom of the fiche's own header (path, title, tags) in the content. */
   titleBottom?: number;
-  /** The height of « Reprendre à N % », counted in the bottoms above while it is offered. */
-  offerHeight?: number;
+  /** The top of the template in the content: what the places of its sections are counted from. */
+  templateTop?: number;
 };
 
 const FICHE_WIDTH = 400;
@@ -1188,20 +1205,43 @@ export async function layOutFiche({
   headerHeight = 0,
   tabBarHeight = 0,
   titleBottom = 0,
-  offerHeight = 0,
+  templateTop = 0,
 }: FicheLayout) {
   await setTabBarHeight(tabBarHeight, height);
   await setHeaderHeight(headerHeight);
   const layout = (y: number, h: number) => ({
     nativeEvent: { layout: { x: 0, y, width: FICHE_WIDTH, height: h } },
   });
-  const offer = screen.queryByTestId('fiche-resume');
-  if (offer !== null) {
-    await fireEvent(offer, 'layout', layout(0, offerHeight));
+  await tellEach('fiche-header', 'layout', layout(0, titleBottom));
+  await tellEach('fiche-scroll', 'layout', layout(0, height));
+  await tellEach('fiche-template', 'layout', layout(templateTop, templateBottom - templateTop));
+  await settle(50);
+}
+
+/** Sends an event to a view of the fiche: of each fiche, when the two tabs show one. */
+async function tellEach(testID: string, event: string, ...values: unknown[]): Promise<void> {
+  for (const view of screen.getAllByTestId(testID)) {
+    await fireEvent(view, event, ...values);
   }
-  await fireEvent(screen.getByTestId('fiche-header'), 'layout', layout(0, titleBottom));
-  await fireEvent(screen.getByTestId('fiche-scroll'), 'layout', layout(0, height));
-  await fireEvent(screen.getByTestId('fiche-template'), 'layout', layout(0, templateBottom));
+}
+
+/**
+ * Lays sections of the fiche shown out, by their key (`outlineOf`, `belowOf`), after `layOutFiche`:
+ * those of the template from its top, those below it from the top of the content, as iOS tells them.
+ * `contentHeight` is where the content ends, its free room at the bottom included.
+ */
+export async function layOutSections(
+  tops: Record<string, number>,
+  { contentHeight }: { contentHeight?: number } = {},
+): Promise<void> {
+  if (contentHeight !== undefined) {
+    await tellEach('fiche-scroll', 'contentSizeChange', FICHE_WIDTH, contentHeight);
+  }
+  for (const [key, y] of Object.entries(tops)) {
+    await tellEach(`fiche-anchor-${key}`, 'layout', {
+      nativeEvent: { layout: { x: 0, y, width: FICHE_WIDTH, height: 100 } },
+    });
+  }
   await settle(50);
 }
 

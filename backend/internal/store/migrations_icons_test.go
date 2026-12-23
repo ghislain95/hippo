@@ -110,6 +110,7 @@ func wantIcon(t *testing.T, listed map[int64]store.SyncCategory, what string, id
 }
 
 func TestMigrationCategoryIcons(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 
 	// Requirement « The starting categories carry their icon ».

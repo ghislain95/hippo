@@ -1,9 +1,10 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { FicheText } from './FicheText';
 import type { TextEdit } from './inlineText';
+import { MarkedRow } from './MarkedRow';
 import { StepNumber } from './StepNumber';
 
 type Props = {
@@ -18,22 +19,10 @@ export function NumberedList({ items, editsOf }: Props) {
   return (
     <View style={{ gap: theme.spacing.md }}>
       {items.map((item, index) => (
-        <View key={index} style={[styles.row, { gap: theme.spacing.md }]}>
-          <StepNumber number={index + 1} />
-          <View style={styles.text}>
-            <FicheText text={item} editsOf={editsOf} />
-          </View>
-        </View>
+        <MarkedRow key={index} mark={<StepNumber number={index + 1} />}>
+          <FicheText text={item} editsOf={editsOf} />
+        </MarkedRow>
       ))}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-  },
-  text: {
-    flex: 1,
-  },
-});

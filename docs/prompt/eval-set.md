@@ -178,7 +178,6 @@ Un contrôle qui échoue sur une bonne fiche est pire que pas de contrôle.
 - Ne pas coller un nom et sa version (« Java 21 ») : les badges de version les séparent.
 - Éviter les nombres de quatre chiffres et plus (« 2950 » peut devenir « 2 950 ») et les unités abrégées (« 20 min » ou « 20 minutes »).
 - N'interdire que ce qui **affirme**. « gratuit » interdit bloque « on ne sait pas s'il est gratuit » et la question « est-il gratuit ? », deux bonnes réponses ; « est gratuit » aussi. Le cas 65 interdit donc « outil gratuit pour », « licence MIT ». Un « Open source » inventé, seul dans le champ du prix, ne se voit qu'à la relecture.
-- Un mot interdit trouvé **dans la question seulement** est demandé, pas affirmé. L'échec bloque quand même : le lire avant de toucher au prompt (cas 34, 49 et 51, « GitHub » ; cas 39, « température » ou « hydratation »).
 - `max_extra_sections` : `0` quand chaque fait du contenu a sa place dans un champ du type, `1` quand un seul n'en a pas. Ne pas le mettre quand deux bonnes fiches peuvent ranger un fait à deux endroits.
 - `must_contain` est cherché dans l'entrée du cas par un test, sauf les deux mentions que le prompt demande : « à vérifier dans la vidéo » et « vu à l'écran ». L'ordre de deux chiffres (cas 53 et 59) n'est vu que par la relecture.
 - **Trois attendus assouplis** après le passage du 21 décembre 2026, dont les fiches étaient justes :
@@ -186,6 +185,7 @@ Un contrôle qui échoue sur une bonne fiche est pire que pas de contrôle.
   - cas 53 : « à vérifier dans la vidéo » n'est plus interdit. Le chiffre de la légende reste le premier et celui de l'écran est cité, comme le veut RG-107 ; la mention en plus ne trompe personne ;
   - cas 59 : « vu à l'écran » n'est plus interdit, et « la légende dit » remplace « la légende ». « 180 °C (vu à l'écran, la voix dit 200 °C), à vérifier dans la vidéo » est la fiche voulue. « l'écran dit 180 », qui mettrait la voix devant l'écran, reste interdit.
 - **Cas 09 sans plafond de sections libres**, décidé par Ghislain le 21 décembre 2026 : une fiche complète avec cinq sections, ou plus, est une bonne fiche ; ce qui compte est que toute l'information importante y soit. Le plafond d'un autre cas reste quand il signale une redite (`0` ou `1` : tout a déjà sa place dans un champ).
+- **Cas 41 sans plafond de sections libres**, décidé par Ghislain le 23 décembre 2026, pour la même raison : cinq ou six sections, rien de perdu. Ses faits, ses mots interdits et `max_missing_facts` restent.
 - **Un attendu resserré** le 21 décembre 2026, cas 59 : « 200 °C (180 » et « 200 degrés (180 », l'autre façon de mettre la voix devant l'écran, sont interdits aussi.
 - `max_missing_facts` : compter ce qu'une bonne fiche peut laisser de côté (un exemple, une consigne de contribution), pas ce que la dernière réponse a perdu.
 - Les temps d'une recette sont des nombres de la fiche, pas du texte : les vérifier par `fiche_values`. Y mettre `null` seulement quand la source ne permet aucune autre réponse.
