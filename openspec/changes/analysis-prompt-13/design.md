@@ -288,11 +288,11 @@ One unexpected category, not blocking (45, once: « Dev » where a proposal unde
 | Cases 02, 16, 17, 64: the other form of `type`, at null | « type a key OU proposed, category a id OU proposed : n'écris jamais l'autre, même à null. » |
 | Case 63: `key_points` out of its place; the wording of step 1 allowed an empty list | « liste vide, jamais absente, si tout y est » |
 
-**First replay**, launched by Ghislain on 2026-12-23: cases 02, 16, 17, 38, 63, 64 and 67, three plays each, 0.0462 $ (report `2026-12-23-prompt-v13-3.md`). Case 67 answers three times out of three, complete. The timestamps are kept in the two valid fiches of case 63. The fiches of 17, 63, 64 and 67 were read: no fact lost, nothing invented. Two blocking failures:
+**First replay**, launched by Ghislain on 2026-12-23: cases 02, 16, 17, 38, 63, 64 and 67, three plays each, 0.0462 $ (report `2026-12-23-prompt-v13-3.md`). Case 67 answers three times out of three, complete. The timestamps are kept in the two valid fiches of case 63. The fiches of 17, 63, 64 and 67 were read: no fact lost, nothing invented. One answer more was asked again and then valid (17: the existing type `note` given as a proposal, `template`), and one category is unexpected (16: « Loisirs › Voyages & sorties » without the proposal of « Bruges »). Two blocking failures:
 
 | Case | Seen | Cause and answer |
 | --- | --- | --- |
-| 63, once | `"type": {"proposed": null}` twice in a row, no fiche | The wording above did not stop it. None of the 318 plays of prompt 12 has this form, and step 2 has it four times: prompt 13 brings it. Step 1 said « et ne propose rien », which the model may write as it reads it: a probable cause, not a proven one. Step 1 now shows the form to write and forbids nothing |
+| 63, once | `"type": {"proposed": null}` twice in a row, no fiche | The wording above did not stop it. The form is not new: seen once with prompt 7 (case 20) and once with prompt 10 (case 24), never in the 318 plays of prompt 12, but four times in step 2: prompt 13 makes it more frequent. Step 1 said « et ne propose rien », which the model may write as it reads it: a probable cause, neither proven nor the only one. Step 1 now shows the form to write and forbids nothing |
 | 38, once | One free section where the case allows none: « Fréquence et période », already said in the tip and in a step | A repetition, nothing lost nor wrong; not seen in the three plays of step 2. Played again |
 
 **Wordings changed after the first replay**, still version 13:
@@ -302,7 +302,7 @@ One unexpected category, not blocking (45, once: « Dev » where a proposal unde
 | `{"proposed": null}` | Step 1: « type s'écrit { "key": "…" }, avec la clé d'un type du référentiel. […] Seulement si vraiment aucun ne convient, type s'écrit { "proposed": { … } } » |
 | The same | The sentence that named the other form and `null` becomes « type et category ont un seul champ chacun : un choix existant, ou une proposition. » |
 
-**Second replay**, with Ghislain's yes: the same cases and 46, where a new type may be proposed, four plays each, 32 plays, about 0.07 $ from the prices paid, 0.15 $ at most: within the 0.20 $ of task 6.3 for both replays. In step 2 and the first replay, 7 of the 42 plays of the seven first cases wrote the type badly, 5 of them with `"proposed": null` (case 46, once in three, wrote a proposal in good form, rejected for its misplaced `key_points`). None in 32 plays would say that the wording works, not that the fault is gone.
+**Second replay**, with Ghislain's yes: the same cases, 46, where a new type may be proposed, and 62, whose type is corrected by hand, four plays each, 36 plays, about 0.08 $ from the prices paid, 0.15 $ at most: within the 0.20 $ of task 6.3 for both replays. In step 2 and the first replay, 7 of the 42 plays of the seven first cases wrote the type badly, 5 of them with `"proposed": null` (case 46, once in three, wrote a proposal in good form, rejected for its misplaced `key_points`). None in 36 plays would say that the wording works, not that the fault is gone.
 
 **Price of step 2.** The model of the price (a cached token at a tenth, a prefix of about 19,750 tokens written again when it was not read for five minutes, the output measured) gives 0.0463 $ for step 1, as paid. For step 2, with the outputs of prompt 12 for the 56 former cases and those of step 1 for the ten others: 0.36 $, 0.41 $ with answers a fifth longer, 0.48 $ with answers half as long again; about 35 minutes. 0.60 $ is enough.
 
@@ -417,7 +417,7 @@ None.
 
 ## Appendix A. Patch of `docs/prompt/`
 
-Fixed part of the prompt (version 13), référentiel, message, envelope 2, two descriptions of the fiche schemas, the eight examples, `README.md` and `eval-set.md`. Written on the texts that `content-type-create` leaves: a hunk that no longer applies is put in by hand, the text below wins.
+Fixed part of the prompt (version 13), référentiel, message, envelope 2, two descriptions of the fiche schemas, the eight examples, `README.md` and `eval-set.md`. Written on the texts that `content-type-create` leaves: a hunk that no longer applies is put in by hand, the text below wins. It was applied: from then on `docs/prompt/` wins. The wordings changed after the paid trials are listed in D12; of those, only step 1 is copied below.
 
 ~~~~diff
 --- a/docs/prompt/README.md	2026-12-22 22:47:29

@@ -127,6 +127,10 @@ func TestRepair(t *testing.T) {
 			raw:  `{"type":{"proposed":null},"category":{"id":0}}`, want: `{"type":{"proposed":null},"category":{"id":0}}`,
 		},
 		{
+			name: "an unknown member with a value beside the filled form leaves the object to the validation",
+			raw:  `{"type":{"key":"tip","existing":"x","proposed":null}}`, want: `{"type":{"key":"tip","existing":"x","proposed":null}}`,
+		},
+		{
 			name: "an unknown member with a value vouches for no form",
 			raw:  `{"type":{"existing":{"key":"tip"},"proposed":null}}`, want: `{"type":{"existing":{"key":"tip"},"proposed":null}}`,
 		},
