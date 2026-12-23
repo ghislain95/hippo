@@ -236,6 +236,14 @@ One run, not a first look at each pair and then the measure: the command plays e
 
 Pairs 5, 6 and 11 fail in every play: this is not chance. With the tool forced and no thinking, the model wrote its sentence without having compared. Version 2 makes it compare first (`compared`, before `adds`), and the code refuses a sentence without a new fact behind it (D8). Pairs 15 to 18 were written after the wording of version 2 and changed nothing in it: they say whether the correction holds beyond the pairs it was made for.
 
+**Result of the second run** (23 December 2026, version 2, `2026-12-23-prompt-v2.md`): **gate missed again**, by one link on each side. 24 right links of 27 for 25, 1 too many for 0, no sentence refused, no forbidden text, 54 answers of 54, 0.0270 $ (0.0005 $ a call, 254 output tokens on average, 424 at most, 2.2 bytes a token at the lowest). Every sentence and every fact compared were read: nothing false, and the orders of pairs 3 and 13 are neither in a sentence nor in a fact.
+
+- **What the correction settles**: pairs 5, 6, 7 and 11, which version 1 missed, are right in every play, and so are three of the four new ones (15, 17, 18).
+- **Pair 8, 0 of 3, not chance**: two long guides that say the same thing, one new command at the end. The model takes for its four facts the ones that matter most, which both fiches give, never looks further, and the code refuses the link. In the third play the sentence gives the right command all the same. « The most useful first » is the wrong order to ask for: the new ones should come first. Version 1 found it three times out of three.
+- **Pair 16, 1 of 3 too many**: « Android 10 » is said `different` from « Android 12 », although the model copies beside it that version 3.1 was content with Android 10. The sentence is true, and brings nothing.
+
+As written above, the trials stop here until Ghislain says what comes next.
+
 **Not tried**: a newer capture about an older version of a tool that brings a true fact the older fiche does not have. Pairs 6 and 16 only have an older version that brings nothing.
 
 ### D14. Logs and packages

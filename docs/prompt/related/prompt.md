@@ -12,7 +12,7 @@ La requête, les contrôles du code et les paires d'essai sont décrits dans le 
 | Version | Changement |
 | --- | --- |
 | 1 | Première version (change `related-items`). Jouée le 23 décembre 2026 sur quatorze paires, trois fois chacune : seuil non atteint, 17 liens justes sur 21, 6 en trop, 4 phrases refusées ([rapport](../../../backend/testdata/related/reports/2026-12-23-prompt-v1.md)). |
-| 2 | La comparaison passe avant la phrase : nouveau membre `compared`, quatre faits de la NOUVELLE au plus, chacun avec ce que l'ANCIENNE en dit et un `status`. `adds` ne vient que d'un fait `different` ou `absent`, et le code écarte le lien sans un tel fait. Une version dont l'ANCIENNE parle déjà n'est pas un fait nouveau. La phrase ne dit rien de l'ANCIENNE (ni « au lieu de », ni « contre »), et jamais combien la NOUVELLE donne d'idées ou d'étapes. Pas encore jouée. |
+| 2 | La comparaison passe avant la phrase : nouveau membre `compared`, quatre faits de la NOUVELLE au plus, chacun avec ce que l'ANCIENNE en dit et un `status`. `adds` ne vient que d'un fait `different` ou `absent`, et le code écarte le lien sans un tel fait. Une version dont l'ANCIENNE parle déjà n'est pas un fait nouveau. La phrase ne dit rien de l'ANCIENNE (ni « au lieu de », ni « contre »), et jamais combien la NOUVELLE donne d'idées ou d'étapes. Jouée le 23 décembre 2026 sur dix-huit paires, trois fois chacune : seuil non atteint, 24 liens justes sur 27, 1 en trop, aucune phrase refusée ([rapport](../../../backend/testdata/related/reports/2026-12-23-prompt-v2.md)). |
 
 ## Partie fixe
 
