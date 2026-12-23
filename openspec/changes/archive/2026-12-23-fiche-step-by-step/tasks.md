@@ -25,6 +25,6 @@ Tests come first in each group and carry the names of their scenarios. No contra
 
 - [x] 4.1 The inventory table of design.md checked line by line against the code; « À vérifier sur l'appareil » copied into the list of the grouped look of the redesign; nothing of it said as seen
 - [x] 4.2 `make check` green; `code-reviewer`, `/web-design-guidelines` and `/review-animations` on the uncommitted diff, findings settled; `/opsx:verify`
-- [ ] 4.3 `/opsx:archive` and post-archive: Purpose of `step-by-step` and of `item-fiche`, E10-10 in `docs/backlog.md`, graph
-- [ ] 4.4 Just before the merge: `main` merged into the branch, RG-150 settled against `main` and the open pull requests
-- [ ] 4.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 4.3 `/opsx:archive` and post-archive: Purpose of `step-by-step` and of `item-fiche`, E10-10 in `docs/backlog.md`, graph
+- [x] 4.4 Just before the merge: `main` merged into the branch, RG-150 settled against `main` and the open pull requests
+- [x] 4.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

@@ -648,7 +648,7 @@ Validée par Ghislain sur maquette le 22 décembre 2026. La direction artistique
 | E10-07 | Refaire la revue de la nuit en cartes : une carte par élément, qui suit le doigt et part vers sa catégorie, la fiche lisible en entier depuis sa carte, la liste d'avant dans « Tout voir », la reprise là où elle a été laissée (RG-148) | — | ✅ 2026-12-23 ([archive](../openspec/changes/archive/2026-12-23-review-deck/proposal.md)) |
 | E10-08 | Refaire la capture, les états vides et le lancement | — | À cadrer |
 | E10-09 | Ajouter l'écran « Plonger », après les autres | — | À cadrer |
-| E10-10 | Refaire « Pas à pas », après E10-05 : un tutoriel aussi, les quantités des ingrédients que l'étape nomme, la reprise à l'étape quittée tant que la fiche est ouverte (RG-150) | `fiche-step-by-step` | En cours |
+| E10-10 | Refaire « Pas à pas », après E10-05 : un tutoriel aussi, les quantités des ingrédients que l'étape nomme, la reprise à l'étape quittée tant que la fiche est ouverte (RG-150) | `fiche-step-by-step` | ✅ 23 décembre 2026 ([archive](../openspec/changes/archive/2026-12-23-fiche-step-by-step/proposal.md)) |
 
 ---
 
