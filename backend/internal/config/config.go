@@ -70,7 +70,7 @@ const (
 	defaultBatchSchedule    = "0 2 * * *"
 	defaultBackupSchedule   = "0 3 * * *"
 	defaultBackupDir        = "/backups"
-	defaultMonthlyBudgetUSD = 5.0
+	defaultMonthlyBudgetUSD = 7.0
 )
 
 // DefaultAnalysisModel is the model of the analysis unless ANALYSIS_MODEL is set, and the one

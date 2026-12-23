@@ -2,7 +2,7 @@
 
 Backlog story: **E9-12** (new, « Compléter une fiche par une recherche sur internet »).
 
-Rules: **RG-143 (new: the web supplement)**, **RG-145 (its part on the web; the rule comes with `related-items`)**; amended: **RG-12, RG-37, RG-79, RG-81, RG-91, RG-92, RG-95, RG-102, RG-105**; also RG-14, RG-27, RG-34, RG-39, RG-44, RG-62, RG-63, RG-64, RG-70, RG-75, RG-76, RG-80, RG-82, RG-90, RG-97 · ADRs: **a new one, ADR-0055 (a fiche is completed by a web search, apart from it)**, which amends ADR-0021 (default budget, share of the web); also ADR-0004, ADR-0005, ADR-0017, ADR-0018, ADR-0022, ADR-0023, ADR-0024, ADR-0027, ADR-0035, ADR-0043, ADR-0053.
+Rules: **RG-143 (new: the web supplement)**, **RG-145 (its part on the web; the rule comes with `related-items`)**; amended: **RG-12, RG-37, RG-79, RG-81, RG-91, RG-92, RG-95, RG-102, RG-105, RG-149**; also RG-14, RG-27, RG-34, RG-39, RG-44, RG-62, RG-63, RG-64, RG-70, RG-75, RG-76, RG-80, RG-82, RG-90, RG-97 · ADRs: **a new one, ADR-0055 (a fiche is completed by a web search, apart from it)**, which amends ADR-0021 (default budget, share of the web); also ADR-0004, ADR-0005, ADR-0017, ADR-0018, ADR-0022, ADR-0023, ADR-0024, ADR-0027, ADR-0035, ADR-0043, ADR-0053.
 
 Reserved numbers, settled against `main` just before the merge: migration `00037`, contract `0.27.0`, ADR-0055, RG-143. RG-138 and RG-139 do not exist and are not reused.
 

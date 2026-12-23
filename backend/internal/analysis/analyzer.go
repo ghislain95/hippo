@@ -108,6 +108,8 @@ type ToolCall struct {
 // Usage are the tokens of a request, the cache writes split by duration (RG-80, design D12).
 type Usage struct {
 	Input, Output, CacheWrite5m, CacheWrite1h, CacheRead int64
+	// WebSearches is how many times the service searched the web, zero for a request that does not ask.
+	WebSearches int
 }
 
 // Add returns the sum of u and v.
@@ -115,6 +117,7 @@ func (u Usage) Add(v Usage) Usage {
 	return Usage{
 		Input: u.Input + v.Input, Output: u.Output + v.Output, CacheWrite5m: u.CacheWrite5m + v.CacheWrite5m,
 		CacheWrite1h: u.CacheWrite1h + v.CacheWrite1h, CacheRead: u.CacheRead + v.CacheRead,
+		WebSearches: u.WebSearches + v.WebSearches,
 	}
 }
 

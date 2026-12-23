@@ -4,6 +4,8 @@
 
 Reserved, not final: migration **00037**, contract **0.27.0**, **ADR-0055**, **RG-143**, story **E9-12**. `main` holds 00031, 0.22.0, ADR-0051 and RG-141 on 22 December 2026; the changes in progress hold the numbers between (00032 to 00036, 0.23.0 to 0.26.0, ADR-0052 to 0054, RG-144, RG-145, RG-147, E9-08 to E9-11). The last change merged takes the highest number: goose would refuse a lower one on the NAS. The version of the app's local copy (9 on `main`, 10 taken twice by the open changes) is the next free one at the merge.
 
+State on 23 December 2026, once `related-items` was merged into this branch: it holds 00036, 0.26.0, RG-144, RG-145, RG-147 to RG-150; the five numbers reserved here are free, and no pull request is open.
+
 ## Context
 
 - `analysis-prompt-13` keeps, for a link only, a question to look for on the web (`items.web_question`): 200 characters at most, empty most of the time, never shown nor synced, and « the change that sends it must check privacy again ». Nothing reads it yet.
@@ -25,7 +27,7 @@ Read on 22 December 2026 in the documentation of Anthropic, never from memory.
 | Errors of the search come in a `200`, as an object in place of the results: `too_many_requests`, `invalid_tool_input`, `max_uses_exceeded`, `query_too_long`, `request_too_large`, `unavailable`; nothing found is an empty list | same page |
 | Since `web_search_20260209`, the results are filtered by code run at Anthropic, unless `allowed_callers` is `["direct"]`; the shape of the citations after this filter is not described | same page, [server tools](https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools) |
 | `stop_reason: "pause_turn"` when the loop of the server reaches its limit, 10 turns by default | [stop reasons](https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons) |
-| A forced tool starts the answer with its call and skips thinking; citations and structured outputs together are a `400` | [define tools](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools), [citations](https://platform.claude.com/docs/en/build-with-claude/citations) |
+| A forced tool starts the answer with its call and skips thinking; citations and structured outputs together are a `400`, or, with a web search, an answer without citations | [define tools](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools), [citations](https://platform.claude.com/docs/en/build-with-claude/citations), [structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) |
 | Haiku 5.5: 0.10 $ and 0.50 $ a million tokens up to 100,000 of prompt, five times more above; the batch halves the tokens, not the searches | [pricing](https://platform.claude.com/docs/en/about-claude/pricing) |
 | With a search tool, give the date of the day; `medium` effort and adaptive thinking, since `low` may skip a search and write its reasoning in the answer | [prompting Haiku 5.5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-haiku-5-5) |
 
@@ -82,7 +84,7 @@ messages: user: one JSON object: date, titre, question, fiche
 
 - **Two searches.** With one, a tool named badly gives nothing more; with two, the second takes the name the first one found. The documentation gives 1 to 3 for a single fact.
 - **The current version, called directly.** `direct` keeps the pages out of the code run at Anthropic and gives the citations their documented shape. `web_search_20250305`, the basic version, would do as well, but is no longer the one the documentation shows first.
-- **No forced tool**: the effect on what follows the search is not described, and the model must be free to answer `RIEN` for no more than its tokens. No structured output: it forbids citations.
+- **No forced tool**: the effect on what follows the search is not described, and the model must be free to answer `RIEN` for no more than its tokens. No structured output: its answer would carry no citations.
 - **No `web_fetch`** (appendix D), no `user_location`: the prompt says « en France » for a price or opening hours. A town would say where Ghislain lives.
 - **Blocked**: `instagram.com`, `facebook.com`, `tiktok.com`, `threads.net`, `threads.com`, `x.com`, `twitter.com`, `pinterest.com`, `linkedin.com`, `quora.com`: a page he could not read without an account proves nothing. A constant.
 - **`pause_turn` is not continued**: two searches do not reach 10 turns. It is read as an answer that gives nothing.
@@ -114,7 +116,9 @@ The AI that searches then never sees a word that only the note has: it cannot re
 4. `monthSpend` plus the highest cost under **the budget less 1 $**;
 5. the row of `web_calls` inserted with its highest cost.
 
-Anything else: nothing written, nothing leaves. After the answer, `SettleWebSearch` puts the real cost on the call and on the item, under a savepoint (RG-105); then `WriteWebSupplement` **reads the item again** with the conditions of point 1 but the note. An item made private meanwhile gets nothing, although the search is over: a block that appears on an item just marked « Privé » would look like a private item that was sent.
+`ReserveWebSearch` takes the `SpendLimits` of the other guards (the month, the budget). The bounds of point 2, the 3 $ and the 1 $ are constants of `internal/store`: no caller can pass weaker ones. The bound of an analysis counts every call of `web_calls` with the `analyzed_at` of the request, refused ones included; the one of 24 hours leaves out the calls that cost nothing.
+
+Anything else: nothing written, nothing leaves. After the answer, `SettleWebSearch` puts the real cost on the call and on the item, under a savepoint (RG-105); then `WriteWebSupplement` **reads the item again** with the conditions of point 1 but the note. The question is not compared either: a note that changes empties it (`analysis-prompt-13`), so comparing it would compare the note. `store.SearchWithdrawn` tells these refusals from a failure of the database. An item made private meanwhile gets nothing, although the search is over: a block that appears on an item just marked « Privé » would look like a private item that was sent.
 
 An item that becomes private later keeps its supplement, as it keeps its fiche (RG-14): it was written when the item was public, and is about the world, not about him. Nothing more is searched.
 
@@ -122,7 +126,7 @@ The mandatory test, `TestPrivateItemIsNeverSearched` in `internal/httpapi`, in t
 
 ### D7. The cost, its cap, the budget
 
-- **Highest cost**: 2 searches (0.02 $), 100,000 input tokens (0.01 $), 6,000 output tokens (0.003 $): **0.033 $**. The API has no cap on input tokens. So the settlement writes the **real** cost even above it, unlike the screen of the reels, and counts five times the prices above 100,000 tokens of the whole answer: the dearer of the two readings of the page.
+- **Highest cost**: 2 searches (0.02 $), 100,000 input tokens (0.01 $), 6,000 output tokens (0.003 $): **0.033 $**. The API has no cap on input tokens. So the settlement writes the **real** cost even above it, unlike the screen of the reels, and counts five times the prices above 100,000 tokens of the whole answer, those of the cache included, on all its tokens: the dearer of the two readings of the page.
 - **The web yields**: 3 $ a month, and nothing more once 1 $ of the budget is left. Both are constants. 1 $ is about a month of analyses at the usual volume: a flood of searches cannot keep a capture from being read.
 - **The default budget goes from 5 to 7 $** (Ghislain, 2026-12-22): `config.go`, `infra/docker-compose.yml`, `infra/docker-compose.local.yml`, `infra/.env.example`, the runbook, the glossary, `docs/spec-v1.md`, RG-81. **The NAS keeps the value written in its own configuration**, very probably 5, since the runbook asked to copy the example: Ghislain changes it (appendix E). If he does not, nothing breaks: the web stops at 4 $.
 - `monthSpend` gets one more `SELECT`; the guards of the night, of the immediate analysis, of the reels, of the comparisons and of the editions follow through it.
@@ -136,7 +140,7 @@ The text blocks are joined, then cut at line breaks: one line, one sentence. The
 3. its pages: `http(s)`, a host name with a dot, neither an IP address nor a local name, no credentials, no port, 2,000 characters at most; distinct; not the page of the item itself (compared as RG-05 does); the first three;
 4. `factcheck.Invented(line, cited passages, page titles, title, question, fiche) == 0`.
 
-The site is the host without `www.`, in its ASCII form (`xn--…`), so that a name that imitates another shows. The title of a page is chosen by the page: neither kept nor shown. The cited passage is not kept.
+The site is the host without `www.`, in its ASCII form (`xn--…`), so that a name that imitates another shows, and the address is kept with its host in that form. The store refuses a site that is not the host of its page: that name is what the user trusts (RG-145). The title of a page is chosen by the page: neither kept nor shown. The cited passage is not kept.
 
 **The check is strict on purpose, and may drop true sentences**: a passage has 150 characters at most, and the figure may stand just after. Rule set before the trial: if more than one true sentence in four is dropped for this, the wording of the prompt is corrected once (« un seul fait par phrase »), never the check. Fewer sentences beat a false price.
 
@@ -158,6 +162,8 @@ What the check does not see: a false claim without a figure, or a page that lies
 
 Nothing refreshes by itself: the date is always shown, and « Réanalyser » is the way to ask again. A price ages fast: a supplement of 30 days is still worth its reading, one of a year is judged by its date.
 
+**A search that found nothing** is written by `WriteWebSupplement` too, without a sentence: `web_analyzed_at` alone moves, without `change_seq`, and an older supplement stays with its date. The mark of an item whose supplement is less than 30 days old, or whose question holds a word of the note (D5), is the same write. The date of a supplement is the one of its writing, by the clock of the store. The removal leaves `web_analyzed_at` as it is: `web_removed` alone keeps the item out.
+
 **It rewrites nothing.** `WriteWebSupplement` and the removal write the `web_*` columns, `change_seq` and `updated_at`. `analyzed_at` does not move, so the item does not come back in the review and its reading position holds; `read_status` neither, so it does not come back in « À lire ».
 
 ### D10. Storage
@@ -177,6 +183,7 @@ CREATE TABLE web_calls (
     id            INTEGER PRIMARY KEY,
     user_id       TEXT    NOT NULL REFERENCES users (id),
     item_id       TEXT    NOT NULL,       -- no key: the cost outlives the item
+    analyzed_at   TEXT    NOT NULL,       -- the analysis of this item that the search follows
     model         TEXT    NOT NULL,
     searches      INTEGER,                -- null until answered
     input_tokens  INTEGER,
@@ -188,6 +195,8 @@ CREATE INDEX web_calls_month ON web_calls (user_id, created_at);
 ```
 
 `web_supplement` holds `{"sentences":[{"text":…,"sources":[{"site":…,"url":…}]}]}`. Columns rather than a table: one supplement per item at most, read and erased with it, as the voice and the screen of a reel. `DeleteItem` empties the seven columns. No row is written, `sync_sequence` untouched.
+
+`web_calls.analyzed_at` says which analysis a call follows, as in `comparison_calls`. Counting the calls made « since `analyzed_at` » would miss some: that date can be ahead of the clock, two analyses never having the same one (`nextAnalysisDate`).
 
 ### D11. The search finds it
 
@@ -219,7 +228,7 @@ The confirmation of « Réanalyser maintenant » keeps its words: the price it g
 
 ### D14. Export
 
-After the fiche, before « Dans tes autres fiches »: the heading, « Recherché et écrit par l'IA le 22 décembre 2026 », then each sentence as text, followed by its sites as safe links. The front matter does not change (RG-91). Private items are exported with theirs.
+After the fiche, before « Dans tes autres fiches »: the heading, « Recherché et écrit par l'IA le 22 décembre 2026 », then each sentence as text, followed by its sites as safe links, on one line, separated by a comma. The date is written by `capture.FrenchDay`, taken out of the title of an image. The front matter does not change (RG-91). Private items are exported with theirs.
 
 ### D15. The prompt and its trial
 
@@ -257,7 +266,7 @@ func OnlyInNote(note string, sources ...string) Words // Words.In(text string) b
 
 // store, all with user_id
 ItemsToSearch(ctx, userID string, limit int) ([]WebItem, error)
-ReserveWebSearch(ctx, userID string, call NewWebCall, limits WebLimits) (int64, error)
+ReserveWebSearch(ctx, userID string, call NewWebCall, limits SpendLimits) (int64, error)
 SettleWebSearch(ctx, userID string, id int64, used WebUsage) error
 WriteWebSupplement(ctx, userID string, r WebResult) (written bool, err error)
 RemoveWebSupplement(ctx, userID, itemID string) error
@@ -271,9 +280,11 @@ New, in `docs/metier.md`, « Fiche », before RG-144:
 
 > - **RG-143** — **Complément web.** Après l'analyse d'un lien public, quand l'IA a noté une question dont la réponse aiderait à comprendre ou à choisir (RG-34), Hippo la fait chercher sur internet, dans les minutes qui suivent : deux recherches au plus. Ce que l'IA trouve forme le **complément web**. Il s'affiche à part, sous la fiche, sous « Trouvé sur le web », avec la date de la recherche et la mention que l'IA l'a écrit. Hippo ne garde que les phrases qui citent leur page, six au plus, chacune avec le nom du site, qui ouvre cette page ; une phrase dont un chiffre n'est ni dans le passage cité ni dans la fiche est abandonnée. Sans rien de sûr et d'utile, rien ne s'affiche. La fiche n'est jamais réécrite ; le statut et la position de lecture ne bougent pas, et l'élément ne revient ni dans la revue ni dans « À lire ». Une réanalyse garde le complément ; s'il a plus de 30 jours, il est cherché de nouveau, et remplacé seulement si l'IA trouve quelque chose. L'utilisateur peut retirer le complément : Hippo ne cherche plus jamais pour cet élément. Un élément qui devient privé garde le sien, comme sa fiche (RG-14), et rien n'est plus cherché pour lui. Dix éléments par jour au plus, dans la limite de RG-81. Jamais pour un élément privé (RG-12), une note, une image, un lien gardé seul (RG-125) ou un lien sans contenu lu (RG-27). *(Ajoutée le 22 décembre 2026 avec Ghislain : compléter les fiches en cherchant sur internet quand l'IA le juge utile.)*
 
-RG-145, created by `related-items`, gets after « … sous « Dans tes autres fiches » (RG-144). »:
+RG-145, created by `fiche-redesign` and completed by `related-items`, gets after « … sous « Dans tes autres fiches » (RG-144). », and nothing else of it changes:
 
 > Ce qui vient d'internet est sous « Trouvé sur le web » (RG-143), avec la date de la recherche et le nom de chaque site.
+
+RG-149 (« Sommaire d'une fiche »), created by `fiche-redesign`, names what is under the fiche in the order of the screen: « … puis ce qui est dessous (le complément web, les liens avec d'autres fiches, les annotations, la note) … », dated « liens, puis complément web (RG-143), ajoutés le 23 décembre 2026 ». The spec `fiche-contents` gets its delta with the block, in task 7.6.
 
 In RG-81, « 5 $ par défaut » becomes « 7 $ par défaut ». Added at the end of each rule, all dated « *(Complétée le 22 décembre 2026 avec Ghislain : le complément web.)* »:
 

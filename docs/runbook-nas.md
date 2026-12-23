@@ -209,7 +209,7 @@ Conventions de ce document :
    | `BATCH_SCHEDULE` | `"0 2 * * *"` (heure de Paris) |
    | `BACKUP_SCHEDULE` | `"0 3 * * *"` (heure de Paris) ; seule la forme quotidienne `M H * * *` est acceptée, toute autre empêche Hippo de démarrer |
    | `BACKUP_HOST_DIR` | `/<volume>/Sauvegardes/hippo`, le dossier de la section 1, point 4 ; obligatoire, le compose refuse de démarrer sans. Jamais `BACKUP_DIR` ni `DATA_DIR` dans ce fichier : l'image les fixe |
-   | `MONTHLY_BUDGET_USD` | `5` (au-delà, plus d'analyse jusqu'au 1er du mois suivant, RG-81) |
+   | `MONTHLY_BUDGET_USD` | `7` (au-delà, plus d'analyse jusqu'au 1er du mois suivant, RG-81) |
    | `TZ` | `Europe/Paris` |
    | `TS_AUTHKEY` | la clé de la section 3, puis **effacée** après l'enrôlement (section 4) |
    | `HIPPO_IMAGE_TAG` | `sha-<7 caractères>` du point 3 ; obligatoire, le compose refuse de démarrer sans. C'est aussi le frein à main de la mise à jour automatique : `latest` la met en marche, un `sha-…` la suspend (section 11) |

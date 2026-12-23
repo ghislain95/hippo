@@ -256,7 +256,7 @@ func isHEIC(r io.ReaderAt, size int64) (bool, error) {
 	return false, nil
 }
 
-// frenchMonths are the month names of the dated title (RG-26).
+// frenchMonths are the month names of a date in full.
 var frenchMonths = [12]string{
 	"janvier", "février", "mars", "avril", "mai", "juin",
 	"juillet", "août", "septembre", "octobre", "novembre", "décembre",
@@ -273,10 +273,14 @@ func ImageTitle(userNote *string, now time.Time, loc *time.Location) string {
 			return title
 		}
 	}
-	day := now.In(loc)
-	dayNumber := strconv.Itoa(day.Day())
-	if day.Day() == 1 {
-		dayNumber = "1er"
+	return "Image du " + FrenchDay(now.In(loc))
+}
+
+// FrenchDay is the day of date in full, "<day> <month> <year>", "1er" for the first day of a month.
+func FrenchDay(date time.Time) string {
+	day := strconv.Itoa(date.Day())
+	if date.Day() == 1 {
+		day = "1er"
 	}
-	return "Image du " + dayNumber + " " + frenchMonths[day.Month()-1] + " " + strconv.Itoa(day.Year())
+	return day + " " + frenchMonths[date.Month()-1] + " " + strconv.Itoa(date.Year())
 }

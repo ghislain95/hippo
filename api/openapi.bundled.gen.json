@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Hippo API",
-    "version": "0.26.0",
+    "version": "0.27.0",
     "summary": "Personal second brain — capture, nightly analysis, reading.",
     "description": "Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share\nextension. This file is the source of truth (ADR-0017): the Go server and the TypeScript\ntypes are generated from it (ADR-0031), through `api/openapi.bundled.gen.json`, which\n`make generate` assembles with the fiche components of `api/fiches.gen.json` (ADR-0035).\n\n## Conventions\n\n- Every route lives under `/api` and requires `Authorization: Bearer <token>`, except\n  `/healthz` (ADR-0016). A missing or wrong token answers `401` before any routing.\n- JSON in `snake_case`; dates in ISO 8601 UTC (`format: date-time`).\n- Identifiers (ADR-0035): ULIDs for items, assets and batches; integers for categories,\n  tags, followed topics and sources of the watch; content types are named by their `key`. An item references its category, content\n  type and tags by identifier, never by name. A morning edition is named by its day, an event of\n  it by its place in its section to be followed, and by its `id`, with its edition's `made_at`,\n  to be marked read or dismissed. A followed event is named by a ULID the app chooses, so that it\n  can be stopped offline before its creation is answered (RG-102, RG-128).\n- Collections are paginated by cursor: query parameters `cursor` and `limit`; the response\n  carries `next_cursor`, `null` on the last page. Three exceptions: the review (`getReview`)\n  answers everything to review in one response, the list of the editions (`listEditions`)\n  holds 7 of them at most, and the shopping list (`getShoppingList`) and the followed events\n  (`listFollows`) are answered whole.\n- Nullability: a nullable value is declared on its property; in a `PATCH` body an absent\n  field changes nothing and an explicit `null` clears the value.\n- The fiche of an item is rendered by `fiche.template`, never by the item's content type:\n  the two differ after a type correction (RG-60), a type merge (RG-72) or for a type without\n  its own template (RG-57). `schema_version` tells which version of the fiche schema produced it (RG-64).\n- Operations and schemas are binding. The status codes and problem types listed for each\n  operation are provisional until the story that implements it, which amends them here\n  first.\n- An operation, request format or field declared here but not implemented yet answers\n  `501` with the problem type `urn:hippo:problem:not-implemented`.\n- The JSON body of an implemented operation is strict: a member this contract does not\n  declare, or data after the JSON value, answers `400` with `about:blank` before the\n  operation runs, so that a misspelt field is refused rather than silently ignored.\n- A JSON body is 1 MiB at most; a larger one answers `413` with `about:blank`. A\n  multipart body is 21 MiB at most, each of its text fields 1 MiB.\n- Every response carries `X-Content-Type-Options: nosniff`.\n\n## Problem types\n\nErrors use `application/problem+json` (RFC 9457, schema `Problem`); `detail` is in French\nand can be shown as is. Generic HTTP errors (`400` for a request that breaks this\ncontract, `401`, `404` for an unknown route or another user's resource, `415`) use\n`about:blank`. Business errors use one of these types:\n\n| Type (`urn:hippo:problem:…`) | Status | Meaning |\n| --- | --- | --- |\n| `invalid-url` | 400 | The URL of a capture is not a valid `http` or `https` URL (RG-02), nor is the address given for a source of the watch, which holds no user name nor password and 2,000 characters at most (RG-127) |\n| `empty-note` | 400 | The text of a note is empty (RG-02), for a capture or an edit |\n| `empty-capture` | 400 | The capture holds neither a URL, a note nor an image (RG-02) |\n| `ambiguous-capture` | 400 | The capture holds a URL and a note, or a note and a capture note (RG-07) |\n| `unsupported-image` | 400 | The image is not JPEG, PNG, HEIC or WebP (RG-02) |\n| `invalid-tag` | 400 | A tag name holds another character than unaccented lower-case letters, digits and dashes once normalised, or is empty (RG-58) |\n| `too-many-tags` | 400 | More than 5 distinct tags once normalised (RG-58, RG-60) |\n| `unknown-category` | 400 | The category is unknown, deleted or another user's (RG-50, RG-90) |\n| `no-main-category` | 400 | Other categories are given to an item left without a main one (RG-50) |\n| `unknown-content-type` | 400 | The content type is unknown, deleted or merged (RG-57, RG-72) |\n| `unknown-tag` | 400 | The tag is unknown, merged or another user's (RG-74, RG-90) |\n| `image-too-large` | 413 | The image exceeds 20 MB (RG-02) |\n| `private-item` | 409 | A private item is never sent to the AI nor reanalysed (RG-12, RG-14, RG-33) |\n| `link-only-item` | 409 | An article kept from an edition whose site refuses the AI is never sent to it (RG-33, RG-125) |\n| `budget-exceeded` | 409 | The monthly AI budget is reached (RG-81) |\n| `not-ready` | 409 | The item is still being extracted (RG-33) |\n| `already-submitted` | 409 | The item is already in tonight's batch (RG-33) |\n| `analysis-busy` | 409 | Another analysis is running (RG-33) |\n| `analysis-unavailable` | 503 | No usable answer can come from the AI service (RG-33) |\n| `not-retryable` | 409 | Only a failed or analysed item can be queued again (RG-35) |\n| `name-taken` | 409 | Another category under the same parent, another content type, or another tag of the user has this normalised name: at a creation, a renaming, a move or an arrangement (RG-54, RG-72, RG-74, RG-132). Another followed topic has it (RG-126) |\n| `category-loop` | 400 | A category can be placed neither under itself nor under a category below it, by an edit or by an arrangement (RG-51, RG-132) |\n| `category-not-empty` | 409 | Only an empty category can be deleted: no live item, private ones and those it is only another category of included, and no live subcategory, proposed ones included (RG-74) |\n| `invalid-merge-target` | 400 | A category, type or tag cannot be merged into itself, nor a category into one below it, at any level (RG-74) |\n| `type-has-template` | 409 | A content type with its own template, a starting type among them, is neither merged nor deleted (RG-72) |\n| `type-not-empty` | 409 | Only a content type without any live item, of any user, private ones included, can be deleted (RG-72) |\n| `sync-expired` | 410 | The sync token or cursor is no longer valid (older than 30 days, older than a purged tombstone, from another database or a restored backup): drop the cache and sync again without a token (ADR-0035) |\n| `address-not-public` | 400 | The address of a source, or the one it leads to, is local or private (RG-27, RG-127) |\n| `unknown-feed` | 400 | A source of the body is unknown, another user's or not in the catalogue (RG-90, RG-127) |\n| `unknown-topic` | 400 | A followed topic of the body is unknown or another user's (RG-90, RG-126) |\n| `already-followed` | 409 | The proposed topic is followed already, or the user has a source at this address already (RG-126, RG-127) |\n| `no-feed` | 409 | The site answers, but no feed is found there (RG-127) |\n| `site-unreachable` | 409 | The site of a source gives no usable answer in time (RG-127) |\n| `ai-refused` | 409 | The site refuses to be read by the AI: its source cannot serve a topic, but one the catalogue proposes it for (RG-112, RG-127); or every medium of an event refuses it: it cannot be followed (RG-128) |\n| `news-limit` | 409 | 20 topics are followed, or 120 sources read (RG-126, RG-127); or 10 events are followed (RG-128) |\n| `not-implemented` | 501 | Declared in this contract, not implemented yet |\n"
   },
@@ -172,7 +172,7 @@
       "get": {
         "operationId": "listItems",
         "summary": "List, filter and search items",
-        "description": "Live items of the user, private ones included (RG-11), as `ItemSummary` entries; deleted\nitems and other users' items are never listed (RG-90). Every filter combines with the\nothers and with `q` (RG-96).\n\n**Search** (`q`, RG-95): `q` is split on white space; each word must appear in the\ntitle, fiche, capture note, annotations or tag names of the item, as a whole word or as\nthe start of a word (`kube` finds « Kubernetes », `bernetes` does not), ignoring case and\naccents. The extracted content is not searched. `q` is plain text, never search syntax:\nquotes, `*`, `-`, `+`, `:`, parentheses and the words `AND`, `OR`, `NOT`, `NEAR` are\nordinary characters; a word cut by punctuation (`spring-boot`, `title:citron`) matches its\nparts in sequence. Words without any letter or digit are dropped; a `q` with no such word\nanswers an empty page with `next_cursor` null.\n\n**Order**: without `q`, newest capture first (`created_at`, then `id`, both\ndescending); a duplicate capture keeps the item's first `created_at` (RG-04). With a\n`category` filter and no `q`, pinned items come first, then the others, each group\nnewest first (RG-77). Without `category`, with `unsorted=true` (À trier is not a\ncategory) or with `q`, pinned items are not put first. With `q`, by relevance, a match in\nthe title weighing more than elsewhere, then newest first, a `category` filter included.\n\n**Filters**: `pinned=false` and `unsorted=false` filter nothing. An unknown, deleted or\nanother user's `type`, `category` or `tag` answers `200` with an empty page.\n`unsorted=true` with `category` answers an empty page.\n\n**Pages**: `next_cursor` is bound to the filters and `q` of the request that issued it\n(not to `limit`, which may change between pages). Without `q`, an item captured or\ndeleted between two pages does not shift the next page. With `q`, pages follow each\nother while the library does not change; they are not guaranteed stable when it changes\n(an entry may repeat or be skipped).\n\n`400` (`about:blank`): `limit` outside 1 to 100, an empty `q`, a `type` that is not a\ncontent type key, a `status` or `read_status` outside its values, more than 20 distinct\n`tag` values, a `cursor` that cannot be read, a sync cursor, or a cursor sent with other\nfilters or another `q` than the request that issued it.\n",
+        "description": "Live items of the user, private ones included (RG-11), as `ItemSummary` entries; deleted\nitems and other users' items are never listed (RG-90). Every filter combines with the\nothers and with `q` (RG-96).\n\n**Search** (`q`, RG-95): `q` is split on white space; each word must appear in the\ntitle, fiche, sentences found on the web (RG-143), capture note, annotations or tag names of\nthe item, as a whole word or as the start of a word (`kube` finds « Kubernetes », `bernetes` does not), ignoring case and\naccents. The extracted content is not searched. `q` is plain text, never search syntax:\nquotes, `*`, `-`, `+`, `:`, parentheses and the words `AND`, `OR`, `NOT`, `NEAR` are\nordinary characters; a word cut by punctuation (`spring-boot`, `title:citron`) matches its\nparts in sequence. Words without any letter or digit are dropped; a `q` with no such word\nanswers an empty page with `next_cursor` null.\n\n**Order**: without `q`, newest capture first (`created_at`, then `id`, both\ndescending); a duplicate capture keeps the item's first `created_at` (RG-04). With a\n`category` filter and no `q`, pinned items come first, then the others, each group\nnewest first (RG-77). Without `category`, with `unsorted=true` (À trier is not a\ncategory) or with `q`, pinned items are not put first. With `q`, by relevance, a match in\nthe title weighing more than elsewhere, then newest first, a `category` filter included.\n\n**Filters**: `pinned=false` and `unsorted=false` filter nothing. An unknown, deleted or\nanother user's `type`, `category` or `tag` answers `200` with an empty page.\n`unsorted=true` with `category` answers an empty page.\n\n**Pages**: `next_cursor` is bound to the filters and `q` of the request that issued it\n(not to `limit`, which may change between pages). Without `q`, an item captured or\ndeleted between two pages does not shift the next page. With `q`, pages follow each\nother while the library does not change; they are not guaranteed stable when it changes\n(an entry may repeat or be skipped).\n\n`400` (`about:blank`): `limit` outside 1 to 100, an empty `q`, a `type` that is not a\ncontent type key, a `status` or `read_status` outside its values, more than 20 distinct\n`tag` values, a `cursor` that cannot be read, a sync cursor, or a cursor sent with other\nfilters or another `q` than the request that issued it.\n",
         "tags": [
           "items"
         ],
@@ -284,7 +284,7 @@
       "get": {
         "operationId": "getItem",
         "summary": "Item detail",
-        "description": "The live item of the user, private or not (RG-11), complete: fiche, content type key,\ncategory id, ids of its other categories and of its tags in ascending order, images and\nlinks with other items (RG-144), the same body capture and `PATCH` answer. Never its extracted content (`content_text`). An unknown, deleted, another\nuser's (RG-90) or malformed `item_id` answers `404` with `about:blank`, as `PATCH` does.\n",
+        "description": "The live item of the user, private or not (RG-11), complete: fiche, content type key,\ncategory id, ids of its other categories and of its tags in ascending order, images,\nlinks with other items (RG-144) and what was found on the web about it (RG-143), the same\nbody capture and `PATCH` answer. Never its extracted content (`content_text`). An unknown, deleted, another\nuser's (RG-90) or malformed `item_id` answers `404` with `about:blank`, as `PATCH` does.\n",
         "tags": [
           "items"
         ],
@@ -350,7 +350,7 @@
       "delete": {
         "operationId": "deleteItem",
         "summary": "Delete an item",
-        "description": "Deletes the item for good (RG-79): its fiche, extracted content, note, annotations,\nURL, other categories, tags, images and links with other items, on both sides (RG-144); only a\ntombstone `{id, deleted_at}` stays for the sync, purged after 30 days. Capturing the same link or replaying the same `client_id` afterwards\ncreates a new item. An item in tonight's batch or under an immediate analysis can be\ndeleted; its result is dropped. Deleting an item already deleted and not purged yet\nanswers `204`, so that a delete replayed by the app's offline queue succeeds; an\nunknown, purged, another user's (RG-90) or malformed `item_id` answers `404`. A `404`\nreplayed from the app's queue drops the entry.\n",
+        "description": "Deletes the item for good (RG-79): its fiche, extracted content, note, annotations,\nURL, other categories, tags, images, links with other items, on both sides (RG-144), and\nwhat was found on the web about it (RG-143); only a\ntombstone `{id, deleted_at}` stays for the sync, purged after 30 days. Capturing the same link or replaying the same `client_id` afterwards\ncreates a new item. An item in tonight's batch or under an immediate analysis can be\ndeleted; its result is dropped. Deleting an item already deleted and not purged yet\nanswers `204`, so that a delete replayed by the app's offline queue succeeds; an\nunknown, purged, another user's (RG-90) or malformed `item_id` answers `404`. A `404`\nreplayed from the app's queue drops the entry.\n",
         "tags": [
           "items"
         ],
@@ -427,6 +427,32 @@
         "operationId": "removeRelatedItem",
         "summary": "Remove the link between two items",
         "description": "Removes the link between the two items for good, whichever is named first: neither carries it\nany more, the next sync brings both, and Hippo never compares nor links them again, even after\na new analysis (RG-144). Neither fiche changes. A link that a new analysis, or an item made\nprivate, undid since the last sync of the app is removed for good too, with a `204`. A link\nthe user removed already answers `204` and changes nothing. An unknown, deleted, another\nuser's (RG-90) or malformed identifier, and two items never compared, answer `404`. The app\nsends it online only (RG-102).\n",
+        "tags": [
+          "items"
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed, now or before."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/items/{item_id}/web-supplement": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ItemId"
+        }
+      ],
+      "delete": {
+        "operationId": "removeWebSupplement",
+        "summary": "Remove what was found on the web",
+        "description": "Removes the web supplement of the item for good (RG-143): the item no longer carries it, the\nnext sync brings it, and Hippo never searches the web for this item again, even after a new\nanalysis. The fiche does not change. A supplement the user removed already answers `204` and\nchanges nothing. An unknown, deleted, another user's (RG-90) or malformed `item_id`, and an\nitem without supplement, answer `404`. The app sends it online only (RG-102).\n",
         "tags": [
           "items"
         ],
@@ -2261,7 +2287,7 @@
       "get": {
         "operationId": "exportArchive",
         "summary": "Markdown export",
-        "description": "A zip archive of every live item of the user, private ones included, with one Markdown\nfile per item in one folder per category (`À trier/` for an item without one), each with\nits front matter, capture note, fiche, links with other items (RG-144), annotations and\nimages (RG-91, RG-92). Generated on demand, never stored.\n\nThe body is streamed as it is built, without `Content-Length`: the size is not known in\nadvance. A failure before the first byte answers `500`. A failure after it aborts the\ntransfer, so that the client never receives a truncated archive that reads as complete:\na client must treat a transfer error as a failed export. The transfer lasts as long as\nthe client keeps reading, up to 2 hours, and is aborted after 2 minutes without any byte\naccepted.\n\n`HEAD` answers the headers only and builds nothing.\n\nThe app downloads the archive natively, to a file, not through the generated JSON\nclient: a body of hundreds of MB does not belong in JavaScript memory.\n",
+        "description": "A zip archive of every live item of the user, private ones included, with one Markdown\nfile per item in one folder per category (`À trier/` for an item without one), each with\nits front matter, capture note, fiche, what was found on the web (RG-143), links with other\nitems (RG-144), annotations and images (RG-91, RG-92). Generated on demand, never stored.\n\nThe body is streamed as it is built, without `Content-Length`: the size is not known in\nadvance. A failure before the first byte answers `500`. A failure after it aborts the\ntransfer, so that the client never receives a truncated archive that reads as complete:\na client must treat a transfer error as a failed export. The transfer lasts as long as\nthe client keeps reading, up to 2 hours, and is aborted after 2 minutes without any byte\naccepted.\n\n`HEAD` answers the headers only and builds nothing.\n\nThe app downloads the archive natively, to a file, not through the generated JSON\nclient: a body of hundreds of MB does not belong in JavaScript memory.\n",
         "tags": [
           "sync"
         ],
@@ -2886,6 +2912,77 @@
           "completes"
         ]
       },
+      "WebSupplement": {
+        "type": "object",
+        "description": "What the AI found by searching the web about a public link after its analysis, apart from the\nfiche, which it never changes (RG-143). Every sentence is written by the AI and cites its\npages (RG-145).\n",
+        "required": [
+          "searched_at",
+          "sentences"
+        ],
+        "properties": {
+          "searched_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the web was searched, shown with the sentences; nothing refreshes them by itself."
+          },
+          "sentences": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "description": "In the order of the answer, the most useful first.",
+            "items": {
+              "$ref": "#/components/schemas/WebSentence"
+            }
+          }
+        }
+      },
+      "WebSentence": {
+        "type": "object",
+        "description": "A sentence of a web supplement, with the pages it cites.",
+        "required": [
+          "text",
+          "sources"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "One sentence in French written by the AI, on one line, without web address."
+          },
+          "sources": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "description": "The pages it cites, each once.",
+            "items": {
+              "$ref": "#/components/schemas/WebSource"
+            }
+          }
+        }
+      },
+      "WebSource": {
+        "type": "object",
+        "description": "A page cited by a sentence of a web supplement. Its address comes from the citation of the search service, never from the text of the AI.",
+        "required": [
+          "site",
+          "url"
+        ],
+        "properties": {
+          "site": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 253,
+            "description": "The host of `url` without `www.`, in its ASCII form; never the title the page gives itself."
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "The address of the page, `http` or `https`, without credentials nor port."
+          }
+        }
+      },
       "ItemSummary": {
         "type": "object",
         "description": "An item as shown in a list (cards of the library and of the review).",
@@ -3075,6 +3172,7 @@
           "assets",
           "cover",
           "related",
+          "web_supplement",
           "created_at",
           "updated_at",
           "extracted_at",
@@ -3278,7 +3376,7 @@
             ],
             "format": "int64",
             "minimum": 1,
-            "description": "What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106), the reading of its screen (RG-107) and the comparisons with other items made after its analysis (RG-144); null when nothing was counted."
+            "description": "What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106), the reading of its screen (RG-107), the comparisons with other items made after its analysis (RG-144) and its web searches, the price of the searches included (RG-143); null when nothing was counted."
           },
           "reel_sources": {
             "description": "Null for an item neither listened to nor looked at - anything but an Instagram reel or post, a private one, one not analysed since it is listened to and looked at, or any item of a backend without key of the AI service.",
@@ -3314,6 +3412,17 @@
             "items": {
               "$ref": "#/components/schemas/RelatedItem"
             }
+          },
+          "web_supplement": {
+            "description": "What was found on the web about it (RG-143); null for an item without any, whether it was never searched, nothing was found or the user removed it.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WebSupplement"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "created_at": {
             "type": "string",
@@ -5875,7 +5984,7 @@
           "month_cost_usd": {
             "type": "number",
             "format": "double",
-            "description": "Recorded AI cost of the current calendar month in Paris time, from the tokens really used (RG-80, RG-82) - the user's batches, by the month they were sent, immediate analyses, transcriptions and screen calls of reels (RG-106, RG-107), comparisons of two items (RG-144) and calls of the morning editions (RG-121). A batch still in progress counts once its cost is recorded; a transcription, a screen call, a comparison or a call of an edition that got no answer counts its highest possible cost. The very sum the budget guards compare; unrounded."
+            "description": "Recorded AI cost of the current calendar month in Paris time, from the tokens really used (RG-80, RG-82) - the user's batches, by the month they were sent, immediate analyses, transcriptions and screen calls of reels (RG-106, RG-107), comparisons of two items (RG-144), web searches, the price of the searches included (RG-143), and calls of the morning editions (RG-121). A batch still in progress counts once its cost is recorded; a transcription, a screen call, a comparison, a web search or a call of an edition that got no answer counts its highest possible cost. The very sum the budget guards compare; unrounded."
           },
           "monthly_budget_usd": {
             "type": "number",
