@@ -560,7 +560,7 @@ func syncItems(ctx context.Context, tx *sql.Tx, userID string, ids []any) ([]Ite
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("read synced items: %w", err)
 	}
-	if err := loadRelated(ctx, tx, userID, items); err != nil {
+	if err := loadParts(ctx, tx, userID, items); err != nil {
 		return nil, fmt.Errorf("read synced items: %w", err)
 	}
 	byID := make(map[string]Item, len(items))

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Hippo API",
-    "version": "0.25.0",
+    "version": "0.26.0",
     "summary": "Personal second brain — capture, nightly analysis, reading.",
     "description": "Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share\nextension. This file is the source of truth (ADR-0017): the Go server and the TypeScript\ntypes are generated from it (ADR-0031), through `api/openapi.bundled.gen.json`, which\n`make generate` assembles with the fiche components of `api/fiches.gen.json` (ADR-0035).\n\n## Conventions\n\n- Every route lives under `/api` and requires `Authorization: Bearer <token>`, except\n  `/healthz` (ADR-0016). A missing or wrong token answers `401` before any routing.\n- JSON in `snake_case`; dates in ISO 8601 UTC (`format: date-time`).\n- Identifiers (ADR-0035): ULIDs for items, assets and batches; integers for categories,\n  tags, followed topics and sources of the watch; content types are named by their `key`. An item references its category, content\n  type and tags by identifier, never by name. A morning edition is named by its day, an event of\n  it by its place in its section to be followed, and by its `id`, with its edition's `made_at`,\n  to be marked read or dismissed. A followed event is named by a ULID the app chooses, so that it\n  can be stopped offline before its creation is answered (RG-102, RG-128).\n- Collections are paginated by cursor: query parameters `cursor` and `limit`; the response\n  carries `next_cursor`, `null` on the last page. Three exceptions: the review (`getReview`)\n  answers everything to review in one response, the list of the editions (`listEditions`)\n  holds 7 of them at most, and the shopping list (`getShoppingList`) and the followed events\n  (`listFollows`) are answered whole.\n- Nullability: a nullable value is declared on its property; in a `PATCH` body an absent\n  field changes nothing and an explicit `null` clears the value.\n- The fiche of an item is rendered by `fiche.template`, never by the item's content type:\n  the two differ after a type correction (RG-60), a type merge (RG-72) or for a type without\n  its own template (RG-57). `schema_version` tells which version of the fiche schema produced it (RG-64).\n- Operations and schemas are binding. The status codes and problem types listed for each\n  operation are provisional until the story that implements it, which amends them here\n  first.\n- An operation, request format or field declared here but not implemented yet answers\n  `501` with the problem type `urn:hippo:problem:not-implemented`.\n- The JSON body of an implemented operation is strict: a member this contract does not\n  declare, or data after the JSON value, answers `400` with `about:blank` before the\n  operation runs, so that a misspelt field is refused rather than silently ignored.\n- A JSON body is 1 MiB at most; a larger one answers `413` with `about:blank`. A\n  multipart body is 21 MiB at most, each of its text fields 1 MiB.\n- Every response carries `X-Content-Type-Options: nosniff`.\n\n## Problem types\n\nErrors use `application/problem+json` (RFC 9457, schema `Problem`); `detail` is in French\nand can be shown as is. Generic HTTP errors (`400` for a request that breaks this\ncontract, `401`, `404` for an unknown route or another user's resource, `415`) use\n`about:blank`. Business errors use one of these types:\n\n| Type (`urn:hippo:problem:…`) | Status | Meaning |\n| --- | --- | --- |\n| `invalid-url` | 400 | The URL of a capture is not a valid `http` or `https` URL (RG-02), nor is the address given for a source of the watch, which holds no user name nor password and 2,000 characters at most (RG-127) |\n| `empty-note` | 400 | The text of a note is empty (RG-02), for a capture or an edit |\n| `empty-capture` | 400 | The capture holds neither a URL, a note nor an image (RG-02) |\n| `ambiguous-capture` | 400 | The capture holds a URL and a note, or a note and a capture note (RG-07) |\n| `unsupported-image` | 400 | The image is not JPEG, PNG, HEIC or WebP (RG-02) |\n| `invalid-tag` | 400 | A tag name holds another character than unaccented lower-case letters, digits and dashes once normalised, or is empty (RG-58) |\n| `too-many-tags` | 400 | More than 5 distinct tags once normalised (RG-58, RG-60) |\n| `unknown-category` | 400 | The category is unknown, deleted or another user's (RG-50, RG-90) |\n| `no-main-category` | 400 | Other categories are given to an item left without a main one (RG-50) |\n| `unknown-content-type` | 400 | The content type is unknown, deleted or merged (RG-57, RG-72) |\n| `unknown-tag` | 400 | The tag is unknown, merged or another user's (RG-74, RG-90) |\n| `image-too-large` | 413 | The image exceeds 20 MB (RG-02) |\n| `private-item` | 409 | A private item is never sent to the AI nor reanalysed (RG-12, RG-14, RG-33) |\n| `link-only-item` | 409 | An article kept from an edition whose site refuses the AI is never sent to it (RG-33, RG-125) |\n| `budget-exceeded` | 409 | The monthly AI budget is reached (RG-81) |\n| `not-ready` | 409 | The item is still being extracted (RG-33) |\n| `already-submitted` | 409 | The item is already in tonight's batch (RG-33) |\n| `analysis-busy` | 409 | Another analysis is running (RG-33) |\n| `analysis-unavailable` | 503 | No usable answer can come from the AI service (RG-33) |\n| `not-retryable` | 409 | Only a failed or analysed item can be queued again (RG-35) |\n| `name-taken` | 409 | Another category under the same parent, another content type, or another tag of the user has this normalised name: at a creation, a renaming, a move or an arrangement (RG-54, RG-72, RG-74, RG-132). Another followed topic has it (RG-126) |\n| `category-loop` | 400 | A category can be placed neither under itself nor under a category below it, by an edit or by an arrangement (RG-51, RG-132) |\n| `category-not-empty` | 409 | Only an empty category can be deleted: no live item, private ones and those it is only another category of included, and no live subcategory, proposed ones included (RG-74) |\n| `invalid-merge-target` | 400 | A category, type or tag cannot be merged into itself, nor a category into one below it, at any level (RG-74) |\n| `type-has-template` | 409 | A content type with its own template, a starting type among them, is neither merged nor deleted (RG-72) |\n| `type-not-empty` | 409 | Only a content type without any live item, of any user, private ones included, can be deleted (RG-72) |\n| `sync-expired` | 410 | The sync token or cursor is no longer valid (older than 30 days, older than a purged tombstone, from another database or a restored backup): drop the cache and sync again without a token (ADR-0035) |\n| `address-not-public` | 400 | The address of a source, or the one it leads to, is local or private (RG-27, RG-127) |\n| `unknown-feed` | 400 | A source of the body is unknown, another user's or not in the catalogue (RG-90, RG-127) |\n| `unknown-topic` | 400 | A followed topic of the body is unknown or another user's (RG-90, RG-126) |\n| `already-followed` | 409 | The proposed topic is followed already, or the user has a source at this address already (RG-126, RG-127) |\n| `no-feed` | 409 | The site answers, but no feed is found there (RG-127) |\n| `site-unreachable` | 409 | The site of a source gives no usable answer in time (RG-127) |\n| `ai-refused` | 409 | The site refuses to be read by the AI: its source cannot serve a topic, but one the catalogue proposes it for (RG-112, RG-127); or every medium of an event refuses it: it cannot be followed (RG-128) |\n| `news-limit` | 409 | 20 topics are followed, or 120 sources read (RG-126, RG-127); or 10 events are followed (RG-128) |\n| `not-implemented` | 501 | Declared in this contract, not implemented yet |\n"
   },
@@ -284,7 +284,7 @@
       "get": {
         "operationId": "getItem",
         "summary": "Item detail",
-        "description": "The live item of the user, private or not (RG-11), complete: fiche, content type key,\ncategory id, ids of its other categories and of its tags in ascending order and images, the\nsame body capture and `PATCH` answer. Never its extracted content (`content_text`). An unknown, deleted, another\nuser's (RG-90) or malformed `item_id` answers `404` with `about:blank`, as `PATCH` does.\n",
+        "description": "The live item of the user, private or not (RG-11), complete: fiche, content type key,\ncategory id, ids of its other categories and of its tags in ascending order, images and\nlinks with other items (RG-144), the same body capture and `PATCH` answer. Never its extracted content (`content_text`). An unknown, deleted, another\nuser's (RG-90) or malformed `item_id` answers `404` with `about:blank`, as `PATCH` does.\n",
         "tags": [
           "items"
         ],
@@ -310,7 +310,7 @@
       "patch": {
         "operationId": "updateItem",
         "summary": "Correct, pin, annotate an item",
-        "description": "Applies every member of the body in one write, all or nothing: when one member is\nrefused, nothing is applied. An absent member changes nothing; `null` clears\n`category_id` (back to À trier), `annotations` and `user_note`; `null` for any other\nmember answers `400 about:blank`. A write advances `updated_at` and the modification\nsequence once; a body that changes nothing writes nothing (RG-77, RG-78).\n\n**Corrections** (RG-60): a `content_type`, `category_id`, `secondary_category_ids` or\n`tags` set to a value different from the current one adds `content_type`, `category` (for\nthe main category and the others alike) or `tags` to `user_edited`, once; the current value\nsent again records nothing (tags and other categories compared as sets). No reanalysis\noverwrites a correction (RG-61). A content type or category may be a proposed one; choosing\nit does not accept it. Changing the content type keeps the\nfiche with its own template and queues no reanalysis (RG-63): render by\n`fiche.template`. An unknown or deleted content type answers `unknown-content-type`; an\nunknown, deleted or another user's category answers `unknown-category` (RG-90).\n\n**Categories** (RG-50): `category_id` is the main one; it leaves the others as they are, but\nthe one that becomes the main one. `secondary_category_ids` replaces the others, as a set:\na repeated id counts once, the main one is left out, at any place of the tree. `null` for\n`category_id` takes the item out of every category. Other categories for an item left\nwithout a main one answer `no-main-category`.\n\n**Tags** replace the item's tags by name: each name is normalised as the AI's tags are\n(lower case, no accent, spaces and `_` as dashes, 40 characters at most, RG-58),\nduplicates merged, a name without a live tag of the user creating one. `[]` removes\nevery tag. A name that stays empty or holds another character than unaccented\nlower-case letters, digits and dashes answers `invalid-tag`; more than 5 distinct names\nonce normalised answer `too-many-tags`.\n\n**Annotations and note**: `annotations` and `user_note` are trimmed (RG-09), inner\nwhitespace kept; blank clears them. For a `note` item, `user_note` is its text: blank or\n`null` answers `empty-note` (RG-02). Until the item is first analysed, a new `user_note`\nrecomputes its provisional title as a capture does (RG-26); a link's title never\nfollows its note. Nothing is reanalysed.\n\n**Privacy**: changing the private flag never changes the processing status (RG-14).\nUnchecking private puts an item without fiche back in the analysis queue: an\n`extracted` item that is no longer private is selected by the nightly batch again. An\nanalysed item keeps its fiche and is not reanalysed (reanalysis is asked by hand); a\n`failed` item waits for « Relancer » (RG-35). Checking private keeps the status and the\nfiche, cancels a queued reanalysis, and keeps the item from the AI (RG-12).\n",
+        "description": "Applies every member of the body in one write, all or nothing: when one member is\nrefused, nothing is applied. An absent member changes nothing; `null` clears\n`category_id` (back to À trier), `annotations` and `user_note`; `null` for any other\nmember answers `400 about:blank`. A write advances `updated_at` and the modification\nsequence once; a body that changes nothing writes nothing (RG-77, RG-78).\n\n**Corrections** (RG-60): a `content_type`, `category_id`, `secondary_category_ids` or\n`tags` set to a value different from the current one adds `content_type`, `category` (for\nthe main category and the others alike) or `tags` to `user_edited`, once; the current value\nsent again records nothing (tags and other categories compared as sets). No reanalysis\noverwrites a correction (RG-61). A content type or category may be a proposed one; choosing\nit does not accept it. Changing the content type keeps the\nfiche with its own template and queues no reanalysis (RG-63): render by\n`fiche.template`. An unknown or deleted content type answers `unknown-content-type`; an\nunknown, deleted or another user's category answers `unknown-category` (RG-90).\n\n**Categories** (RG-50): `category_id` is the main one; it leaves the others as they are, but\nthe one that becomes the main one. `secondary_category_ids` replaces the others, as a set:\na repeated id counts once, the main one is left out, at any place of the tree. `null` for\n`category_id` takes the item out of every category. Other categories for an item left\nwithout a main one answer `no-main-category`.\n\n**Tags** replace the item's tags by name: each name is normalised as the AI's tags are\n(lower case, no accent, spaces and `_` as dashes, 40 characters at most, RG-58),\nduplicates merged, a name without a live tag of the user creating one. `[]` removes\nevery tag. A name that stays empty or holds another character than unaccented\nlower-case letters, digits and dashes answers `invalid-tag`; more than 5 distinct names\nonce normalised answer `too-many-tags`.\n\n**Annotations and note**: `annotations` and `user_note` are trimmed (RG-09), inner\nwhitespace kept; blank clears them. For a `note` item, `user_note` is its text: blank or\n`null` answers `empty-note` (RG-02). Until the item is first analysed, a new `user_note`\nrecomputes its provisional title as a capture does (RG-26); a link's title never\nfollows its note. Nothing is reanalysed.\n\n**Privacy**: changing the private flag never changes the processing status (RG-14).\nUnchecking private puts an item without fiche back in the analysis queue: an\n`extracted` item that is no longer private is selected by the nightly batch again. An\nanalysed item keeps its fiche and is not reanalysed (reanalysis is asked by hand); a\n`failed` item waits for « Relancer » (RG-35). Checking private keeps the status and the\nfiche, cancels a queued reanalysis, keeps the item from the AI (RG-12), and removes its\nlinks with other items, on both sides; making it public again brings none back by itself\n(RG-144).\n",
         "tags": [
           "items"
         ],
@@ -350,7 +350,7 @@
       "delete": {
         "operationId": "deleteItem",
         "summary": "Delete an item",
-        "description": "Deletes the item for good (RG-79): its fiche, extracted content, note, annotations,\nURL, other categories, tags and images; only a tombstone `{id, deleted_at}` stays for the sync, purged\nafter 30 days. Capturing the same link or replaying the same `client_id` afterwards\ncreates a new item. An item in tonight's batch or under an immediate analysis can be\ndeleted; its result is dropped. Deleting an item already deleted and not purged yet\nanswers `204`, so that a delete replayed by the app's offline queue succeeds; an\nunknown, purged, another user's (RG-90) or malformed `item_id` answers `404`. A `404`\nreplayed from the app's queue drops the entry.\n",
+        "description": "Deletes the item for good (RG-79): its fiche, extracted content, note, annotations,\nURL, other categories, tags, images and links with other items, on both sides (RG-144); only a\ntombstone `{id, deleted_at}` stays for the sync, purged after 30 days. Capturing the same link or replaying the same `client_id` afterwards\ncreates a new item. An item in tonight's batch or under an immediate analysis can be\ndeleted; its result is dropped. Deleting an item already deleted and not purged yet\nanswers `204`, so that a delete replayed by the app's offline queue succeeds; an\nunknown, purged, another user's (RG-90) or malformed `item_id` answers `404`. A `404`\nreplayed from the app's queue drops the entry.\n",
         "tags": [
           "items"
         ],
@@ -404,6 +404,35 @@
           "400": {
             "description": "`about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, `null`, a position outside 0 to 1, a forced status other than `read` or `to_read`).",
             "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/items/{item_id}/related/{other_id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ItemId"
+        },
+        {
+          "$ref": "#/components/parameters/OtherItemId"
+        }
+      ],
+      "delete": {
+        "operationId": "removeRelatedItem",
+        "summary": "Remove the link between two items",
+        "description": "Removes the link between the two items for good, whichever is named first: neither carries it\nany more, the next sync brings both, and Hippo never compares nor links them again, even after\na new analysis (RG-144). Neither fiche changes. A link the user removed already answers `204`\nand changes nothing. An unknown, deleted, another user's (RG-90) or malformed identifier, and\ntwo items without a link, answer `404`. The app sends it online only (RG-102).\n",
+        "tags": [
+          "items"
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed, now or before."
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -2232,7 +2261,7 @@
       "get": {
         "operationId": "exportArchive",
         "summary": "Markdown export",
-        "description": "A zip archive of every live item of the user, private ones included, with one Markdown\nfile per item in one folder per category (`À trier/` for an item without one), each with\nits front matter, capture note, fiche, annotations and images (RG-91, RG-92). Generated\non demand, never stored.\n\nThe body is streamed as it is built, without `Content-Length`: the size is not known in\nadvance. A failure before the first byte answers `500`. A failure after it aborts the\ntransfer, so that the client never receives a truncated archive that reads as complete:\na client must treat a transfer error as a failed export. The transfer lasts as long as\nthe client keeps reading, up to 2 hours, and is aborted after 2 minutes without any byte\naccepted.\n\n`HEAD` answers the headers only and builds nothing.\n\nThe app downloads the archive natively, to a file, not through the generated JSON\nclient: a body of hundreds of MB does not belong in JavaScript memory.\n",
+        "description": "A zip archive of every live item of the user, private ones included, with one Markdown\nfile per item in one folder per category (`À trier/` for an item without one), each with\nits front matter, capture note, fiche, links with other items (RG-144), annotations and\nimages (RG-91, RG-92). Generated on demand, never stored.\n\nThe body is streamed as it is built, without `Content-Length`: the size is not known in\nadvance. A failure before the first byte answers `500`. A failure after it aborts the\ntransfer, so that the client never receives a truncated archive that reads as complete:\na client must treat a transfer error as a failed export. The transfer lasts as long as\nthe client keeps reading, up to 2 hours, and is aborted after 2 minutes without any byte\naccepted.\n\n`HEAD` answers the headers only and builds nothing.\n\nThe app downloads the archive natively, to a file, not through the generated JSON\nclient: a body of hundreds of MB does not belong in JavaScript memory.\n",
         "tags": [
           "sync"
         ],
@@ -2337,6 +2366,15 @@
         "name": "item_id",
         "in": "path",
         "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/Ulid"
+        }
+      },
+      "OtherItemId": {
+        "name": "other_id",
+        "in": "path",
+        "required": true,
+        "description": "The other item of a link (`RelatedItem.item_id`).",
         "schema": {
           "$ref": "#/components/schemas/Ulid"
         }
@@ -2816,6 +2854,38 @@
           }
         }
       },
+      "RelatedItem": {
+        "type": "object",
+        "description": "A link with another item whose fiche speaks of the same precise thing (RG-144). The same\nsentence is on both items. The title of the other one is not repeated here: the app reads it\nin its copy, and shows no link to an item the copy does not hold.\n",
+        "required": [
+          "item_id",
+          "relation",
+          "adds"
+        ],
+        "properties": {
+          "item_id": {
+            "description": "The other item.",
+            "$ref": "#/components/schemas/Ulid"
+          },
+          "relation": {
+            "$ref": "#/components/schemas/ItemRelation"
+          },
+          "adds": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "What the fiche of the item captured last brings that the other lacks, one sentence in French written by the AI (RG-145)."
+          }
+        }
+      },
+      "ItemRelation": {
+        "type": "string",
+        "description": "Read from the item that carries the link - `completed_by` when the other item was captured after it, `completes` when before.",
+        "enum": [
+          "completed_by",
+          "completes"
+        ]
+      },
       "ItemSummary": {
         "type": "object",
         "description": "An item as shown in a list (cards of the library and of the review).",
@@ -3004,6 +3074,7 @@
           "reel_sources",
           "assets",
           "cover",
+          "related",
           "created_at",
           "updated_at",
           "extracted_at",
@@ -3207,7 +3278,7 @@
             ],
             "format": "int64",
             "minimum": 1,
-            "description": "What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106) and the reading of its screen (RG-107); null when nothing was counted."
+            "description": "What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106), the reading of its screen (RG-107) and the comparisons with other items made after its analysis (RG-144); null when nothing was counted."
           },
           "reel_sources": {
             "description": "Null for an item neither listened to nor looked at - anything but an Instagram reel or post, a private one, one not analysed since it is listened to and looked at, or any item of a backend without key of the AI service.",
@@ -3236,6 +3307,13 @@
                 "type": "null"
               }
             ]
+          },
+          "related": {
+            "type": "array",
+            "description": "Its links with other items (RG-144), the item captured last first; empty without any.",
+            "items": {
+              "$ref": "#/components/schemas/RelatedItem"
+            }
           },
           "created_at": {
             "type": "string",
@@ -5797,7 +5875,7 @@
           "month_cost_usd": {
             "type": "number",
             "format": "double",
-            "description": "Recorded AI cost of the current calendar month in Paris time, from the tokens really used (RG-80, RG-82) - the user's batches, by the month they were sent, immediate analyses and calls of the morning editions (RG-121). A batch still in progress counts once its cost is recorded; a call of an edition that got no answer counts its highest possible cost. The very sum the budget guards compare; unrounded."
+            "description": "Recorded AI cost of the current calendar month in Paris time, from the tokens really used (RG-80, RG-82) - the user's batches, by the month they were sent, immediate analyses, transcriptions and screen calls of reels (RG-106, RG-107), comparisons of two items (RG-144) and calls of the morning editions (RG-121). A batch still in progress counts once its cost is recorded; a transcription, a screen call, a comparison or a call of an edition that got no answer counts its highest possible cost. The very sum the budget guards compare; unrounded."
           },
           "monthly_budget_usd": {
             "type": "number",

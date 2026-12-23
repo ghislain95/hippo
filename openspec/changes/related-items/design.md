@@ -2,11 +2,11 @@
 
 ## Numbers to check before the merge
 
-Reserved, not final: migration **00036**, contract **0.26.0**, **ADR-0053**, **RG-144** and **RG-145**, story **E9-11**. `main` holds 00031, 0.22.0, ADR-0051 and RG-141 on 22 December 2026; the changes in progress hold the numbers between. A test refuses a gap in the migrations: on this branch the file takes the next number of `main` once `analysis-prompt-13` is merged, and `latestVersion` follows. The last change merged takes the highest number: goose would refuse a lower one on the NAS.
+Taken on this branch: migration **00036**, contract **0.26.0**, **ADR-0053**, **RG-144** and **RG-145**, story **E9-11**. On 23 December 2026 `main` holds 00034, 0.25.0, ADR-0054 and RG-147, with ADR-0053, RG-144 and RG-145 left free, and no pull request is open. `analysis-prompt-13`, merged into this branch and not on `main` yet, holds 00035: it goes to `main` first. The number of the migration is written in three places: the name of the file, `relatedItemsVersion` in its test, and `latestVersion` in `migrations_palette_test.go`; a test refuses a gap. The last change merged takes the highest number: goose would refuse a lower one on the NAS.
 
 ## Context
 
-- `analysis-prompt-13` (not on `main` yet) keeps one to three subjects for each analysed item in `item_subjects`: a proper noun without version, « un autre contenu sur la même chose doit donner le même nom », with its normalised name (RG-54). Nothing reads them yet. An item analysed before has none.
+- `analysis-prompt-13` (on this branch since 22 December 2026, not on `main` yet: its paid trial is pending) keeps one to three subjects for each analysed item in `item_subjects`: a proper noun without version, « un autre contenu sur la même chose doit donner le même nom », with its normalised name (RG-54). Nothing reads them yet. An item analysed before has none.
 - `Pass.Follow` (`internal/analysis/follow.go:26`) runs every 15 minutes and at the start (`cmd/hippo/analysis.go:89`), under the mutex of the pass: it reads the ended batches, then makes the direct calls that follow (answers asked again, second passes). « Analyser maintenant » takes the same mutex and answers `409 analysis-busy` when it is held.
 - The calls of the screen of a reel (`store/reel_screen.go`, `analysis/look.go:236`) are the model of a guarded direct call: a write transaction reads the item again, checks the month and records the highest cost; the answer replaces it by the real one.
 - `factcheck.Invented(text, sources...)` (`internal/analysis/factcheck/invented.go:37`) counts the figures, versions, dates, commands and dotted names of a French text that its sources do not hold. `items.search_text` is the plain text of a fiche.
@@ -36,6 +36,10 @@ For an item X and each of its subjects, the matches are the other items of the u
 - **Too broad**: a subject equal to the normalised name of a live category, active or proposed, is ignored. A subject with more than **10** matches is common: alone, it gives no candidate; with a second shared subject, it counts.
 - Order: number of shared subjects, then the fewest matches of the rarest shared one, then `id` descending. **Three at most.** Pairs already `linked` or `removed` are left out before the count, as are the pairs `none` decided since the last analysis of X (D7).
 - A pair whose newer side has `content_ok = 0` is left out: a poor content completes nothing. A poor older side stays, since it is the one that gains most.
+
+**Measured on 23 December 2026** (task 3.2, `TestRelatedCandidatesOfALargeLibrary`): 5 ms for the slowest of 20 readings on the Mac, 170 ms under `-race`, on 5,000 items with 15,000 subjects, for an item whose three subjects are carried by 125 items, by 3, and by the titles of 1,000. The plan reads `item_subjects_name`, the FTS5 match and `items_id_user`, and scans no table.
+
+The texts of the item and of its candidates are read in the same read-only transaction as the pairs, with the `analyzed_at` they belong to: the request names the analyses that `ReserveComparison` checks.
 
 *Changed from the study*: it excluded a subject carried by more than 10 items. The tool Ghislain follows most would have lost its links just when it has the most to link.
 
@@ -67,6 +71,7 @@ CREATE TABLE comparison_calls (
     id            INTEGER PRIMARY KEY,
     user_id       TEXT    NOT NULL REFERENCES users (id),
     item_id       TEXT    NOT NULL,       -- the item compared, which pays; no key: the cost outlives it
+    analyzed_at   TEXT    NOT NULL,       -- the analysis of this item that the comparison follows
     other_id      TEXT    NOT NULL,
     model         TEXT    NOT NULL,
     input_tokens  INTEGER,                -- null until answered
@@ -81,6 +86,8 @@ ALTER TABLE items ADD COLUMN related_analyzed_at TEXT; -- the analyzed_at whose 
 
 Ids are ULIDs drawn by the server at the capture (`store.go:51`), so `older_id < newer_id` is the order of capture, held by the database. **The sentence always says what the newer brings over the older**, whichever was analysed last: otherwise a reanalysis would turn links round. The invariant is in the table: no sentence, no link.
 
+`comparison_calls.analyzed_at`, added at the implementation: the bound « 3 per analysis » (D4) counts the rows of one analysis by its date, not the rows made after it. `analyzed_at` may run a few milliseconds ahead of the clock (`nextAnalysisDate`), so that « since its `analyzed_at` » could miss a call. For the same reason `decided_at` is never before the two analyses compared: « decided since the last analysis » is then a plain comparison of dates.
+
 No row written on existing items, `sync_sequence` untouched: no item comes again with the update.
 
 *Alternatives*: two rows, one per side (two writes to keep equal, two sentences to pay); a JSON column on each item (nothing would guarantee the other side).
@@ -91,7 +98,7 @@ A last step of `Follow`, after the answers asked again and the second passes: `r
 
 - The night and « Analyser maintenant » go through it alike. The immediate analysis keeps its bounds; its links come within 15 minutes, by the sync.
 - Items analysed by prompt 13 before this change are in the queue too, last, under the same bounds. Items without subject never are, but are found as candidates.
-- **Bounds**: 3 calls per analysis (the rows of `comparison_calls` with a cost, for this item, since its `analyzed_at`: a lost answer counts, a refused call does not); **40 calls per user in 24 hours**; no call starts after the first **60 seconds** of a follow-up, 20 seconds each, so that « Analyser maintenant » is never refused for more than about 80 seconds; the budget.
+- **Bounds**: 3 calls per analysis (the rows of `comparison_calls` with a cost, for this item and this `analyzed_at`: a lost answer counts, a refused call does not); **40 calls per user in 24 hours**; no call starts after the first **60 seconds** of a follow-up, 20 seconds each, so that « Analyser maintenant » is never refused for more than about 80 seconds; the budget.
 - No answer, `429`, `529`, `5xx`, `401`, `403`: the step stops for every user and does not start for **6 hours** (in memory: a restart tries again, once).
 - Any other refusal or an answer that cannot be read: the pair is `none`, so that a request that fails never fails for ever.
 
@@ -114,7 +121,7 @@ One user message, a JSON object, so that no content can close its frame (as `new
 
 1. both items read again: alive, of this user, public, not a link alone, `analyzed_at` equal to the one of the texts in the request; the pair not `removed`;
 2. fewer than 40 calls with a cost in the last 24 hours, fewer than 3 for this analysis;
-3. `monthSpend` plus the highest cost under the budget;
+3. `monthSpend` plus the highest cost under the budget, both rounded to the micro-dollar: a sum of floats may miss the budget by a hair;
 4. the row inserted with its highest cost.
 
 Anything else: nothing written, nothing leaves. The highest cost is 1 token per 2 bytes of the body plus the whole output cap, about 0.0011 $. `monthSpend` gets its sixth `SELECT` (`store/batches.go:81`); graphify gives its callers: `MonthSpend`, `ReserveEditionCall`, `ReserveScreenCall`, `ReserveTranscription`, `Stats`, all through the one function.

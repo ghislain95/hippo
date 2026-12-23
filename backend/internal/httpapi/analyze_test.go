@@ -473,6 +473,19 @@ func TestAnalyzeItem(t *testing.T) {
 		}
 	})
 
+	t.Run("The comparisons count for an immediate analysis", func(t *testing.T) {
+		f := newAnalysisFixture(t)
+		f.spent(t, f.userID, 4.5)
+		storetest.InsertComparisonCall(t, f.dbPath, f.userID, f.clock.Now().Add(-time.Hour), 0.5)
+		id := f.extracted(t, "a")
+		before := f.storedItem(t, f.userID, id)
+		assertProblemType(t, f.analyzeNow(t, testToken, id), http.StatusConflict, problemBudgetExceeded)
+		f.unchanged(t, f.userID, id, before)
+		if f.ai.Messages() != 0 {
+			t.Errorf("%d calls, want none", f.ai.Messages())
+		}
+	})
+
 	t.Run("One analysis runs at a time", func(t *testing.T) {
 		t.Run("Two immediate analyses at once", func(t *testing.T) {
 			f := newAnalysisFixture(t)

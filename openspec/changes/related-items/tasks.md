@@ -4,28 +4,28 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 1. Rules, decision, contract, migration
 
-- [ ] 1.1 `main` merged into the branch; the migration, the contract version, ADR-0053, RG-144, RG-145 and E9-11 checked against `main` and the open pull requests; the MODIFIED blocks compared with `openspec/specs/`; `item_subjects` on `main` as D1 expects it, else D1 says what to do and Ghislain is told
-- [ ] 1.2 `docs/metier.md` and `docs/glossary.md`, word for word from `design.md`; `docs/spec-v1.md` (scope table). Verify `make check-docs`
-- [ ] 1.3 `api/openapi.yaml` (D10): `Item.related`, its schema, `removeRelatedItem`, the descriptions of `month_cost_usd` and `analysis_cost_micro_usd`, version 0.26.0; `make generate`, `make lint-api`, `make check-generated`
-- [ ] 1.4 The least that keeps both sides compiling: `related` answered as an empty list, the operation answered `501`, the complete items of the app's tests carry the member
-- [ ] 1.5 `000NN_related_items.sql` (D3) and `latestVersion`. Failing tests first: the order of a pair, a link without sentence, a sentence without link and a pair across two users refused by the database; « The update of the links brings no item again ». Docs: the data model of `docs/spec-v1.md`
+- [x] 1.1 `main` merged into the branch; the migration, the contract version, ADR-0053, RG-144, RG-145 and E9-11 checked against `main` and the open pull requests; the MODIFIED blocks compared with `openspec/specs/`; `item_subjects` on `main` as D1 expects it, else D1 says what to do and Ghislain is told
+- [x] 1.2 `docs/metier.md` and `docs/glossary.md`, word for word from `design.md`; `docs/spec-v1.md` (scope table). Verify `make check-docs`
+- [x] 1.3 `api/openapi.yaml` (D10): `Item.related`, its schema, `removeRelatedItem`, the descriptions of `month_cost_usd` and `analysis_cost_micro_usd`, version 0.26.0; `make generate`, `make lint-api`, `make check-generated`
+- [x] 1.4 The least that keeps both sides compiling: `related` answered as an empty list, the operation answered `501`, the complete items of the app's tests carry the member
+- [x] 1.5 `000NN_related_items.sql` (D3) and `latestVersion`. Failing tests first: the order of a pair, a link without sentence, a sentence without link and a pair across two users refused by the database; « The update of the links brings no item again ». Docs: the data model of `docs/spec-v1.md`
 
 ## 2. The links in the store and the API, without AI
 
-- [ ] 2.1 Failing tests, then `WriteRelation` and the reads of one item and of a page (D9, D10): the scenarios of « The detail of an item carries its links », « The sentence of a link is not searched », « A link rewrites neither of its items », and « A new link comes with the next sync »
-- [ ] 2.2 `RemoveRelation` and `DELETE …/related/{other_id}` through `internal/editing`: the scenarios of « The user removes a link for good » but « A removed link never comes back » and « A link removed while the pair is compared again stays removed »; the operation added to the isolation sweep of RG-90
-- [ ] 2.3 The one helper of D7 in the three writers of privacy and in the deletion: « A link disappears when one item becomes private », « Sharing a linked item again as private removes its links », « A link goes with a deleted item », « The purge of a deleted item that was linked succeeds »
-- [ ] 2.4 The export (D12): the scenarios of « An item's file follows a fixed order », private items included. Docs: `docs/spec-v1.md` (routes, export, deletion)
+- [x] 2.1 Failing tests, then `WriteRelation` and the reads of one item and of a page (D9, D10): the scenarios of « The detail of an item carries its links », « The sentence of a link is not searched », « A link rewrites neither of its items », and « A new link comes with the next sync »
+- [x] 2.2 `RemoveRelation` and `DELETE …/related/{other_id}` through `internal/editing`: the scenarios of « The user removes a link for good » but « A removed link never comes back » and « A link removed while the pair is compared again stays removed »; the operation added to the isolation sweep of RG-90
+- [x] 2.3 The one helper of D7 in the three writers of privacy and in the deletion: « A link disappears when one item becomes private », « Sharing a linked item again as private removes its links », « A link goes with a deleted item », « The purge of a deleted item that was linked succeeds »
+- [x] 2.4 The export (D12): the scenarios of « An item's file follows a fixed order », private items included. Docs: `docs/spec-v1.md` (routes, export, deletion)
 
 ## 3. The candidates
 
-- [ ] 3.1 Failing tests on a real SQLite, then `RelatedCandidates` (D2): every scenario of « An analysed item is compared with the fiches that share its subject », « A subject too broad does not link by itself », « Three pairs at most are compared for an analysis, the closest first » and « Links stay within one user », at the level of the store first; a subject with quotes, an operator of FTS5 or only signs is never read as a syntax
-- [ ] 3.2 The plan of the query on 5,000 items with 15,000 subjects: indexes used, under 50 ms on the Mac; the figure written in design.md
+- [x] 3.1 Failing tests on a real SQLite, then `RelatedCandidates` (D2): every scenario of « An analysed item is compared with the fiches that share its subject », « A subject too broad does not link by itself », « Three pairs at most are compared for an analysis, the closest first » and « Links stay within one user », at the level of the store first; a subject with quotes, an operator of FTS5 or only signs is never read as a syntax
+- [x] 3.2 The plan of the query on 5,000 items with 15,000 subjects: indexes used, under 50 ms on the Mac; the figure written in design.md
 
 ## 4. The guards of a call
 
-- [ ] 4.1 Failing tests, then `ReserveComparison`, `SettleComparison` and the sixth part of `monthSpend` (D6): each refusal of the transaction, the budget reached to the micro-dollar, the bounds of 24 hours and of an analysis; « The comparisons are added », « A comparison counts at its real cost », « A comparison without answer keeps its highest cost », « A comparison the service refuses costs nothing »; the nightly guard and the immediate analysis counting the comparisons
-- [ ] 4.2 Docs: `docs/spec-v1.md` (« Coûts et garde-fous », tables), `docs/dev/conventions-backend.md` (the writers of the total)
+- [x] 4.1 Failing tests, then `ReserveComparison`, `SettleComparison` and the sixth part of `monthSpend` (D6): each refusal of the transaction, the budget reached to the micro-dollar, the bounds of 24 hours and of an analysis; « The comparisons are added », « A comparison counts at its real cost », « A comparison without answer keeps its highest cost », « A comparison the service refuses costs nothing »; the nightly guard and the immediate analysis counting the comparisons
+- [x] 4.2 Docs: `docs/spec-v1.md` (« Coûts et garde-fous », tables), `docs/dev/conventions-backend.md` (the writers of the total)
 
 ## 5. The prompt and the request
 

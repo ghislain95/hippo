@@ -1,9 +1,9 @@
 // Package editing holds the rules of the writes a user makes to an item: the edit of its
-// classification, pin, annotations, note and privacy (E4-03), its reading progress (E4-04) and
-// its deletion (E4-05). httpapi decodes a request, calls this package and maps its errors; the
-// store writes each change in one transaction. It knows neither HTTP nor the image files, which
-// it removes through the AssetRemover it is given (depguard rule editing-knows-no-http; design
-// D1 of edit-and-delete).
+// classification, pin, annotations, note and privacy (E4-03), its reading progress (E4-04), its
+// deletion (E4-05) and the removal of a link with another item (E9-11). httpapi decodes a request,
+// calls this package and maps its errors; the store writes each change in one transaction. It knows
+// neither HTTP nor the image files, which it removes through the AssetRemover it is given (depguard
+// rule editing-knows-no-http; design D1 of edit-and-delete).
 package editing
 
 import (
@@ -44,6 +44,7 @@ type Store interface {
 	EditItem(ctx context.Context, userID, itemID string, edit store.ItemEdit) (store.Item, error)
 	UpdateReading(ctx context.Context, userID, itemID string, next func(current store.Reading, now time.Time) store.Reading) (store.Item, error)
 	DeleteItem(ctx context.Context, userID, itemID string) (store.DeletedItem, error)
+	RemoveRelation(ctx context.Context, userID, itemID, otherID string) error
 }
 
 // Service applies the edits of the items of a user.

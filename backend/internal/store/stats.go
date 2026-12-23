@@ -18,8 +18,8 @@ type Stats struct {
 	ByStatus map[string]int
 	// Queue is the number of items the nightly batch would select, without its cap.
 	Queue int
-	// MonthSpend is the recorded cost of the user's batches, immediate analyses and calls of the
-	// editions created in [from, to), the very sum MonthSpend answers to the budget guards.
+	// MonthSpend is the recorded cost of every call of the user in [from, to), the very sum MonthSpend
+	// answers to the budget guards.
 	MonthSpend float64
 }
 

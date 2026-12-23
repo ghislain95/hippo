@@ -236,6 +236,7 @@ func itemFromStore(item store.Item) (Item, error) {
 		ReelSources:          nullableOf(reelSourcesOf(item)),
 		Assets:               assetsFromStore(item.Assets),
 		Cover:                nullableOf(coverFromStore(item.Cover)),
+		Related:              relatedFromStore(item.Related),
 		CreatedAt:            item.CreatedAt,
 		UpdatedAt:            item.UpdatedAt,
 		ExtractedAt:          nullableOf(item.ExtractedAt),
@@ -282,6 +283,15 @@ func coverFromStore(cover *store.Cover) *Cover {
 		return nil
 	}
 	return &Cover{Id: cover.ID, Width: cover.Width, Height: cover.Height}
+}
+
+// relatedFromStore maps the links of an item; an item without link has an empty array.
+func relatedFromStore(related []store.RelatedItem) []RelatedItem {
+	mapped := make([]RelatedItem, 0, len(related))
+	for _, r := range related {
+		mapped = append(mapped, RelatedItem{ItemId: r.ItemID, Relation: ItemRelation(r.Relation), Adds: r.Adds})
+	}
+	return mapped
 }
 
 // reelSourcesOf says what the fiche of a reel was written from, nil when it was neither listened to
