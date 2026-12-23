@@ -11,7 +11,7 @@ import { PlaceTemplate } from './PlaceTemplate';
 import { RecipeTemplate, type RecipeContext } from './RecipeTemplate';
 import { ResourceTemplate } from './ResourceTemplate';
 import { TechArticleTemplate } from './TechArticleTemplate';
-import { templateFor, type TemplateChoice } from './templateFor';
+import { extraSectionsOf, templateFor, type TemplateChoice } from './templateFor';
 import { TipTemplate } from './TipTemplate';
 import { TutorialTemplate } from './TutorialTemplate';
 
@@ -28,23 +28,6 @@ export function FicheTemplate({ fiche, ...context }: { fiche: unknown } & Recipe
       <ExtraSections sections={extraSectionsOf(choice)} />
     </View>
   );
-}
-
-/** The free sections of a fiche; the other templates have sections of their own. */
-function extraSectionsOf(choice: TemplateChoice) {
-  switch (choice.kind) {
-    case 'tutorial':
-    case 'tip':
-    case 'recipe':
-    case 'place':
-    case 'resource':
-    case 'note':
-      return choice.fiche.extra_sections;
-    case 'tech_article':
-    case 'generic':
-    case 'fallback':
-      return undefined;
-  }
 }
 
 function ChosenTemplate({ choice, ...context }: { choice: TemplateChoice } & RecipeContext) {

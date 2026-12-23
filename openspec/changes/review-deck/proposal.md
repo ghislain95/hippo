@@ -30,18 +30,19 @@ The review also says something wrong: « 4 éléments · fiche générique » fo
 - `review-screen`: the cards, their gestures, the last page, the list one touch away, the line of a proposed type.
 - `item-fiche`: « Corriger » and « Bien rangé » at the bottom of a fiche opened from a card of the review.
 - `item-covers`: a cover is also shown on a card of the review.
+- `offline-cache`: the copy holds the cards passed of a review not completed.
 
 ## Non-goals
 
 - Colours, type, mascot, icon, decorative drawing, Skia, the tilt sensor: they come with the art direction (E10-02), over this structure.
-- A state « checked » per item, on the server or in the copy: see design D3.
+- A state « checked » per item, on the server or shown anywhere else than in the review: see design D3.
 - Changing the sheets « Corriger » and « Fusionner dans… », the fiche itself (E10-05), the block « Revue de la nuit » of Aujourd'hui (E10-03).
 - A review without network (RG-97 unchanged).
 
 ## Impact
 
-- **AI cost, private items, API contract, database, prompt and fiche schemas**: none. No request is added; a private item is shown as today and nothing of it leaves the iPhone.
-- **Persisted data**: one key in the settings file of the iPhone, holding the date of the last review and, for each card passed, its identifier and the date of its analysis; no title, no name. Nothing on the server.
+- **AI cost, private items, API contract, database of the server, prompt and fiche schemas**: none. No request is added; a private item is shown as today and nothing of it leaves the iPhone.
+- **Persisted data**: one table more in the local copy of the iPhone (version 12), out of its backups and emptied for another server or token: for each card passed, its key, the date of its analysis and the date of the last review. Identifiers and dates, no content. A copy of version 11 is migrated, nothing is synced again. Nothing on the server.
 - **Dependencies**: none new. This is the first use of a gesture of `react-native-gesture-handler` (declared by `motion-foundation`, ADR-0051) and of `Link.AppleZoom` (`expo-router`, installed).
 - **Order of merge**: after `item-covers` and `secondary-categories`; the deltas start from their text.
 - **User QA: no** (go-ahead for the whole redesign on 22 December 2026, checked by daily use). One grouped look on the simulator comes with the redesign.

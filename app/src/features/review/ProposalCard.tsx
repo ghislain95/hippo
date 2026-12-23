@@ -19,7 +19,7 @@ export type ShownProposal = {
   ref: ProposalRef;
   /** The `item_count` the review answered. */
   count: number;
-  /** « Sous Infra & DevOps · 3 éléments », « 4 éléments · fiche générique ». */
+  /** « Sous Infra & DevOps · 3 éléments », « 4 éléments ». */
   line: string;
   reason: string | null;
 };

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: A fiche opened from a card of the review can be settled there
-A fiche opened from a card of the review SHALL show « Corriger » and « Bien rangé » in a bar at its bottom, whatever the scroll, as long as the copy holds the item; opened from anywhere else, the list of the review included, it MUST NOT show them. « Bien rangé » SHALL close the fiche, then pass its card (`review-screen`); « Corriger » SHALL open the sheet « Corriger » above the fiche, which stays open. The bar MUST NOT hide the end of the fiche, which SHALL be counted as seen only above it. Nothing else changes: the whole fiche is there, opening it starts its reading, closing it records its position (RG-60, RG-75, RG-76, RG-148).
+A fiche opened from a card of the review SHALL show « Corriger » and « Bien rangé » in a bar at its bottom, whatever the scroll, as long as the copy holds the item; at the accessibility text sizes, the bar SHALL end the fiche instead of covering it; opened from anywhere else, the list of the review included, it MUST NOT show them. « Bien rangé » SHALL close the fiche, then pass its card (`review-screen`); « Corriger » SHALL open the sheet « Corriger » above the fiche, which stays open and is not left for it; pressed while that sheet opens, « Bien rangé » SHALL do nothing. Two quick presses on what opens a sheet, here or anywhere in a fiche, SHALL open it once. The bar MUST NOT hide the end of the fiche, which SHALL be counted as seen only above it. Nothing else changes: the whole fiche is there, opening it starts its reading, closing it records its position (RG-60, RG-75, RG-76, RG-148).
 
 #### Scenario: Bien rangé in the fiche closes it and passes the card
 - **GIVEN** a review showing the card of Helm, then Tarte tatin, and the fiche of Helm opened from its card
@@ -12,6 +12,26 @@ A fiche opened from a card of the review SHALL show « Corriger » and « Bien r
 - **GIVEN** the fiche of Helm opened from its card, and a server that accepts writes
 - **WHEN** « Corriger » is pressed, the type changed to Article technique, and « OK » pressed
 - **THEN** the fiche of Helm is still shown, with « Article technique » and its two buttons, and going back shows the card of Helm with « Article technique »
+
+#### Scenario: Bien rangé pressed while Corriger opens does nothing, and answers once it is closed
+- **GIVEN** the fiche of Helm opened from its card
+- **WHEN** « Corriger » then « Bien rangé » are pressed before the sheet covers them, the sheet closed with « Annuler », and « Bien rangé » pressed again
+- **THEN** the sheet « Corriger » was shown, then the fiche of Helm, then the review on its next card
+
+#### Scenario: Two presses on Corriger open one sheet
+- **GIVEN** the card of Helm, then its fiche opened from it
+- **WHEN** « Corriger » is pressed twice in a row on each, and « Annuler » once
+- **THEN** each time, the screen « Corriger » was pressed on is shown again
+
+#### Scenario: Corriger in a short fiche does not mark it as read, going back does
+- **GIVEN** the fiche of an item to read, opened from its card, whose end shows without scrolling
+- **WHEN** « Corriger » is pressed, the sheet closed with « Annuler », then « Bien rangé » pressed
+- **THEN** the item was still in progress once the sheet was closed, and is read once the fiche is
+
+#### Scenario: At the largest text sizes the bar ends the fiche instead of covering it
+- **GIVEN** the fiche of Helm opened from its card
+- **WHEN** it is shown at a standard text size, then at an accessibility size
+- **THEN** « Corriger » and « Bien rangé » are over the bottom of the screen, their height left free under the fiche, then are the last lines of the fiche, nothing being covered
 
 #### Scenario: A fiche opened from elsewhere has no such bar
 - **GIVEN** the same item in « À lire », in the Bibliothèque and in the list of the review

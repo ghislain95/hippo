@@ -443,7 +443,15 @@ export async function reviewCounts(db: CacheExecutor): Promise<ReviewCounts | nu
 }
 
 /** An item of the review, as the copy holds it, and whether its category and type are proposed. */
-export type ReviewEntry = LibraryEntry & { categoryProposed: boolean; typeProposed: boolean };
+export type ReviewEntry = LibraryEntry & {
+  categoryProposed: boolean;
+  typeProposed: boolean;
+  /**
+   * When the copy's item was analysed and last changed, as the server says it; null for an item the
+   * copy does not hold.
+   */
+  copied: { analyzedMs: number | null; updatedMs: number } | null;
+};
 
 /**
  * The items of a review in its order (review design D8): each as the copy holds it now, else as
@@ -455,14 +463,22 @@ export async function reviewEntries(
   summaries: ItemSummary[],
 ): Promise<ReviewEntry[]> {
   const current = new Map<string, ItemSummary>();
+  const copied = new Map<string, ReviewEntry['copied']>();
   for (let start = 0; start < summaries.length; start += BULK) {
     const ids = summaries.slice(start, start + BULK).map((summary) => summary.id);
-    const rows = await db.all<{ id: string; summary: string }>(
-      `SELECT id, summary FROM items WHERE id IN (${ids.map(() => '?').join(', ')})`,
+    const rows = await db.all<{
+      id: string;
+      summary: string;
+      analyzed_ms: number | null;
+      updated_ms: number;
+    }>(
+      `SELECT id, summary, analyzed_ms, updated_ms FROM items
+       WHERE id IN (${ids.map(() => '?').join(', ')})`,
       ids,
     );
     for (const row of rows) {
       current.set(row.id, summaryOf(row));
+      copied.set(row.id, { analyzedMs: row.analyzed_ms, updatedMs: row.updated_ms });
     }
   }
   const entries = await entriesOf(
@@ -485,6 +501,7 @@ export async function reviewEntries(
   );
   return entries.map((entry) => ({
     ...entry,
+    copied: copied.get(entry.summary.id) ?? null,
     categoryProposed: entry.category !== null && proposedCategories.has(entry.category.id),
     typeProposed:
       entry.contentTypeName !== null &&

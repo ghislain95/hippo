@@ -1,23 +1,32 @@
-import { Stack } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
-import { AccessibilityInfo, ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { Stack, useRouter } from 'expo-router';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { AccessibilityInfo, ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
+import { correctionHref } from '@/features/classification';
 import { onMerged } from '@/features/classification/mergeEvents';
 import { WritePending } from '@/features/classification/WritePending';
 import type { ReviewEntry } from '@/features/offline/queries';
+import { usePassedCards } from '@/features/offline/usePassedCards';
 import { Button } from '@/ui/Button';
 import { HeaderButton } from '@/ui/HeaderButton';
+import { Screen } from '@/ui/Screen';
 import { StateMessage } from '@/ui/StateMessage';
-import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useNow } from '@/ui/useNow';
 
 import { ProposalCard, type ShownProposal } from './ProposalCard';
-import { ReviewItemRow } from './ReviewItemRow';
+import { ReviewDeck } from './ReviewDeck';
+import { ReviewList } from './ReviewList';
 import {
   categoryLine,
-  DONE_HELP,
   NOTHING_SINCE_LAST,
   NOTHING_YET,
   readStateOf,
@@ -32,6 +41,7 @@ import {
   type Treatment,
 } from './treated';
 import { useCompleteReview } from './useCompleteReview';
+import { useDeck } from './useDeck';
 import { useProposalGestures } from './useProposalGestures';
 import { useReview, type Review } from './useReview';
 import { useReviewEntries } from './useReviewEntries';
@@ -73,25 +83,49 @@ function bareEntry(summary: ItemSummary): ReviewEntry {
     tags: [],
     categoryProposed: false,
     typeProposed: false,
+    copied: null,
   };
 }
 
+/** The items as the copy names them, in the order answered; null until it has answered. */
+function useEntries(items: ItemSummary[], readAt: number) {
+  const copy = useReviewEntries(items, readAt);
+  const names = copy.answered ? copy.value : undefined;
+  const { unavailable } = copy;
+  const entries = useMemo(
+    () => names?.entries ?? (unavailable ? items.map(bareEntry) : items.length === 0 ? [] : null),
+    [items, names, unavailable],
+  );
+  const byId = useMemo(
+    () => (entries === null ? null : new Map(entries.map((entry) => [entry.summary.id, entry]))),
+    [entries],
+  );
+  return { entries, byId, categoryPaths: names?.categoryPaths };
+}
+
 /**
- * The review (RG-70 to RG-73, review design D6): read from the server once per opening, the
- * proposals first with one gesture per button, then the items filed since the last review, their
- * names from the copy. Online only: without the server it says so.
+ * The review (RG-70 to RG-73, RG-148, review-deck design D1): read from the server once per opening,
+ * then shown card by card or as a list, both sharing what is done here: the cards passed, the
+ * proposals treated, « Terminer ». Online only: without the server it says so.
  */
 export function ReviewScreen() {
   const theme = useTheme();
+  const router = useRouter();
   const now = useNow();
-  const { read, readAt, retry } = useReview();
+  const { read, kept, readAt, retry } = useReview();
   const review = read?.kind === 'done' ? read.review : undefined;
   const items = review?.items ?? NO_ITEM;
-  const copy = useReviewEntries(items, readAt);
-  const names = copy.answered ? copy.value : undefined;
+  const { entries, byId, categoryPaths } = useEntries(items, readAt);
+  const deck = useDeck(review, kept, byId);
+  // Never kept: the review always opens on its cards.
+  const [listShown, setListShown] = useState(false);
   const proposals = useMemo(
-    () => (review === undefined ? [] : proposalsOf(review, names?.categoryPaths ?? {})),
-    [review, names],
+    () => (review === undefined ? [] : proposalsOf(review, categoryPaths ?? {})),
+    [review, categoryPaths],
+  );
+  const proposalsByKey = useMemo(
+    () => new Map(proposals.map((proposal) => [proposalKey(proposal.ref), proposal])),
+    [proposals],
   );
 
   // What was done to each proposal, until the screen is left (Q5-A, review design D10). The card
@@ -103,6 +137,7 @@ export function ReviewScreen() {
   }, []);
   const gestures = useProposalGestures(treat);
   const completion = useCompleteReview();
+  const { forget } = usePassedCards();
   const pending = gestures.pending || completion.pending;
 
   // The merge sheet tells its merges; only those of a proposal of this review are treated here.
@@ -121,93 +156,85 @@ export function ReviewScreen() {
     [proposals, treat],
   );
 
-  const entries =
-    names?.entries ?? (copy.unavailable ? items.map(bareEntry) : items.length === 0 ? [] : null);
-  const subtitle =
-    review === undefined ? null : reviewSubtitle(items.length, review.last_review_at, now);
-  const offered = review !== undefined;
-  const finish = () => {
-    if (review !== undefined) {
-      void completion.complete(review.reviewed_until);
+  const finish = async () => {
+    if (review !== undefined && (await completion.complete(review.reviewed_until))) {
+      forget();
     }
   };
 
-  const header = (
-    <View style={{ gap: theme.spacing.md }}>
-      {subtitle === null ? null : (
-        <ThemedText size="callout" color="textMuted">
-          {subtitle}
-        </ThemedText>
-      )}
-      <WritePending pending={pending} />
-      {proposals.length === 0 ? null : (
-        <>
-          <ThemedText size="subheading" weight="bold" accessibilityRole="header">
-            Propositions
-          </ThemedText>
-          {proposals.map((proposal) => (
-            <ProposalCard
-              key={proposalKey(proposal.ref)}
-              proposal={proposal}
-              treatment={treated.get(proposalKey(proposal.ref))}
-              disabled={pending}
-              onAccept={() => void gestures.accept(proposal.ref)}
-              onRename={() => void gestures.rename(proposal.ref)}
-              onMerge={() => gestures.merge(proposal.ref)}
-            />
-          ))}
-        </>
-      )}
-      {items.length === 0 ? null : (
-        <ThemedText size="subheading" weight="bold" accessibilityRole="header">
-          Rangés cette nuit
-        </ThemedText>
-      )}
-    </View>
-  );
+  const nothing = review?.last_review_at === null ? NOTHING_YET : NOTHING_SINCE_LAST;
+  const shared = {
+    subtitle:
+      review === undefined ? null : reviewSubtitle(items.length, review.last_review_at, now),
+    nothing: items.length === 0 ? nothing : null,
+    pending,
+    renderProposal: (proposal: ShownProposal) => (
+      <ProposalCard
+        proposal={proposal}
+        treatment={treated.get(proposalKey(proposal.ref))}
+        disabled={pending}
+        onAccept={() => void gestures.accept(proposal.ref)}
+        onRename={() => void gestures.rename(proposal.ref)}
+        onMerge={() => gestures.merge(proposal.ref)}
+      />
+    ),
+    onFinish: () => void finish(),
+  };
 
-  let empty: ReactElement;
+  let content: ReactElement;
   const state = read === undefined ? null : readStateOf(read);
-  if (read === undefined || (review !== undefined && entries === null)) {
-    empty = (
-      <View style={[styles.loading, { padding: theme.spacing.xxl }]}>
-        <ActivityIndicator
-          accessibilityLabel="Chargement de la revue…"
-          color={theme.colors.textMuted}
-        />
-      </View>
+  if (state !== null) {
+    content = (
+      <Message>
+        <StateMessage icon={state.icon} title={state.title} text={state.text}>
+          {state.retry ? <Button label="Réessayer" onPress={retry} /> : null}
+        </StateMessage>
+      </Message>
     );
-  } else if (state !== null) {
-    empty = (
-      <StateMessage icon={state.icon} title={state.title} text={state.text}>
-        {state.retry ? <Button label="Réessayer" onPress={retry} /> : null}
-      </StateMessage>
+  } else if (entries === null || byId === null || deck === null) {
+    content = (
+      <Message>
+        <View style={[styles.loading, { padding: theme.spacing.xxl }]}>
+          <ActivityIndicator
+            accessibilityLabel="Chargement de la revue…"
+            color={theme.colors.textMuted}
+          />
+        </View>
+      </Message>
     );
-  } else if (proposals.length === 0) {
-    empty = (
-      <StateMessage
-        icon="checkmark"
-        title="Rien de neuf"
-        text={review?.last_review_at === null ? NOTHING_YET : NOTHING_SINCE_LAST}
+  } else if (deck.cards.length === 0) {
+    content = (
+      <Message>
+        <WritePending pending={pending} />
+        <StateMessage icon="checkmark" title="Rien de neuf" text={nothing} />
+      </Message>
+    );
+  } else if (listShown) {
+    content = (
+      <ReviewList
+        {...shared}
+        proposals={proposals}
+        entries={entries}
+        onShowCards={() => setListShown(false)}
       />
     );
   } else {
-    empty = (
-      <ThemedText color="textMuted">
-        {review?.last_review_at === null ? NOTHING_YET : NOTHING_SINCE_LAST}
-      </ThemedText>
+    content = (
+      <ReviewDeck
+        {...shared}
+        cards={deck.cards}
+        front={deck.front}
+        entries={byId}
+        proposals={proposalsByKey}
+        isTreated={(key) => treated.has(key)}
+        untreated={proposals.filter(({ ref }) => !treated.has(proposalKey(ref))).length}
+        onPass={deck.pass}
+        onBack={deck.back}
+        onCorrect={(id) => router.navigate(correctionHref(id))}
+        onShowList={() => setListShown(true)}
+      />
     );
   }
-
-  const footer =
-    review === undefined || (items.length === 0 && proposals.length === 0) ? null : (
-      <View style={{ gap: theme.spacing.sm, paddingTop: theme.spacing.lg }}>
-        <ThemedText size="caption" color="textMuted">
-          {DONE_HELP}
-        </ThemedText>
-        <Button label="Terminer la revue" disabled={pending} onPress={finish} />
-      </View>
-    );
 
   return (
     <>
@@ -215,39 +242,30 @@ export function ReviewScreen() {
         options={{
           // Instead of the stack's native items, which a `headerRight` does not replace.
           unstable_headerRightItems: undefined,
-          headerRight: offered
-            ? () => <HeaderButton label="Terminer" bold disabled={pending} onPress={finish} />
-            : () => null,
+          headerRight:
+            review === undefined
+              ? () => null
+              : () => (
+                  <HeaderButton
+                    label="Terminer"
+                    bold
+                    disabled={pending}
+                    onPress={() => void finish()}
+                  />
+                ),
         }}
       />
-      <FlatList
-        testID="review-screen"
-        style={{ backgroundColor: theme.colors.background }}
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.content, { padding: theme.spacing.lg }]}
-        data={entries ?? []}
-        keyExtractor={(entry) => entry.summary.id}
-        renderItem={({ item }) => <ReviewItemRow entry={item} />}
-        ItemSeparatorComponent={Separator}
-        ListHeaderComponent={header}
-        ListHeaderComponentStyle={{ paddingBottom: theme.spacing.md }}
-        ListEmptyComponent={empty}
-        ListFooterComponent={footer ?? undefined}
-      />
+      {content}
     </>
   );
 }
 
-/** The room between two items. */
-function Separator() {
-  const theme = useTheme();
-  return <View style={{ height: theme.spacing.sm }} />;
+/** The screen while there is neither card nor list. */
+function Message({ children }: { children: ReactNode }) {
+  return <Screen testID="review-screen">{children}</Screen>;
 }
 
 const styles = StyleSheet.create({
-  content: {
-    flexGrow: 1,
-  },
   loading: {
     alignItems: 'center',
   },

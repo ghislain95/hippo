@@ -2,13 +2,13 @@
 
 ## Base and numbers
 
-Written on `feat/item-covers`, to be implemented **after `secondary-categories` is merged into it**, whose app part was still being coded on 22 December 2026. What is taken from its result:
+Written on `feat/item-covers`, implemented **on top of `secondary-categories`**, merged into the branch and archived on 23 December 2026. What is taken from its result, read in its code:
 
 - the text of the requirement « The items are listed latest analysis first… » (« Aussi dans … », RG-50), modified here from that text; its requirement on the context menu of the review is left as it is;
-- `ReviewEntry.otherCategories`, the parents of a category with their `id`, the sheet « Corriger » whose category step is the tree of « Ranger » (`CorrectSheet`, `correctionHref`);
+- `ReviewEntry.otherCategories`, the parents of a category with their `id`, the sheet « Corriger » whose category step is the tree of « Ranger » (`CorrectSheet`, `FilingTree`, `useItemFiling`, `correctionHref`);
 - in the fiche, touching the category opens « Ranger ». Nothing changes there: the bar of D7 is added, the header is not touched.
 
-Before group 1: compare the two deltas again, and `openspec validate review-deck --strict` once `secondary-categories` is archived.
+Compared again on 23 December 2026 with `openspec/specs`, `secondary-categories` archived: the modified requirements of `review-screen` and `item-covers` start from the current texts, `item-fiche` is only added to, and `openspec validate review-deck --strict` passes.
 
 Numbers: **RG-148** (free on every branch on 22 December 2026; RG-138 and RG-139 are not taken again), story **E10-07**. No ADR: nothing here is hard to undo, ADR-0051 already accepts the gesture library. RG-148 is checked again against `main` just before the merge.
 
@@ -25,7 +25,7 @@ Goals: go through the review with one thumb, know what each item says without op
 
 ## Folders touched
 
-`app/` only. `features/review` (most of it), `features/fiche` (`FicheScreen`, `useReadingPosition`, `templates/outline`), `features/covers` (one place more), `features/settings/deviceSettings` (one key), `ui/motion` (root of the gestures, the pan of a card), `ui/ZoomLink`, `testing/`, the routes `(tabs)/(today)/review`, `(tabs)/(today,library)/item/[id]`, the root layout. No Go package, **no OpenAPI operation nor schema changed, no migration, no version of the copy, no prompt nor fiche schema**. RG-90, RG-12 and RG-81 are not on any path touched: no request is added.
+`app/` only. `features/review` (most of it), `features/fiche` (`FicheScreen`, `useReadingPosition`, `templates/outline`), `features/covers` (one place more), `features/offline` (one table of the copy, two columns read), `ui/motion` (root of the gestures, the pan of a card), `ui/ZoomLink`, `testing/`, the routes `(tabs)/(today)/review`, `(tabs)/(today,library)/item/[id]`, the root layout. No Go package, **no OpenAPI operation nor schema changed, no migration of the server's database, no prompt nor fiche schema**; the copy goes to version 12 (D4). RG-90, RG-12 and RG-81 are not on any path touched: no request is added.
 
 ## Decisions
 
@@ -37,7 +37,7 @@ The list stays because a review can hold 60 items, or the whole library the firs
 
 ### D2. The deck: proposals, then every item, what asks for a look first
 
-`deckOf(review)` is a pure function, computed once per read, so a correction never moves a card. Order: categories, types, flagged items, other items; the answered order inside each group. Flagged = one of: no category while analysed, category or type proposed, `content_ok === false`, `failed` or pending (`standingOf`). It uses the summaries the review answered and the statuses of the copy at that moment.
+`deckOf(review)` is a pure function, computed once per read, so a correction never moves a card. Order: categories, types, flagged items, other items; the answered order inside each group. Flagged = one of: no category while analysed, category or type proposed, `content_ok === false`, `failed` or pending (`standingOf`). It uses the answer alone: the review answers every proposal (RG-73), so an item is in a proposed category or type when that one is among them. The badge on the card comes from the copy, as in the list.
 
 Every item has a card, not only the flagged ones as in the mockup: an item filed in the wrong place carries no signal, and RG-70 says the review presents the items analysed. The flagged ones first gives the benefit of the mockup: after them, « Terminer » completes the rest at once (RG-71).
 
@@ -45,32 +45,41 @@ Every item has a card, not only the flagged ones as in the mockup: an item filed
 
 RG-71 already says that everything is right unless corrected, and one date records the review. « Bien rangé » therefore means « seen, next »: no write, no queue. A state per item on the server would need a table, a migration, a member in the contract and in the sync, for no rule that reads it.
 
-One list is the state: `passed`, the keys of the cards passed (D4), in order. `front = passed.length` is the card shown, « Précédente » drops the last key, the last page is `front === cards.length`. No second source of truth.
+One list is the state: `passed`, what is kept of each card passed (D4), in order. `front = passed.length` is the card shown, « Précédente » drops the last one, the last page is `front === cards.length`. No second source of truth.
 
-### D4. A review left halfway: one key on the iPhone
+### D4. A review left halfway: one table of the copy
 
-`features/review/passedCards.ts` (pure) and one more store in `deviceSettings` (its only reader of the file):
+The cards passed are kept in the local copy (`hippo-cache.db`), version 12, a table of its own with one row a card:
 
-```ts
-type PassedCards = { since: string | null; keys: string[] };
-// "category:7", "type:video_guide", "item:01J…@1796608860100" (analysis date, in ms)
+```sql
+CREATE TABLE passed_cards (
+  position INTEGER PRIMARY KEY, -- the order they were passed in
+  key TEXT NOT NULL UNIQUE,     -- "category:7", "type:video_guide", "item:01J…"
+  analyzed_ms INTEGER,          -- the analysis the card of an item showed; null for a proposal
+  last_review_at TEXT           -- the last review completed then, as answered; null before the first
+) STRICT;
 ```
 
-**Tied to the last review completed**: `since` is the `last_review_at` of the review read, null for a first review, compared as an opaque string. Not to `reviewed_until`: it moves with each analysis, and one link analysed at once would bring back every card already passed.
+`features/offline/passedCards.ts` holds its four statements, `usePassedCards` gives them to the review; what decides is pure, in `features/review/passedCards.ts`.
 
-**The analysis date in the key of an item.** `ItemSummary`, what `getReview` answers, has no `analyzed_at` (`api/openapi.yaml`); its `updated_at` moves with a correction or a reading position too, so it cannot be the key. The copy has it, one column away: `reviewEntries` also reads `analyzed_ms` and `updated_ms`, both always the server's (`offline/apply.ts`, `writeItemRow`). No change of contract.
+**Why the copy.** It is in `Library/Caches`: out of the backups of iCloud and of the computer (RG-92), where the identifiers of items have no business. It is bound to its server and token: a first review has no date on any server, and « category:7 » exists on all of them, so a card passed for one server would count as passed for another. It is also the only file the app writes row by row, through one writer. Its price: iOS may erase it, and a review then starts again at its first card, nothing else being lost.
+
+- **Not in `tablesOf`**: a full sync that replaces the library leaves it, as the follows and the settings of the swipes. `openCopy` empties it with the rest for another fingerprint.
+- **Tied to the last review completed**: `last_review_at` is the one of the review read, compared as an opaque string. Not `reviewed_until`: it moves with each analysis, and one link analysed at once would bring back every card already passed.
+
+**The analysis date of an item.** `ItemSummary`, what `getReview` answers, has no `analyzed_at` (`api/openapi.yaml`); its `updated_at` moves with a correction or a reading position too, so it cannot serve. The copy has it, one column away: `reviewEntries` also reads `analyzed_ms` and `updated_ms`, both always the server's (`offline/apply.ts`, `writeItemRow`). No change of contract.
 
 The copy may be behind the answer, for a few moments after an analysis. It is seen per item: an analysis writes `updated_at` with `analyzed_at` (`backend/internal/store/results.go:516`), so a copy whose `updated_ms` is before the `updated_at` answered does not have it yet. Such an item is **a card to see**, never supposed passed: at worst, a card just corrected or read, whose sync has not ended, is shown a second time. Waiting for the sync was left out: it delays every opening for a rare case.
 
-- **Written** at each pass and at each « Précédente », the last value winning: the keys of the cards passed, all of them in the review read. So what left the review is forgotten at the next write, and there are never more keys than cards.
-- **The key is the one of the moment of the pass**, never computed again: an item analysed again while the review is open keeps its place, and comes back at the next opening. An item the copy does not hold is passed without a key, and comes back too.
-- **At opening**: another `since` → nothing passed. Same `since` → the cards whose key is kept go first, in the order kept; the others follow in the order of D2, new items and items analysed again among them.
+- **Written** a row at a time: one more at each pass, one less at each « Précédente ». A card passed again replaces its row and goes last. The screen never waits for it: with a busy copy, the next card is there at once and the write follows; with a copy that cannot write, the card is passed on the screen alone. Nothing is said, nothing is logged.
+- **The analysis is the one of the moment of the pass**, never read again: an item analysed again while the review is open keeps its place, and comes back at the next opening. An item the copy does not hold is passed without a row, and comes back too.
+- **At opening**, once the review is answered: the rows of another `last_review_at`, and those of cards this review no longer has, are deleted; the cards of the others go first, in the order passed; the rest follow in the order of D2, new items and items analysed again among them. This read is a write of the copy, so that it comes after every write asked before, even when the review is left and opened again while the copy is busy.
 - **Erased** by « Terminer »: once answered `200`, or at once when there is no date to send. `last_review_at` does not always move then (a review of proposals only), so the comparison is not enough.
-- Unreadable JSON, wrong shape, a file that does not open → nothing passed, no message, no log.
+- **A copy unavailable, erased or recreated**: nothing passed, no message.
 
 « Terminer » is not touched: it sends the `reviewed_until` of the review read (RG-71), never something computed from here.
 
-It holds identifiers and dates: no title, no name (ADR-0027). It is read along with the review, so that no card shows then changes. Alternatives: `analyzed_at` added to `ItemSummary` (a contract change for a date the iPhone already has); the local copy (a new version of its schema, for a place that means nothing to it); memory only (iOS closes an app in the background: the morning's review would start again from its first card).
+It holds identifiers and dates, no content (ADR-0027). The key of a proposed type is the server's, made from its name: that is one more reason to keep it out of the backups. Alternatives: `analyzed_at` added to `ItemSummary` (a contract change for a date the iPhone already has); the settings file of the iPhone (`hippo-settings.db`, first version of this change: in the backups, tied to no server, one value rewritten whole at each card); memory only (iOS closes an app in the background: the morning's review would start again from its first card).
 
 ### D5. The card of an item, and the essential of a fiche
 
@@ -113,7 +122,11 @@ So the zoom is a finish, never a dependency: no scenario names it, and the ordin
 
 The route reads `from` and gives `FicheScreen` a `bar`, drawn by `features/review/ReviewBar`; `features/fiche` imports nothing from `features/review`. The bar is placed as the one of an event (`edition/StoryPager`): absolute, above the tab bar by the bottom inset, its height left free under the content. That height is added to `insetBottom` of `useReadingPosition`, otherwise 95 % would be reached on lines hidden by the bar (RG-75).
 
-« Bien rangé » announces `passed(id)` through a module-level emitter, as `classification/mergeEvents.ts` does for a merge, then goes back. `ReviewScreen` keeps the id and passes the card at its next focus, if it is still the front one. « Corriger » goes through `position.openSheet()`: opening a sheet is not leaving the fiche.
+At the accessibility text sizes the bar is not fixed: it ends the content, after the cost, as the buttons of the cards do (D11). Fixed, its two buttons one above the other would hide some 180 points of the fiche. Nothing is then added to `insetBottom`.
+
+« Bien rangé » announces `passed(id)` through a module-level emitter, as `classification/mergeEvents.ts` does for a merge, then goes back. `ReviewScreen` keeps the id and passes the card at its next focus, if it is still the front one. It does nothing while the fiche is not the screen shown (`useIsShown`): pressed while « Corriger » opens, it would otherwise count as done without closing anything. « Corriger » goes through `position.openSheet()`: opening a sheet is not leaving the fiche, and a short fiche is not read for it (RG-76).
+
+Every sheet of the fiche, and « Corriger » on a card, opens by `router.navigate`, not `push`: two quick presses stacked two sheets.
 
 Opened from the list, the shelves, « À lire » or the search, a fiche has no bar.
 
@@ -141,6 +154,12 @@ One pan of Gesture Handler on the front card, `ui/motion/useCardPan`:
 
 `front` changes when the finger lets go: the new card is there, usable at once. The one that leaves stays drawn for 280 ms above it, without touch, keyed by its card so that it is not mounted again; a second pass removes it at once. Its path is `transform` and `opacity` only: to the tile of its root category (measured by `onLayout`), scaled down, or out by the right. « Précédente » plays the same path backwards. The next card waits behind at 95 %, 12 points lower, and comes to its place. The curves and durations are those of `movements`; nothing bounces.
 
+What the code of groups 1 to 4 does today, and that this must change (review of 23 December 2026):
+
+- **`ScrollToTop` goes back to the top as soon as `front` changes** (`ReviewDeck`). A card that leaves inside the same scroll view would jump with it: from a card read down to its end, the flight would start from another place than the finger's. The card that leaves needs the offset it had, or to be drawn out of the scroll view.
+- **`Card` draws the front card alone**, keyed by its card: at each pass, React unmounts the one that leaves. The card that leaves has to stay mounted, under the same key and the same parent, while it goes.
+- **`NextFiche` becomes useless**: it only reads the fiche of the next card ahead of time, and the next card, once drawn behind, reads its own. Remove it with the first group that draws that card.
+
 The scroll view must let the card out of its bounds: `overflow: 'visible'`, followed by `RCTScrollViewComponentView.mm:392` (`clipsToBounds`). To be seen on the device.
 
 Reduced motion: the card follows the finger flat, then fades (`fade`, 160 ms); no flight, no scale of the next one.
@@ -155,7 +174,9 @@ It is a picture: hidden from VoiceOver, not touchable, absent at the accessibili
 
 From top to bottom: the subtitle; « Précédente » · place · « Tout voir »; the card; the row; the two buttons, fixed above the tab bar. The card fills the height left and grows with its text; the screen scrolls, the card never does inside. The title of the bar is the small one on the cards: a large title would take 52 points from the card and move with the scroll.
 
-At the accessibility sizes (`useAccessibilityTextSize`), no image, no row, no line limit, and the buttons follow the card in the scroll: fixed, they could cover half the screen.
+« Terminer la revue » is in the last page, not in the fixed buttons: a finger that goes on pressing « Bien rangé » must not complete the review. That page says no place.
+
+At the accessibility sizes (`useAccessibilityTextSize`), no image, no row, no line limit, and the buttons follow the card in the scroll, as the bar of D7 ends the fiche: fixed, they could cover half the screen.
 
 ### D12. How many cards are drawn
 
@@ -215,7 +236,7 @@ One grouped look, with the rest of the redesign:
 5. The thresholds (a third, 600 points a second), the tick, the 4 degrees.
 6. The two bars at the bottom above the tab bar, on the cards and in the fiche; the last lines of a fiche visible above the bar.
 7. VoiceOver: the focus on the new card, the actions, the card behind silent.
-8. The largest text size, light and dark; the smallest screen.
+8. The largest text size, light and dark, the buttons at the end of the fiche included; the smallest screen.
 9. Reduced motion, the zoom of iOS included.
 
 ## Rules: exact text for docs/metier.md
@@ -234,7 +255,7 @@ For `docs/glossary.md`:
 | --- | --- | --- |
 | **Carte de la revue** | `ReviewCard`, `ProposalCard`, `deckOf` | Un élément ou une proposition de la revue, montré seul à l'écran. À ne pas confondre avec la carte d'un élément dans Aujourd'hui (`ItemCard`). |
 | **Bien rangé** | `pass` | Passer à la carte suivante. N'enregistre rien (RG-148). |
-| **Carte passée** | `passed`, `passedCards` | Une carte derrière celle qui est montrée. Retenue par l'iPhone seul, jusqu'à « Terminer » ; celle d'un élément analysé de nouveau redevient une carte à voir. |
+| **Carte passée** | `passed`, `PassedCard`, table `passed_cards` | Une carte derrière celle qui est montrée. Retenue par l'iPhone seul, dans la copie locale, jusqu'à « Terminer » ; celle d'un élément analysé de nouveau redevient une carte à voir. |
 | **Essentiel** (d'une fiche) | `essential`, `outlineOf` | Le champ que la fiche met en premier : le résumé, le but, l'idée… Rien n'est écrit par l'IA pour la carte. |
 | **Rangée des catégories** | `dockOf`, `CategoryDock` | Sous les cartes, les catégories racines où cette revue range, avec le nombre de cartes passées. Décorative. |
 
@@ -247,7 +268,7 @@ To be told to Ghislain; each can be changed without redoing the rest.
 1. **Every item has its card**, not only those with something to say as in the mockup (4 out of 22); those come first (D2).
 2. **« Bien rangé » records nothing**; « Terminer » completes everything, cards not seen included, without confirmation, as today (D3).
 3. **The last page does not complete the review by itself**: « Terminer la revue » is one more touch than in the mockup, where the last card ended it. A gesture never records.
-4. **A review left halfway starts again at the first card not passed**, kept by this iPhone only, until « Terminer ». A new item, or one analysed again, is added to the cards to see; the others stay passed (D4).
+4. **A review left halfway starts again at the first card not passed**, kept by this iPhone only, in its copy, until « Terminer ». A new item, or one analysed again, is added to the cards to see; the others stay passed (D4).
 5. **The list stays**, by « Tout voir », and the review always opens on the cards (D1).
 6. **After « Corriger », the same card stays**, to check the correction; so does a treated proposal (« Suivant »).
 7. **« Plus tard »** is the button of an untreated proposal; swiping it to the left does nothing.
@@ -255,6 +276,11 @@ To be told to Ghislain; each can be changed without redoing the rest.
 9. **The fiche's bar** shows only when it was opened from a card.
 10. **« fiche générique » disappears** from the line of a proposed type: false for an item given the type by hand.
 11. **The essential is cut at 6 lines** on the card, at the standard sizes; the fiche and VoiceOver have it whole.
+12. **A recipe says its portions as they are written** when they are not one number (« 4 à 6 personnes »), « Pour 4 » for a number alone, and leaves out what it does not say. *(Implementation, 23 December 2026, as the next ones.)*
+13. **« Terminer la revue » is not where « Bien rangé » was** on the last page (D11).
+14. **The bar has its small title on the list too**: changing it between the two views would move the content.
+15. **What is kept is in the local copy**, out of the backups of the iPhone and tied to its server (D4), as the review of 23 December 2026 asked: the first version kept it with the theme, in a file that is backed up. When iOS erases the copy for lack of room, or when the server or the token changes, the review starts again at its first card.
+16. **With the largest texts, « Corriger » and « Bien rangé » are at the end of the fiche**, not fixed at the bottom of the screen (D7).
 
 ## Risks / Trade-offs
 
@@ -264,5 +290,4 @@ To be told to Ghislain; each can be changed without redoing the rest.
 - **The number of sections** could disagree with the fiche after a change of template → the test on every example fiche (D5).
 - **A copy behind the review** can show a card a second time, just after a correction or a reading → the safe side: a new analysis is never taken for seen (D4).
 - **An item deleted from its fiche** during the review keeps its card, as the review answered it, as in today's list; « Bien rangé » passes it. Left as is.
-- **`secondary-categories` still moves**: names of components may differ → base checked before group 1.
 - **Size**: the widest screen change of the redesign so far → the groups of tasks.md each leave a review that works, and the row of categories (group 7) can be dropped alone.

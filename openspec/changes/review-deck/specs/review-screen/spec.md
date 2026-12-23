@@ -339,7 +339,7 @@ After the last card, a page SHALL say « Tout est vu », how many proposals are 
 - **THEN** the second card is shown, « 2 sur 2 »
 
 ### Requirement: A review left before Terminer loses nothing and starts again where it was
-Going back from the review SHALL send nothing. The iPhone SHALL keep which cards were passed since the last review completed (`last_review_at`, a first review included), an item with the date of the analysis its card showed. Opened again before another completion, the review SHALL hold all its cards, those passed first, and show the first one not passed, or the last page when all were. An item new in the review, analysed again since its card was passed, or held by the copy in an older state than the one the review answers, SHALL be a card to see; the others stay passed. After « Terminer », with another `last_review_at`, or when what was kept cannot be read, the review SHALL start at its first card. What is kept MUST hold the cards of the review read only, without a title nor a name (RG-70, RG-71, RG-73, RG-148, ADR-0027).
+Going back from the review SHALL send nothing. The iPhone SHALL keep, in its copy, which cards were passed since the last review completed (`last_review_at`, a first review included), an item with the date of the analysis its card showed; a card SHALL be passed at once on the screen, whatever the copy can write. Opened again before another completion, the review SHALL hold all its cards, those passed first, and show the first one not passed, or the last page when all were. An item new in the review, analysed again since its card was passed, or held by the copy in an older state than the one the review answers, SHALL be a card to see; the others stay passed. After « Terminer », with another `last_review_at`, or without what was kept, the review SHALL start at its first card, without any message. What is kept MUST hold the cards of the review read only, by identifiers and dates, without any content (RG-70, RG-71, RG-73, RG-92, RG-148, ADR-0027).
 
 #### Scenario: A review left halfway starts again at the card not passed
 - **GIVEN** a review of five items, two passed, left by going back, the app then closed
@@ -396,15 +396,30 @@ Going back from the review SHALL send nothing. The iPhone SHALL keep which cards
 - **WHEN** it is opened again and one card is passed
 - **THEN** what the iPhone keeps names two cards, neither being the item deleted
 
-#### Scenario: A place that cannot be read is no place
-- **GIVEN** a kept value that is not readable, then a file that cannot be opened
-- **WHEN** the review is opened with each
+#### Scenario: A place that is gone is no place
+- **GIVEN** a review of five items, two passed, then left, and the copy erased since, then synced again
+- **WHEN** the review is opened again
 - **THEN** « 1 sur 5 » is shown, without any message
+
+#### Scenario: A copy that cannot be opened keeps no place and stops nothing
+- **GIVEN** a review of five items, and a copy that cannot be opened
+- **WHEN** two cards are passed, then « Terminer » pressed
+- **THEN** « 1 sur 5 », then « 3 sur 5 » were shown without any message, and the server received the completion
+
+#### Scenario: A busy copy holds no card back, and what was passed follows
+- **GIVEN** a review of five items, and a copy busy with another write
+- **WHEN** two cards are passed, the review left and opened again, then the copy freed
+- **THEN** each card was passed at once, and « 3 sur 5 » is shown again
+
+#### Scenario: A card the copy could not keep is passed all the same
+- **GIVEN** a review of five items, and a copy that refuses a write
+- **WHEN** the first card is passed, then the second one once the copy writes again, and the review left and opened again
+- **THEN** the first card was passed without any message, and at the second opening « 2 sur 5 » is shown, the first card being one of the four to see
 
 #### Scenario: What is kept holds no content
 - **GIVEN** a review with the item « Tarte tatin » and the proposed category « Pâtisserie », both passed
 - **WHEN** the review is left
-- **THEN** what the iPhone kept holds neither `Tarte tatin` nor `Pâtisserie`
+- **THEN** what the iPhone kept is the two keys, the analysis date of the item and the date of the last review, and holds neither `Tarte tatin` nor `Pâtisserie`
 
 ### Requirement: The whole review can be seen as a list
 « Tout voir » SHALL show the whole review as a list: the count, « Propositions » with their gestures, « Rangés cette nuit » with every item, « Tout est juste par défaut : corrige seulement ce qui est faux. » and « Terminer la revue »; « En cartes » SHALL come back to the card left. What is done in one SHALL show in the other. The review SHALL always open on the cards (RG-70, RG-71, RG-73, RG-148).

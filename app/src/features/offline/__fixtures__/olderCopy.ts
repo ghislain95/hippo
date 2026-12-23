@@ -12,11 +12,21 @@ async function hasTable(tx: CacheExecutor, name: string): Promise<boolean> {
   return row !== null;
 }
 
+/** Turns a copy of the current version back into a copy of version 11, its rows kept but the cards passed. */
+export async function asVersion11(db: CacheDb): Promise<void> {
+  await db.write((tx) =>
+    tx.exec(`
+      DROP TABLE passed_cards;
+      PRAGMA user_version = 11;`),
+  );
+}
+
 /**
  * Turns a copy of the current version back into a copy of version 10, its rows kept, as an app older
  * than the other categories left it: without their table, nor any trace of them in a summary.
  */
 export async function asVersion10(db: CacheDb): Promise<void> {
+  await asVersion11(db);
   await db.write(async (tx) => {
     for (const [items, categories] of [
       ['items', 'item_categories'],

@@ -19,7 +19,12 @@ export default function TabLayout({ segment }: { segment: string }) {
         ? // An array, not a fragment: the stack reads its screens from its direct children.
           [
             <Stack.Screen key="index" name="index" options={{ title: "Aujourd'hui" }} />,
-            <Stack.Screen key="review" name="review" options={{ title: 'Revue de la nuit' }} />,
+            // One card fills the screen: a large title would take its height.
+            <Stack.Screen
+              key="review"
+              name="review"
+              options={{ title: 'Revue de la nuit', headerLargeTitleEnabled: false }}
+            />,
             <Stack.Screen
               key="editions"
               name="editions/index"
