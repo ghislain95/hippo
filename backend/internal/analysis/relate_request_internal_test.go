@@ -249,6 +249,54 @@ func comparing(t *testing.T, adds string, statuses ...string) Result {
 	return said(string(raw))
 }
 
+// TestAValueTheOlderFicheGivesToo reads facts as the paid trials brought them: the model says « different »
+// of a value that it copies beside from the older fiche.
+func TestAValueTheOlderFicheGivesToo(t *testing.T) {
+	newer := comparedFiche{Title: "Quistrel 3.1", Text: "Android 10 au minimum. 95 €. Ouvert du 28 juin au 20 septembre. Enterrer les épluchures."}
+	read := func(t *testing.T, facts ...map[string]string) string {
+		t.Helper()
+		raw, err := json.Marshal(map[string]any{"same_subject": true, "compared": facts, "adds": "Donne une phrase."})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, class := readRelation(said(string(raw)), newer)
+		return class
+	}
+	fact := func(text, older, status string) map[string]string {
+		return map[string]string{"fact": text, "older": older, "status": status}
+	}
+
+	t.Run("A value the older fiche gives too is no new fact", func(t *testing.T) {
+		for name, f := range map[string]map[string]string{
+			"beside the one of another version": fact("Android 10 au minimum", "Il faut Android 12. La version 3.1 se contentait d'Android 10.", "different"),
+			"in other words":                    fact("historique gardé 3 mois de mesures", "L'historique garde 12 mois de mesures. En version 4, il en gardait 3.", "different"),
+		} {
+			if class := read(t, f); class != relateNothingMore {
+				t.Errorf("%s: class %q, want %q", name, class, relateNothingMore)
+			}
+		}
+	})
+
+	t.Run("another value, a fact without figure and an absent one stay new", func(t *testing.T) {
+		known := fact("Android 10 au minimum", "La version 3.1 se contentait d'Android 10.", "different")
+		for name, facts := range map[string][]map[string]string{
+			"another price":            {fact("prix de 95 €", "79 €", "different")},
+			"another day of the month": {fact("ouvert du 28 juin au 20 septembre", "ouvert du 12 juin au 20 septembre", "different")},
+			"no figure":                {fact("enterrer les épluchures sous la litière", "Y mettre des épluchures", "different")},
+			"an option withdrawn":      {fact("retrait de --legacy-cache", "L'option --legacy-cache garde l'ancien cache", "different")},
+			"the same day, cancelled":  {fact("concert du 12 mai annulé", "Concert le 12 mai", "different")},
+			"the same day, closed":     {fact("fermé le lundi 12", "Ouvert le lundi 12", "different")},
+			"the first of a month":     {fact("ouvert dès le 1er avril", "Ouvert dès le 1er mars, 40 places", "different")},
+			"absent":                   {fact("95 €", "Le prix de 95 € n'est pas donné", "absent")},
+			"beside a known one":       {known, fact("95 €", "", "absent")},
+		} {
+			if class := read(t, facts...); class != "" {
+				t.Errorf("%s: class %q, want a link", name, class)
+			}
+		}
+	})
+}
+
 func TestReadRelation(t *testing.T) {
 	newer := comparedFiche{Title: "Orane 9.2 arrive", Text: "Orane coûte 12 € par mois.\nLancer orane dump --output copie.txt.\nIl marche avec Node.js.\norane add <nom> --only *.txt\nIl est sorti le 12 mai."}
 

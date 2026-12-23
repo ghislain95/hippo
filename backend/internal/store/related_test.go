@@ -96,6 +96,7 @@ func (e *resultsEnv) writtenButLinks(t *testing.T, before, after store.Item) {
 }
 
 func TestWriteRelation(t *testing.T) {
+	t.Parallel()
 	t.Run("a link is read from both sides and touches nothing else of the items", func(t *testing.T) {
 		e := newResultsEnv(t)
 		older, newer := e.pair(t, e.users[0])
@@ -264,6 +265,7 @@ func TestWriteRelation(t *testing.T) {
 }
 
 func TestRemoveRelation(t *testing.T) {
+	t.Parallel()
 	t.Run("a link leaves both items, its sentence is erased, and a second removal writes nothing", func(t *testing.T) {
 		for _, reversed := range []bool{false, true} {
 			e := newResultsEnv(t)
@@ -380,6 +382,7 @@ func (e *resultsEnv) surrounded(t *testing.T, userID string) surrounded {
 }
 
 func TestLinksOfAPrivateItem(t *testing.T) {
+	t.Parallel()
 	private := true
 	for name, makePrivate := range map[string]func(t *testing.T, e *resultsEnv, id string) error{
 		"SetPrivate": func(t *testing.T, e *resultsEnv, id string) error {
@@ -454,6 +457,7 @@ func TestLinksOfAPrivateItem(t *testing.T) {
 }
 
 func TestLinksOfADeletedItem(t *testing.T) {
+	t.Parallel()
 	t.Run("a deletion removes every pair of the item and brings the items it was linked to", func(t *testing.T) {
 		e := newResultsEnv(t)
 		s := e.surrounded(t, e.users[0])

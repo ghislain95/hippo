@@ -45,7 +45,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 - [x] 7.2 `code-reviewer` on the prompt, the pairs and the command before any paid call; `make try-related DRY_RUN=1`, its figures written in design.md
 - [x] 7.3 **Stop: Ghislain's yes on the trial**, 42 plays, 0.02 $ at most. Read every sentence; the gate of D13, the results in design.md, the report committed. Played on 23 December 2026: gate missed, 0.0134 $ (D13)
 - [x] 7.4 Gate missed: one correction, version 2 (the facts compared before the sentence, 4 new pairs, a reserve at 1.5 bytes a token), 54 plays, 0.04 $ at most, **with his yes**. Missed again: stop and tell him. Played on 23 December 2026: gate missed by one link on each side, 0.0270 $ (D13). His decision the same day: « Corriger encore »
-- [ ] 7.5 Last correction, version 3 (what is new first, the same version compared, pairs 19 and 20), 60 plays, 0.04 $ at most, **launched by him**. The gate and what follows are written in D13 before the run; no fourth run. Results in design.md, `prompt.md` and its history, the report committed
+- [x] 7.5 Last correction, version 3 (what is new first, the same version compared, pairs 19 and 20), 60 plays, 0.04 $ at most, **launched by him**. The gate and what follows are written in D13 before the run; no fourth run. Results in design.md, `prompt.md` and its history, the report committed. Played on 23 December 2026: gate missed by one link on each side, 0.0337 $; version 3 kept by the rule written before, and a check added in the code for a figure the older fiche gives too (D8, D13)
 
 ## 8. The app
 
@@ -56,7 +56,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 9. Integration checks
 
-- [ ] 9.1 `make check` green; `git diff` of `infra/`, `app/package.json`, `backend/go.mod`, `docs/prompt/system-prompt.md` and `docs/prompt/schemas/` empty
+- [x] 9.1 `make check` green; `git diff` of `infra/`, `app/package.json`, `backend/go.mod`, `docs/prompt/system-prompt.md` and `docs/prompt/schemas/` empty
 - [ ] 9.2 `code-reviewer` and `/web-design-guidelines` on the uncommitted diff, findings settled; `/opsx:verify`: every scenario named by a test
 - [ ] 9.3 Just before the merge: `main` merged; the reserved numbers settled; `/opsx:archive` and the post-archive steps, committed as `chore(related-items)`
 - [ ] 9.4 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

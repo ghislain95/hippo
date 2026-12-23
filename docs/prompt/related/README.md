@@ -45,14 +45,14 @@ messages:
 Sans IA, dans cet ordre. Le premier échec donne une paire sans lien : jamais de correction, jamais de seconde demande.
 
 1. Un seul appel de l'outil, avec `same_subject` et `adds`. Si `same_subject` est faux, la réponse est un simple non, avec ou sans `compared`. Sinon `compared` est là, et chacun de ses faits a son texte, ce que l'ancienne en dit (vide permis) et un `status` connu. Plus de quatre faits : lus quand même.
-2. `same_subject` vaut `true`, et au moins un fait est `different` ou `absent`. Sinon pas de lien, quelle que soit la phrase.
+2. `same_subject` vaut `true`, et au moins un fait est `different` ou `absent`. Sinon pas de lien, quelle que soit la phrase. Un fait dit `different`, qui a un chiffre et dont tous les chiffres sont dans ce que l'IA vient de recopier de l'ancienne, à côté d'autres, compte comme `same` : « Android 10 » face à « Il faut Android 12. La version 3.1 se contentait d'Android 10 ».
 3. `adds` n'est pas vide, tient en une ligne de 200 caractères au plus (la consigne en demande 160), sans tabulation, séparateur de lignes ni autre signe invisible, sans adresse, et sans mise en forme : `**`, accent grave, lien Markdown, balise HTML ou balise fermante. Un nom à remplir dans une commande (`<nom>`) reste permis.
 4. Chaque nombre, chaque version et chaque option de commande (`--force`) de `adds` est dans le titre ou le texte de la **nouvelle** fiche (`factcheck.Invented`). Un nombre que l'IA a compté, calculé ou converti est donc refusé, même juste : la consigne l'interdit.
 
 **Ce que ces contrôles ne voient pas**, et que seule la lecture de l'essai cherche :
 
 - une phrase fausse sans chiffre, ou un nom inventé ;
-- un `status` faux : un fait marqué `absent` alors que l'ancienne le dit en d'autres mots ;
+- un `status` faux : un fait marqué `absent` alors que l'ancienne le dit en d'autres mots, ou un fait que la nouvelle ne dit pas ;
 - une phrase qui parle de l'ancienne (« absent de l'ancienne fiche »), sans en citer un chiffre ;
 - une commande en mots simples : `orane restore` passe, même si la fiche ne connaît que `orane dump` ;
 - un autre mois : « le 12 juin » passe si la fiche dit « le 12 mai », le 12 y est ;

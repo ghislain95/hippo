@@ -89,6 +89,7 @@ func setPrivate(ctx context.Context, e *resultsEnv, id string, private bool) err
 }
 
 func TestLinksThatNoLongerHold(t *testing.T) {
+	t.Parallel()
 	t.Run("A sentence that no longer holds is written again", func(t *testing.T) {
 		e := newResultsEnv(t)
 		older, newer := e.doubtfulPair(t, e.users[0])
@@ -173,6 +174,7 @@ func TestLinksThatNoLongerHold(t *testing.T) {
 }
 
 func TestFinishRelating(t *testing.T) {
+	t.Parallel()
 	t.Run("marks the analysis, brings no item again, and the next analysis asks for new comparisons", func(t *testing.T) {
 		e := newResultsEnv(t)
 		older, newer := e.linkedPair(t, e.users[0], addsBackup)
@@ -229,6 +231,7 @@ func TestFinishRelating(t *testing.T) {
 }
 
 func TestItemsToRelate(t *testing.T) {
+	t.Parallel()
 	t.Run("the item analysed last comes first, up to the limit", func(t *testing.T) {
 		e := newResultsEnv(t)
 		first, second, third := e.aboutSubjects(t, e.users[0], "Orane"), e.aboutSubjects(t, e.users[0], "Tyl"), e.aboutSubjects(t, e.users[0], "Pavane")
@@ -289,6 +292,7 @@ func TestItemsToRelate(t *testing.T) {
 }
 
 func TestPrivacyDuringAComparison(t *testing.T) {
+	t.Parallel()
 	// leaving is a pair whose comparison has just left, then what it answers.
 	leaving := func(t *testing.T, e *resultsEnv, older, newer string) store.Relation {
 		t.Helper()

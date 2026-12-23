@@ -25,6 +25,7 @@ func (e *resultsEnv) comparison(t *testing.T, userID, id, other string, at time.
 }
 
 func TestReserveComparison(t *testing.T) {
+	t.Parallel()
 	t.Run("records the highest cost of each side, and writes nothing on the items", func(t *testing.T) {
 		e := newResultsEnv(t)
 		older, newer := e.pair(t, e.users[0])
@@ -262,6 +263,7 @@ func TestReserveComparison(t *testing.T) {
 }
 
 func TestSettleComparison(t *testing.T) {
+	t.Parallel()
 	// reserved reserves a comparison of the last captured item of a new pair, at 0.25 $ at most.
 	reserved := func(t *testing.T, e *resultsEnv) (call int64, older, newer string) {
 		t.Helper()
