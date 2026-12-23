@@ -251,7 +251,7 @@ No log line SHALL hold the address or the host of an image or of its page, a tit
 - **THEN** no log line holds the marker, a host nor a title
 
 ### Requirement: The app shows the cover where the item already stands
-A card of Aujourd'hui and a row of the Bibliothèque SHALL show the cover of their item as a thumbnail, at the standard text sizes; the fiche of a link SHALL show it on top, in a frame never taller than 16:9. It SHALL be asked at `/api/assets/{id}` with the build's token and kept by the system's cache. Without a cover, each SHALL be as before (RG-147, ADR-0018). A cover that a sync brings to a fiche already open SHALL wait for its next opening, so that the text being read never moves; while the item has no fiche to read, it SHALL show at once (RG-76).
+A card of Aujourd'hui and a row of the Bibliothèque SHALL show the cover of their item as a thumbnail, and a card of the review SHALL show it on top, twice as wide as tall, all three at the standard text sizes only; the fiche of a link SHALL show it on top, in a frame never taller than 16:9. It SHALL be asked at `/api/assets/{id}` with the build's token and kept by the system's cache. Without a cover, each SHALL be as before (RG-147, ADR-0018). A cover that a sync brings to a fiche already open SHALL wait for its next opening, so that the text being read never moves; while the item has no fiche to read, it SHALL show at once (RG-76).
 
 #### Scenario: A card shows the cover of its item
 - **GIVEN** a link to read with the cover C1
@@ -287,6 +287,11 @@ A card of Aujourd'hui and a row of the Bibliothèque SHALL show the cover of the
 - **GIVEN** the open screen of a link just captured, without cover nor fiche
 - **WHEN** a sync brings its cover, then another its fiche
 - **THEN** the cover is shown after the first, and still after the second
+
+#### Scenario: A card of the review shows the cover on top
+- **GIVEN** a review answering a link with the cover C1, then a link without cover
+- **WHEN** the card of each is shown, then the first again at an accessibility text size
+- **THEN** the first shows the image `<server>/api/assets/C1` above its title, hidden from VoiceOver, the second has no place for an image, and at the accessibility size the first has none either
 
 ### Requirement: A cover that is not loaded says nothing
 A cover that does not load SHALL leave the icon of the item's kind in its place, at the same size, without a message, and be asked again after the next sync that succeeds, whatever the failure came from. A cover SHALL be hidden from VoiceOver, and the labels of cards and rows SHALL not change (RG-147, RG-97).

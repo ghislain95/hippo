@@ -67,8 +67,8 @@ describe('the line of a proposal', () => {
     ],
     ['a root', categoryLine(1, null), '1 élément'],
     ['a subcategory whose root the copy lacks', categoryLine(0, null), '0 élément'],
-    ['a type', typeLine(4), '4 éléments · fiche générique'],
-    ['a type of one item', typeLine(1), '1 élément · fiche générique'],
+    ['a type', typeLine(4), '4 éléments'],
+    ['a type of one item', typeLine(1), '1 élément'],
   ])('%s', (_name, line, expected) => {
     expect(line).toBe(expected);
   });
@@ -98,6 +98,7 @@ describe('the label of an item of the review', () => {
     ],
     categoryProposed: false,
     typeProposed: false,
+    copied: null,
     ...overrides,
   });
 

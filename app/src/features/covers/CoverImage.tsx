@@ -10,8 +10,11 @@ import { useTheme } from '@/ui/theme/useTheme';
 
 import type { Cover } from './coverOf';
 
-/** Where a cover is shown: a card of Aujourd'hui, a row of the Bibliothèque, the head of a fiche. */
-type Place = 'card' | 'row' | 'fiche';
+/**
+ * Where a cover is shown: a card of Aujourd'hui, a row of the Bibliothèque, the head of a fiche, a card
+ * of the review.
+ */
+type Place = 'card' | 'row' | 'fiche' | 'review';
 
 type Kind = keyof typeof kindIcons;
 
@@ -25,6 +28,9 @@ type Props = {
 
 /** The tallest frame of a fiche: a taller cover is cut, so that the title still shows. */
 const TALLEST_RATIO = 16 / 9;
+
+/** The frame on a card of the review: twice as wide as tall. */
+const REVIEW_RATIO = 2;
 
 /**
  * The cover of an item where it stands (RG-147, item-covers design D9). What an item without cover
@@ -65,7 +71,9 @@ function Framed({ cover, kind, place }: Props & { cover: Cover }) {
 
 /** What the frame shows until the image covers it, and when it does not come: only here. */
 function WithoutImage({ kind, place }: Pick<Props, 'kind' | 'place'>) {
-  return <Icon name={kindIcons[kind]} size={place === 'fiche' ? 'heading' : 'body'} />;
+  return (
+    <Icon name={kindIcons[kind]} size={place === 'card' || place === 'row' ? 'body' : 'heading'} />
+  );
 }
 
 function frameOf(place: Place, cover: Cover, theme: Theme): ViewStyle {
@@ -75,6 +83,14 @@ function frameOf(place: Place, cover: Cover, theme: Theme): ViewStyle {
       borderRadius: theme.radius.card,
       // On the screen itself, whose colour is the one a thumbnail has on its card.
       backgroundColor: theme.colors.surface,
+    };
+  }
+  if (place === 'review') {
+    // The same for every cover, so that the texts of two cards start at the same height.
+    return {
+      aspectRatio: REVIEW_RATIO,
+      borderRadius: theme.radius.tile,
+      backgroundColor: theme.colors.background,
     };
   }
   const side = place === 'card' ? theme.sizes.row : theme.sizes.target;

@@ -151,6 +151,16 @@ jest.mock('@/ui/ContextMenu', () => ({
     return children;
   },
 }));
+// The native zoom of a link draws nothing in jest, its child included (review-deck design D6): the
+// link alone is drawn, with the ordinary push it may become.
+jest.mock('@/ui/ZoomLink', () => {
+  const { createElement: h } = jest.requireActual<typeof import('react')>('react');
+  const { Link } = jest.requireActual<typeof import('expo-router')>('expo-router');
+  return {
+    ZoomLink: ({ href, children }: { href: import('expo-router').Href; children: ReactElement }) =>
+      h(Link, { href, asChild: true }, children),
+  };
+});
 // The build's configuration, as the fake servers know it (`TEST_SERVER_URL`, `TEST_TOKEN`):
 // written out, the factory runs before the fixtures' module can be read.
 jest.mock('@/config', () => ({
@@ -1065,6 +1075,13 @@ export async function chooseFromMenu(title: string): Promise<void> {
 export async function goBack(): Promise<void> {
   const { router } = jest.requireActual<typeof import('expo-router')>('expo-router');
   await act(async () => router.back());
+  await settle(50);
+}
+
+/** Ends the transition to the screen shown, as iOS tells it (`viewDidAppear`): jest never does. */
+export async function endTransition(): Promise<void> {
+  const shown = hosts((node) => node.type === 'RNSScreen' && node.props['aria-hidden'] !== true);
+  await act(async () => shown.forEach(({ props }) => props.onAppear?.({ nativeEvent: {} })));
   await settle(50);
 }
 

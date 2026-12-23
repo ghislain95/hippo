@@ -36,7 +36,7 @@ import {
   itemRow,
   requested,
   sentWrites,
-  showReview,
+  showList,
 } from './__fixtures__/review';
 
 afterEach(async () => {
@@ -72,7 +72,7 @@ const helm = anItem({
 
 /** The review screen showing `item`, with Kubernetes proposed; the copy holds them. */
 function showItem(item: Item = helm): Promise<App> {
-  return showReview(aReview({ items: [item], proposed_categories: [kubernetes()] }), {
+  return showList(aReview({ items: [item], proposed_categories: [kubernetes()] }), {
     content: copyWithBlock({
       categories: categories(),
       contentTypes: contentTypes(),
@@ -269,7 +269,7 @@ describe('An item of the review can be corrected from its context menu', () => {
 
 describe('The cards of the review and their context menu', () => {
   test('every card gives the context menu a flat style', async () => {
-    await showReview(
+    await showList(
       aReview({ items: [helm, anItem({ title: 'Pain', analyzed_at: at('02:00') })] }),
       {
         content: copyWithBlock({

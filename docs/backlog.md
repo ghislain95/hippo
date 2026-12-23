@@ -645,7 +645,7 @@ Validée par Ghislain sur maquette le 22 décembre 2026. La direction artistique
 | E10-04 | Une image pour chaque lien, sa couverture : celle de la page, du reel ou de la vidéo, en une petite copie, montrée dans Aujourd'hui, la Bibliothèque et la fiche ; les liens déjà là la reçoivent peu à peu, la nuit, sans IA (RG-147, [ADR-0054](adr/0054-couverture-d-un-element.md)). Ce qui remplace l'image quand il n'y en a pas vient avec la direction artistique (E10-02). Décidé avec Ghislain le 22 décembre 2026 | `item-covers` | ✅ 22 décembre 2026 ([archive](../openspec/changes/archive/2026-12-22-item-covers/proposal.md)) |
 | E10-05 | Refaire la fiche : sommaire, mises en page par type, « Pas à pas », rangement | — | À cadrer |
 | E10-06 | Refaire la Bibliothèque : catégories en tuiles, page d'une catégorie | — | À cadrer |
-| E10-07 | Refaire la revue de la nuit en cartes, la fiche lisible en entier | — | À cadrer |
+| E10-07 | Refaire la revue de la nuit en cartes : une carte par élément, qui suit le doigt et part vers sa catégorie, la fiche lisible en entier depuis sa carte, la liste d'avant dans « Tout voir », la reprise là où elle a été laissée (RG-148) | — | ✅ 2026-12-23 ([archive](../openspec/changes/archive/2026-12-23-review-deck/proposal.md)) |
 | E10-08 | Refaire la capture, les états vides et le lancement | — | À cadrer |
 | E10-09 | Ajouter l'écran « Plonger », après les autres | — | À cadrer |
 

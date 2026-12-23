@@ -13,9 +13,12 @@ import { useReducedMotion } from '@/ui/useReducedMotion';
  */
 export type ScrollPosition = SharedValue<number>;
 
-/** A position for a screen to share (motion-foundation design D5): given to `Screen`, which writes it. */
-export function useScrollPosition(): ScrollPosition {
-  return useSharedValue(0);
+/**
+ * A position for a screen to share (motion-foundation design D5): given to `Screen`, which writes it.
+ * iOS tells none before the first scroll: until then, the one of the top, `from`.
+ */
+export function useScrollPosition(from = 0): ScrollPosition {
+  return useSharedValue(from);
 }
 
 /** The `onScroll` of a scroll view or a list of Reanimated's, which writes its position. */
