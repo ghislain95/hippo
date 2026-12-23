@@ -1,9 +1,9 @@
-# step-by-step
+# step-by-step Specification
 
 ## Purpose
-« Pas à pas »: the full-screen mode that follows the steps of a recipe or of a tutorial one at a time, the screen kept awake, and opens again where it was left.
+« Pas à pas »: the full-screen mode that follows the steps of a recipe or of a tutorial one at a time, the screen kept awake, recalls the quantities a step of a recipe names, and opens again where it was left. It draws nothing the fiche does not hold (`item-fiche`), sends nothing and keeps nothing once the fiche is left.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Pas à pas shows a recipe one step at a time
 « Pas à pas » SHALL open a full-screen mode whose first page is « Ingrédients » (the same ticks and the same portions as the fiche), then one page per step in large text, titled « Étape N sur M », with « Précédente » and « Suivante », a swipe from one page to the next, a line that fills with the steps, « Terminé » on the last step closing the mode, and « Fermer » always (RG-43, RG-108, RG-150, ADR-0011).
@@ -52,7 +52,7 @@
 - **THEN** « Compatibilité » is on no page, and is on the fiche
 
 ### Requirement: A step of a recipe recalls the quantities of what it names
-Under the text of a step, « Dans cette étape » SHALL list the ingredients of the recipe the step names for certain, in the order of the recipe, each with its quantity as the fiche shows it, recalculated when the portions are changed, under the words « Quantités pour toute la recette ». An ingredient without quantity, one whose name the step does not give whole enough to be sure, and one whose name is shared by two ingredients SHALL be left out; with none, nothing SHALL be shown. The text of the step SHALL stay as the fiche shows it (RG-41, RG-108, RG-150).
+Under the text of a step, « Dans cette étape » SHALL list the ingredients of the recipe the step names for certain, in the order of the recipe, each with its quantity as the fiche shows it, recalculated when the portions are changed, under the words « Quantités pour toute la recette ». An ingredient without quantity, one whose name the step does not give whole enough to be sure, one whose name may be another thing in the step (a verb, a dish, what is being made), and one whose name is shared by two ingredients SHALL be left out; with none, nothing SHALL be shown. The text of the step SHALL stay as the fiche shows it (RG-41, RG-108, RG-150).
 
 #### Scenario: A step recalls the quantities it needs
 - **GIVEN** a recipe with « 200 g » of « farine » and « 3 » « œufs », and a step « Mélanger la farine et les œufs. »

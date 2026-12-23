@@ -255,28 +255,35 @@ export function alternativeNote(note: string): string {
   return `${NO_BREAK_SPACE}: ${note}`;
 }
 
-/** Pas à pas (H4, design D5). */
-export const cookingTexts = {
+/** Pas à pas (RG-150, H4). */
+export const stepModeTexts = {
   open: 'Pas à pas',
-  /** Session text: the accessibility label of « Pas à pas ». */
-  openLabel: 'Suivre la recette pas à pas',
+  /** Session texts: the accessibility labels of the « Pas à pas » beside « Étapes ». */
+  recipeLabel: 'Suivre la recette pas à pas',
+  tutorialLabel: 'Suivre le tutoriel pas à pas',
   close: 'Fermer',
-  /** Session text: the title of its first page. */
-  ingredients: 'Ingrédients',
   previous: 'Précédente',
   next: 'Suivante',
   done: 'Terminé',
   awake: "L'écran reste allumé",
+  /** The ingredients a step names, and what their quantities are: not those of the step. */
+  inThisStep: 'Dans cette étape',
+  wholeRecipe: 'Quantités pour toute la recette',
 } as const;
 
 /** « Étape N sur M », the title of a page of Pas à pas. */
-export function cookingStepTitle(step: number, steps: number): string {
+export function stepPageTitle(step: number, steps: number): string {
   return `Étape ${step} sur ${steps}`;
 }
 
 /** « Étape N », above the text of a step in Pas à pas (H4). */
-export function cookingStepLabel(step: number): string {
+export function stepLabel(step: number): string {
   return `Étape ${step}`;
+}
+
+/** What opens Pas à pas, once closed at a step. */
+export function resumeStepText(step: number): string {
+  return `Reprendre à l'étape ${step}`;
 }
 
 export const codeTexts = {
