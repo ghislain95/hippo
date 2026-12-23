@@ -19,6 +19,14 @@ type Props = {
   onToggle: (index: number) => void;
 };
 
+/** The quantity of an ingredient as it is shown, empty without one, and whether it is recalculated. */
+export function amountOf(
+  { quantity }: Ingredient,
+  factor: number,
+): { text: string; scaled: boolean } {
+  return scaleQuantity(isShown(quantity) ? quantity : '', factor);
+}
+
 /**
  * The ingredients of a recipe to tick (H2, H3, design D4): grouped as in the export, each run in
  * its box under its heading. A tick is shown, never written: it is not an edit of the fiche (RG-44).
@@ -70,8 +78,8 @@ type RowProps = {
 /** One ingredient, ticked or not by a touch anywhere on its row. */
 function IngredientRow({ ingredient, factor, checked, first, onPress }: RowProps) {
   const theme = useTheme();
-  const { quantity, name, note } = ingredient;
-  const { text: amount, scaled } = scaleQuantity(isShown(quantity) ? quantity : '', factor);
+  const { name, note } = ingredient;
+  const { text: amount, scaled } = amountOf(ingredient, factor);
   const captions: string[] = [];
   if (factor !== 1 && !scaled) {
     captions.push(amount === '' ? portionsTexts.missing : portionsTexts.kept);

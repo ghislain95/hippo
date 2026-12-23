@@ -57,6 +57,6 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 ## 9. Integration checks
 
 - [x] 9.1 `make check` green; `git diff` of `infra/`, `app/package.json`, `backend/go.mod`, `docs/prompt/system-prompt.md` and `docs/prompt/schemas/` empty
-- [ ] 9.2 `code-reviewer` and `/web-design-guidelines` on the uncommitted diff, findings settled; `/opsx:verify`: every scenario named by a test
+- [x] 9.2 `code-reviewer` and `/web-design-guidelines` on the uncommitted diff, findings settled; `/opsx:verify`: every scenario named by a test
 - [ ] 9.3 Just before the merge: `main` merged; the reserved numbers settled; `/opsx:archive` and the post-archive steps, committed as `chore(related-items)`
 - [ ] 9.4 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

@@ -213,7 +213,7 @@ function startsList(text: string, from: number, tokens: readonly Token[]): boole
  * The verbs that take the ingredients of a recipe, in the forms a step uses. A closed list:
  * « former », « déposer » or « compter » speak of one piece as often as of the whole.
  */
-const ASKING = new RegExp(
+export const ASKING = new RegExp(
   `^(?:(?:${[
     ...['ajout', 'rajout', 'vers', 'melang', 'incorpor', 'fouett', 'cass', 'separ', 'mont', 'mix'],
     ...['eminc', 'hach', 'coup', 'taill', 'epluch', 'pel', 'rap', 'press', 'ecras', 'rinc', 'lav'],
@@ -251,7 +251,7 @@ const NOT_ASKING =
   /^(?:form|faconn|roul|pes(?:er|ez|e|es)$|prelev|depos|pos(?:er|ez|e|es)$|compt|prevo|divis|partag|repart|etal|serv|laiss|etape|phase)|(?:er|ir|ez)$/;
 
 /** Nouns that end as a verb does. */
-const NOUNS: ReadonlySet<string> = new Set([
+export const NOUNS: ReadonlySet<string> = new Set([
   ...['saladier', 'papier', 'sucrier', 'cuillere', 'premier', 'dernier', 'entier', 'leger', 'amer'],
   ...['hiver', 'panier', 'laurier', 'gesier', 'collier', 'beurrier', 'plaisir', 'loisir'],
 ]);
@@ -277,10 +277,10 @@ function asks(tokens: readonly Token[], at: number): boolean | null {
   return NOT_ASKING.test(token.word) ? false : null;
 }
 
-const SPOON_KINDS = stems('soupe', 'café', 'thé', 'dessert', 's', 'c');
+export const SPOON_KINDS = stems('soupe', 'café', 'thé', 'dessert', 's', 'c');
 
 /** The units a step counts an ingredient in. « couches » or « côtés » are not amounts of it. */
-const COUNTED_UNITS = stems(
+export const COUNTED_UNITS = stems(
   ...['gousse', 'feuille', 'brin', 'branche', 'tige', 'tête', 'bouquet', 'botte', 'bâton'],
   ...['boîte', 'sachet', 'pot', 'paquet', 'brique', 'cube', 'tranche', 'filet'],
   ...['verre', 'tasse', 'bol', 'louche', 'poignée', 'pincée', 'noix', 'goutte'],
@@ -313,7 +313,7 @@ function endOfUnit(text: string, at: number): number | null {
 }
 
 /** What a name may start with and that says nothing alone: « feuilles de brick », « tranches ». */
-const PIECES: ReadonlySet<string> = new Set([
+export const PIECES: ReadonlySet<string> = new Set([
   ...[...COUNTED_UNITS].filter((unit) => unit !== stem('noix')),
   ...stems('boule', 'morceau', 'rondelle', 'lamelle', 'plaque', 'bloc', 'carré', 'bande', 'part'),
   ...stems('barquette', 'bouteille', 'bocal', 'rouleau', 'disque', 'portion', 'couche'),

@@ -1,0 +1,485 @@
+// Pas à pas on its own (fiche-step-by-step design D1, D2, D5), under a Modal that behaves as iOS's:
+// React Native keeps an iOS modal's content mounted after `visible` turns false, until the native
+// `onDismiss` (`Libraries/Modal/Modal.js`, `isRendered`), which may never come. React Native's jest
+// mock unmounts it at once instead, so the screen tests alone cannot prove the release on the device.
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { AccessibilityInfo, Dimensions, ScrollView, StyleSheet } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import recipeExample from '../../../../../docs/prompt/schemas/examples/recipe.json';
+import { StepMode, type StepPage } from './StepMode';
+import { recipePages, tutorialPages } from './stepPages';
+
+jest.mock('react-native/Libraries/Modal/Modal', () => ({
+  __esModule: true,
+  // Its content stays drawn whatever `visible` says, as on iOS before `onDismiss`.
+  default: ({ children }: { children: React.ReactNode }) => children,
+}));
+jest.mock('expo-keep-awake', () => ({
+  activateKeepAwakeAsync: jest.fn(() => Promise.resolve()),
+  deactivateKeepAwake: jest.fn(() => Promise.resolve()),
+}));
+
+type KeepAwake = { activateKeepAwakeAsync: jest.Mock; deactivateKeepAwake: jest.Mock };
+const keepAwake = () => jest.requireMock<KeepAwake>('expo-keep-awake');
+
+/** Each call keeping the screen awake or letting it sleep, in order. */
+function keepAwakeCalls(): string[] {
+  const { activateKeepAwakeAsync: on, deactivateKeepAwake: off } = keepAwake();
+  return [
+    ...on.mock.calls.map(([tag], i) => ({
+      call: `activate ${tag}`,
+      at: on.mock.invocationCallOrder[i]!,
+    })),
+    ...off.mock.calls.map(([tag], i) => ({
+      call: `deactivate ${tag}`,
+      at: off.mock.invocationCallOrder[i]!,
+    })),
+  ]
+    .sort((a, b) => a.at - b.at)
+    .map(({ call }) => call);
+}
+
+const METRICS = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 0, left: 0, right: 0, bottom: 0 },
+};
+
+const onPage = jest.fn<void, [number]>();
+const onClose = jest.fn<void, [number]>();
+const onDone = jest.fn();
+
+function mode(visible: boolean, pages: readonly StepPage[], at = 0) {
+  return (
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <StepMode
+        visible={visible}
+        pages={pages}
+        at={at}
+        onPage={onPage}
+        onClose={onClose}
+        onDone={onDone}
+      />
+    </SafeAreaProvider>
+  );
+}
+
+const pagesOf = (steps: readonly string[]) =>
+  recipePages({
+    ingredients: recipeExample.fiche.ingredients,
+    steps,
+    portions: { written: null, servings: null, chosen: 1 },
+    onPortions: () => undefined,
+    factor: 1,
+    editsOf: () => [],
+    ticked: new Set(),
+    onToggle: () => undefined,
+  });
+
+function cooking(
+  visible: boolean,
+  { steps = recipeExample.fiche.steps, at = 0 }: { steps?: readonly string[]; at?: number } = {},
+) {
+  return mode(visible, pagesOf(steps), at);
+}
+
+/** A tutorial of this many steps, « Étape 1 sur N » first. */
+const tutorial = (steps: number) =>
+  tutorialPages({
+    prerequisites: [],
+    steps: Array.from({ length: steps }, (_, index) => ({
+      title: `Titre ${index + 1}`,
+      body: `Texte fictif ${index + 1}.`,
+    })),
+    expected_result: null,
+    troubleshooting: [],
+  });
+
+const title = () => screen.getByRole('header').props.children as string;
+/** The same in a tutorial, where a step has its own title under the one of its page. */
+const tutorialTitle = () => screen.getAllByRole('header')[0]!.props.children as string;
+const button = (name: string) => screen.getByRole('button', { name });
+
+async function next(times: number): Promise<void> {
+  for (let i = 0; i < times; i += 1) {
+    await fireEvent.press(button('Suivante'));
+  }
+}
+
+const { width } = Dimensions.get('window');
+const standardWindow = Dimensions.get('window');
+const pager = () => screen.getByTestId('step-pages');
+/** What iOS tells of the pager at `page`, which may be between two. */
+const pagerEvent = (event: 'momentumScrollEnd' | 'scrollBeginDrag' | 'scroll', page: number) =>
+  fireEvent(pager(), event, { nativeEvent: { contentOffset: { x: page * width, y: 0 } } });
+
+/** React Native's jest setup replaces ScrollView by a class whose scrollTo is one jest function. */
+const scrollTo = () =>
+  (ScrollView as unknown as { prototype: { scrollTo: jest.Mock<void, [unknown]> } }).prototype
+    .scrollTo;
+
+/** Moves the pager to `to` and gives each position where a page on screen is not drawn. */
+async function emptyOnTheWay(from: number, to: number): Promise<number[]> {
+  const empty: number[] = [];
+  const steps = Math.round(Math.abs(to - from) * 10);
+  for (let step = 0; step <= steps; step += 1) {
+    const position = Math.round(from * 10 + Math.sign(to - from) * step) / 10;
+    await pagerEvent('scroll', position);
+    const drawnPages = within(pager())
+      .getAllByTestId(/^step-(?:page|place)$/, { includeHiddenElements: true })
+      .map(({ props }) => props.testID === 'step-page');
+    expect(drawnPages.filter(Boolean).length).toBeLessThanOrEqual(3);
+    if (!drawnPages[Math.floor(position)] || !drawnPages[Math.ceil(position)]) {
+      empty.push(position);
+    }
+  }
+  return empty;
+}
+
+/** The texts drawn, those hidden from VoiceOver included. */
+const drawn = (text: RegExp) =>
+  screen
+    .queryAllByText(text, { includeHiddenElements: true })
+    .map((node) => node.props.children as unknown)
+    .flat()
+    .join('|');
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  keepAwake().activateKeepAwakeAsync.mockClear();
+  keepAwake().deactivateKeepAwake.mockClear();
+  [onPage, onClose, onDone, scrollTo()].forEach((mock) => mock.mockClear());
+  jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(false);
+  jest.mocked(AccessibilityInfo.sendAccessibilityEvent).mockClear();
+});
+
+afterEach(() => {
+  Dimensions.set({ window: standardWindow });
+  jest.useRealTimers();
+});
+
+describe('Pas à pas holds the screen awake while it is shown, as iOS presents it', () => {
+  test('hiding the mode releases the screen while its content is still mounted', async () => {
+    const { rerender, unmount } = await render(cooking(true));
+    expect(keepAwakeCalls()).toEqual(['activate hippo-cooking']);
+
+    await rerender(cooking(false));
+    expect(screen.getByTestId('step-mode')).toBeTruthy();
+    expect(keepAwakeCalls()).toEqual(['activate hippo-cooking', 'deactivate hippo-cooking']);
+
+    await unmount();
+    expect(keepAwakeCalls()).toEqual(['activate hippo-cooking', 'deactivate hippo-cooking']);
+  });
+
+  test('unmounting the mode while shown releases the screen', async () => {
+    const { unmount } = await render(cooking(true));
+
+    await act(async () => unmount());
+
+    expect(keepAwakeCalls()).toEqual(['activate hippo-cooking', 'deactivate hippo-cooking']);
+  });
+
+  test('each opening starts on the page it is given', async () => {
+    const { rerender } = await render(cooking(true));
+    await next(2);
+    expect(title()).toBe('Étape 2 sur 3');
+    expect(onPage.mock.calls).toEqual([[1], [2]]);
+
+    await rerender(cooking(false, { at: 2 }));
+    await rerender(cooking(true, { at: 2 }));
+    expect(title()).toBe('Étape 2 sur 3');
+
+    // « Terminé »: the page shown stays while iOS takes the mode away, the next opening starts over.
+    await rerender(cooking(false, { at: 0 }));
+    expect(title()).toBe('Étape 2 sur 3');
+    await rerender(cooking(true, { at: 0 }));
+
+    expect(title()).toBe('Ingrédients');
+    expect(keepAwakeCalls()).toEqual([
+      'activate hippo-cooking',
+      'deactivate hippo-cooking',
+      'activate hippo-cooking',
+      'deactivate hippo-cooking',
+      'activate hippo-cooking',
+    ]);
+  });
+
+  test('a page beyond the steps of a new fiche shows its last step', async () => {
+    const { rerender } = await render(cooking(true));
+    await next(3);
+    expect(title()).toBe('Étape 3 sur 3');
+
+    await rerender(cooking(true, { steps: ['Une seule étape.'] }));
+
+    expect(title()).toBe('Étape 1 sur 1');
+    expect(screen.getByText('Une seule étape.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Terminé' })).toBeVisible();
+  });
+
+  test('the page of a shorter fiche is brought on screen, and stays when steps come back', async () => {
+    const { rerender } = await render(cooking(true));
+    await next(3);
+    await pagerEvent('momentumScrollEnd', 3);
+    scrollTo().mockClear();
+
+    await rerender(cooking(true, { steps: ['Une seule étape.'] }));
+
+    expect(scrollTo().mock.calls).toEqual([[{ x: width, animated: false }]]);
+    expect(await emptyOnTheWay(1, 1)).toEqual([]);
+
+    await rerender(cooking(true));
+
+    expect(title()).toBe('Étape 1 sur 3');
+    expect(scrollTo()).toHaveBeenCalledTimes(1);
+    await fireEvent.press(button('Fermer'));
+    expect(onClose.mock.calls).toEqual([[1]]);
+  });
+});
+
+describe('The pages drawn follow the pager', () => {
+  test('a shorter fiche then a longer one, before iOS tells where the pager is', async () => {
+    const { rerender } = await render(mode(true, tutorial(8), 6));
+
+    await rerender(mode(true, tutorial(2), 6));
+    await rerender(mode(true, tutorial(8), 6));
+
+    expect(tutorialTitle()).toBe('Étape 2 sur 8');
+    expect(drawn(/^Titre/)).toBe('Titre 1|Titre 2|Titre 3');
+  });
+
+  test('scrolling from a page to the next does not draw them at each event', async () => {
+    const draw = jest.fn(() => null);
+    const pages = Array.from({ length: 6 }, (_, index) => ({
+      key: `${index}`,
+      title: `Étape ${index + 1} sur 6`,
+      reached: index + 1,
+      draw,
+    }));
+    await render(mode(true, pages));
+    await pagerEvent('scroll', 0.05);
+    draw.mockClear();
+
+    for (let position = 0.1; position < 0.95; position += 0.05) {
+      await pagerEvent('scroll', position);
+    }
+
+    // The three pages once more at most, whatever the number of events.
+    expect(draw.mock.calls.length).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('Pas à pas shows a recipe one step at a time', () => {
+  test('The line fills with the steps', async () => {
+    await render(cooking(true, { steps: ['Un.', 'Deux.', 'Trois.', 'Quatre.'] }));
+    const line = () => screen.getByTestId('step-line', { includeHiddenElements: true });
+    const filled = () => {
+      const fill = within(line()).getByTestId('progress-fill', { includeHiddenElements: true });
+      const { transform } = StyleSheet.flatten(fill.props.style) as {
+        transform: { scaleX: number }[];
+      };
+      return transform[0]?.scaleX;
+    };
+    expect(filled()).toBe(0);
+
+    await next(2);
+
+    expect(title()).toBe('Étape 2 sur 4');
+    expect(filled()).toBe(0.5);
+    expect(line().props).toMatchObject({
+      accessibilityElementsHidden: true,
+      importantForAccessibility: 'no-hide-descendants',
+    });
+    await next(2);
+    expect(filled()).toBe(1);
+  });
+
+  test('« Terminé » and « Fermer » are told apart', async () => {
+    await render(cooking(true, { steps: ['Un.'] }));
+    await fireEvent.press(button('Fermer'));
+    expect([onClose, onDone].map((mock) => mock.mock.calls.length)).toEqual([1, 0]);
+
+    await next(1);
+    await fireEvent.press(button('Terminé'));
+
+    expect([onClose, onDone].map((mock) => mock.mock.calls.length)).toEqual([1, 1]);
+    // « Fermer » says which page is left.
+    expect(onClose.mock.calls).toEqual([[0]]);
+  });
+});
+
+describe('A finger turns the pages', () => {
+  test('The page is told once, at the end of the momentum', async () => {
+    await render(cooking(true));
+
+    await pagerEvent('scrollBeginDrag', 0);
+    expect(onPage).not.toHaveBeenCalled();
+    await pagerEvent('momentumScrollEnd', 1);
+    await pagerEvent('momentumScrollEnd', 1);
+
+    expect(title()).toBe('Étape 1 sur 3');
+    expect(onPage.mock.calls).toEqual([[1]]);
+  });
+
+  test('A page taken again before the end of its momentum has its neighbours drawn', async () => {
+    await render(mode(true, tutorial(6)));
+
+    await pagerEvent('scrollBeginDrag', 0);
+    // Caught on its way to the second page: iOS tells no end of the first momentum.
+    await pagerEvent('scrollBeginDrag', 0.8);
+
+    expect(tutorialTitle()).toBe('Étape 2 sur 6');
+    expect(drawn(/^Titre/)).toBe('Titre 1|Titre 2|Titre 3');
+  });
+
+  test('A momentum taken again before its half has its pages drawn all the way', async () => {
+    await render(mode(true, tutorial(6)));
+    const empty: number[] = [];
+
+    await pagerEvent('scrollBeginDrag', 0);
+    for (const [from, to] of [
+      [0, 0.4],
+      [0.4, 1.3],
+      [1.3, 2.4],
+      [2.4, 1.2],
+      [1.2, 0],
+    ] as const) {
+      await pagerEvent('scrollBeginDrag', from);
+      empty.push(...(await emptyOnTheWay(from, to)));
+    }
+
+    expect(empty).toEqual([]);
+  });
+
+  test('What iOS tells of the pager while the mode goes away changes no page', async () => {
+    const { rerender } = await render(cooking(true, { at: 3 }));
+    await rerender(cooking(false, { at: 0 }));
+
+    // React Native ends the momentum of a scroll view taken away, wherever it is.
+    await pagerEvent('momentumScrollEnd', 2);
+
+    expect(onPage).not.toHaveBeenCalled();
+  });
+});
+
+describe('A button pressed again before the page stops leaves nothing empty on screen', () => {
+  const back = async (times: number) => {
+    for (let i = 0; i < times; i += 1) {
+      await fireEvent.press(button('Précédente'));
+    }
+  };
+
+  test.each([1, 2, 3])('%d presses, then as many back', async (presses) => {
+    await render(mode(true, tutorial(8), 2));
+
+    await next(presses);
+    expect(tutorialTitle()).toBe(`Étape ${3 + presses} sur 8`);
+    expect(await emptyOnTheWay(2, 2 + presses)).toEqual([]);
+    await pagerEvent('momentumScrollEnd', 2 + presses);
+    await back(presses);
+
+    expect(tutorialTitle()).toBe('Étape 3 sur 8');
+    expect(await emptyOnTheWay(2 + presses, 2)).toEqual([]);
+  });
+
+  test('Pressed again on the way, then back before it stops', async () => {
+    await render(mode(true, tutorial(8)));
+
+    await next(1);
+    const empty = await emptyOnTheWay(0, 0.5);
+    await next(3);
+    empty.push(...(await emptyOnTheWay(0.5, 2.6)));
+    await back(3);
+    empty.push(...(await emptyOnTheWay(2.6, 1)));
+
+    expect(empty).toEqual([]);
+    expect(tutorialTitle()).toBe('Étape 2 sur 8');
+  });
+});
+
+describe('Pas à pas is usable with large texts, VoiceOver and reduced motion', () => {
+  test('A long step scrolls at the largest text size', async () => {
+    Dimensions.set({ window: { ...standardWindow, fontScale: 3.118 } });
+    const long = 'Remuer doucement la préparation. '.repeat(28).slice(0, 900).trim();
+    await render(cooking(true, { steps: ['Un.', long, 'Trois.'], at: 2 }));
+
+    const page = screen.getByTestId('step-page');
+    expect(page.type).toBe('RCTScrollView');
+    const text = within(page).getByText(long);
+    expect(text).toBeVisible();
+    expect(text.props.numberOfLines).toBeUndefined();
+    for (const name of ['Précédente', 'Suivante', 'Fermer']) {
+      expect(button(name)).toBeVisible();
+      expect(within(page).queryByRole('button', { name })).toBeNull();
+    }
+    // Side by side, « Précédente » would be cut in the middle.
+    expect(StyleSheet.flatten(screen.getByTestId('step-buttons').props.style)).toMatchObject({
+      flexWrap: 'wrap',
+    });
+  });
+
+  test('VoiceOver follows the page shown', async () => {
+    const focus = jest.mocked(AccessibilityInfo.sendAccessibilityEvent);
+    await render(cooking(true, { at: 1 }));
+    await act(async () => jest.runOnlyPendingTimers());
+    expect(focus).not.toHaveBeenCalled();
+
+    await next(1);
+    await act(async () => jest.runOnlyPendingTimers());
+
+    expect(title()).toBe('Étape 2 sur 3');
+    expect(focus.mock.calls).toEqual([[expect.anything(), 'focus']]);
+    expect(focus.mock.calls[0]?.[0]).toMatchObject({ props: { children: 'Étape 2 sur 3' } });
+    const hidden = screen
+      .getAllByTestId('step-page', { includeHiddenElements: true })
+      .map(({ props }) => props.accessibilityElementsHidden as boolean);
+    expect(hidden).toEqual([true, false, true]);
+
+    await fireEvent.press(button('Précédente'));
+    await act(async () => jest.runOnlyPendingTimers());
+    expect(focus).toHaveBeenCalledTimes(2);
+  });
+
+  test('With reduced motion the page changes at once', async () => {
+    await render(cooking(true));
+    await next(1);
+    expect(scrollTo().mock.calls).toEqual([[{ x: width, animated: true }]]);
+    const fillStyle = () => {
+      const fill = screen.getByTestId('progress-fill', { includeHiddenElements: true });
+      return StyleSheet.flatten(fill.props.style);
+    };
+    expect(fillStyle()).toMatchObject({ transitionProperty: 'transform' });
+    await screen.unmount();
+    scrollTo().mockClear();
+
+    jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(true);
+    await render(cooking(true));
+    await next(1);
+
+    expect(scrollTo().mock.calls).toEqual([[{ x: width, animated: false }]]);
+    expect(fillStyle()).not.toHaveProperty('transitionProperty');
+  });
+
+  test('Forty steps draw three pages at most', async () => {
+    // Opened there at once: the pager is at its page in its first drawing.
+    await render(mode(true, tutorial(40), 19));
+
+    expect(tutorialTitle()).toBe('Étape 20 sur 40');
+    expect(drawn(/^Titre/)).toBe('Titre 19|Titre 20|Titre 21');
+    expect(pager().props.contentOffset).toEqual({ x: 19 * width, y: 0 });
+    expect(scrollTo()).not.toHaveBeenCalled();
+    // Each at its own place, the others empty: a swipe finds the next one where it is.
+    const places = within(pager()).getAllByTestId(/^step-(?:page|place)$/, {
+      includeHiddenElements: true,
+    });
+    expect(places).toHaveLength(40);
+    for (const place of places) {
+      expect(StyleSheet.flatten(place.props.style)).toMatchObject({ width });
+    }
+    expect(places.map(({ props }) => props.testID).indexOf('step-page')).toBe(18);
+
+    await next(1);
+    expect(drawn(/^Titre/)).toBe('Titre 20|Titre 21|Titre 22');
+    // The offset of the opening is not asked again: it would pull the pager back.
+    expect(pager().props.contentOffset).toEqual({ x: 19 * width, y: 0 });
+  });
+});

@@ -1,6 +1,5 @@
 import type { Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
 import { useShoppingList } from '@/features/offline/useShoppingList';
@@ -10,30 +9,29 @@ import { listedRecipe } from '@/features/shopping/recipe';
 import { RecipeShopping } from '@/features/shopping/RecipeShopping';
 import { recipeSheetHref } from '@/features/shopping/RecipeSheet';
 import { onSavedPortions } from '@/features/shopping/savedPortions';
-import { tint } from '@/ui/colour';
 import { Button } from '@/ui/Button';
-import { Icon } from '@/ui/Icon';
 import { Entrance } from '@/ui/motion/Entrance';
-import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { Anchor } from '../Anchor';
 import {
-  cookingTexts,
   minutesText,
+  stepModeTexts,
   stepsPortionsText,
   templateTexts,
   type Portions,
 } from '../texts';
-import { CookingMode } from './CookingMode';
 import { Facts, type Fact } from './Facts';
 import { Ingredients } from './Ingredients';
 import { NumberedList } from './NumberedList';
 import { Part } from './Part';
 import { PortionsControl } from './PortionsControl';
-import { SectionTitle } from './SectionTitle';
+import { StepMode } from './StepMode';
+import { recipePages } from './stepPages';
+import { StepsHeader } from './StepsHeader';
 import { TextList } from './TextList';
+import { useStepMode } from './useStepMode';
 
 type Fiche = components['schemas']['FicheRecipe'];
 
@@ -55,9 +53,9 @@ const NONE: ReadonlySet<number> = new Set();
 /**
  * A recipe (H2, H3): its portions to change (RG-108), the times as tiles, « Pas à pas », the
  * ingredients to tick, the steps numbered with « Pas à pas » again, the tips; a null time or an empty
- * list without its label (RG-42). The ticks and the portions live while the fiche is open, in memory only (design D4,
- * recipe-portions D5); they start from the portions of the shopping list when the recipe is in it
- * (RG-108, RG-109).
+ * list without its label (RG-42). The ticks, the portions and the page « Pas à pas » was left at live
+ * while the fiche is open, in memory only (design D4, recipe-portions D5); the portions start from
+ * those of the shopping list when the recipe is in it (RG-108, RG-109).
  */
 export function RecipeTemplate({ fiche, itemId, onOpenSheet }: { fiche: Fiche } & RecipeContext) {
   const theme = useTheme();
@@ -74,7 +72,8 @@ export function RecipeTemplate({ fiche, itemId, onOpenSheet }: { fiche: Fiche } 
   const kept = listed === null ? null : keptPortions(servings, listed);
   const untouched: Session = { recipe, ticked: NONE, chosen: null };
   const [session, setSession] = useState(untouched);
-  const [cooking, setCooking] = useState(false);
+  const followed = useMemo(() => JSON.stringify(steps), [steps]);
+  const stepMode = useStepMode(followed);
   if (session.recipe !== recipe) {
     // Another recipe (a reanalysis while open): what was ticked and chosen on the one before is
     // gone, even if it comes back. Set while drawing, as React advises.
@@ -126,6 +125,18 @@ export function RecipeTemplate({ fiche, itemId, onOpenSheet }: { fiche: Fiche } 
     [ingredients, factor],
   );
 
+  const pages = recipePages({
+    ingredients,
+    steps,
+    portions,
+    onPortions: choose,
+    factor,
+    editsOf,
+    ticked,
+    onToggle: toggle,
+  });
+  const openLabel = stepMode.labelOf(pages);
+
   const facts: Fact[] = [];
   if (fiche.prep_minutes !== null) {
     facts.push({ label: templateTexts.prepTime, value: minutesText(fiche.prep_minutes) });
@@ -141,9 +152,7 @@ export function RecipeTemplate({ fiche, itemId, onOpenSheet }: { fiche: Fiche } 
         <PortionsControl portions={portions} onChange={choose} />
       </Entrance>
       <Facts facts={facts} layout="tiles" />
-      {steps.length === 0 ? null : (
-        <Button label={cookingTexts.open} onPress={() => setCooking(true)} />
-      )}
+      {steps.length === 0 ? null : <Button label={openLabel} onPress={stepMode.open} />}
       {ingredients.length === 0 ? null : (
         <Part id="ingredients" title={templateTexts.ingredients}>
           <Ingredients
@@ -162,10 +171,11 @@ export function RecipeTemplate({ fiche, itemId, onOpenSheet }: { fiche: Fiche } 
       )}
       {steps.length === 0 ? null : (
         <Anchor id="steps" enters style={{ gap: theme.spacing.sm }}>
-          <View style={[styles.stepsHeader, { gap: theme.spacing.sm }]}>
-            <SectionTitle title={templateTexts.steps} />
-            <CookingButton onPress={() => setCooking(true)} />
-          </View>
+          <StepsHeader
+            label={openLabel}
+            openLabel={stepModeTexts.recipeLabel}
+            onOpen={stepMode.open}
+          />
           {factor === 1 ? null : (
             <ThemedText size="caption" color="textMuted">
               {stepsPortionsText(portions)}
@@ -179,71 +189,7 @@ export function RecipeTemplate({ fiche, itemId, onOpenSheet }: { fiche: Fiche } 
           <TextList items={fiche.tips} />
         </Part>
       )}
-      {steps.length === 0 ? null : (
-        <CookingMode
-          visible={cooking}
-          ingredients={ingredients}
-          steps={steps}
-          portions={portions}
-          onPortions={choose}
-          factor={factor}
-          editsOf={editsOf}
-          ticked={ticked}
-          onToggle={toggle}
-          onClose={() => setCooking(false)}
-        />
-      )}
+      {steps.length === 0 ? null : <StepMode {...stepMode.mode} pages={pages} />}
     </>
   );
 }
-
-/** « Pas à pas », beside « Étapes »: a pill, its touch area 44 points high. */
-function CookingButton({ onPress }: { onPress: () => void }) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={cookingTexts.openLabel}
-      onPress={onPress}
-      style={[styles.cookingButton, { minHeight: theme.sizes.target }]}
-    >
-      {({ pressed }) => (
-        <View
-          style={[
-            styles.pill,
-            {
-              gap: theme.spacing.xs,
-              paddingVertical: theme.spacing.xs,
-              paddingHorizontal: theme.spacing.md,
-              borderRadius: theme.radius.pill,
-              backgroundColor: pressed
-                ? theme.colors.border
-                : tint(theme.colors.accent, theme.colors.surface),
-            },
-          ]}
-        >
-          <Icon name="play.fill" size="caption" color="accent" />
-          <ThemedText size="callout" weight="semibold" color="accent">
-            {cookingTexts.open}
-          </ThemedText>
-        </View>
-      )}
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create({
-  stepsHeader: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  cookingButton: {
-    justifyContent: 'center',
-  },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-});

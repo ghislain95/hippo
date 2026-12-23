@@ -1,5 +1,7 @@
 // The fictitious example fiches of docs/prompt/schemas/examples, and the opening of a fiche on the
 // app's real routes (item-fiche design D17). Imported by tests only.
+import { fireEvent, screen, within } from 'expo-router/testing-library';
+
 import { inlineText } from '@/features/fiche/templates/inlineText';
 import { anItem, type Fiche, type Item } from '@/features/offline/__fixtures__/builders';
 import { searchText } from '@/features/offline/searchText';
@@ -8,6 +10,7 @@ import {
   openList,
   press,
   renderApp,
+  scrollCommands,
   type App,
   type AppOptions,
 } from '@/testing/renderApp';
@@ -117,6 +120,18 @@ export async function openFiche(
   await openList({ kind: 'all' });
   await press(inLibraryList().getByRole('button', { name: new RegExp(`^${escaped(item.title)}`) }));
   return app;
+}
+
+/**
+ * Turns a page of « Pas à pas » by its button, and lets the pager stop there as iOS tells it: the pages
+ * drawn are the ones around where it is.
+ */
+export async function turnPage(name: 'Suivante' | 'Précédente'): Promise<void> {
+  const mode = within(screen.getByTestId('step-mode'));
+  await press(mode.getByRole('button', { name }));
+  await fireEvent(mode.getByTestId('step-pages'), 'momentumScrollEnd', {
+    nativeEvent: { contentOffset: scrollCommands().at(-1) },
+  });
 }
 
 function escaped(text: string): string {
