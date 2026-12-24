@@ -66,6 +66,8 @@ function RootStack() {
           <LibraryFilters>
             <NewsNotices>
               <ThemeProvider value={navigationTheme}>
+                {/* Before the screens: the last one mounted wins, and Aujourd'hui has its own. */}
+                <StatusBar style="auto" />
                 {/* Above the tabs; a sheet, drawn by iOS, covers it: the message of an action on an event. */}
                 <ToastProvider>
                   <Stack
@@ -132,7 +134,6 @@ function RootStack() {
                     <Stack.Screen name="+not-found" options={{ title: '' }} />
                   </Stack>
                 </ToastProvider>
-                <StatusBar style="auto" />
               </ThemeProvider>
             </NewsNotices>
           </LibraryFilters>

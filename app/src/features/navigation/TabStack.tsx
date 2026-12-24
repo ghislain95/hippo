@@ -3,9 +3,10 @@ import { useNavigationState, useRoute } from 'expo-router/react-navigation';
 import type { ReactNode } from 'react';
 
 import { TabFocusContext } from '@/features/offline/tabFocus';
-import { headerIcon } from '@/ui/headerIcon';
 import { useBarTitles } from '@/ui/largeTitle';
 import { useTheme } from '@/ui/theme/useTheme';
+
+import { tabItems } from './tabItems';
 
 /**
  * The stack of a tab: large titles in the title font, « Capturer » then « Réglages » at its top, and
@@ -25,18 +26,7 @@ export function TabStack({ children }: { children: ReactNode }) {
           ...barTitles,
           headerLargeTitleEnabled: true,
           contentStyle: { backgroundColor: theme.colors.background },
-          unstable_headerRightItems: () => [
-            headerIcon(theme, {
-              label: 'Capturer',
-              icon: 'plus',
-              onPress: () => router.navigate('/capture'),
-            }),
-            headerIcon(theme, {
-              label: 'Réglages',
-              icon: 'gearshape',
-              onPress: () => router.navigate('/settings'),
-            }),
-          ],
+          unstable_headerRightItems: () => tabItems(theme, router),
         }}
       >
         {children}

@@ -112,26 +112,41 @@ export function rowLabel(entry: LibraryEntry): string {
   return labelOf(entry, entry.summary.read_status === 'to_read' ? 'à lire' : undefined);
 }
 
+/** The place of the category in a label: its whole path, « À trier », or null when it has neither. */
+export function filingLabel({ summary, category }: LibraryEntry): string | null {
+  return categoryPath(category) ?? (standingOf(summary).unsorted ? 'À trier' : null);
+}
+
+/** What the badges, the pin and the lock of an item tell, in a label; empty for an ordinary one. */
+export function stateLabels(summary: ItemSummary): string[] {
+  const { pending, failed } = standingOf(summary);
+  return [
+    ...(pending ? ['en attente'] : []),
+    ...(failed ? ['échec'] : []),
+    ...(summary.is_pinned ? ['épinglé'] : []),
+    ...(summary.is_private ? ['privé'] : []),
+  ];
+}
+
+/** `metaParts` in a label, after the kind: a card draws it as an icon when its words do not say it. */
+export function metaLabels(...item: Parameters<typeof metaParts>): string[] {
+  const kind = kindNames[item[0].kind];
+  const meta = metaParts(...item);
+  return meta.includes(kind) ? meta : [kind, ...meta];
+}
+
 function labelOf(entry: LibraryEntry, reading?: string): string {
   const { summary } = entry;
-  const standing = standingOf(summary);
-  const kind = kindNames[summary.kind];
-  const meta = metaParts(summary, entry.contentTypeName);
   const states = [
-    standing.pending && 'en attente',
-    standing.failed && 'échec',
-    summary.is_pinned && 'épinglé',
-    summary.is_private && 'privé',
+    ...stateLabels(summary),
     summary.read_status === 'read' && 'lu',
     summary.read_status === 'in_progress' && `en cours, ${percentRead(summary)} %`,
     reading,
   ];
   return [
     summary.title,
-    categoryPath(entry.category) ?? (standing.unsorted && 'À trier'),
-    // Drawn as an icon.
-    !meta.includes(kind) && kind,
-    ...meta,
+    filingLabel(entry),
+    ...metaLabels(summary, entry.contentTypeName),
     ...states,
   ]
     .filter(Boolean)

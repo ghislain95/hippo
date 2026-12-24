@@ -125,7 +125,7 @@ describe('Terminer completes the review with the date it was answered', () => {
           ),
         ),
     });
-    await press(today().getByRole('button', { name: /^Revue de la nuit, / }));
+    await press(today().getByRole('button', { name: /^Faire la revue, / }));
     await settle();
     app.writes.answer(writeAnswers.ok({ last_review_at: at('02:00') }));
     app.server.answer(answers.page(lastPage({ lastReviewAt: at('02:00') }, 'T5')));
@@ -149,7 +149,7 @@ describe('Terminer completes the review with the date it was answered', () => {
           ),
         ),
     });
-    await press(today().getByRole('button', { name: /^Revue de la nuit, / }));
+    await press(today().getByRole('button', { name: /^Faire la revue, / }));
     await settle();
     await app.syncs({ items: [anItem({ analyzed_at: at('09:00') })] });
     app.writes.answer(writeAnswers.ok({ last_review_at: at('02:01') }));
@@ -160,7 +160,7 @@ describe('Terminer completes the review with the date it was answered', () => {
     expect(sentWrites(app)).toEqual([completion(at('02:01'))]);
     expect(app.pathname()).toBe('/');
     expect(today().getByText(TITLE)).toBeVisible();
-    expect(today().getByText('1 élément rangé')).toBeVisible();
+    expect(today().getByText("J'ai rangé 1 élément.")).toBeVisible();
   });
 
   test('A review without any date goes back without sending', async () => {

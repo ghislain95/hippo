@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Titles are in the title font
-The titles of the screens, of the fiches, of their sections, of the cards of the review, of the cards of Aujourd'hui, of the events of the edition, of the scene and of the messages SHALL be in Instrument Serif, embedded in the app, never downloaded; every other text, the title of an item in a row of a list included, SHALL stay in the iPhone's font. Without that font a title SHALL still be written in full, in bold, in the iPhone's font.
+The titles of the screens, of the fiches, of their sections, of the cards of the review, of the large cards of Aujourd'hui, of the events of the edition, of the scene and of the messages SHALL be in Instrument Serif, embedded in the app, never downloaded; every other text, the title of an item in a row of a list or on another card included, SHALL stay in the iPhone's font. Without that font a title SHALL still be written in full, in bold, in the iPhone's font.
 
 #### Scenario: Titles and texts have each their font
 - **WHEN** Aujourd'hui, the shelves of the library, a fiche with its sections, the review and an empty state are shown

@@ -25,7 +25,7 @@
 ## ADDED Requirements
 
 ### Requirement: The scene says the date and one thing to do
-The scene of Aujourd'hui (`today-scene`) SHALL say the date of the day and one thing to do at most, whatever the hour: the review of the night when one waits; else, when an item is in progress, « Tu en étais à N % de « <title> ». » with « Reprendre », which opens it, for the item of « Reprendre la lecture »; else nothing, the date being then its title. It SHALL be read from the copy only, and say the date alone while there is no copy (RG-70, RG-97, RG-100, RG-101).
+The scene of Aujourd'hui (`today-scene`) SHALL say the date of the day and one thing to do at most, whatever the hour: the review of the night when one waits; else, when an item is in progress, « Tu en étais à N % de « <title> ». » with « Reprendre », which opens it, for the item of « Reprendre la lecture »; else nothing, the date being then its title. While the share read rounds to 0 % it SHALL say « Tu as commencé « <title> ». », without a share. A private item SHALL have its lock beside the sentence, and « privé » in the label of « Reprendre ». It SHALL be read from the copy only, and say the date alone while there is no copy; until the copy answers, the date SHALL be where it is with something to do, over the room of a sentence and its button (RG-70, RG-97, RG-100, RG-101).
 
 #### Scenario: A review that waits comes first
 - **GIVEN** a copy with an item analysed since the review, and an item in progress
@@ -36,6 +36,21 @@ The scene of Aujourd'hui (`today-scene`) SHALL say the date of the day and one t
 - **GIVEN** a copy without any review to do, and « Spring Boot » in progress at 42 %
 - **WHEN** « Reprendre » is pressed in the scene
 - **THEN** it said « Tu en étais à 42 % de « Spring Boot ». », and the fiche of that item is shown in the tab Aujourd'hui
+
+#### Scenario: An item just begun is said without a share
+- **GIVEN** a copy without any review to do, and « Spring Boot » opened, then left at its first lines
+- **WHEN** Aujourd'hui is shown
+- **THEN** the scene says « Tu as commencé « Spring Boot ». », and its button is read « Reprendre, Spring Boot, en cours »
+
+#### Scenario: A private item in progress has its lock
+- **GIVEN** a copy without any review to do, and a private item in progress at 42 %
+- **WHEN** Aujourd'hui is shown
+- **THEN** a lock is beside the sentence, hidden from VoiceOver, and the button is read « Reprendre, Spring Boot, privé, en cours, 42 % »
+
+#### Scenario: The scene does not move as the copy opens
+- **GIVEN** a copy with a review to do, which takes a moment to open
+- **WHEN** the app is launched
+- **THEN** the date is in the sky from the first drawing, and still there once the review is said
 
 #### Scenario: With nothing to do the date is the title
 - **GIVEN** a copy without any review to do nor item in progress, on Thursday 3 December 2026
@@ -142,8 +157,8 @@ Aujourd'hui SHALL show, each only when it has something to show: the scene, the 
 - **WHEN** Aujourd'hui is shown
 - **THEN** « Revue de la nuit », « À envoyer », « L'édition du matin », « Reprendre la lecture », « À lire » and « Remonté à la surface » are shown in this order
 
-### Requirement: A card of Aujourd'hui is a cover that carries its title
-« Reprendre la lecture », the cards of « À lire » and the item that comes back up SHALL show the cover of their item, or its pattern (`item-covers`), with its title written on it or beside it. A title on a picture SHALL have a contrast of 4.5:1 at least whatever the picture, a white one included. At the accessibility text sizes the cards SHALL have no picture, take the whole width, and be one under the other (RG-100, RG-101, RG-147).
+### Requirement: The large cards of Aujourd'hui carry their title on their cover
+« Reprendre la lecture » and the first card of « À lire » SHALL be large: the cover of their item, or its pattern (`item-covers`), with its title written on it. The other cards of « À lire » and the item that comes back up SHALL show it beside their title. A title on a picture SHALL have a contrast of 4.5:1 at least whatever the picture, a white one included. At the accessibility text sizes the cards SHALL have no picture (RG-100, RG-101, RG-147).
 
 #### Scenario: A title is readable on a white picture
 - **WHEN** the colour of a title and what is laid under it are checked over a white picture, then over a black one
@@ -152,10 +167,33 @@ Aujourd'hui SHALL show, each only when it has something to show: the scene, the 
 #### Scenario: The cards leave their pictures at the largest texts
 - **GIVEN** an item in progress and two items to read, all with a cover
 - **WHEN** Aujourd'hui is shown at an accessibility text size
-- **THEN** no picture is shown, and the three cards take the whole width, their titles without a limit of lines
+- **THEN** no picture is shown, and the titles of the three cards have no limit of lines
+
+### Requirement: The first card of « À lire » leads
+At the standard text sizes the first card of « À lire » SHALL be large, and the others SHALL not. When the first one leaves the block, the next SHALL take its place and be large in the same change, its title and its buttons there at once and its picture alone fading in, at once with reduced motion; when it comes back by « Annuler », it SHALL lead again. At the accessibility text sizes no card SHALL lead (RG-100, RG-137).
+
+#### Scenario: The first card is large, the others are not
+- **GIVEN** the default setting, and six items to read, all with a cover
+- **WHEN** Aujourd'hui is shown
+- **THEN** the card of the newest shows its image over the whole width with its title on it, the four others show theirs beside their title, and each of the five has its two buttons under it
+
+#### Scenario: The next card leads once the first is read
+- **GIVEN** the same items, and a server that does not answer
+- **WHEN** the first is marked read, and « Annuler » is still offered
+- **THEN** the second is the first card and the only large one, and the sixth item came up last, its cover beside its title
+
+#### Scenario: « Annuler » gives its place back to the first card
+- **GIVEN** the first card just marked read, the second one large
+- **WHEN** « Annuler » is pressed
+- **THEN** the first card is back, the only large one, and the second shows its cover beside its title
+
+#### Scenario: Only the picture of the new first card fades in
+- **GIVEN** three items to read with a cover
+- **WHEN** the first is marked read, then the next one with reduced motion
+- **THEN** both times the title and the buttons of the new first card were there at once, and its picture faded in the first time and was there at once the second
 
 ### Requirement: An item forgotten comes back up
-Aujourd'hui SHALL show last, under « Remonté à la surface », one item to read that has a fiche, was captured more than 30 days ago, and is not among those of « À lire »: drawn from the copy, without the network nor the AI, the same all day by the date of the phone, and the same on every iPhone whose copy holds the same items. Once it is no longer to read, another SHALL take its place; without any, the block SHALL be absent. It SHALL say how long ago the item was captured, and open its fiche; it has neither swipe, button nor menu (RG-100, RG-151).
+Aujourd'hui SHALL show last, under « Remonté à la surface », one item to read that has a fiche, was captured more than 30 days ago, and is not among those of « À lire »: drawn from the copy, without the network nor the AI, the same all day by the date of the phone unless an item enters the draw or leaves it, and the same on every iPhone whose copy holds the same items. An item that enters SHALL take its place or change nothing, and one that leaves SHALL change nothing unless it is the one shown. The 30 days SHALL be counted in days of the phone, so that no item becomes old enough in the middle of one. Once it is no longer to read, which opening it is enough for, another SHALL take its place; without any, the block SHALL be absent. It SHALL say how long ago the item was captured, and open its fiche; it has neither swipe, button nor menu (RG-75, RG-100, RG-151).
 
 #### Scenario: An old item comes back up
 - **GIVEN** five items to read captured this week and one captured 61 days ago, all with a fiche, and a server that does not answer
@@ -167,15 +205,20 @@ Aujourd'hui SHALL show last, under « Remonté à la surface », one item to rea
 - **WHEN** Aujourd'hui is shown at 08:00, then at 22:00 after a restart, then on a second iPhone whose copy holds the same items
 - **THEN** the same item is shown the three times
 
+#### Scenario: The item shown stays while others come and go
+- **GIVEN** five recent items to read and twenty captured more than 30 days ago, one of them shown
+- **WHEN** the nineteen others are deleted one by one
+- **THEN** the same item is shown after each
+
 #### Scenario: Another day draws again
 - **GIVEN** the same twenty-five items
 - **WHEN** Aujourd'hui is shown on ten days in a row
 - **THEN** more than one item was shown
 
-#### Scenario: An item read gives its place
+#### Scenario: An item opened gives its place
 - **GIVEN** two items captured more than 30 days ago, one of them shown
-- **WHEN** the one shown is marked read in its fiche, and Aujourd'hui is shown again
-- **THEN** the other one is shown
+- **WHEN** the one shown is opened, then closed
+- **THEN** the other one is shown, and the first is in « Reprendre la lecture »
 
 #### Scenario: What À lire shows does not come back up
 - **GIVEN** three items to read, all captured more than 30 days ago
@@ -186,6 +229,11 @@ Aujourd'hui SHALL show last, under « Remonté à la surface », one item to rea
 - **GIVEN** five recent items to read, one captured 30 days ago to the minute, and three older ones: one without a fiche, one read, one in progress
 - **WHEN** Aujourd'hui is shown
 - **THEN** « Remonté à la surface » is absent
+
+#### Scenario: An item becomes old enough at midnight
+- **GIVEN** five recent items to read, and one captured on 16 November at 00:00
+- **WHEN** Aujourd'hui is shown on 16 December at 23:59, then on 17 December at 00:00
+- **THEN** « Remonté à la surface » is absent, then shows it
 
 #### Scenario: A private item may come back up
 - **GIVEN** five recent items to read, and a private one with a fiche captured 40 days ago
@@ -216,29 +264,6 @@ Aujourd'hui SHALL show the item to resume with its title, category path, type, r
 - **GIVEN** an item in progress with the cover C1, and one item to read
 - **WHEN** Aujourd'hui is shown
 - **THEN** the card of « Reprendre la lecture » shows the image C1 over the whole width, its title on it, and its progress under it
-
-### Requirement: « À lire » shows the newest items ready to read
-Aujourd'hui SHALL show the items to read that have a fiche, newest capture first, five at most, side by side in a row that slides sideways and stops on a card, the next one always showing its edge, in a block absent when there is none, with « Tout voir (n) », n being the number of items to read of the library, pending items included (RG-100).
-
-#### Scenario: À lire shows five items at most, newest first
-- **GIVEN** seven analysed items to read, two pending items, one item in progress and one read
-- **WHEN** Aujourd'hui is shown
-- **THEN** the five newest analysed items to read are shown in order, and « Tout voir (9) »
-
-#### Scenario: An item analysed again keeps its place
-- **GIVEN** an item to read with a fiche, queued again for analysis
-- **WHEN** Aujourd'hui is shown
-- **THEN** it is in « À lire », with « En attente »
-
-#### Scenario: Pending items alone show no À lire block
-- **GIVEN** twelve pending items only
-- **WHEN** Aujourd'hui is shown
-- **THEN** the « À lire » block is absent and « Rien à lire » is visible
-
-#### Scenario: The cards of À lire slide sideways
-- **GIVEN** three items to read
-- **WHEN** Aujourd'hui is shown in a window of 375 points, and the row is dragged to its end
-- **THEN** the first card and the edge of the second were in view, then the third card is, and nothing was queued
 
 ### Requirement: Aujourd'hui alerts when the budget is reached
 When Aujourd'hui is shown it SHALL read `GET /api/stats` and, while the last answer says `budget_reached`, show the alert of Réglages, « Budget du mois atteint », right under the scene and its sync line, above everything else; without an answer since launch it SHALL show no alert. Pressing the alert SHALL open Réglages (RG-81).

@@ -50,7 +50,7 @@ function expectTheme(colors: typeof tokens.colors.light) {
   expect(inTab('today').getByRole('header', { name: 'Rien à lire' })).toHaveStyle({
     color: colors.text,
   });
-  expect(inTab('today').getByText('Jeudi 3 décembre')).toHaveStyle({ color: colors.textMuted });
+  expect(inTab('today').getByText(/^À jour/)).toHaveStyle({ color: colors.textMuted });
   expect(tabBarTint()).toBe(colors.accent);
 }
 

@@ -18,6 +18,7 @@ export function ProgressBar({ percent, colour, height, moves = false }: Props) {
   const theme = useTheme();
   return (
     <View
+      testID="progress-bar"
       style={[
         styles.track,
         {

@@ -7,12 +7,14 @@ import {
   formatDayOfMonth,
   formatMonth,
   formatNextMonthStart,
+  formatSince,
   formatSyncedAt,
   formatToday,
   formatWhen,
   nextMidnight,
   parisTime,
   shiftDay,
+  startOfDay,
   startOfWeek,
 } from '@/ui/dates';
 import { phoneInTokyo, phoneInUtc } from '@/testing/phoneInUtc';
@@ -88,6 +90,43 @@ describe('Dates are French, by local calendar day', () => {
     ['2026-03-29T00:30:00+01:00', '2026-03-30T00:00:00+02:00'],
   ])('the midnight after %s', (now, expected) => {
     expect(nextMidnight(at(now))).toBe(at(expected));
+  });
+});
+
+describe('How long ago, by its largest unit', () => {
+  test.each([
+    ['2026-12-16T23:59:00+01:00', "aujourd'hui"],
+    ['2026-12-15T23:59:00+01:00', 'il y a 1 jour'],
+    ['2026-12-13T08:00:00+01:00', 'il y a 3 jours'],
+    ['2026-11-17T08:00:00+01:00', 'il y a 29 jours'],
+    ['2026-11-16T23:59:00+01:00', 'il y a 1 mois'],
+    ['2026-10-17T08:00:00+02:00', 'il y a 1 mois'],
+    ['2026-10-16T08:00:00+02:00', 'il y a 2 mois'],
+    ['2025-12-17T08:00:00+01:00', 'il y a 11 mois'],
+    ['2025-12-16T08:00:00+01:00', 'il y a 1 an'],
+    ['2024-12-17T08:00:00+01:00', 'il y a 1 an'],
+    ['2024-12-16T08:00:00+01:00', 'il y a 2 ans'],
+    // A clock set back.
+    ['2026-12-18T08:00:00+01:00', "aujourd'hui"],
+  ])('%s was %s', (ms, expected) => {
+    expect(formatSince(at(ms), at('2026-12-16T08:00:00+01:00'))).toBe(expected);
+  });
+
+  test('a month that has not that day counts from its last one', () => {
+    const last = at('2027-01-31T10:00:00+01:00');
+    expect(formatSince(last, at('2027-02-28T10:00:00+01:00'))).toBe('il y a 28 jours');
+    expect(formatSince(last, at('2027-03-01T10:00:00+01:00'))).toBe('il y a 1 mois');
+  });
+});
+
+describe('A day starts at midnight, whatever the clocks', () => {
+  test.each([
+    ['2026-12-16T00:00:00+01:00', 0, '2026-12-16T00:00:00+01:00'],
+    ['2026-12-16T23:59:59+01:00', 30, '2026-11-16T00:00:00+01:00'],
+    ['2026-11-10T00:10:00+01:00', 30, '2026-10-11T00:00:00+02:00'],
+    ['2026-04-10T12:00:00+02:00', 30, '2026-03-11T00:00:00+01:00'],
+  ])('%s, %d days before', (now, days, expected) => {
+    expect(startOfDay(at(now), days)).toBe(at(expected));
   });
 });
 

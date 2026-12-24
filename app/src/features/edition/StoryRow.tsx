@@ -15,9 +15,11 @@ import { Pressable } from '@/ui/motion/Pressable';
 import { SwipeRow } from '@/ui/SwipeRow';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
+import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { isKeptHere, keptOf, lineText } from './keep';
+import { LeadBand } from './LeadBand';
 import { MediaInitials } from './MediaInitials';
 import { storyKey } from './navigation';
 import { mediaOf, type Edition, type EditionStory } from './stories';
@@ -39,6 +41,8 @@ type Props = {
   first: boolean;
   /** « À la une » for the first of a topic; never for a next step of « Tu suis ». */
   front?: boolean;
+  /** The first shown of « Actualités »: a band above it and a larger title, but at the largest texts. */
+  lead?: boolean;
   /** The pages of the edition in the library, or about to be; null until it is known. */
   pages: KeptPages | null;
   /** The action of each side of a swipe (RG-134). */
@@ -51,9 +55,10 @@ type Props = {
 };
 
 /**
- * An event of an edition, on one line (RG-122, edition-redesign design D12): whether it is read, its
- * overline, its title, its media, whether it is kept or followed, and a chevron; touched, it opens
- * the screen of the event. It swipes, and a long press or VoiceOver gives every action (RG-134).
+ * An event of an edition, on one line of the page (RG-122, edition-redesign design D12,
+ * today-scene design D10): whether it is read, its overline, its title, its media, whether it is
+ * kept or followed, and a chevron; touched, it opens the screen of the event. It swipes, and a
+ * long press or VoiceOver gives every action (RG-134).
  */
 export const StoryRow = memo(function StoryRow({
   story,
@@ -62,6 +67,7 @@ export const StoryRow = memo(function StoryRow({
   tech,
   first,
   front = first,
+  lead = false,
   pages,
   gestures,
   reducedMotion,
@@ -82,6 +88,7 @@ export const StoryRow = memo(function StoryRow({
   const followed = story.follow != null ? null : mark;
   const overline = overlineOf(story, place, step);
   const unread = !state.read;
+  const leads = lead && !large;
   const { actions, run } = useStoryActions({ story, edition, state, pages, onDismissed });
 
   const open = () =>
@@ -118,94 +125,97 @@ export const StoryRow = memo(function StoryRow({
           onPressIn={() => setPressed(true)}
           onPressOut={() => setPressed(false)}
           style={{
-            ...styles.row,
-            gap: theme.spacing.sm,
+            ...styles.line,
+            gap: theme.spacing.md,
             minHeight: theme.sizes.target,
-            paddingLeft: theme.spacing.sm,
-            paddingRight: theme.spacing.lg,
             paddingVertical: theme.spacing.md,
-            backgroundColor: pressed ? theme.colors.border : theme.colors.surface,
+            backgroundColor: pressed ? theme.colors.border : theme.colors.background,
           }}
         >
-          <View style={[styles.dotPlace, { width: theme.sizes.dot, paddingTop: theme.spacing.sm }]}>
-            {unread ? (
-              <View
-                testID="unread-dot"
-                style={{
-                  width: theme.sizes.dot,
-                  height: theme.sizes.dot,
-                  borderRadius: theme.radius.pill,
-                  backgroundColor: theme.colors.signal,
-                }}
-              />
-            ) : null}
-          </View>
-          <View style={[styles.texts, { gap: theme.spacing.xxs }]}>
-            {overline.length === 0 ? null : (
-              <ThemedText testID="edition-story-overline" size="caption" weight="semibold">
-                {overline.map(({ text, colour }, index) => (
-                  <ThemedText key={text} size="caption" weight="semibold" color={colour}>
-                    {index === 0 ? text : ` · ${text}`}
-                  </ThemedText>
-                ))}
-              </ThemedText>
-            )}
-            <ThemedText
-              testID="edition-story-title"
-              weight={unread ? 'semibold' : 'regular'}
-              color={unread ? 'text' : 'textMuted'}
-              numberOfLines={large ? undefined : TITLE_LINES}
-            >
-              {story.title}
-            </ThemedText>
+          {leads ? <LeadBand id={storyKey(edition, story)} /> : null}
+          <View style={[styles.row, { gap: theme.spacing.sm }]}>
             <View
-              style={[
-                styles.marks,
-                {
-                  columnGap: theme.spacing.sm,
-                  rowGap: theme.spacing.xxs,
-                  marginTop: theme.spacing.xxs,
-                },
-              ]}
+              style={[styles.dotPlace, { width: theme.sizes.dot, paddingTop: theme.spacing.sm }]}
             >
-              <View style={[styles.mark, { gap: theme.spacing.xs }]}>
-                <MediaInitials media={mediaOf(story)} />
-                <ThemedText testID="edition-story-media" size="caption" color="textMuted">
-                  {mediaText(story)}
-                </ThemedText>
-              </View>
-              {keptMark === null || kept === null ? null : (
-                <View style={[styles.mark, { gap: theme.spacing.xxs }]}>
-                  <Icon
-                    name={isKeptHere(kept) ? 'bookmark.fill' : 'checkmark'}
-                    color={isKeptHere(kept) ? 'success' : 'textMuted'}
-                  />
-                  <ThemedText
-                    size="caption"
-                    weight="semibold"
-                    color={isKeptHere(kept) ? 'success' : 'textMuted'}
-                    style={styles.markText}
-                  >
-                    {keptMark}
-                  </ThemedText>
-                </View>
-              )}
-              {followed === null ? null : (
-                <View style={[styles.mark, { gap: theme.spacing.xxs }]}>
-                  <Icon name={FOLLOW_ICON} color="accent" />
-                  <ThemedText
-                    size="caption"
-                    weight="semibold"
-                    color="accent"
-                    style={styles.markText}
-                  >
-                    {followed}
-                  </ThemedText>
-                </View>
-              )}
+              {unread ? (
+                <View
+                  testID="unread-dot"
+                  style={{
+                    width: theme.sizes.dot,
+                    height: theme.sizes.dot,
+                    borderRadius: theme.radius.pill,
+                    backgroundColor: theme.colors.signal,
+                  }}
+                />
+              ) : null}
             </View>
+            <View style={[styles.texts, { gap: theme.spacing.xxs }]}>
+              {overline.length === 0 ? null : (
+                <ThemedText testID="edition-story-overline" size="caption" weight="semibold">
+                  {overline.map(({ text, colour }, index) => (
+                    <ThemedText key={text} size="caption" weight="semibold" color={colour}>
+                      {index === 0 ? text : ` · ${text}`}
+                    </ThemedText>
+                  ))}
+                </ThemedText>
+              )}
+              <Title
+                testID="edition-story-title"
+                size={leads ? 'subheading' : 'body'}
+                color={unread ? 'text' : 'textMuted'}
+                numberOfLines={large ? undefined : TITLE_LINES}
+              >
+                {story.title}
+              </Title>
+              <View
+                style={[
+                  styles.marks,
+                  {
+                    columnGap: theme.spacing.sm,
+                    rowGap: theme.spacing.xxs,
+                    marginTop: theme.spacing.xxs,
+                  },
+                ]}
+              >
+                <View style={[styles.mark, { gap: theme.spacing.xs }]}>
+                  <MediaInitials media={mediaOf(story)} />
+                  <ThemedText testID="edition-story-media" size="caption" color="textMuted">
+                    {mediaText(story)}
+                  </ThemedText>
+                </View>
+                {keptMark === null || kept === null ? null : (
+                  <View style={[styles.mark, { gap: theme.spacing.xxs }]}>
+                    <Icon
+                      name={isKeptHere(kept) ? 'bookmark.fill' : 'checkmark'}
+                      color={isKeptHere(kept) ? 'success' : 'textMuted'}
+                    />
+                    <ThemedText
+                      size="caption"
+                      weight="semibold"
+                      color={isKeptHere(kept) ? 'success' : 'textMuted'}
+                      style={styles.markText}
+                    >
+                      {keptMark}
+                    </ThemedText>
+                  </View>
+                )}
+                {followed === null ? null : (
+                  <View style={[styles.mark, { gap: theme.spacing.xxs }]}>
+                    <Icon name={FOLLOW_ICON} color="accent" />
+                    <ThemedText
+                      size="caption"
+                      weight="semibold"
+                      color="accent"
+                      style={styles.markText}
+                    >
+                      {followed}
+                    </ThemedText>
+                  </View>
+                )}
+              </View>
+            </View>
+            <Icon name="chevron.right" />
           </View>
-          <Icon name="chevron.right" />
         </Pressable>
       </ContextMenu>
     </SwipeRow>
@@ -223,6 +233,9 @@ function toMenu(action: StoryAction, run: (action: StoryAction) => Promise<boole
 }
 
 const styles = StyleSheet.create({
+  line: {
+    justifyContent: 'center',
+  },
   row: {
     alignItems: 'center',
     flexDirection: 'row',

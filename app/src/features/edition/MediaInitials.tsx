@@ -21,7 +21,7 @@ export function initialOf(media: string): string {
 
 /**
  * The initials of three of the media of an event, each in a round, overlapping (edition-redesign
- * design D12). Decorative: the line says how many media tell it.
+ * design D12), on the page. Decorative: the line says how many media tell it.
  */
 export function MediaInitials({ media }: { media: readonly string[] }) {
   const theme = useTheme();
@@ -44,8 +44,8 @@ export function MediaInitials({ media }: { media: readonly string[] }) {
               height: size,
               borderRadius: theme.radius.pill,
               marginLeft: index === 0 ? 0 : -theme.spacing.xs,
-              borderColor: theme.colors.surface,
-              backgroundColor: theme.colors.background,
+              borderColor: theme.colors.background,
+              backgroundColor: theme.colors.soft,
             },
           ]}
         >

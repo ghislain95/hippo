@@ -32,7 +32,7 @@ export const gestureTexts = {
   note: {
     edition:
       "Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans l'écran de chaque événement.",
-    item: "Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans la fiche.",
+    item: "Les boutons sous chaque carte font les mêmes actions. Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans la fiche.",
   } satisfies Record<GestureKind, string>,
   unsaved: 'Réglage non enregistré\u00a0: serveur injoignable. Réessaie avec le réseau.',
   /** The copy cannot be read: the setting held is not known, so it is not changed. */

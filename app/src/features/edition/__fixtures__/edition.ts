@@ -22,6 +22,7 @@ import {
   type App,
   type AppOptions,
 } from '@/testing/renderApp';
+import tokens from '@/ui/theme/tokens.json';
 
 export const DAY = '2026-12-16';
 export const MORNING = '2026-12-16T07:00:00+01:00';
@@ -86,6 +87,22 @@ export const storyTitles = () =>
   today()
     .queryAllByTestId('edition-story-title')
     .map((node) => textOf(node));
+
+/** The titles of the events that lead under `root`: those with a band, those written larger. */
+export function leadersIn(root: ReturnType<typeof within>) {
+  const lines = root.getAllByTestId('edition-story').map((line) => {
+    const title = within(line).getByTestId('edition-story-title');
+    return {
+      title: textOf(title),
+      band: within(line).queryByTestId('lead-band', { includeHiddenElements: true }) !== null,
+      larger: StyleSheet.flatten(title.props.style).fontSize === tokens.titleSizes.subheading,
+    };
+  });
+  return {
+    bands: lines.filter(({ band }) => band).map(({ title }) => title),
+    larger: lines.filter(({ larger }) => larger).map(({ title }) => title),
+  };
+}
 
 /** Every text drawn in Aujourd'hui, in order. */
 export const textsShown = () => allTexts(today().getByTestId('today-screen')).map(textOf);

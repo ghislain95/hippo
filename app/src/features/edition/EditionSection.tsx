@@ -31,10 +31,11 @@ type Props = {
 };
 
 /**
- * A section of an edition (RG-122, RG-133, edition-redesign design D12): its title, one card of its
- * events but those dismissed, its surplus folded, then how many are dismissed and « Revoir », then
- * how many the AI set aside as close to a dismissal and « Voir » (RG-140, dismiss-learns design D8);
- * empty, it says so, its close line kept.
+ * A section of an edition (RG-122, RG-133, edition-redesign design D12, today-scene design D10):
+ * its title, then on the page its events but those dismissed, the first of « Actualités » leading,
+ * its surplus folded, then how many are dismissed and « Revoir », then how many the AI set aside
+ * as close to a dismissal and « Voir » (RG-140, dismiss-learns design D8); empty, it says so, its
+ * close line kept.
  */
 export function EditionSection({
   of,
@@ -75,16 +76,7 @@ export function EditionSection({
         ) : null}
       </View>
       {stories.length === 0 && closes.length === 0 ? null : (
-        <View
-          style={[
-            styles.group,
-            {
-              borderRadius: theme.radius.card,
-              borderColor: theme.colors.border,
-              backgroundColor: theme.colors.surface,
-            },
-          ]}
-        >
+        <View>
           {shown.map((story, index) => (
             <StoryRow
               // An event is named by its id; an older server gives none, and its edition never
@@ -96,6 +88,7 @@ export function EditionSection({
               state={stateOf(states, story)}
               tech={of === 'tech'}
               first={index === 0}
+              lead={of === 'general' && index === 0}
               pages={pages}
               gestures={gestures}
               reducedMotion={reducedMotion}
@@ -110,7 +103,8 @@ export function EditionSection({
                 styles.others,
                 {
                   minHeight: theme.sizes.target,
-                  paddingHorizontal: theme.spacing.lg,
+                  // Under the titles, past the place of their dot.
+                  paddingLeft: theme.spacing.lg,
                   paddingVertical: theme.spacing.md,
                   borderTopColor: theme.colors.border,
                   backgroundColor: pressed ? theme.colors.border : undefined,
@@ -145,10 +139,6 @@ export function EditionSection({
 }
 
 const styles = StyleSheet.create({
-  group: {
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
   others: {
     borderTopWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',

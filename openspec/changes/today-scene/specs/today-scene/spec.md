@@ -28,7 +28,7 @@ Aujourd'hui SHALL open on a scene, the sea under the sky with the mascot in it (
 - **THEN** the scene has the colours of morning, and « L'édition d'hier » is shown
 
 ### Requirement: What is written on the scene is readable at every hour
-What the scene writes on its sky and on its water, the icons of its bar included, SHALL have a contrast of 4.5:1 at least on the colour under it, at every hour and in both themes, where the mascot shows through the water too. The status bar SHALL be light over a dark sky and dark over a light one, whatever the theme.
+What the scene writes on its sky and on its water, the icons of its bar included, SHALL have a contrast of 4.5:1 at least on the colour under it, at every hour and in both themes, where the mascot shows through the water too. The clock and the icons SHALL keep it wherever the page rests, whatever slides under the bar. The status bar SHALL be light over a dark sky and dark over a light one, whatever the theme.
 
 #### Scenario: Every hour is readable in both themes
 - **WHEN** the colours of the six moments are checked in both themes
@@ -38,6 +38,11 @@ What the scene writes on its sky and on its water, the icons of its bar included
 - **GIVEN** the light theme
 - **WHEN** Aujourd'hui is shown at 09:00, then at 23:00
 - **THEN** the status bar, « Capturer » and « Réglages » are dark, then light
+
+#### Scenario: The clock and the buttons are readable wherever the page rests
+- **GIVEN** each of the six moments, in both themes, on two sizes of iPhone, with something to do then with the date alone
+- **WHEN** the page is scrolled by small steps through the whole scene and past it, down then up, and rests at each
+- **THEN** at each the status bar, « Capturer » and « Réglages » have a contrast of 4.5:1 at least on the one colour that is under them
 
 #### Scenario: Another screen takes the status bar back
 - **GIVEN** the light theme, and Aujourd'hui shown at 23:00
@@ -55,7 +60,7 @@ While the page is scrolled, the mascot SHALL sink under the front wave faster th
 #### Scenario: The scroll draws nothing again
 - **GIVEN** Aujourd'hui at its top
 - **WHEN** it is scrolled through the whole scene by twenty steps
-- **THEN** no drawing of the scene was rendered again while it was in view
+- **THEN** the drawings of the scene were rendered again once in all, when the bar turned to the water, and none was by the scroll itself
 
 #### Scenario: The mascot keeps still with reduced motion
 - **GIVEN** iOS set to reduce motion
@@ -63,7 +68,7 @@ While the page is scrolled, the mascot SHALL sink under the front wave faster th
 - **THEN** the mascot, the sun and the waves keep their place in the scene
 
 ### Requirement: The sea stays at the top once the scene is passed
-Once the end of the scene passes under the native bar, a strip of the same water, ended by the ink line, SHALL stay at the top of the screen with « Aujourd'hui », « Capturer » and « Réglages » readable on it; back above that point, it SHALL be gone. The title SHALL be read by VoiceOver at any scroll, and the back button of a screen opened from Aujourd'hui SHALL say « Aujourd'hui ».
+The top of the sky SHALL stay under the native bar while the scene is scrolled under it. Once the last of its waves has passed there, the bar SHALL turn to their water, with « Aujourd'hui », « Capturer », « Réglages » and the clock readable on it: by itself in 200 ms, wherever the page stops, and at once with reduced motion. Once the end of the scene passes, the ink line SHALL end that water, and the page SHALL slide under it; back up, the line then the water SHALL be gone. No text of the scene SHALL be seen under the title nor under the clock. The title SHALL be read by VoiceOver at any scroll, and the back button of a screen opened from Aujourd'hui SHALL say « Aujourd'hui ».
 
 #### Scenario: The strip comes when the scene is passed
 - **GIVEN** a long edition, and Aujourd'hui at its top
@@ -111,7 +116,7 @@ The sections of the edition, « Reprendre la lecture », « À lire » and the i
 #### Scenario: « À lire » enters when the scroll reaches it
 - **GIVEN** a long edition, with « À lire » below the visible area
 - **WHEN** the user scrolls to « À lire », away, then back
-- **THEN** it entered once, the first time, and the sentence of the scene was visible from the first drawing
+- **THEN** each of its cards entered once, with its buttons, the first time the scroll reached it, and the sentence of the scene was visible from the first drawing
 
 #### Scenario: The return to the top hides nothing
 - **GIVEN** a long edition whose end was reached by the scroll
@@ -119,12 +124,17 @@ The sections of the edition, « Reprendre la lecture », « À lire » and the i
 - **THEN** every block of the screen is fully visible
 
 ### Requirement: The mascot greets the end of the edition
-When « J'ai terminé » is touched, the mascot SHALL hop once, the screen being back at its top. It MUST NOT for an edition read on another iPhone, at the opening of the app, nor with reduced motion (RG-123).
+When « J'ai terminé » is touched, the mascot SHALL hop once, the screen being back at its top. It MUST NOT once a finger has touched the page on its way back or the page has stopped elsewhere, for an edition read on another iPhone, at the opening of the app, nor with reduced motion (RG-123).
 
 #### Scenario: The mascot hops once
 - **GIVEN** an edition to read
 - **WHEN** « J'ai terminé » is touched
 - **THEN** the mascot rises and comes back to its place once
+
+#### Scenario: The mascot does not hop once the page is taken back by a finger
+- **GIVEN** « J'ai terminé » just touched, the screen on its way back to its top
+- **WHEN** a finger takes the page and brings it to its top itself
+- **THEN** the mascot does not hop
 
 #### Scenario: The mascot does not hop for an edition read elsewhere
 - **GIVEN** an edition shown to read

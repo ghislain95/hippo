@@ -17,7 +17,7 @@ import { closeCount, closeTexts, editionTexts, putBackText, resemblesText } from
 type Props = {
   /** The close events of the section, in the order of the answer. */
   closes: EditionCloseStory[];
-  /** The first line of its card: no hairline above it. */
+  /** The first line of its section: no hairline above it. */
   first: boolean;
   reducedMotion: boolean;
 };
@@ -55,7 +55,7 @@ export function CloseLine({ closes, first, reducedMotion }: Props) {
           {
             gap: theme.spacing.md,
             minHeight: theme.sizes.target,
-            paddingHorizontal: theme.spacing.lg,
+            paddingLeft: theme.spacing.lg,
             paddingVertical: theme.spacing.sm,
             backgroundColor: pressed ? theme.colors.border : undefined,
           },
@@ -78,7 +78,6 @@ export function CloseLine({ closes, first, reducedMotion }: Props) {
               style={{
                 borderTopWidth: StyleSheet.hairlineWidth,
                 borderTopColor: theme.colors.border,
-                backgroundColor: theme.colors.background,
               }}
             >
               {close.articles.map((article, rank) => (
@@ -119,7 +118,6 @@ function Resemblance({ dismissed }: { dismissed: Dismissed }) {
           gap: theme.spacing.md,
           minHeight: theme.sizes.target,
           paddingLeft: theme.spacing.md,
-          paddingRight: theme.spacing.sm,
           borderTopWidth: StyleSheet.hairlineWidth,
           borderTopColor: theme.colors.border,
         },

@@ -32,6 +32,8 @@ export const movements = {
   move: { duration: 280, curve: [0.77, 0, 0.175, 1] },
   /** What a control sends away: gone at once, where `move` would hesitate. */
   leave: { duration: 280, curve: [0.4, 0, 0.2, 1] },
+  /** A surface that takes another colour in its place. */
+  turn: { duration: 200, curve: OUT },
   /** A large surface. */
   sheet: { duration: 420, curve: [0.32, 0.72, 0, 1] },
   /** All that is left of an entrance with reduced motion: opacity only. */
@@ -148,6 +150,41 @@ export function ambientOf({
     animationDirection: 'alternate',
     animationDelay: -rest * duration,
     animationIterationCount: rounds * ways + rest,
+  };
+}
+
+/**
+ * What a decoration that comes back to itself every `period` points does while it is seen: it drifts
+ * to the left, or `backwards`, at an even pace and without end, played by Reanimated alone, from
+ * `phase` (0 to 1) of its way. When `useAmbient` says so, take `plays` away and not the movement: it
+ * stops where it is, costs nothing, and goes on from there. Nothing else may change while it is
+ * shown, or it starts again from its first place.
+ */
+export function driftOf({
+  period,
+  duration,
+  phase,
+  plays,
+  backwards = false,
+}: {
+  period: number;
+  duration: number;
+  phase: number;
+  plays: boolean;
+  backwards?: boolean;
+}): CSSAnimationProperties {
+  return {
+    animationName: {
+      from: { transform: [{ translateX: 0 }] },
+      to: { transform: [{ translateX: -period }] },
+    },
+    animationDuration: duration,
+    animationTimingFunction: 'linear',
+    animationIterationCount: 'infinite',
+    // Backwards by its direction: either way it stays between the same two ends.
+    animationDirection: backwards ? 'reverse' : 'normal',
+    animationDelay: -phase * duration,
+    animationPlayState: plays ? 'running' : 'paused',
   };
 }
 

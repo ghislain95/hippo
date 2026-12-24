@@ -16,7 +16,7 @@ type Props = {
   /** The dismissed events of the section, in the order of the edition. */
   stories: EditionStory[];
   edition: Edition;
-  /** The first line of its card: no hairline above it. */
+  /** The first line of its section: no hairline above it. */
   first: boolean;
   reducedMotion: boolean;
   /** The line, for the focus of VoiceOver once the last event of the section is dismissed. */
@@ -62,7 +62,7 @@ export function DismissedLine({ stories, edition, first, reducedMotion, ref }: P
           {
             gap: theme.spacing.md,
             minHeight: theme.sizes.target,
-            paddingHorizontal: theme.spacing.lg,
+            paddingLeft: theme.spacing.lg,
             paddingVertical: theme.spacing.sm,
             backgroundColor: pressed ? theme.colors.border : undefined,
           },
@@ -86,7 +86,6 @@ export function DismissedLine({ stories, edition, first, reducedMotion, ref }: P
                 {
                   gap: theme.spacing.md,
                   paddingLeft: theme.spacing.lg,
-                  paddingRight: theme.spacing.sm,
                   borderTopWidth: StyleSheet.hairlineWidth,
                   borderTopColor: theme.colors.border,
                 },

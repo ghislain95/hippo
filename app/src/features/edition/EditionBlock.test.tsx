@@ -588,7 +588,7 @@ describe('The edition comes between the review and what there is to read', () =>
     await settle();
 
     expect(
-      inOrder('À envoyer · 1', REVIEW, "L'édition du matin", 'Reprendre la lecture', 'À lire'),
+      inOrder(REVIEW, 'À envoyer · 1', "L'édition du matin", 'Reprendre la lecture', 'À lire'),
     ).toBe(true);
   });
 });

@@ -1,12 +1,12 @@
 // The spring of the app (motion-foundation design D2), on the real engine of Reanimated, and what a
-// decoration does in its place (art-direction design D6).
+// decoration does in its place (art-direction design D6), or drifting (today-scene design D3).
 import { act, render, screen } from '@testing-library/react-native';
 import { useEffect } from 'react';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { drawnStyle, swingAt } from '@/testing/motion';
 
-import { ambientOf, settleSpring } from './movements';
+import { ambientOf, driftOf, settleSpring } from './movements';
 
 jest.unmock('react-native-reanimated');
 
@@ -52,4 +52,30 @@ test.each([
   const over = Number(count) * duration + Number(delay);
   expect(over).toBeLessThanOrEqual(59_000);
   expect(over).toBeGreaterThan(50_000);
+});
+
+test('what drifts goes by one period without end, at an even pace, from its own place', () => {
+  const drift = driftOf({ period: 200, duration: 20_000, phase: 0.25, plays: true });
+
+  expect(drift).toEqual({
+    animationName: {
+      from: { transform: [{ translateX: 0 }] },
+      to: { transform: [{ translateX: -200 }] },
+    },
+    animationDuration: 20_000,
+    animationTimingFunction: 'linear',
+    animationIterationCount: 'infinite',
+    animationDirection: 'normal',
+    // A quarter of its way is behind it.
+    animationDelay: -5_000,
+    animationPlayState: 'running',
+  });
+});
+
+test('what drifts the other way stays over the same ground', () => {
+  const [there, back] = [false, true].map((backwards) =>
+    driftOf({ period: 200, duration: 20_000, phase: 0, plays: true, backwards }),
+  );
+
+  expect(back).toEqual({ ...there, animationDirection: 'reverse' });
 });
