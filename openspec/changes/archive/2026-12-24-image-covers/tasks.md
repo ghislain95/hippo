@@ -35,7 +35,7 @@ Failing tests first in each group (« Write each scenario's test first and see i
 
 ## 6. Integration checks
 
-- [ ] 6.1 `make check` is green.
-- [ ] 6.2 `code-reviewer` on the uncommitted diff, findings settled.
-- [ ] 6.3 `/opsx:verify`: every scenario of the deltas named by a test. At the archive, the Purpose of `item-covers` and its definition of a cover name the captured image.
-- [ ] 6.4 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 6.1 `make check` is green.
+- [x] 6.2 `code-reviewer` on the uncommitted diff, findings settled.
+- [x] 6.3 `/opsx:verify`: every scenario of the deltas named by a test. At the archive, the Purpose of `item-covers` and its definition of a cover name the captured image.
+- [x] 6.4 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

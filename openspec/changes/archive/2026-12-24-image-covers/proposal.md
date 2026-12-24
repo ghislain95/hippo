@@ -46,7 +46,7 @@ None.
 
 ## Text for docs/metier.md
 
-A precision of RG-147, to be read by Ghislain with this proposal. The sentence « Une image capturée est déjà l'image de son élément. » stays, followed by:
+A precision of RG-147, not read by Ghislain yet: it follows from his answer of 22 December 2026 (the pattern when there is no image to show) and from his go-ahead for the whole redesign; the figures and the limits are choices made alone. He is asked to confirm it once delivered, and going back loses nothing: the captured images are only read. The sentence « Une image capturée est déjà l'image de son élément. » stays, followed by:
 
 > Dans les listes, l'appli en montre une petite copie faite par Hippo, sa couverture, sous les mêmes limites (800 pixels au plus, redressée, sans métadonnées) ; la fiche montre l'image elle-même, une seule fois. Hippo fait cette copie juste après la capture, sans la retarder, sans réseau et sans IA ; l'image capturée ne change pas, et l'export ne contient qu'elle (RG-91). Une image qu'il ne sait pas lire, ou trop fine une fois réduite, garde le motif dans les listes. Les images capturées avant cette précision reçoivent leur copie la nuit, 20 par nuit au plus, en plus des liens, les plus récentes d'abord, une seule fois chacune, ou trois si le NAS a une panne. *(Précision du 24 décembre 2026.)*
 
