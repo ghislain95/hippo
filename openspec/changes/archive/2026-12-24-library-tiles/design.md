@@ -157,3 +157,5 @@ A name too long for the bar is cut by iOS in the large title, as today; its tile
 ## To check on a device
 
 One grouped check, simulator iPhone 18 Pro, light and dark: the tiles at three text sizes; an unfolded panel; the long press (shape of the lifted tile); the glide; the page of an orange and of an ochre category, at its top, pulled (the wheel over the curves), halfway, past its header, searched, back to the top; the hint of the search on the ochre; the status bar when going back.
+
+Seen on 24 December 2026, simulator iPhone 18 Pro, development build, fictitious items: the tiles at the default, the largest standard and an accessibility size, light and dark; an unfolded panel; the page of an ochre category at its top and scrolled past its header, light and dark; a search without result. One defect found and corrected: coming back from an accessibility size, two of the four shortcuts were off the screen (it was so before this change). Not seen: the lifted tile of a long press, the page pulled down, an orange page, a phone of 375 points, VoiceOver, a real iPhone.

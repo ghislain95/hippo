@@ -443,45 +443,45 @@ describe('The bar is readable on the header and past it', () => {
     [WHITE, INK, IVORY].map((colour) => [processColor(colour) as unknown, colour]),
   );
 
-  test.each(['light', 'dark'] as const)(
-    'The bar is readable wherever the page rests: in the %s theme',
-    async (scheme) => {
-      mockScheme = scheme;
-      for (const colour of COLOURS) {
-        await showPage(aRoot(colour));
-        const { fill } = categoryFill(colour);
-        const stops = [
-          ...Array.from({ length: 16 }, (_, step) => step * 40 - PHONE.unfolded - 140),
-          ...[-9, -7, -1, 0, 1].map((from) => PASSED + from),
-          4_000,
-        ].toSorted((a, b) => a - b);
+  // One test by colour: all of them in one took longer than a test may on a busy machine.
+  test.each(
+    COLOURS.flatMap((colour) =>
+      (['light', 'dark'] as const).map((scheme) => [colour, scheme] as const),
+    ),
+  )('The bar is readable wherever the page rests: %s, in the %s theme', async (colour, scheme) => {
+    mockScheme = scheme;
+    await showPage(aRoot(colour));
+    const { fill } = categoryFill(colour);
+    const stops = [
+      ...Array.from({ length: 16 }, (_, step) => step * 40 - PHONE.unfolded - 140),
+      ...[-9, -7, -1, 0, 1].map((from) => PASSED + from),
+      4_000,
+    ].toSorted((a, b) => a - b);
 
-        const seen = new Set<string>();
-        for (const y of [...stops, ...stops.toReversed()]) {
-          await restAt(y);
-          const under = underTheBar();
-          seen.add(under);
-          const { title, back, large, icons, clock } = bar();
-          const colours = [
-            String(title),
-            String(back),
-            // As iOS draws it, whatever our own.
-            clock === 'light' ? WHITE : '#000000',
-            ...icons.map((icon) => written.get(icon)!),
-          ];
-          for (const over of colours) {
-            expect(contrast(over, under)).toBeGreaterThanOrEqual(4.5);
-          }
-          // The large title is under the bar, over the header, as long as it is not folded.
-          if (y < -PHONE.bar) {
-            expect(under).toBe(fill);
-            expect(contrast(String(large), fill)).toBeGreaterThanOrEqual(4.5);
-          }
-        }
-        expect(seen).toEqual(new Set([fill, tokens.colors[scheme].background]));
+    const seen = new Set<string>();
+    for (const y of [...stops, ...stops.toReversed()]) {
+      await restAt(y);
+      const under = underTheBar();
+      seen.add(under);
+      const { title, back, large, icons, clock } = bar();
+      const colours = [
+        String(title),
+        String(back),
+        // As iOS draws it, whatever our own.
+        clock === 'light' ? WHITE : '#000000',
+        ...icons.map((icon) => written.get(icon)!),
+      ];
+      for (const over of colours) {
+        expect(contrast(over, under)).toBeGreaterThanOrEqual(4.5);
       }
-    },
-  );
+      // The large title is under the bar, over the header, as long as it is not folded.
+      if (y < -PHONE.bar) {
+        expect(under).toBe(fill);
+        expect(contrast(String(large), fill)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    expect(seen).toEqual(new Set([fill, tokens.colors[scheme].background]));
+  });
 
   test('at rest the strip is the header it is laid over, no taller than the folded bar', async () => {
     await showPage();

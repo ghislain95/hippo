@@ -519,3 +519,20 @@ test('the shortcuts two by two keep their order, on halves of the line', async (
   expect(line().flexWrap).toBeUndefined();
   expect(widths()).toEqual(new Set([undefined]));
 });
+
+test('the shortcuts are laid out anew when the text leaves the accessibility sizes', async () => {
+  await showShelves({ content: { items: items(12, {}) } });
+  const row = () => shelves().getByTestId('shortcuts');
+  await setPhone(402, 1.353);
+  const kept = row();
+  await setPhone(402);
+  expect(row()).toBe(kept);
+
+  await setPhone(402, 3.571);
+  const lines = row();
+  await setPhone(402);
+
+  // iOS keeps the widths of the places it knows: jest does not lay out, so the places must be new.
+  expect(row()).not.toBe(lines);
+  expect(styleOf(row()).flexDirection).toBe('row');
+});
