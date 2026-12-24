@@ -217,6 +217,8 @@ Once, on a release build, in light then dark:
 5. The message after a link, a private note, a photo, without network; with VoiceOver, that the return to the screen does not cut it.
 6. The four states with the mascot, then at the largest text size.
 
+Seen on 24 December 2026, simulator iPhone 18 Pro, fictitious items: the launch in light and in dark, on a release build (measures below); the sheet in link and in note; the message after a link; a search without result; the unknown link, at the normal and at the largest text size. Not seen: a photo captured, the message without network, the message above what floats over a fiche (corrected after that look, held by tests), VoiceOver, the narrowest iPhone, a real one.
+
 ## The native checks: what is measured, and how
 
 - **Two Release builds** for the iPhone 18 Pro simulator, each of a commit in its own worktree: « before », `97c321c`, the merge without the launch screen; « after », the commit of group 4. Release only: a Debug build opens on its own launcher, and its JavaScript is not the one of the iPhone.
