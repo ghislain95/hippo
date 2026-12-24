@@ -2,7 +2,7 @@
 // their sentences are invented.
 import { anItem, type Item } from '@/features/offline/__fixtures__/builders';
 
-import { foldOf, linksOf, removalAlertOf, type Link } from './related';
+import { foldOf, linksOf, type Link } from './related';
 import { plainSpaces, relatedLabel, relatedOriginText, relatedText, seeOtherLinks } from './texts';
 
 type Related = Item['related'][number];
@@ -102,27 +102,6 @@ describe('The words of a link', () => {
     expect(relatedLabel(aLink())).toBe(`Complétée par Orane sur un NAS. ${adds}`);
     expect(relatedLabel(aLink({ relation: 'completes', title: 'Pourquoi Orane ?' }))).toBe(
       `Complète Pourquoi Orane ? ${adds}`,
-    );
-  });
-});
-
-describe('What a removal says', () => {
-  test('nothing once the link is gone, now or before', () => {
-    expect(removalAlertOf({ kind: 'done', data: undefined })).toBeNull();
-    expect(removalAlertOf({ kind: 'gone' })).toBeNull();
-    expect(removalAlertOf({ kind: 'busy' })).toBeNull();
-  });
-
-  test('that it could not be done without answer', () => {
-    expect(removalAlertOf({ kind: 'noAnswer' })).toEqual({
-      title: 'Retrait impossible : serveur injoignable. Réessaie avec le réseau.',
-    });
-  });
-
-  test('the refusal of the server, as the other network actions say it', () => {
-    expect(removalAlertOf({ kind: 'tokenRefused' })?.title).toBe('Accès refusé');
-    expect(removalAlertOf({ kind: 'refused', status: 500, type: null, detail: null })?.title).toBe(
-      'Hippo a refusé',
     );
   });
 });

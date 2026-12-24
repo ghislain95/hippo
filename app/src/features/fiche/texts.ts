@@ -6,6 +6,7 @@ import {
   servingsText,
   type Servings,
 } from '@/features/recipe/servings';
+import { formatFullDay } from '@/ui/dates';
 
 /** Between « and », and before %, never on two lines. */
 export const NO_BREAK_SPACE = ' ';
@@ -548,13 +549,68 @@ export const transcriptTexts = {
   shown: 'Montré',
 } as const;
 
+/** What the AI added below the fiche is removed the same way, whatever it is (RG-143, RG-144). */
+export const removalTexts = {
+  remove: 'Retirer',
+  noAnswer: 'Retrait impossible : serveur injoignable. Réessaie avec le réseau.',
+} as const;
+
+/** « Trouvé sur le web » (RG-143, RG-145, web-supplement design D13). */
+export const webTexts = {
+  heading: 'Trouvé sur le web',
+  /** The accessibility label of « Retirer ». */
+  removeLabel: 'Retirer ce qui a été trouvé sur le web',
+  /** Session text: said by VoiceOver once it is. */
+  removed: 'Ce qui a été trouvé sur le web est retiré',
+} as const;
+
+/**
+ * « Recherché et écrit par l'IA le 22 décembre 2026 », under the heading (RG-145); without a date
+ * that can be read, who wrote it is still said.
+ */
+export function webOriginText(searchedAt: string): string {
+  const ms = Date.parse(searchedAt);
+  const written = "Recherché et écrit par l'IA";
+  return Number.isNaN(ms) ? written : `${written} le ${formatFullDay(ms)}`;
+}
+
+/** « Source : », or « Sources : » before several pages. */
+export function pagesLead(pages: number): string {
+  return `Source${pages === 1 ? '' : 's'}${NO_BREAK_SPACE}: `;
+}
+
+/**
+ * A page a sentence cites: the name of its site as the server gives it, whole, and its rank when
+ * the sentence cites several pages of the same site; null alone.
+ */
+type PageWords = { site: string; rank: { page: number; of: number } | null };
+
+/** « orane.example », or « orane.example (2) » for the second page of one site. */
+export function pageText({ site, rank }: PageWords): string {
+  return rank === null ? site : `${site}${NO_BREAK_SPACE}(${rank.page})`;
+}
+
+/** « Source : orane.example, ouvre le navigateur », for VoiceOver; not said of what opens nothing. */
+export function pageLabel({ site, rank }: PageWords, opens: boolean): string {
+  return [
+    `Source : ${site}`,
+    ...(rank === null ? [] : [`page ${rank.page} sur ${rank.of}`]),
+    ...(opens ? ['ouvre le navigateur'] : []),
+  ].join(', ');
+}
+
+export const removeSupplementConfirmation = {
+  title: 'Retirer ce qui a été trouvé sur le web ?',
+  message:
+    'La fiche reste. Hippo ne cherchera plus sur internet pour cet élément, même après une nouvelle analyse.',
+  verb: 'Retirer',
+} as const;
+
 /** « Dans tes autres fiches » (RG-144, RG-145, related-items design D11). */
 export const relatedTexts = {
   heading: 'Dans tes autres fiches',
-  remove: 'Retirer',
   /** Said by VoiceOver once no link is left. */
   removed: 'Lien retiré',
-  removeNoAnswer: 'Retrait impossible : serveur injoignable. Réessaie avec le réseau.',
 } as const;
 
 /** Under the heading: who found the links and wrote their sentences (RG-145). */

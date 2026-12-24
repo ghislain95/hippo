@@ -29,7 +29,7 @@ func TestLoad(t *testing.T) {
 			BatchSchedule:    schedule.Daily{Hour: 2, Minute: 0},
 			BackupSchedule:   schedule.Daily{Hour: 3, Minute: 0},
 			BackupDir:        "/backups",
-			MonthlyBudgetUSD: 5,
+			MonthlyBudgetUSD: 7,
 			Prices:           Prices{InputPerMTok: 0.1, OutputPerMTok: 0.5},
 		}
 		if cfg != want {

@@ -76,7 +76,7 @@ services:
       # model the eval set was played on runs here.
       - BATCH_SCHEDULE=${BATCH_SCHEDULE:-0 2 * * *}
       - BACKUP_SCHEDULE=${BACKUP_SCHEDULE:-0 3 * * *}
-      - MONTHLY_BUDGET_USD=${MONTHLY_BUDGET_USD:-5}
+      - MONTHLY_BUDGET_USD=${MONTHLY_BUDGET_USD:-7}
       - LOG_LEVEL=${LOG_LEVEL:-info}
       - TZ=${TZ:-Europe/Paris}
     # The image runs as the distroless nonroot user (uid 65532): on the NAS, ./data must belong

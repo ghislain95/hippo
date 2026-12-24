@@ -5,6 +5,7 @@ import {
   formatCopyDate,
   formatDateAlone,
   formatDayOfMonth,
+  formatFullDay,
   formatMonth,
   formatNextMonthStart,
   formatSince,
@@ -283,6 +284,17 @@ describe('A moment alone', () => {
     ['2026-12-19T10:00:00+01:00', '19 décembre'],
   ])('%s', (ms, expected) => {
     expect(formatWhen(at(ms), now)).toBe(expected);
+  });
+});
+
+describe('A day in full', () => {
+  test.each([
+    ['2026-12-22T10:00:00+01:00', '22 décembre 2026'],
+    ['2027-01-01T00:00:00+01:00', '1er janvier 2027'],
+    // Already the day after on the phone.
+    ['2026-12-22T23:30:00Z', '23 décembre 2026'],
+  ])('%s is %s, its year always written', (ms, expected) => {
+    expect(formatFullDay(at(ms))).toBe(expected);
   });
 });
 

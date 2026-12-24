@@ -6,10 +6,10 @@ import { useTheme } from '@/ui/theme/useTheme';
 import { focusLater } from '@/ui/useFocusWhen';
 
 import type { Anchors } from './Anchor';
-import { BACK, contentsOf, hereOf, MIN_SECTIONS, offsetOf, TOP, yOf } from './contents';
+import { BACK, hereOf, MIN_SECTIONS, offsetOf, TOP, yOf } from './contents';
 import { onChoice, type ContentsChoice } from './contentsChoice';
 import { contentsHref } from './ContentsSheet';
-import { useLinksOf } from './useLinkRemoval';
+import { useContentsOf } from './useContentsOf';
 import type { ReadingPosition } from './useReadingPosition';
 
 export type FicheContents = {
@@ -40,11 +40,7 @@ export function useContents(
   /** What stays above a title gone to: the progress bar and a little air. */
   const above = theme.sizes.thinBar + theme.spacing.sm;
   const item = entry?.item ?? null;
-  const linked = useLinksOf(entry).length > 0;
-  const { sections, below } = useMemo(
-    () => (item === null ? NOTHING : contentsOf(item, linked)),
-    [item, linked],
-  );
+  const { sections, below } = useContentsOf(entry) ?? NOTHING;
   const keys = useMemo(() => [...sections, ...below].map(({ key }) => key), [sections, below]);
   const on = item?.analyzed_at ?? null;
   const latest = useRef({ keys, on });

@@ -248,6 +248,10 @@ type messageBody struct {
 		Name  string          `json:"name"`
 		Input json.RawMessage `json:"input"`
 		Text  string          `json:"text"`
+		// Of a web search, read by web.go for a direct call only: raw, so that no other answer can fail
+		// to be read because of them.
+		Citations json.RawMessage `json:"citations"`
+		Content   json.RawMessage `json:"content"`
 	} `json:"content"`
 	Usage struct {
 		InputTokens              int64 `json:"input_tokens"`
@@ -258,6 +262,9 @@ type messageBody struct {
 			Ephemeral5m int64 `json:"ephemeral_5m_input_tokens"`
 			Ephemeral1h int64 `json:"ephemeral_1h_input_tokens"`
 		} `json:"cache_creation"`
+		ServerToolUse *struct {
+			WebSearches int `json:"web_search_requests"`
+		} `json:"server_tool_use"`
 	} `json:"usage"`
 }
 
@@ -289,6 +296,9 @@ func (m *messageBody) fill(result *analysis.Result) {
 	}
 	if rest := u.CacheCreationInputTokens - result.Usage.CacheWrite5m - result.Usage.CacheWrite1h; rest > 0 {
 		result.Usage.CacheWrite5m += rest
+	}
+	if u.ServerToolUse != nil {
+		result.Usage.WebSearches = u.ServerToolUse.WebSearches
 	}
 }
 

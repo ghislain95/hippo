@@ -38,8 +38,8 @@ export interface paths {
          *     others and with `q` (RG-96).
          *
          *     **Search** (`q`, RG-95): `q` is split on white space; each word must appear in the
-         *     title, fiche, capture note, annotations or tag names of the item, as a whole word or as
-         *     the start of a word (`kube` finds « Kubernetes », `bernetes` does not), ignoring case and
+         *     title, fiche, sentences found on the web (RG-143), capture note, annotations or tag names of
+         *     the item, as a whole word or as the start of a word (`kube` finds « Kubernetes », `bernetes` does not), ignoring case and
          *     accents. The extracted content is not searched. `q` is plain text, never search syntax:
          *     quotes, `*`, `-`, `+`, `:`, parentheses and the words `AND`, `OR`, `NOT`, `NEAR` are
          *     ordinary characters; a word cut by punctuation (`spring-boot`, `title:citron`) matches its
@@ -124,8 +124,9 @@ export interface paths {
         /**
          * Item detail
          * @description The live item of the user, private or not (RG-11), complete: fiche, content type key,
-         *     category id, ids of its other categories and of its tags in ascending order, images and
-         *     links with other items (RG-144), the same body capture and `PATCH` answer. Never its extracted content (`content_text`). An unknown, deleted, another
+         *     category id, ids of its other categories and of its tags in ascending order, images,
+         *     links with other items (RG-144) and what was found on the web about it (RG-143), the same
+         *     body capture and `PATCH` answer. Never its extracted content (`content_text`). An unknown, deleted, another
          *     user's (RG-90) or malformed `item_id` answers `404` with `about:blank`, as `PATCH` does.
          */
         get: operations["getItem"];
@@ -134,7 +135,8 @@ export interface paths {
         /**
          * Delete an item
          * @description Deletes the item for good (RG-79): its fiche, extracted content, note, annotations,
-         *     URL, other categories, tags, images and links with other items, on both sides (RG-144); only a
+         *     URL, other categories, tags, images, links with other items, on both sides (RG-144), and
+         *     what was found on the web about it (RG-143); only a
          *     tombstone `{id, deleted_at}` stays for the sync, purged after 30 days. Capturing the same link or replaying the same `client_id` afterwards
          *     creates a new item. An item in tonight's batch or under an immediate analysis can be
          *     deleted; its result is dropped. Deleting an item already deleted and not purged yet
@@ -247,6 +249,32 @@ export interface paths {
          *     sends it online only (RG-102).
          */
         delete: operations["removeRelatedItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{item_id}/web-supplement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove what was found on the web
+         * @description Removes the web supplement of the item for good (RG-143): the item no longer carries it, the
+         *     next sync brings it, and Hippo never searches the web for this item again, even after a new
+         *     analysis. The fiche does not change. A supplement the user removed already answers `204` and
+         *     changes nothing. An unknown, deleted, another user's (RG-90) or malformed `item_id`, and an
+         *     item without supplement, answer `404`. The app sends it online only (RG-102).
+         */
+        delete: operations["removeWebSupplement"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1471,8 +1499,8 @@ export interface paths {
          * Markdown export
          * @description A zip archive of every live item of the user, private ones included, with one Markdown
          *     file per item in one folder per category (`À trier/` for an item without one), each with
-         *     its front matter, capture note, fiche, links with other items (RG-144), annotations and
-         *     images (RG-91, RG-92). Generated on demand, never stored.
+         *     its front matter, capture note, fiche, what was found on the web (RG-143), links with other
+         *     items (RG-144), annotations and images (RG-91, RG-92). Generated on demand, never stored.
          *
          *     The body is streamed as it is built, without `Content-Length`: the size is not known in
          *     advance. A failure before the first byte answers `500`. A failure after it aborts the
@@ -1706,6 +1734,34 @@ export interface components {
          * @enum {string}
          */
         ItemRelation: "completed_by" | "completes";
+        /**
+         * @description What the AI found by searching the web about a public link after its analysis, apart from the
+         *     fiche, which it never changes (RG-143). Every sentence is written by the AI and cites its
+         *     pages (RG-145).
+         */
+        WebSupplement: {
+            /**
+             * Format: date-time
+             * @description When the web was searched, shown with the sentences; nothing refreshes them by itself.
+             */
+            searched_at: string;
+            /** @description In the order of the answer, the most useful first. */
+            sentences: components["schemas"]["WebSentence"][];
+        };
+        /** @description A sentence of a web supplement, with the pages it cites. */
+        WebSentence: {
+            /** @description One sentence in French written by the AI, on one line, without web address. */
+            text: string;
+            /** @description The pages it cites, each once. */
+            sources: components["schemas"]["WebSource"][];
+        };
+        /** @description A page cited by a sentence of a web supplement. Its address comes from the citation of the search service, never from the text of the AI. */
+        WebSource: {
+            /** @description The host of `url` without `www.`, in its ASCII form; never the title the page gives itself. */
+            site: string;
+            /** @description The address of the page, `http` or `https`, without credentials nor port. */
+            url: string;
+        };
         /** @description An item as shown in a list (cards of the library and of the review). */
         ItemSummary: {
             id: components["schemas"]["Ulid"];
@@ -1802,7 +1858,7 @@ export interface components {
             last_error: components["schemas"]["AnalysisError"] | null;
             /**
              * Format: int64
-             * @description What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106), the reading of its screen (RG-107) and the comparisons with other items made after its analysis (RG-144); null when nothing was counted.
+             * @description What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106), the reading of its screen (RG-107), the comparisons with other items made after its analysis (RG-144) and its web searches, the price of the searches included (RG-143); null when nothing was counted.
              */
             analysis_cost_micro_usd: number | null;
             /** @description Null for an item neither listened to nor looked at - anything but an Instagram reel or post, a private one, one not analysed since it is listened to and looked at, or any item of a backend without key of the AI service. */
@@ -1812,6 +1868,8 @@ export interface components {
             cover: components["schemas"]["Cover"] | null;
             /** @description Its links with other items (RG-144), the item captured last first; empty without any. */
             related: components["schemas"]["RelatedItem"][];
+            /** @description What was found on the web about it (RG-143); null for an item without any, whether it was never searched, nothing was found or the user removed it. */
+            web_supplement: components["schemas"]["WebSupplement"] | null;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -2735,7 +2793,7 @@ export interface components {
             failed_count: number;
             /**
              * Format: double
-             * @description Recorded AI cost of the current calendar month in Paris time, from the tokens really used (RG-80, RG-82) - the user's batches, by the month they were sent, immediate analyses, transcriptions and screen calls of reels (RG-106, RG-107), comparisons of two items (RG-144) and calls of the morning editions (RG-121). A batch still in progress counts once its cost is recorded; a transcription, a screen call, a comparison or a call of an edition that got no answer counts its highest possible cost. The very sum the budget guards compare; unrounded.
+             * @description Recorded AI cost of the current calendar month in Paris time, from the tokens really used (RG-80, RG-82) - the user's batches, by the month they were sent, immediate analyses, transcriptions and screen calls of reels (RG-106, RG-107), comparisons of two items (RG-144), web searches, the price of the searches included (RG-143), and calls of the morning editions (RG-121). A batch still in progress counts once its cost is recorded; a transcription, a screen call, a comparison, a web search or a call of an edition that got no answer counts its highest possible cost. The very sum the budget guards compare; unrounded.
              */
             month_cost_usd: number;
             /**
@@ -3276,6 +3334,28 @@ export interface operations {
                 item_id: components["parameters"]["ItemId"];
                 /** @description The other item of a link (`RelatedItem.item_id`). */
                 other_id: components["parameters"]["OtherItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed, now or before. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    removeWebSupplement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: components["parameters"]["ItemId"];
             };
             cookie?: never;
         };

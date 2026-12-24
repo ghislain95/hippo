@@ -525,6 +525,22 @@ func TestPassGuards(t *testing.T) {
 		e.wantLog(t, map[string]string{"user_id": userID, "outcome": "budget_reached"})
 	})
 
+	t.Run("The night counts the web searches", func(t *testing.T) {
+		e := newPassEnv(t)
+		userID := e.user(t, "owner")
+		endedBatch(t, e, userID, 0, passStart.Add(-48*time.Hour), 4.5)
+		id := e.link(t, userID, "https://example.com/a", nil, full)
+		for i := range 2 {
+			storetest.InsertWebCall(t, e.path, userID, id, passStart.Add(-time.Duration(i+1)*time.Hour), 0.25)
+		}
+		e.run(t, e.passConfig(t))
+		if e.ai.Creates() != 0 {
+			t.Errorf("%d batches sent, want none", e.ai.Creates())
+		}
+		e.wantStatus(t, userID, id, "extracted")
+		e.wantLog(t, map[string]string{"user_id": userID, "outcome": "budget_reached"})
+	})
+
 	t.Run("Another user's spend does not count", func(t *testing.T) {
 		e := newPassEnv(t)
 		owner, other := e.user(t, "owner"), e.user(t, "other")

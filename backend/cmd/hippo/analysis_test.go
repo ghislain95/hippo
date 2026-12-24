@@ -68,6 +68,10 @@ func newAnalysisEnv(t *testing.T) *analysisEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
+	web, err := prompt.LoadWeb()
+	if err != nil {
+		t.Fatal(err)
+	}
 	paris, err := capture.LoadParis()
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +90,7 @@ func newAnalysisEnv(t *testing.T) *analysisEnv {
 	return &analysisEnv{
 		st: st, path: path, clock: clock, follow: follow, ai: ai, userID: userID, logs: logs,
 		opts: analysisOptions{
-			Store: st, Analyzer: ai, Model: "claude-haiku-5-5", Prompt: p, Related: related, BudgetUSD: 5,
+			Store: st, Analyzer: ai, Model: "claude-haiku-5-5", Prompt: p, Related: related, Web: web, BudgetUSD: 5,
 			Prices:   analysis.Prices{InputPerMTok: 1, OutputPerMTok: 5},
 			Schedule: daily, Location: paris, Assets: assets, Temp: tmp,
 			CopierCommand: []string{os.Args[0], imagecopy.ChildCommand},
@@ -321,6 +325,26 @@ func TestStartFollowUp(t *testing.T) {
 		}
 		if b := e.batchOf(t, anthropicID); b.Status != store.BatchEnded || b.CostUSD == nil || *b.CostUSD <= 0 {
 			t.Errorf("batch %s with cost %v, want ended with its cost", b.Status, b.CostUSD)
+		}
+	})
+
+	t.Run("the follow-up searches the web for the question an analysis left", func(t *testing.T) {
+		e := newAnalysisEnv(t)
+		id := e.waiting(t)
+		result := e.validResult(t, id)
+		result.ToolCalls[0].Input = bytes.Replace(result.ToolCalls[0].Input, []byte(`"web_question":null`), []byte(`"web_question":"Quelle est la licence d'Orane ?"`), 1)
+		anthropicID := e.inProgress(t, id)
+		e.ai.ScriptStates(anthropicID, analysistest.Ended(e.clock.Now()))
+		e.ai.ScriptResults(anthropicID, analysistest.Download{Lines: analysistest.Lines(result)})
+		e.ai.ScriptMessages(analysistest.Answered(analysis.Result{
+			StopReason: "end_turn", Usage: analysis.Usage{Input: 100, Output: 10, WebSearches: 1},
+			Blocks: []analysis.TextBlock{{Text: "Orane est libre.", Citations: []analysis.Citation{{URL: "https://orane.example/licence", CitedText: "Orane is free"}}}},
+		}))
+		e.start(t)
+		e.follow.Wait(t)
+		item, err := e.st.Item(t.Context(), e.userID, id)
+		if err != nil || item.WebSupplement == nil || item.WebSupplement.Sentences[0].Text != "Orane est libre." {
+			t.Errorf("supplement %+v, %v; want the sentence found\n%s", item.WebSupplement, err, e.logs)
 		}
 	})
 

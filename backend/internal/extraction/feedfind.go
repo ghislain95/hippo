@@ -237,16 +237,25 @@ func siteAddress(address string) (*url.URL, bool) {
 	return target, isSite(target) && len(target.String()) <= maxAddress
 }
 
+// ASCIIHost is host in lower case, without its final dot, in its ASCII form (RFC 5891), « xn--… » for a name
+// with other letters: one that imitates another then shows. ok is false for a host that has no such form,
+// given in lower case.
+func ASCIIHost(host string) (ascii string, ok bool) {
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	if ascii, err := idna.Lookup.ToASCII(host); err == nil {
+		return ascii, true
+	}
+	return host, false
+}
+
 // oneForm is u as it is asked, kept and compared: without user, password nor fragment, its host in
 // lower case, in ASCII (RFC 5891) and without its final dot, its port only when it is not the one of
 // its scheme. Two ways to write one address are then one source (RG-127).
 func oneForm(u *url.URL) *url.URL {
 	one := *u
 	one.User, one.Fragment, one.RawFragment = nil, "", ""
-	host, port := strings.ToLower(strings.TrimSuffix(u.Hostname(), ".")), u.Port()
-	if ascii, err := idna.Lookup.ToASCII(host); err == nil {
-		host = ascii
-	}
+	host, _ := ASCIIHost(u.Hostname())
+	port := u.Port()
 	if n, err := strconv.ParseUint(port, 10, 16); err == nil {
 		port = strconv.FormatUint(n, 10)
 	}

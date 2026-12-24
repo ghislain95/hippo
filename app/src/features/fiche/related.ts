@@ -1,11 +1,8 @@
 // The links of a fiche to the user's other fiches (RG-144, RG-145, related-items design D11): which
-// ones it shows, how many are folded, and what the answer to a removal says. Pure.
+// ones it shows, and how many are folded. Pure.
 import type { components } from '@/api/schema.gen';
-import { alertOf, type AlertText, type WriteOutcome } from '@/features/classification/problems';
 import type { FicheEntry } from '@/features/offline/queries';
 import { relatedOf } from '@/features/offline/relatedItems';
-
-import { relatedTexts } from './texts';
 
 export type Link = {
   /** The other item. */
@@ -46,20 +43,4 @@ export function linksOf(
 export function foldOf(links: Link[], unfolded: boolean): { shown: Link[]; others: number } {
   const shown = unfolded ? links : links.slice(0, LINKS_SHOWN);
   return { shown, others: links.length - shown.length };
-}
-
-/** Whether the link is gone from the server after a removal: now, or already before. */
-export function linkGone(outcome: WriteOutcome<unknown>): boolean {
-  return outcome.kind === 'done' || outcome.kind === 'gone';
-}
-
-/** The alert that tells the outcome of a removal; null when nothing is said. */
-export function removalAlertOf(outcome: WriteOutcome<unknown>): AlertText | null {
-  if (linkGone(outcome)) {
-    return null;
-  }
-  // Any other outcome is said as the management writes say it; the subject is not part of it.
-  return outcome.kind === 'noAnswer'
-    ? { title: relatedTexts.removeNoAnswer }
-    : alertOf(outcome, 'category');
 }
