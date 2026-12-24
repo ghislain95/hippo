@@ -214,7 +214,7 @@ try-related: ## Play the comparison of two fiches on fictional pairs, PAID (0.10
 	$(if $(filter-out 0,$(DRY_RUN)),,$(LOAD_LOCAL_ENV);) backend/bin/tryrelated "$${args[@]}"
 
 # The web search of a supplement (web-supplement, design D15), PAID, on Ghislain's agreement only, on the
-# ten cases of backend/testdata/web: 0.08 $ at most for STEP=1, 0.13 $ for STEP=2, 0.04 $ for one case
+# ten cases of backend/testdata/web: 0.08 $ at most for STEP=1, 0.18 $ for STEP=2, 0.04 $ for one case
 # played again (CASES=4), constants of the command. A dry run does not load the local environment.
 .PHONY: try-web
 try-web: ## Play the web search of a supplement on its cases, PAID (STEP=1 or 2, or CASES, one case); free estimate with DRY_RUN=1

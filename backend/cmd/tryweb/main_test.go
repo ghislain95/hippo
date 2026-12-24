@@ -105,7 +105,10 @@ func tryWith(ctx context.Context, t *testing.T, ai *analysistest.Analyzer, block
 	if globErr != nil {
 		t.Fatal(globErr)
 	}
-	for _, path := range reports[len(old):] {
+	for _, path := range reports {
+		if slices.Contains(old, path) { // one of the same day sorts anywhere
+			continue
+		}
 		raw, readErr := os.ReadFile(path)
 		if readErr != nil {
 			t.Fatal(readErr)
@@ -163,7 +166,7 @@ func TestDryRun(t *testing.T) {
 		t.Fatalf("run: %v, report %q", err, report)
 	}
 	wantIn(t, "output", out, "étape 1: likely $0.037; 3 of 3 cases leave at that cost before the cap of $0.08",
-		"étape 2: likely $0.086; 7 of 7 cases leave at that cost before the cap of $0.13", "nothing was sent")
+		"étape 2: likely $0.086; 7 of 7 cases leave at that cost before the cap of $0.18", "nothing was sent")
 	for _, c := range mustLoadCases(t) {
 		wantIn(t, "output", out, c.name)
 	}
@@ -269,6 +272,24 @@ func TestJudgedAnswers(t *testing.T) {
 			t.Fatal(err)
 		}
 		wantIn(t, "report", report, "Abandonnée", "sans citation :\n\n```text\nKopia est libre.\n```")
+	})
+
+	t.Run("a passage taken away is written after its sentence, with its page", func(t *testing.T) {
+		t.Parallel()
+		const passage = "Kopia is free.\n```\n# Not a title"
+		answer := found(passage)
+		answer.Result.Blocks = append([]analysis.TextBlock{{Text: "Kopia est libre. "}}, answer.Result.Blocks...)
+		answer.Result.Blocks = append(answer.Result.Blocks, found("\nKopia est un outil.").Result.Blocks...)
+		_, report, err := tryOut(t.Context(), t, scripted(answer), "-cases", "1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		const page = "https://www.dorvik.example/page"
+		wantIn(t, "report", report, "```text\nKopia est libre.\ndorvik.example : "+page+"\n```\n\nPassage enlevé, et sa page :\n\n````text\n« "+passage+" »\n  "+page+"\n````\n",
+			"```text\nKopia est un outil.\ndorvik.example : "+page+"\n```\n")
+		if n := strings.Count(report, "Passage enlevé"); n != 1 {
+			t.Errorf("%d passages taken away, want one:\n%s", n, report)
+		}
 	})
 
 	t.Run("an answer cut before its end is not one that found nothing", func(t *testing.T) {

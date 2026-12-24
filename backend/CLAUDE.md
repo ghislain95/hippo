@@ -25,6 +25,6 @@ make eval-prompt DRY_RUN=1   # estime le coût du jeu de test du prompt, sans cl
 make try-edition DRY_RUN=1 ARTICLES=… MORNINGS="2026-12-15 2026-12-16" [FOLLOW=3] [DISMISS=6]   # estime un essai de l'édition du matin ; sans DRY_RUN : payant, 0,70 $ au plus pour tous les essais réunis (accord de Ghislain du 19 décembre 2026), OUT=… pour le rapport
 make try-screen DRY_RUN=1   # estime l'essai de la lecture de l'écran d'un reel, sur des vidéos fictives ; sans DRY_RUN : payant, 0,10 $ au plus par passage, sur accord
 make try-related DRY_RUN=1   # estime l'essai de la comparaison de deux fiches, sur des paires fictives (PAIRS, RUNS) ; sans DRY_RUN : payant, 0,10 $ au plus par passage, sur accord
-make try-web DRY_RUN=1   # estime l'essai de la recherche sur internet, sur ses dix cas ; sans DRY_RUN : payant, STEP=1 (0,08 $ au plus), STEP=2 (0,13 $) ou CASES="4" (0,04 $), sur accord
+make try-web DRY_RUN=1   # estime l'essai de la recherche sur internet, sur ses dix cas ; sans DRY_RUN : payant, STEP=1 (0,08 $ au plus), STEP=2 (0,18 $) ou CASES="4" (0,04 $), sur accord
 make generate        # api.gen.go et schéma de fiches assemblé
 ```

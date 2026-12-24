@@ -105,7 +105,7 @@ A private, deleted or another user's item SHALL never be searched. The item SHAL
 - **THEN** the item still answers its supplement, as its fiche, and the AI service receives no web search
 
 ### Requirement: A sentence is kept only when it cites its page
-The supplement SHALL keep at most six sentences, of 300 characters at most, in the order of the answer. A sentence SHALL be kept only when the AI service gave it at least one citation, when what it says outside its citations holds no fact, and when each figure, version, date and command it writes is in a cited passage, the title of a cited page, the question, the title or the fiche. A sentence that writes a web address, or that cites only the page of the item itself, SHALL be left out. Nothing SHALL be corrected nor asked again (RG-37, RG-143).
+The supplement SHALL keep at most six sentences, of 300 characters at most, in the order of the answer. A sentence SHALL be kept only when the AI service gave it at least one citation, when what it says outside its citations holds no fact, and when each figure, version, date, command and name it writes is in a cited passage, the title or the site of a cited page, the question, the title or the fiche, an amount of money in its page only. A passage of the page copied after a sentence SHALL be taken away, and its citation SHALL carry the sentence, only when the extract given by the AI service shows that passage. A sentence that writes a web address, or that cites only the page of the item itself, SHALL be left out. Nothing SHALL be corrected nor asked again (RG-37, RG-143).
 
 #### Scenario: A sentence without citation is left out
 - **GIVEN** an answer of two sentences, one of which cites a page
@@ -116,6 +116,36 @@ The supplement SHALL keep at most six sentences, of 300 characters at most, in t
 - **GIVEN** a line whose cited part says « Orane est gratuit » and whose rest, without citation, says « et Tyl coûte 12 € »
 - **WHEN** the analyses are followed
 - **THEN** the supplement does not hold this line
+
+#### Scenario: The passage copied after a sentence is taken away
+- **GIVEN** a line « Orane est publié sous licence Apache 2.0 », without citation, followed by « Orane is licensed under the Apache License, Version 2.0. », which cites a page whose extract holds these words
+- **WHEN** the analyses are followed
+- **THEN** the supplement holds « Orane est publié sous licence Apache 2.0. » with this page, and nothing of the English passage
+
+#### Scenario: A copied passage without a final point is taken away too
+
+- **WHEN** a sentence without a final point gives a price, and the cited block after it holds that price alone
+- **THEN** the sentence is kept with a final point and without the copied price
+
+#### Scenario: A sentence is not proved by its neighbour
+
+- **WHEN** a line holds two sentences and is followed by one cited passage, which speaks of the second only
+- **THEN** nothing of that line is kept
+
+#### Scenario: A copied passage that its page does not show drops its sentence
+- **GIVEN** the same line, followed by « Orane is released under the MIT License. », which cites a page whose extract does not hold these words
+- **WHEN** the analyses are followed
+- **THEN** the supplement holds neither the sentence nor the passage
+
+#### Scenario: A name the page does not hold drops its sentence
+- **GIVEN** a sentence that says « Orane est sous licence MIT » and one that says « Orane 3.0 est la dernière version », each cited from a page that names neither, and a fiche whose title starts with « Trois »
+- **WHEN** the analyses are followed
+- **THEN** the supplement holds neither of them
+
+#### Scenario: A price comes from its page only
+- **GIVEN** a fiche that says « 9 modules », and a sentence that says « Orane coûte 9 € par mois » and cites a passage without this price
+- **WHEN** the analyses are followed
+- **THEN** the supplement does not hold this sentence
 
 #### Scenario: A figure the page does not hold drops its sentence
 - **GIVEN** a sentence that says « 15 € par mois » and cites a passage that says « 12 € par mois »
@@ -133,7 +163,7 @@ The supplement SHALL keep at most six sentences, of 300 characters at most, in t
 - **THEN** the supplement holds the first six
 
 #### Scenario: A sentence out of its form is left out
-- **WHEN** the AI service answers a sentence of 301 characters, one with a web address and one with a control character, each with a citation
+- **WHEN** the AI service answers a sentence of 301 characters, one with a web address, one with a control character and one in English, each with a citation
 - **THEN** the item answers no supplement
 
 #### Scenario: A page that is the item itself brings nothing

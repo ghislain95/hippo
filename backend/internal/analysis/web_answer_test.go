@@ -130,8 +130,8 @@ func TestWebAnswer(t *testing.T) {
 		{
 			name: "A sentence out of its form is left out",
 			answer: found(citing(strings.Repeat("a", 301)+"\n", "x", licencePage), citing("Voir https://orane.example/licence.\n", "x", licencePage),
-				citing("Orane\x07 est libre.\n", "x", licencePage)),
-			dropped: []string{analysis.WebForm, analysis.WebForm, analysis.WebForm},
+				citing("Orane\x07 est libre.\n", "x", licencePage), citing("Orane is free for everyone.", "Orane is free for everyone.", licencePage)),
+			dropped: []string{analysis.WebForm, analysis.WebForm, analysis.WebForm, analysis.WebForm},
 		},
 		{
 			name: "formatting and signs that do not show are out of form too",

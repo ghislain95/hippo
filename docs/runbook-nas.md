@@ -1131,7 +1131,7 @@ Ajoutée le 23 décembre 2026 par le change `web-supplement` (RG-143, [ADR-0055]
    Attendu : une seule ligne, `MONTHLY_BUDGET_USD=7` ; puis `-rw-------`, `0 0`, sans `+`. Aucune ligne trouvée : rien à faire, 7 est la valeur par défaut. Rien à redémarrer : la prochaine mise à jour lance la nouvelle version avec cette valeur. Le lendemain, Réglages › Coût du mois dit « … sur 7 $ ».
 
    Si la mise à jour est déjà passée, la valeur est prise à la suivante. Pour l'avoir tout de suite : le frein à main (section 11), puis `up -d`, comme pour la clé de Mistral (section 13, « Poser la clé »).
-3. **L'essai de la consigne**, sur le Mac, avant la fusion du change : `make try-web DRY_RUN=1` (gratuit), `make try-web STEP=1` (0,08 $ au plus), puis `make try-web STEP=2` (0,13 $ au plus). Le rapport est dans `backend/testdata/web/reports/` ; le seuil, dans [`eval-set.md`](prompt/eval-set.md#lessai-de-la-recherche-sur-internet).
+3. **L'essai de la consigne**, sur le Mac, avant la fusion du change : `make try-web DRY_RUN=1` (gratuit), `make try-web STEP=1` (0,08 $ au plus), puis `make try-web STEP=2` (0,18 $ au plus). Le rapport est dans `backend/testdata/web/reports/` ; le seuil, dans [`eval-set.md`](prompt/eval-set.md#lessai-de-la-recherche-sur-internet).
 
 ### Lire les lignes
 

@@ -326,11 +326,11 @@ make try-web STEP=2
 | --- | --- | --- | --- |
 | Essai à blanc (`DRY_RUN=1`) | Rien ne part : les requêtes, leur taille, le coût probable | 0 $ | 0 $ |
 | 1 | Les cas 1 à 3, une fois : l'outil répond-il, combien de tokens, combien de temps, les citations sont-elles comme la documentation les décrit | 0,04 $ | 0,08 $ |
-| 2 | Les cas 4 à 10, une fois | 0,14 $ au prix mesuré à l'étape 1 | 0,13 $ : sans doute cinq cas sur sept ; à revoir avec Ghislain après l'étape 1 rejouée |
+| 2 | Les cas 4 à 10, une fois | 0,11 $ | 0,18 $ (accord de Ghislain, 24 décembre 2026) |
 | Étape 1 rejouée, après une correction de la consigne | Les cas 1 à 3 : les dix se jugent sur la même version | 0,05 $ | 0,08 $ |
 | Un cas laissé de côté (`CASES`) | Un seul cas, que l'étape 2 n'a pas atteint | 0,02 $ | 0,04 $ |
 
-**0,31 $ prévus au plus en tout**, étape 1 rejouée comprise (0,25 $ annoncés avant elle). Les plafonds sont des constantes de la commande : un cas ne part que si son coût le plus haut, 0,033 $, tient encore dessous. Ce coût suppose 100 000 tokens lus, et l'API ne permet pas de les borner : une réponse qui en lirait le double coûterait environ 0,13 $, et la commande s'arrêterait juste après, plafond dépassé. Seule la limite de dépense de la console est ferme. Chaque étape attend l'accord de Ghislain. Au-dessus de 0,03 $ par cas à l'étape 1, on s'arrête et on le lui dit.
+**0,33 $ prévus au plus en tout**, dont 0,1064 $ dépensés pour l'étape 1 jouée deux fois (0,25 $ annoncés au départ). Les plafonds sont des constantes de la commande : un cas ne part que si son coût le plus haut, 0,033 $, tient encore dessous. Ce coût suppose 100 000 tokens lus, et l'API ne permet pas de les borner : une réponse qui en lirait le double coûterait environ 0,13 $, et la commande s'arrêterait juste après, plafond dépassé. Seule la limite de dépense de la console est ferme. Chaque étape attend l'accord de Ghislain. Au-dessus de 0,03 $ par cas à l'étape 1, on s'arrête et on le lui dit.
 
 | Contrôle, sur les dix cas | Bloque quand |
 | --- | --- |
@@ -344,6 +344,6 @@ make try-web STEP=2
 - **Chaque phrase se lit face à sa page**, ouverte le jour même : aucun contrôle ne voit une phrase fausse sans chiffre ([ce qui leur échappe](web/README.md#contrôles-de-la-réponse)). `any` et `never` aident à lire, ils ne remplacent pas la lecture.
 - **Le cas 7 est compté à part** : `RIEN` n'y est pas une faute, le silence vaut mieux qu'un nom deviné. Un mauvais nom est une phrase fausse.
 - **Phrases vraies abandonnées** par le contrôle des chiffres : si elles sont plus d'une sur quatre, c'est la consigne qui est corrigée, une fois, jamais le contrôle.
-- **Une seule correction**, et elle a servi : la version 2 de la consigne, après l'étape 1 du 23 décembre 2026, où sept phrases sur sept ont été écartées, six faute de citation ([historique](web/prompt.md#historique)). Seuil encore manqué ensuite : on s'arrête, et on le dit à Ghislain. C'est le cas depuis le 24 décembre 2026 : l'étape 1 rejouée ne garde aucune phrase.
+- **Une seule correction**, et elle a servi : la version 2 de la consigne, après l'étape 1 du 23 décembre 2026, où sept phrases sur sept ont été écartées, six faute de citation ([historique](web/prompt.md#historique)). Seuil encore manqué ensuite : on s'arrête, et on le dit à Ghislain. C'est arrivé le 24 décembre 2026 : l'étape 1 rejouée ne garde aucune phrase, parce que l'IA recopie le passage derrière chacune. Ghislain a choisi de corriger la lecture, pas la consigne : les réponses de la version 2 aux cas 1 à 3 sont relues sans rien payer, et l'étape 2 juge la nouvelle lecture sur sept cas qu'elle n'a jamais vus. Seuil manqué après elle : la recherche n'est pas livrée.
 - **L'essai mesure un jour** : internet change. Le rapport dit lequel.
 - Le rapport, dans `backend/testdata/web/reports/`, donne pour chaque cas les phrases, leurs pages et leurs passages, ce qui a été abandonné et pourquoi, les mots des recherches, les tokens, la durée et le coût. Ces mots ne sont jamais ailleurs, ni dans le journal du service.

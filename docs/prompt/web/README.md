@@ -50,15 +50,18 @@ Les questions que la version 13 du prompt d'analyse a vraiment posées pendant s
 
 Sans IA. Le texte est coupé aux retours à la ligne : une ligne, une phrase. `RIEN`, ou aucune citation : pas de complément. Chaque ligne passe ces contrôles, dans l'ordre, jusqu'à en garder six. Une phrase refusée n'est ni corrigée ni redemandée.
 
-1. 300 caractères au plus (la consigne en demande 200), sans adresse web, ni mise en forme, ni signe invisible. Une puce en tête de ligne est seulement enlevée.
+0. Avant de couper en lignes : un passage de la page recopié derrière une phrase est enlevé, et sa citation passe à la phrase, si l'extrait rendu par Anthropic contient bien ce passage. La version 2 de la consigne le défend, et l'IA le fait quand même à chaque phrase.
+1. 300 caractères au plus (la consigne en demande 200), en français, sans adresse web, ni mise en forme, ni signe invisible. Une puce en tête de ligne est seulement enlevée.
 2. Au moins une citation.
 3. Au moins une page publique, autre que celle de l'élément. Les trois premières sont gardées.
 4. La partie de la phrase que l'IA n'a rattachée à aucune citation ne contient ni chiffre ni mot rare inconnu de la requête et des passages cités.
 5. Chaque nombre, chaque version, chaque date et chaque commande est dans un passage cité, le titre d'une page citée, le titre, la question ou la fiche (`factcheck.Invented`). Un passage a 150 caractères au plus : un chiffre écrit juste après n'y est pas. D'où « tel qu'il est dans le passage cité » et « un seul fait par phrase ».
+6. Chaque nom (un mot à majuscule, sauf le premier de la phrase) et chaque version (« 2.0 ») est écrit tel quel dans la page citée, son titre, son site, le titre, la question ou la fiche. Un sigle est aussi prouvé par ses mots (« General Public License » pour GPL), et « France » par l'adresse française d'une page (`.fr`, `/fr-fr/`).
+7. Un prix est dans la page citée : un chiffre de la fiche ne le prouve pas.
 
 **Ce que ces contrôles ne voient pas**, et que seule la lecture de l'essai cherche :
 
-- une phrase fausse sans chiffre, ou une page qui ment ;
+- une phrase fausse sans chiffre ni nom, un mauvais nom en tête de phrase, ou une page qui ment ;
 - une autre chose du même nom ;
 - un prix d'un autre pays, ou d'une autre date ;
 - une phrase qui répète la fiche.

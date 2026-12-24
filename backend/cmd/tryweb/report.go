@@ -17,7 +17,7 @@ var classes = map[string]string{
 	analysis.WebUncited:  "sans citation",
 	analysis.WebPage:     "sans page à montrer",
 	analysis.WebOutside:  "un fait hors de la citation",
-	analysis.WebInvented: "un chiffre que ni la page ni la fiche ne donnent",
+	analysis.WebInvented: "un chiffre, une version ou un nom que ni la page ni la fiche ne donnent, ou un prix que la page ne donne pas",
 }
 
 // write writes the report, in French, for the public repository: the fiches are written for the trial, the
@@ -79,12 +79,19 @@ func (t *trial) writeCase(line func(format string, args ...any), r result) {
 	// What a page says is quoted in a fence: it writes nothing of this report.
 	if n := len(r.reading.Sentences); n > 0 {
 		line("\n**%s**", plural(n, "Gardée", "Gardées"))
-		for _, sentence := range r.reading.Sentences {
+		for i, sentence := range r.reading.Sentences {
 			var pages []string
 			for _, page := range sentence.Sources {
 				pages = append(pages, page.Site+" : "+page.URL)
 			}
 			line("\n%s", fenced(sentence.Text+"\n"+strings.Join(pages, "\n")))
+			var copied []string // what the reader compares with the page
+			for _, passage := range r.reading.Copied[i] {
+				copied = append(copied, "« "+passage.Text+" »\n  "+passage.URL)
+			}
+			if n := len(copied); n > 0 {
+				line("\n%s :\n\n%s", plural(n, "Passage enlevé, et sa page", "Passages enlevés, et leurs pages"), fenced(strings.Join(copied, "\n")))
+			}
 		}
 	}
 	if n := len(r.reading.Dropped); n > 0 {

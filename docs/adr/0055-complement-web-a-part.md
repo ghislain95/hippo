@@ -18,7 +18,7 @@ Trois dangers sont nouveaux : une page peut mentir ou donner des ordres à l'IA 
 
 - **Un complément à part, jamais dans la fiche.** Un second appel, après l'analyse, écrit au plus six phrases. Elles s'affichent sous la fiche, sous « Trouvé sur le web », avec leur date et la mention de l'IA. La fiche, le statut et la position de lecture ne bougent pas.
 - **La question vient de l'analyse** : pas de question, pas de recherche. Rien de trouvé, rien d'affiché.
-- **Une phrase n'est gardée que si elle cite sa page.** L'adresse vient de la citation, jamais du texte de l'IA ; le site est nommé par son adresse, jamais par le titre qu'il se donne ; un chiffre absent du passage cité fait tomber la phrase.
+- **Une phrase n'est gardée que si elle cite sa page.** L'adresse vient de la citation, jamais du texte de l'IA ; le site est nommé par son adresse, jamais par le titre qu'il se donne ; un chiffre, une version ou un nom absent de la page citée comme de la fiche fait tomber la phrase, et un prix doit venir de la page.
 - **Seuls le titre, la question et la fiche d'un lien public partent.** L'élément est relu dans la transaction qui réserve le coût, puis avant d'écrire la réponse. Un mot que seule la note de capture contient ne part jamais : la question est écartée, la ligne de la fiche reste au NAS.
 - **L'outil de recherche d'Anthropic, deux recherches au plus**, appelé directement, sans lecture de pages entières.
 - **Un appel direct dans le suivi des analyses**, après les comparaisons de l'ADR-0053 (`related-items`) et sur son modèle : file en base, coût le plus élevé réservé, 10 par jour, pause de 6 heures quand le service ne répond pas.

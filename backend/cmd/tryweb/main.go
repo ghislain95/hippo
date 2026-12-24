@@ -44,7 +44,7 @@ type step struct {
 	capUSD      float64
 }
 
-var steps = map[int]step{1: {1, 3, 0.08}, 2: {4, 10, 0.13}}
+var steps = map[int]step{1: {1, 3, 0.08}, 2: {4, 10, 0.18}}
 
 const (
 	// correctionCases is how many cases -cases plays at most, and correctionUSD what they may spend: a

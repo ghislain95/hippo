@@ -44,8 +44,9 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 - [x] 6.1 The 10 cases of appendix B with what is expected of each, a test that loads them and builds their requests; `cmd/tryweb`, `make try-web` (`DRY_RUN=1`, `STEP`, `CASES`), the caps constants of the command; `docs/prompt/eval-set.md`. **Ghislain can read the cases in the pull request; nothing in them comes from his library**
 - [x] 6.2 `code-reviewer` on the prompt, the cases and the command before any paid call; `make try-web DRY_RUN=1`, its figures written in design.md
-- [ ] 6.3 **Stop: Ghislain checks the web search in the Console (appendix E, 1) and says yes to step 1**, 0.08 $ at most. The unverified facts of the design filled in; above 0.03 $ a case, stop and tell him
-- [ ] 6.4 **Stop: Ghislain's yes on step 2**, 0.13 $ at most. Every sentence read against its page; the gate of D15; one correction at most, 0.04 $, with his yes. The results in design.md, the report committed. Gate missed: stop and tell him
+- [x] 6.3 **Stop: Ghislain checks the web search in the Console (appendix E, 1) and says yes to step 1**, 0.08 $ at most. The unverified facts of the design filled in; above 0.03 $ a case, stop and tell him
+- [x] 6.4 The reading of D8 after step 1 (Ghislain, 24 December 2026): the passage copied after a sentence, names, versions, prices; the recorded answers of version 2 as a test; `code-reviewer` before step 2
+- [ ] 6.5 **Stop: Ghislain's yes on step 2**, 0.18 $ at most, given on 24 December 2026; he launches it. Every sentence read against its page; the gate of D15; no other correction of the prompt, one case played again at most, 0.04 $, with his yes. The results in design.md, the report committed. Gate missed: stop and tell him
 
 ## 7. The app
 
