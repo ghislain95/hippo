@@ -4,6 +4,7 @@ import { oneLine } from '@/features/classification/names';
 import { Button } from '@/ui/Button';
 import { menuAccessibility, type SpokenAction } from '@/ui/menuAccessibility';
 import { ThemedText } from '@/ui/ThemedText';
+import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useFocusWhen } from '@/ui/useFocusWhen';
 
@@ -67,6 +68,7 @@ export function ProposalCard({
   const reason = reasonText(proposal.reason);
   const treated =
     treatment === undefined ? null : treatedLines(ref, treatment, { line, count: proposal.count });
+  const title = treated === null ? name : treated.title;
   const gestures: [string, () => void, 'primary' | 'secondary'][] = [
     ['Accepter', onAccept, 'primary'],
     ['Renommer', onRename, 'secondary'],
@@ -112,9 +114,11 @@ export function ProposalCard({
         >
           {treated === null ? proposalKicker(ref.kind) : treated.kicker}
         </ThemedText>
-        <ThemedText size={onCard ? 'subheading' : 'body'} weight={onCard ? 'bold' : 'semibold'}>
-          {treated === null ? name : treated.title}
-        </ThemedText>
+        {onCard ? (
+          <Title size="subheading">{title}</Title>
+        ) : (
+          <ThemedText weight="semibold">{title}</ThemedText>
+        )}
         <ThemedText size="callout" color="textMuted">
           {treated === null ? line : treated.line}
         </ThemedText>

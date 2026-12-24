@@ -5,7 +5,7 @@ import { Badge } from '@/ui/Badge';
 import { FoldArrow } from '@/ui/FoldArrow';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
-import type { ColorName } from '@/ui/theme/theme';
+import type { TextColorName } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
 
 /** What a row of a tree that unfolds shows, whatever a touch on it does. */
@@ -23,7 +23,7 @@ export type RowContentProps = {
 };
 
 type Props = RowContentProps & {
-  color?: ColorName;
+  color?: TextColorName;
   /** Beside its name, before its badge: « Principale ». */
   mark?: string;
   /**

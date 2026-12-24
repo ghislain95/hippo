@@ -28,7 +28,7 @@ type StartingCategory struct {
 // the sub-categories in SQL for the trees seeded before it; a test proves both agree.
 //
 // Nine categories carry the nine colours of the category palette chosen by Ghislain on 7 December
-// 2026, the light colours of app/src/ui/categoryPalette.ts: Tech has the blue, which Dev inherits
+// 2026, the stored colours of app/src/ui/categoryPalette.ts: Tech has the blue, which Dev inherits
 // (category-icons design D6). Each carries its icon (RG-130).
 var startingTree = []StartingCategory{
 	{
@@ -88,11 +88,11 @@ var startingTree = []StartingCategory{
 // another tree, so that its requests keep their bytes, hence their cost and the paths its cases
 // expect; the shared users of the tests have it too.
 //
-// Each root carries its colour of the category palette (change category-palette): the light colours
-// of app/src/ui/categoryPalette.ts, in the same order, the app holding their dark pairs. Migration
-// 00014_category_palette.sql repeats the nine name and colour pairs in SQL for the trees seeded
-// before it; a test proves both agree. It has no icon: 00016_category_icons.sql gave theirs to the
-// users who have it.
+// Each root carries its colour of the category palette (change category-palette): the stored
+// colours of app/src/ui/categoryPalette.ts, in the same order, the app holding how they are drawn.
+// Migration 00014_category_palette.sql repeats the nine name and colour pairs in SQL for the trees
+// seeded before it; a test proves both agree. It has no icon: 00016_category_icons.sql gave theirs
+// to the users who have it.
 var FormerStartingTree = []StartingCategory{
 	{
 		Name: "Dev", Description: "Développement logiciel : langages, frameworks, bases de données, conception, tests.", Color: "#3F71D3",

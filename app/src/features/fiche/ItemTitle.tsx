@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react';
 import { View } from 'react-native';
 
 import { menuAccessibility, type SpokenAction } from '@/ui/menuAccessibility';
-import { ThemedText } from '@/ui/ThemedText';
+import { Title } from '@/ui/Title';
 
 import { useTitleOf } from './Anchor';
 import { TOP } from './contents';
@@ -29,9 +29,9 @@ export function ItemTitle({ title }: { title: string }) {
       accessibilityLabel={title}
       {...menuAccessibility(actions)}
     >
-      <ThemedText size="heading" weight="bold" selectable>
+      <Title size="heading" selectable>
         {title}
-      </ThemedText>
+      </Title>
     </View>
   );
 }

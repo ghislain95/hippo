@@ -61,7 +61,7 @@ var startingTypeDescriptions = map[string]string{
 
 // formerTree is the starting tree of before 16 December 2026 (docs/metier.md section 6 until
 // then), depth-first: each root followed by its sub-categories, each root with its colour of the
-// category palette chosen on 7 December 2026 (category-palette proposal; the light colours of
+// category palette chosen on 7 December 2026 (category-palette proposal; the stored colours of
 // app/src/ui/categoryPalette.ts, in the same order). The shared users of the tests have it
 // (newUser). It is the oracle of migration 00014, written independently of the store's
 // FormerStartingTree.

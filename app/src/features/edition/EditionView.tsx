@@ -8,6 +8,7 @@ import { tint } from '@/ui/colour';
 import { Icon } from '@/ui/Icon';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
+import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
@@ -50,13 +51,9 @@ export function EditionView({ edition, states, title, end, next, proposes = fals
       <View style={{ gap: theme.spacing.xxs }}>
         {title === null ? null : (
           // As a heading, it does not hold in the width at the largest text size.
-          <ThemedText
-            size={large ? 'subheading' : 'heading'}
-            weight="bold"
-            accessibilityRole="header"
-          >
+          <Title size={large ? 'subheading' : 'heading'} accessibilityRole="header">
             {title}
-          </ThemedText>
+          </Title>
         )}
         <ThemedText size="callout" color="textMuted">
           {summaryOf(edition, unread)}

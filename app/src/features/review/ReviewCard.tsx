@@ -13,6 +13,7 @@ import { menuAccessibility, type SpokenAction } from '@/ui/menuAccessibility';
 import { Pressable } from '@/ui/motion/Pressable';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
+import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useFocusWhen } from '@/ui/useFocusWhen';
 import { ZoomLink } from '@/ui/ZoomLink';
@@ -38,7 +39,7 @@ const OTHERS_LINES = 2;
 const PRESS_DELAY = 200;
 
 /**
- * The card of an item of the review (RG-148, review-deck design D5): its cover, where it is filed,
+ * The card of an item of the review (RG-148, review-deck design D5): its picture, where it is filed,
  * its title, the essential of its fiche, its tags and how many sections the fiche has besides. The
  * whole card opens the fiche, which then offers « Corriger » and « Bien rangé »; seeing it changes
  * nothing of the item.
@@ -79,7 +80,13 @@ export function ReviewCard({ entry, actions, takesFocus, place }: Props) {
         ])}
       >
         {accessibilitySize ? null : (
-          <CoverImage cover={coverOf(summary)} kind={summary.kind} place="review" />
+          <CoverImage
+            id={summary.id}
+            cover={coverOf(summary)}
+            kind={summary.kind}
+            colour={entry.category?.color}
+            place="review"
+          />
         )}
         <View style={{ gap: theme.spacing.xs }}>
           <ReviewFiling entry={entry} othersLines={accessibilitySize ? undefined : OTHERS_LINES}>
@@ -89,9 +96,7 @@ export function ReviewCard({ entry, actions, takesFocus, place }: Props) {
           </ReviewFiling>
         </View>
         <View style={{ gap: theme.spacing.xs }}>
-          <ThemedText size="subheading" weight="bold">
-            {summary.title}
-          </ThemedText>
+          <Title size="subheading">{summary.title}</Title>
           <ReviewMeta entry={entry} />
         </View>
         {outline.essential === null ? null : (

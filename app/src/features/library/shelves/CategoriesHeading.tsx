@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/ui/ThemedText';
+import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
 
 type Props = {
@@ -34,9 +35,9 @@ export function CategoriesHeading({ foldable, onFold, onArrange, arrangeDisabled
         },
       ]}
     >
-      <ThemedText size="subheading" weight="bold" accessibilityRole="header">
+      <Title size="subheading" accessibilityRole="header">
         Catégories
-      </ThemedText>
+      </Title>
       <View style={[styles.buttons, room]}>
         <View
           style={{ opacity: foldable ? 1 : 0 }}

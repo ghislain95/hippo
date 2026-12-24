@@ -24,7 +24,7 @@ const outline = (fiche: unknown) => outlineOf(templateFor(fiche));
 
 /** The titles of first level of the fiche on the screen, in order. */
 function shownTitles(): string[] {
-  const size = themeFor('light').textSizes.subheading;
+  const size = themeFor('light').titleSizes.subheading;
   return screen
     .getByTestId('fiche-template')
     .queryAll((node) => node.props.accessibilityRole === 'header' && node.type === 'Text')

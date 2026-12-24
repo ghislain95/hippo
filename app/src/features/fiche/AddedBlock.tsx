@@ -4,6 +4,7 @@ import { StyleSheet, View, type ViewInstance } from 'react-native';
 import { WritePending } from '@/features/classification/WritePending';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
+import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { Anchor, useTitleOf } from './Anchor';
@@ -42,9 +43,7 @@ export function AddedBlock({ id, heading, origin, headingRef, children }: BlockP
       <View style={{ gap: theme.spacing.xxs }}>
         {/* A view of its own, that VoiceOver can go to; not a `SectionTitle`, read a second time. */}
         <View ref={ref} accessible accessibilityRole="header" accessibilityLabel={heading}>
-          <ThemedText size="subheading" weight="bold">
-            {heading}
-          </ThemedText>
+          <Title size="subheading">{heading}</Title>
         </View>
         <ThemedText size="callout" color="textMuted">
           {origin}

@@ -1,0 +1,77 @@
+# Delta for ink-drawings
+
+## ADDED Requirements
+
+### Requirement: The mascot has four poses and says nothing
+The app SHALL draw its mascot in the pose it is asked for: awake, asleep, reading or diving. In the dark theme its contour SHALL be edged in slate, so that its ink does not melt into the night. It SHALL keep its proportions at any height and be hidden from VoiceOver: it MUST NOT be the only bearer of an information.
+
+#### Scenario: Each pose has its drawing in each theme
+- **WHEN** the four poses are shown in the light theme, then in the dark one
+- **THEN** eight different drawings are used, each at the proportions of its pose
+
+#### Scenario: VoiceOver does not meet the mascot
+- **WHEN** the mascot is shown in any pose
+- **THEN** no accessibility element is offered
+
+### Requirement: The mascot moves only while it is seen
+Shown on a screen, the mascot SHALL move slowly in its place: awake it rises and sinks, asleep it breathes, reading it sways; diving it follows only what its screen tells it. With its eyes open it SHALL blink from time to time. It SHALL come to rest, and cost nothing, when its screen is no longer the one shown, when the app leaves the foreground, when it is scrolled out of sight, and after one minute; it moves again when it is next shown. With reduced motion it MUST NOT move nor blink.
+
+#### Scenario: The awake mascot moves and blinks
+- **GIVEN** the mascot awake on the screen shown
+- **WHEN** six seconds pass
+- **THEN** it was moving, and its eye was closed once, for a fifth of a second at most
+
+#### Scenario: The asleep mascot breathes without blinking
+- **GIVEN** the mascot asleep on the screen shown
+- **WHEN** ten seconds pass
+- **THEN** it was moving, and no eyelid was drawn
+
+#### Scenario: The mascot rests when another screen is shown
+- **GIVEN** the mascot awake on a screen
+- **WHEN** another screen is opened above it, then closed
+- **THEN** it is at rest in between, and moves again after
+
+#### Scenario: The mascot rests while the app is in the background
+- **GIVEN** the mascot awake on the screen shown
+- **WHEN** the app leaves the foreground, then comes back
+- **THEN** it is at rest in between, and moves again after
+
+#### Scenario: The mascot rests once scrolled out of sight
+- **GIVEN** the mascot awake at the top of a screen that scrolls
+- **WHEN** the screen is scrolled past it, then back to its top
+- **THEN** it is at rest in between, and moves again after
+
+#### Scenario: The mascot rests after a minute
+- **GIVEN** the mascot awake on the screen shown
+- **WHEN** one minute passes
+- **THEN** it is at rest, in the place it has without movement, and does not blink any more
+
+#### Scenario: The mascot is still with reduced motion
+- **GIVEN** the mascot awake on the screen shown
+- **WHEN** reduced motion is turned on
+- **THEN** it is at rest in its place, and does not blink
+
+### Requirement: An item keeps its own ink pattern
+The app SHALL draw for an item a pattern of ink curves that depends on its identifier alone: the same everywhere it is shown, at every start and offline, without asking anything of the network. The curves SHALL be drawn in the colour written on the surface that bears them, lightly, and never end inside the frame (RG-147).
+
+#### Scenario: The same item has the same pattern everywhere
+- **GIVEN** an item without cover
+- **WHEN** its card, its row and its fiche are shown, then shown again after a restart
+- **THEN** each draws the same curves, around the same point
+
+#### Scenario: Items side by side do not look alike
+- **GIVEN** forty items of the same category, without cover
+- **WHEN** their patterns are drawn
+- **THEN** no two are drawn alike, and two that follow each other never show the same curves, turned the same way, around nearly the same point
+
+#### Scenario: A pattern fills its frame
+- **GIVEN** the frame of a row, of a card, of a card of the review and of a fiche, on the narrowest and the widest iPhone
+- **WHEN** the pattern of any item is drawn in it
+- **THEN** the curves cover the whole frame
+
+### Requirement: An ink line ends a surface of colour
+Where a surface of colour or an image ends on the page, the app SHALL be able to end it with a line drawn by hand, in the text colour of the theme, the page's colour under it. It SHALL be as wide as the surface and hidden from VoiceOver.
+
+#### Scenario: The ink line follows the theme
+- **WHEN** the line is shown in the light theme, then in the dark one
+- **THEN** its stroke has the text colour of each, and what is under it the background colour of each

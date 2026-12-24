@@ -111,6 +111,46 @@ export function entranceOf(
   };
 }
 
+/** How long a decoration moves at most before it rests (ms, art-direction design D6). */
+export const AMBIENT_MS = 60_000;
+
+/** Goes and comes like the swell: soft at both ends. */
+const SWELL: Curve = [0.45, 0, 0.55, 1];
+
+/** One step of a transform. */
+type Step = { translateY: number } | { scale: number } | { rotate: string };
+
+/**
+ * What a decoration does in its place while it is seen, going and coming between two ends, each way in
+ * `duration`, played by Reanimated alone. `rest`: where its place is between them, 0 for `from`, 0.5
+ * for halfway. It starts there, and is back there by itself a second at least before the minute ends: it
+ * never jumps under the eye. The caller gives it only when `useAmbient` says so, which is never with reduced motion.
+ */
+export function ambientOf({
+  from,
+  to,
+  duration,
+  rest,
+}: {
+  from: Step;
+  to: Step;
+  duration: number;
+  rest: 0 | 0.5;
+}): CSSAnimationProperties {
+  // Halfway, it is in its place once on each way; at an end, once on two.
+  const ways = rest === 0 ? 2 : 1;
+  // A second less: the timer that takes it away may be a few images early.
+  const rounds = Math.floor((AMBIENT_MS - 1_000) / (ways * duration));
+  return {
+    animationName: { from: { transform: [from] }, to: { transform: [to] } },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...SWELL),
+    animationDirection: 'alternate',
+    animationDelay: -rest * duration,
+    animationIterationCount: rounds * ways + rest,
+  };
+}
+
 /**
  * For `withSpring`, only after a finger let go: give it the `velocity` of the gesture. It never goes
  * past its place.

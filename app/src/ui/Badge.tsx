@@ -2,12 +2,12 @@ import { StyleSheet, View } from 'react-native';
 
 import { Icon, type IconName } from './Icon';
 import { ThemedText } from './ThemedText';
-import type { ColorName } from './theme/theme';
+import type { TextColorName } from './theme/theme';
 import { useTheme } from './theme/useTheme';
 
 type Props = {
   label: string;
-  color: ColorName;
+  color: TextColorName;
   icon?: IconName;
   dashed?: boolean;
 };

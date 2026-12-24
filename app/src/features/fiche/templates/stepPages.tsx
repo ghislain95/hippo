@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
 import { ThemedText } from '@/ui/ThemedText';
+import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { CodeBlock } from '../CodeBlock';
@@ -143,9 +144,9 @@ function RecipeStep({
 function TutorialStep({ step: { title, body, code = [] } }: { step: Tutorial['steps'][number] }) {
   return (
     <>
-      <ThemedText size="heading" weight="bold" accessibilityRole="header">
+      <Title size="heading" accessibilityRole="header">
         {title}
-      </ThemedText>
+      </Title>
       <FicheText text={body} size="subheading" />
       {code.map((block, index) => (
         <CodeBlock

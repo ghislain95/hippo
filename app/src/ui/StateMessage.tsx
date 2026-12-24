@@ -3,6 +3,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { Icon, type IconName } from './Icon';
 import { ThemedText } from './ThemedText';
+import { Title } from './Title';
 import { useTheme } from './theme/useTheme';
 
 type Props = {
@@ -46,9 +47,9 @@ export function StateMessage({ icon, title, text, children }: Props) {
           <Icon name={icon} size="heading" color="text" />
         )}
       </View>
-      <ThemedText size="subheading" weight="bold" accessibilityRole="header" style={styles.text}>
+      <Title size="subheading" accessibilityRole="header" style={styles.text}>
         {title}
-      </ThemedText>
+      </Title>
       <ThemedText size="callout" color="textMuted" style={styles.text}>
         {text}
       </ThemedText>

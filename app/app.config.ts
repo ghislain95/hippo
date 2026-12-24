@@ -16,12 +16,18 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   scheme: 'hippo',
   version: '0.1.0',
   orientation: 'portrait',
-  icon: './assets/icon.png',
+  icon: './assets/icon/light.png',
   userInterfaceStyle: 'automatic',
   ios: {
     bundleIdentifier: 'com.ghislain95.hippo',
     supportsTablet: false,
     appleTeamId: process.env.HIPPO_APPLE_TEAM_ID,
+    // Made from app/art/icon/ by `make art` (art-direction design D8).
+    icon: {
+      light: './assets/icon/light.png',
+      dark: './assets/icon/dark.png',
+      tinted: './assets/icon/tinted.png',
+    },
     // Plain HTTP only reaches the local backend on the simulator; an https URL needs no exception.
     infoPlist: usesPlainHttp(apiUrl)
       ? { NSAppTransportSecurity: { NSAllowsLocalNetworking: true } }
@@ -36,6 +42,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   // `UIBackgroundModes: processing` and its identifier, no entitlement.
   plugins: [
     'expo-router',
+    // The font of the titles, in the app and its `UIAppFonts` (art-direction design D5): known to
+    // iOS by its family, `fonts.title` of the theme. Its licence is beside it.
+    ['expo-font', { fonts: ['./assets/fonts/InstrumentSerif-Regular.ttf'] }],
     [
       'expo-image-picker',
       { photosPermission: false, cameraPermission: false, microphonePermission: false },

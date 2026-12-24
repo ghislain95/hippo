@@ -269,6 +269,12 @@ doctor-app-versions: ## Check that the app packages match the versions the Expo 
 app: ## Start the Expo dev server for the development build (HIPPO_API_URL, HIPPO_API_TOKEN)
 	cd app && npx --no-install expo start --dev-client
 
+# AppKit draws them: neither `make generate` nor the CI makes them. app/art/manifest.test.js checks that
+# the images go with their sources (ADR-0056).
+.PHONY: art
+art: ## Make the drawings and icons of the app from app/art/ (on a Mac, then commit the images)
+	node app/art/build.mjs
+
 .PHONY: build-ios-sim
 build-ios-sim: ## Prebuild and build the app and its extensions for the simulator (HIPPO_API_TOKEN)
 	app/scripts/build-ios-sim.sh
