@@ -227,9 +227,10 @@ func sharedParams(cfg RequestsConfig) ([]byte, error) {
 // adaptive thinking with a 400, by the documentation
 // (https://platform.claude.com/docs/en/build-with-claude/thinking, read on 2026-12-16): they get the
 // forced tool, so that the eval set and `make dev` can still play them.
-func (c RequestsConfig) thinks() bool {
-	return !c.WithoutThinking && !strings.Contains(c.Model, "-4-5")
-}
+func (c RequestsConfig) thinks() bool { return !c.WithoutThinking && thinkingModel(c.Model) }
+
+// thinkingModel tells whether model takes adaptive thinking.
+func thinkingModel(model string) bool { return !strings.Contains(model, "-4-5") }
 
 // marshal encodes v without escaping <, > and &: <element> stays readable, and shorter.
 func marshal(v any) ([]byte, error) {

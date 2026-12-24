@@ -88,7 +88,8 @@ export function ShelvesContent({ shelves, folding, onOpen }: Props) {
   const typesBadge = typesProposal(types, typesUnfolded);
   const all = scopeTitle({ kind: 'all' });
   const gestures: CategoryGestures = {
-    open: ({ id, name }) => onOpen({ kind: 'category', id, name }),
+    open: ({ id, name, display_color }) =>
+      onOpen({ kind: 'category', id, name, colour: display_color }),
     toggle: ({ id }) => toggle(categoryKey(id)),
     actionsOf: (category) => menuOf(actions.categoryActions(category, categories)),
   };

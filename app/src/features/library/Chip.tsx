@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import type { CategoryFill } from '@/ui/colour';
 import { Icon, type IconName } from '@/ui/Icon';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -15,6 +16,8 @@ type Props = {
   icon?: IconName;
   /** A press removes it: a cross after its label. */
   removable?: boolean;
+  /** The surface that bears it, when it is not the page: it has its two colours only. */
+  over?: Pick<CategoryFill, 'fill' | 'on'>;
   testID?: string;
 };
 
@@ -27,10 +30,17 @@ export function Chip({
   hint,
   icon,
   removable = false,
+  over,
   testID,
 }: Props) {
   const theme = useTheme();
-  const color = selected ? theme.onAccent : theme.colors.text;
+  const { accent, border, surface, text } = theme.colors;
+  const look = selected
+    ? { fill: over?.on ?? accent, on: over?.fill ?? theme.onAccent, border: over?.on ?? accent }
+    : { fill: over ? 'transparent' : surface, on: over?.on ?? text, border: over?.on ?? border };
+  /** What fills it under the finger; null when it has no other colour to take, as a primary button. */
+  const held = selected || over ? null : border;
+  const color = look.on;
   return (
     <Pressable
       testID={testID}
@@ -51,14 +61,9 @@ export function Chip({
               paddingHorizontal: theme.spacing.md,
               paddingVertical: theme.spacing.sm,
               borderRadius: theme.radius.pill,
-              borderColor: selected ? theme.colors.accent : theme.colors.border,
-              backgroundColor: selected
-                ? theme.colors.accent
-                : pressed
-                  ? theme.colors.border
-                  : theme.colors.surface,
-              // Filled, it has no other colour to take: as a primary button.
-              opacity: selected && pressed ? 0.8 : 1,
+              borderColor: look.border,
+              backgroundColor: pressed && held !== null ? held : look.fill,
+              opacity: pressed && held === null ? 0.8 : 1,
             },
           ]}
         >

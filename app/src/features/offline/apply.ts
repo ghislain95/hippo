@@ -8,7 +8,7 @@ import {
   type CopyTables,
   type CopyTarget,
 } from '@/features/offline/schema';
-import { searchText } from '@/features/offline/searchText';
+import { indexedFiche } from '@/features/offline/webSupplement';
 
 type Item = components['schemas']['Item'];
 type ItemSummary = components['schemas']['ItemSummary'];
@@ -289,7 +289,7 @@ export async function writeItemRow(
     [
       row.key,
       item.title,
-      item.fiche ? searchText(item.fiche) : '',
+      indexedFiche(item),
       item.user_note ?? '',
       item.annotations ?? '',
       row.key,

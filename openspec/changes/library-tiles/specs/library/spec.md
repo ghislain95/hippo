@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: The page of a category says what the category is
-The page of a category SHALL open on a header filled with the colour the category displays, its large title included, with its ink pattern, ended by the ink line. It SHALL show its icon and its name as the copy holds them now, the path of the categories above it, none for a root, and the number of items listed, those of its subcategories included; a category the copy no longer holds keeps the last name and the last colour shown. Until it is read, it SHALL say no number, its room kept. Every other list keeps the colour of the page (RG-11, RG-51, RG-59, RG-130, RG-131).
+The page of a category SHALL open on a header filled with the colour the category displays, its large title included, with its ink pattern, ended by the ink line. It SHALL show its icon and its name as the copy holds them now, the path of the categories above it, none for a root, and the number of items listed, those of its subcategories included; a category the copy no longer holds keeps the last name and the last colour shown. Until it is read, it SHALL say no number, its room kept. The native bar SHALL have the colour of the header as long as some of it is in sight, then that of the page: wherever the page rests, the clock, the title and the buttons MUST have a contrast of 4.5:1 at least on what is under them, whatever the colour of the category and in both themes. Every other list keeps the colour of the page (RG-11, RG-51, RG-59, RG-130, RG-131).
 
 #### Scenario: The page of a subcategory shows its path and its number
 - **GIVEN** Tech, Dev under it, one item in Dev and two in Java & Spring, under Dev, one of them private
@@ -42,6 +42,11 @@ The page of a category SHALL open on a header filled with the colour the categor
 - **GIVEN** the page of Cuisine, long enough to scroll
 - **WHEN** it is scrolled past its header, then back to its top
 - **THEN** the buttons of the bar and the status bar are in the colour written on the header, then in those of the theme, then as at first
+
+#### Scenario: The bar is readable wherever the page rests
+- **GIVEN** the page of a category in each colour of the palette, then in light, pale, black and white ones outside it
+- **WHEN** it is pulled, scrolled down and back up, and stopped at any place, in the light and in the dark theme
+- **THEN** the clock, the title, the back button and the icons have a contrast of 4.5:1 at least on what is under them, which is one plain colour: that of the header or that of the page, never between the two
 
 ### Requirement: The page of a category narrows to one of its subcategories
 The page of a category that has subcategories SHALL show in its header a row with « Tout » and those directly under it, in the order of the shelves, each with its number; at the accessibility text sizes the row SHALL wrap, under the header. Choosing one lists it alone with everything below it, « Tout » the whole category again. One that is no longer directly under the category SHALL give way to « Tout » (RG-51, RG-131, RG-132).

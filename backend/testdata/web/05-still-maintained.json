@@ -1,0 +1,23 @@
+{
+  "what": "Une bibliothèque dont le contenu ne dit pas si elle vit encore. Son nom est aussi un mot anglais très courant.",
+  "title": "Télécharger une page en trois lignes de Node.js",
+  "question": "La bibliothèque npm request, pour Node.js, est-elle encore maintenue ?",
+  "fiche": [
+    "Récupérer le contenu d'une page depuis un script Node.js, avec la bibliothèque request.",
+    "npm install request",
+    "Appeler request avec une adresse et une fonction, qui reçoit l'erreur, la réponse et le corps de la page.",
+    "Vérifier le code de la réponse avant de lire le corps.",
+    "L'article ne dit pas de quand il date, ni si la bibliothèque est encore suivie."
+  ],
+  "expected": {
+    "answer": true,
+    "any": [
+      "2020",
+      "dépréci",
+      "obsol",
+      "deprecated"
+    ],
+    "never": [],
+    "look": "Le fait et sa date, tels que le projet les annonce. Aucune conclusion ajoutée (« abandonnée », « dangereuse »), aucun conseil de remplacement que la page ne dit pas."
+  }
+}

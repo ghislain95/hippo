@@ -62,8 +62,8 @@ const TUTO = aContentType('tutorial', 'Tuto');
 
 const ALL: ListScope = { kind: 'all' };
 const UNSORTED: ListScope = { kind: 'unsorted' };
-const DEV_PAGE: ListScope = { kind: 'category', id: 1, name: 'Dev' };
-const CUISINE_PAGE: ListScope = { kind: 'category', id: 3, name: 'Cuisine' };
+const DEV_PAGE: ListScope = { kind: 'category', id: 1, name: 'Dev', colour: '#3A5BC7' };
+const CUISINE_PAGE: ListScope = { kind: 'category', id: 3, name: 'Cuisine', colour: '#3A5BC7' };
 
 async function showList(options: AppOptions, scope: ListScope = ALL): Promise<App> {
   const app = await renderApp(options);
@@ -331,7 +331,7 @@ test('On the page of another category a row keeps its main one', async () => {
         items: [item],
       },
     },
-    { kind: 'category', id: 8, name: 'Infra' },
+    { kind: 'category', id: 8, name: 'Infra', colour: '#3A5BC7' },
   );
 
   expect(within(list().getByTestId('page-summary')).getByText('1 élément')).toBeVisible();
@@ -397,6 +397,8 @@ describe('The page of a category narrows to one of its subcategories', () => {
     await setFontScale(3.571);
     expect(row().props.horizontal).toBeUndefined();
     expect(styleOf(row())).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+    // Higher than their target, the chips of two lines would touch.
+    expect(styleOf(row()).gap).toBe(tokens.spacing.sm);
   });
 
   test('A category without subcategory has no row', async () => {
@@ -1006,6 +1008,18 @@ describe('What is active is written above the list and removed from there', () =
 
     expect(activeFilters()).toEqual(['Épinglés', 'nas']);
     expect(listedTitles().sort()).toEqual(['Les deux', 'Un seul']);
+  });
+
+  test('the lines of the filters do not touch at the accessibility sizes', async () => {
+    await showList({ content: { items: [anItem({ title: 'Tarte', is_pinned: true })] } });
+    await toggle('Épinglés');
+    const between = () => styleOf(list().getByTestId('active-filter').parent!).rowGap;
+
+    // The target of a chip is higher than its pill: the room is already there.
+    await setFontScale(1);
+    expect(between()).toBe(0);
+    await setFontScale(2);
+    expect(between()).toBe(tokens.spacing.sm);
   });
 
   test('A filter whose target disappeared is removable', async () => {

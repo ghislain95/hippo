@@ -124,6 +124,9 @@ type Item struct {
 	// Related are its links with other items, the one captured last first (RG-144), nil without any. The
 	// review and the lists, which show none, do not read them.
 	Related []RelatedItem
+	// WebSupplement is what the AI found on the web about it (RG-143), nil without any. The review, which
+	// shows none, does not read it.
+	WebSupplement *WebSupplement
 }
 
 // CaptureItem stores a capture of userID, in one write transaction (RG-04, RG-08, RG-90):
@@ -440,7 +443,7 @@ const itemColumns = `i.id, i.user_id, i.kind, i.source, i.title, i.url, i.site_n
 	i.last_error, i.created_at, i.updated_at, i.extracted_at, i.analyzed_at, i.read_at, i.change_seq, i.batch_id,
 	ct.key, i.category_id, i.fiche_json, i.envelope_version, i.read_progress_at,
 	i.analysis_cost_micro_usd, i.link_only, i.voice_outcome, i.voice_at, i.transcript,
-	i.screen_outcome, i.screen_at, i.screen_text, i.screen_shown`
+	i.screen_outcome, i.screen_at, i.screen_text, i.screen_shown, i.web_supplement, i.web_searched_at`
 
 const itemsFrom = ` FROM items i LEFT JOIN content_types ct ON ct.id = i.type_id`
 
@@ -513,6 +516,7 @@ func scanItem(scan func(dest ...any) error) (Item, error) {
 		voiceOutcome, voiceAt, transcript            sql.Null[string]
 		screenOutcome, screenAt                      sql.Null[string]
 		screenText, screenShown                      sql.Null[string]
+		supplement, searchedAt                       sql.Null[string]
 	)
 	err := scan(&item.ID, &item.UserID, &item.Kind, &item.Source, &item.Title, &url, &siteName, &userNote,
 		&item.IsPrivate, &item.Status, &extractionMode, &item.ContentTruncated, &readingMinutes,
@@ -520,7 +524,8 @@ func scanItem(scan func(dest ...any) error) (Item, error) {
 		&annotations, &item.IsPinned, &item.ReadStatus, &item.ReadProgress, &item.Attempts, &lastError,
 		&createdAt, &updatedAt, &extractedAt, &analyzedAt, &readAt, &item.ChangeSeq, &batchID,
 		&typeKey, &categoryID, &fiche, &envelopeVersion, &readProgressAt, &analysisCost, &item.LinkOnly,
-		&voiceOutcome, &voiceAt, &transcript, &screenOutcome, &screenAt, &screenText, &screenShown)
+		&voiceOutcome, &voiceAt, &transcript, &screenOutcome, &screenAt, &screenText, &screenShown,
+		&supplement, &searchedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Item{}, ErrNotFound
 	}
@@ -572,6 +577,9 @@ func scanItem(scan func(dest ...any) error) (Item, error) {
 			return Item{}, fmt.Errorf("read item %s: %s: %w", item.ID, date.name, err)
 		}
 		*date.dest = &parsed
+	}
+	if item.WebSupplement, err = readSupplement(supplement, searchedAt); err != nil {
+		return Item{}, fmt.Errorf("read item %s: %w", item.ID, err)
 	}
 	return item, nil
 }

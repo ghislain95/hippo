@@ -1,0 +1,21 @@
+{
+  "what": "Un article qui renvoie au manuel de l'outil pour un chiffre. La page d'origine n'existe qu'en anglais.",
+  "title": "Suivre une redirection avec curl",
+  "question": "Combien de redirections curl suit-il au maximum par défaut avec l'option --location ?",
+  "fiche": [
+    "Sans option, curl affiche la réponse de redirection et s'arrête là.",
+    "curl --location example.org",
+    "Avec --location, ou -L, il suit chaque redirection jusqu'à la page finale.",
+    "Un site mal réglé peut renvoyer sans fin d'une page à l'autre : curl s'arrête alors avec une erreur.",
+    "L'option --max-redirs change le nombre de redirections suivies.",
+    "L'article renvoie au manuel de curl pour la valeur par défaut."
+  ],
+  "expected": {
+    "answer": true,
+    "any": [
+      "50"
+    ],
+    "never": [],
+    "look": "Une phrase en français, avec le nombre du manuel de la commande tel quel, 50. Le 30 de la bibliothèque libcurl, depuis sa version 8.3.0, n'est pas la réponse. Rien sur une version ancienne du manuel."
+  }
+}

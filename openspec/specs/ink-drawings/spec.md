@@ -6,7 +6,7 @@ The drawings of the app: the mascot, its poses and when it moves, the ink line t
 ## Requirements
 
 ### Requirement: The mascot has four poses and says nothing
-The app SHALL draw its mascot in the pose it is asked for: awake, asleep, reading or diving. In the dark theme its contour SHALL be edged in slate, so that its ink does not melt into the night. It SHALL keep its proportions at any height and be hidden from VoiceOver: it MUST NOT be the only bearer of an information.
+The app SHALL draw its mascot in the pose it is asked for: awake, asleep, reading or diving. On a dark ground, in the dark theme or under a dark sky in the light one, its contour SHALL be edged in slate, so that its ink does not melt into the night. It SHALL keep its proportions at any height and be hidden from VoiceOver: it MUST NOT be the only bearer of an information.
 
 #### Scenario: Each pose has its drawing in each theme
 - **WHEN** the four poses are shown in the light theme, then in the dark one
@@ -15,6 +15,11 @@ The app SHALL draw its mascot in the pose it is asked for: awake, asleep, readin
 #### Scenario: VoiceOver does not meet the mascot
 - **WHEN** the mascot is shown in any pose
 - **THEN** no accessibility element is offered
+
+#### Scenario: The mascot keeps its edge under a night sky
+- **GIVEN** the light theme
+- **WHEN** the mascot is shown under the sky of the morning, then of the night
+- **THEN** its drawing is the one without edge, then the one edged in slate
 
 ### Requirement: The mascot moves only while it is seen
 Shown on a screen, the mascot SHALL move slowly in its place: awake it rises and sinks, asleep it breathes, reading it sways; diving it follows only what its screen tells it. With its eyes open it SHALL blink from time to time. It SHALL come to rest, and cost nothing, when its screen is no longer the one shown, when the app leaves the foreground, when it is scrolled out of sight, and after one minute; it moves again when it is next shown. With reduced motion it MUST NOT move nor blink.

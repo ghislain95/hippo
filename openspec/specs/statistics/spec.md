@@ -49,7 +49,7 @@ Terms used below: **the user** is the authenticated user, **another user** a sec
 - **THEN** `queue_size` is `201`
 
 ### Requirement: The cost of the month is the spend the budget guards read
-`month_cost_usd` SHALL be the recorded cost of the user's batches, immediate analyses, transcriptions of reels, screen calls of reels, comparisons of items and calls of the editions created in the month, the sum the budget guards compare to the budget (RG-80, RG-81, RG-82, RG-106, RG-107, RG-144). `monthly_budget_usd` SHALL be the budget, and `budget_reached` SHALL be true exactly when `month_cost_usd` is at least the budget.
+`month_cost_usd` SHALL be the recorded cost of the user's batches, immediate analyses, transcriptions of reels, screen calls of reels, comparisons of items, web searches and calls of the editions created in the month, the sum the budget guards compare to the budget (RG-80, RG-81, RG-82, RG-106, RG-107, RG-143, RG-144). `monthly_budget_usd` SHALL be the budget, and `budget_reached` SHALL be true exactly when `month_cost_usd` is at least the budget.
 
 #### Scenario: Batches and immediate analyses of the month are added
 - **GIVEN** a batch that cost 0.40 $ and an immediate analysis that cost 0.05 $, both this month, and a batch of last month that cost 1 $
@@ -93,6 +93,11 @@ Terms used below: **the user** is the authenticated user, **another user** a sec
 
 #### Scenario: The comparisons are added
 - **GIVEN** a batch that cost 0.40 $ and comparisons that cost 0.02 $, both this month, and comparisons of last month that cost 0.50 $
+- **WHEN** the user reads the statistics
+- **THEN** `month_cost_usd` is `0.42`
+
+#### Scenario: The web searches are added
+- **GIVEN** a batch that cost 0.40 $ and web searches that cost 0.02 $, both this month, and web searches of last month that cost 0.50 $
 - **WHEN** the user reads the statistics
 - **THEN** `month_cost_usd` is `0.42`
 

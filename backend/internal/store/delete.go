@@ -23,12 +23,12 @@ type DeletedCover struct{ ID, Path string }
 // RG-79, edit-and-delete design D6). The row stays as a tombstone for the sync until the purge:
 // deleted_at and updated_at now, a new change_seq, every content column cleared (title, text,
 // note, annotations, URL and normalised URL, extraction, fiche, classification, pin, date of the
-// last reading write, cost, question to search, comparisons), the identity and the processing columns kept, so that a batch result
+// last reading write, cost, question to search, comparisons, web supplement and its marks), the identity and the processing columns kept, so that a batch result
 // that comes back for it still finds a deleted row. Its tags, other categories, subjects, asset rows, cover,
 // extraction attempt and capture ids are deleted after the tombstone is written, so that the search index triggers
 // leave it out: the same link or a replayed capture then creates a new item (RG-04, RG-08). Its pairs
 // with other items are deleted too, and the items it was linked to come in the next sync (RG-144); what
-// its comparisons cost stays in the month's spend.
+// its comparisons and its web searches cost stays in the month's spend.
 //
 // It returns the deleted asset rows and cover; their files are still on disk, and the caller removes them
 // after the commit: a crash in between leaves orphan files, never a row without file. An item
@@ -75,7 +75,9 @@ func (s *Store) DeleteItem(ctx context.Context, userID, itemID string) (DeletedI
 		   schema_version = NULL, envelope_version = NULL, last_error = NULL, read_progress_at = NULL,
 		   analysis_cost_micro_usd = NULL, voice_outcome = NULL, voice_at = NULL, transcript = NULL, transcript_model = NULL,
 		   screen_outcome = NULL, screen_at = NULL, screen_text = NULL, screen_shown = NULL, screen_model = NULL,
-		   screen_prompt_version = NULL, web_question = NULL, related_analyzed_at = NULL
+		   screen_prompt_version = NULL, web_question = NULL, related_analyzed_at = NULL,
+		   web_supplement = NULL, web_text = '', web_searched_at = NULL, web_model = NULL, web_prompt_version = NULL,
+		   web_analyzed_at = NULL, web_removed = 0
 		 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`,
 		date, date, seq, userID, itemID); err != nil {
 		return DeletedItem{}, fmt.Errorf("delete item: %w", err)

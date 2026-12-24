@@ -20,7 +20,8 @@ const messagesPath = "v1/messages"
 // analyze-and-retry), as CreateBatch sends a batch: streamed without GetBody, its
 // Content-Length set by a middleware, zero retries; a second call would be a second bill. The
 // answer is handed over unread (a raw *http.Response destination), read up to MaxResultLine
-// bytes and decoded as a message of a results line, its text blocks kept. A client error status (4xx) gives an
+// bytes and decoded as a message of a results line, its text blocks and what a web search adds to it
+// kept (web.go). A client error status (4xx) gives an
 // analysis.RejectedError, a server error status (5xx) an analysis.ServerError, both with the
 // status and the error type only; an answer over the bound, not JSON or not a message an error
 // wrapping analysis.ErrUnreadableAnswer; no answer, a redirect or a done context an error that
@@ -56,6 +57,7 @@ func (c *Client) Message(ctx context.Context, body io.ReadSeeker, size int64) (a
 	}
 	result := analysis.Result{Kind: analysis.ResultSucceeded, Text: m.text()}
 	m.fill(&result)
+	result.Blocks, result.SearchErrors = m.textBlocks(), m.searchErrors()
 	return result, nil
 }
 

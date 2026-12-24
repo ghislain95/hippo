@@ -1229,12 +1229,25 @@ const FICHE_WIDTH = 400;
 
 /** What the native tab bar covers at the bottom of the screens of a tab, as iOS tells it. */
 export async function setTabBarHeight(bottom: number, height: number): Promise<void> {
+  await setSafeArea({ bottom, height });
+}
+
+/** What the status bar and the tab bar cover of a window `height` points high, as iOS tells it. */
+export async function setSafeArea({
+  top = 0,
+  bottom = 0,
+  height,
+}: {
+  top?: number;
+  bottom?: number;
+  height: number;
+}): Promise<void> {
   const providers = hosts((node) => node.type === 'RNCSafeAreaProvider');
   await act(async () => {
     for (const host of providers) {
       host.props.onInsetsChange?.({
         nativeEvent: {
-          insets: { top: 0, right: 0, bottom, left: 0 },
+          insets: { top, right: 0, bottom, left: 0 },
           frame: { x: 0, y: 0, width: FICHE_WIDTH, height },
         },
       });

@@ -237,6 +237,7 @@ func itemFromStore(item store.Item) (Item, error) {
 		Assets:               assetsFromStore(item.Assets),
 		Cover:                nullableOf(coverFromStore(item.Cover)),
 		Related:              relatedFromStore(item.Related),
+		WebSupplement:        nullableOf(supplementFromStore(item.WebSupplement)),
 		CreatedAt:            item.CreatedAt,
 		UpdatedAt:            item.UpdatedAt,
 		ExtractedAt:          nullableOf(item.ExtractedAt),

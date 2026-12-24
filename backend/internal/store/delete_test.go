@@ -44,6 +44,7 @@ func (e *editEnv) fullItem(t *testing.T, clientID string) store.Item {
 	storetest.GiveVoice(t, e.st, e.owner, item.ID, e.clock.Now(), store.VoiceRead, "zanzibar spoken", 0.004)
 	storetest.GiveScreen(t, e.st, e.owner, item.ID, e.clock.Now(), store.ScreenRead, "zanzibar written", "zanzibar shown", 0.003)
 	storetest.SetRelatedAnalyzedAt(t, e.path, e.owner, item.ID, e.clock.Now())
+	storetest.SetWebColumns(t, e.path, e.owner, item.ID, e.clock.Now(), "zanzibar found")
 	return e.item(t, e.owner, item.ID)
 }
 
@@ -138,7 +139,7 @@ func TestDeleteItem(t *testing.T) {
 		}
 		row := store.TombstoneColumnsForTest(t, e.st, e.owner, item.ID)
 		now := e.clock.Now().UTC().Format(store.TimeLayout)
-		for column, want := range map[string]any{"title": "", "search_text": "", "user_edited": "[]", "is_pinned": int64(0)} {
+		for column, want := range map[string]any{"title": "", "search_text": "", "user_edited": "[]", "is_pinned": int64(0), "web_text": "", "web_removed": int64(0)} {
 			if row[column] != want {
 				t.Errorf("%s = %#v, want %#v", column, row[column], want)
 			}
@@ -150,6 +151,7 @@ func TestDeleteItem(t *testing.T) {
 			"voice_outcome", "voice_at", "transcript", "transcript_model",
 			"screen_outcome", "screen_at", "screen_text", "screen_shown", "screen_model", "screen_prompt_version",
 			"web_question", "related_analyzed_at",
+			"web_supplement", "web_searched_at", "web_model", "web_prompt_version", "web_analyzed_at",
 		} {
 			if row[column] != nil {
 				t.Errorf("%s = %#v, want NULL", column, row[column])

@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -54,7 +53,7 @@ func readPrompt(source []byte) (promptCopy, error) {
 	if err != nil || version < 1 {
 		return promptCopy{}, fmt.Errorf("prompt_version %q is not a positive integer", versions[0][1])
 	}
-	fixed, err := fixedPart(text)
+	fixed, err := partOf(text, fixedPartHeading)
 	if err != nil {
 		return promptCopy{}, err
 	}
@@ -73,21 +72,21 @@ func encodeGenerated(value any) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// fixedPart returns the text of the only fence of the « Partie fixe » section of text, which
-// runs to the next heading of the same level.
-func fixedPart(text string) (string, error) {
+// partOf returns the text of the only fence of the section of text under heading, which runs to the
+// next heading of the same level.
+func partOf(text, heading string) (string, error) {
 	lines := strings.Split(text, "\n")
 	start := -1
 	for i, line := range lines {
-		if line == fixedPartHeading {
+		if line == heading {
 			if start >= 0 {
-				return "", fmt.Errorf("two %q sections", fixedPartHeading)
+				return "", fmt.Errorf("two %q sections", heading)
 			}
 			start = i + 1
 		}
 	}
 	if start < 0 {
-		return "", fmt.Errorf("no %q section", fixedPartHeading)
+		return "", fmt.Errorf("no %q section", heading)
 	}
 
 	var (
@@ -105,25 +104,25 @@ func fixedPart(text string) (string, error) {
 			inFence, opening, body = true, line, []string{}
 		case inFence && line == "```":
 			if opening != "```text" {
-				return "", fmt.Errorf("the fence of %q opens with %q, want ```text", fixedPartHeading, opening)
+				return "", fmt.Errorf("the fence of %q opens with %q, want ```text", heading, opening)
 			}
 			fences, inFence = append(fences, body), false
 		case inFence && strings.HasPrefix(line, "```"):
 			// The fence was not closed where meant: the next one opens inside it.
-			return "", fmt.Errorf("a fence of %q is not closed before %q", fixedPartHeading, line)
+			return "", fmt.Errorf("a fence of %q is not closed before %q", heading, line)
 		case inFence:
 			body = append(body, line)
 		}
 	}
 	if inFence {
-		return "", fmt.Errorf("a fence of %q is not closed", fixedPartHeading)
+		return "", fmt.Errorf("a fence of %q is not closed", heading)
 	}
 	if len(fences) != 1 {
-		return "", fmt.Errorf("%d fences in %q, want exactly one ```text fence", len(fences), fixedPartHeading)
+		return "", fmt.Errorf("%d fences in %q, want exactly one ```text fence", len(fences), heading)
 	}
-	fixed := strings.Join(fences[0], "\n")
-	if strings.TrimSpace(fixed) == "" {
-		return "", errors.New("the fixed part is empty")
+	part := strings.Join(fences[0], "\n")
+	if strings.TrimSpace(part) == "" {
+		return "", fmt.Errorf("the text of %q is empty", heading)
 	}
-	return fixed, nil
+	return part, nil
 }

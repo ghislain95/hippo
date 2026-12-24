@@ -33,11 +33,11 @@ No contract, no migration, no schema, no prompt. Groups 1 to 4 stand on the art 
 
 ## 5. The page of a category (after `today-scene`)
 
-- [ ] 5.1 The branch brought up to date with `main`; the bar over the fill tried on the simulator, orange and ochre, with the search open and the title folded. The choice between D4 and its fallback written in `design.md`.
-- [ ] 5.2 Failing tests: « The header has the colour of the category », « The header has its colour before the page is read », « The header follows the colour of its category », « The buttons of the bar are readable on the header and past it », « The subcategories are readable on the header », « At the accessibility sizes the subcategories are under the header », « A category has the same pattern on its tile and on its page » (whole). The present scenarios of the page stay green.
-- [ ] 5.3 `colour` in the `ListScope` of a category; `Chip` and `PageSummary` in given colours.
-- [ ] 5.4 `CategoryHeader`, the bar of the page and the colour of the pull wheel; `useSeen` shared (D4).
-- [ ] 5.5 `docs/metier.md` (RG-131: « la page d'une catégorie s'ouvre sur un en-tête dans sa couleur »), `docs/dev/conventions-app.md` (« Interface »: a native large title over a fill), `docs/backlog.md` (E10-06).
+- [x] 5.1 The branch brought up to date with `feat/today-scene`. The choice of the bar written in `design.md` (D4): a strip under it, which turns by a threshold. Its look on the simulator is checked with 6.3.
+- [x] 5.2 Failing tests: « The header has the colour of the category », « The header has its colour before the page is read », « The header follows the colour of its category », « The buttons of the bar are readable on the header and past it », « The bar is readable wherever the page rests », « The subcategories are readable on the header », « At the accessibility sizes the subcategories are under the header », « A category has the same pattern on its tile and on its page » (whole). The present scenarios of the page stay green.
+- [x] 5.3 `colour` in the `ListScope` of a category; `Chip` and `PageSummary` in given colours.
+- [x] 5.4 `CategoryHeader`, the bar of the page and the colour of the pull wheel; `useSeen` and `useCrossed` shared (D4).
+- [x] 5.5 `docs/metier.md` (RG-131: « la page d'une catégorie s'ouvre sur un en-tête dans sa couleur »), `docs/spec-v1.md`, `docs/dev/conventions-app.md` (« Interface »: a native large title over a fill), `docs/backlog.md` (E10-06).
 
 ## 6. Integration checks
 
