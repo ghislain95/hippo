@@ -25,9 +25,10 @@ import { firstEditionDay } from '@/ui/dates';
 import { headerIcon } from '@/ui/headerIcon';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/motion/Pressable';
-import { Notice } from '@/ui/Notice';
 import { Screen } from '@/ui/Screen';
 import { ScrollToTop } from '@/ui/ScrollToTop';
+import { stateIcons } from '@/ui/stateIcons';
+import { StateMessage } from '@/ui/StateMessage';
 import { ThemedText } from '@/ui/ThemedText';
 import type { Theme } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -100,7 +101,7 @@ export function StoryScreen({ date, storyKey: key }: Props) {
         {gate !== 'content' ? (
           <CopyGate gate={gate} />
         ) : !answered ? null : shown === null || story === null ? (
-          <Notice icon="newspaper" text={editionTexts.gone} />
+          <StateMessage icon={stateIcons.gone} title={editionTexts.gone} />
         ) : (
           <StoryContent
             key={`${shown.edition.made_at} ${key}`}

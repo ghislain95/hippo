@@ -6,8 +6,8 @@ import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useFollows } from '@/features/offline/useFollows';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/motion/Pressable';
-import { Notice } from '@/ui/Notice';
 import { Screen } from '@/ui/Screen';
+import { StateMessage } from '@/ui/StateMessage';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useNow } from '@/ui/useNow';
@@ -32,7 +32,7 @@ export function FollowsScreen() {
       {gate !== 'content' ? (
         <CopyGate gate={gate} />
       ) : list === null ? null : list.active.length + list.stopped.length === 0 ? (
-        <Notice icon="newspaper" text={listTexts.empty} />
+        <StateMessage icon="newspaper" title={listTexts.none} text={listTexts.howToFollow} />
       ) : (
         <View style={{ gap: theme.spacing.xl }}>
           <ThemedText size="callout" color="textMuted">

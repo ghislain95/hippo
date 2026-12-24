@@ -9,6 +9,7 @@ import { formatReviewDate } from '@/ui/dates';
 import type { Outline } from '@/features/fiche/templates/outline';
 import type { IconName } from '@/ui/Icon';
 import { itemCount } from '@/ui/itemCount';
+import { stateIcons } from '@/ui/stateIcons';
 
 import type { ReviewRead } from './useReview';
 
@@ -171,7 +172,7 @@ export const NOTHING_SINCE_LAST = 'Aucun élément rangé depuis ta dernière re
 /** The same before any review. */
 export const NOTHING_YET = "Aucun élément rangé pour l'instant.";
 
-export type ReadState = { icon: IconName; title: string; text: string; retry: boolean };
+export type ReadState = { icon: IconName; title: string; text: string };
 
 /** What the screen says when it cannot show a review (review design D12); null once it can. */
 export function readStateOf(read: ReviewRead): ReadState | null {
@@ -180,24 +181,21 @@ export function readStateOf(read: ReviewRead): ReadState | null {
       return null;
     case 'noAnswer':
       return {
-        icon: 'icloud.slash',
+        icon: stateIcons.noAnswer,
         title: 'Pas de réseau',
         text: 'La revue se fait avec le serveur. Tes éléments restent lisibles dans la Bibliothèque.',
-        retry: true,
       };
     case 'tokenRefused':
       return {
-        icon: 'key',
+        icon: stateIcons.tokenRefused,
         title: 'Accès refusé',
         text: "Le token de l'appli ne correspond plus au serveur. Reconstruis l'appli.",
-        retry: false,
       };
     case 'failed':
       return {
-        icon: 'exclamationmark.triangle',
+        icon: stateIcons.failed,
         title: 'Revue indisponible',
         text: `Le serveur a répondu HTTP ${read.status}.`,
-        retry: true,
       };
   }
 }

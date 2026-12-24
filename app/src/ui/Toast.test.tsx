@@ -72,6 +72,16 @@ test('the newest replaces the former, whose « Annuler » is lost', async () => 
   expect(screen.queryByText('Suivie.')).toBeNull();
 });
 
+test('a touch closes the message that asks for it, and no other', async () => {
+  await showToasts({ text: 'Lue.', undo: () => undefined });
+  await fireEvent(screen.getByText('Lue.'), 'touchEnd');
+  expect(screen.getByText('Lue.')).toBeVisible();
+
+  await showToasts({ text: 'Refusée.', closesOnTouch: true });
+  await fireEvent(screen.getByText('Refusée.'), 'touchEnd');
+  expect(screen.queryByText('Refusée.')).toBeNull();
+});
+
 test('a reason has no « Annuler »', async () => {
   await showToasts({ text: 'Déjà dans ta bibliothèque.' });
 

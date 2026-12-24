@@ -429,6 +429,7 @@ describe('The review screen says when it cannot show a review', () => {
         "Le token de l'appli ne correspond plus au serveur. Reconstruis l'appli.",
       ),
     ).toBeVisible();
+    expect(inReview().getByRole('button', { name: 'Réessayer' })).toBeVisible();
     expect(headerDone()).toBeNull();
   });
 
