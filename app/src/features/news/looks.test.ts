@@ -7,7 +7,7 @@ test('each topic of the catalogue has its own symbol, in a colour of the palette
   const looks = SIXTEEN.map(([key]) => lookOf(key));
 
   expect(new Set(looks.map(({ symbol }) => symbol)).size).toBe(16);
-  const palette = CATEGORY_PALETTE.map(({ light }) => light);
+  const palette = CATEGORY_PALETTE.map(({ stored }) => stored);
   for (const { colour } of looks) {
     expect(palette).toContain(colour);
   }

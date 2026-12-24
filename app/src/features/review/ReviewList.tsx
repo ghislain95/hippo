@@ -5,6 +5,7 @@ import { WritePending } from '@/features/classification/WritePending';
 import type { ReviewEntry } from '@/features/offline/queries';
 import { Button } from '@/ui/Button';
 import { ThemedText } from '@/ui/ThemedText';
+import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import type { ShownProposal } from './ProposalCard';
@@ -56,18 +57,18 @@ export function ReviewList({
       </View>
       {proposals.length === 0 ? null : (
         <>
-          <ThemedText size="subheading" weight="bold" accessibilityRole="header">
+          <Title size="subheading" accessibilityRole="header">
             Propositions
-          </ThemedText>
+          </Title>
           {proposals.map((proposal) => (
             <View key={proposalKey(proposal.ref)}>{renderProposal(proposal)}</View>
           ))}
         </>
       )}
       {entries.length === 0 ? null : (
-        <ThemedText size="subheading" weight="bold" accessibilityRole="header">
+        <Title size="subheading" accessibilityRole="header">
           Rangés cette nuit
-        </ThemedText>
+        </Title>
       )}
     </View>
   );

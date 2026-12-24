@@ -200,13 +200,15 @@ private struct StatusView: View {
     VStack(spacing: 12) {
       if model.state.offersRetry {
         Button(action: model.retry) {
-          // The background colour on the accent: 9.2:1 in dark, 5.4:1 in light (white on the
-          // dark accent would be 2.3:1).
+          // The background colour on the main button's: 14.1:1 in light, 15.8:1 in dark (white on
+          // the dark theme's ivory would be 1.1:1).
           Text("Réessayer")
             .foregroundStyle(Color("background"))
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent)
+        // Ink acts, teal links: the main button is not in the tint of the sheet.
+        .tint(Color("action"))
         .controlSize(.large)
         if let copy = model.copyAction {
           Button(action: model.copy) {

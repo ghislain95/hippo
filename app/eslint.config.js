@@ -412,10 +412,25 @@ module.exports = defineConfig([
     },
   },
   {
-    // The config plugins and their tests are CommonJS run by Node (plugins/, design D1): jest's
-    // globals are declared here because the TypeScript block of eslint-config-expo, which
-    // relaxes no-undef, does not apply to .js files.
-    files: ['plugins/**/*.test.js'],
+    // A title has its font (art-direction design D5). The word on a card that is swiped is none.
+    files: ['src/**/*.tsx'],
+    ignores: ['src/ui/motion/CardDeck.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'JSXOpeningElement[name.name="ThemedText"]:has(JSXAttribute[name.name="size"] > Literal[value=/^(sub)?heading$/]):has(JSXAttribute[name.name="weight"] > Literal[value="bold"])',
+          message: 'A title is a <Title> of @/ui/Title.',
+        },
+      ],
+    },
+  },
+  {
+    // The config plugins, the drawings and their tests are run by Node (plugins/, design D1; art/,
+    // art-direction design D2): jest's globals are declared here because the TypeScript block of
+    // eslint-config-expo, which relaxes no-undef, does not apply to .js files.
+    files: ['plugins/**/*.test.js', 'art/**/*.test.js'],
     languageOptions: {
       globals: { describe: 'readonly', test: 'readonly', expect: 'readonly' },
     },

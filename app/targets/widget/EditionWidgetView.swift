@@ -187,7 +187,7 @@ private struct EventRow: View {
   var body: some View {
     HStack(alignment: .center, spacing: 6) {
       Circle()
-        .fill(Color("accent"))
+        .fill(Color("signal"))
         .frame(width: 6, height: 6)
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 0) {

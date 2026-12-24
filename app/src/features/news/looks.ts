@@ -8,7 +8,7 @@ export type Look = { symbol: IconName; colour: string };
 
 const look = (symbol: IconName, name: Swatch): Look => ({
   symbol,
-  colour: CATEGORY_PALETTE.find((swatch) => swatch.name === name)?.light ?? '',
+  colour: CATEGORY_PALETTE.find((swatch) => swatch.name === name)?.stored ?? '',
 });
 
 const LOOKS: ReadonlyMap<string, Look> = new Map([

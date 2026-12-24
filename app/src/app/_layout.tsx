@@ -14,6 +14,7 @@ import { ReplayRefusals } from '@/features/offline/ReplayRefusals';
 import { SyncProvider } from '@/features/offline/SyncProvider';
 import { createThemeChoiceStore } from '@/features/settings/deviceSettings';
 import { sheetTexts } from '@/features/shopping/texts';
+import { useBarTitles } from '@/ui/largeTitle';
 import { GestureRoot } from '@/ui/motion/GestureRoot';
 import { navigationThemeFor } from '@/ui/theme/theme';
 import { ThemeChoiceProvider } from '@/ui/theme/themeChoice';
@@ -53,6 +54,7 @@ export default function RootLayout() {
 function RootStack() {
   const [queryClient] = useState(() => new QueryClient());
   const theme = useTheme();
+  const barTitles = useBarTitles();
   const navigationTheme = useMemo(() => navigationThemeFor(theme), [theme]);
 
   return (
@@ -67,7 +69,10 @@ function RootStack() {
                 {/* Above the tabs; a sheet, drawn by iOS, covers it: the message of an action on an event. */}
                 <ToastProvider>
                   <Stack
-                    screenOptions={{ contentStyle: { backgroundColor: theme.colors.background } }}
+                    screenOptions={{
+                      ...barTitles,
+                      contentStyle: { backgroundColor: theme.colors.background },
+                    }}
                   >
                     <Stack.Screen name="(tabs)" options={{ title: 'Hippo', headerShown: false }} />
                     <Stack.Screen name="settings" options={{ ...sheet, title: 'Réglages' }} />

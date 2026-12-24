@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Badge } from '@/ui/Badge';
 import { useAccessibilityTextSize } from '@/ui/textScale';
-import { ThemedText } from '@/ui/ThemedText';
+import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import type { Look } from './looks';
@@ -22,16 +22,15 @@ export function PageTitle({ name, look, language = null }: Props) {
   return (
     <View style={[styles.title, { columnGap: theme.spacing.md, rowGap: theme.spacing.xs }]}>
       {look === undefined ? null : <TopicIcon {...look} />}
-      <ThemedText
+      <Title
         testID="news-name"
         // A heading does not hold in the width at the accessibility text sizes.
         size={large ? 'body' : 'heading'}
-        weight="bold"
         accessibilityRole="header"
         style={styles.name}
       >
         {name}
-      </ThemedText>
+      </Title>
       {badge === null ? null : <Badge label={badge} color="textMuted" />}
     </View>
   );

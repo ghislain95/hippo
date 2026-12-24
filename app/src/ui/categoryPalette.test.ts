@@ -13,11 +13,26 @@ describe('A category colour is drawn in the shade of the theme', () => {
 });
 
 describe('CATEGORY_PALETTE', () => {
-  test('nine named pairs, unique, as #RRGGBB in upper case', () => {
+  // The server holds them (RG-59): changed here, the categories stored would leave the palette.
+  test('the stored colours are those of 7 December 2026', () => {
+    expect(CATEGORY_PALETTE.map(({ name, stored }) => [name, stored])).toEqual([
+      ['Bleu', '#3F71D3'],
+      ['Violet', '#895FC9'],
+      ['Bleu canard', '#088187'],
+      ['Ardoise', '#667789'],
+      ['Ocre', '#946F04'],
+      ['Orange', '#BC5805'],
+      ['Vert', '#32851B'],
+      ['Orchidée', '#AD52A7'],
+      ['Corail', '#C64955'],
+    ]);
+  });
+
+  test('nine named colours and their shades, unique, as #RRGGBB in upper case', () => {
     expect(CATEGORY_PALETTE).toHaveLength(9);
     expect(new Set(CATEGORY_PALETTE.map((swatch) => swatch.name)).size).toBe(9);
-    const colours = CATEGORY_PALETTE.flatMap((swatch) => [swatch.light, swatch.dark]);
-    expect(new Set(colours).size).toBe(18);
+    const colours = CATEGORY_PALETTE.flatMap(({ stored, light, dark }) => [stored, light, dark]);
+    expect(new Set(colours).size).toBe(27);
     for (const colour of colours) {
       expect(colour).toMatch(/^#[0-9A-F]{6}$/);
     }

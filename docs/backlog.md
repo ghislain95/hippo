@@ -641,15 +641,16 @@ Validée par Ghislain sur maquette le 22 décembre 2026. La direction artistique
 | ID | Story | Change | Statut |
 | --- | --- | --- | --- |
 | E10-01 | Poser le mouvement : les bibliothèques, les courbes, une pression qui répond sur les boutons, cartes et lignes, une entrée qui ne joue qu'une fois, le défilement partagé, le mouvement réduit partout ([ADR-0051](adr/0051-reanimated-et-gesture-handler.md)) | `motion-foundation` | ✅ 22 décembre 2026 ([archive](../openspec/changes/archive/2026-12-22-motion-foundation/proposal.md)) |
-| E10-02 | Appliquer la direction artistique : couleurs, polices, mascotte, icône, dessin décoratif (Skia accepté, son ADR viendra avec elle) | — | Attend la direction artistique |
+| E10-02 | Appliquer la direction artistique : couleurs d'encre et de papier, titres en Instrument Serif, catégories dans ses tons, icône, mascotte en quatre poses, ligne et motifs d'encre, et le motif d'un élément sans image (RG-147, [ADR-0056](adr/0056-dessins-en-images-preparees.md)) | `art-direction` | ✅ 24 décembre 2026 ([archive](../openspec/changes/archive/2026-12-24-art-direction/proposal.md)) |
 | E10-03 | Refaire l'accueil : Aujourd'hui, l'édition du matin, « À lire » | — | À cadrer |
 | E10-04 | Une image pour chaque lien, sa couverture : celle de la page, du reel ou de la vidéo, en une petite copie, montrée dans Aujourd'hui, la Bibliothèque et la fiche ; les liens déjà là la reçoivent peu à peu, la nuit, sans IA (RG-147, [ADR-0054](adr/0054-couverture-d-un-element.md)). Ce qui remplace l'image quand il n'y en a pas vient avec la direction artistique (E10-02). Décidé avec Ghislain le 22 décembre 2026 | `item-covers` | ✅ 22 décembre 2026 ([archive](../openspec/changes/archive/2026-12-22-item-covers/proposal.md)) |
 | E10-05 | Refaire la fiche : un sommaire, l'essentiel d'abord dans chaque type, d'où vient chaque chose dite en mots, la couverture et les sections qui suivent le défilement (RG-145, RG-149). Le rangement depuis l'en-tête est fait par E9-09, « Pas à pas » par E10-10 | `fiche-redesign` | ✅ 23 décembre 2026 ([archive](../openspec/changes/archive/2026-12-23-fiche-redesign/proposal.md)) |
 | E10-06 | Refaire la Bibliothèque : catégories en tuiles, page d'une catégorie | — | À cadrer |
 | E10-07 | Refaire la revue de la nuit en cartes : une carte par élément, qui suit le doigt et part vers sa catégorie, la fiche lisible en entier depuis sa carte, la liste d'avant dans « Tout voir », la reprise là où elle a été laissée (RG-148) | — | ✅ 2026-12-23 ([archive](../openspec/changes/archive/2026-12-23-review-deck/proposal.md)) |
-| E10-08 | Refaire la capture, les états vides et le lancement | — | À cadrer |
+| E10-08 | Refaire la capture, les états vides et le lancement : l'écran de lancement avec la mascotte, par `expo-splash-screen` (accepté par Ghislain le 24 décembre 2026) ; ses dessins sont prêts | — | À cadrer |
 | E10-09 | Ajouter l'écran « Plonger », après les autres | — | À cadrer |
 | E10-10 | Refaire « Pas à pas », après E10-05 : un tutoriel aussi, les quantités des ingrédients que l'étape nomme, la reprise à l'étape quittée tant que la fiche est ouverte (RG-150) | `fiche-step-by-step` | ✅ 23 décembre 2026 ([archive](../openspec/changes/archive/2026-12-23-fiche-step-by-step/proposal.md)) |
+| E10-11 | Montrer une image capturée dans les listes : sa vignette à la place du motif d'encre, sur une ligne, une carte et une carte de la revue (RG-147). Le résumé d'un élément ne porte pas encore son image : petite évolution du contrat | — | À cadrer |
 
 ---
 

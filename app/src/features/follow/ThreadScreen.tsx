@@ -21,6 +21,7 @@ import { Notice } from '@/ui/Notice';
 import { Screen } from '@/ui/Screen';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
+import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useAnnounced } from '@/ui/useAnnounced';
 
@@ -57,13 +58,9 @@ export function ThreadScreen({ id }: { id: string }) {
       ) : (
         <View style={{ gap: theme.spacing.lg }}>
           <View style={{ gap: theme.spacing.xs }}>
-            <ThemedText
-              size={large ? 'subheading' : 'heading'}
-              weight="bold"
-              accessibilityRole="header"
-            >
+            <Title size={large ? 'subheading' : 'heading'} accessibilityRole="header">
               {follow.title}
-            </ThemedText>
+            </Title>
             <ThemedText size="callout" color="textMuted">
               {threadStatus(follow)}
             </ThemedText>

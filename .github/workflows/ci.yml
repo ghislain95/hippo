@@ -194,8 +194,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.swift == 'true'
     # Pinned: macos-26 is the newest GA macOS image (the xcode-27 image is a preview). Xcode 26.6
-    # is the newest Xcode on it, the closest to the Mac's; move both together.
-    runs-on: macos-26
+    # is the newest Xcode on it, the closest to the Mac's; move both together. Intel: the same image
+    # and the same Xcode as `macos-26`, on Macs GitHub is not short of; on 23 and 24 December 2026,
+    # most jobs asking for an arm64 one were dropped after 15 minutes without any.
+    runs-on: macos-26-intel
     timeout-minutes: 15
     env:
       XCODE_APP: /Applications/Xcode_26.6.app

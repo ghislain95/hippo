@@ -90,7 +90,7 @@ export function ArticleRow({ article, marked, onOpen }: Props) {
     // Under the title of the list, or the article before.
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: theme.colors.border,
-    // At 12 %, as the box of the disagreements: its texts keep their contrast.
+    // At `MAX_TINT`, as the box of the disagreements: its texts keep their contrast.
     backgroundColor: marked ? tint(theme.colors.accent, theme.colors.surface) : undefined,
   };
   if (!openable) {

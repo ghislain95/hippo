@@ -1,6 +1,6 @@
 # ADR-0051 — Reanimated et Gesture Handler pour le mouvement et les gestes
 
-- **Statut** : Accepté — précise l'[ADR-0012](0012-appli-expo.md), qui prévoyait Reanimated
+- **Statut** : Accepté — précise l'[ADR-0012](0012-appli-expo.md), qui prévoyait Reanimated ; complété par l'[ADR-0056](0056-dessins-en-images-preparees.md) pour le dessin décoratif
 - **Date** : 2026-12-22
 
 ## Contexte

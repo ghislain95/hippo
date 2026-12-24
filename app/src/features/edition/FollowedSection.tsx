@@ -4,6 +4,7 @@ import { stateOf, type StoryStates } from '@/features/offline/useEditions';
 import type { EditionGestures } from '@/features/offline/useGestures';
 import type { KeptPages } from '@/features/offline/useKept';
 import { ThemedText } from '@/ui/ThemedText';
+import { Title } from '@/ui/Title';
 import { useLineFocus } from '@/ui/useLineFocus';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -38,9 +39,9 @@ export function FollowedSection({ edition, states, gestures, reducedMotion, page
   }
   return (
     <View testID="followed-section" style={{ gap: theme.spacing.sm }}>
-      <ThemedText size="subheading" weight="bold" accessibilityRole="header">
+      <Title size="subheading" accessibilityRole="header">
         {followedTexts.title}
-      </ThemedText>
+      </Title>
       {all.length === 0 ? null : (
         <View
           style={[
