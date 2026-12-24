@@ -36,6 +36,9 @@ export function Shortcuts({ counts, onOpen }: Props) {
   const twoByTwo = !large && shortcutColumns(width, fontScale) === 2;
   return (
     <View
+      // Drawn anew when it turns from lines to a row: its places kept the widths of the text of the
+      // accessibility sizes, and two of the four went off the screen (seen on the simulator).
+      key={large ? 'lines' : 'row'}
       testID="shortcuts"
       style={[
         twoByTwo ? styles.wrapped : null,
