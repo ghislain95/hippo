@@ -41,6 +41,7 @@ import {
   type App,
   type AppOptions,
 } from '@/testing/renderApp';
+import { stateIn } from '@/ui/__fixtures__/state';
 import tokens from '@/ui/theme/tokens.json';
 
 import { setFontScale } from './__fixtures__/entries';
@@ -1367,8 +1368,22 @@ describe('An empty list says why', () => {
     );
 
     expect(list().getByText('Rien ici')).toBeVisible();
-    expect(list().getByText('Aucun élément ne correspond.')).toBeVisible();
+    const state = stateIn(list());
+    expect(within(state).getByText("Aucun élément pour l'instant.")).toBeVisible();
+    expect(within(state).queryAllByRole('button')).toEqual([]);
+  });
+
+  test('A search alone is cleared by its name', async () => {
+    await showList({ content: { items: [anItem({ title: 'Tarte' })] } });
+    await search('zanzibar');
     expect(list().queryByText('Retirer les filtres')).toBeNull();
+    const before = searchCommands().length;
+
+    await press(list().getByRole('button', { name: 'Effacer la recherche' }));
+
+    expect(searchCommands().slice(before)).toEqual(['cancelSearch']);
+    expect(listedTitles()).toEqual(['Tarte']);
+    expect(list().queryByText('Aucun résultat')).toBeNull();
   });
 });
 

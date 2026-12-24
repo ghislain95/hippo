@@ -1,7 +1,8 @@
 import * as Clipboard from 'expo-clipboard';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 import { FormSection } from '@/ui/FormSection';
+import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -20,7 +21,7 @@ type Props = {
   disabled: boolean;
 };
 
-/** « Lien » (C1): a URL typed or pasted, and its optional capture note. */
+/** « Lien » (C1): a URL typed or pasted, and its optional capture note, in one card. */
 export function LinkForm({
   url,
   onChangeUrl,
@@ -46,54 +47,66 @@ export function LinkForm({
   };
 
   return (
-    <>
-      <FormSection error={urlError}>
-        <View style={stacked ? undefined : styles.row}>
-          <TextInput
-            accessibilityLabel={captureTexts.url}
-            accessibilityHint={urlError ?? undefined}
-            value={url}
-            onChangeText={onChangeUrl}
-            placeholder="https://"
-            placeholderTextColor={theme.colors.textMuted}
-            editable={!disabled}
-            autoFocus
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            returnKeyType="done"
-            textContentType="URL"
-            style={[
-              stacked ? undefined : styles.field,
-              {
-                minHeight: theme.sizes.target,
-                paddingHorizontal: theme.spacing.lg,
-                paddingVertical: theme.spacing.md,
-                fontSize: theme.textSizes.body,
-                color: theme.colors.text,
-              },
-            ]}
-          />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ disabled }}
-            disabled={disabled}
-            onPress={paste}
-            style={({ pressed }) => [
-              styles.paste,
-              {
-                minHeight: theme.sizes.target,
-                paddingHorizontal: theme.spacing.lg,
-                opacity: pressed ? 0.6 : 1,
-              },
-            ]}
-          >
-            <ThemedText size="callout" weight="semibold" color={disabled ? 'textMuted' : 'accent'}>
-              {captureTexts.paste}
-            </ThemedText>
-          </Pressable>
-        </View>
-      </FormSection>
+    <FormSection error={noteError}>
+      <View style={stacked ? undefined : styles.row}>
+        <TextInput
+          accessibilityLabel={captureTexts.url}
+          accessibilityHint={urlError ?? undefined}
+          value={url}
+          onChangeText={onChangeUrl}
+          placeholder="https://"
+          placeholderTextColor={theme.colors.textMuted}
+          editable={!disabled}
+          autoFocus
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          returnKeyType="done"
+          textContentType="URL"
+          style={[
+            stacked ? undefined : styles.field,
+            {
+              minHeight: theme.sizes.target,
+              paddingHorizontal: theme.spacing.lg,
+              paddingVertical: theme.spacing.md,
+              fontSize: theme.textSizes.body,
+              color: theme.colors.text,
+            },
+          ]}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled }}
+          disabled={disabled}
+          onPress={paste}
+          style={({ pressed }) => [
+            styles.paste,
+            {
+              alignSelf: stacked ? 'flex-start' : undefined,
+              minHeight: theme.sizes.target,
+              marginHorizontal: stacked ? theme.spacing.lg : theme.spacing.xs,
+              marginVertical: theme.spacing.xs,
+              paddingHorizontal: theme.spacing.lg,
+              borderRadius: theme.radius.pill,
+              backgroundColor: theme.colors.soft,
+              opacity: pressed ? 0.6 : 1,
+            },
+          ]}
+        >
+          <ThemedText size="callout" weight="semibold" color={disabled ? 'textMuted' : 'text'}>
+            {captureTexts.paste}
+          </ThemedText>
+        </Pressable>
+      </View>
+      {urlError === null ? null : (
+        <ThemedText
+          size="caption"
+          color="danger"
+          style={{ paddingBottom: theme.spacing.md, paddingHorizontal: theme.spacing.lg }}
+        >
+          {urlError}
+        </ThemedText>
+      )}
       <CaptureNoteField
         value={note}
         onChangeText={onChangeNote}
@@ -101,7 +114,7 @@ export function LinkForm({
         error={noteError}
         disabled={disabled}
       />
-    </>
+    </FormSection>
   );
 }
 

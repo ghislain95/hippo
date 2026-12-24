@@ -513,10 +513,11 @@ export class SyncEngine {
 
   /**
    * Keeps a capture of the app (RG-06, app-capture design D1, D7), online or not, then asks its
-   * sending without waiting for it. Rejects when the capture cannot be kept, nothing of it being
-   * left and the picker's photo being still there: the sheet may try again.
+   * sending without waiting for it. Answers its capture id, by which `onCaptureNotice` tells what
+   * becomes of it. Rejects when the capture cannot be kept, nothing of it being left and the
+   * picker's photo being still there: the sheet may try again.
    */
-  capture = async (draft: CaptureDraft): Promise<void> => {
+  capture = async (draft: CaptureDraft): Promise<string> => {
     const { db, captures } = await this.requireStores();
     const capturedMs = this.now();
     const clientId = await captures.newId(capturedMs);
@@ -531,6 +532,7 @@ export class SyncEngine {
     }
     this.applied();
     this.requestReplay();
+    return clientId;
   };
 
   private async captureImage(

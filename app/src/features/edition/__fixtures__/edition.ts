@@ -154,6 +154,13 @@ export function toastText(): string | null {
   return toast === null ? null : textOf(within(toast).getAllByText(/.+/)[0]!);
 }
 
+/** How far the message stands from the bottom of the screen, as iOS lays it when it has the room. */
+export function toastBottom(): number {
+  const { bottom } = StyleSheet.flatten(screen.getByTestId('toast').props.style);
+  const { height } = StyleSheet.flatten(screen.getByTestId('toast-room').props.style);
+  return Number(bottom) + Number(height);
+}
+
 /** Presses « Annuler » in the message. */
 export async function pressUndo(): Promise<void> {
   const toast = screen.getByTestId('toast');

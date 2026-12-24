@@ -52,7 +52,7 @@ With a search or a filter, a list SHALL show the number of items found (« 1 ré
 - **THEN** no count, « 2 résultats », « 3 éléments », then « 2 résultats », are visible
 
 ### Requirement: An empty list says why
-With a copy, an empty list SHALL say « Aucun résultat » with the reason (the words, the filters, or both) and « Retirer les filtres », which clears the filters and the search, when a search or a filter is active; otherwise « Rien ici », « Aucun élément ne correspond. », or, when the copy holds no item at all, « Encore rien à ranger » with how to capture and « Capturer » (RG-01, RG-96).
+With a copy, an empty list SHALL say « Aucun résultat » with the reason (the words, the filters, or both) when a search or a filter is active, with « Retirer les filtres », which clears the filters and the search, or « Effacer la recherche » when no filter is active; otherwise « Rien ici », « Aucun élément pour l'instant. », or, when the copy holds no item at all, « Encore rien à ranger » with how to capture and « Capturer » (RG-01, RG-96).
 
 #### Scenario: No result says why
 - **WHEN** a search alone, a filter alone, then both find nothing
@@ -71,7 +71,12 @@ With a copy, an empty list SHALL say « Aucun résultat » with the reason (the 
 #### Scenario: A page without item says so
 - **GIVEN** a copy with one item, in Dev, and an empty category Cuisine
 - **WHEN** the page of Cuisine is shown
-- **THEN** « Rien ici » and « Aucun élément ne correspond. » are visible, without « Retirer les filtres »
+- **THEN** « Rien ici » and « Aucun élément pour l'instant. » are visible, without any button
+
+#### Scenario: A search alone is cleared by its name
+- **GIVEN** « Tous les éléments » with one item, and a search that finds nothing, without filter
+- **WHEN** « Effacer la recherche » is pressed
+- **THEN** « Retirer les filtres » was not visible, the search is empty and the item is listed
 
 ### Requirement: An offline search says what it reads
 With a search and the server unreachable, a list, as the results of the shelves, SHALL show « Hors ligne · résultats depuis la copie locale » with the date of the copy (RG-97).

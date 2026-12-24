@@ -2,7 +2,7 @@
 // event read, who wrote its text, the tags of its sentences, its media, « Pas pour moi », the way to
 // its neighbours, and how VoiceOver and the text sizes read it. On the app's real routes, a real
 // copy and a real queue; every title and medium is fictitious.
-import { within } from 'expo-router/testing-library';
+import { fireEvent, within } from 'expo-router/testing-library';
 import { AccessibilityInfo, Linking } from 'react-native';
 
 import { anEdition, type EditionStory } from '@/features/offline/__fixtures__/builders';
@@ -12,6 +12,7 @@ import { writeAnswers } from '@/testing/fakeWrites';
 import {
   goBack,
   press,
+  pressTab,
   scrollCommands,
   settle,
   styleOf,
@@ -35,6 +36,7 @@ import {
   story,
   storyTitles,
   titleColour,
+  toastBottom,
   toastText,
   today,
   top,
@@ -400,6 +402,32 @@ describe('« Précédente » and « Suivante » follow the edition without the d
 });
 
 describe('The screen gives « Garder », « Suivre » and « Pas pour moi »', () => {
+  test('a message still shown when an event is opened stands above « Précédente » and « Suivante »', async () => {
+    await showEdition({ general: stories(3) });
+    await press(story('Actualité 2'));
+    await press(top().getByRole('button', { name: 'Pas pour moi, Actualité 2' }));
+    await settle();
+    const usual = tokens.sizes.tabBar + tokens.spacing.sm;
+    expect(toastBottom()).toBe(usual);
+
+    await press(story('Actualité 3'));
+    await settle();
+    await fireEvent(top().getByTestId('story-pager'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 700, width: 402, height: 54 } },
+    });
+    expect(toastText()).toBe('Écartée.');
+    expect(toastBottom()).toBe(usual + 54);
+    // The end of the text is not under the bar either.
+    const free = (height: number) =>
+      top()
+        .getByTestId('story-screen')
+        .queryAll((node) => styleOf(node).height === height);
+    expect(free(54)).toHaveLength(1);
+
+    await pressTab('library');
+    expect(toastBottom()).toBe(usual);
+  });
+
   test('An event is dismissed from its screen', async () => {
     const app = await showEdition({ general: stories(3) });
     await press(story('Actualité 2'));

@@ -15,10 +15,10 @@ module.exports = {
     '<rootDir>/src/testing/deviceMocks.ts',
     '<rootDir>/src/testing/motionMocks.ts',
   ],
-  // The first test of a screen suite loads every route of the app on a cold worker; on the CI
-  // runner, with coverage and parallel workers, that alone passed jest's 5 s default (item-fiche,
-  // PR #61), then every later test of the suite failed on overlapping act() calls. Locally the
-  // same suites take 4 s in all. A hung test still fails, after 20 s.
+  // The routes of the app are loaded before the first test (`renderApp`), out of this time. What is
+  // left is a slow runner, with coverage and parallel workers, that passed jest's 5 s default
+  // (item-fiche, PR #61). A test out of time leaves its app mounted, and every later one of its file
+  // fails on overlapping act() calls. A hung test still fails, after 20 s.
   testTimeout: 20_000,
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',

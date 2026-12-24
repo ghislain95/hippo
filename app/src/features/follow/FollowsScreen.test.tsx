@@ -153,11 +153,8 @@ describe('The list of the followed events tells what moved', () => {
 
     await act(async () => router.navigate('/follows'));
 
-    expect(
-      top().getByText(
-        "Tu ne suis aucune nouvelle. Ouvre un événement de l'édition et touche « Suivre ».",
-      ),
-    ).toBeVisible();
+    expect(top().getByRole('header', { name: 'Aucune nouvelle suivie' })).toBeVisible();
+    expect(top().getByText("Ouvre un événement de l'édition et touche « Suivre ».")).toBeVisible();
   });
 });
 

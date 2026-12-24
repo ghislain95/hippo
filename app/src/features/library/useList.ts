@@ -51,7 +51,10 @@ export type ShownList = Omit<Answer, 'entries' | 'dates' | 'pinnedFirst'> & {
   /** The copy answered for this list, or for what it was just before. */
   answered: boolean;
   unavailable: boolean;
-  /** The rows answer the filters and the search as they are. */
+  /**
+   * The rows answer the filters and the search as they are; or neither the answer before nor what is
+   * being read has any: « Aucun résultat » is not drawn again at each letter.
+   */
   settled: boolean;
   /** Lists the next items, if any. */
   more: () => void;
@@ -124,6 +127,8 @@ export function useList(
       ? undefined
       : query.value;
   const { entries, dates, pinnedFirst, ...answer } = given ?? NOTHING;
+  const stillNothing =
+    given?.narrowed === true && entries.length === 0 && (hasSearch(current) || hasFilter(current));
   const rows = useMemo(
     () => rowsOf({ entries, dates, pinnedFirst, count: answer.count }, now),
     [entries, dates, pinnedFirst, answer.count, now],
@@ -134,7 +139,7 @@ export function useList(
     rows,
     answered: given !== undefined,
     unavailable: query.unavailable,
-    settled: query.settled && page === current,
+    settled: (query.settled && page === current) || stillNothing,
     more: () => {
       // Not while the items are those of another list; a list being read again counts, as it is
       // asked for once only.

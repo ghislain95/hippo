@@ -1,6 +1,7 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 import { resolveApiUrl, usesPlainHttp } from './plugins/with-share-config';
+import tokens from './src/ui/theme/tokens.json';
 
 // The server URL and the API token are injected at build time (ADR-0014, ADR-0016): set
 // HIPPO_API_URL and HIPPO_API_TOKEN in the shell that runs `expo start`, `make build-ios-sim` or
@@ -45,6 +46,20 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // The font of the titles, in the app and its `UIAppFonts` (art-direction design D5): known to
     // iOS by its family, `fonts.title` of the theme. Its licence is beside it.
     ['expo-font', { fonts: ['./assets/fonts/InstrumentSerif-Regular.ttf'] }],
+    // The launch screen: the mascot on the colour of the page, as wide as the widest iPhone, so that
+    // its line reaches both edges (capture-and-states design D2). Drawn by `make art`.
+    [
+      'expo-splash-screen',
+      {
+        image: './assets/icon/splash-light.png',
+        imageWidth: 440,
+        backgroundColor: tokens.colors.light.background,
+        dark: {
+          image: './assets/icon/splash-dark.png',
+          backgroundColor: tokens.colors.dark.background,
+        },
+      },
+    ],
     [
       'expo-image-picker',
       { photosPermission: false, cameraPermission: false, microphonePermission: false },

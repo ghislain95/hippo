@@ -4,7 +4,15 @@
 // design D3). The native boundaries of Réglages are fakes too: the theme choice's store, the
 // appearance, the file system and its download, the share sheet (settings design D2, D6). Imported
 // by tests only.
-import { act, cleanup, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  getMockContext,
+  renderRouter,
+  screen,
+  within,
+} from 'expo-router/testing-library';
 import type { ReactElement } from 'react';
 import {
   ActionSheetIOS,
@@ -25,6 +33,7 @@ import { createApiClient, type ApiClient } from '@/api/client';
 // routes do not, so every app of a test has it defined, as the app has.
 import '@/features/notification/morningTask';
 import type { components } from '@/api/schema.gen';
+import { holdLaunchScreen } from '@/features/launch/launchScreen';
 import {
   lastPage,
   type Edition,
@@ -45,6 +54,7 @@ import { createSyncEngine, type SyncEngine } from '@/features/offline/sync';
 import { answerUploadsWith, resetFileSystem, type FakeExport } from './fakeFileSystem';
 import { resetImagePicker, type FakeImagePicker } from './fakeImagePicker';
 import { FakeItemGestures } from './fakeItemGestures';
+import { resetLaunchScreen, type FakeLaunchScreen } from './fakeLaunchScreen';
 import {
   resetNotifications,
   type FakeBackgroundTasks,
@@ -320,6 +330,8 @@ export type App = Harness & {
   tasks: FakeBackgroundTasks;
   /** The morning notification's choice kept on the phone. */
   morningStore: MemoryMorningChoiceStore;
+  /** The launch screen iOS keeps over the app until it is told to let it be seen. */
+  launch: FakeLaunchScreen;
   /** The writes, management and item ones, and the captures: every other `/api/…` but the sync. */
   writes: FakeWrites;
   pathname: () => string;
@@ -365,6 +377,8 @@ export type AppOptions = {
   openDb?: (db: CacheDb) => Promise<CacheDb | null>;
   /** Wraps the queue the app opens, to make its writes fail. */
   openQueue?: (db: CacheDb) => Promise<CacheDb | null>;
+  /** Prepares the launch screen, to see what is shown when it leaves. */
+  launch?: (launch: FakeLaunchScreen) => void;
   /** Prepares the server's answers to the app's syncs; none is answered otherwise. */
   server?: (server: Harness['server']) => void;
   /** Prepares the answers to the app's other `/api/…` requests, before it starts. */
@@ -394,6 +408,18 @@ export type AppOptions = {
 
 export const NOW = '2026-12-03T10:00:00+01:00';
 
+const ROUTES = './src/app';
+/** How long a cold worker of the CI may take to load the whole app, coverage included. */
+const LOADS_MS = 120_000;
+
+// Not in the time of the first test: it alone took more than a test may on a busy worker, then every
+// later test of the file failed on what it had left mounted. Not when this file is imported either:
+// the mocks of a test file may read what it declares after its imports.
+beforeAll(() => {
+  const routes = getMockContext(ROUTES);
+  routes.keys().forEach((route) => routes(route));
+}, LOADS_MS);
+
 /**
  * Starts the app on a new copy. Without `server`, the sync at launch answers an empty page: the
  * state is up to date. `renderRouter` turns the fake timers on.
@@ -412,6 +438,7 @@ export async function renderApp({
   initialUrl = '/',
   openDb = async (db) => db,
   openQueue = async (db) => db,
+  launch: prepareLaunch,
   server,
   writes: prepareWrites,
   news: prepareNews,
@@ -526,7 +553,14 @@ export async function renderApp({
   keepAwakeMock().deactivateKeepAwake.mockClear();
   scrollCommands();
   jest.useFakeTimers({ now: Date.parse(now) });
-  const router = await renderRouter('./src/app', { initialUrl });
+  const launch = resetLaunchScreen();
+  prepareLaunch?.(launch);
+  // First, as the entry of the app does (index.ts); then again, as `renderRouter` starts the clock
+  // over, and the limit with it. The app lets it leave one frame later at the soonest.
+  holdLaunchScreen();
+  const router = await renderRouter(ROUTES, { initialUrl });
+  holdLaunchScreen();
+  launch.drawn();
   await settle();
   return {
     ...h,
@@ -541,6 +575,7 @@ export async function renderApp({
     notifications,
     tasks,
     morningStore,
+    launch,
     writes,
     pathname: () => router.getPathname(),
     syncs: async (next, token = 'T9') => {

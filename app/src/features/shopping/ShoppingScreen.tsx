@@ -1,20 +1,21 @@
 import { Stack, useRouter } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { confirm } from '@/features/classification/dialogs';
 import { useOpenLibrary } from '@/features/library/openLibrary';
 import { ShelfSection } from '@/features/library/shelves/ShelfSection';
-import { CopyGate } from '@/features/offline/CopyGate';
+import { CopyGate, gateMessages } from '@/features/offline/CopyGate';
 import { listContentTypes } from '@/features/offline/queries';
 import { SyncLine } from '@/features/offline/SyncLine';
 import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useCopyQuery } from '@/features/offline/useCopyQuery';
 import { useShoppingList } from '@/features/offline/useShoppingList';
-import { useRequestSync } from '@/features/offline/useSyncState';
+import { useRequestSync, useSyncSelector } from '@/features/offline/useSyncState';
 import { Button } from '@/ui/Button';
 import type { MenuAction } from '@/ui/ContextMenu';
 import { headerMenu } from '@/ui/headerIcon';
+import { stateIcons } from '@/ui/stateIcons';
 import { StateMessage } from '@/ui/StateMessage';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -208,12 +209,18 @@ function Heading({ title }: { title: string }) {
 /** An empty list the server never gave says nothing of what there is to buy. */
 function NotReceived() {
   const requestSync = useRequestSync();
+  const kind = useSyncSelector((state) => state.kind);
+  // While it is asked again, the reason before stays.
+  const [cause, setCause] = useState(kind);
+  if (kind !== cause && kind !== 'syncing' && kind !== 'resyncing') {
+    setCause(kind);
+  }
+  const { icon, text } =
+    cause === 'tokenRefused' || cause === 'failed'
+      ? gateMessages[cause]
+      : { icon: stateIcons.noAnswer, text: listTexts.notReceivedHint };
   return (
-    <StateMessage
-      icon="icloud.slash"
-      title={listTexts.notReceived}
-      text={listTexts.notReceivedHint}
-    >
+    <StateMessage icon={icon} title={listTexts.notReceived} text={text}>
       <Button label={listTexts.retry} onPress={() => void requestSync()} />
     </StateMessage>
   );

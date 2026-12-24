@@ -13,11 +13,19 @@ const reducedMotion = {
   importNames: ['useReducedMotion', 'ReducedMotionConfig'],
   message: 'Read @/ui/useReducedMotion, which follows iOS (motion-foundation design D6).',
 };
+// The launch screen has one door, the package and the one of expo-router (capture-and-states design D1).
+const launchScreen =
+  'Only @/features/launch/launchScreen keeps the launch screen or lets it leave.';
+const launchDoors = [
+  { name: 'expo-splash-screen', message: launchScreen },
+  { name: 'expo-router', importNames: ['SplashScreen'], message: launchScreen },
+];
 /** What no file may import, whatever its block. */
 const everywhere = {
   paths: [
     ...transitivePackages.map((name) => ({ name, message: transitiveMessage })),
     reducedMotion,
+    ...launchDoors,
   ],
   patterns: [
     { group: transitivePackages.map((name) => `${name}/*`), message: transitiveMessage },
@@ -198,6 +206,28 @@ module.exports = defineConfig([
         'error',
         {
           paths: everywhere.paths.filter((path) => path !== reducedMotion),
+          patterns: [
+            ...everywhere.patterns,
+            appleTargets,
+            symbols,
+            prism,
+            sqlite,
+            fileSystem,
+            notifications,
+            backgroundTasks,
+            ...testOnly,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/features/launch/launchScreen.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: everywhere.paths.filter((path) => !launchDoors.includes(path)),
           patterns: [
             ...everywhere.patterns,
             appleTargets,

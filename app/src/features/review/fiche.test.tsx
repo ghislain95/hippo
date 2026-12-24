@@ -16,6 +16,7 @@ import {
   tipExample,
   tutorialFiche,
 } from '@/features/fiche/__fixtures__/fiche';
+import { toastBottom, toastText } from '@/features/edition/__fixtures__/edition';
 import {
   aCategory,
   aContentType,
@@ -46,6 +47,7 @@ import {
   type App,
 } from '@/testing/renderApp';
 import { aReview } from '@/testing/review';
+import tokens from '@/ui/theme/tokens.json';
 
 import {
   at,
@@ -522,6 +524,38 @@ describe('A fiche opened from a card of the review can be settled there', () => 
 
     expect(fromCard).toBe(screenText(screen.getByTestId('fiche-template')));
     expect(fromCard.split('\n').length).toBeGreaterThan(5);
+  });
+
+  test('A message stands above the bar and « Reprendre », then above the bar of the cards', async () => {
+    await setFontScale(1);
+    const inProgress = { read_status: 'in_progress', read_progress: 0.4 } as const;
+    await showItems([
+      filed('Helm', { ...inProgress, read_progress_at: at('03:00') }),
+      filed('Kafka'),
+    ]);
+    const layOut = (node: ReturnType<typeof screen.getByTestId>, height: number) =>
+      fireEvent(node, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height } } });
+    await layOut(screen.getByTestId('review-bar'), 120);
+    await openCard();
+    await layOut(bar()!, 80);
+    await layOut(screen.getByTestId('fiche-footer'), 44);
+    await press(screen.getByRole('button', { name: /^Ranger, / }));
+    await settle();
+    await press(screen.getByRole('checkbox', { name: /^Cuisine/ }));
+    await settle();
+    await press(screen.getByRole('button', { name: 'OK' }));
+    await settle();
+
+    // The bar, then « Reprendre » with its gap.
+    const usual = tokens.sizes.tabBar + tokens.spacing.sm;
+    expect(toastText()).toBe('Dans À trier.');
+    expect(toastBottom()).toBe(usual + 80 + tokens.spacing.sm + 44);
+    await press(screen.getByRole('button', { name: 'Fermer la reprise' }));
+    expect(toastBottom()).toBe(usual + 80);
+
+    await pressBar('Bien rangé');
+    expect(cardShown()).toBe('Kafka');
+    expect(toastBottom()).toBe(usual + 120);
   });
 
   test('The bar does not count as fiche already seen', async () => {

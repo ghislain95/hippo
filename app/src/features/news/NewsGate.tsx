@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/ui/Button';
-import { Icon } from '@/ui/Icon';
+import { Icon, type IconName } from '@/ui/Icon';
+import { stateIcons } from '@/ui/stateIcons';
 import { StateMessage } from '@/ui/StateMessage';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -26,11 +27,15 @@ type Props = {
 
 const refusedToken = alertFor({ kind: 'tokenRefused' }, 'feed');
 
-const PROBLEMS: Record<ReadProblem, { title: string; text: string }> = {
-  offline: { title: newsTexts.offline, text: newsTexts.setWhenUp },
-  outdated: { title: newsTexts.outdated, text: newsTexts.outdatedText },
-  tokenRefused: { title: refusedToken?.title ?? '', text: refusedToken?.message ?? '' },
-  failed: { title: newsTexts.failed, text: newsTexts.failedText },
+const PROBLEMS: Record<ReadProblem, { icon: IconName; title: string; text: string }> = {
+  offline: { icon: stateIcons.noAnswer, title: newsTexts.offline, text: newsTexts.setWhenUp },
+  outdated: { icon: stateIcons.failed, title: newsTexts.outdated, text: newsTexts.outdatedText },
+  tokenRefused: {
+    icon: stateIcons.tokenRefused,
+    title: refusedToken?.title ?? '',
+    text: refusedToken?.message ?? '',
+  },
+  failed: { icon: stateIcons.failed, title: newsTexts.failed, text: newsTexts.failedText },
 };
 
 /**
@@ -72,7 +77,7 @@ export function NewsGate({ children, always = null }: Props) {
           <StateMessage title={newsTexts.reading} text={newsTexts.readingText} />
         ) : (
           <StateMessage
-            icon={shown === 'offline' ? 'wifi.slash' : 'exclamationmark.triangle'}
+            icon={PROBLEMS[shown].icon}
             title={PROBLEMS[shown].title}
             text={PROBLEMS[shown].text}
           >
@@ -108,10 +113,11 @@ type StaleProps = { problem: ReadProblem; answeredAt: number; children: ReactNod
 function StaleNotice({ problem, answeredAt, children }: StaleProps) {
   const theme = useTheme();
   const now = useNow('minute');
-  const { title, text } = PROBLEMS[problem];
+  const { icon, title, text } = PROBLEMS[problem];
   const age = choicesAge(answeredAt, now);
   return (
     <View
+      testID="stale-notice"
       style={[
         styles.notice,
         {
@@ -129,7 +135,7 @@ function StaleNotice({ problem, answeredAt, children }: StaleProps) {
         style={{ gap: theme.spacing.xs }}
       >
         <View style={[styles.title, { gap: theme.spacing.sm }]}>
-          <Icon name={problem === 'offline' ? 'wifi.slash' : 'exclamationmark.triangle'} />
+          <Icon name={icon} />
           <ThemedText weight="semibold" style={styles.shrink}>
             {title}
           </ThemedText>

@@ -27,24 +27,24 @@ export function LibraryEmpty({ searching, filtering, emptyCopy, onClear }: Props
 
   if (searching || filtering) {
     return (
-      <StateMessage
-        icon="magnifyingglass"
-        title="Aucun résultat"
-        text={reasonOf(searching, filtering)}
-      >
-        <Button label="Retirer les filtres" kind="secondary" onPress={onClear} />
+      <StateMessage mascot="diving" title="Aucun résultat" text={reasonOf(searching, filtering)}>
+        <Button
+          label={filtering ? 'Retirer les filtres' : 'Effacer la recherche'}
+          kind="secondary"
+          onPress={onClear}
+        />
       </StateMessage>
     );
   }
   return emptyCopy ? (
     <StateMessage
-      icon="tray"
+      mascot="awake"
       title="Encore rien à ranger"
       text="Partage un lien depuis Safari ou Instagram. Hippo le rangera cette nuit."
     >
       <Button label="Capturer" onPress={() => router.navigate('/capture')} />
     </StateMessage>
   ) : (
-    <StateMessage icon="tray" title="Rien ici" text="Aucun élément ne correspond." />
+    <StateMessage icon="tray" title="Rien ici" text="Aucun élément pour l'instant." />
   );
 }

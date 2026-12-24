@@ -3,7 +3,6 @@ import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-nat
 import { Button } from '@/ui/Button';
 import { FormSection } from '@/ui/FormSection';
 import { ThemedText } from '@/ui/ThemedText';
-import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { formatOf, type Photo } from './captureForm';
@@ -36,37 +35,33 @@ export function ImageForm({
 }: Props) {
   const theme = useTheme();
   return (
-    <>
-      <FormSection>
-        <View style={{ padding: theme.spacing.lg, gap: theme.spacing.sm }}>
-          {choosing ? (
-            <View
-              style={[styles.choosing, { gap: theme.spacing.sm, minHeight: theme.sizes.target }]}
-            >
-              <ActivityIndicator accessible={false} color={theme.colors.textMuted} />
-              <ThemedText size="callout" color="textMuted" style={styles.choosingText}>
-                {captureTexts.choosing}
+    <FormSection error={noteError}>
+      <View style={{ padding: theme.spacing.lg, gap: theme.spacing.sm }}>
+        {choosing ? (
+          <View style={[styles.choosing, { gap: theme.spacing.sm, minHeight: theme.sizes.target }]}>
+            <ActivityIndicator accessible={false} color={theme.colors.textMuted} />
+            <ThemedText size="callout" color="textMuted" style={styles.choosingText}>
+              {captureTexts.choosing}
+            </ThemedText>
+          </View>
+        ) : photo.kind === 'chosen' ? (
+          <ChosenPhoto photo={photo} error={photoError} onChoose={onChoose} disabled={disabled} />
+        ) : (
+          <>
+            {photoError === null ? null : (
+              <ThemedText size="callout" color="danger">
+                {photoError}
               </ThemedText>
-            </View>
-          ) : photo.kind === 'chosen' ? (
-            <ChosenPhoto photo={photo} error={photoError} onChoose={onChoose} disabled={disabled} />
-          ) : (
-            <>
-              {photoError === null ? null : (
-                <ThemedText size="callout" color="danger">
-                  {photoError}
-                </ThemedText>
-              )}
-              <Button
-                label={captureTexts.choosePhoto}
-                kind="secondary"
-                disabled={disabled}
-                onPress={onChoose}
-              />
-            </>
-          )}
-        </View>
-      </FormSection>
+            )}
+            <Button
+              label={captureTexts.choosePhoto}
+              kind="secondary"
+              disabled={disabled}
+              onPress={onChoose}
+            />
+          </>
+        )}
+      </View>
       <CaptureNoteField
         value={note}
         onChangeText={onChangeNote}
@@ -74,7 +69,7 @@ export function ImageForm({
         error={noteError}
         disabled={disabled}
       />
-    </>
+    </FormSection>
   );
 }
 
@@ -85,27 +80,30 @@ type ChosenProps = {
   disabled: boolean;
 };
 
-/** The photo chosen: its thumbnail, its format and size, then what makes it fit or not. */
+/**
+ * The photo chosen, whole: a wrong choice is seen before « Enregistrer ». Under it its format and its
+ * size, then what makes it fit or not.
+ */
 function ChosenPhoto({ photo, error, onChoose, disabled }: ChosenProps) {
   const theme = useTheme();
-  const stacked = useAccessibilityTextSize();
   const format = formatOf(photo.extension);
-  const side = theme.sizes.target * 2;
   return (
-    <View style={[stacked ? undefined : styles.row, { gap: theme.spacing.md }]}>
+    <View style={{ gap: theme.spacing.md }}>
       {/* Decorative: the caption tells what was chosen. */}
       <Image
+        testID="photo-preview"
         source={{ uri: photo.uri }}
         accessible={false}
-        resizeMode="cover"
+        accessibilityElementsHidden
+        resizeMode="contain"
         style={{
-          width: side,
-          height: side,
+          width: '100%',
+          height: theme.sizes.photoPreview,
           borderRadius: theme.radius.control,
           backgroundColor: theme.colors.background,
         }}
       />
-      <View style={stacked ? undefined : styles.caption}>
+      <View>
         {format === null ? null : (
           <ThemedText weight="semibold">{imageCaption(format, photo.size)}</ThemedText>
         )}
@@ -136,12 +134,6 @@ function ChosenPhoto({ photo, error, onChoose, disabled }: ChosenProps) {
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-  },
-  caption: {
-    flex: 1,
-  },
   choosing: {
     alignItems: 'center',
     flexDirection: 'row',

@@ -2,7 +2,8 @@ import { useState } from 'react';
 
 import { SettingsRow } from '@/features/settings/SettingsRow';
 import { RowGroup } from '@/ui/RowGroup';
-import { ThemedText } from '@/ui/ThemedText';
+import { stateIcons } from '@/ui/stateIcons';
+import { StateMessage } from '@/ui/StateMessage';
 import { useFocusWhen } from '@/ui/useFocusWhen';
 import { useNow } from '@/ui/useNow';
 
@@ -23,7 +24,7 @@ export function FeedScreen({ feedId }: { feedId: number }) {
       {(choices, editable) => {
         const feed = feedOf(choices, feedId);
         return feed === null ? (
-          <ThemedText color="textMuted">{newsTexts.feedGone}</ThemedText>
+          <StateMessage icon={stateIcons.gone} title={newsTexts.feedGone} />
         ) : (
           <FeedPage choices={choices} feed={feed} editable={editable} />
         );

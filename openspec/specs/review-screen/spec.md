@@ -235,7 +235,7 @@ A completion without answer SHALL say « Pas de réseau » and « La revue n'a p
 - **THEN** « Accès refusé » and « Le token de l'appli ne correspond plus au serveur. Reconstruis l'appli. » are said
 
 ### Requirement: The review screen says when it cannot show a review
-Without an answer to `GET /api/review` within 15 seconds, or with `502`, `503` or `504`, the screen SHALL show « Pas de réseau », « La revue se fait avec le serveur. Tes éléments restent lisibles dans la Bibliothèque. » and « Réessayer », which reads the review again; « Terminer » is not offered then. A `401` SHALL show « Accès refusé »; any other error SHALL show « Revue indisponible » with its HTTP status and « Réessayer » (RG-73, RG-97, ADR-0018).
+Without an answer to `GET /api/review` within 15 seconds, or with `502`, `503` or `504`, the screen SHALL show « Pas de réseau », « La revue se fait avec le serveur. Tes éléments restent lisibles dans la Bibliothèque. » and « Réessayer », which reads the review again; « Terminer » is not offered then. A `401` SHALL show « Accès refusé » with « Réessayer »; any other error SHALL show « Revue indisponible » with its HTTP status and « Réessayer » (RG-73, RG-97, ADR-0018).
 
 #### Scenario: The review offline says so and can be read again
 - **GIVEN** a copy with an item analysed since the last review, and a server that does not answer the review
@@ -249,7 +249,7 @@ Without an answer to `GET /api/review` within 15 seconds, or with `502`, `503` o
 
 #### Scenario: A refused token is shown on the screen
 - **WHEN** the review screen is opened and the server answers the review with `401`
-- **THEN** « Accès refusé » is shown, without « Terminer »
+- **THEN** « Accès refusé » is shown with « Réessayer », without « Terminer »
 
 #### Scenario: A server error is shown with its status
 - **WHEN** the review screen is opened and the server answers the review with `500`

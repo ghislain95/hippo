@@ -216,7 +216,12 @@ describe('The finish of an edition deleted meanwhile is dropped silently', () =>
       const h = await offline();
       const said: unknown[] = [];
       h.engine.onRefusals((refusals) => said.push(refusals));
-      h.engine.onCaptureNotice((notice) => said.push(notice));
+      h.engine.onCaptureNotice((notice) => {
+        // The note sent after the finish is settled: nothing the app says by itself.
+        if (notice.kind !== 'settled') {
+          said.push(notice);
+        }
+      });
       await h.engine.finishEdition(DAY);
       await h.engine.capture({ kind: 'note', note: 'Idée', isPrivate: false });
       await h.engine.idle();

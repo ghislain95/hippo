@@ -7,6 +7,9 @@ import type {
 } from '@/features/offline/captures';
 import { formatTime } from '@/ui/dates';
 
+/** Never at the end of a line. */
+const nb = '\u00a0';
+
 export const captureTexts = {
   title: 'Capturer',
   cancel: 'Annuler',
@@ -63,6 +66,19 @@ export const noticeTexts = {
   imageLost: "Une image n'a pas pu partir",
   imageLostMessage:
     "iOS a fait de la place et l'a effacée avant l'envoi. Elle est toujours dans Photos : capture-la de nouveau.",
+} as const;
+
+/**
+ * What became of a capture, once the sheet is closed. « Enregistré » is what the server accepted
+ * only, in the words of the share extension; a private one never waits for the night (RG-12).
+ */
+export const saidTexts = {
+  filed: 'Enregistré. Hippo le range dans la nuit.',
+  private: 'Enregistré. Privé : il attend dans À trier.',
+  refused: `Hippo a refusé cette capture. La raison est dans «${nb}${toSendTexts.title}${nb}».`,
+  /** Its request is under way: nothing tells yet that it will arrive. */
+  sending: 'Envoi en cours…',
+  kept: "Gardé sur l'iPhone. Il partira dès que possible.",
 } as const;
 
 const MEGABYTE = 1_048_576;
