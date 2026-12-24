@@ -1,4 +1,5 @@
 // « À envoyer » at the top of the shelves (library-shelves, RG-06, RG-96).
+import { setFontScale, setPhone, SHOWN } from '@/features/library/__fixtures__/entries';
 import { anItem } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { captureLink, captureNote } from '@/features/capture/__fixtures__/sheet';
@@ -18,6 +19,7 @@ import {
 
 afterEach(async () => {
   jest.restoreAllMocks();
+  await setFontScale();
   await tearDown();
 });
 
@@ -36,7 +38,9 @@ async function offlineLibrary(content: AppOptions['content'], capture: () => Pro
   await settle();
 }
 
-describe('The shelves show the captures to send first', () => {
+describe.each(SHOWN)('The shelves show the captures to send first, %s', (_, scale) => {
+  beforeEach(() => setPhone(402, scale));
+
   test('The block is above the shortcuts', async () => {
     await offlineLibrary({ items: [anItem(), anItem()] }, () =>
       captureLink('https://example.com/a'),

@@ -2,7 +2,7 @@
 import { act, screen } from 'expo-router/testing-library';
 import { AccessibilityInfo, Animated } from 'react-native';
 
-import { setFontScale } from '@/features/library/__fixtures__/entries';
+import { setFontScale, setPhone, SHOWN } from '@/features/library/__fixtures__/entries';
 import {
   aCategory,
   anItem,
@@ -1063,7 +1063,9 @@ describe('A category is arranged without dragging', () => {
   });
 });
 
-describe('Every list of categories has the same order', () => {
+describe.each(SHOWN)('Every list of categories has the same order, %s', (shown, scale) => {
+  beforeEach(() => setPhone(402, scale));
+
   test('Every list follows the order of the user', async () => {
     const categories: Category[] = [
       { ...ACTUS, position: 3 },
@@ -1104,7 +1106,10 @@ describe('Every list of categories has the same order', () => {
 
     await pressTab('library');
     await press(shelf('Tech'));
-    expect(shelved()).toEqual([...ORDER, 'Zoo']);
+    // Two tiles by line, and what Tech unfolds under its own.
+    expect(shelved()).toEqual(
+      shown === 'in tiles' ? ['Tech', 'Cuisine', 'IA', 'Dev', 'Actus', 'Zoo'] : [...ORDER, 'Zoo'],
+    );
 
     await open('/arrange?unfolded=9');
     expect(listed()).toEqual(ORDER);

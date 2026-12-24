@@ -35,15 +35,32 @@ export function categoryColour(
   return SHADES.get(upper)?.[scheme] ?? readable(upper, scheme);
 }
 
+/** A surface filled with the colour of a category, and what is drawn on it. */
+export type CategoryFill = {
+  fill: string;
+  /** What is written on it. */
+  on: string;
+  /**
+   * The curves that pass under what is written, its opposite: in the colour of the texts, they would
+   * leave them 2.7:1 (library-tiles design D3).
+   */
+  curves: string;
+};
+
 /**
  * A surface filled with the colour of a category, the same in both themes, and what is written on
  * it: white, or ink on the ochre. Without a category, the teal of the light theme.
  */
-export function categoryFill(colour: string | null | undefined): { fill: string; on: string } {
+export function categoryFill(colour: string | null | undefined): CategoryFill {
   const fill = SHADES.get(colour?.toUpperCase() ?? '')?.fill;
+  const ink = tokens.colors.light.text;
   return fill === undefined
-    ? { fill: categoryColour(colour, 'light', tokens.colors.light.accent), on: WHITE }
-    : { fill, on: tokens.colors.light.text };
+    ? {
+        fill: categoryColour(colour, 'light', tokens.colors.light.accent),
+        on: WHITE,
+        curves: ink,
+      }
+    : { fill, on: ink, curves: WHITE };
 }
 
 /** `colour` mixed by the smallest 5 % step that reads at 4.5:1 on a card of the theme. */

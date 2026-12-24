@@ -78,12 +78,13 @@ const mockApp: {
   menuChildren: Record<string, unknown>[];
   /**
    * The titles of the actions of each context menu drawn, by the `testID` and the accessibility
-   * label of its child, with what each action does.
+   * label of its child, with what each action does and what is written above them.
    */
   menuTitles: {
     testID: unknown;
     label: unknown;
     titles: string[];
+    heading: string | undefined;
     actions: { title: string; disabled?: boolean; onPress: () => void }[];
   }[];
   /** What the clipboard gives: its text, empty without any; an error when it cannot be read. */
@@ -138,9 +139,11 @@ jest.mock('@/features/library/openLibrary', () => {
 jest.mock('@/ui/ContextMenu', () => ({
   ContextMenu: ({
     actions,
+    title,
     children,
   }: {
     actions: { title: string; disabled?: boolean; onPress: () => void }[];
+    title?: string;
     children: ReactElement<Record<string, unknown>>;
   }) => {
     if (children.props.role === undefined) {
@@ -151,6 +154,7 @@ jest.mock('@/ui/ContextMenu', () => ({
       testID: children.props.testID,
       label: children.props.accessibilityLabel,
       titles: actions.map((action) => action.title),
+      heading: title,
       actions,
     });
     return children;
@@ -1058,6 +1062,11 @@ export function menuTitlesOf(testID: string): string[] | null {
  */
 export function menuTitlesLabelled(label: string): string[] | null {
   return lastMenuLabelled(label)?.titles ?? null;
+}
+
+/** What is written above the actions of the native menu of the child labelled `label…`: the AI's reason. */
+export function menuHeadingLabelled(label: string): string | undefined {
+  return lastMenuLabelled(label)?.heading;
 }
 
 /** The titles of the actions greyed in the native menu of the child labelled `label…`, in order. */

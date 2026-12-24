@@ -2,14 +2,21 @@
 // Reanimated.
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useRef } from 'react';
-import { AccessibilityInfo, Text, type ScrollViewInstance } from 'react-native';
+import { AccessibilityInfo, Text, type FlatList, type ScrollViewInstance } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { drawnStyle } from '@/testing/motion';
 import { followNativeScroll } from '@/testing/nativeScroll';
 import { Screen } from '@/ui/Screen';
 
-import { useFollowedScroll, useParallax, useScrollPosition, useStretch } from './scroll';
+import {
+  useFollowedList,
+  useFollowedScroll,
+  useParallax,
+  useScrollPosition,
+  useStretch,
+  type FollowedList,
+} from './scroll';
 
 jest.unmock('react-native-reanimated');
 
@@ -28,6 +35,29 @@ function Scene({ from }: { from?: number }) {
 }
 
 const onScroll = jest.fn();
+let list: FollowedList | null = null;
+let rows: FlatList<string> | null = null;
+
+/** A list under a bar 200 points high, which keeps its own `onScroll`. */
+function Listed() {
+  const own = useRef<FlatList<string> | null>(null);
+  const { ref, followed } = useFollowedList(own);
+  return (
+    <Animated.FlatList
+      ref={ref}
+      testID="list"
+      data={['Contenu']}
+      renderItem={({ item }) => <Text>{item}</Text>}
+      onScroll={onScroll}
+      onLayout={() => {
+        rows = own.current;
+        list = followed;
+        followed.bar.set(200);
+      }}
+    />
+  );
+}
+
 let view: ScrollViewInstance | null = null;
 let take: () => void;
 
@@ -173,6 +203,29 @@ test('a screen that is followed keeps its own scroll view and its own onScroll',
     nativeEvent: { contentOffset: { x: 0, y: 12 } },
   });
 
+  expect(onScroll).toHaveBeenCalledTimes(1);
+});
+
+test('a list that is followed tells how far it is from its top, and keeps its own onScroll', async () => {
+  const scroll = followNativeScroll();
+  await render(<Listed />);
+  await fireEvent(screen.getByTestId('list'), 'layout', {
+    nativeEvent: { layout: { x: 0, y: 0, width: 402, height: 874 } },
+  });
+  // iOS has told nothing yet: it is at its top.
+  expect(list?.distance.get()).toBe(0);
+  expect(rows?.scrollToOffset).toEqual(expect.any(Function));
+
+  const told: (number | undefined)[] = [];
+  for (const y of [-200, 0, -260]) {
+    await scroll(y);
+    told.push(list?.distance.get());
+  }
+  expect(told).toEqual([0, 200, 0]);
+
+  await fireEvent.scroll(screen.getByTestId('list'), {
+    nativeEvent: { contentOffset: { x: 0, y: 12 } },
+  });
   expect(onScroll).toHaveBeenCalledTimes(1);
 });
 
