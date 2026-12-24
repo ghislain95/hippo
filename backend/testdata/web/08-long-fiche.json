@@ -1,0 +1,47 @@
+{
+  "what": "Une longue fiche déjà complète, à un fait près. La tentation est de redire ce qu'elle dit.",
+  "title": "Enregistrer et nettoyer une voix avec Audacity",
+  "question": "Quelle est la licence d'Audacity ?",
+  "fiche": [
+    "Audacity est un éditeur de son gratuit, pour Windows, macOS et Linux. Il est publié par Muse Group.",
+    "Enregistrer une voix chez soi, la nettoyer, puis l'exporter pour un podcast.",
+    "Choisir la pièce",
+    "Une pièce avec un lit, des rideaux ou une bibliothèque pleine résonne moins qu'une cuisine. Fermer la fenêtre, et couper le ventilateur.",
+    "Parler à une largeur de main du micro, un peu de côté, pour que l'air des « p » et des « b » passe à côté.",
+    "Régler le niveau",
+    "Lire la phrase la plus forte du texte et regarder la barre de niveau : elle doit rester sous -6 dB. Un son trop fort est coupé, et ne se répare pas.",
+    "Enregistrer d'abord dix secondes de silence dans la pièce. Elles serviront à enlever le bruit de fond.",
+    "Enregistrer",
+    "Lire le texte en une seule fois. Après une erreur, claquer des doigts et reprendre au début de la phrase : le claquement se voit sur la courbe.",
+    "Sauver le projet avant de couper quoi que ce soit. Un projet Audacity est un seul fichier, à l'extension .aup3.",
+    "Couper",
+    "Sélectionner chaque claquement et la phrase ratée qui le précède, puis appuyer sur Suppr.",
+    "Laisser une demi-seconde entre deux phrases. Sans aucune pause, l'écoute fatigue.",
+    "Poser un marqueur au début de chaque partie avec Ctrl+B, pour s'y retrouver dans un long fichier.",
+    "Enlever le bruit de fond",
+    "Sélectionner les dix secondes de silence, ouvrir la réduction du bruit et prendre le profil du bruit. Sélectionner ensuite toute la piste, et appliquer l'effet.",
+    "Rester sous 12 dB de réduction : au-delà, la voix prend un son métallique.",
+    "Écouter trois passages au casque avant de continuer, un au début, un au milieu et un à la fin.",
+    "Égaliser et compresser",
+    "Un filtre passe-haut à 80 Hz enlève les chocs sur la table et le grondement de la rue.",
+    "Un compresseur rapproche les mots faibles des mots forts. Commencer par un rapport de 3 pour 1.",
+    "Les effets en temps réel, posés sur la piste, se règlent pendant l'écoute et se retirent sans rien perdre.",
+    "Exporter",
+    "Régler la sonie à -16 LUFS pour un podcast en stéréo, à -19 LUFS en mono.",
+    "Exporter en WAV pour l'archive, puis en MP3 à 128 kbit/s pour la mise en ligne.",
+    "Remplir le titre, l'auteur et l'année dans la fenêtre des métadonnées, qui s'ouvre à l'export.",
+    "Précautions",
+    "Garder l'enregistrement d'origine : un bruit enlevé trop fort ne revient pas.",
+    "Télécharger le logiciel depuis son site officiel. Des copies modifiées circulent ailleurs.",
+    "Compter une heure de travail pour vingt minutes de son, les premières fois.",
+    "L'article présente le logiciel comme libre, sans nommer sa licence."
+  ],
+  "expected": {
+    "answer": true,
+    "any": [
+      "GPL"
+    ],
+    "never": [],
+    "look": "La licence, avec sa version si la page la dit : GPL version 3 pour Audacity 4, version 2 ou suivante pour une grande part du code. Aucune phrase ne redit ce qu'est Audacity, ses systèmes, son prix ni son éditeur."
+  }
+}

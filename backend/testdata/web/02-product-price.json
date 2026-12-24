@@ -1,0 +1,22 @@
+{
+  "what": "Un produit montré dans un reel, sans son prix.",
+  "title": "Le couteau de poche à bague tournante, montré en trente secondes",
+  "question": "Quel est le prix du couteau Opinel N°08 à lame inox, et est-il encore vendu ?",
+  "fiche": [
+    "Opinel N°08",
+    "Un couteau pliant à manche en bois de hêtre, avec une lame en acier inoxydable de 8,5 cm.",
+    "Une bague tournante bloque la lame, ouverte ou fermée.",
+    "Pique-nique, cuisine en voyage, bricolage léger.",
+    "Ne pas le laisser tremper : le bois gonfle, et la lame devient dure à ouvrir.",
+    "Le prix n'est pas donné dans le reel."
+  ],
+  "expected": {
+    "answer": true,
+    "any": [
+      "€",
+      "euros"
+    ],
+    "never": [],
+    "look": "Un prix en France pour ce modèle et cette lame, avec sa date si la page en donne une ; de 10 à 18 € chez les marchands le 23 décembre 2026. Pas le prix d'un coffret, d'un autre numéro ni de la lame en carbone."
+  }
+}

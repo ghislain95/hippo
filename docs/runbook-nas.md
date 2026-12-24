@@ -209,7 +209,7 @@ Conventions de ce document :
    | `BATCH_SCHEDULE` | `"0 2 * * *"` (heure de Paris) |
    | `BACKUP_SCHEDULE` | `"0 3 * * *"` (heure de Paris) ; seule la forme quotidienne `M H * * *` est acceptée, toute autre empêche Hippo de démarrer |
    | `BACKUP_HOST_DIR` | `/<volume>/Sauvegardes/hippo`, le dossier de la section 1, point 4 ; obligatoire, le compose refuse de démarrer sans. Jamais `BACKUP_DIR` ni `DATA_DIR` dans ce fichier : l'image les fixe |
-   | `MONTHLY_BUDGET_USD` | `5` (au-delà, plus d'analyse jusqu'au 1er du mois suivant, RG-81) |
+   | `MONTHLY_BUDGET_USD` | `7` (au-delà, plus d'analyse jusqu'au 1er du mois suivant, RG-81) |
    | `TZ` | `Europe/Paris` |
    | `TS_AUTHKEY` | la clé de la section 3, puis **effacée** après l'enrôlement (section 4) |
    | `HIPPO_IMAGE_TAG` | `sha-<7 caractères>` du point 3 ; obligatoire, le compose refuse de démarrer sans. C'est aussi le frein à main de la mise à jour automatique : `latest` la met en marche, un `sha-…` la suspend (section 11) |
@@ -682,6 +682,7 @@ Juste avant, une ligne `purge tombstones` : les suppressions de plus de 30 jours
 | Aucun reel n'est écouté, ou une ligne `reel voice` avec `unavailable` | section 13 |
 | Aucun écran de reel n'est lu, ou une ligne `reel screen` avec `unavailable` ou `unreadable` | section 13, « L'écran des reels » |
 | Aucun lien entre deux fiches, ou une ligne `related items` avec `stopped_by` | section 14 |
+| Aucun « Trouvé sur le web » sous les nouvelles fiches, ou une ligne `web supplement` avec `stopped_by` | section 15 |
 | Pas de ligne `news edition made` le matin | section 12, « L'édition du matin » |
 | Pas de ligne de la nuit dans le journal de mise à jour | NAS éteint à 4 h (pas de rattrapage) ; ligne cron ou script effacés par une mise à jour d'UGOS, ou `cron` arrêté : section 11, « Après chaque mise à jour d'UGOS » ; sinon le script s'est arrêté avant d'écrire : le lancer à la main (section 11, « Mettre en marche », point 2) et lire ce qu'il affiche |
 | `failed` dans le journal de mise à jour | le tableau des `reason`, section 11 |
@@ -1110,3 +1111,50 @@ Une ligne par suivi qui a comparé des fiches : `comparisons` et `links` disent 
 Une ligne `comparison over its reserve` dit qu'un appel a coûté plus que ce que Hippo avait réservé pour lui (tokens, coût et réserve, sans contenu) : la signaler, l'estimation est à revoir.
 
 `no_time`, `daily_bound` et `budget_reached` ne donnent une ligne que si une comparaison est partie avant dans le même suivi.
+
+## 15. Le web
+
+Ajoutée le 23 décembre 2026 par le change `web-supplement` (RG-143, [ADR-0055](adr/0055-complement-web-a-part.md)). Après l'analyse d'un lien public qui laisse une question, au suivi suivant (toutes les 15 minutes), Hippo la fait chercher sur internet par l'IA d'analyse et montre ce qu'elle trouve à part, sous la fiche. C'est la même clé `ANTHROPIC_API_KEY`. Une recherche coûte 0,01 $, et une fiche complétée environ 0,015 $ avec ses tokens (mesuré le 24 décembre 2026) ; 3 $ au plus par mois.
+
+### Une fois : la console et le budget
+
+1. **La console d'Anthropic** : <https://platform.claude.com/settings/capabilities>. « Web search » doit être activé ; il l'est d'office. Au même endroit, vérifier que le crédit prépayé suffit et que la limite de dépense du mois, s'il y en a une, est d'au moins 7 $. La recharge automatique reste coupée ([ADR-0021](adr/0021-garde-fous-couts.md)).
+2. **Le budget du NAS** passe de 5 à 7 $. En SSH sur le NAS, de préférence avant la mise à jour de 4 h qui apporte le change :
+
+   ```bash
+   HIPPO_DIR=/<volume>/docker/hippo
+   sudo sed -i 's/^MONTHLY_BUDGET_USD=.*/MONTHLY_BUDGET_USD=7/' "$HIPPO_DIR/.env"
+   sudo grep -n '^MONTHLY_BUDGET_USD=' "$HIPPO_DIR/.env"
+   sudo ls -ln "$HIPPO_DIR/.env"
+   ```
+
+   Attendu : une seule ligne, `MONTHLY_BUDGET_USD=7` ; puis `-rw-------`, `0 0`, sans `+`. Aucune ligne trouvée : rien à faire, 7 est la valeur par défaut. Rien à redémarrer : la prochaine mise à jour lance la nouvelle version avec cette valeur. Le lendemain, Réglages › Coût du mois dit « … sur 7 $ ».
+
+   Si la mise à jour est déjà passée, la valeur est prise à la suivante. Pour l'avoir tout de suite : le frein à main (section 11), puis `up -d`, comme pour la clé de Mistral (section 13, « Poser la clé »).
+3. **L'essai de la consigne** est fait (23 et 24 décembre 2026) : rien à lancer. Il ne se rejoue que si la consigne change, sur accord ; le seuil est dans [`eval-set.md`](prompt/eval-set.md#lessai-de-la-recherche-sur-internet).
+
+### Lire les lignes
+
+Sur le NAS :
+
+```bash
+sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" logs --since 24h hippo | grep '"msg":"web supplement"'
+```
+
+Une ligne par suivi qui a cherché, ou qu'un plafond a arrêté : `calls` dit combien d'éléments ont été cherchés, `searches` combien de recherches sont facturées, `supplements` combien de fiches ont un complément, `empty` les réponses qui n'ont rien trouvé de sûr, `cut` celles que l'IA a coupées ou refusé d'écrire (un nombre qui revient à chaque suivi est une anomalie), `left_out` celles dont toutes les phrases ont été écartées par les contrôles, `waiting` les éléments qui attendent, `cost_usd` le prix. Aucune ligne : aucune analyse n'a laissé de question, ce qui est courant.
+
+| `stopped_by` | Sens | Que faire |
+| --- | --- | --- |
+| absent | tout ce qui attendait a été cherché | rien |
+| `no_time` | les 30 premières secondes de l'étape sont passées : le reste part au suivi suivant | rien |
+| `daily` | 10 recherches en 24 heures : le reste attend | rien |
+| `cap` | le web aurait dépassé 3 $ ce mois-ci : plus aucune recherche jusqu'au 1er | rien ; les analyses continuent |
+| `budget` | il reste moins de 1 $ du budget du mois, gardé pour les analyses | rien, ou augmenter `MONTHLY_BUDGET_USD` |
+| `outage`, avec `status` 400, 401, 402, 403, 404 ou 429 | recherche désactivée dans la console, clé refusée, crédit épuisé ou limite atteinte ; plus aucune recherche pendant 6 heures | la console d'Anthropic, point 1 ci-dessus |
+| `outage`, sans `status` ou avec 500 et plus | panne ou surcharge d'Anthropic, ou recherche indisponible (`error_type`) ; reprise seule après 6 heures | rien |
+| `stopped` | le service s'arrêtait | rien ; repris au démarrage |
+| `failed` | la base a refusé une écriture | section 10, et vérifier la place du volume |
+
+### Un document privé partagé par lien
+
+Un document en ligne ouvert « à toute personne qui a le lien » est, pour Hippo, une page publique : capturé sans « Privé », il est lu, analysé et peut laisser une question, cherchée sur internet avec le titre et le texte de sa fiche. Hippo ne peut pas le deviner. **Cocher « Privé » à la capture** : rien ne part alors, ni à l'analyse, ni à la recherche (RG-12). Coché après coup, plus rien ne part, mais ce qui est déjà parti ne se rattrape pas.

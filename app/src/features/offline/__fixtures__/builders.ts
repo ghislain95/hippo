@@ -9,6 +9,7 @@ export type Category = components['schemas']['Category'];
 export type ContentType = components['schemas']['ContentType'];
 export type Tag = components['schemas']['Tag'];
 export type Cover = components['schemas']['Cover'];
+export type WebSupplement = components['schemas']['WebSupplement'];
 export type SyncPage = components['schemas']['SyncPage'];
 export type Fiche = components['schemas']['Fiche'];
 export type Edition = components['schemas']['Edition'];
@@ -81,6 +82,7 @@ export function anItem(overrides: Partial<Item> = {}): Item {
     assets: [],
     cover: null,
     related: [],
+    web_supplement: null,
     created_at: '2026-11-01T10:00:00Z',
     updated_at: '2026-11-01T10:00:00Z',
     extracted_at: null,
@@ -99,6 +101,26 @@ export function aCover(id: string, overrides: Partial<Cover> = {}): Cover {
 /** `item` as a server older than the covers answered it: without the member. */
 export function beforeCovers(item: Item): Item {
   const { cover: _, ...older } = item;
+  return older as Item;
+}
+
+/** What was found on the web about an item (RG-143): by default one sentence, that cites one page. */
+export function aWebSupplement(overrides: Partial<WebSupplement> = {}): WebSupplement {
+  return {
+    searched_at: '2026-12-22T09:00:00Z',
+    sentences: [
+      {
+        text: 'Orane est sous licence MIT.',
+        sources: [{ site: 'orane.example', url: 'https://orane.example/licence' }],
+      },
+    ],
+    ...overrides,
+  };
+}
+
+/** `item` as a server older than the web supplement answered it: without the member. */
+export function beforeWebSupplements(item: Item): Item {
+  const { web_supplement: _, ...older } = item;
   return older as Item;
 }
 

@@ -1,8 +1,10 @@
+import type { components } from '@/api/schema.gen';
 import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 import { sha256Hex } from '@/features/offline/sha256';
+import { indexedFiche } from '@/features/offline/webSupplement';
 
 /** The schema version of the copy this build creates (`PRAGMA user_version`, design D3). */
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 /** The live copy's tables, or the next copy's a full sync fills (design D8). */
 export type CopyTarget = 'live' | 'next';
@@ -154,6 +156,24 @@ export async function indexItemCategories(tx: CacheExecutor): Promise<void> {
 }
 
 /**
+ * Indexes again the items of a target that hold a web supplement, their sentences with their fiche
+ * as `writeItemRow` indexes them (web-supplement design D11). The other columns of the index stay:
+ * they show the pending writes. Its tables do not change: `createNextCopy` has no step for it.
+ */
+async function indexWebSupplements(tx: CacheExecutor, target: CopyTarget): Promise<void> {
+  const { items, fts } = tablesOf(target);
+  const rows = await tx.all<{ key: number; item: string }>(
+    `SELECT key, item FROM ${items} WHERE json_type(item, '$.web_supplement.sentences') = 'array'`,
+  );
+  for (const { key, item } of rows) {
+    await tx.run(`UPDATE ${fts} SET fiche = ? WHERE rowid = ?`, [
+      indexedFiche(JSON.parse(item) as components['schemas']['Item']),
+      key,
+    ]);
+  }
+}
+
+/**
  * The migrations, in order: entry n brings a copy from version n to n + 1. A later version adds
  * an entry, it never edits one (design D4). Exported for the migration tests only.
  */
@@ -290,6 +310,15 @@ export const MIGRATIONS: readonly ((tx: CacheExecutor) => Promise<void>)[] = [
         analyzed_ms INTEGER,
         last_review_at TEXT
       ) STRICT;`);
+  },
+  // Entry 13 (web-supplement design D11): what was found on the web is searched. The NAS updates
+  // itself, the app does not: an older app stored the supplements it received without indexing them,
+  // and no later sync brings those items again.
+  async (tx) => {
+    await indexWebSupplements(tx, 'live');
+    if (await hasTable(tx, tablesOf('next').items)) {
+      await indexWebSupplements(tx, 'next');
+    }
   },
 ];
 

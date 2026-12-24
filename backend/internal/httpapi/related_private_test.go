@@ -24,13 +24,13 @@ import (
 // D6): from the capture to an AI service that keeps every byte, the extraction worker, the pass and
 // SQLite being real. Every name, text and address is invented.
 
-// comparer is the AI service of a comparing fixture: the comparisons of two fiches go to a fake of their
-// own, the analyses and the batches to that of the fixture, which keeps their bodies; analysis is what
-// an analysis answers.
+// comparer is the AI service of a comparing fixture: the comparisons of two fiches and the web searches go
+// to a fake of their own each, the analyses and the batches to that of the fixture, which keeps their
+// bodies; analysis is what an analysis answers.
 type comparer struct {
 	*analysistest.Analyzer
-	comparisons *analysistest.Analyzer
-	analysis    analysis.Result
+	comparisons, searches *analysistest.Analyzer
+	analysis              analysis.Result
 }
 
 func (c *comparer) Message(ctx context.Context, body io.ReadSeeker, size int64) (analysis.Result, error) {
@@ -41,6 +41,9 @@ func (c *comparer) Message(ctx context.Context, body io.ReadSeeker, size int64) 
 	if bytes.Contains(raw, []byte(`"name":"`+prompt.RelateFiches+`"`)) {
 		return c.comparisons.Message(ctx, bytes.NewReader(raw), size)
 	}
+	if bytes.Contains(raw, []byte(`"name":"web_search"`)) {
+		return c.searches.Message(ctx, bytes.NewReader(raw), size)
+	}
 	if _, err := c.Analyzer.Message(ctx, bytes.NewReader(raw), size); !errors.Is(err, analysistest.ErrLost) {
 		return analysis.Result{}, err // no script: the body is recorded, its answer is ours
 	}
@@ -50,12 +53,12 @@ func (c *comparer) Message(ctx context.Context, body io.ReadSeeker, size int64) 
 // comparing is a fixture whose follow-up compares the fiches.
 type comparing struct {
 	fixture
-	service     *comparer
-	comparisons *analysistest.Analyzer
-	pages       *http.ServeMux
+	service               *comparer
+	comparisons, searches *analysistest.Analyzer
+	pages                 *http.ServeMux
 }
 
-func newComparing(t *testing.T) *comparing {
+func newComparing(t *testing.T, configure ...func(*analysis.PassConfig)) *comparing {
 	t.Helper()
 	f := &comparing{pages: http.NewServeMux()}
 	f.fixture = newAnalysisFixture(t, func(cfg *analysis.PassConfig) {
@@ -63,9 +66,12 @@ func newComparing(t *testing.T) *comparing {
 		if err != nil {
 			t.Fatal(err)
 		}
-		cfg.Related, f.comparisons = &related, analysistest.New(cfg.Now)
-		f.service = &comparer{Analyzer: cfg.Analyzer.(*analysistest.Analyzer), comparisons: f.comparisons}
+		cfg.Related, f.comparisons, f.searches = &related, analysistest.New(cfg.Now), analysistest.New(cfg.Now)
+		f.service = &comparer{Analyzer: cfg.Analyzer.(*analysistest.Analyzer), comparisons: f.comparisons, searches: f.searches}
 		cfg.Analyzer = f.service
+		for _, c := range configure {
+			c(cfg)
+		}
 	})
 	return f
 }
@@ -172,7 +178,7 @@ func (f *comparing) settled(t *testing.T, comparisons int) {
 
 // received are the bodies the service got, of every kind.
 func (f *comparing) received() [][]byte {
-	bodies := slices.Concat(f.ai.MessageBodies(), f.comparisons.MessageBodies())
+	bodies := slices.Concat(f.ai.MessageBodies(), f.comparisons.MessageBodies(), f.searches.MessageBodies())
 	for _, body := range f.ai.Bodies() {
 		bodies = append(bodies, body.Raw)
 	}

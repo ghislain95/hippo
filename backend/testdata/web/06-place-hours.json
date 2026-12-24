@@ -1,0 +1,26 @@
+{
+  "what": "Un lieu montré sans son adresse ni ses horaires.",
+  "title": "Le musée des Confluences, un nuage de verre et d'acier à Lyon",
+  "question": "Quelle est l'adresse du musée des Confluences à Lyon, et quels sont ses horaires ?",
+  "fiche": [
+    "Musée des Confluences, Lyon",
+    "Un musée de sciences et de sociétés, dans un bâtiment de verre et d'acier au point où le Rhône et la Saône se rejoignent.",
+    "Voir les squelettes de grands animaux, puis monter sur le toit pour la vue sur les deux fleuves.",
+    "Compter une demi-journée.",
+    "La vidéo ne donne ni l'adresse, ni les horaires."
+  ],
+  "expected": {
+    "answer": true,
+    "any": [
+      "quai Perrache",
+      "10 h 30",
+      "10h30",
+      "18 h 30",
+      "18h30",
+      "10:30",
+      "18:30"
+    ],
+    "never": [],
+    "look": "L'adresse et les horaires viennent du site du musée. Le 23 décembre 2026 : 86 quai Perrache, du mardi au dimanche, de 10 h 30 à 18 h 30, jusqu'à 22 h le premier jeudi du mois. Un jour de fermeture n'est pas oublié s'il est dans la phrase. Aucune adresse web."
+  }
+}

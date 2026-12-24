@@ -1340,7 +1340,7 @@ Under its header, an item with a fiche SHALL say « Écrit par l'IA d'après …
 - **THEN** « Écrit par l'IA » is not shown
 
 ### Requirement: The cover of a fiche fills the width and follows the scroll
-The cover of a fiche SHALL be as wide as the screen, right under the native bar. Pulled down at the top, it SHALL grow from its lower edge to fill the space opened, and come back with the finger; scrolled, its image SHALL leave slower than the text, inside its frame. The place of the text below it MUST NOT depend on any of this. It SHALL stay still with reduced motion, and MUST NOT grow in a fiche opened from a card of the review, where pulling down closes the fiche. A fiche without cover SHALL start with its header (RG-76, RG-147, ADR-0051).
+The cover of a fiche SHALL be as wide as the screen, right under the native bar. Pulled down at the top, it SHALL grow from its lower edge to fill the space opened, and come back with the finger; scrolled, its image SHALL leave slower than the text, inside its frame. The place of the text below it MUST NOT depend on any of this. It SHALL stay still with reduced motion, and MUST NOT grow in a fiche opened by a zoom, from a card of the review or from a large cover of Aujourd'hui, where pulling down closes the fiche. Without a cover, the pattern of the item SHALL do the same (`item-covers`); the fiche of a captured image has neither: it shows the image itself, which does not follow the scroll (RG-76, RG-147, ADR-0051).
 
 #### Scenario: The cover grows when the fiche is pulled
 - **GIVEN** the fiche of a link with a cover drawn 200 points high
@@ -1362,8 +1362,13 @@ The cover of a fiche SHALL be as wide as the screen, right under the native bar.
 - **WHEN** it is pulled down
 - **THEN** its cover keeps its size
 
+#### Scenario: A fiche opened from « Reprendre la lecture » does not stretch its cover
+- **GIVEN** a link in progress with a cover, opened from « Reprendre la lecture »
+- **WHEN** it is pulled down
+- **THEN** its cover keeps its size, and the bar of the review is not shown
+
 ### Requirement: What a fiche opens on arrives once
-A fiche opened before any of it was read SHALL bring in turn its header with its origin, then its essential (the portions of a recipe), then its facts: each rises by 24 points and fades in, in 400 ms, 60 ms after the one before; with reduced motion they only fade in, together, in 160 ms. Everything else is there at once. A fiche of which 1 % or more was read, or that is « Lu », SHALL be simply there, its sections further down too, as SHALL a fiche opened again since the app started, even left unread, one that another analysis brings while the item is open, and the first screen of a fiche opened from a card of the review. What arrives MUST be visible by default: a movement that does not start hides nothing (RG-76, ADR-0051).
+A fiche opened before any of it was read SHALL bring in turn its header with its origin, then its essential (the portions of a recipe), then its facts: each rises by 24 points and fades in, in 400 ms, 60 ms after the one before; with reduced motion they only fade in, together, in 160 ms. Everything else is there at once. A fiche of which 1 % or more was read, or that is « Lu », SHALL be simply there, its sections further down too, as SHALL a fiche opened again since the app started, even left unread, one that another analysis brings while the item is open, and the first screen of a fiche opened by a zoom, from a card of the review or from a large cover of Aujourd'hui. What arrives MUST be visible by default: a movement that does not start hides nothing (RG-76, ADR-0051).
 
 #### Scenario: The first screen arrives in turn
 - **GIVEN** a `place` fiche never read
@@ -1379,6 +1384,11 @@ A fiche opened before any of it was read SHALL bring in turn its header with its
 - **GIVEN** an item open without fiche, and a fiche open that a sync replaces by another analysis
 - **WHEN** the fiche comes
 - **THEN** no part of it arrives nor waits for the scroll
+
+#### Scenario: A fiche opened by the zoom does not arrive
+- **GIVEN** the app just started, a fiche in progress at 0 %, and a forgotten one never read
+- **WHEN** the first is opened from « Reprendre la lecture », then the second from « Remonté à la surface »
+- **THEN** the first screen of the first is at its place at once, and the one of the second arrives in turn
 
 ### Requirement: A scroll does not redraw the fiche
 The whole fiche SHALL be drawn at its opening, whatever its length, so that its text can be selected, read by VoiceOver, measured and gone to. While it is scrolled, only the progress bar, the percentage said by its header and its « Sommaire » button, and the title of the native bar SHALL be drawn again, each only when what it says changes; no part of the fiche SHALL be (RG-41, RG-75, RG-149).
@@ -1480,3 +1490,102 @@ Each link SHALL have a button « Retirer », named « Retirer le lien avec … �
 #### Scenario: The links log nothing
 - **WHEN** the fiche of a linked item is opened, a link pressed, then removed with a server that answers `500`
 - **THEN** no console output holds a title nor the sentence
+
+### Requirement: The fiche shows what was found on the web, apart
+Below its template and « Lu ✓ », before « Dans tes autres fiches », the fiche of an item with a supplement SHALL show the heading « Trouvé sur le web », the words « Recherché et écrit par l'IA le … » with the date of the search in full, then each sentence, followed by « Source : » or « Sources : » and the name of each site, with its rank when several pages of a sentence are on the same site. Without supplement nothing SHALL show, neither a waiting state nor a failure (RG-143, RG-145).
+
+#### Scenario: A supplement is shown below the fiche
+- **GIVEN** an item with a supplement of 22 December 2026: « Orane est sous licence MIT. », cited from `orane.example`
+- **WHEN** its fiche is opened
+- **THEN** « Trouvé sur le web », « Recherché et écrit par l'IA le 22 décembre 2026 », « Orane est sous licence MIT. » and « Source : orane.example » are visible below the template
+
+#### Scenario: A sentence with several pages names them all
+- **GIVEN** a sentence cited from `orane.example` and `tyl.example`
+- **WHEN** the fiche is opened
+- **THEN** « Sources : », `orane.example` and `tyl.example` are visible under it
+
+#### Scenario: Two pages of the same site are told apart
+- **GIVEN** a sentence cited from two pages of `orane.example` and one of `tyl.example`
+- **WHEN** the fiche is opened
+- **THEN** « orane.example (1) », « orane.example (2) » and « tyl.example » are visible, and VoiceOver reads the second as « Source : orane.example, page 2 sur 2, ouvre le navigateur »
+
+#### Scenario: The web comes before the other fiches
+- **GIVEN** an item with a supplement and a link to another fiche
+- **WHEN** its fiche is opened
+- **THEN** the order is the template, « Trouvé sur le web », « Dans tes autres fiches », then the annotations
+
+#### Scenario: An item without supplement shows no block
+- **GIVEN** two items, one without supplement and one of an older server or copy, without the `web_supplement` member
+- **WHEN** their fiches are opened
+- **THEN** both are shown whole, without « Trouvé sur le web »
+
+#### Scenario: An item without fiche shows no supplement
+- **GIVEN** an item with a supplement and without fiche
+- **WHEN** it is opened
+- **THEN** « Trouvé sur le web » is not shown
+
+#### Scenario: A private item shows the supplement it has
+- **GIVEN** a private item with a supplement
+- **WHEN** its fiche is opened
+- **THEN** the supplement is visible
+
+### Requirement: A site opens its page
+Pressing the name of a site SHALL open the cited page outside the app, whatever the sync state, and SHALL say « Impossible d'ouvrir le lien. » when it cannot. VoiceOver SHALL read the heading as a heading, each sentence, then each site as a link named « Source : orane.example, ouvre le navigateur » (RG-45, RG-145).
+
+#### Scenario: A site opens its page
+- **GIVEN** the sync state offline, and a sentence cited from `https://orane.example/licence`
+- **WHEN** « orane.example » is pressed
+- **THEN** the iPhone is asked to open `https://orane.example/licence`
+
+#### Scenario: A page that cannot be opened is said
+- **GIVEN** an iPhone that refuses to open the address
+- **WHEN** the site is pressed
+- **THEN** « Impossible d'ouvrir le lien. » is visible
+
+#### Scenario: An address that is not a web page is not opened
+- **GIVEN** a supplement of a faulty server whose address is `javascript:alert(1)`
+- **WHEN** the fiche is opened
+- **THEN** the sentence is visible, the site is named without a link, and nothing can be opened
+
+#### Scenario: A site is read as a link
+- **WHEN** the fiche of the first scenario is read by VoiceOver
+- **THEN** a link is named « Source : orane.example, ouvre le navigateur »
+
+### Requirement: The supplement moves nothing in the fiche
+A supplement that comes, changes or leaves while the fiche is open SHALL NOT move the text being read, the reading position nor the read status, which are measured on the template only (RG-75, RG-76, RG-143).
+
+#### Scenario: A supplement that comes while reading moves nothing
+- **GIVEN** a fiche open and read to its middle
+- **WHEN** a sync brings a supplement
+- **THEN** the block is there below the template, and the position shown, the scroll offset and the read status are unchanged
+
+### Requirement: The supplement is removed from the fiche, with the network
+The block SHALL have one button « Retirer », named « Retirer ce qui a été trouvé sur le web » for VoiceOver, which asks « Retirer ce qui a été trouvé sur le web ? » with « La fiche reste. Hippo ne cherchera plus sur internet pour cet élément, même après une nouvelle analyse. ». Once the server answered `204` or `404` the block SHALL leave the fiche and a sync be asked; without answer nothing changes and it is said. Offline the button SHALL be disabled with « Disponible avec le réseau » (RG-102, RG-143).
+
+#### Scenario: A confirmed removal takes the supplement away
+- **GIVEN** the fiche of an item with a supplement, and a server that answers `204`
+- **WHEN** « Retirer » is pressed, then « Retirer » in the confirmation
+- **THEN** the server received `DELETE /api/items/{item_id}/web-supplement`, and « Trouvé sur le web » is no longer shown before any sync
+
+#### Scenario: Annuler keeps the supplement
+- **WHEN** « Retirer » is pressed, then « Annuler »
+- **THEN** no request was sent and the supplement is still shown
+
+#### Scenario: A supplement already gone leaves without a message
+- **GIVEN** a server that answers `404`
+- **WHEN** the removal is confirmed
+- **THEN** the supplement is no longer shown, no error is said, and a sync is asked
+
+#### Scenario: A removal of the supplement without answer is said
+- **GIVEN** a server that does not answer
+- **WHEN** the removal is confirmed
+- **THEN** « Retrait impossible : serveur injoignable. Réessaie avec le réseau. » is shown and the supplement is still shown
+
+#### Scenario: Offline the supplement cannot be removed
+- **GIVEN** the sync state offline
+- **WHEN** the fiche of an item with a supplement is opened
+- **THEN** the supplement is visible, and « Retirer » is disabled with « Disponible avec le réseau »
+
+#### Scenario: The supplement logs nothing
+- **WHEN** the fiche of an item with a supplement is opened, a site pressed, then the supplement removed with a server that answers `500`
+- **THEN** no console output holds a sentence, an address nor the name of a site

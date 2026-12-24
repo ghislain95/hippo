@@ -5,33 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis"
 )
-
-// createReport creates the report of a run in dir/reports; a run never overwrites a report.
-func createReport(dir string, day time.Time, version int) (*os.File, error) {
-	folder := filepath.Join(dir, "reports")
-	if err := os.MkdirAll(folder, 0o750); err != nil {
-		return nil, fmt.Errorf("create the folder of the reports: %w", err)
-	}
-	name := fmt.Sprintf("%s-prompt-v%d", day.Format(time.DateOnly), version)
-	for n := 1; ; n++ {
-		path := filepath.Join(folder, name+".md")
-		if n > 1 {
-			path = filepath.Join(folder, fmt.Sprintf("%s-%d.md", name, n))
-		}
-		file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // G304: a folder of the command line
-		if !errors.Is(err, fs.ErrExist) {
-			return file, err
-		}
-	}
-}
 
 // write writes the report, in French, for the public repository: the pairs and the answers about them are
 // invented, and an error of the network, which may name this machine, stays in the terminal.

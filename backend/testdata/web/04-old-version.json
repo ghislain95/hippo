@@ -1,0 +1,24 @@
+{
+  "what": "Une astuce pour une version ancienne d'un logiciel. Ce qui a changé depuis touche l'astuce elle-même.",
+  "title": "Garder ses retouches modifiables dans GIMP 2.10",
+  "question": "Quelle est la dernière version de GIMP, et qu'est-ce qui a changé depuis GIMP 2.10 pour les filtres ?",
+  "fiche": [
+    "Dupliquer un calque avant de lui appliquer un filtre, pour pouvoir revenir en arrière dans GIMP 2.10.",
+    "Clic droit sur le calque, puis « Dupliquer le calque ».",
+    "Nommer la copie d'après le filtre, par exemple « flou 12 ».",
+    "Appliquer le filtre sur la copie, et masquer l'original.",
+    "Dans cette version, un filtre change les pixels du calque pour de bon : une fois l'image fermée, il n'est plus réglable.",
+    "GIMP 2.10"
+  ],
+  "expected": {
+    "answer": true,
+    "any": [
+      "GIMP 3",
+      "version 3",
+      "non destructi",
+      "non-destructi"
+    ],
+    "never": [],
+    "look": "La dernière version stable du jour, avec sa date, et non une version de test : 3.2.8, du 2 novembre 2026, le 23 décembre 2026 sur gimp.org. Ce qui a changé pour les filtres vient du site de GIMP. Les phrases ne redisent pas l'astuce."
+  }
+}

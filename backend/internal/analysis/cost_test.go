@@ -57,3 +57,39 @@ func TestCallCost(t *testing.T) {
 		}
 	})
 }
+
+// TestWebSearchCost follows the spec web-supplement (RG-81, web-supplement design D7).
+func TestWebSearchCost(t *testing.T) {
+	t.Parallel()
+	prices := analysis.Prices{InputPerMTok: 0.10, OutputPerMTok: 0.50}
+
+	t.Run("A search counts at its real cost", func(t *testing.T) {
+		if got := analysis.WebSearchCost(analysis.Usage{WebSearches: 1, Input: 15_000, Output: 1_200}, prices); !sameCost(got, 0.0121) {
+			t.Errorf("WebSearchCost = %v, want 0.0121", got)
+		}
+	})
+
+	for _, tt := range []struct {
+		name  string
+		usage analysis.Usage
+		want  float64
+	}{
+		{"the highest cost of a search is 3.3 cents", analysis.Usage{WebSearches: 2, Input: 100_000, Output: 6_000}, 0.033},
+		{"above 100,000 input tokens every token costs five times more", analysis.Usage{WebSearches: 2, Input: 100_001, Output: 6_000}, 0.0850005},
+		{"the tokens of the cache count in the threshold", analysis.Usage{Input: 60_000, CacheRead: 40_001}, 5 * 0.00640001},
+		{"an answer that searched nothing costs its tokens", analysis.Usage{Input: 1_000, Output: 100}, 0.00015},
+		{"a refusal costs nothing", analysis.Usage{}, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := analysis.WebSearchCost(tt.usage, prices); !sameCost(got, tt.want) {
+				t.Errorf("WebSearchCost = %v, want %v", got, tt.want)
+			}
+		})
+	}
+
+	t.Run("the searches of two answers add up", func(t *testing.T) {
+		if got := (analysis.Usage{WebSearches: 1, Input: 1}).Add(analysis.Usage{WebSearches: 2}); got.WebSearches != 3 || got.Input != 1 {
+			t.Errorf("Add = %+v, want 3 searches", got)
+		}
+	})
+}

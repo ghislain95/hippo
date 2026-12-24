@@ -23,7 +23,7 @@ Order: 1 first, once `art-direction` is merged. Then **2 and 5 in parallel**; 3 
 - [x] 3.2 Failing tests, then `sceneSizes.ts` and `TodayScene` (D4): sky, sun, waves, mascot, panel, ink line, bleeding under the bar. Scenarios of « The scene leaves room for what follows, at any text size », « What the scene says is never cut », « VoiceOver reads the scene in words », and « Night falls while the scene is shown », « The dark theme keeps a dark sky in the morning », « The scene follows the phone, the edition follows Paris »
 - [x] 3.3 Failing tests, then the bar of the index of Aujourd'hui (D5): transparent, no large title, the title in its colour, the tint of `headerIcon`, the status bar and its place in the root layout. Scenarios: « The status bar and the buttons follow the sky », « Another screen takes the status bar back », « The title is there at the top too », and « The large title of a tab follows the text size », now on the Bibliothèque
 - [x] 3.4 Failing tests, then `TodayScreen` in the order of D9; `ReviewBlock` removed. Scenarios: « « Faire la revue » opens the review », « The captures to send come right under the scene » (two), « Aujourd'hui alerts when the budget is reached » (four), « Aujourd'hui is in order » but for the forgotten item, and in `review-screen` « The block disappears once the sync brings the new review date » and « An item analysed during the review keeps the block »
-- [ ] 3.5 `docs/metier.md`: the precision of RG-122, word for word from D10, dated. `docs/glossary.md`: **Scène d'Aujourd'hui**, **Revue de la nuit** (bloc), **Aujourd'hui**. `docs/spec-v1.md`: the row « Aujourd'hui » of the screens, « Le bloc d'Aujourd'hui » (its place). `docs/dev/conventions-app.md`: `features/today/scene/`, the status bar **Written; the date waits for Ghislain (RG-122).**
+- [x] 3.5 `docs/metier.md`: the precision of RG-122, word for word from D10, dated. `docs/glossary.md`: **Scène d'Aujourd'hui**, **Revue de la nuit** (bloc), **Aujourd'hui**. `docs/spec-v1.md`: the row « Aujourd'hui » of the screens, « Le bloc d'Aujourd'hui » (its place). `docs/dev/conventions-app.md`: `features/today/scene/`, the status bar
 
 ## 4. The scene moves (beside 5, 6 and 7)
 
@@ -65,8 +65,8 @@ Order: 1 first, once `art-direction` is merged. Then **2 and 5 in parallel**; 3 
 
 ## 8. Integration checks
 
-- [ ] 8.1 `make check` is green
+- [x] 8.1 `make check` is green
 - [x] 8.2 `code-reviewer` on the uncommitted diff and `/web-design-guidelines`, findings settled
 - [x] 8.3 The grouped look of `design.md` (« To check on a device »), once, light and dark, then the simulator shut down
 - [x] 8.4 `/opsx:verify`: every scenario of the deltas named by a test
-- [ ] 8.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 8.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

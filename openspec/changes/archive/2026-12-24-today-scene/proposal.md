@@ -63,7 +63,5 @@ Nothing the screen does today is lost: design.md says where each thing goes (D9)
 
 - **The swipe of a card of « À lire » (RG-137)**: neither of the two ways proposed. He keeps the swipe to the left and to the right, « avec les boutons en dessous qui font les mêmes actions », chosen in Réglages. So a column, not a row (design D11).
 - **RG-151**: yes, as written (design D8).
-
-## Open question for Ghislain
-
-- **RG-122**: two precisions follow the approved mock-up, « sous la scène du haut de l'écran, qui dit la revue de la nuit quand elle attend » and « en liste » in place of « en liste groupée » (design D10). Not confirmed yet; nothing waits for the answer but the date of the rule.
+- **RG-151, two precisions**: yes, the 30 days are counted in days of the iPhone, and the item of the day may change when one enters the draw or leaves it (design D8).
+- **RG-122**: yes, « sous la scène du haut de l'écran, qui dit la revue de la nuit quand elle attend », and « en liste » in place of « en liste groupée » (design D10).

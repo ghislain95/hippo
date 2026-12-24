@@ -26,7 +26,7 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0018](0018-lecture-hors-ligne.md) | Lecture hors ligne par cache local synchronisé | Accepté, synchronisation précisée par 0035 | Appli, backend |
 | [0019](0019-deploiement-docker-nas.md) | Déploiement Docker Compose sur le NAS | Accepté, visibilité de l'image amendée par 0027, limite mémoire amendée par 0038, mise à jour amendée par 0040 | Infra |
 | [0020](0020-sauvegardes.md) | Sauvegardes locale et externe chiffrée | Accepté, copie externe remplacée par 0039 | Infra |
-| [0021](0021-garde-fous-couts.md) | Garde-fous de coût de l'IA | Accepté, édition du matin amendée par 0044, complété par 0047 | IA, backend |
+| [0021](0021-garde-fous-couts.md) | Garde-fous de coût de l'IA | Accepté, édition du matin amendée par 0044, complété par 0047 ; budget par défaut et part du web amendés par [0055](0055-complement-web-a-part.md) | IA, backend |
 | [0022](0022-preparation-multi-utilisateur.md) | Préparer le multi-utilisateur dès le modèle de données | Accepté | Données |
 | [0023](0023-option-prive.md) | Option « Privé » : jamais envoyé à l'IA | Accepté, complété par 0047 | Métier, IA |
 | [0024](0024-recherche.md) | Recherche plein texte en V1, sémantique en V1.5 | Accepté | Backend |
@@ -60,4 +60,5 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0052](0052-categories-secondaires.md) | Une catégorie principale, et d'autres catégories autour | Accepté | Données, métier |
 | [0053](0053-relier-deux-fiches.md) | Relier deux fiches par une phrase, sans en réécrire aucune | Accepté | IA, données |
 | [0054](0054-couverture-d-un-element.md) | La couverture d'un élément : une petite copie de l'image de sa page | Accepté | Données, backend, appli |
+| [0055](0055-complement-web-a-part.md) | Compléter une fiche par une recherche sur internet, à part | Accepté, amende 0021 | IA, données |
 | [0056](0056-dessins-en-images-preparees.md) | Les dessins de l'appli sont des images préparées à l'avance | Accepté | Appli |

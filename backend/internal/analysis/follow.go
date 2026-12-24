@@ -18,7 +18,8 @@ const FollowInterval = 15 * time.Minute
 // without a recorded cost, is asked for and, once ended, read and applied (results.go). Once
 // every batch is read, the answers just rejected are asked again (RG-35, haiku-5-5 design D11) and
 // the items just written get their second pass (RG-39, design D8). The items analysed since the last
-// follow-up are then compared with the fiches that share their subject (relate.go, RG-144).
+// follow-up are then compared with the fiches that share their subject (relate.go, RG-144), and what
+// their analysis left open is searched on the web, last (web.go, RG-143).
 // It holds the pass mutex, like Run and Reconcile: a follow-up never runs while a nightly send or
 // a reconciliation is in flight. Without an Analyzer it returns at once and logs nothing. A
 // user's failure is logged and does not stop the others; Follow returns an error only when the
@@ -48,6 +49,7 @@ func (p *Pass) Follow(ctx context.Context) error {
 	}
 	p.directCalls(ctx, followed)
 	p.relate(ctx, users, started)
+	p.searchWeb(ctx, users)
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("follow batches: %w", err)
 	}
