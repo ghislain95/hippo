@@ -197,7 +197,7 @@ describe('The icon of a category is shown wherever the category is', () => {
     await back();
 
     await pressTab('today');
-    await press(inTab('today').getByRole('button', { name: /^Revue de la nuit, / }));
+    await press(inTab('today').getByRole('button', { name: /^Faire la revue, / }));
     await settle();
     const review = () => within(screen.getByTestId('review-screen'));
     const pressReview = (name: string) => press(inTab('today').getByRole('button', { name }));

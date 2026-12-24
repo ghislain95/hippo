@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
 import { lineText } from '@/features/follow/texts';
 import type { HeldMornings } from '@/features/offline/editions';
@@ -9,6 +9,7 @@ import { activeCount } from '@/features/offline/follows';
 import type { ShownEdition } from '@/features/offline/useEditions';
 import { useFollows } from '@/features/offline/useFollows';
 import { Icon } from '@/ui/Icon';
+import { RevealColumn } from '@/ui/motion/Reveal';
 import { Notice } from '@/ui/Notice';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -54,7 +55,7 @@ export function EditionBlock({ now, held, onFinished, onChanged }: Props) {
     return null;
   }
   return (
-    <View testID="edition" style={{ gap: theme.spacing.sm }}>
+    <RevealColumn testID="edition" style={{ gap: theme.spacing.sm }}>
       {shown.kind === 'edition' && shown.awaited !== null ? (
         <Notice icon="newspaper" text={awaitedText(shown.awaited, true)} />
       ) : null}
@@ -84,7 +85,7 @@ export function EditionBlock({ now, held, onFinished, onChanged }: Props) {
         <BlockLink label={editionTexts.pastMornings} onPress={() => router.navigate('/editions')} />
       ) : null}
       <BlockLink label={editionTexts.news} onPress={() => router.navigate('/news')} />
-    </View>
+    </RevealColumn>
   );
 }
 

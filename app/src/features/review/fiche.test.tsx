@@ -489,7 +489,7 @@ describe('A fiche opened from a card of the review can be settled there', () => 
     await goBack();
 
     await pressTab('today');
-    await press(today().getByRole('button', { name: /^Revue de la nuit, / }));
+    await press(today().getByRole('button', { name: /^Faire la revue, / }));
     await settle();
     await showAll();
     await press(itemRow('Helm'));

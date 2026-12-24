@@ -45,4 +45,12 @@ describe('An ink line ends a surface of colour', () => {
 
     expect(styleOf('ink-line-below').tintColor).toBe(themeFor('light').colors.surface);
   });
+
+  test('over a page that slides under it, only the surface is drawn, above the line', async () => {
+    await render(<InkLine surface="#2F6F6D" />);
+
+    expect(styleOf('ink-line-above').tintColor).toBe('#2F6F6D');
+    expect(styleOf('ink-line-stroke').tintColor).toBe(themeFor('light').colors.text);
+    expect(screen.queryByTestId('ink-line-below', hidden)).toBeNull();
+  });
 });

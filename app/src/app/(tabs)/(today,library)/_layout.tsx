@@ -18,7 +18,17 @@ export default function TabLayout({ segment }: { segment: string }) {
       {segment === '(today)'
         ? // An array, not a fragment: the stack reads its screens from its direct children.
           [
-            <Stack.Screen key="index" name="index" options={{ title: "Aujourd'hui" }} />,
+            <Stack.Screen
+              key="index"
+              name="index"
+              // Its scene goes under the bar, and gives it its colours (`SceneBar`).
+              options={{
+                title: "Aujourd'hui",
+                headerLargeTitleEnabled: false,
+                headerTransparent: true,
+                scrollEdgeEffects: { top: 'hidden' },
+              }}
+            />,
             // One card fills the screen: a large title would take its height.
             <Stack.Screen
               key="review"

@@ -25,6 +25,11 @@ export type Toast = {
   text: string;
   /** Brings back what was before the action; without it, no « Annuler ». */
   undo?: () => void;
+  /**
+   * How long « Annuler » takes no touch (ms), for an action whose button may be under it or near:
+   * the second of a double touch would undo it. By default it answers at once.
+   */
+  undoAfter?: number;
 };
 
 const UNDO = 'Annuler';
@@ -99,6 +104,15 @@ function ToastView({ toast, onUndo }: { toast: Toast; onUndo: (toast: Toast) => 
       Animated.timing(rise, { toValue: 0, duration: RISE_MS, useNativeDriver: true }).start();
     }
   }, [rise, reducedMotion]);
+  const { undoAfter } = toast;
+  const [waits, setWaits] = useState(undoAfter !== undefined);
+  useEffect(() => {
+    if (undoAfter === undefined) {
+      return;
+    }
+    const timer = setTimeout(() => setWaits(false), undoAfter);
+    return () => clearTimeout(timer);
+  }, [undoAfter]);
 
   return (
     <View
@@ -134,6 +148,8 @@ function ToastView({ toast, onUndo }: { toast: Toast; onUndo: (toast: Toast) => 
         {toast.undo === undefined ? null : (
           <Pressable
             accessibilityRole="button"
+            // The message then takes the touch, and does nothing.
+            pointerEvents={waits ? 'none' : 'auto'}
             onPress={() => onUndo(toast)}
             style={({ pressed }) => [
               styles.undo,

@@ -7,16 +7,7 @@ import { anAnalysedItem, openFiche, techArticleFiche } from '@/features/fiche/__
 import { aCategory, anItem } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { showReview } from '@/features/review/__fixtures__/review';
-import {
-  allTexts,
-  inTab,
-  press,
-  pressTab,
-  renderApp,
-  styleOf,
-  textOf,
-  type TabName,
-} from '@/testing/renderApp';
+import { allTexts, inTab, press, pressTab, renderApp, styleOf, textOf } from '@/testing/renderApp';
 import { aReview } from '@/testing/review';
 
 const FONT = 'Instrument Serif';
@@ -56,25 +47,33 @@ function barOf(title: string): Record<string, unknown> {
   return { ...bars[0]?.props };
 }
 
-const TABS: [TabName, string][] = [
-  ['today', "Aujourd'hui"],
-  ['library', 'Bibliothèque'],
-];
-
 describe('Titles are in the title font', () => {
   test('Titles and texts have each their font', async () => {
     await showEdition(
       { general: [aStory('Arvenel vote son budget')], tech: [aStory('Brumal 5.0 est sorti')] },
-      { content: { items: [anItem({ title: 'Tarte tatin' })] } },
+      {
+        content: {
+          items: [
+            anItem({ title: 'Tarte tatin', created_at: '2026-12-02T09:00:00Z' }),
+            anItem({ title: 'Pain perdu', created_at: '2026-12-01T09:00:00Z' }),
+          ],
+        },
+      },
     );
     expect(titlesOf('today-screen')).toEqual([
+      'Mercredi 16 décembre',
       "L'édition du matin",
       'Actualités',
+      'Arvenel vote son budget',
       'Ta veille',
+      'Brumal 5.0 est sorti',
       'À lire',
+      // The first card is large; « Pain perdu », on the next one, is a text.
+      'Tarte tatin',
     ]);
-    for (const [, title] of TABS) {
-      expect(barOf(title)).toMatchObject({ largeTitleFontFamily: FONT, titleFontFamily: FONT });
+    expect(inTab('today').getByText('Pain perdu')).toBeVisible();
+    for (const title of ["Aujourd'hui", 'Bibliothèque']) {
+      expect(barOf(title)).toMatchObject({ titleFontFamily: FONT });
     }
 
     await renderApp({
@@ -99,7 +98,7 @@ describe('Titles are in the title font', () => {
     expect(titlesOf('review-screen')).toEqual(['Tarte tatin']);
 
     await renderApp({ content: {} });
-    expect(titlesOf('today-screen')).toEqual(['Rien à lire']);
+    expect(titlesOf('today-screen')).toEqual(['Jeudi 3 décembre', 'Rien à lire']);
 
     // A sheet, on the stack above the tabs.
     await press(inTab('today').getByRole('button', { name: 'Réglages' }));
@@ -116,13 +115,12 @@ describe('Titles are in the title font', () => {
       [3.571, 78],
     ] as const) {
       await setFontScale(scale);
-      for (const [, title] of TABS) {
-        expect(barOf(title)).toMatchObject({
-          largeTitleFontFamily: FONT,
-          largeTitleFontSize: points,
-          largeTitleFontWeight: '700',
-        });
-      }
+      expect(barOf('Bibliothèque')).toMatchObject({
+        largeTitle: true,
+        largeTitleFontFamily: FONT,
+        largeTitleFontSize: points,
+        largeTitleFontWeight: '700',
+      });
     }
   });
 });

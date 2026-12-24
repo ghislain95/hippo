@@ -6,6 +6,7 @@ import { DEFAULT_GESTURES, useGestures } from '@/features/offline/useGestures';
 import { useKeptPages } from '@/features/offline/useKept';
 import { tint } from '@/ui/colour';
 import { Icon } from '@/ui/Icon';
+import { Reveal, RevealColumn } from '@/ui/motion/Reveal';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
@@ -47,7 +48,7 @@ export function EditionView({ edition, states, title, end, next, proposes = fals
   const unread = storiesOf(edition).filter((story) => !stateOf(states, story).read).length;
   const shared = { edition, states, gestures, reducedMotion, pages };
   return (
-    <View style={{ gap: theme.spacing.xl }}>
+    <RevealColumn testID="edition-view" style={{ gap: theme.spacing.xl }}>
       <View style={{ gap: theme.spacing.xxs }}>
         {title === null ? null : (
           // As a heading, it does not hold in the width at the largest text size.
@@ -60,8 +61,12 @@ export function EditionView({ edition, states, title, end, next, proposes = fals
         </ThemedText>
       </View>
       <FollowedSection {...shared} />
-      <EditionSection of="general" stories={edition.general} {...shared} />
-      <EditionSection of="tech" stories={edition.tech} {...shared} />
+      <Reveal testID="edition-general">
+        <EditionSection of="general" stories={edition.general} {...shared} />
+      </Reveal>
+      <Reveal testID="edition-tech">
+        <EditionSection of="tech" stories={edition.tech} {...shared} />
+      </Reveal>
       {proposes ? <LessProposal /> : null}
       <View style={[styles.end, { gap: theme.spacing.xs }]}>
         <View
@@ -83,7 +88,7 @@ export function EditionView({ edition, states, title, end, next, proposes = fals
           </ThemedText>
         )}
       </View>
-    </View>
+    </RevealColumn>
   );
 }
 

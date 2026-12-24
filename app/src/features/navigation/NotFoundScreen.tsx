@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 
 import { Button } from '@/ui/Button';
 import { Screen } from '@/ui/Screen';
@@ -10,6 +11,8 @@ export function NotFoundScreen() {
   // Back to the tabs below: `replace` would stack a second set of tabs over them.
   return (
     <Screen testID="not-found-screen">
+      {/* Over the tabs: Aujourd'hui, below, would keep the status bar of its sky. */}
+      <StatusBar style="auto" />
       <Title size="subheading" accessibilityRole="header">
         Page introuvable.
       </Title>

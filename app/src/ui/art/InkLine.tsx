@@ -6,26 +6,39 @@ import { useTheme } from '@/ui/theme/useTheme';
 import { DECORATION } from './decoration';
 
 const under: ImageRequireSource = require('../../../assets/art/ink-line-below.png');
+const above: ImageRequireSource = require('../../../assets/art/ink-line-above.png');
 const stroke: ImageRequireSource = require('../../../assets/art/ink-line-stroke.png');
 
-type Props = {
-  /** What the surface ends on: the page, unless said. */
-  below?: ColorName;
-};
+/** The size of its drawing (`app/art/ink-line.svg`): as wide as the surface, and as tall as follows. */
+export const INK_LINE = { width: 440, height: 52 };
+
+type Props =
+  | {
+      /** What the surface ends on: the page, unless said. */
+      below?: ColorName;
+    }
+  | {
+      /** The colour of the surface, when what it ends on slides under it: nothing is drawn below. */
+      surface: string;
+    };
 
 /**
  * The line drawn by hand that ends a surface of colour or an image: it goes last in it, and covers its
  * last points, some 45 on an iPhone. If the surface cuts what goes past it, put the line outside.
  */
-export function InkLine({ below = 'background' }: Props) {
+export function InkLine(props: Props) {
   const { colors } = useTheme();
+  const side =
+    'surface' in props
+      ? { testID: 'ink-line-above', source: above, colour: props.surface }
+      : { testID: 'ink-line-below', source: under, colour: colors[props.below ?? 'background'] };
   return (
     <View {...DECORATION} testID="ink-line" style={styles.line}>
       <Image
-        testID="ink-line-below"
-        source={under}
+        testID={side.testID}
+        source={side.source}
         resizeMode="stretch"
-        style={[styles.mask, { tintColor: colors[below] }]}
+        style={[styles.mask, { tintColor: side.colour }]}
       />
       <Image
         testID="ink-line-stroke"
@@ -44,7 +57,7 @@ const styles = StyleSheet.create({
     right: 0,
     // One point past the edge: a height that is not whole would let the surface show under it.
     bottom: -1,
-    aspectRatio: 440 / 52,
+    aspectRatio: INK_LINE.width / INK_LINE.height,
   },
   mask: {
     ...StyleSheet.absoluteFill,

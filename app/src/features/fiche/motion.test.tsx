@@ -19,9 +19,11 @@ import { writeAnswers } from '@/testing/fakeWrites';
 import {
   goBack,
   inLibraryList,
+  inTab,
   layOutFiche,
   layOutSections,
   press,
+  renderApp,
   scrollCommands,
   scrollFiche,
   settle,
@@ -201,6 +203,24 @@ describe('The cover of a fiche fills the width and follows the scroll', () => {
     expect(screen.getByTestId('fiche-review-bar')).toBeVisible();
     expect(cut()).not.toHaveProperty('transform');
   });
+
+  test('A fiche opened from « Reprendre la lecture » does not stretch its cover', async () => {
+    mockPulled = 50;
+    const item = aFiche(genericExample(), { ...inProgress(0.45), cover: aCover('C1') });
+    await openFiche([item], accepted);
+    const cut = () => styleOf(screen.getByTestId('cover-frame', hidden));
+    expect(cut()).toHaveProperty('transform');
+    await tearDown();
+
+    await renderApp({ ...accepted, content: { items: [item] } });
+    await press(inTab('today').getByRole('button', { name: /^Reprendre la lecture/ }));
+    await settle();
+
+    expect(screen.getByRole('header', { name: TITLE })).toBeVisible();
+    expect(cut()).not.toHaveProperty('transform');
+    // The bar of the review is the review's alone.
+    expect(screen.queryByTestId('fiche-review-bar')).toBeNull();
+  });
 });
 
 describe('What a fiche opens on arrives once', () => {
@@ -282,6 +302,71 @@ describe('What a fiche opens on arrives once', () => {
 
     expect(ARRIVING.map(arrivalOf)).toEqual([null, null, null]);
   });
+
+  test('opened from « Reprendre la lecture » at 0 %, it is there with the zoom', async () => {
+    const item = aFiche(sixSections(), inProgress(0));
+    await openFiche([item], accepted);
+    // By an ordinary push, it arrives: nothing of it was read.
+    expect(ARRIVING.map(arrivalOf)).toEqual([0, 0, 60]);
+    await tearDown();
+    mockParts.clear();
+
+    await renderApp({ ...accepted, content: { items: [item] } });
+    await press(inTab('today').getByRole('button', { name: /^Reprendre la lecture/ }));
+    await settle();
+    await layOutSix();
+
+    expect(ARRIVING.map(arrivalOf)).toEqual([null, null, null]);
+    // What is below the fold still enters when the scroll reaches it.
+    expect(waiting()).toEqual([600, 1_200, 1_800, 2_400, 3_000]);
+  });
+
+  test('A fiche opened by the zoom does not arrive', async () => {
+    const started = aFiche(sixSections(), inProgress(0));
+    const recent = [1, 2, 3, 4, 5].map((day) =>
+      anItem({ created_at: `2026-12-0${day}T07:00:00Z` }),
+    );
+    const forgotten = aFiche(sixSections(), {
+      title: 'Le vocabulaire des nuages',
+      created_at: '2026-09-01T08:00:00Z',
+    });
+    await renderApp({
+      ...accepted,
+      now: '2026-12-07T09:00:00+01:00',
+      content: { items: [started, ...recent, forgotten] },
+    });
+
+    await press(inTab('today').getByRole('button', { name: /^Reprendre la lecture/ }));
+    await settle();
+    expect(ARRIVING.map(arrivalOf)).toEqual([null, null, null]);
+    await goBack();
+    mockParts.clear();
+
+    // By an ordinary push: its card is gone when it closes, there is nothing to shrink into.
+    await press(inTab('today').getByTestId('forgotten-card'));
+    await settle();
+    expect(screen.getByRole('header', { name: 'Le vocabulaire des nuages' })).toBeVisible();
+    expect(ARRIVING.map(arrivalOf)).toEqual([0, 0, 60]);
+  });
+
+  test.each(['opened=autre', 'opened=', 'opened=zoom&opened=zoom', 'from=autre'])(
+    'a parameter it does not know opens an ordinary fiche: %s',
+    async (parameter) => {
+      mockPulled = 50;
+      const item = aFiche(genericExample(), { cover: aCover('C1') });
+
+      await renderApp({
+        ...accepted,
+        content: { items: [item] },
+        initialUrl: `/item/${item.id}?${parameter}`,
+      });
+
+      expect(screen.getByRole('header', { name: TITLE })).toBeVisible();
+      expect(ARRIVING.map(arrivalOf)).toEqual([0, 0, 60]);
+      expect(styleOf(screen.getByTestId('cover-frame', hidden))).toHaveProperty('transform');
+      expect(screen.queryByTestId('fiche-review-bar')).toBeNull();
+    },
+  );
 });
 
 describe('The sections of a fiche enter when the scroll reaches them', () => {

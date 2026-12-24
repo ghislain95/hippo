@@ -21,7 +21,7 @@ export type SwipeAction = {
   leaves: boolean;
 };
 
-/** `line`: a line of a grouped list, hairline above unless `first`; `card`: a rounded card. */
+/** `line`: a line on the page, hairline above unless `first`; `card`: a rounded card. */
 export type SwipeShape = { kind: 'line'; first: boolean } | { kind: 'card' };
 
 type Props<A extends SwipeAction> = {
@@ -31,8 +31,8 @@ type Props<A extends SwipeAction> = {
   /** Released beyond a third: resolves whether it was done. */
   onSwiped: (action: A) => Promise<boolean>;
   /**
-   * The row: the action of a side shows under it as it moves. A line is drawn on the surface here;
-   * a card draws its own surface and border, opaque.
+   * The row: the action of a side shows under it as it moves. A line is drawn in the colour of the
+   * page here; a card draws its own surface and border, opaque.
    */
   children: ReactNode;
   shape: SwipeShape;
@@ -125,7 +125,7 @@ export function SwipeRow<A extends SwipeAction>({
         style={[
           shape.kind === 'card'
             ? { borderRadius: theme.radius.card }
-            : { backgroundColor: theme.colors.surface },
+            : { backgroundColor: theme.colors.background },
           { transform: [{ translateX: swipe.offset }] },
         ]}
       >
