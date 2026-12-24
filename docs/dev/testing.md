@@ -89,6 +89,7 @@ cd backend && go test -tags noasm -race -coverprofile=coverage.out ./... && go t
 
 ```bash
 make test-app            # jest
+make test-app PART=1/3   # un tiers des fichiers, comme un des trois jobs de test de la CI (jest les répartit lui-même)
 cd app && npx jest src/features/health
 ```
 
