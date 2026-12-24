@@ -6,8 +6,8 @@ Order: 1 first, once `art-direction` is merged. Then **2 and 5 in parallel**; 3 
 
 ## 1. Base
 
-- [ ] 1.1 `art-direction` merged into the branch and archived; its texts of « Titles are in the title font », « The app shows the cover, or the pattern of the item, in one place » and « The mascot has four poses and says nothing » compared with those modified here; the names of components of `design.md` checked against its code; `graphify update .`; `openspec validate today-scene --strict`
-- [ ] 1.2 `docs/backlog.md`: E10-03 names the change `today-scene`; RG-151 still free on every open branch
+- [x] 1.1 `art-direction` merged into the branch and archived; its texts of « Titles are in the title font », « The app shows the cover, or the pattern of the item, in one place » and « The mascot has four poses and says nothing » compared with those modified here; the names of components of `design.md` checked against its code; `graphify update .`; `openspec validate today-scene --strict`
+- [x] 1.2 `docs/backlog.md`: E10-03 names the change `today-scene`; RG-151 still free on every open branch
 
 ## 2. Drawings and colours of the scene (beside 5)
 
@@ -66,7 +66,7 @@ Order: 1 first, once `art-direction` is merged. Then **2 and 5 in parallel**; 3 
 ## 8. Integration checks
 
 - [ ] 8.1 `make check` is green
-- [ ] 8.2 `code-reviewer` on the uncommitted diff and `/web-design-guidelines`, findings settled
-- [ ] 8.3 The grouped look of `design.md` (« To check on a device »), once, light and dark, then the simulator shut down
-- [ ] 8.4 `/opsx:verify`: every scenario of the deltas named by a test
+- [x] 8.2 `code-reviewer` on the uncommitted diff and `/web-design-guidelines`, findings settled
+- [x] 8.3 The grouped look of `design.md` (« To check on a device »), once, light and dark, then the simulator shut down
+- [x] 8.4 `/opsx:verify`: every scenario of the deltas named by a test
 - [ ] 8.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

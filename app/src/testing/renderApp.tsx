@@ -133,7 +133,8 @@ jest.mock('@/features/library/openLibrary', () => {
 });
 // The native context menu renders nothing in jest, its row included (explore design, Context): the
 // row alone is drawn, and its gestures are reached through its accessibility actions. The props of
-// the row are kept: the menu's link needs them in a given form (`menuChildStyles`).
+// the row are kept: the menu's link needs them in a given form (`menuChildStyles`). A row without
+// `role` fails here: on iOS the link would give it its own, and VoiceOver would say « lien ».
 jest.mock('@/ui/ContextMenu', () => ({
   ContextMenu: ({
     actions,
@@ -142,6 +143,9 @@ jest.mock('@/ui/ContextMenu', () => ({
     actions: { title: string; disabled?: boolean; onPress: () => void }[];
     children: ReactElement<Record<string, unknown>>;
   }) => {
+    if (children.props.role === undefined) {
+      throw new Error('The row of a context menu needs `role`: its link passes `role="link"`');
+    }
     mockApp.menuChildren.push(children.props);
     mockApp.menuTitles.push({
       testID: children.props.testID,

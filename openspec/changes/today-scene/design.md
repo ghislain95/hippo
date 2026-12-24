@@ -297,6 +297,8 @@ To write in `docs/glossary.md` with the slice that brings each:
 
 ## To check on a device
 
+**Looked at on 24 December 2026**, on the simulator of an iPhone 18 Pro, in the light and the dark theme: the dive and the turn of the bar (no flash of the two buttons; the clock ends its turn some 200 ms after the bar), the return to the top and the hop, the zoom both ways, the two buttons and « Annuler », the forgotten item, the largest standard and accessibility text sizes. Found there: VoiceOver said « lien » for a card, corrected. **Left to daily use**: the smoothness at 120 images a second, the six moments on their hour, an iPhone of 375 points, Voice Control, a second finger during a drag.
+
 Once, grouped, at the end of slice 7, on the simulator (iPhone 18 Pro, then an iPhone of 375 points), light and dark; then by daily use:
 
 1. The two buttons of the bar and the status bar, readable at night in the light theme, and after the strip has come.

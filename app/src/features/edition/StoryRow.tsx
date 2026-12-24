@@ -117,7 +117,8 @@ export const StoryRow = memo(function StoryRow({
         <Pressable
           ref={ref}
           testID="edition-story"
-          accessibilityRole="button"
+          // `role`, as on the rows (ShelfRow): it wins over the link's `role="link"`.
+          role="button"
           accessibilityLabel={labelOf(story, place, { followed, kept: keptMark, unread }, step)}
           accessibilityHint={lineHint}
           {...accessibility}

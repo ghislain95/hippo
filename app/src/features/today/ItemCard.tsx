@@ -101,7 +101,8 @@ export const ItemCard = memo(function ItemCard({
           <Pressable
             ref={ref}
             testID="reading-card"
-            accessibilityRole="button"
+            // `role`, as on the rows (ShelfRow): it wins over the link's `role="link"`.
+            role="button"
             accessibilityLabel={cardLabel(entry)}
             {...accessibility}
             onPress={open}

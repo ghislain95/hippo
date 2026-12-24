@@ -589,7 +589,7 @@ describe('VoiceOver reaches every action without a swipe', () => {
     await showFollowing(new FollowServer());
     const line = () => story('Corval');
 
-    expect(line().props.accessibilityRole).toBe('button');
+    expect(line().props.role).toBe('button');
     expect(actionsOf(line())).toEqual(['Marquer lue', 'Garder', 'Suivre', 'Pas pour moi']);
     await chooseAction(line(), 'Marquer lue');
     await settle();
