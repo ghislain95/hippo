@@ -69,4 +69,4 @@ Order: 1 first, once `art-direction` is merged. Then **2 and 5 in parallel**; 3 
 - [x] 8.2 `code-reviewer` on the uncommitted diff and `/web-design-guidelines`, findings settled
 - [x] 8.3 The grouped look of `design.md` (« To check on a device »), once, light and dark, then the simulator shut down
 - [x] 8.4 `/opsx:verify`: every scenario of the deltas named by a test
-- [ ] 8.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 8.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

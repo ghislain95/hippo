@@ -197,14 +197,14 @@ A proposal gesture SHALL follow the management gestures: without an answer it is
 - **THEN** the server received the completion only, and no write on Kubernetes
 
 #### Scenario: The block disappears once the sync brings the new review date
-- **GIVEN** a copy whose review date is before an item's analysis, and the review screen opened from the block
+- **GIVEN** a copy whose review date is before an item's analysis, and the review screen opened from « Faire la revue »
 - **WHEN** « Terminer » is pressed, the server answers `200`, and the sync after it answers one empty page with the new `last_review_at`
-- **THEN** Aujourd'hui is shown without the « Revue de la nuit » block
+- **THEN** Aujourd'hui is shown, and its scene no longer says « Revue de la nuit »
 
 #### Scenario: An item analysed during the review keeps the block
 - **GIVEN** a review read with `reviewed_until` 02:01, then an item analysed at 09:00 received by a sync
 - **WHEN** « Terminer » is pressed and the sync after it brings `last_review_at` 02:01
-- **THEN** Aujourd'hui shows the « Revue de la nuit » block with « 1 élément rangé »
+- **THEN** the scene of Aujourd'hui says « Revue de la nuit » and « J'ai rangé 1 élément. »
 
 #### Scenario: A review without any date goes back without sending
 - **GIVEN** a review answering no item, a proposed type, and `reviewed_until` null

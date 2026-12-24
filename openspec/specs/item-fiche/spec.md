@@ -1340,7 +1340,7 @@ Under its header, an item with a fiche SHALL say « Écrit par l'IA d'après …
 - **THEN** « Écrit par l'IA » is not shown
 
 ### Requirement: The cover of a fiche fills the width and follows the scroll
-The cover of a fiche SHALL be as wide as the screen, right under the native bar. Pulled down at the top, it SHALL grow from its lower edge to fill the space opened, and come back with the finger; scrolled, its image SHALL leave slower than the text, inside its frame. The place of the text below it MUST NOT depend on any of this. It SHALL stay still with reduced motion, and MUST NOT grow in a fiche opened from a card of the review, where pulling down closes the fiche. A fiche without cover SHALL start with its header (RG-76, RG-147, ADR-0051).
+The cover of a fiche SHALL be as wide as the screen, right under the native bar. Pulled down at the top, it SHALL grow from its lower edge to fill the space opened, and come back with the finger; scrolled, its image SHALL leave slower than the text, inside its frame. The place of the text below it MUST NOT depend on any of this. It SHALL stay still with reduced motion, and MUST NOT grow in a fiche opened by a zoom, from a card of the review or from a large cover of Aujourd'hui, where pulling down closes the fiche. Without a cover, the pattern of the item SHALL do the same (`item-covers`); the fiche of a captured image has neither: it shows the image itself, which does not follow the scroll (RG-76, RG-147, ADR-0051).
 
 #### Scenario: The cover grows when the fiche is pulled
 - **GIVEN** the fiche of a link with a cover drawn 200 points high
@@ -1362,8 +1362,13 @@ The cover of a fiche SHALL be as wide as the screen, right under the native bar.
 - **WHEN** it is pulled down
 - **THEN** its cover keeps its size
 
+#### Scenario: A fiche opened from « Reprendre la lecture » does not stretch its cover
+- **GIVEN** a link in progress with a cover, opened from « Reprendre la lecture »
+- **WHEN** it is pulled down
+- **THEN** its cover keeps its size, and the bar of the review is not shown
+
 ### Requirement: What a fiche opens on arrives once
-A fiche opened before any of it was read SHALL bring in turn its header with its origin, then its essential (the portions of a recipe), then its facts: each rises by 24 points and fades in, in 400 ms, 60 ms after the one before; with reduced motion they only fade in, together, in 160 ms. Everything else is there at once. A fiche of which 1 % or more was read, or that is « Lu », SHALL be simply there, its sections further down too, as SHALL a fiche opened again since the app started, even left unread, one that another analysis brings while the item is open, and the first screen of a fiche opened from a card of the review. What arrives MUST be visible by default: a movement that does not start hides nothing (RG-76, ADR-0051).
+A fiche opened before any of it was read SHALL bring in turn its header with its origin, then its essential (the portions of a recipe), then its facts: each rises by 24 points and fades in, in 400 ms, 60 ms after the one before; with reduced motion they only fade in, together, in 160 ms. Everything else is there at once. A fiche of which 1 % or more was read, or that is « Lu », SHALL be simply there, its sections further down too, as SHALL a fiche opened again since the app started, even left unread, one that another analysis brings while the item is open, and the first screen of a fiche opened by a zoom, from a card of the review or from a large cover of Aujourd'hui. What arrives MUST be visible by default: a movement that does not start hides nothing (RG-76, ADR-0051).
 
 #### Scenario: The first screen arrives in turn
 - **GIVEN** a `place` fiche never read
@@ -1379,6 +1384,11 @@ A fiche opened before any of it was read SHALL bring in turn its header with its
 - **GIVEN** an item open without fiche, and a fiche open that a sync replaces by another analysis
 - **WHEN** the fiche comes
 - **THEN** no part of it arrives nor waits for the scroll
+
+#### Scenario: A fiche opened by the zoom does not arrive
+- **GIVEN** the app just started, a fiche in progress at 0 %, and a forgotten one never read
+- **WHEN** the first is opened from « Reprendre la lecture », then the second from « Remonté à la surface »
+- **THEN** the first screen of the first is at its place at once, and the one of the second arrives in turn
 
 ### Requirement: A scroll does not redraw the fiche
 The whole fiche SHALL be drawn at its opening, whatever its length, so that its text can be selected, read by VoiceOver, measured and gone to. While it is scrolled, only the progress bar, the percentage said by its header and its « Sommaire » button, and the title of the native bar SHALL be drawn again, each only when what it says changes; no part of the fiche SHALL be (RG-41, RG-75, RG-149).

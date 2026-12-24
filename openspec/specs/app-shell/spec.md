@@ -307,7 +307,7 @@ The main button SHALL be filled with ink in the light theme and with ivory in th
 - **THEN** each has a vermilion dot, « À lire » is read for the first, and the label of the second still says it is not read
 
 ### Requirement: Titles are in the title font
-The titles of the screens, of the fiches, of their sections, of the cards of the review and of the messages SHALL be in Instrument Serif, embedded in the app, never downloaded; every other text, the title of an item in a list, card or row, included, SHALL stay in the iPhone's font. Without that font a title SHALL still be written in full, in bold, in the iPhone's font.
+The titles of the screens, of the fiches, of their sections, of the cards of the review, of the large cards of Aujourd'hui, of the events of the edition, of the scene and of the messages SHALL be in Instrument Serif, embedded in the app, never downloaded; every other text, the title of an item in a row of a list or on another card included, SHALL stay in the iPhone's font. Without that font a title SHALL still be written in full, in bold, in the iPhone's font.
 
 #### Scenario: Titles and texts have each their font
 - **WHEN** Aujourd'hui, the shelves of the library, a fiche with its sections, the review and an empty state are shown
@@ -322,7 +322,7 @@ The titles of the screens, of the fiches, of their sections, of the cards of the
 - **THEN** it embeds a font file that is in the repository, whose family is the one the titles ask for, with its licence beside it
 
 #### Scenario: The large title of a tab follows the text size
-- **WHEN** Aujourd'hui is shown at the standard text size, at the largest standard one, then at the largest accessibility one
+- **WHEN** the Bibliothèque is shown at the standard text size, at the largest standard one, then at the largest accessibility one
 - **THEN** its large title is in Instrument Serif, at 44, 52, then 78 points
 
 ### Requirement: The icon of the app follows the appearance of the home screen
