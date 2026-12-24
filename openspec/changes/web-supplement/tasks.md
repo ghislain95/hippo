@@ -59,7 +59,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 8. Integration checks
 
-- [ ] 8.1 `make check` green; `git diff` of `app/package.json`, `backend/go.mod`, `docs/prompt/system-prompt.md` and `docs/prompt/schemas/` empty; that of `infra/` holds the default budget only
-- [ ] 8.2 `code-reviewer` and `/web-design-guidelines` on the uncommitted diff, findings settled; `/opsx:verify`: every scenario named by a test
-- [ ] 8.3 Just before the merge: `main` merged; the reserved numbers settled; `/opsx:archive` and the post-archive steps, committed as `chore(web-supplement)`. The message to Ghislain holds the steps of appendix E whole
-- [ ] 8.4 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 8.1 `make check` green; `git diff` of `app/package.json`, `backend/go.mod`, `docs/prompt/system-prompt.md` and `docs/prompt/schemas/` empty; that of `infra/` holds the default budget only
+- [x] 8.2 `code-reviewer` and `/web-design-guidelines` on the uncommitted diff, findings settled; `/opsx:verify`: every scenario named by a test
+- [x] 8.3 Just before the merge: `main` merged; the reserved numbers settled; `/opsx:archive` and the post-archive steps, committed as `chore(web-supplement)`. The message to Ghislain holds the steps of appendix E whole
+- [x] 8.4 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
