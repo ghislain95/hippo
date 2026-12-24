@@ -1,8 +1,8 @@
 # Tasks
 
-Tests first: each scenario of the deltas is one test that bears its name. D1 to D8 are the decisions of `design.md`. ADR-0056 is written with this change, « Proposé »: once Ghislain has agreed, its status, its line in `docs/adr/README.md` and the status line of ADR-0051 (« complété par l'ADR-0056 ») are set in 4.4.
+Tests first: each scenario of the deltas is one test that bears its name. D1 to D8 are the decisions of `design.md`. ADR-0056 was written with this change and accepted by Ghislain on 24 December 2026 (4.4).
 
-Order: 1 first. Then 2, 3 and 4 can go in parallel (no file in common but `docs/dev/conventions-app.md` and `docs/glossary.md`). 5 needs 2 and 4, and comes after 3, which touches `ReviewCard` too. 6 needs 4. 7 needs 1 and 4, and Ghislain's answer. 8 last. Each group leaves `make check` green and can be reviewed alone.
+Order: 1 first. Then 2, 3 and 4 can go in parallel (no file in common but `docs/dev/conventions-app.md` and `docs/glossary.md`). 5 needs 2 and 4, and comes after 3, which touches `ReviewCard` too. 6 needs 4. 7 needs 1 and 4. 8 last. Each group leaves `make check` green and can be reviewed alone.
 
 ## 1. Shades of the theme
 
@@ -31,7 +31,7 @@ Order: 1 first. Then 2, 3 and 4 can go in parallel (no file in common but `docs/
 - [x] 4.1 `app/art/` (D2): sources, `patterns.mjs`, `render.swift`, `build.mjs`, `README.md`; `make art`; the PNG files and the manifest committed. Failing first: the test that compares the manifest with the files. No private path nor link in the sources.
 - [x] 4.2 `InkPattern` and `patternOf` (D6). Scenarios: « Items side by side do not look alike », « A pattern fills its frame ».
 - [x] 4.3 `InkLine`. Scenario: « The ink line follows the theme ».
-- [ ] 4.4 ADR-0056 « Accepté »; `docs/glossary.md` (motif, ligne d'encre), `docs/dev/conventions-app.md` (« Interface »: drawings), `docs/dev/testing.md`. **Left: the ADR, which waits for Ghislain's answer; the docs are done.**
+- [x] 4.4 ADR-0056 « Accepté »; `docs/glossary.md` (motif, ligne d'encre), `docs/dev/conventions-app.md` (« Interface »: drawings), `docs/dev/testing.md`.
 
 ## 5. Items without an image
 
@@ -45,16 +45,15 @@ Order: 1 first. Then 2, 3 and 4 can go in parallel (no file in common but `docs/
 - [x] 6.2 `mascotPoses.ts`, `useAmbient`, `Mascot` (D6).
 - [x] 6.3 `docs/glossary.md` (mascotte, pose), `docs/dev/conventions-app.md` (« Mouvement »: a decoration rests when it is not seen).
 
-## 7. Icon and launch screen
+## 7. Icon
 
 - [x] 7.1 Failing test, then `ios.icon` and `assets/icon/` (D8); the former `icon.png` and `splash-icon.png` removed. Scenario: « The icon has its three appearances ».
-- [ ] 7.2 **Only once Ghislain has accepted `expo-splash-screen`** (workflow stop case 3): failing test, `npx expo install`, the plugin, the screen held until the first one is drawn. Scenario: « The launch screen has the colours of the page ». `docs/dev/conventions-app.md` (« Dépendances »). Refused: this task and its requirement leave the change.
-- [ ] 7.3 `make build-ios-sim` succeeds; the size of the app noted in `design.md`, before and after.
+- [x] 7.2 `make build-ios-sim` succeeds; the size of the app noted in `design.md`, before and after.
 
 ## 8. Integration checks
 
-- [ ] 8.1 `make check` is green.
-- [ ] 8.2 `code-reviewer` on the uncommitted diff and `/web-design-guidelines`, findings settled.
-- [ ] 8.3 The grouped check of `design.md` (« To check on a device »), once, on the simulator, light and dark.
-- [ ] 8.4 `/opsx:verify`: every scenario of the deltas named by a test.
-- [ ] 8.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 8.1 `make check` is green.
+- [x] 8.2 `code-reviewer` on the uncommitted diff and `/web-design-guidelines`, findings settled.
+- [x] 8.3 The grouped check of `design.md` (« To check on a device »), once, on the simulator, light and dark.
+- [x] 8.4 `/opsx:verify`: every scenario of the deltas named by a test.
+- [x] 8.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

@@ -32,15 +32,17 @@ type Props = PictureProps & {
 export function FicheCover({ position, bleed, stretches, ...picture }: Props) {
   const { width } = useWindowDimensions();
   const { cover } = picture;
-  const aspectRatio =
-    cover === null ? BAND_RATIO : Math.max(cover.width / cover.height, TALLEST_RATIO);
-  const stretch = useStretch(position, width / aspectRatio);
+  const ratio = cover === null ? BAND_RATIO : Math.max(cover.width / cover.height, TALLEST_RATIO);
+  const height = width / ratio;
+  const stretch = useStretch(position, height);
   const slower = useParallax(position, SLOWER_BY);
   return (
+    // A height, not `aspectRatio`: beside the margin above, Yoga made the frame 40 points wider than the
+    // screen, and the icon stood off its middle.
     <View
       testID="cover"
       {...DECORATIVE}
-      style={{ aspectRatio, marginTop: -bleed, marginHorizontal: -bleed }}
+      style={{ height, marginTop: -bleed, marginHorizontal: -bleed }}
     >
       <Animated.View testID="cover-frame" style={[styles.frame, stretches ? stretch : null]}>
         {/* Its colour leaves with it: on the frame, it was a band above it, seen through the bar. */}

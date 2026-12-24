@@ -155,24 +155,6 @@ No log line SHALL hold a category, type or tag name or description, a request bo
 - **WHEN** the category is renamed « Pâtisserie » and the server answers `400`, then the tag is merged without answer
 - **THEN** no console output holds « Tarte », « Pâtisserie », `vinaigre` nor the token
 
-### Requirement: Colours are chosen among the swatches of the category palette
-The colour SHALL be chosen among the nine swatches of the category palette, each with a French name read by VoiceOver, drawn in the shade of the theme and always sent as its light colour; a subcategory SHALL also offer « Couleur de la catégorie parente », which sends no colour of its own; a root created without a swatch takes the server's default colour (RG-59).
-
-#### Scenario: Nine swatches, and the root's colour for a subcategory
-- **GIVEN** a copy holding the root Voyages
-- **WHEN** « Nouvelle catégorie » is opened, then « Nouvelle sous-catégorie » on Voyages
-- **THEN** the first offers the swatches « Bleu », « Violet », « Bleu canard », « Ardoise », « Ocre », « Orange », « Vert », « Orchidée » and « Corail », in that order, and no « Couleur de la catégorie parente », the second the same nine swatches and « Couleur de la catégorie parente », selected
-
-#### Scenario: A swatch is sent as its light colour in the dark theme
-- **GIVEN** iOS in dark appearance
-- **WHEN** « Nouvelle catégorie » is opened, « Jardin » typed, the swatch « Vert » chosen and « Créer » pressed
-- **THEN** the swatch « Vert » is drawn `#76B668`, and the server received the body `{"name":"Jardin","color":"#32851B"}`
-
-#### Scenario: A colour stored in lower case selects its swatch
-- **GIVEN** a copy holding the category Cuisine coloured `#bc5805`
-- **WHEN** « Modifier… » is chosen on it
-- **THEN** the swatch « Orange » is selected
-
 ### Requirement: A category can be placed under any category that is not below it
 The emplacement SHALL offer « Catégorie racine » and every category of the copy at any level, proposals included, in the order and with the setting in of the unfolded shelves of the library, the category itself and those below it excluded, VoiceOver reading where a subcategory is after its name, as the shelves do; a category that has subcategories in the copy SHALL say « Ses sous-catégories la suivent. » (RG-51).
 
@@ -501,3 +483,21 @@ A refused gesture SHALL be said: `404`, but at a creation, as « Cette catégori
 - **GIVEN** a copy holding the tag `helm`
 - **WHEN** it is renamed and the server answers `400` `about:blank` without detail
 - **THEN** « Hippo a refusé » and « Le serveur a refusé ce changement (HTTP 400). » are shown
+
+### Requirement: The colour of a category is chosen among nine swatches
+The colour SHALL be chosen among the nine swatches of the category palette, each with a French name read by VoiceOver, drawn in the shade of the theme and always sent as the colour the palette stores, whatever the shade drawn; a subcategory SHALL also offer « Couleur de la catégorie parente », which sends no colour of its own; a root created without a swatch takes the server's default colour (RG-59).
+
+#### Scenario: Nine swatches, and the root's colour for a subcategory
+- **GIVEN** a copy holding the root Voyages
+- **WHEN** « Nouvelle catégorie » is opened, then « Nouvelle sous-catégorie » on Voyages
+- **THEN** the first offers the swatches « Bleu », « Violet », « Bleu canard », « Ardoise », « Ocre », « Orange », « Vert », « Orchidée » and « Corail », in that order, and no « Couleur de la catégorie parente », the second the same nine swatches and « Couleur de la catégorie parente », selected
+
+#### Scenario: A swatch is sent as its stored colour in both themes
+- **GIVEN** iOS in light appearance, then in dark appearance
+- **WHEN** « Nouvelle catégorie » is opened, « Jardin » typed, the swatch « Vert » chosen and « Créer » pressed
+- **THEN** the swatch « Vert » is drawn `#4B6A3B`, then `#A0C08B`, and the server received the body `{"name":"Jardin","color":"#32851B"}` each time
+
+#### Scenario: A colour stored in lower case selects its swatch
+- **GIVEN** a copy holding the category Cuisine coloured `#bc5805`
+- **WHEN** « Modifier… » is chosen on it
+- **THEN** the swatch « Orange » is selected

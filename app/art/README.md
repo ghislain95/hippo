@@ -1,6 +1,6 @@
 # Dessins de l'appli
 
-Les sources des dessins de Hippo : la mascotte, la ligne d'encre, les vagues, les motifs, l'icône et l'écran de lancement. L'appli n'importe rien d'ici : elle embarque les images de `app/assets/art/` et `app/assets/icon/`, faites à l'avance ([ADR-0056](../../docs/adr/0056-dessins-en-images-preparees.md)).
+Les sources des dessins de Hippo : la mascotte, la ligne d'encre, les vagues, les motifs et l'icône. L'appli n'importe rien d'ici : elle embarque les images de `app/assets/art/` et `app/assets/icon/`, faites à l'avance ([ADR-0056](../../docs/adr/0056-dessins-en-images-preparees.md)).
 
 ## Refaire les images
 
@@ -21,7 +21,7 @@ Regarder les images avant de committer : aucun bord coupé, l'œil à sa place, 
 | `ink-line.svg`      | La ligne d'encre : `stroke`, le trait, `below`, ce qui est dessous, et `above`, ce qui est dessus. Trois images.                                                                                |
 | `wave.svg`          | Une vague, pour les trois de la scène d'Aujourd'hui : `water`, l'eau, `edge`, son bord, `lines`, ses lignes fines. Trois images. Elle revient à elle-même tous les 200 points.                  |
 | `patterns.mjs`      | Les courbes des motifs, calculées à partir d'un nombre                                                                                                                                          |
-| `icon/*.svg`        | L'icône (claire, sombre, teintée) et le dessin du lancement                                                                                                                                     |
+| `icon/*.svg`        | L'icône (claire, sombre, teintée), et le dessin du lancement, prêt pour E10-08 : l'appli ne l'embarque pas encore                                                                               |
 | `render.swift`      | Dessine un SVG en pixels                                                                                                                                                                        |
 | `png.mjs`           | Écrit ces pixels en PNG à palette, deux à quatre fois plus léger, sans différence visible                                                                                                       |
 | `build.mjs`         | Enchaîne le tout ; la taille de chaque image y est écrite                                                                                                                                       |

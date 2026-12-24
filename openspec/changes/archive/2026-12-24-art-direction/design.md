@@ -140,10 +140,10 @@ Skia stays accepted. What would reopen the choice: a drawing that changes shape 
 - An item of kind image has no `FicheCover`: `ItemImage` stands there. `useSteadyCover` keeps deciding which cover is shown; the band without cover is as steady as one (RG-76).
 - Nothing at the accessibility sizes on cards, rows and review, as today: `CoverImage` is not drawn there.
 
-### D8. Icon and launch screen
+### D8. Icon, and the launch screen of E10-08
 
 - `ios.icon: { light, dark, tinted }`, read by `@expo/prebuild-config` (`build/plugins/icons/withIosIcons.js`, [doc](https://docs.expo.dev/versions/v58.0.0/config/app/)); `icon` points to the light one. `assets/icon.png` and `assets/splash-icon.png` go away.
-- **Launch: `expo-splash-screen`** ~58.0.16, if Ghislain agrees. `splash` in the configuration is for the web only in SDK 58; without the package the launch storyboard is empty. The plugin takes `image`, `imageWidth`, `backgroundColor` and `dark`; the package keeps the screen until the first one is drawn. The colours of the plugin are read from `tokens.json`. Rejected: a plugin of ours that writes the storyboard. No dependency, but iOS removes the launch screen before React has drawn anything, and the root view behind is plain white or black (`RCTRootViewFactory.mm:193`): the mascot would blink off. E10-08 needs the package too, to start its animation from the still drawing.
+- **The launch screen is not in this change**: it needs a package, accepted by Ghislain on 24 December 2026, and E10-08 redraws the launch. What was found for it stands: `expo-splash-screen` ~58.0.16. `splash` in the configuration is for the web only in SDK 58; without the package the launch storyboard is empty. The plugin takes `image`, `imageWidth`, `backgroundColor` and `dark`; the package keeps the screen until the first one is drawn. The colours of the plugin are read from `tokens.json`. Rejected: a plugin of ours that writes the storyboard. No dependency, but iOS removes the launch screen before React has drawn anything, and the root view behind is plain white or black (`RCTRootViewFactory.mm:193`): the mascot would blink off. E10-08 needs the package too, to start its animation from the still drawing.
 - The launch follows iOS, not a theme forced in Réglages: iOS draws it before the app runs.
 
 ## What the next stories draw
@@ -170,17 +170,27 @@ One grouped check, light and dark, once every slice is there:
 
 - Titles: É not cut on the first line, two lines not touching, the large title folding in the bar; the largest text size.
 - The pattern on a row, a card, a card of the review and a fiche; the ink line under a photograph.
-- The three icons, small, and the launch screen in both appearances.
+- The three icons, small.
 - Scrolling a list of a hundred rows without cover.
 - Scrolling a list of rows whose covers are already in the cache: the coloured surface under each may blink before the image is drawn.
 - The mascot has no screen here: its movement and its cost in battery are checked with E10-03.
+
+### Seen on 24 December 2026
+
+On the simulator (iPhone 18 Pro, iOS 27.0), on a library of 29 invented items, light and dark, then at the first and the last accessibility sizes:
+
+- Titles, large title and its fold, patterns, ink line, widget and light icon: as drawn. No blink before a cached cover, on a list scrolled fast and on a fiche opened, frame by frame.
+- **Fixed**: the frame on top of a fiche was 442 points wide on a screen of 402, 430 with a cover, so the icon stood 20 points off its middle. Its ratio was worked out with the margin above; it now has a height.
+- Accepted: at the largest accessibility size, a long large title (« Tous les éléments ») ends with an ellipsis, as iOS does with its own font. If the text size changes while the app is open, the large title touches the buttons of the bar until the next launch.
+- Not seen: the dark and tinted icons on the home screen, a list of a hundred rows, a real iPhone.
+- The app built for the simulator weighs 271 MB, as before this change.
 
 ## Objections raised against this design
 
 - **« Images are a step back from vectors. »** They cost a render by hand and a size chosen beforehand. They are enough for what is planned, add nothing native, and the sources stay vector: another way would start from them.
 - **« Every row now has a picture, so titles are cut sooner. »** True: 56 points less on a row, 76 on a card. It is what an item with a cover already has, and what was decided on 22 December. No title is lost: it is whole on the fiche, and at the accessibility sizes the picture goes away.
 - **« Copper and coral, blue and slate look alike. »** They are the closest pairs. No screen tells a category by its colour alone.
-- **« The mascot is built before its first screen. »** Yes, in a slice of its own: not imported, its images stay out of the app until E10-03. The launch screen and the icon need the same sources now.
+- **« The mascot is built before its first screen. »** Yes, in a slice of its own: not imported, its images stay out of the app until E10-03. The icon needs the same sources now.
 - **« Four patterns for a thousand items. »** A row shows a window of about a fortieth of a drawing, mirrored or not. Two items may look close; none is confused, the title being beside.
 
 ## Risks

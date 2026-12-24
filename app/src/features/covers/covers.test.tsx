@@ -4,7 +4,7 @@
 import { render } from '@testing-library/react-native';
 import { cleanup, fireEvent, screen } from 'expo-router/testing-library';
 import { act, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Dimensions, StyleSheet, View } from 'react-native';
 
 import {
   anAnalysedItem,
@@ -64,6 +64,7 @@ const C1 = aCover('C1');
 const TITLE = 'Spring Boot 4';
 /** The frame of a fiche without cover: lower than the 16:9 of a cover. */
 const BAND = 5 / 2;
+const WIDTH = Dimensions.get('window').width;
 const IMAGE_MISSING = 'Image disponible avec le réseau';
 
 /** The largest standard text size of iOS, then its first and last accessibility sizes. */
@@ -178,7 +179,7 @@ describe('The app shows the cover, or the pattern of the item, in one place', ()
     ]);
 
     expect(drawn(imageIn(fiche())).props).toMatchObject({ source, resizeMode: 'cover' });
-    expect(styleOf(drawn(frameIn(fiche()))).aspectRatio).toBe(16 / 9);
+    expect(styleOf(drawn(frameIn(fiche()))).height).toBe(WIDTH / (16 / 9));
     const parts = within(fiche())
       .getAllByTestId(/^(cover|fiche-header)$/, hidden)
       .map((part) => part.props.testID);
@@ -199,7 +200,7 @@ describe('The app shows the cover, or the pattern of the item, in one place', ()
       }),
     ]);
 
-    expect(styleOf(drawn(frameIn(fiche()))).aspectRatio).toBe(2);
+    expect(styleOf(drawn(frameIn(fiche()))).height).toBe(WIDTH / 2);
   });
 
   test('An item without cover shows its ink pattern', async () => {
@@ -246,7 +247,7 @@ describe('The app shows the cover, or the pattern of the item, in one place', ()
         layers,
         drawing: { ...onDev, symbols: [symbol] },
       });
-      expect(styleOf(drawn(frameIn(fiche()))).aspectRatio).toBe(BAND);
+      expect(styleOf(drawn(frameIn(fiche()))).height).toBe(WIDTH / BAND);
       expect(within(frameIn(fiche())!).getByTestId('ink-line', hidden)).toBeTruthy();
       expectNoImage();
     }
@@ -261,13 +262,12 @@ describe('The app shows the cover, or the pattern of the item, in one place', ()
   });
 
   test('A captured image keeps its own image on its fiche', async () => {
-    const asset = { id: 'A1', content_type: 'image/jpeg', width: 800, height: 600, size: 1_000 };
     const image = anAnalysedItem(genericExample(), {
       title: 'Plan du métro',
       kind: 'image',
       url: null,
       category_id: 1,
-      assets: [asset] as unknown as Item['assets'],
+      assets: [{ id: 'A1', mime_type: 'image/jpeg', width: 800, height: 600, size_bytes: 1_000 }],
     });
     await openFiche([image], { content: { categories: [DEV] } });
 
@@ -527,7 +527,7 @@ describe('A cover never moves what is read (RG-76)', () => {
     await openFiche([reading({ cover: C1 })], accepted);
     // Laid out before the image has come: its place is already there.
     const frame = styleOf(drawn(frameIn(fiche())));
-    expect(frame.aspectRatio).toBe(16 / 9);
+    expect(frame.height).toBe(WIDTH / (16 / 9));
     await layOutFiche({ templateBottom: 3_000 });
     scrollCommands();
 
@@ -546,7 +546,7 @@ describe('A cover never moves what is read (RG-76)', () => {
     await layOutFiche({ templateBottom: 3_000 });
     await scrollFiche(1_100);
     const band = styleOf(drawn(frameIn(fiche())));
-    expect(band.aspectRatio).toBe(BAND);
+    expect(band.height).toBe(WIDTH / BAND);
 
     await app.syncs({ items: [{ ...item, cover: C1 }] });
     expect(imageIn(fiche())).toBeNull();
@@ -556,7 +556,7 @@ describe('A cover never moves what is read (RG-76)', () => {
     await goBack();
     await press(row());
     expect(imageIn(fiche())).not.toBeNull();
-    expect(styleOf(drawn(frameIn(fiche()))).aspectRatio).toBe(16 / 9);
+    expect(styleOf(drawn(frameIn(fiche()))).height).toBe(WIDTH / (16 / 9));
   });
 
   test('a cover that came since the last opening of a fiche is shown at this one', async () => {
