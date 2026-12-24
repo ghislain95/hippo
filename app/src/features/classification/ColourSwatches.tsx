@@ -19,7 +19,7 @@ type Props = {
 
 /**
  * The nine swatches of the category palette (app-category-palette design D5), each named for
- * VoiceOver and drawn in the theme's shade, its light colour the only one sent; a check mark, not
+ * VoiceOver and drawn in the theme's shade, its stored colour the only one sent; a check mark, not
  * the colour, tells the one chosen. A colour stored outside the palette selects none.
  */
 export function ColourSwatches({ value, onChange, withParentColour, disabled = false }: Props) {
@@ -47,15 +47,15 @@ export function ColourSwatches({ value, onChange, withParentColour, disabled = f
         ]}
       >
         {CATEGORY_PALETTE.map((swatch) => {
-          const selected = value?.toUpperCase() === swatch.light;
+          const selected = value?.toUpperCase() === swatch.stored;
           return (
             <Pressable
-              key={swatch.light}
+              key={swatch.stored}
               accessibilityRole="button"
               accessibilityLabel={swatch.name}
               accessibilityState={{ selected, disabled }}
               disabled={disabled}
-              onPress={() => onChange(swatch.light)}
+              onPress={() => onChange(swatch.stored)}
               style={[styles.target, { width: theme.sizes.target, height: theme.sizes.target }]}
             >
               <View
@@ -69,7 +69,7 @@ export function ColourSwatches({ value, onChange, withParentColour, disabled = f
                     borderColor: theme.colors.textMuted,
                     // A decorative category colour (conventions, « Couleurs de catégorie »).
                     backgroundColor: categoryColour(
-                      swatch.light,
+                      swatch.stored,
                       theme.scheme,
                       theme.colors.accent,
                     ),

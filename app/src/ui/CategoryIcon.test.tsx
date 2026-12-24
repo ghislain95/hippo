@@ -44,14 +44,13 @@ afterEach(async () => {
 
 const { surface } = tokens.colors.light;
 const { body, callout, caption } = tokens.textSizes;
-const BLUE = '#3F71D3';
-const VIOLET = '#895FC9';
-const ORANGE = '#BC5805';
+// As drawn in the light theme; the categories hold the stored colours.
+const [BLUE, VIOLET, COPPER] = ['#34587C', '#5E4B7D', '#96562A'];
 
-const TECH = aCategory(9, 'Tech', { icon: 'computer', color: BLUE, display_color: BLUE });
-const DEV = aCategory(1, 'Dev', { parent_id: 9, icon: 'code', color: VIOLET });
+const TECH = aCategory(9, 'Tech', { icon: 'computer', color: '#3F71D3', display_color: '#3F71D3' });
+const DEV = aCategory(1, 'Dev', { parent_id: 9, icon: 'code', color: '#895FC9' });
 const GO = aCategory(2, 'Go', { parent_id: 1 });
-const PHOTO = aCategory(4, 'Photo', { color: ORANGE });
+const PHOTO = aCategory(4, 'Photo', { color: '#BC5805' });
 const CATEGORIES = [GO, PHOTO, DEV, TECH];
 
 const shelfRow = (name: string) =>
@@ -88,7 +87,7 @@ describe('The icon of a category is shown wherever the category is', () => {
         size: callout,
         square: null,
       },
-      { symbol: 'folder', colour: ORANGE, size: body, square: tint(ORANGE, surface) },
+      { symbol: 'folder', colour: COPPER, size: body, square: tint(COPPER, surface) },
     ]);
     const [square] = shelfRow('Tech').queryAll((node) => node.props.testID === 'category-icon');
     expect(styleOf(square!).borderRadius).toBe(tokens.radius.tile);

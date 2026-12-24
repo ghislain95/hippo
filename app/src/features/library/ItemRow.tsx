@@ -89,7 +89,15 @@ export const ItemRow = memo(function ItemRow({ entry, q, first = false, last = f
       </View>
       {/* At the largest sizes they would leave the title no room: they are then under it. */}
       {large ? null : <View style={[styles.end, { gap: theme.spacing.xs }]}>{marks}</View>}
-      {large ? null : <CoverImage cover={coverOf(summary)} kind={summary.kind} place="row" />}
+      {large ? null : (
+        <CoverImage
+          id={summary.id}
+          cover={coverOf(summary)}
+          kind={summary.kind}
+          colour={category?.color}
+          place="row"
+        />
+      )}
     </Pressable>
   );
 });
@@ -107,7 +115,7 @@ function Marks({ summary }: { summary: LibraryEntry['summary'] }) {
             width: theme.sizes.dot,
             height: theme.sizes.dot,
             borderRadius: theme.radius.pill,
-            backgroundColor: theme.colors.accent,
+            backgroundColor: theme.colors.signal,
           }}
         />
       ) : null}

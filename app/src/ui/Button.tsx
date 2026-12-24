@@ -8,7 +8,7 @@ import { useTheme } from './theme/useTheme';
 type Props = {
   label: string;
   onPress: () => void;
-  /** Filled with the accent, or a plain surface. */
+  /** Filled with ink, ivory in the dark theme; or a plain surface. */
   kind?: 'primary' | 'secondary';
   /** What VoiceOver says when the label alone is ambiguous (« Accepter Kubernetes »). */
   accessibilityLabel?: string;
@@ -53,9 +53,9 @@ export function Button({
           flexBasis: fill === 'equal' ? 0 : undefined,
           paddingVertical: theme.spacing.md,
           borderRadius: theme.radius.control,
-          borderColor: primary ? theme.colors.accent : theme.colors.border,
+          borderColor: primary ? theme.colors.action : theme.colors.border,
           backgroundColor: primary
-            ? theme.colors.accent
+            ? theme.colors.action
             : pressed
               ? theme.colors.border
               : theme.colors.surface,
@@ -69,7 +69,7 @@ export function Button({
         style={[
           styles.label,
           {
-            color: disabled ? theme.colors.textMuted : primary ? theme.onAccent : theme.colors.text,
+            color: disabled ? theme.colors.textMuted : primary ? theme.onAction : theme.colors.text,
           },
         ]}
       >

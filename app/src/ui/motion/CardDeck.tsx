@@ -21,7 +21,7 @@ import { scheduleOnUI } from 'react-native-worklets';
 
 import { tick } from '@/ui/haptics';
 import { ThemedText } from '@/ui/ThemedText';
-import type { ColorName } from '@/ui/theme/theme';
+import type { TextColorName } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
@@ -51,7 +51,7 @@ export type CardGoal = { x: number; y: number; scale: number };
 export type DeckBox = { y: number; width: number; height: number };
 export const NOT_MEASURED: DeckBox = { y: 0, width: 0, height: 0 };
 
-type Side = { word: string; color: ColorName };
+type Side = { word: string; color: TextColorName };
 
 /** What each side does; null where the card does not go. */
 export type Sides = { right: Side; left: Side | null };

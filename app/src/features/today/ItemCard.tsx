@@ -164,7 +164,13 @@ export const ItemCard = memo(function ItemCard({
               </View>
               {/* At the largest sizes it would leave the title no room. */}
               {large ? null : (
-                <CoverImage cover={coverOf(summary)} kind={summary.kind} place="card" />
+                <CoverImage
+                  id={summary.id}
+                  cover={coverOf(summary)}
+                  kind={summary.kind}
+                  colour={category?.color}
+                  place="card"
+                />
               )}
             </View>
           </View>

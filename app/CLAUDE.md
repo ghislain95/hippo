@@ -19,6 +19,7 @@ Appli iPhone de capture et de lecture, Expo + React Native + TypeScript strict, 
 - Notification du matin (`src/features/notification/`, RG-135) : locale seulement, jamais de push ni d'entitlement APNs ; `notifier.ts` est le seul importateur d'`expo-notifications`, `backgroundTask.ts` le seul d'`expo-background-task` et d'`expo-task-manager` ; la tâche de fond est définie par l'entrée `index.ts`, avant `expo-router/entry` ; aucun titre dans une notification ; aucun log. Détail : [conventions, « Dépendances »](../docs/dev/conventions-app.md#dépendances).
 - Textes de l'interface en français, vocabulaire du glossaire ; identifiants en anglais.
 - Pas d'`any`, de `@ts-ignore` ni d'`eslint-disable` sans raison écrite.
+- Un titre (écran, fiche, section, message) s'écrit avec `ui/Title`, en Instrument Serif ; tout autre texte, titre d'un élément sur une carte ou une ligne compris, avec `ui/ThemedText`. Couleur d'une catégorie : `categoryColour` pour une marque, `categoryFill` pour un fond plein, jamais la valeur gardée. Détail : [conventions, « Interface »](../docs/dev/conventions-app.md#interface).
 - Couleurs et tailles depuis le thème ; accessibilité (labels, Dynamic Type, contraste) ; écrans maquettés avant d'être codés.
 - Un test de rendu par template de fiche, sur l'exemple de son type.
 - Gestionnaire de paquets : **npm** (`package-lock.json`) ; ajouter une dépendance par `npx expo install <paquet>`, jamais `npm install` (versions compatibles avec le SDK).

@@ -5,6 +5,7 @@ import { impactAsync, notificationAsync } from 'expo-haptics';
 import { act, fireEvent, screen, within } from 'expo-router/testing-library';
 import { AccessibilityInfo, Dimensions, type ViewProps, type ViewStyle } from 'react-native';
 
+import { hidden, pictureIn } from '@/features/covers/__fixtures__/picture';
 import {
   genericExample,
   plain,
@@ -38,6 +39,7 @@ import {
   type App,
 } from '@/testing/renderApp';
 import { aReview, type Review } from '@/testing/review';
+import { PATTERN, patternOf } from '@/ui/art/patternOf';
 import tokens from '@/ui/theme/tokens.json';
 
 import {
@@ -178,7 +180,7 @@ describe('The review opens card by card, what asks for a look first', () => {
     });
     // Its name is said as loud as the title of the card of an item.
     expect(styleOf(inReview().getByText('Jardin'))).toMatchObject({
-      fontSize: tokens.textSizes.subheading,
+      fontSize: tokens.titleSizes.subheading,
       fontWeight: '700',
     });
   });
@@ -374,12 +376,13 @@ describe('The card of an item shows its filing, the essential of its fiche and i
   });
 });
 
-describe('The app shows the cover where the item already stands', () => {
+describe('The app shows the cover, or the pattern of the item, in one place', () => {
   test('A card of the review shows the cover on top', async () => {
     await setFontScale(1);
     const cover = { id: '01J00000000000000000000C01', width: 450, height: 800 };
-    await showItems([filed('Avec', { url: 'https://a.test/', cover }), filed('Sans')]);
-    const hidden = { includeHiddenElements: true };
+    const without = filed('Sans', { kind: 'note', url: null });
+    await showItems([filed('Avec', { url: 'https://a.test/', cover }), without]);
+    const colour = aCategory(CUISINE, 'Cuisine').display_color;
 
     expect(card().getByTestId('cover-image', hidden).props.source).toMatchObject({
       uri: `${TEST_SERVER_URL}/api/assets/${cover.id}`,
@@ -387,13 +390,28 @@ describe('The app shows the cover where the item already stands', () => {
     });
     expect(card().queryByTestId('cover')).toBeNull();
     expect(styleOf(card().getByTestId('cover', hidden))).toMatchObject({ aspectRatio: 2 });
+    const noneAtTheLargest = async () => {
+      await setFontScale(1.786);
+      expect(card().queryByTestId('cover', hidden)).toBeNull();
+      expect(card().queryByTestId('ink-pattern', hidden)).toBeNull();
+      await setFontScale(1);
+    };
+    await noneAtTheLargest();
 
-    await setFontScale(1.786);
-    expect(card().queryByTestId('cover', hidden)).toBeNull();
-    await setFontScale(1);
     await pressCard('Bien rangé');
     expect(cardShown()).toBe('Sans');
-    expect(card().queryByTestId('cover', hidden)).toBeNull();
+    // As wide, half as tall.
+    expect(styleOf(card().getByTestId('cover', hidden))).toMatchObject({ aspectRatio: 4 });
+    const { layers, drawing } = pictureIn(itemCard()!);
+    expect(layers).toEqual(['ink-pattern', 'icon']);
+    expect(drawing).toMatchObject({ fill: colour, symbols: ['note.text'] });
+    const { centre } = patternOf(without.id);
+    expect(drawing.pattern.centre).toEqual([
+      expect.closeTo(centre.x / PATTERN.width),
+      expect.closeTo(centre.y / PATTERN.height),
+    ]);
+    expect(card().queryByTestId('ink-pattern')).toBeNull();
+    await noneAtTheLargest();
   });
 });
 

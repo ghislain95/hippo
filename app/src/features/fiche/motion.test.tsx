@@ -189,14 +189,15 @@ describe('The cover of a fiche fills the width and follows the scroll', () => {
   test('A fiche opened from a card of the review does not stretch its cover', async () => {
     mockPulled = 50;
     await openFiche([link()], accepted);
-    const [{ scale }] = frame().transform as [{ scale: number }];
+    const cut = () => styleOf(screen.getByTestId('cover-frame', hidden));
+    const [{ scale }] = cut().transform as [{ scale: number }];
     expect(scale).toBeGreaterThan(1);
     await tearDown();
 
     await openFromTheReview(link());
 
     expect(screen.getByTestId('fiche-review-bar')).toBeVisible();
-    expect(frame()).not.toHaveProperty('transform');
+    expect(cut()).not.toHaveProperty('transform');
   });
 });
 

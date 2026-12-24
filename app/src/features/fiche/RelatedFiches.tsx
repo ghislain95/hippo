@@ -12,6 +12,7 @@ import { WritePending } from '@/features/classification/WritePending';
 import type { FicheEntry } from '@/features/offline/queries';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
+import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useLineFocus } from '@/ui/useLineFocus';
 
@@ -81,9 +82,7 @@ export function RelatedFiches({ entry, offline }: Props) {
           accessibilityRole="header"
           accessibilityLabel={relatedTexts.heading}
         >
-          <ThemedText size="subheading" weight="bold">
-            {relatedTexts.heading}
-          </ThemedText>
+          <Title size="subheading">{relatedTexts.heading}</Title>
         </View>
         <ThemedText size="callout" color="textMuted">
           {relatedOriginText(links.length)}

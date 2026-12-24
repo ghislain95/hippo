@@ -127,11 +127,11 @@ describe('A row tells what the item is', () => {
   test('An invalid category colour falls back to the theme in a row', async () => {
     await showRows(
       [anItem({ title: 'Invalide', category_id: 1 }), anItem({ title: 'Valide', category_id: 3 })],
-      [{ ...DEV, display_color: 'rouge' }, aCategory(3, 'Cuisine', { display_color: '#C2571A' })],
+      [{ ...DEV, display_color: 'rouge' }, aCategory(3, 'Cuisine', { display_color: '#2F7D4A' })],
     );
 
     expect(categoryIconIn(entryOf('Invalide'))?.colour).toBe(colors.light.accent);
-    expect(categoryIconIn(entryOf('Valide'))?.colour).toBe('#C2571A');
+    expect(categoryIconIn(entryOf('Valide'))?.colour).toBe('#2F7D4A');
   });
 
   test('the searched words are marked in its title', async () => {

@@ -486,8 +486,9 @@ describe('Ranger shows the tree of the library with a box on each category', () 
     ]);
 
     expect(styleOf(within(box('Cuisine')).getByTestId('check-circle'))).toMatchObject({
-      backgroundColor: orange,
-      borderColor: orange,
+      // Its shade in the light theme.
+      backgroundColor: '#96562A',
+      borderColor: '#96562A',
     });
     expect(within(box('Tech')).getByText('Proposée')).toBeVisible();
     expect(box('Tech').props.accessibilityLabel).toBe('Tech, proposée, 0 élément');

@@ -7,7 +7,10 @@ export type ColorScheme = 'light' | 'dark' | null | undefined;
 
 export type ThemeColors = typeof tokens.colors.light;
 export type ColorName = keyof ThemeColors;
+/** What a text may be written in: not a fill, nor `signal`, which only marks. */
+export type TextColorName = Exclude<ColorName, 'soft' | 'action' | 'signal'>;
 export type TextSize = keyof typeof tokens.textSizes;
+export type TitleSize = keyof typeof tokens.titleSizes;
 
 /** The app's theme: one token file shared with the share extension (design D10). */
 export type Theme = {
@@ -15,12 +18,19 @@ export type Theme = {
   colors: ThemeColors;
   /** The colour of a text drawn on the accent: the lightest token in light, the darkest in dark. */
   onAccent: string;
+  /** The colour of a text drawn on `action`: the page's. */
+  onAction: string;
   spacing: typeof tokens.spacing;
   radius: typeof tokens.radius;
   sizes: typeof tokens.sizes;
   textSizes: typeof tokens.textSizes;
-  /** Font families: iOS's own text font, and a monospace one for code (item-fiche design D10). */
-  fonts: { mono: string };
+  /** The sizes of what is in the title font: a third more than a text of the same rank. */
+  titleSizes: typeof tokens.titleSizes;
+  /**
+   * Font families, beside iOS's own: a monospace one for code (item-fiche design D10), and the one
+   * of the titles, embedded by `app.config.ts` (art-direction design D5).
+   */
+  fonts: { mono: string; title: string };
 };
 
 /** A monospace family every iOS version ships. */
@@ -31,11 +41,13 @@ function buildTheme(scheme: 'light' | 'dark'): Theme {
     scheme,
     colors: tokens.colors[scheme],
     onAccent: scheme === 'dark' ? tokens.colors.dark.background : tokens.colors.light.surface,
+    onAction: tokens.colors[scheme].background,
     spacing: tokens.spacing,
     radius: tokens.radius,
     sizes: tokens.sizes,
     textSizes: tokens.textSizes,
-    fonts: { mono: MONO },
+    titleSizes: tokens.titleSizes,
+    fonts: { mono: MONO, title: tokens.fonts.title },
   };
 }
 

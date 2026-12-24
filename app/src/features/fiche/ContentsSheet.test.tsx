@@ -262,7 +262,7 @@ describe('The table of contents lists what the fiche really shows', () => {
     const shown = screen
       .getByTestId('fiche-template')
       .queryAll((node) => node.type === 'Text' && node.props.accessibilityRole === 'header')
-      .filter((node) => styleOf(node).fontSize === themeFor('light').textSizes.subheading)
+      .filter((node) => styleOf(node).fontSize === themeFor('light').titleSizes.subheading)
       .map((node) => textOf(node));
 
     await openContents();

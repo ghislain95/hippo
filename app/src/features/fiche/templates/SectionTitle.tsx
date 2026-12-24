@@ -1,4 +1,4 @@
-import { ThemedText } from '@/ui/ThemedText';
+import { Title } from '@/ui/Title';
 
 import { useAnchorTitle } from '../Anchor';
 
@@ -12,13 +12,12 @@ type Props = {
 export function SectionTitle({ title, minor = false }: Props) {
   const anchor = useAnchorTitle();
   return (
-    <ThemedText
+    <Title
       ref={minor ? undefined : anchor}
       size={minor ? 'body' : 'subheading'}
-      weight="bold"
       accessibilityRole="header"
     >
       {title}
-    </ThemedText>
+    </Title>
   );
 }

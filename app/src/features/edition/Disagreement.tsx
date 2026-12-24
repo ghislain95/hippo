@@ -35,7 +35,7 @@ export function Disagreement({ sentences, sources }: Props) {
         paddingHorizontal: theme.spacing.md,
         paddingBottom: theme.spacing.xs,
         borderRadius: theme.radius.control,
-        // At 12 %: the warning and the texts keep 4.5:1 on it (`Disagreement.test`).
+        // At `MAX_TINT`: the warning and the texts keep 4.5:1 on it (`Disagreement.test`).
         backgroundColor: tint(theme.colors.warning, theme.colors.surface),
       }}
     >

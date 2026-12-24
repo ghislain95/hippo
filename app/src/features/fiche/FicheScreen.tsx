@@ -103,11 +103,11 @@ type Props = {
 };
 
 /**
- * The fiche of an item (E1 to G6, design D9): one scroll view, with the image or the cover, the
- * header, where the fiche comes from, the notices, the template (or why there is none), « Lu ✓ »,
- * the user's other fiches, what they noted, the original, the transcript and the sources of a reel,
- * and the cost. Laid over it: the reading progress, under the native bar; at its bottom the button
- * « Sommaire », the offer to resume and `bar`, which ends the fiche instead with large texts.
+ * The fiche of an item (E1 to G6, design D9): one scroll view, with its image, its cover or its ink
+ * pattern, the header, where the fiche comes from, the notices, the template (or why there is none),
+ * « Lu ✓ », the user's other fiches, what they noted, the original, the transcript and the sources of
+ * a reel, and the cost. Laid over it: the reading progress, under the native bar; at its bottom the
+ * button « Sommaire », the offer to resume and `bar`, which ends the fiche instead with large texts.
  */
 export function FicheScreen({ id, bar: Bar }: Props) {
   const theme = useTheme();
@@ -411,16 +411,19 @@ const FicheContent = memo(function FicheContent({
   const opensOriginal = item.url !== null && isOpenable(item.url);
   return (
     <>
-      {item.kind === 'image' && asset !== undefined ? (
+      {item.kind !== 'image' ? (
+        <FicheCover
+          id={item.id}
+          cover={cover}
+          kind={item.kind}
+          colour={entry.category?.color}
+          position={scrolled}
+          bleed={theme.spacing.lg}
+          stretches={coverStretches}
+        />
+      ) : asset === undefined ? null : (
         <ItemImage asset={asset} label={item.title} />
-      ) : null}
-      <FicheCover
-        cover={cover}
-        kind={item.kind}
-        position={scrolled}
-        bleed={theme.spacing.lg}
-        stretches={coverStretches}
-      />
+      )}
       <FicheHeader
         entry={entry}
         showPending={offline && entry.pendingCount > 0}

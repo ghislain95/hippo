@@ -1,26 +1,27 @@
-import { CATEGORY_PALETTE } from './categoryPalette';
+import { CATEGORY_PALETTE, type Shades } from './categoryPalette';
 import tokens from './theme/tokens.json';
 
 /** A colour as the app's tokens and the server write it. */
 const HEX = /^#[0-9a-f]{6}$/i;
 
-/** The most a category's colour may tint a surface: beyond, a text on it loses its contrast (D7). */
-export const MAX_TINT = 0.12;
+/** The most a colour may tint a surface: beyond, a text on it loses its contrast (art-direction D3). */
+export const MAX_TINT = 0.08;
 
-/** The least contrast of a category colour drawn on the dark surface (design D4). */
-const DARK_CONTRAST = 4.5;
+const WHITE = '#FFFFFF';
+const BLACK = '#000000';
 
-/** The step by which a colour outside the palette is mixed with white in the dark theme. */
-const LIGHTEN_STEP = 0.05;
+/** The least contrast of a category colour drawn on a card. */
+const MARK_CONTRAST = 4.5;
 
-const DARK_PAIRS = new Map<string, string>(
-  CATEGORY_PALETTE.map((swatch) => [swatch.light, swatch.dark]),
-);
+/** The step by which a colour outside the palette is mixed with white or black. */
+const MIX_STEP = 0.05;
+
+const SHADES = new Map<string, Shades>(CATEGORY_PALETTE.map((swatch) => [swatch.stored, swatch]));
 
 /**
- * The colour drawn for a category (RG-59, design D3): `fallback` when it is no `#RRGGBB`; in the
- * light theme the colour itself; in the dark theme the dark colour of its palette pair, or a colour
- * outside the palette lightened until it reads on the dark surface.
+ * The colour drawn for a category (RG-59, art-direction design D4): `fallback` when it is no
+ * `#RRGGBB`; the shade of the theme for a colour of the palette, case ignored; any other one keeps
+ * its hue, darkened in the light theme and lightened in the dark one until it reads on a card.
  */
 export function categoryColour(
   colour: string | null | undefined,
@@ -30,24 +31,34 @@ export function categoryColour(
   if (typeof colour !== 'string' || !HEX.test(colour)) {
     return fallback;
   }
-  if (scheme === 'light') {
-    return colour;
-  }
   const upper = colour.toUpperCase();
-  return DARK_PAIRS.get(upper) ?? lighten(upper, tokens.colors.dark.surface);
+  return SHADES.get(upper)?.[scheme] ?? readable(upper, scheme);
 }
 
-/** `colour` mixed with white by the smallest 5 % step that reads at 4.5:1 on `surface` (D4). */
-function lighten(colour: string, surface: string): string {
-  const steps = Math.round(1 / LIGHTEN_STEP);
+/**
+ * A surface filled with the colour of a category, the same in both themes, and what is written on
+ * it: white, or ink on the ochre. Without a category, the teal of the light theme.
+ */
+export function categoryFill(colour: string | null | undefined): { fill: string; on: string } {
+  const fill = SHADES.get(colour?.toUpperCase() ?? '')?.fill;
+  return fill === undefined
+    ? { fill: categoryColour(colour, 'light', tokens.colors.light.accent), on: WHITE }
+    : { fill, on: tokens.colors.light.text };
+}
+
+/** `colour` mixed by the smallest 5 % step that reads at 4.5:1 on a card of the theme. */
+function readable(colour: string, scheme: 'light' | 'dark'): string {
+  const { surface } = tokens.colors[scheme];
+  const end = scheme === 'light' ? BLACK : WHITE;
+  const steps = Math.round(1 / MIX_STEP);
   for (let step = 0; step < steps; step += 1) {
-    const mixed = mix(colour, '#FFFFFF', step * LIGHTEN_STEP);
-    if (contrast(mixed, surface) >= DARK_CONTRAST) {
+    const mixed = mix(colour, end, step * MIX_STEP);
+    if (contrast(mixed, surface) >= MARK_CONTRAST) {
       return mixed;
     }
   }
-  // 100 %: white reads at 17.0:1 on the dark surface; the loop ends at 95 % at the latest.
-  return '#FFFFFF';
+  // 100 %: black or white reads at 15:1 at least; the loop ends long before.
+  return end;
 }
 
 /** `surface` tinted with `colour`, `MAX_TINT` at most; both as `#RRGGBB`. */

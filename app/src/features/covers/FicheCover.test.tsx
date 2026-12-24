@@ -1,6 +1,6 @@
 // The cover at the top of a fiche, which follows the scroll (RG-76, RG-147, fiche-redesign design D6),
 // on the real engine of Reanimated. In the fiche itself: `features/fiche/motion.test.tsx`.
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { useRef } from 'react';
 import { AccessibilityInfo, Dimensions, Text, type ScrollViewInstance } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -9,8 +9,8 @@ import { aCover } from '@/features/offline/__fixtures__/builders';
 import { drawnStyle } from '@/testing/motion';
 import { followNativeScroll } from '@/testing/nativeScroll';
 import { useFollowedScroll } from '@/ui/motion/scroll';
-import tokens from '@/ui/theme/tokens.json';
 
+import type { Cover } from './coverOf';
 import { FicheCover } from './FicheCover';
 
 jest.unmock('react-native-reanimated');
@@ -24,12 +24,20 @@ const WIDTH = Dimensions.get('window').width;
 /** Drawn 200 points high, as wide as the screen. */
 const COVER = { ...aCover('C1'), width: WIDTH * 2, height: 400 };
 
-function Fiche({ stretches = true }: { stretches?: boolean }) {
+function Fiche({ stretches = true, cover = COVER }: { stretches?: boolean; cover?: Cover | null }) {
   const own = useRef<ScrollViewInstance | null>(null);
   const { ref, position, take } = useFollowedScroll(own, -BAR);
   return (
     <Animated.ScrollView ref={ref} testID="fiche" onScrollBeginDrag={take}>
-      <FicheCover cover={COVER} kind="link" position={position} bleed={16} stretches={stretches} />
+      <FicheCover
+        id="01JB8Z6Q4M1X2Y3Z4A00000001"
+        cover={cover}
+        kind="link"
+        colour="#3F71D3"
+        position={position}
+        bleed={16}
+        stretches={stretches}
+      />
       <Text testID="header">Conférence Go</Text>
     </Animated.ScrollView>
   );
@@ -37,11 +45,8 @@ function Fiche({ stretches = true }: { stretches?: boolean }) {
 
 const drawn = (testID: string) =>
   drawnStyle(screen.getByTestId(testID, { includeHiddenElements: true }));
-/** What of the frame decides of the place of what is below it. */
-const laidOut = () => {
-  const { transform: _transform, ...layout } = drawn('cover');
-  return layout;
-};
+/** What decides of the place of what is below it: its whole style, no transform among it. */
+const laidOut = () => drawn('cover');
 const scaled = (scale: number) => [{ scale }];
 const movedBy = (translateY: number) => [{ translateY }];
 
@@ -67,25 +72,30 @@ describe('The cover of a fiche fills the width and follows the scroll', () => {
   test('The colour behind the picture leaves with it: no band shows above it, under the bar', async () => {
     await render(<Fiche />);
 
-    expect(drawn('cover')).not.toHaveProperty('backgroundColor');
-    expect(drawn('cover-picture')).toHaveProperty('backgroundColor', tokens.colors.light.surface);
+    for (const still of ['cover', 'cover-frame']) {
+      expect(drawn(still)).not.toHaveProperty('backgroundColor');
+    }
+    const picture = within(screen.getByTestId('cover-picture', { includeHiddenElements: true }));
+    const pattern = picture.getByTestId('ink-pattern', { includeHiddenElements: true });
+    expect(drawnStyle(pattern.parent!)).toHaveProperty('backgroundColor', '#34587C');
   });
 
   test('The cover grows when the fiche is pulled', async () => {
     await render(<Fiche />);
     const layout = laidOut();
-    expect(layout).toMatchObject({ aspectRatio: WIDTH / 200, transformOrigin: 'bottom' });
+    expect(layout).toMatchObject({ aspectRatio: WIDTH / 200 });
+    expect(drawn('cover-frame')).toHaveProperty('transformOrigin', 'bottom');
 
     await goTo(-50);
 
     // 250 points high from the same lower edge, its picture whole in it.
-    expect(drawn('cover').transform).toEqual(scaled(250 / 200));
+    expect(drawn('cover-frame').transform).toEqual(scaled(250 / 200));
     expect(drawn('cover-picture').transform).toEqual(movedBy(0));
     // By a transform alone: the header keeps its place in the content.
     expect(laidOut()).toEqual(layout);
 
     await goTo(0);
-    expect(drawn('cover').transform).toEqual(scaled(1));
+    expect(drawn('cover-frame').transform).toEqual(scaled(1));
   });
 
   test('The cover leaves slower than the text', async () => {
@@ -96,7 +106,7 @@ describe('The cover of a fiche fills the width and follows the scroll', () => {
 
     // 25 points down in its frame, which leaves with the text: 75 on the screen, the header 100.
     expect(drawn('cover-picture').transform).toEqual(movedBy(25));
-    expect(drawn('cover')).toMatchObject({ overflow: 'hidden', transform: scaled(1) });
+    expect(drawn('cover-frame')).toMatchObject({ overflow: 'hidden', transform: scaled(1) });
     expect(laidOut()).toEqual(layout);
   });
 
@@ -106,8 +116,33 @@ describe('The cover of a fiche fills the width and follows the scroll', () => {
 
     for (const y of [-50, 100]) {
       await goTo(y);
-      expect(drawn('cover').transform).toEqual(scaled(1));
+      expect(drawn('cover-frame').transform).toEqual(scaled(1));
       expect(drawn('cover-picture').transform).toEqual(movedBy(0));
+    }
+  });
+
+  test('the pattern of an item without cover follows the scroll as a cover does', async () => {
+    await render(<Fiche cover={null} />);
+    const height = WIDTH / 2.5;
+    expect(laidOut()).toMatchObject({ aspectRatio: 2.5 });
+
+    await goTo(-50);
+    expect(drawn('cover-frame').transform).toEqual(scaled(1 + 50 / height));
+
+    await goTo(100);
+    expect(drawn('cover-picture').transform).toEqual(movedBy(25));
+  });
+
+  test('the ink line stays on the edge of the page, whatever the picture does', async () => {
+    await render(<Fiche />);
+    const line = drawn('ink-line');
+
+    for (const y of [-50, 100]) {
+      await goTo(y);
+      expect(drawn('ink-line')).toEqual(line);
+      // Not in what grows and cuts.
+      const cut = within(screen.getByTestId('cover-frame', { includeHiddenElements: true }));
+      expect(cut.queryByTestId('ink-line', { includeHiddenElements: true })).toBeNull();
     }
   });
 
@@ -115,7 +150,7 @@ describe('The cover of a fiche fills the width and follows the scroll', () => {
     await render(<Fiche stretches={false} />);
 
     await goTo(-50);
-    expect(drawn('cover').transform).toBeUndefined();
+    expect(drawn('cover-frame').transform).toBeUndefined();
 
     await goTo(100);
     expect(drawn('cover-picture').transform).toEqual(movedBy(25));

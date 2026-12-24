@@ -1,0 +1,35 @@
+# Dessins de l'appli
+
+Les sources des dessins de Hippo : la mascotte, la ligne d'encre, les motifs, l'icône et l'écran de lancement. L'appli n'importe rien d'ici : elle embarque les images de `app/assets/art/` et `app/assets/icon/`, faites à l'avance ([ADR-0056](../../docs/adr/0056-dessins-en-images-preparees.md)).
+
+## Refaire les images
+
+```bash
+make art   # sur un Mac : Swift (AppKit) et Node, rien à installer
+```
+
+À lancer après tout changement d'un fichier `.svg`, `.mjs` ou `.swift` d'ici, puis committer ensemble les sources, les images et `manifest.json`. Deux passages donnent les mêmes fichiers. La CI ne dessine rien : `manifest.test.js` vérifie que chaque image va avec ses sources, et devient rouge si l'une a changé sans l'autre.
+
+Regarder les images avant de committer : aucun bord coupé, l'œil à sa place, les courbes calmes.
+
+## Ce qu'il y a
+
+| Fichier             | Rôle                                                                                                                                                                                            |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mascot/<pose>.svg` | Une pose : `awake`, `asleep`, `reading`, `diving`. Un tracé par couleur ; `ink` est la silhouette. L'image de nuit est la même, avec un contour ardoise autour d'`ink`, ajouté par `build.mjs`. |
+| `mascot/eyelid.svg` | La paupière, posée sur l'œil le temps d'un clignement                                                                                                                                           |
+| `ink-line.svg`      | La ligne d'encre : `stroke`, le trait, et `below`, ce qui est dessous. Deux images.                                                                                                             |
+| `patterns.mjs`      | Les courbes des motifs, calculées à partir d'un nombre                                                                                                                                          |
+| `icon/*.svg`        | L'icône (claire, sombre, teintée) et le dessin du lancement                                                                                                                                     |
+| `render.swift`      | Dessine un SVG en pixels                                                                                                                                                                        |
+| `png.mjs`           | Écrit ces pixels en PNG à palette, deux à quatre fois plus léger, sans différence visible                                                                                                       |
+| `build.mjs`         | Enchaîne le tout ; la taille de chaque image y est écrite                                                                                                                                       |
+
+Un dessin d'une seule couleur (ligne, motifs) est un **masque** : sa couleur ne compte pas, l'appli le teinte.
+
+## Changer
+
+- **Une couleur ou une forme de la mascotte** : son SVG, puis `make art`.
+- **Un dessin montré plus grand** : sa hauteur en points dans `build.mjs` (trois pixels par point, deux pour les motifs), puis `make art`.
+- **D'animal** : les quatre poses dans `mascot/`, `make art`, puis `app/src/ui/art/mascotPoses.ts` (proportions, place de l'œil, mouvement). Rien d'autre ne connaît sa forme.
+- **Un motif** : `SEEDS` dans `patterns.mjs`. Le changer change les courbes d'éléments déjà vus.
