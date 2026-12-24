@@ -17,7 +17,7 @@ The copy of a link's image, with the same bounds as RG-147 writes them: 800 pixe
 
 It is not in `assets`, for the reason of ADR-0054: the analysis and the export read all the images of an item. The decision of the ADR holds and is only applied to one more kind, so there is no new ADR.
 
-*Discarded*: a field of its own, or the `assets` in the summary (a contract change and code in each list, to load up to 20 MB a row); a copy made on demand by the assets route (an image decoded inside a request, 4.5 s for a 48-megapixel photo on the NAS).
+*Discarded*: a field of its own, or the `assets` in the summary (a contract change and code in each list, to load up to 20 MB a row); a copy made on demand by the assets route (an image decoded inside a request, 4 s for a 48-megapixel photo on the NAS).
 
 ### D2. Which image, and which formats
 
@@ -32,7 +32,7 @@ It is not in `assets`, for the reason of ADR-0054: the analysis and the export r
 - **Orientation, camera and position**: `copyImage` (`copy.go:39`) decodes, reduces, turns, then encodes the pixels with `image/jpeg`, which writes no metadata at all. The copy is upright and holds no EXIF, hence no position. The captured image keeps its own, as today.
 - **Not read**: the orientation a PNG or a WebP may carry. Screenshots have none; the copy the AI receives has the same limit.
 - **Several images in one item**: the first, by identifier, which the fiche shows. A capture makes exactly one today (`store.NewItem.Asset`); the query says `ORDER BY id LIMIT 1` all the same.
-- **Not decoded, over 50 megapixels, over the memory or the 30 s, or a side under 200 pixels**: `none`, for good. The item is `extracted` and analysed as before, and keeps its pattern.
+- **Not decoded, over 50 megapixels, over the memory, or a side under 200 pixels**: `none`, for good: the child says it of the image itself. The item is `extracted` and analysed as before, and keeps its pattern. A child killed from outside, or past its 30 s, says nothing of the image: `later` (D5).
 
 The 200 pixels are kept for images too: RG-147 says « trop petite pour servir », and a copy 80 pixels wide is stretched fourteen times on a large card. An image more than four times as long as wide falls under it.
 
@@ -44,9 +44,9 @@ The next item of the queue waits: 1 to 5 s for a photo, 30 s at the very most, p
 
 ```go
 // internal/store
-type ImageWithoutCover struct{ ItemID, Path string }
+type ImageWithoutCover struct{ ItemID, Path string; Tries int }
 func (s *Store) ImageToCopy(ctx context.Context, userID, itemID string) (path string, err error)
-func (s *Store) NextImageWithoutCover(ctx context.Context, userID string, night time.Time) (*ImageWithoutCover, error)
+func (s *Store) NextImageWithoutCover(ctx context.Context, userID string, night time.Time, after *ImageWithoutCover) (*ImageWithoutCover, error)
 
 // internal/extraction
 func CapturedLimits() imagecopy.Limits
@@ -54,7 +54,7 @@ type CoverFiles interface { /* Keep, Remove */ ; Open(path string) (*os.File, er
 type CoverOptions struct { /* Files, Copier, Timeout */ ; Captured CoverCopier }
 ```
 
-Both queries filter by `user_id` (RG-90). A file that does not open is a failure of the NAS: `later`. The path of an image reaches `extraction`, which talks to no AI.
+Both queries filter by `user_id` (RG-90). A file that does not open is a failure of the NAS: `later`. The path of an image reaches `extraction`, which talks to no AI. `ImageToCopy` answers `ErrNotFound` for what may have no cover, an item deleted since its extraction included: nothing is written nor logged.
 
 ### D4. Memory: one large child at a time
 
@@ -65,7 +65,7 @@ The limits of a link's copy (8 megapixels, 48 MiB) refuse any phone photo. `Capt
 | JPEG of 12 megapixels, dev Mac | 44 MB | 0.33 s |
 | HEIC of 12 megapixels, dev Mac | 53 MB | 0.54 s |
 | Screenshot, dev Mac | 40 MB | 0.06 s |
-| HEIC of 48 megapixels, **on the NAS** | 142 MiB | 4.5 s |
+| HEIC of 48 megapixels, **on the NAS** | not measured | 4.0 s, as the service is built (`noasm`, ADR-0050) |
 | PNG of 48 megapixels, dev Mac | 209 MB | 0.46 s |
 
 ADR-0038 counts one such child in the 384 MB: the service 80, the reading child 48, the copy 256. Today the worker only runs children of 48 MiB, and the analysis one child at a time. With this change both could decode a photo together, 592 on paper, or a photo beside the pictures of a reel (160 MiB).
@@ -79,9 +79,18 @@ func (t heavyTurn) copier(c *imagecopy.Copier) turnCopier    // Copy: waits its 
 func (t heavyTurn) grabber(g *framegrab.Grabber) turnGrabber // Grab: waits its turn, or framegrab.ErrStopped
 ```
 
-The time limit of a child starts when it starts, not while it waits. The copies of a link's cover (48 MiB) stay out of the turn. The worst sum stays 384.
+There is one turn. `newLargeChildren` (`cmd/hippo/turn.go`) makes it and builds its three users, the covers of the extraction, the reels and the images of the analysis; `main` only hands them out, and a test checks that the three share it. The analysis takes a `turnCopier`, not an interface, so that the compiler refuses a copier out of the turn. The turn is given back by a `defer`, whatever becomes of the child, and whoever holds it takes no lock and asks nothing of the store: waiting for it with the lock of the analysis cannot deadlock.
 
-What the wait costs: an analysis waits one copy of a photo, seconds; the worker waits the pictures of a reel, 60 s at most. A reel whose step has a time limit counts the wait in it: at the limit it ends as `unavailable` or `unreadable`, and is looked at again at its next analysis (RG-107).
+The time limit of a child starts when it starts, not while it waits. The copies of a link's cover (48 MiB) stay out of the turn.
+
+**The worst sum on paper is 432, not 384**: the service 80, one large child 256, the child of the worker or of the analysis that reads a page 48, and the `extract-page` of the morning edition 48, which runs without the lock of the analysis. It was already so before this change, which adds nothing to it. Past the limit, the kernel kills the largest process, the copy (ADR-0038): the service goes on, and a cover killed so is tried again another night (D5).
+
+What the wait costs:
+
+- **An analysis** waits one copy of a photo: 4 s measured, 30 at most.
+- **The pictures of a reel** have 60 s, the wait included, and their child stops by itself at 45 s with what it has. Past 15 s of waiting, a long video is thus killed instead of keeping its partial pictures: the reel is analysed that night without its screen, `unreadable`, which is looked at again only if the reel is analysed again (RG-107). It takes a photo whose copy lasts more than 15 s.
+- **The worker** waits the pictures of a reel, 60 s at most for each image. The worst night of D5 does not count it.
+- **`duration_ms`** of the line `item cover` is the whole look, the wait included: a long one does not say that the copy was slow.
 
 *Discarded*: a smaller memory for the images of the worker (48 MiB refuses a HEIC of 12 megapixels); more memory for the container (an ADR and a change on the NAS); a lock of the whole analysis pass (the worker would wait for the batch).
 
@@ -89,9 +98,10 @@ What the wait costs: an analysis waits one copy of a photo, seconds; the worker 
 
 The night of the covers, at 2:15, by the same goroutine: first the images of every user, then the links as today.
 
-- **20 a night**, `NightImages`, counted apart from the 20 links. No pause between two: no site is asked. About 90 s on the NAS for 20 photos of 48 megapixels; 10 minutes if each reached its limit, then 17 for the links, over before the backup at 3:00. Running past it would lose nothing: the backup copies the database, then the files.
-- **Resumable, never twice**: each look writes its row, so the next image is the first one without a row, newest first, then those to try again. `none` and `kept` are never looked at again. A stop writes nothing, and the next night starts there. The loop is bounded by its count, even if a row cannot be written.
-- **A failure of the NAS** (file, disk, child that does not start): `later`, three nights in all; three in a row end the night, links included, since they need the same disk.
+- **20 a night**, `NightImages`, counted apart from the 20 links. No pause between two: no site is asked. About 80 s on the NAS for 20 photos of 48 megapixels; 10 minutes if each reached its limit, then 17 for the links, over before the backup at 3:00, the waits for the turn not counted (D4). Running past it would lose nothing: the backup copies the database, then the files.
+- **Resumable, never twice**: each look writes its row, so the next image is the first one without a row, newest first, then those to try again. `none` and `kept` are never looked at again. A stop writes nothing, and the next night starts there. A night goes on after the last image it looked at, as for the links: one whose row the store did not take does not come back, and the others pass.
+- **A failure of the NAS** (file, disk, store, child that does not start): `later`, three nights in all; three in a row, images and links counted together, end the night, links included, since they need the same disk. A look the store does not take is one too, even when nothing of it can be written.
+- **A copy that ends without an answer (killed from outside, most often, or crashed on the image itself: the parent cannot tell) or past its 30 s**: `later` as well, three nights in all, since a night with more memory or less to do may let it end; but it says nothing of the disk, and does not count among the three. Only for a captured image: a link stays as it is, `none` (`item-covers`).
 - **A capture made meanwhile goes first**: `captures` is called before each image, as before each link.
 - **The iPhone gets them**: `KeepCover` gives the item a new `change_seq` in its transaction, and the next sync answers it. The update itself advances nothing, so no full sync.
 
@@ -128,14 +138,14 @@ No new term. **Couverture** (`cover`) now also names the small copy of a capture
 ## Folders touched
 
 - `backend/internal/store` (`covers.go`), `backend/internal/extraction` (`coverlook.go`, `night.go`), `backend/cmd/hippo` (`covers.go`, `turn.go`, `main.go`, `analysis.go`). `imagecopy`, `framegrab`, `capture`, `analysis` and `httpapi` do not change.
-- `api/openapi.yaml`, descriptions. `app/src/features/covers`, one test.
+- `api/openapi.yaml`, descriptions. Tests alone in `app/src/features/covers` and `app/src/features/review`.
 - Migration: no. Prompt or fiche schema: no. Conventions: « Fichiers des images » and « Processus enfants » of `docs/dev/conventions-backend.md`.
 
 ## Decided alone
 
 1. The floor of 200 pixels holds for captured images (D2).
 2. 20 images a night, apart from the 20 links, before them (D5).
-3. A copy that fails by its time or its memory is not tried again, as for a link.
+3. A copy killed from outside or out of time is tried again, three nights in all; one that its limits of memory or of pixels refuse is not (D2, D5). A link does not change: neither is.
 4. The large children take turns, in `cmd/hippo` (D4).
 
 ## Risks / Trade-offs
@@ -144,4 +154,4 @@ No new term. **Couverture** (`cover`) now also names the small copy of a capture
 - [A tall screenshot keeps its pattern for good] → said to Ghislain. Lowering the floor later means deleting the `none` rows of the images, in a migration.
 - [A photo in Display P3 comes out slightly less saturated: the colour profile is ignored] → as in the copy sent to the AI.
 - [Many photos captured at once hold back a link captured after them] → seconds each; the photos themselves are readable at once.
-- [Unverified: the time of a JPEG or a PNG of 48 megapixels on the NAS] → the HEIC, the slowest on the Mac, took 4.5 s of its 30 there. The first night's log lines (`item cover`, `duration_ms`) say it.
+- [Unverified: the time of a JPEG or a PNG of 48 megapixels on the NAS] → the HEIC, the slowest on the Mac, took 4.0 s of its 30 there. The first night's log lines (`item cover`, `duration_ms`) say it.

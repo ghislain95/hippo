@@ -8,19 +8,20 @@ import (
 	"time"
 )
 
-// This file keeps the cover of a link: the reduced copy of the image its page gives (RG-147,
-// item-covers design D1). It has a table of its own, apart from assets, which the analysis and the
-// export read whole: no reader of an item gets the path of its cover, so that none can open its file
-// (RG-12). The path leaves the store by ServedImage for its owner, by DeleteItem and by AssetPaths.
+// This file keeps the cover of an item: the reduced copy of the image its page gives for a link, of the
+// captured image for an image (RG-147, item-covers design D1, image-covers design D1). It has a table of
+// its own, apart from assets, which the analysis and the export read whole: no reader of an item gets the
+// path of its cover, so that none can open its file (RG-12). The path leaves the store by ServedImage for
+// its owner, by DeleteItem and by AssetPaths.
 
 // Outcomes of a look for a cover (item_covers.outcome).
 const (
 	CoverKept  = "kept"
 	CoverNone  = "none"  // final: never looked for again
-	CoverLater = "later" // the network or the site was out of reach: another night
+	CoverLater = "later" // the network, the site or the disk was out of reach: another night
 )
 
-// MaxCoverTries is how many times the cover of a link is looked for at most.
+// MaxCoverTries is how many times the cover of an item is looked for at most.
 const MaxCoverTries = 3
 
 // Cover is the cover of an item, without the path of its file.
@@ -38,14 +39,22 @@ type NewCover struct {
 	SizeBytes     int64
 }
 
-// coverable is the condition on an item i that may get a cover: a live link already extracted, whose
-// site does not refuse the AI (RG-125, RG-147).
-const coverable = `i.kind = 'link' AND i.link_only = 0 AND i.status <> 'queued' AND i.deleted_at IS NULL`
+// coverable is the condition on an item i that may get a cover: a live item already extracted, a captured
+// image or a link whose site does not refuse the AI (RG-125, RG-147).
+const coverable = `(i.kind = 'image' OR (i.kind = 'link' AND i.link_only = 0)) AND i.status <> 'queued' AND i.deleted_at IS NULL`
+
+// uncovered is the condition on the row c of an item whose cover is still to be looked for in a night, whose
+// start is its argument: never looked for, or to try again and not tried since.
+const uncovered = `(c.item_id IS NULL OR (c.outcome = 'later' AND c.looked_at < ?))`
+
+// firstImage joins, as a, the image of an item i that its fiche shows, the first by id: a capture makes one,
+// the tables admit several.
+const firstImage = `JOIN assets a ON a.id = (SELECT min(f.id) FROM assets f WHERE f.user_id = i.user_id AND f.item_id = i.id)`
 
 // KeepCover records the cover c of the item itemID of userID, in one write transaction with a new
 // revision of the item, so that the next sync answers it with its cover (ADR-0035). Nothing is
 // written, no sequence is drawn and kept is false for an item that may not have one: deleted
-// meanwhile, another user's (RG-90), not a link, in link alone, or whose cover was already settled.
+// meanwhile, another user's (RG-90), a note, in link alone, or whose cover was already settled.
 // The caller then removes the file.
 func (s *Store) KeepCover(ctx context.Context, userID, itemID string, c NewCover) (kept bool, err error) {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -127,8 +136,8 @@ type LinkWithoutCover struct {
 func (s *Store) LinksWithoutCover(ctx context.Context, userID string, night time.Time, after *LinkWithoutCover, limit int) ([]LinkWithoutCover, error) {
 	query := `SELECT i.id, i.url, COALESCE(c.tries, 0) AS tries
 		FROM items i LEFT JOIN item_covers c ON c.item_id = i.id AND c.user_id = i.user_id
-		WHERE i.user_id = ? AND ` + coverable + ` AND i.source <> 'rss' AND i.url IS NOT NULL
-		  AND (c.item_id IS NULL OR (c.outcome = 'later' AND c.looked_at < ?))`
+		WHERE i.user_id = ? AND ` + coverable + ` AND i.kind = 'link' AND i.source <> 'rss' AND i.url IS NOT NULL
+		  AND ` + uncovered
 	args := []any{userID, night.UTC().Format(TimeLayout)}
 	if after != nil {
 		query += ` AND (COALESCE(c.tries, 0) > ? OR (COALESCE(c.tries, 0) = ? AND i.id < ?))`
@@ -151,6 +160,54 @@ func (s *Store) LinksWithoutCover(ctx context.Context, userID string, night time
 		return nil, fmt.Errorf("list links without cover: %w", err)
 	}
 	return links, nil
+}
+
+// ImageToCopy returns the path, relative to the assets directory, of the image that the cover of the item
+// itemID of userID is a copy of: the captured one its fiche shows. It is ErrNotFound for an item that
+// KeepCover would refuse, deleted meanwhile or another user's (RG-90), and for a link.
+func (s *Store) ImageToCopy(ctx context.Context, userID, itemID string) (path string, err error) {
+	err = s.db.QueryRowContext(ctx,
+		`SELECT a.path FROM items i `+firstImage+` WHERE i.user_id = ? AND i.id = ? AND i.kind = 'image' AND `+coverable,
+		userID, itemID).Scan(&path)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("read image to copy: %w", err)
+	}
+	return path, nil
+}
+
+// ImageWithoutCover is a captured image whose cover is still to be made.
+type ImageWithoutCover struct {
+	ItemID string
+	Path   string // of the image to copy, as ImageToCopy gives it
+	Tries  int    // how many times it was looked at
+}
+
+// NextImageWithoutCover returns the captured image of userID to copy after the image after, nil for the
+// first, in the night that started at night, nil without any: the newest of those never looked at, then of
+// those to try again, the least tried first (image-covers design D5). An image looked at since the start of
+// the night waits for another one, and one whose look could not be written is behind after.
+func (s *Store) NextImageWithoutCover(ctx context.Context, userID string, night time.Time, after *ImageWithoutCover) (*ImageWithoutCover, error) {
+	query := `SELECT i.id, a.path, COALESCE(c.tries, 0) FROM items i ` + firstImage + `
+		LEFT JOIN item_covers c ON c.item_id = i.id AND c.user_id = i.user_id
+		WHERE i.user_id = ? AND i.kind = 'image' AND ` + coverable + ` AND ` + uncovered
+	args := []any{userID, night.UTC().Format(TimeLayout)}
+	if after != nil {
+		query += ` AND (COALESCE(c.tries, 0) > ? OR (COALESCE(c.tries, 0) = ? AND i.id < ?))`
+		args = append(args, after.Tries, after.Tries, after.ItemID)
+	}
+	var image ImageWithoutCover
+	err := s.db.QueryRowContext(ctx, query+` ORDER BY COALESCE(c.tries, 0), i.id DESC LIMIT 1`, args...).
+		Scan(&image.ItemID, &image.Path, &image.Tries)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("next image without cover: %w", err)
+	}
+	return &image, nil
 }
 
 // WaitingLinks returns the addresses of the links of userID that wait for their extraction or for the

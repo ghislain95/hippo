@@ -7,6 +7,8 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -471,6 +473,40 @@ func TestCoversByNight(t *testing.T) {
 		})
 	})
 
+	t.Run("three links in a row that the store does not take end the night", func(t *testing.T) {
+		for name, outcome := range map[string]string{"with an image": store.CoverKept, "without image": store.CoverNone} {
+			t.Run(name, func(t *testing.T) {
+				h := newHarness(t)
+				ids, pages := h.illustrated("p", 5)
+				if outcome == store.CoverNone {
+					for _, page := range pages {
+						h.web.page(page, "text/html", fixture(t, "article.html"))
+					}
+				}
+				allow := storetest.RefuseCovers(t, h.dbPath, "", outcome)
+				h.start()
+				h.night()
+				for i, page := range pages {
+					if n, want := h.web.requestsTo(page), map[bool]int{true: 1}[i >= 2]; n != want {
+						t.Errorf("the page of the link %d was asked %d times, want %d", i, n, want)
+					}
+				}
+
+				allow()
+				h.night()
+				if outcome == store.CoverKept {
+					if got := h.covered(ids); len(got) != len(ids) {
+						t.Errorf("%d links have a cover the next night, want %d", len(got), len(ids))
+					}
+					return
+				}
+				for _, id := range ids {
+					h.wantNoCover(id, store.CoverNone)
+				}
+			})
+		}
+	})
+
 	t.Run("one page is asked per link, the one its cover comes from", func(t *testing.T) {
 		h := newHarness(t)
 		// A reel without caption nor picture, and a video whose page gives no data: by day, a second page
@@ -680,19 +716,34 @@ func TestCoversByNight(t *testing.T) {
 				h.captureLink("https://"+marker+".example.com/"+name, false)
 				h.waitPass()
 			}
+			// Captured images: one copied, one that is no image, and one whose file is gone, by night.
+			var captured []store.Item
+			for _, content := range [][]byte{imagetest.PNG(300, 200), imagetest.HEIC("heic")} {
+				captured = append(captured, h.captureNoted(content, "Une note "+marker))
+				h.waitPass()
+			}
+			lost := h.olderImage(h.owner, imagetest.PNG(300, 200))
+			if err := os.Remove(filepath.Join(h.covers.Path, filepath.FromSlash(lost.Assets[0].Path))); err != nil {
+				t.Fatal(err)
+			}
 			h.night()
 			logs := h.logs.String()
-			for _, secret := range []string{marker, "example.com", "192.168", "Un ancien titre", h.covers.Path, ".jpg", "https"} {
+			secrets := []string{marker, "example.com", "192.168", "Un ancien titre", "Une ancienne image", h.covers.Path, ".jpg", ".png", ".heic", "https"}
+			for _, item := range append(captured, lost) {
+				secrets = append(secrets, item.Assets[0].ID)
+			}
+			for _, secret := range secrets {
 				if strings.Contains(logs, secret) {
 					t.Errorf("the logs hold %q:\n%s", secret, logs)
 				}
 			}
-			for _, reason := range []string{"ok", "status", "too_large", "undecodable", "unreachable", "network", "blocked"} {
+			for _, reason := range []string{"ok", "status", "too_large", "undecodable", "unreachable", "network", "blocked", "storage_unavailable"} {
 				h.wantLogged(reason)
 			}
-			// By day 7 links; by night the 5 already there, and the one of the network that failed.
-			if n := strings.Count(logs, `"msg":"item cover"`); n != 13 {
-				t.Errorf("%d lines « item cover », want one per look, 13\n%s", n, logs)
+			// By day 7 links and 2 images; by night the image and the 5 links already there, and the link of the
+			// network that failed.
+			if n := strings.Count(logs, `"msg":"item cover"`); n != 16 {
+				t.Errorf("%d lines « item cover », want one per look, 16\n%s", n, logs)
 			}
 		})
 	})

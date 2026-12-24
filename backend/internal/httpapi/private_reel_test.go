@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -29,16 +30,54 @@ func (r resolveTo) Resolve(context.Context, string, uint16) ([]netip.AddrPort, e
 // pages under hosts, until its first pass ends.
 func (f fixture) extractAll(t *testing.T, pages http.Handler, hosts ...string) {
 	t.Helper()
+	w := f.startWorker(t, f.covers(), pages, hosts...)
+	defer w.stop()
+	w.pass(t)
+}
+
+// runningWorker is the real extraction worker of a fixture, asked for one thing at a time.
+type runningWorker struct {
+	*extraction.Worker
+	waiting <-chan struct{} // it has nothing to do
+	stop    func()          // and waits for its end
+}
+
+// pass extracts the queued items.
+func (w *runningWorker) pass(t *testing.T) {
+	t.Helper()
+	w.Wake()
+	w.settled(t)
+}
+
+// night makes the covers of the items already there.
+func (w *runningWorker) night(t *testing.T) {
+	t.Helper()
+	w.CatchUp()
+	w.settled(t)
+}
+
+// settled waits until the worker has nothing to do.
+func (w *runningWorker) settled(t *testing.T) {
+	t.Helper()
+	select {
+	case <-w.waiting:
+	case <-time.After(30 * time.Second):
+		t.Fatal("the extraction did not end")
+	}
+}
+
+// startWorker starts the real extraction worker of f, its pages served by pages under hosts; covers is nil
+// before the covers.
+func (f fixture) startWorker(t *testing.T, covers *extraction.CoverOptions, pages http.Handler, hosts ...string) *runningWorker {
+	t.Helper()
 	cert, roots := pagestest.Certificate(t, hosts...)
 	server := httptest.NewUnstartedServer(pages)
 	server.TLS = &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
 	server.StartTLS()
-	defer server.Close()
 	tmp, _, err := extraction.OpenTempDir(filepath.Join(t.TempDir(), "extraction"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = tmp.Close() }()
 
 	// The worker asks for its next timer each time it starts waiting: before the pass, then after.
 	waiting := make(chan struct{})
@@ -48,8 +87,13 @@ func (f fixture) extractAll(t *testing.T, pages http.Handler, hosts ...string) {
 		Resolver: resolveTo(server.Listener.Addr().(*net.TCPAddr).AddrPort()),
 		Logger:   slog.New(slog.NewJSONHandler(f.logs, nil)), Version: "test",
 		ReaderCommand: []string{os.Args[0], extraction.ChildCommand}, TempDir: tmp,
-		Covers: f.covers(),
-		After: func(time.Duration) <-chan time.Time {
+		Covers: covers,
+		After: func(d time.Duration) <-chan time.Time {
+			if d == extraction.CoverPause {
+				over := make(chan time.Time, 1)
+				over <- time.Now()
+				return over
+			}
 			select {
 			case waiting <- struct{}{}:
 			case <-ctx.Done():
@@ -62,20 +106,15 @@ func (f fixture) extractAll(t *testing.T, pages http.Handler, hosts ...string) {
 		defer close(done)
 		worker.Run(ctx)
 	}()
-	defer func() {
+	w := &runningWorker{Worker: worker, waiting: waiting, stop: sync.OnceFunc(func() {
 		stop()
 		<-done
-	}()
-	for pass := range 2 {
-		select {
-		case <-waiting:
-		case <-time.After(30 * time.Second):
-			t.Fatal("the extraction did not end")
-		}
-		if pass == 0 {
-			worker.Wake()
-		}
-	}
+		_ = tmp.Close()
+		server.Close()
+	})}
+	t.Cleanup(w.stop) // when the test fails
+	w.settled(t)
+	return w
 }
 
 // TestPrivateReel follows openspec/changes/reel-caption/specs/item-extraction/spec.md (« A private

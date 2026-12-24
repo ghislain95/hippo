@@ -11,8 +11,9 @@
 // Readability, golang.org/x/net/html and the PDF reader (docs/dev/conventions-backend.md).
 //
 // Once a link is extracted, the worker keeps a small copy of the image its page gives, its cover, under
-// the same address policy (RG-147). At each CatchUp, once a night, it does so for some of the links
-// already there, behind the captures. No cover ever goes to an AI.
+// the same address policy; once a captured image is, a small copy of itself, without any request (RG-147).
+// At each CatchUp, once a night, it does so for some of the items already there, behind the captures. No
+// cover ever goes to an AI.
 //
 // Before it loads the page of an article kept from an edition, the worker finds out whether its site
 // lets the AI read it, and keeps the link alone when it does not (RG-112, RG-125).
@@ -89,7 +90,7 @@ type Options struct {
 	After func(time.Duration) <-chan time.Time
 	// Now is time.Now when nil; it measures the durations logged, and dates the nights of CatchUp.
 	Now func() time.Time
-	// Covers keeps the cover of each link (RG-147); nil keeps none.
+	// Covers keeps the cover of each link and of each captured image (RG-147); nil keeps none.
 	Covers *CoverOptions
 
 	afterPass  func() // called after each pass; tests wait on it instead of sleeping
@@ -180,7 +181,7 @@ func (w *Worker) Wake() {
 }
 
 // Run extracts queued items each time the worker is woken, and every SafetyInterval, and looks for the
-// covers of the links already there at each CatchUp, until ctx is done. A download under way when ctx
+// covers of the items already there at each CatchUp, until ctx is done. A download under way when ctx
 // is done is abandoned and its item stays queued. Run returns once nothing is being written any more,
 // so that the store can be closed.
 func (w *Worker) Run(ctx context.Context) {

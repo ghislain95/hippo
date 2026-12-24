@@ -10,7 +10,7 @@
 //	hippo extract-page  read one page from stdin, or one PDF from descriptor 3, as the child of
 //	                    the extraction (internal use)
 //	hippo copy-image    copy the image of descriptor 3 to descriptor 4, as the child of the
-//	                    analysis (internal use)
+//	                    analysis or of the extraction, for a cover (internal use)
 //	hippo copy-sound    copy the sound of the video of descriptor 3 to descriptor 4, as the child
 //	                    of the analysis (internal use)
 //	hippo grab-frames   take the frames of the video of descriptor 3 to descriptor 4, and their
@@ -77,7 +77,7 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == extraction.ChildCommand {
 		os.Exit(extraction.RunChild(os.Stdin, os.Stdout))
 	}
-	// The child that copies one image for the analysis, under the same rules
+	// The child that copies one image, for the analysis or for a cover, under the same rules
 	// (internal/imagecopy, RunChild).
 	if len(os.Args) > 1 && os.Args[1] == imagecopy.ChildCommand {
 		os.Exit(imagecopy.RunChild(os.Stdin, os.Stdout))
@@ -231,6 +231,9 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 	if err != nil {
 		return fmt.Errorf("locate the binary for the child processes: %w", err)
 	}
+	// The children that hold the memory of a photo, or of the pictures of a reel, run one at a time, for
+	// the extraction as for the analysis (turn.go).
+	large := newLargeChildren(assets, analyzer, transcriber, executable, tmp)
 	worker := extraction.NewWorker(extraction.Options{
 		Store:         st,
 		Policy:        extraction.PublicAddress,
@@ -238,12 +241,7 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 		Version:       version,
 		ReaderCommand: []string{executable, extraction.ChildCommand},
 		TempDir:       tmp,
-		// The cover of each link, a small copy made by a child of this binary (`hippo copy-image`) once the
-		// one that reads its page is over (RG-147).
-		Covers: &extraction.CoverOptions{
-			Files:  coverFiles{assets},
-			Copier: imagecopy.NewCopier([]string{executable, imagecopy.ChildCommand}, extraction.CoverLimits()),
-		},
+		Covers:        large.covers,
 	})
 	// The worker has its own context: a server that fails without any signal (port taken) stops
 	// it too, instead of waiting for a signal that never comes.
@@ -265,22 +263,22 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 	// before the store, the images and the temporary files are closed (deferred functions run
 	// in reverse order); each image is copied by a child of this binary (`hippo copy-image`).
 	pass, stopAnalysis, err := startAnalysis(ctx, analysisOptions{
-		Store:         st,
-		Analyzer:      analyzer,
-		Reels:         reelConfig(analyzer, transcriber, executable, tmp),
-		Model:         cfg.AnalysisModel,
-		Prompt:        analysisPrompt,
-		Related:       relatedPrompt,
-		Web:           webPrompt,
-		BudgetUSD:     cfg.MonthlyBudgetUSD,
-		Prices:        analysis.Prices(cfg.Prices),
-		Schedule:      cfg.BatchSchedule,
-		Location:      paris,
-		Assets:        assets,
-		Temp:          tmp,
-		CopierCommand: []string{executable, imagecopy.ChildCommand},
-		Clock:         schedule.SystemClock{},
-		Logger:        logger,
+		Store:     st,
+		Analyzer:  analyzer,
+		Reels:     large.reels,
+		Model:     cfg.AnalysisModel,
+		Prompt:    analysisPrompt,
+		Related:   relatedPrompt,
+		Web:       webPrompt,
+		BudgetUSD: cfg.MonthlyBudgetUSD,
+		Prices:    analysis.Prices(cfg.Prices),
+		Schedule:  cfg.BatchSchedule,
+		Location:  paris,
+		Assets:    assets,
+		Temp:      tmp,
+		Copier:    large.images,
+		Clock:     schedule.SystemClock{},
+		Logger:    logger,
 	})
 	if err != nil {
 		return err
@@ -411,9 +409,9 @@ func newTranscriber(apiKey string, logger *slog.Logger) (analysis.Transcriber, e
 // reelConfig is what the analysis needs to listen to the reels and read their screen, nil without
 // the AI service: then nothing is asked of Instagram (RG-106, RG-107). Their videos and covers come
 // under the address policy of the extraction (RG-27); the sound, the frames and the cover are taken
-// by children of this binary (`hippo copy-sound`, `hippo grab-frames`, `hippo copy-image`). Without a
-// transcriber, the voice is not listened to and the screen is still read.
-func reelConfig(analyzer analysis.Analyzer, transcriber analysis.Transcriber, executable string, tmp *extraction.TempDir) *analysis.ReelConfig {
+// by children of this binary (`hippo copy-sound`, `hippo grab-frames`, `hippo copy-image`), the two that
+// hold pictures in turn. Without a transcriber, the voice is not listened to and the screen is still read.
+func reelConfig(analyzer analysis.Analyzer, transcriber analysis.Transcriber, executable string, tmp *extraction.TempDir, turn heavyTurn) *analysis.ReelConfig {
 	if analyzer == nil {
 		return nil
 	}
@@ -421,8 +419,8 @@ func reelConfig(analyzer analysis.Analyzer, transcriber analysis.Transcriber, ex
 		Reels: extraction.NewReelReader(extraction.ReelReaderOptions{
 			Policy: extraction.PublicAddress, Version: version, ReaderCommand: []string{executable, extraction.ChildCommand}, TempDir: tmp,
 		}),
-		Frames: framegrab.NewGrabber([]string{executable, framegrab.ChildCommand}, tmp, framegrab.DefaultLimits()),
-		Covers: imagecopy.NewCopier([]string{executable, imagecopy.ChildCommand}, imagecopy.DefaultLimits()),
+		Frames: turn.grabber(framegrab.NewGrabber([]string{executable, framegrab.ChildCommand}, tmp, framegrab.DefaultLimits())),
+		Covers: turn.copier(imagecopy.NewCopier([]string{executable, imagecopy.ChildCommand}, imagecopy.DefaultLimits())),
 	}
 	if transcriber != nil {
 		reels.Voice = &analysis.VoiceConfig{

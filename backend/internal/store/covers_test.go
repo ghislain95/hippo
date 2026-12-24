@@ -12,8 +12,8 @@ import (
 )
 
 // The tests of this file check how a cover is written and read back (RG-147, item-covers design D1,
-// D3, D7). The scenarios of the specification run through the worker, in internal/extraction, and the
-// API, in internal/httpapi.
+// D3, D7; image-covers design D1, D3, D5 for the captured images). The scenarios of the specification run
+// through the worker, in internal/extraction, and the API, in internal/httpapi.
 
 // newCover is a cover of 800 × 533 of userID with an id of its own.
 func newCover(t *testing.T, st *store.Store, userID string) store.NewCover {
@@ -25,6 +25,13 @@ func newCover(t *testing.T, st *store.Store, userID string) store.NewCover {
 	return store.NewCover{ID: id, Path: userID + "/" + id + ".jpg", Width: 800, Height: 533, SizeBytes: 60_000}
 }
 
+// extractedImage is a new captured image of userID, extracted, a second after the previous item.
+func (e *resultsEnv) extractedImage(t *testing.T, userID string) string {
+	t.Helper()
+	e.clock.Advance(time.Second)
+	return extracted(t, e.st, userID, image(t, e.st, userID, nil), store.Extraction{Mode: "none"}).ID
+}
+
 // uncoverable are the items of a user that may have no cover, by name.
 func (e *resultsEnv) uncoverable(t *testing.T) map[string]string {
 	t.Helper()
@@ -33,7 +40,15 @@ func (e *resultsEnv) uncoverable(t *testing.T) map[string]string {
 	if _, err := e.st.DeleteItem(t.Context(), e.users[0], deleted); err != nil {
 		t.Fatal(err)
 	}
+	gone := e.extractedImage(t, e.users[0])
+	if _, err := e.st.DeleteItem(t.Context(), e.users[0], gone); err != nil {
+		t.Fatal(err)
+	}
+	waiting, _ := capture(t, e.st, e.users[0], image(t, e.st, e.users[0], nil), keepNote)
 	return map[string]string{
+		"a deleted image":       gone,
+		"a queued image":        waiting.ID,
+		"another user's image":  e.extractedImage(t, e.users[1]),
 		"a deleted link":        deleted,
 		"a queued link":         e.atStatus(t, e.users[0], "queued"),
 		"a link-only item":      extracted(t, e.st, e.users[0], link("https://le-cap.example.com/a"), store.Extraction{Mode: "fallback", LinkOnly: true}).ID,
@@ -92,6 +107,26 @@ func TestKeepCover(t *testing.T) {
 		}
 		if row := storetest.Cover(t, e.path, e.users[0], id); row == nil || *row != (storetest.CoverRow{Outcome: store.CoverKept, Tries: 1, Path: cover.Path}) {
 			t.Errorf("row = %+v, want the cover kept at the first try", row)
+		}
+	})
+
+	t.Run("a captured image is read with its cover, apart from its image", func(t *testing.T) {
+		e := newResultsEnv(t)
+		id := e.extractedImage(t, e.users[0])
+		before := e.item(t, e.users[0], id)
+		cover := newCover(t, e.st, e.users[0])
+		if kept, err := e.st.KeepCover(t.Context(), e.users[0], id, cover); err != nil || !kept {
+			t.Fatalf("KeepCover = %t, %v", kept, err)
+		}
+		after := e.item(t, e.users[0], id)
+		if want := (store.Cover{ID: cover.ID, Width: 800, Height: 533}); after.Cover == nil || *after.Cover != want {
+			t.Errorf("cover = %+v, want %+v", after.Cover, want)
+		}
+		if after.ChangeSeq <= before.ChangeSeq {
+			t.Error("the revision did not advance: the app would never get the cover")
+		}
+		if len(after.Assets) != 1 || !reflect.DeepEqual(after.Assets, before.Assets) {
+			t.Errorf("assets = %+v, want the captured image alone: the analysis and the export read them all", after.Assets)
 		}
 	})
 
@@ -198,6 +233,156 @@ func TestWriteNoCover(t *testing.T) {
 	})
 }
 
+func TestImageToCopy(t *testing.T) {
+	t.Parallel()
+	t.Run("the first image of the item, by identifier", func(t *testing.T) {
+		e := newResultsEnv(t)
+		id := e.extractedImage(t, e.users[0])
+		captured := e.item(t, e.users[0], id).Assets[0]
+		storetest.AddAsset(t, e.path, e.users[0], id, "7ZZZZZZZZZZZZZZZZZZZZZZZZZ", "later.png")
+		if path, err := e.st.ImageToCopy(t.Context(), e.users[0], id); err != nil || path != captured.Path {
+			t.Errorf("ImageToCopy = %q, %v; want %q", path, err, captured.Path)
+		}
+		storetest.AddAsset(t, e.path, e.users[0], id, "00000000000000000000000001", "first.png")
+		if path, err := e.st.ImageToCopy(t.Context(), e.users[0], id); err != nil || path != "first.png" {
+			t.Errorf("ImageToCopy = %q, %v; want the first one", path, err)
+		}
+		if shown := e.item(t, e.users[0], id).Assets[0].Path; shown != "first.png" {
+			t.Errorf("the item is read with %q first: the copy would not be the one of the image its fiche shows", shown)
+		}
+	})
+
+	t.Run("nothing of what may have no cover, nor of a link", func(t *testing.T) {
+		e := newResultsEnv(t)
+		items := e.uncoverable(t)
+		items["a link"] = e.extractedLink(t, e.users[0])
+		storetest.AddAsset(t, e.path, e.users[0], items["a link"], "7ZZZZZZZZZZZZZZZZZZZZZZZZZ", "link.png")
+		for name, id := range items {
+			if path, err := e.st.ImageToCopy(t.Context(), e.users[0], id); !errors.Is(err, store.ErrNotFound) || path != "" {
+				t.Errorf("%s: ImageToCopy = %q, %v; want ErrNotFound", name, path, err)
+			}
+		}
+	})
+}
+
+func TestNextImageWithoutCover(t *testing.T) {
+	t.Parallel()
+	// next is the image of userID to copy in the night, "" without any.
+	next := func(t *testing.T, e *resultsEnv, userID string, night time.Time) string {
+		t.Helper()
+		found, err := e.st.NextImageWithoutCover(t.Context(), userID, night, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if found == nil {
+			return ""
+		}
+		if want := e.item(t, userID, found.ItemID).Assets[0].Path; found.Path != want {
+			t.Errorf("path %q, want the one of the first image, %q", found.Path, want)
+		}
+		return found.ItemID
+	}
+
+	t.Run("the never looked at first, newest first, then the least tried", func(t *testing.T) {
+		e := newResultsEnv(t)
+		user := e.users[0]
+		var images []string
+		for range 6 {
+			images = append(images, e.extractedImage(t, user))
+		}
+		storetest.AddAsset(t, e.path, user, images[3], "7ZZZZZZZZZZZZZZZZZZZZZZZZZ", "later.png")
+		for _, look := range []string{images[5], images[5], images[4]} { // the two newest are to try again
+			if _, err := e.st.WriteNoCover(t.Context(), user, look, true); err != nil {
+				t.Fatal(err)
+			}
+		}
+		storetest.GiveCover(t, e.st, user, images[0])
+		if _, err := e.st.WriteNoCover(t.Context(), user, images[1], false); err != nil {
+			t.Fatal(err)
+		}
+		e.clock.Advance(time.Hour)
+		night := e.clock.Now()
+		// Each look writes its row, which makes room for the next one: the two settled are never given.
+		for i, want := range []string{images[3], images[2], images[4], images[5], ""} {
+			got := next(t, e, user, night)
+			if got != want {
+				t.Fatalf("image %d = %q, want %q of %v", i, got, want, images)
+			}
+			if want == "" {
+				break
+			}
+			if _, err := e.st.WriteNoCover(t.Context(), user, got, true); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+
+	t.Run("an image tried this night waits for the next one", func(t *testing.T) {
+		e := newResultsEnv(t)
+		id := e.extractedImage(t, e.users[0])
+		night := e.clock.Now()
+		e.clock.Advance(time.Minute)
+		if _, err := e.st.WriteNoCover(t.Context(), e.users[0], id, true); err != nil {
+			t.Fatal(err)
+		}
+		if got := next(t, e, e.users[0], night); got != "" {
+			t.Errorf("image %s, want none this night", got)
+		}
+		if got := next(t, e, e.users[0], night.Add(day)); got != id {
+			t.Errorf("image %q, want %s the next night", got, id)
+		}
+	})
+
+	t.Run("the images after one pass over those whose look was not written", func(t *testing.T) {
+		e := newResultsEnv(t)
+		user := e.users[0]
+		// The oldest of all: a cursor that forgot the user would come to it (RG-90).
+		e.extractedImage(t, e.users[1])
+		var images []string
+		for range 5 {
+			images = append(images, e.extractedImage(t, user))
+		}
+		for _, look := range []string{images[4], images[4], images[1], images[3]} {
+			if _, err := e.st.WriteNoCover(t.Context(), user, look, true); err != nil {
+				t.Fatal(err)
+			}
+		}
+		e.clock.Advance(time.Hour)
+		var last *store.ImageWithoutCover
+		for i, want := range []string{images[2], images[0], images[3], images[1], images[4], ""} {
+			found, err := e.st.NextImageWithoutCover(t.Context(), user, e.clock.Now(), last)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := found; (got == nil) != (want == "") || (got != nil && got.ItemID != want) {
+				t.Fatalf("image %d = %+v, want %q of %v", i, got, want, images)
+			}
+			last = found
+		}
+	})
+
+	t.Run("each user has their own", func(t *testing.T) {
+		e := newResultsEnv(t)
+		mine, theirs := e.extractedImage(t, e.users[0]), e.extractedImage(t, e.users[1])
+		night := e.clock.Now().Add(day)
+		if got := next(t, e, e.users[0], night); got != mine {
+			t.Errorf("image %q, want %s", got, mine)
+		}
+		if got := next(t, e, e.users[1], night); got != theirs {
+			t.Errorf("image %q of the other user, want %s", got, theirs)
+		}
+	})
+
+	t.Run("never what may have no cover, nor a link, nor another user's", func(t *testing.T) {
+		e := newResultsEnv(t)
+		e.uncoverable(t)
+		storetest.AddAsset(t, e.path, e.users[0], e.extractedLink(t, e.users[0]), "7ZZZZZZZZZZZZZZZZZZZZZZZZZ", "link.png")
+		if got := next(t, e, e.users[0], e.clock.Now().Add(day)); got != "" {
+			t.Errorf("image %s, want none", got)
+		}
+	})
+}
+
 func TestLinksWithoutCover(t *testing.T) {
 	t.Parallel()
 	// ids lists the ids of links.
@@ -270,9 +455,13 @@ func TestLinksWithoutCover(t *testing.T) {
 		}
 	})
 
-	t.Run("never what may have no cover, nor kept news, nor another user's", func(t *testing.T) {
+	t.Run("never what may have no cover, nor kept news, nor an image, nor another user's", func(t *testing.T) {
 		e := newResultsEnv(t)
 		e.uncoverable(t)
+		address := "https://example.com/image"
+		pictured := image(t, e.st, e.users[0], nil)
+		pictured.URL, pictured.NormalizedURL = &address, &address // no capture gives one: the kind alone decides
+		extracted(t, e.st, e.users[0], pictured, store.Extraction{Mode: "none"})
 		news := link("https://example.com/news")
 		news.Source = "rss"
 		extracted(t, e.st, e.users[0], news, store.Extraction{Mode: "full", ContentText: ptr("Body")})

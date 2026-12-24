@@ -3,10 +3,13 @@ package httpapi_test
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/json"
+	"image"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/ghislain95/hippo/backend/internal/capture/imagetest"
@@ -37,9 +40,11 @@ func (f *reelFixture) coverOf(t *testing.T, id string) (*store.Cover, []byte) {
 	if item.Cover == nil {
 		t.Fatalf("the item %s has no cover: the test proves nothing", id)
 	}
-	// The images of an item are what an analysis may send: a cover is never one of them.
-	if len(item.Assets) != 0 {
-		t.Errorf("the cover of %s is among its images", id)
+	// The images of an item are what an analysis may send: a cover is never one of them, and a link has none.
+	for _, asset := range item.Assets {
+		if item.Kind != "image" || asset.ID == item.Cover.ID {
+			t.Errorf("the cover of %s is among its images", id)
+		}
 	}
 	row := storetest.Cover(t, f.dbPath, f.userID, id)
 	content, err := os.ReadFile(filepath.Join(f.assetsDir, filepath.FromSlash(row.Path)))
@@ -47,6 +52,37 @@ func (f *reelFixture) coverOf(t *testing.T, id string) (*store.Cover, []byte) {
 		t.Fatal(err)
 	}
 	return item.Cover, content
+}
+
+// sizesIn are the sizes of the images of the messages of params, a request to the AI.
+func sizesIn(t *testing.T, params []byte) (sizes []image.Point) {
+	t.Helper()
+	var request struct {
+		Messages []struct {
+			Content []struct {
+				Type   string `json:"type"`
+				Source struct {
+					Data []byte `json:"data"`
+				} `json:"source"`
+			} `json:"content"`
+		} `json:"messages"`
+	}
+	if err := json.Unmarshal(params, &request); err != nil || len(request.Messages) == 0 {
+		t.Fatalf("request without message: %v", err)
+	}
+	for _, message := range request.Messages {
+		for _, block := range message.Content {
+			if block.Type != "image" {
+				continue
+			}
+			config, _, err := image.DecodeConfig(bytes.NewReader(block.Source.Data))
+			if err != nil {
+				t.Fatalf("the image sent is not one: %v", err)
+			}
+			sizes = append(sizes, image.Pt(config.Width, config.Height))
+		}
+	}
+	return sizes
 }
 
 func TestNoCoverEverReachesAnAI(t *testing.T) {
@@ -117,6 +153,68 @@ func TestNoCoverEverReachesAnAI(t *testing.T) {
 				t.Errorf("an AI service received %q", secret)
 			}
 		}
+	})
+
+	t.Run("The analysis of a captured image does not hold its cover", func(t *testing.T) {
+		f := newReelFixture(t)
+		public, _ := f.pictured(t, imagetest.JPEG(2000, 1500))
+		private, _ := f.pictured(t, imagetest.JPEG(1200, 1600), field("is_private", "true"))
+		f.extractAll(t, f.web, "www.instagram.com", "*.example.com")
+
+		f.night(t)
+		f.wantBatch(t, public)
+		storetest.SetAnalysisState(t, f.dbPath, f.userID, public, "failed", nil, 3) // whatever became of its batch
+		f.analysed(t, public)
+
+		var batch struct {
+			Requests []struct {
+				Params json.RawMessage `json:"params"`
+			} `json:"requests"`
+		}
+		if err := json.Unmarshal(f.ai.Bodies()[0].Raw, &batch); err != nil || len(batch.Requests) != 1 {
+			t.Fatalf("%d requests in the batch, %v; want one", len(batch.Requests), err)
+		}
+		if f.ai.Messages() != 1 {
+			t.Fatalf("%d immediate analyses, want one", f.ai.Messages())
+		}
+		received := f.toTheAI()
+		for name, params := range map[string][]byte{"batch": batch.Requests[0].Params, "immediate analysis": f.ai.MessageBodies()[0]} {
+			// The copy made for the AI, which a cover of 800 pixels cannot give.
+			if sizes := sizesIn(t, params); !slices.Equal(sizes, []image.Point{{X: 1568, Y: 1176}}) {
+				t.Errorf("%s: images of %v sent, want one of 1568 × 1176", name, sizes)
+			}
+		}
+		for name, id := range map[string]string{"public image": public, "private image": private} {
+			cover, content := f.coverOf(t, id)
+			for what, secret := range map[string][]byte{
+				"id": []byte(cover.ID), "file": content, "file in base64": []byte(base64.StdEncoding.EncodeToString(content)),
+			} {
+				if bytes.Contains(received, secret) {
+					t.Errorf("the AI received the %s of the cover of the %s", what, name)
+				}
+			}
+		}
+		if bytes.Contains(received, []byte(private)) {
+			t.Error("the AI received the private image")
+		}
+	})
+
+	t.Run("A private image has its cover", func(t *testing.T) {
+		f := newReelFixture(t)
+		id, _ := f.pictured(t, imagetest.JPEG(640, 480), field("is_private", "true"))
+		f.extractAll(t, f.web, "www.instagram.com", "*.example.com")
+		f.night(t)
+
+		cover, content := f.coverOf(t, id)
+		if got := f.download(t, cover.ID); !bytes.Equal(got, content) {
+			t.Errorf("the owner gets %d bytes, want the %d of the cover", len(got), len(content))
+		}
+		assertNoImage(t, f.get(t, "/api/assets/"+cover.ID, otherToken))
+		if n := f.ai.Calls(); n != 0 {
+			t.Errorf("%d calls to the AI, want none", n)
+		}
+		f.screen.wantSteps(t)
+		f.wantSounds(t, 0)
 	})
 
 	t.Run("A private link has its cover", func(t *testing.T) {

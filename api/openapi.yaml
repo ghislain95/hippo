@@ -2561,9 +2561,10 @@ components:
     Cover:
       type: object
       description: |
-        The image Hippo keeps for a link: a reduced JPEG copy of the one its page gives, 800
-        pixels on its longer side at most, served by `GET /api/assets/{asset_id}` (RG-147).
-        It never goes to the AI.
+        The small image Hippo keeps for an item: a reduced JPEG copy, 800 pixels on its longer
+        side at most, of the image its page gives for a link, of the captured image itself for an
+        image. Served by `GET /api/assets/{asset_id}` (RG-147). It never goes to the AI, and is
+        never among the `assets` of its item.
       required: [id, width, height]
       properties:
         id:
@@ -2718,7 +2719,9 @@ components:
           type: [boolean, "null"]
           description: False when the AI found the content too poor (RG-37); null until analysed.
         cover:
-          description: Its cover (RG-147); null for an item without one.
+          description: |
+            Its cover, for a link or a captured image (RG-147); null for an item without one, and for a
+            captured image until its copy is made, shortly after the capture.
           anyOf:
             - $ref: "#/components/schemas/Cover"
             - type: "null"
@@ -2849,7 +2852,9 @@ components:
           items:
             $ref: "#/components/schemas/Asset"
         cover:
-          description: Its cover (RG-147); null for an item without one.
+          description: |
+            Its cover, for a link or a captured image (RG-147); null for an item without one, and for a
+            captured image until its copy is made, shortly after the capture.
           anyOf:
             - $ref: "#/components/schemas/Cover"
             - type: "null"

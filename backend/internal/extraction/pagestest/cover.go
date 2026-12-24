@@ -31,6 +31,15 @@ func (f *CoverFolder) Keep(_ context.Context, userID, id string, r io.Reader) (s
 	return rel, os.WriteFile(filepath.Join(f.Path, filepath.FromSlash(rel)), data, 0o600)
 }
 
+// Open opens the file rel, of a captured image as of a cover. Its error names no file.
+func (f *CoverFolder) Open(rel string) (*os.File, error) {
+	file, err := os.Open(filepath.Join(f.Path, filepath.FromSlash(rel)))
+	if err != nil {
+		return nil, errors.New("no such file or directory")
+	}
+	return file, nil
+}
+
 // Remove removes the file that Keep named rel.
 func (f *CoverFolder) Remove(rel string) error {
 	return os.Remove(filepath.Join(f.Path, filepath.FromSlash(rel)))

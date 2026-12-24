@@ -651,7 +651,7 @@ Validée par Ghislain sur maquette le 22 décembre 2026. La direction artistique
 | E10-08 | Refaire la capture, les états vides et le lancement : l'écran de lancement avec la mascotte, par `expo-splash-screen` (accepté par Ghislain le 24 décembre 2026) ; ses dessins sont prêts | — | À cadrer |
 | E10-09 | Ajouter l'écran « Plonger », après les autres | — | À cadrer |
 | E10-10 | Refaire « Pas à pas », après E10-05 : un tutoriel aussi, les quantités des ingrédients que l'étape nomme, la reprise à l'étape quittée tant que la fiche est ouverte (RG-150) | `fiche-step-by-step` | ✅ 23 décembre 2026 ([archive](../openspec/changes/archive/2026-12-23-fiche-step-by-step/proposal.md)) |
-| E10-11 | Montrer une image capturée dans les listes : sa vignette à la place du motif d'encre, sur une ligne, une carte et une carte de la revue (RG-147). Le résumé d'un élément ne porte pas encore son image : petite évolution du contrat | — | À cadrer |
+| E10-11 | Montrer une image capturée dans les listes : une petite copie d'elle, sa couverture, à la place du motif d'encre, sur une ligne, une carte et une carte de la revue ; les images déjà là la reçoivent peu à peu, la nuit, sans IA (RG-147) | `image-covers` | En cours |
 
 ---
 

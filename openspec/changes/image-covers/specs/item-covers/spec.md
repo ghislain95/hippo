@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: The cover of a captured image is a small copy of it
-An item whose capture is an image SHALL have as cover a copy Hippo makes of that image on the NAS, within the bounds of any cover: 800 pixels on its longer side and 300 KiB at most, upright, never enlarged, without metadata. It SHALL be made once the item is `extracted`, without asking anything of a site nor of an AI, and SHALL change neither the captured image nor anything else of the item. The capture SHALL neither wait for it nor fail by it. An image Hippo cannot read, one above 50 million pixels, and one whose copy has a side under 200 pixels SHALL leave the item without cover, for good. The cover of an item with several images SHALL be the copy of the first, the one its fiche shows (RG-147, RG-02, RG-12, RG-20).
+An item whose capture is an image SHALL have as cover a copy Hippo makes of that image on the NAS, within the bounds of any cover: 800 pixels on its longer side and 300 KiB at most, upright, never enlarged, without metadata. It SHALL be made once the item is `extracted`, without asking anything of a site nor of an AI, and SHALL change neither the captured image nor anything else of the item. The capture SHALL neither wait for it nor fail by it. An image Hippo cannot read, one above 50 million pixels or above the memory of a copy, and one whose copy has a side under 200 pixels SHALL leave the item without cover, for good. The cover of an item with several images SHALL be the copy of the first, the one its fiche shows (RG-147, RG-02, RG-12, RG-20).
 
 #### Scenario: A captured photo has its small copy
 - **GIVEN** a JPEG of 4000 × 3000 whose metadata say it is to be turned a quarter, and name a camera and a place
@@ -36,7 +36,7 @@ An item whose capture is an image SHALL have as cover a copy Hippo makes of that
 - **THEN** its cover has the proportions of the first
 
 ### Requirement: Captured images already there are copied by night
-Each night, before the links, Hippo SHALL make the cover of at most 20 captured images that never had a look, the newest first of each user, all users together, one at a time, without asking anything of a site nor of an AI. They SHALL not count among the links of the night. Each image SHALL be copied once ever; one that a failure of the NAS prevents SHALL go behind the others, three tries at most, and three failures in a row SHALL end the night. Nothing of an item but its cover SHALL change. An item deleted or still `queued` SHALL never be looked at (RG-147, RG-63, RG-90, RG-97).
+Each night, before the links, Hippo SHALL make the cover of at most 20 captured images that never had a look, the newest first of each user, all users together, one at a time, without asking anything of a site nor of an AI. They SHALL not count among the links of the night. Each image SHALL be copied once ever; one that a failure of the NAS prevents, or whose copy ends without an answer or runs out of time, SHALL go behind the others, three tries at most, and three failures in a row of the files, of the database or of the start of a copy SHALL end the night. Nothing of an item but its cover SHALL change. An item deleted or still `queued` SHALL never be looked at (RG-147, RG-63, RG-90, RG-97).
 
 #### Scenario: A night copies the twenty newest images
 - **GIVEN** 25 images captured before the update, 15 of a user and 10 of another

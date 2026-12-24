@@ -40,7 +40,7 @@ None.
 - **Persisted data**: rows in `item_covers`, files beside the images, 300 KiB at most each and 32 to 88 KiB as measured for links. **Migration**: none. The captured images are only read.
 - **API contract**: descriptions only (`Cover`, `cover`); no operation, field nor version changes. **Prompt and fiche schemas**: none.
 - **Dependencies**: none. **App**: no code, tests only; no build is needed for the images to appear.
-- **Memory of the NAS**: a photo needs the large child process of the analysis (256 MiB). One shared turn keeps two of them from running together, within the 384 MB of ADR-0038.
+- **Memory of the NAS**: a photo needs the large child process of the analysis (256 MiB). One shared turn keeps two of them from running together, so that this change adds nothing to the worst sum on paper (design D4).
 - **Order of merges**: free. `dive` draws covers with the same component.
 - **User QA: no.**
 

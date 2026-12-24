@@ -56,6 +56,25 @@ func TestCoverFiles(t *testing.T) {
 		}
 	})
 
+	t.Run("a captured image is opened, and a missing one named by no error", func(t *testing.T) {
+		files, _ := open(t)
+		path, err := files.Keep(t.Context(), user, id, strings.NewReader("octets"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		image, err := files.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = image.Close() }()
+		if raw, err := io.ReadAll(image); err != nil || string(raw) != "octets" {
+			t.Errorf("the file holds %q, %v", raw, err)
+		}
+		if _, err := files.Open(user + "/missing.jpg"); err == nil || strings.Contains(err.Error(), user) || strings.Contains(err.Error(), "missing") {
+			t.Errorf("Open of a missing file = %v, want an error that names nothing", err)
+		}
+	})
+
 	t.Run("a cover that cannot be written leaves nothing", func(t *testing.T) {
 		files, env := open(t)
 		failure := errors.New("input/output error")

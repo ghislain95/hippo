@@ -12,25 +12,30 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
-// This file gives their cover to the links extracted before the covers, and tries again those that the
-// network or Instagram refused (RG-147, item-covers design D7): some each night, slowly, in the
-// goroutine of the worker, so that no second child runs beside it, and behind the captures. One page is
-// asked per link, by the readers of the extraction, for its image alone: nothing else of the item
-// changes (RG-63).
+// This file gives their cover to the items extracted before the covers, and tries again those that the
+// NAS, its network or Instagram refused (RG-147, item-covers design D7, image-covers design D5): some each
+// night, in the goroutine of the worker, so that no second child of its own runs beside it, and behind the
+// captures. The captured images go first, copied from their own files. The links follow, slowly: one page is
+// asked per link, by the readers of the extraction, for its image alone. Nothing else of an item changes
+// (RG-63).
 
 const (
+	// NightImages is how many captured images a night copies at most, all users together, apart from the
+	// links. No site is asked: there is no pause between two.
+	NightImages = 20
 	// NightLinks is how many links a night looks at, NightInstagram how many of them are on Instagram,
 	// all users together.
 	NightLinks     = 20
 	NightInstagram = 5
 	// CoverPause is the pause between two links of a night.
 	CoverPause = 10 * time.Second
-	// nightFaults is how many failures of the NAS in a row end a night: its network or its disk is down.
+	// nightFaults is how many failures of the NAS in a row end a night, images and links together: its
+	// network, its disk or its store is down.
 	nightFaults = 3
 )
 
-// CatchUp asks the worker for a night: a look at the links already there without cover. It never blocks,
-// and a night already waiting is not doubled.
+// CatchUp asks the worker for a night: a look at the images and the links already there without cover. It
+// never blocks, and a night already waiting is not doubled.
 func (w *Worker) CatchUp() {
 	select {
 	case w.night <- struct{}{}:
@@ -42,15 +47,23 @@ func (w *Worker) CatchUp() {
 type coverNight struct {
 	start time.Time
 	users []string
-	// looked counts the links looked at, instagram those on Instagram, faults the failures of the NAS in
-	// a row.
-	looked, instagram, faults int
-	refused                   bool // Instagram refused a link: not asked again tonight
-	outage                    bool // a pass of the captures met an outage of the network
+	// images counts the captured images copied, looked the links looked at, instagram those on Instagram,
+	// faults the failures of the NAS in a row.
+	images, looked, instagram, faults int
+	refused                           bool // Instagram refused a link: not asked again tonight
+	outage                            bool // a pass of the captures met an outage of the network
 }
 
-// catchUp looks for the covers of the links already there, until NightLinks, the last link, nightFaults or
-// a stop. It returns stepOutage when a pass made meanwhile asks for a pause, as pass does.
+// count counts look among the failures of the NAS in a row.
+func (n *coverNight) count(look coverLook) {
+	if n.faults++; !look.nasFault {
+		n.faults = 0
+	}
+}
+
+// catchUp makes the covers of the captured images already there, until NightImages or the last one, then
+// looks for those of the links, until NightLinks or the last one; nightFaults or a stop end both. It
+// returns stepOutage when a pass made meanwhile asks for a pause, as pass does.
 func (w *Worker) catchUp(ctx context.Context) step {
 	defer w.afterNight()
 	night := &coverNight{start: w.now()}
@@ -60,11 +73,7 @@ func (w *Worker) catchUp(ctx context.Context) step {
 			w.logStoreError(ctx, "list users for covers", "", err)
 		}
 		night.users = users
-		for _, userID := range users {
-			if !w.catchUpUser(ctx, userID, night) {
-				break
-			}
-		}
+		w.catchUpUsers(ctx, night)
 	}
 	switch {
 	case ctx.Err() != nil:
@@ -73,6 +82,52 @@ func (w *Worker) catchUp(ctx context.Context) step {
 		return stepOutage
 	}
 	return stepNext
+}
+
+// catchUpUsers goes on with night for the images of every user, then for their links.
+func (w *Worker) catchUpUsers(ctx context.Context, night *coverNight) {
+	for _, userID := range night.users {
+		if !w.catchUpImages(ctx, userID, night) {
+			return
+		}
+	}
+	for _, userID := range night.users {
+		if !w.catchUpUser(ctx, userID, night) {
+			return
+		}
+	}
+}
+
+// catchUpImages goes on with night for the captured images of userID (RG-90), one at a time and each once,
+// even one whose look the store did not take. more is false when the night is over, links included.
+func (w *Worker) catchUpImages(ctx context.Context, userID string, night *coverNight) (more bool) {
+	var last *store.ImageWithoutCover
+	for ; night.images < NightImages && night.faults < nightFaults; night.images++ {
+		if !w.captures(ctx, night) {
+			return false
+		}
+		image, err := w.store.NextImageWithoutCover(ctx, userID, night.start, last)
+		switch {
+		case ctx.Err() != nil:
+			return false
+		case err != nil:
+			w.logStoreError(ctx, "next image without cover", "", err)
+			return false
+		case image == nil:
+			return true
+		}
+		last = image
+		start := w.now()
+		look := w.copyImage(ctx, userID, image.ItemID, image.Path)
+		if look.stopped {
+			return false
+		}
+		if !w.settleCover(ctx, userID, image.ItemID, look, start) {
+			look.nasFault = true
+		}
+		night.count(look)
+	}
+	return night.faults < nightFaults
 }
 
 // catchUpUser goes on with night for the links of userID (RG-90). more is false when the night is over.
@@ -114,16 +169,15 @@ func (w *Worker) catchUpUser(ctx context.Context, userID string, night *coverNig
 			night.instagram++
 		}
 		night.refused = night.refused || look.refused
-		night.faults++
-		if !look.nasFault {
-			night.faults = 0
+		if !w.settleCover(ctx, userID, link.ItemID, look.coverLook, start) {
+			look.nasFault = true
 		}
-		w.settleCover(ctx, userID, link.ItemID, look.coverLook, start)
+		night.count(look.coverLook)
 	}
 	return false
 }
 
-// captures extracts what was captured meanwhile, which goes before the links already there. ok is false
+// captures extracts what was captured meanwhile, which goes before the items already there. ok is false
 // when the worker is stopping.
 func (w *Worker) captures(ctx context.Context, night *coverNight) (ok bool) {
 	select {

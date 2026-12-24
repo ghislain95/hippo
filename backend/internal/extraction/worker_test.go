@@ -341,6 +341,7 @@ type harness struct {
 	// end at once unless rest is set.
 	covers    *pagestest.CoverFolder
 	copier    extraction.CoverCopier
+	photos    *photoCopier // of the captured images (worker_captured_test.go)
 	coverTime time.Duration
 	nights    chan struct{}
 	rested    atomic.Int64
@@ -358,6 +359,7 @@ func newHarness(t *testing.T) *harness {
 		passes: make(chan struct{}, 1), pause: make(chan time.Time), nights: make(chan struct{}, 1),
 		covers: &pagestest.CoverFolder{Path: t.TempDir()},
 		copier: imagecopy.NewCopier(childArgv(imagecopy.ChildCommand), extraction.CoverLimits()),
+		photos: newPhotoCopier(),
 	}
 	st, dbPath := storetest.OpenWithClock(t, h.now)
 	ctx := context.Background()
@@ -397,7 +399,7 @@ func (h *harness) start() (stop func()) {
 		Store: h.store, Policy: h.policy.allow, Resolver: h.resolver, RootCAs: h.web.roots,
 		Logger:  slog.New(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 		Version: "test", Timeout: h.timeout, ReaderCommand: h.reader, ReadTimeout: h.readFor, TempDir: h.tmp, Now: h.now,
-		Covers: &extraction.CoverOptions{Files: h.covers, Copier: h.copier, Timeout: h.coverTime},
+		Covers: &extraction.CoverOptions{Files: h.covers, Copier: h.copier, Captured: h.photos, Timeout: h.coverTime},
 		// The safety net never fires; the outage pause ends when the test says so.
 		After: func(d time.Duration) <-chan time.Time {
 			switch d {
@@ -424,10 +426,12 @@ func (h *harness) start() (stop func()) {
 		defer close(done)
 		worker.Run(ctx)
 	}()
-	// The pass that a stopped worker ended with is not a pass of this one.
-	select {
-	case <-h.passes:
-	default:
+	// The pass, or the night, that a stopped worker ended with is not one of this one.
+	for _, over := range []chan struct{}{h.passes, h.nights} {
+		select {
+		case <-over:
+		default:
+		}
 	}
 	h.relay.set(worker)
 	worker.Wake()
