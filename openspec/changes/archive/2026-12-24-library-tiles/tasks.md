@@ -45,4 +45,4 @@ No contract, no migration, no schema, no prompt. Groups 1 to 4 stand on the art 
 - [x] 6.2 `code-reviewer` on the uncommitted diff and `/web-design-guidelines`, findings settled.
 - [x] 6.3 The grouped check of `design.md` (« To check on a device »), once.
 - [x] 6.4 `/opsx:verify`: every scenario of the deltas named by a test.
-- [ ] 6.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 6.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
