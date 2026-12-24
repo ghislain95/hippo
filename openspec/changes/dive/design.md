@@ -73,11 +73,15 @@ At the standard text sizes every height is a function of the text size `s` (`use
 | « Tout voir », when it is there: 12, then the button | 12 + max(44, 24 + 20 s) |
 | End of the stop | 24 |
 
-Three cards and their button: 776 points at `s` = 1, 880 at 1.353. The longest title, « Plus tôt en septembre », is 255 points wide at 1.353, on 288 at least; its last letter meets the line on an iPhone 320 points wide only, where the line passes under it. A card holds three lines of title at any of these sizes: 22 + 92 s, for 112 + 76 s.
+A stop of two cards keeps the room of « Tout voir » without it: the line comes back to the right there, before the next title, no faster than between two cards but by a quarter (D7).
+
+Three cards and their button: 776 points at `s` = 1, 880 at 1.353. The longest title, « Plus tôt en septembre », is 188 points wide at `s` = 1 and 255 at 1.353. The mascot, on the right there, leaves it 252 points on an iPhone 393 points wide and 191 on 320: at the largest sizes it is written a little smaller (`adjustsFontSizeToFit`), and never meets the mascot. A card holds three lines of title at any of these sizes: 22 + 92 s, for 112 + 76 s.
 
 `placesOf(stops, window, fontScale, bar)` gives the place of each stop and the knots of the line. It is pure, and read by `getItemLayout`, the line, the light, the mascot and the title of the bar: they cannot disagree.
 
 The list is an `Animated.FlatList`, one row by stop, `initialNumToRender` 2, `windowSize` 7: some 21 cards drawn at once. The first rows are never unmounted, for the way back to the top (`@react-native/virtualized-lists/Lists/VirtualizedListProps.js:101-106`). A stop not drawn yet in a fast throw is water, not a white hole.
+
+**Back from an accessibility size** while the screen is open, a list keeps the heights that it has measured, before those of `getItemLayout`: the stops are drawn again from the top (`key`).
 
 **Margins of its own**: the water and the mascot are under the list, which is therefore not the first view of its screen. The convention is that iOS sets the margins of the first scroll view; here `contentInsetAdjustmentBehavior="never"`, and the content starts at `useHeaderHeight()` and ends above the tab bar. The top is then 0. The height of the bar is a guess at the very first frame (some 15 points short, `useFollowedScroll`): to look at on a device.
 
@@ -101,13 +105,13 @@ capturedFrom?: number; capturedBefore?: number;
 
 The week wins over the month, as in `bandKeyOf`: « Novembre » ends where the week of 30 November starts. « Cette semaine » has no end: a date in the future is in it. The number of a stop and its list are then the same set, which a test compares at each kind of period. `offeredBy` leaves nothing out.
 
-`openLibrary` takes the tab back to the shelves before it opens a list: the way back to « Plonger » would be lost. It gains `openLibrary(scope, { over: true })`, for this caller alone, which leaves the stack as it is. The stack is then four screens at most: shelves, « Plonger », list, fiche.
+`openLibrary` takes the tab back to the shelves before it opens a list: the way back to « Plonger » would be lost. It gains `openLibrary(scope, { over: true })`, for this caller alone, which leaves the stack as it is. From the shelves, the stack is then four screens: shelves, « Plonger », list, fiche. Nothing bounds it: each link `/dive` received on such a list stacks another « Plonger », then the list opened from it, eight screens after two links. Nothing in the app sends that link, and each way back is right: left as it is.
 
 ### D5 — Going to a period, and back up
 
 `headerMenu` takes an icon (`calendar`), a colour and groups. The bar items of iOS hold submenus (`expo-router/build/react-navigation/native-stack/types.d.ts:1030-1078`): « La surface », the periods of the current year, then a submenu by earlier year. Fourteen lines at most and one by earlier year, where a flat list would be 120 lines after ten years. No menu for one stop.
 
-`scrollToIndex`, animated but with reduced motion. With `getItemLayout`, it is exact for a stop never drawn; without, it calls `onScrollToIndexFailed` (`VirtualizedList.js:154-205`), see D8.
+Less than a screen away, the list is scrolled there. Farther, one short movement (`ui/motion/useLeap.ts`), never through 22 screens of covers: what is on the water goes in 160 ms, the list is put at its place without animation, then it comes in in 240 ms from 24 points, by the side it was on; the night goes from its old depth to the new one, without those between. At once with reduced motion. With `getItemLayout`, `scrollToIndex` is exact for a stop never drawn; without, it calls `onScrollToIndexFailed` (`VirtualizedList.js:154-205`), see D8.
 
 Back up: « La surface », « Remonter à la surface » at the bottom, the status bar. Out: the back button or the swipe from the edge, and the tab Bibliothèque, which goes back to the shelves.
 
@@ -115,7 +119,7 @@ Back up: « La surface », « Remonter à la surface » at the bottom, the statu
 
 ### D6 — The light
 
-Two flat colours, one over the other: the sea of the surface, and the night (`#14191F`) whose **opacity** alone follows the scroll. The rule « only `transform` and `opacity` move » (ADR-0051) holds, on the UI thread, with one style for the page and for the strip under the bar.
+Two flat colours, one over the other: the sea of the surface, and the night (`#14191F`) whose **opacity** alone follows the scroll (`useNight`). The rule « only `transform` and `opacity` move » (ADR-0051) holds, on the UI thread, with one style for the page and for the strip under the bar.
 
 `darknessOf(monthsAgo) = m / (m + 7)`: half dark at seven months, never quite dark, and each month still darker than the one before after ten years. The bottom is 1. Between two stops, by the distance.
 
@@ -126,7 +130,7 @@ Two flat colours, one over the other: the sea of the surface, and the night (`#1
 | Dark theme | `#224748` | `#204143` | `#1C3235` | `#192A2E` | `#172328` | `#151E23` | `#14191F` |
 | Ivory on it | 9.1 | 9.9 | 12.1 | 13.3 | 14.4 | 15.1 | 15.8 |
 
-**A finger can stop anywhere**: the water only darkens, from a colour where ivory is already at 5.2:1. So the titles, the clock and the buttons are ivory for the whole screen, and nothing has to turn on the way. The strip under the bar is the same water, opaque: a cover slides under it, never under the clock. The bar changes one thing only, its title, told to React when a title of stop passes under it.
+**A finger can stop anywhere**: the water only darkens, from a colour where ivory is already at 5.2:1. So the titles, the clock and the buttons are ivory for the whole screen, and nothing has to turn on the way. The strip under the bar is the same water, opaque: a cover slides under it, never under the clock. The bar changes one thing only, its title, told to React once by stop (`reachedAt`): the first one when its own title has gone under the bar, which says « Plonger » until then; the others as soon as their top reaches the bar. Named by its title, a stop chosen in the menu stood under the bar with the name of the one before, of which nothing was left. The name is then written twice for some 54 points: accepted. A jump lands right on that place, which iOS rounds to a pixel: it counts from a point before, and 8 points of delay on the way up (`KEEPS`) keep a finger that trembles there from changing it.
 
 Cards never stand on the water with their text: it is on its own ink (`INK`, 5.6:1 on a white picture).
 
@@ -134,20 +138,22 @@ Cards never stand on the water with their text: it is on its own ink (`INK`, 5.6
 
 ### D7 — The line and the mascot
 
-A card is on the left, then on the right; each stop starts on the left. The line passes in the middle of the free room beside each card, and is back on the right at the end of each stop, away from the titles.
+A card is on the left, then on the right; each stop starts on the left. The line passes in the middle of the free room beside each card, and is back on the right at the end of each stop, away from the titles. At the bottom, it comes to the middle of the screen.
 
 ```ts
-// ui/art/DiveLine.tsx, ui/motion/useAlongLine.ts
+// ui/motion/line.ts, ui/motion/useAlongLine.ts
 const crossing = (t: number) => 3 * t ** 2 - 2 * t ** 3;   // across, for a share `t` of the way down
 type Knot = { y: number; x: number };
-function useAlongLine(distance: ScrollDistance, knots: readonly Knot[], at: number): AnimatedStyle;
+function useAlongLine(distance: ScrollDistance, line: readonly Knot[], height: number): {
+  along: AnimatedStyle; turned: AnimatedStyle; followed: SharedValue<boolean>;
+};
 ```
 
-Straight parts are a view 2.5 points wide; a crossing is one drawing (`app/art/dive-line.svg`, a mask, by `make art`), mirrored and stretched, ivory at 45 %. The drawing and `crossing` are the same curve, compared on the image by a test, as `sea.test.js` does for the waves. The pieces of a stop are inside its own row.
+Straight parts are a view 2.5 points wide; a crossing is one drawing (`app/art/dive-line.svg`, a mask, by `make art`), mirrored and stretched, ivory at 35 %. The drawing and `crossing` are the same curve, compared on the image by a test, as `sea.test.js` does for the waves. The line is under the list and moves with it (`DiveScene.tsx`, `DiveLine.tsx`): inside the rows it would be over the mascot, which is between the two. Only the pieces around the stop being crossed are drawn.
 
-The mascot stays at one height, that of the middle of the first card when the screen is at its top: on opening, it is whole, beside the first cover. It is under the list, so it passes behind the cards. Only `translateX` follows the scroll; it turns to the other side in 200 ms (`turn`) when the line changes direction, from a threshold. It is 104 points wide, in a free room of 114 on 320 points, 139 on 393, 155 on 440. Going back up, it follows the line without turning over.
+The mascot stays at one height, that of the middle of the first card when the screen is at its top: on opening, it is whole, beside the first cover. It is under the list, so it passes behind the cards. Only `translateX` follows the scroll; it turns to the other side in 200 ms (`turn`) when the line changes direction, from a threshold. It is 104 points wide, in a free room of 114 on 320 points, 139 on 393, 155 on 440. Going back up, it follows the line without turning over. On an iPhone 393 points wide, it crosses 1.8 times as fast as the scroll between two cards, and 2.2 times after the second one; never more than 2.5 times on an iPhone, up to 440 points wide. Thrown faster than 1,500 points a second, it would be shaken from side to side: it leaves in 200 ms, and is back once the screen is slower.
 
-The bottom is laid out as a stop: its texts on the left, the end of the line on the right. Its height is such that, at the very end, the sleeping mascot is where the diving one is. The one gives way to the other by `useTurn`, 40 points before the end: a finger that stops there leaves one mascot, not two. One `useAmbient` for the screen, `covered` until then: the sleeper breathes for a minute at most, and nothing else ever moves by itself.
+The bottom is the reward of the descent: in the middle of the screen, the mascot asleep, 140 points high, on the line that goes round it and ends under it (`dive-line-end.svg`), then the title, the date of the oldest item and the way back up. Its height is such that, at the very end, the sleeping mascot is where the diving one is. The one gives way to the other by `useTurn`, 40 points before the end: a finger that stops there leaves one mascot, not two. One `useAmbient` for the screen, `covered` until then: the sleeper breathes for a minute at most, and nothing else ever moves by itself.
 
 *Discarded*: a line of its own for each library: to measure, and to draw. Curves over the whole water, a parallax in each cover: 21 more views to move, for no more depth than the mascot passing behind the cards.
 
@@ -195,6 +201,9 @@ New in `docs/glossary.md`: **Plonger** (`DiveScreen`, route `dive`, `features/li
 - No way in from Aujourd'hui: « Remonté à la surface » already does that part, one item a day.
 - The row has one line, as its neighbours; « Du plus récent au plus ancien » is said to VoiceOver.
 - « Le fond de ta mémoire » in the place of « Le premier jour de Hippo ».
+- A far jump is a fade, not a scroll: 0.4 s whatever the distance, and no cover crossed (D5). A last choice on the way wins; a stop that a sync takes away meanwhile leaves the page where it was.
+- The bottom is centred, with a large mascot asleep, where a stop has its texts on the left: it is the end of the way, not one more stop (D7).
+- The mascot fades while the screen is thrown faster than 1,500 points a second, rather than being shaken from side to side (D7).
 - The words « La surface », « Remonter à la surface », « Rien au fond pour l'instant. ».
 
 ## Risks

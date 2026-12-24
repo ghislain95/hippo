@@ -38,7 +38,7 @@ import {
   syncLast,
   type Harness,
 } from '@/features/offline/__fixtures__/harness';
-import type { ListScope } from '@/features/library/scope';
+import type { OpenLibrary } from '@/features/library/openLibrary';
 import type { CacheDb } from '@/features/offline/db/CacheDb';
 import { createSyncEngine, type SyncEngine } from '@/features/offline/sync';
 
@@ -59,7 +59,7 @@ import {
 import { FakeNews } from './fakeNews';
 import { FakeStats, type StatsAnswer } from './fakeStats';
 import { FakeWrites } from './fakeWrites';
-import type { NativeHeaderItem } from './nativeHeader';
+import type { NativeHeaderItem, NativeMenuLine } from './nativeHeader';
 import { requestSignal } from './requestSignal';
 import {
   resetThemeChoice,
@@ -92,7 +92,7 @@ const mockApp: {
   /** How many times its content was read: iOS may ask the user at each. */
   clipboardReads: number;
   /** The app's own way to a list, as the screens drawn were given it. */
-  openLibrary: ((scope: ListScope) => void) | null;
+  openLibrary: OpenLibrary | null;
 } = {
   engine: null,
   client: null,
@@ -639,6 +639,15 @@ export function topBarItems(name: TabName): NativeHeaderItem[] {
   return (items ?? []).toReversed();
 }
 
+/** The lines of the menu of that bar, in order; a submenu is its title, then its own lines. */
+export function topMenu(name: TabName): MenuLine[] {
+  const lineOf = ({ title, items }: NativeMenuLine): MenuLine =>
+    items === undefined ? title : [title, items.map(lineOf)];
+  return topBarItems(name).flatMap((item) => (item.menu?.items ?? []).map(lineOf));
+}
+
+export type MenuLine = string | [title: string, lines: MenuLine[]];
+
 /** What the status bar is written in, as iOS was last asked: React Native only tells its changes. */
 export function statusBar(): 'light' | 'dark' {
   const { setStyle } = NativeModules.StatusBarManager as { setStyle: jest.Mock<void, [string]> };
@@ -646,12 +655,12 @@ export function statusBar(): 'light' | 'dark' {
 }
 
 /** Opens a list of the library, as a press on what names it does. */
-export async function openList(scope: ListScope): Promise<void> {
+export async function openList(...asked: Parameters<OpenLibrary>): Promise<void> {
   const { openLibrary } = mockApp;
   if (openLibrary === null) {
     throw new Error('No screen of the app opens a list yet');
   }
-  await act(async () => openLibrary(scope));
+  await act(async () => openLibrary(...asked));
   await settle();
 }
 

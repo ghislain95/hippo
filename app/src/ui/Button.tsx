@@ -20,7 +20,7 @@ type Props = {
    * needs and grows into what is left (where the row wraps). Its text is then a size smaller.
    */
   fill?: 'equal' | 'grow';
-  /** What a filled one is on, when that is not the page: deep water is dark in the light theme too. */
+  /** What it is on, when that is not the page: deep water is dark in the light theme too. */
   ground?: 'light' | 'dark';
 };
 
@@ -58,12 +58,8 @@ export function Button({
           flexBasis: fill === 'equal' ? 0 : undefined,
           paddingVertical: theme.spacing.md,
           borderRadius: theme.radius.control,
-          borderColor: primary ? colors.action : theme.colors.border,
-          backgroundColor: primary
-            ? colors.action
-            : pressed
-              ? theme.colors.border
-              : theme.colors.surface,
+          borderColor: primary ? colors.action : colors.border,
+          backgroundColor: primary ? colors.action : pressed ? colors.border : colors.surface,
           opacity: primary && pressed ? 0.8 : 1,
         },
       ]}
@@ -74,7 +70,7 @@ export function Button({
         style={[
           styles.label,
           {
-            color: disabled ? theme.colors.textMuted : primary ? onAction : theme.colors.text,
+            color: disabled ? colors.textMuted : primary ? onAction : colors.text,
           },
         ]}
       >

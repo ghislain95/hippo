@@ -80,12 +80,12 @@ A card SHALL be one button on the cover of its item, or on its ink pattern witho
 - **THEN** the fiche of its item was shown in the tab Bibliothèque, and the tenth stop is where it was
 
 ### Requirement: A period is one choice away
-The bar SHALL offer, as soon as there are two stops, a menu of the periods that have one: « La surface » first, then those of the current year, then one line by earlier year, which opens on its months. Choosing a period SHALL bring its title right under the bar, and « La surface » the top of the screen; at once with reduced motion (RG-152).
+The bar SHALL offer, as soon as there are two stops, a menu of the periods that have one: « La surface » first, then those of the current year, then one line by earlier year, which opens on its months. Choosing a period SHALL bring its title right under the bar, and « La surface » the top of the screen: by a scroll when it is less than a screen away, else by one short movement, never through what is between; at once with reduced motion (RG-152).
 
 #### Scenario: A month of another year is reached from the menu
 - **GIVEN** now December 2026, and items captured in each month since January 2024
 - **WHEN** « 2024 », then « Mars 2024 » are chosen in the menu
-- **THEN** the title « Mars 2024 » is right under the bar, with its cards
+- **THEN** the title « Mars 2024 » is right under the bar, with its cards, and no period between the two was crossed
 
 #### Scenario: The menu names only what there is
 - **GIVEN** items with a fiche captured this week, in October 2026 and in May 2025
@@ -98,12 +98,17 @@ The bar SHALL offer, as soon as there are two stops, a menu of the periods that 
 - **THEN** the first stop is shown at the top of the screen
 
 ### Requirement: The bar says where one is
-The title of the bar SHALL be « Plonger » at the surface, then the period whose own title has gone under the bar. Under the clock and the buttons there SHALL be the water alone, whatever the scroll (RG-152).
+The title of the bar SHALL be « Plonger » at the surface, until the title of the first stop has gone under the bar, then the name of that stop; from then on, it SHALL be the name of each stop as soon as the top of the stop reaches the bar, where a jump brings it: never that of a period of which nothing is left on the screen. For a few points, the name of a period is then both in the bar and on the page. Under the clock and the buttons there SHALL be the water alone, whatever the scroll (RG-152).
 
 #### Scenario: The bar names the period being crossed
 - **GIVEN** the stops « Cette semaine » and « Novembre »
-- **WHEN** the screen is at its top, then scrolled past the title « Cette semaine », then past « Novembre », then back to its top
+- **WHEN** the screen is at its top, then scrolled past the title « Cette semaine », then until the top of « Novembre » is at the bar, then back to its top
 - **THEN** the bar reads « Plonger », « Cette semaine », « Novembre », then « Plonger »
+
+#### Scenario: The bar names the period that a jump brings under it
+- **GIVEN** items captured in each month of the year, and the screen above « Mars », then below it
+- **WHEN** « Mars » is chosen in the menu, and iOS stops a fraction of a point short of it
+- **THEN** the bar reads « Mars » both times
 
 ### Requirement: The light falls with the months
 The water SHALL be the darker the older the stop is, from the green of the surface for the current month, without ever being quite dark but at the bottom, the darkest for any library. It SHALL depend on the age of the months, never on how many items they hold. Wherever the screen rests, in both themes, what is written on the water SHALL be at 4.5:1 at least. The colour MUST NOT be the only bearer of the date.
@@ -123,7 +128,7 @@ The water SHALL be the darker the older the stop is, from the green of the surfa
 - **THEN** the ivory of the titles, of the numbers, of the clock and of the buttons is at 4.5:1 at least on it
 
 ### Requirement: The mascot dives along the line and sleeps at the bottom
-An ink line SHALL go down the page, beside each card, passing behind them. The mascot SHALL dive along it by the scroll alone, at one height of the screen, always on the line, behind the cards, turned to where it goes; it stops when the finger stops. Where the line ends, at the bottom, it SHALL fall asleep, and wake when the screen goes back up. One mascot at most SHALL be on the screen at rest. With reduced motion, only the sleeping one is there, at the bottom, still. All of it is hidden from VoiceOver.
+An ink line SHALL go down the page, beside each card, passing behind them. The mascot SHALL dive along it by the scroll alone, at one height of the screen, always on the line, behind the cards, turned to where it goes; it stops when the finger stops, and leaves while the screen is thrown faster than the eye follows. Where the line ends, at the bottom, it SHALL fall asleep, and wake when the screen goes back up. One mascot at most SHALL be on the screen at rest. With reduced motion, only the sleeping one is there, at the bottom, still. All of it is hidden from VoiceOver.
 
 #### Scenario: The mascot keeps to the line
 - **GIVEN** stops of one, two and three cards

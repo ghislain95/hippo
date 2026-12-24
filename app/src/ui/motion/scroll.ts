@@ -100,6 +100,8 @@ export function useStretch(position: ScrollDistance, height: number) {
 export type FollowedList = {
   /** How far it is from its top, 0 when it is pulled below it. */
   distance: ScrollDistance;
+  /** The same, negative when it is pulled: for what is drawn apart from the list, and moves with it. */
+  pulled: ScrollDistance;
   /**
    * How high the native bar stands over it at its top, its large title unfolded. Written by the
    * component that follows the bar: the list is not drawn again when the bar changes.
@@ -116,12 +118,13 @@ export function useFollowedList<Row>(listRef: RefObject<FlatList<Row> | null>) {
   /** Not a number until iOS tells the first one: the list is at its top. */
   const told = useSharedValue(Number.NaN);
   const bar = useSharedValue(0);
-  const distance = useDerivedValue(() => {
+  const pulled = useDerivedValue(() => {
     const y = told.get() + bar.get();
-    return Number.isNaN(y) ? 0 : Math.max(y, 0);
+    return Number.isNaN(y) ? 0 : y;
   });
+  const distance = useDerivedValue(() => Math.max(pulled.get(), 0));
   // One object for good, as in `useFollowedScroll`.
-  const [followed] = useState<FollowedList>({ distance, bar });
+  const [followed] = useState<FollowedList>({ distance, pulled, bar });
   const ref = useAnimatedRef<FlatList<Row>>();
   useScrollOffset(ref, told);
   useLayoutEffect(() => {

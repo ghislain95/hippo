@@ -4,6 +4,8 @@ import { itemFiltersOf, offeredBy, scopeTitle, type ListScope } from './scope';
 const DEV: ListScope = { kind: 'category', id: 1, name: 'Dev' };
 const RECIPE: ListScope = { kind: 'type', id: 'recipe', name: 'Recette' };
 const HELM: ListScope = { kind: 'tag', id: 8, name: 'helm' };
+const OCTOBER: ListScope = { kind: 'period', title: 'Octobre 2025', from: 1_000, before: 2_000 };
+const WEEK: ListScope = { kind: 'period', title: 'Cette semaine', from: 3_000, before: null };
 
 /** What the copy is asked for, without the filters left out. */
 const asked = (
@@ -29,6 +31,7 @@ describe('A list is named by what it was opened on', () => {
     [DEV, 'Dev'],
     [RECIPE, 'Recette'],
     [HELM, 'helm'],
+    [OCTOBER, 'Octobre 2025'],
   ])('%j', (scope, title) => {
     expect(scopeTitle(scope)).toBe(title);
   });
@@ -48,6 +51,8 @@ describe('The copy is asked for what the list names and its filters', () => {
     [DEV, { categoryId: 1 }],
     [RECIPE, { type: 'recipe' }],
     [HELM, { tagIds: [8] }],
+    [OCTOBER, { capturedFrom: 1_000, capturedBefore: 2_000 }],
+    [WEEK, { capturedFrom: 3_000 }],
   ])('%j, its pinned items first', (scope, expected) => {
     expect(asked(scope)).toEqual({ ...expected, pinnedFirst: true });
   });
@@ -105,6 +110,8 @@ describe('The sheet offers nothing the list already names', () => {
     [DEV, { unsorted: false, category: false }],
     [RECIPE, { type: false }],
     [HELM, { exceptTag: 8 }],
+    // The dates of an item say nothing of its pin, its status, its category, its type nor its tags.
+    [OCTOBER, {}],
   ])('%j', (scope, left) => {
     expect(offeredBy(scope)).toEqual({ ...everything, ...left });
   });

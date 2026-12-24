@@ -47,6 +47,9 @@ type Props = {
   onOpen: (scope: ListScope) => void;
 };
 
+/** The way to « Plonger » (RG-152). */
+const DIVE = 'Plonger dans ta mémoire';
+
 /** « 1 type », « 7 types »: read by VoiceOver, the number alone is drawn. */
 function countOf(count: number, what: 'type' | 'tag'): string {
   return `${count} ${count < 2 ? what : `${what}s`}`;
@@ -67,8 +70,8 @@ function menuOf(actions: RowAction[]): MenuAction[] {
 }
 
 /**
- * The shelves themselves, from the copy only: the shortcuts, the shopping list, the categories, the
- * types and the tags (RG-131). A touch unfolds a tile or a row, or opens its list; a long press, its
+ * The shelves themselves, from the copy only: the shortcuts, « Plonger », the shopping list, the
+ * categories, the types and the tags (RG-131). A touch unfolds a tile or a row, or opens its list; a long press, its
  * management gestures.
  */
 export function ShelvesContent({ shelves, folding, onOpen }: Props) {
@@ -78,7 +81,7 @@ export function ShelvesContent({ shelves, folding, onOpen }: Props) {
   const toBuy = useToBuy();
   const { width, fontScale } = useWindowDimensions();
   const large = useAccessibilityTextSize();
-  const { counts, categories, types, tags } = shelves;
+  const { counts, dives, categories, types, tags } = shelves;
   const { unfolded, toggle, foldCategories } = folding;
   const carried = tags.filter((tag) => tag.item_count > 0);
 
@@ -128,6 +131,15 @@ export function ShelvesContent({ shelves, folding, onOpen }: Props) {
           first
           onPress={() => onOpen({ kind: 'all' })}
         />
+        {dives ? (
+          <ShelfRow
+            name={DIVE}
+            count={null}
+            label={rowLabel([DIVE, 'du plus récent au plus ancien'])}
+            leading={<Icon name="water.waves" size="body" color="accent" />}
+            onPress={() => router.navigate('/dive')}
+          />
+        ) : null}
         <ShelfRow
           name={listTexts.row}
           count={toBuy}

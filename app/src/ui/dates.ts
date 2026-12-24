@@ -85,12 +85,8 @@ export function formatSince(ms: number, now: number): string {
   if (days < 1) {
     return "aujourd'hui";
   }
-  const [from, to] = [new Date(ms), new Date(now)];
-  const months =
-    (to.getFullYear() - from.getFullYear()) * 12 +
-    (to.getMonth() - from.getMonth()) -
-    // The last one is not over yet.
-    (to.getDate() < from.getDate() ? 1 : 0);
+  // The last one may not be over yet.
+  const months = monthsBefore(ms, now) - (new Date(now).getDate() < new Date(ms).getDate() ? 1 : 0);
   if (months < 1) {
     return `il y a ${days} ${days === 1 ? 'jour' : 'jours'}`;
   }
@@ -233,6 +229,18 @@ export function startOfWeek(now: number): number {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate() - sinceMonday).getTime();
 }
 
+/** When the local month of `ms` started, or the one `monthsAfter` months after it. */
+export function startOfMonth(ms: number, monthsAfter = 0): number {
+  const day = new Date(ms);
+  return new Date(day.getFullYear(), day.getMonth() + monthsAfter, 1).getTime();
+}
+
+/** How many local months the one of `ms` is before the one of `now`, whatever their days. */
+export function monthsBefore(ms: number, now: number): number {
+  const [from, to] = [new Date(ms), new Date(now)];
+  return (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth());
+}
+
 /** « novembre », with its year when it is not the one of `now`: « décembre 2025 ». */
 export function formatMonth(ms: number, now: number): string {
   return format(ms, { month: 'long', year: sameYear(ms, now) ? undefined : 'numeric' });
@@ -243,7 +251,8 @@ export function formatTime(ms: number): string {
   return format(ms, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }
 
-function formatDay(ms: number, now: number): string {
+/** « 3 novembre », with its year when it is not the one of `now`: « 3 novembre 2025 ». */
+export function formatDay(ms: number, now: number): string {
   return format(ms, {
     day: 'numeric',
     month: 'long',

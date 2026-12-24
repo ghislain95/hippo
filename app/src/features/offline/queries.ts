@@ -39,6 +39,10 @@ export type ItemFilters = {
   unsorted?: boolean;
   /** The items that have a fiche, kept while a new analysis is queued. */
   hasFiche?: boolean;
+  /** Captured at this instant or after it, in ms: the start of a period (RG-152). */
+  capturedFrom?: number;
+  /** Captured before this instant, itself left out: the end of a period. */
+  capturedBefore?: number;
   /**
    * The pinned items first, then the others, as the library lists them (RG-77, RG-131). Without
    * effect on a search, which keeps its relevance, nor on À trier (`putsPinnedFirst`).
@@ -146,6 +150,14 @@ function selectionOf(filters: ItemFilters): Selection | null {
   if (filters.hasFiche) {
     where.push(HAS_FICHE);
   }
+  if (filters.capturedFrom !== undefined) {
+    where.push('items.created_ms >= ?');
+    params.push(filters.capturedFrom);
+  }
+  if (filters.capturedBefore !== undefined) {
+    where.push('items.created_ms < ?');
+    params.push(filters.capturedBefore);
+  }
   return {
     from,
     where: where.length > 0 ? `WHERE ${where.join(' AND ')}` : '',
@@ -222,6 +234,31 @@ export async function listDates(db: CacheExecutor, filters: ItemFilters = {}): P
   return rows.map((row) => ({ pinned: row.pinned === 1, createdMs: row.ms }));
 }
 
+/** An item as « Plonger » sorts and draws it: neither its summary nor its names (dive design D1). */
+export type DatedItem = { id: string; createdMs: number; hasFiche: boolean };
+
+/** Every item of the copy, newest capture first. */
+export async function datedItems(db: CacheExecutor): Promise<DatedItem[]> {
+  const rows = await db.all<{ id: string; ms: number; fiche: number }>(
+    `SELECT items.id, items.created_ms AS ms, ${HAS_FICHE} AS fiche FROM items
+     ORDER BY items.created_ms DESC, items.id DESC`,
+  );
+  return rows.map((row) => ({ id: row.id, createdMs: row.ms, hasFiche: row.fiche === 1 }));
+}
+
+/** Whether an item of the copy has a fiche: « Plonger » has something to show (RG-152). */
+export async function holdsFiche(db: CacheExecutor): Promise<boolean> {
+  return (await db.first(`SELECT 1 FROM items WHERE ${HAS_FICHE} LIMIT 1`)) !== null;
+}
+
+/**
+ * The rank of an item on the day of `now`, by the phone: the lowest are drawn (RG-151, RG-152).
+ * Nothing is stored: the same item has the same one all day, on every iPhone.
+ */
+export function rankOn(now: number, id: string): number {
+  return hashOf(`${new Date(now).toDateString()} ${id}`);
+}
+
 /**
  * The item in progress read last (RG-101), null when none is, with its pending reading writes
  * (its summary carries them, item-fiche design D5). Its date is compared as an instant, not as
@@ -254,8 +291,8 @@ const FORGOTTEN_DAYS = 30;
 /**
  * The item that comes back up on the day of `now` (RG-151, today-scene design D8), null without any:
  * of the items to read that have a fiche, captured more than 30 days ago and not among those `shown`
- * by « À lire », the one whose hash with the day is the lowest. Nothing is stored: the same copy gives
- * the same item, on every iPhone. The days are those of the phone, so that no item becomes old enough
+ * by « À lire », the one whose rank of the day is the lowest (`rankOn`): the same copy gives the same
+ * item, on every iPhone. The days are those of the phone, so that no item becomes old enough
  * in the middle of one, and changes the draw.
  */
 export async function forgottenItem(
@@ -269,13 +306,12 @@ export async function forgottenItem(
      ORDER BY items.created_ms DESC, items.id DESC`,
     [startOfDay(now, FORGOTTEN_DAYS)],
   );
-  const day = new Date(now).toDateString();
-  let lowest: { id: string; hash: number } | null = null;
+  let lowest: { id: string; rank: number } | null = null;
   for (const { id } of rows) {
     if (!shown.includes(id)) {
-      const hash = hashOf(`${day} ${id}`);
-      if (lowest === null || hash < lowest.hash) {
-        lowest = { id, hash };
+      const rank = rankOn(now, id);
+      if (lowest === null || rank < lowest.rank) {
+        lowest = { id, rank };
       }
     }
   }
@@ -284,9 +320,30 @@ export async function forgottenItem(
 
 /** An item as a list gives it; null for an id the copy lacks. */
 async function summaryEntry(db: CacheExecutor, id: string): Promise<LibraryEntry | null> {
-  const row = await db.first<{ summary: string }>('SELECT summary FROM items WHERE id = ?', [id]);
-  const [entry] = row === null ? [] : await entriesOf(db, [summaryOf(row)]);
+  const [entry] = await entriesById(db, [id]);
   return entry ?? null;
+}
+
+/** Some items as a list gives them, in the order of `ids`, without those the copy lacks. */
+export async function entriesById(
+  db: CacheExecutor,
+  ids: readonly string[],
+): Promise<LibraryEntry[]> {
+  const found = new Map<string, ItemSummary>();
+  for (let start = 0; start < ids.length; start += BULK) {
+    const some = ids.slice(start, start + BULK);
+    const rows = await db.all<{ id: string; summary: string }>(
+      `SELECT id, summary FROM items WHERE id IN (${some.map(() => '?').join(', ')})`,
+      some,
+    );
+    for (const row of rows) {
+      found.set(row.id, summaryOf(row));
+    }
+  }
+  return entriesOf(
+    db,
+    ids.flatMap((id) => found.get(id) ?? []),
+  );
 }
 
 /** An item by its id, with the names the list gives; null for an id the copy lacks. */

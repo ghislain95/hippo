@@ -509,6 +509,61 @@ describe('The copy gives the dates of a whole list', () => {
   });
 });
 
+describe('A list may be that of a period', () => {
+  const at = (date: string) => Date.parse(date);
+  const FROM = '2025-10-01T00:00:00+02:00';
+  const BEFORE = '2025-11-01T00:00:00+01:00';
+  const october = { capturedFrom: at(FROM), capturedBefore: at(BEFORE) };
+
+  test('the list, its count and its dates are between the two dates, the last one left out', async () => {
+    const last = anItem({ created_at: '2025-10-31T23:59:59.999+01:00' });
+    const pinned = anItem({ created_at: '2025-10-12T10:00:00+02:00', is_pinned: true });
+    const pending = anItem({
+      created_at: '2025-10-05T10:00:00+02:00',
+      status: 'queued',
+      content_ok: null,
+      is_private: true,
+    });
+    const first = anItem({ created_at: FROM });
+    const before = anItem({ created_at: '2025-09-30T23:59:59.999+02:00', is_pinned: true });
+    const after = anItem({ created_at: BEFORE });
+    const h = await copyWith({ items: [before, first, after, pinned, last, pending] });
+
+    expect(await ids(h, october)).toEqual([last.id, pinned.id, pending.id, first.id]);
+    expect(await countItems(h.db, october)).toBe(4);
+    const dates = (await listDates(h.db, october)).map(({ createdMs }) => createdMs);
+    expect(dates.sort((a, b) => a - b)).toEqual(
+      [first, pending, pinned, last].map((item) => at(item.created_at)),
+    );
+    // Each end alone.
+    expect(await ids(h, { capturedFrom: at(BEFORE) })).toEqual([after.id]);
+    expect(await ids(h, { capturedBefore: at(FROM) })).toEqual([before.id]);
+  });
+
+  test('a period combines with the other filters and with the search', async () => {
+    const tarte = anItem({
+      title: 'Tarte tatin',
+      category_id: 3,
+      is_pinned: true,
+      created_at: '2025-10-12T10:00:00+02:00',
+    });
+    const h = await copyWith({
+      items: [
+        tarte,
+        anItem({ title: 'Tarte', created_at: '2025-10-13T10:00:00+02:00' }),
+        anItem({ title: 'Tarte', category_id: 3, is_pinned: true, created_at: BEFORE }),
+      ],
+      categories: [CUISINE],
+    });
+
+    for (const filters of [{ pinned: true }, { categoryId: 3 }, { q: 'tarte', pinned: true }]) {
+      expect(await ids(h, { ...october, ...filters })).toEqual([tarte.id]);
+      expect(await countItems(h.db, { ...october, ...filters })).toBe(1);
+    }
+    expect(await countItems(h.db, { ...october, q: 'tarte' })).toBe(2);
+  });
+});
+
 describe('The search matches every word from its start, ignoring case and accents', () => {
   test('Every word must match', async () => {
     const probes = anItem({ title: 'Kubernetes probes' });

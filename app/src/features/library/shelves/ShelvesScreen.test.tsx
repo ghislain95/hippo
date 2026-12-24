@@ -136,7 +136,7 @@ describe('The library opens on its shelves', () => {
     expect(texts()).toEqual([
       'À jour',
       ...['1', 'À lire', '0', 'En cours', '0', 'Épinglés', '0', 'À trier'],
-      ...['Tous les éléments', '1', 'Liste de courses', '0'],
+      ...['Tous les éléments', '1', 'Plonger dans ta mémoire', 'Liste de courses', '0'],
       ...['Catégories', 'Organiser'],
       ...['Cuisine', '0', 'Tech', '1', 'Nouvelle catégorie'],
       ...['Types', '1', 'Tags', '1'],
@@ -150,8 +150,30 @@ describe('The library opens on its shelves', () => {
     for (const name of [...SHORTCUTS, 'Cuisine']) {
       expect(button(`${name}, 0 élément`)).toBeVisible();
     }
-    expect(shelves().queryByText('Types')).toBeNull();
-    expect(shelves().queryByText('Tags')).toBeNull();
+    for (const name of ['Plonger dans ta mémoire', 'Types', 'Tags']) {
+      expect(shelves().queryByText(name)).toBeNull();
+    }
+  });
+
+  test('« Plonger dans ta mémoire » comes with the first fiche', async () => {
+    const pending = items(2, { status: 'queued', content_ok: null });
+    const app = await showShelves({ content: { items: pending } });
+    expect(button('Tous les éléments, 2 éléments')).toBeVisible();
+    expect(shelves().queryByText('Plonger dans ta mémoire')).toBeNull();
+
+    await app.syncs({ items: [{ ...pending[0]!, status: 'analyzed', content_ok: true }] });
+    await settle();
+    const dive = button('Plonger dans ta mémoire, du plus récent au plus ancien');
+    expect(allTexts(dive).map(textOf)).toEqual(['Plonger dans ta mémoire']);
+
+    await press(dive);
+    await settle();
+    expect(app.pathname()).toBe('/dive');
+    expect(topTitle('library')).toBe('Plonger');
+
+    await goBack();
+    expect(app.pathname()).toBe('/library');
+    expect(row('Tous les éléments')).toBeVisible();
   });
 
   test('its bar holds « Capturer » then « Réglages »', async () => {
