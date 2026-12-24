@@ -83,7 +83,7 @@ describe('The cover of a fiche fills the width and follows the scroll', () => {
   test('The cover grows when the fiche is pulled', async () => {
     await render(<Fiche />);
     const layout = laidOut();
-    expect(layout).toMatchObject({ aspectRatio: WIDTH / 200 });
+    expect(layout).toMatchObject({ height: 200 });
     expect(drawn('cover-frame')).toHaveProperty('transformOrigin', 'bottom');
 
     await goTo(-50);
@@ -124,7 +124,7 @@ describe('The cover of a fiche fills the width and follows the scroll', () => {
   test('the pattern of an item without cover follows the scroll as a cover does', async () => {
     await render(<Fiche cover={null} />);
     const height = WIDTH / 2.5;
-    expect(laidOut()).toMatchObject({ aspectRatio: 2.5 });
+    expect(laidOut()).toMatchObject({ height });
 
     await goTo(-50);
     expect(drawn('cover-frame').transform).toEqual(scaled(1 + 50 / height));

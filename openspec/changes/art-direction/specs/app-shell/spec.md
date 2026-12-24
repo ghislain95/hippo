@@ -55,13 +55,6 @@ The icon SHALL show the mascot, in one drawing for each appearance of the iOS ho
 - **WHEN** the configuration of the app is evaluated
 - **THEN** it gives a light, a dark and a tinted icon, three different images of 1024 × 1024 pixels without transparency
 
-### Requirement: The launch screen shows the mascot on the page
-Until its first screen is ready, the app SHALL show the mascot, still, on the background colour of the theme iOS reports, in light and in dark.
-
-#### Scenario: The launch screen has the colours of the page
-- **WHEN** the configuration of the app is evaluated
-- **THEN** its launch screen has, in light and in dark, the background token of that theme and the mascot drawn for it
-
 ## MODIFIED Requirements
 
 ### Requirement: The theme follows the iOS appearance

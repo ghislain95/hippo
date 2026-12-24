@@ -2,7 +2,7 @@
 // real routes. They run on the mock of Reanimated: the movements themselves are proven on the bricks,
 // `ui/motion/{scroll,Reveal,Entrance}.test.tsx` and `features/covers/FicheCover.test.tsx`.
 import { act, fireEvent, screen, within } from 'expo-router/testing-library';
-import { AccessibilityInfo, ScrollView } from 'react-native';
+import { AccessibilityInfo, Dimensions, ScrollView } from 'react-native';
 
 import {
   anAnalysedItem,
@@ -182,7 +182,9 @@ describe('The cover of a fiche fills the width and follows the scroll', () => {
     const { lg } = tokens.spacing;
     expect(styleOf(screen.getByTestId('fiche-scroll'))).not.toHaveProperty('padding');
     // Over the margins of the content, on three sides, with no corner cut.
-    expect(frame()).toMatchObject({ marginTop: -lg, marginHorizontal: -lg, aspectRatio: 16 / 9 });
+    // A height, never a ratio: beside the margin above, a ratio makes it wider than the screen.
+    const height = Dimensions.get('window').width / (16 / 9);
+    expect(frame()).toMatchObject({ marginTop: -lg, marginHorizontal: -lg, height });
     expect(frame()).not.toHaveProperty('borderRadius');
   });
 

@@ -58,7 +58,7 @@ function familyOf(font) {
   return Buffer.from(bytes).swap16().toString('utf16le');
 }
 
-describe('The app has an icon and a launch screen of its own (art-direction design D8)', () => {
+describe('The app has an icon of its own (art-direction design D8)', () => {
   test('The icon has its three appearances', () => {
     const { icon, ios } = appConfig({ config: { name: 'Hippo', slug: 'hippo' } });
 
