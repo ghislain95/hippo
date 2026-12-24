@@ -4,7 +4,15 @@
 // design D3). The native boundaries of Réglages are fakes too: the theme choice's store, the
 // appearance, the file system and its download, the share sheet (settings design D2, D6). Imported
 // by tests only.
-import { act, cleanup, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  getMockContext,
+  renderRouter,
+  screen,
+  within,
+} from 'expo-router/testing-library';
 import type { ReactElement } from 'react';
 import {
   ActionSheetIOS,
@@ -400,6 +408,18 @@ export type AppOptions = {
 
 export const NOW = '2026-12-03T10:00:00+01:00';
 
+const ROUTES = './src/app';
+/** How long a cold worker of the CI may take to load the whole app, coverage included. */
+const LOADS_MS = 120_000;
+
+// Not in the time of the first test: it alone took more than a test may on a busy worker, then every
+// later test of the file failed on what it had left mounted. Not when this file is imported either:
+// the mocks of a test file may read what it declares after its imports.
+beforeAll(() => {
+  const routes = getMockContext(ROUTES);
+  routes.keys().forEach((route) => routes(route));
+}, LOADS_MS);
+
 /**
  * Starts the app on a new copy. Without `server`, the sync at launch answers an empty page: the
  * state is up to date. `renderRouter` turns the fake timers on.
@@ -538,7 +558,7 @@ export async function renderApp({
   // First, as the entry of the app does (index.ts); then again, as `renderRouter` starts the clock
   // over, and the limit with it. The app lets it leave one frame later at the soonest.
   holdLaunchScreen();
-  const router = await renderRouter('./src/app', { initialUrl });
+  const router = await renderRouter(ROUTES, { initialUrl });
   holdLaunchScreen();
   launch.drawn();
   await settle();
