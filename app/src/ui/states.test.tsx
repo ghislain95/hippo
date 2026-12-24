@@ -271,18 +271,23 @@ describe('A screen with nothing to show says so in one form', () => {
     ]);
   });
 
-  test.each([
-    ['an edition', '/editions/hier', "Cette édition n'est plus disponible."],
-    ['an event', '/editions/hier/1', "Cette édition n'est plus disponible."],
-    ['a followed event', '/follows/none', "Cette nouvelle suivie n'est plus disponible."],
-    ['a source', '/news/feed/7', "Cette source n'existe plus."],
-    ['a topic', '/news/topic/7', "Ce thème n'existe plus."],
-  ])('%s that is gone is said in this form, without any button', async (_what, url, title) => {
-    await openNews(aChoices(), { url });
+  test('What is no longer there is said in the same form', async () => {
+    const gone = [
+      ['/item/01JB8Z6Q4M1X2Y3Z4A99999999', "Cet élément n'est plus dans ta bibliothèque."],
+      ['/editions/hier/1', "Cette édition n'est plus disponible."],
+      ['/editions/hier', "Cette édition n'est plus disponible."],
+      ['/follows/none', "Cette nouvelle suivie n'est plus disponible."],
+      ['/news/feed/7', "Cette source n'existe plus."],
+      ['/news/topic/7', "Ce thème n'existe plus."],
+    ] as const;
+    for (const [url, title] of gone) {
+      await openNews(aChoices(), { url });
 
-    const state = stateIn(page());
-    expect(iconOf(state)).toBe('questionmark.circle');
-    expect(readOf(state)).toEqual([['header', title]]);
+      const state = stateIn(inTop('today'));
+      expect([url, iconOf(state)]).toEqual([url, 'questionmark.circle']);
+      expect(readOf(state)).toEqual([['header', title]]);
+      expect(isDrawingSilent(state)).toBe(true);
+    }
   });
 
   test.each([
@@ -317,6 +322,17 @@ describe('The mascot keeps to a few places', () => {
       .getAllByTestId(/^end:/)
       .map(({ props }) => props.testID);
     expect(entering.slice(0, 2)).toEqual(['end:mascot', 'end:title']);
+  });
+
+  test("Aujourd'hui has one mascot", async () => {
+    await renderApp({ content: {} });
+    const today = inTab('today');
+
+    expect(today.getByRole('header', { name: 'Rien à lire' })).toBeVisible();
+    expect(mascotsIn(today)).toHaveLength(1);
+    const scene = today.getByTestId('scene-mascot', { includeHiddenElements: true });
+    expect(mascotsIn(within(scene))).toHaveLength(1);
+    expect(iconOf(stateIn(today))).toBe('checkmark');
   });
 
   test('No error shows the mascot', async () => {
@@ -364,5 +380,26 @@ describe('The mascot keeps to a few places', () => {
     expect(await room()).toEqual([tokens.spacing.xl, tokens.titleSizes.subheading]);
     await setFontScale(3.571);
     expect(await room()).toEqual([tokens.spacing.sm, tokens.titleSizes.body]);
+  });
+
+  test("« Aujourd'hui » keeps the whole room of the screen in the button of an unknown link", async () => {
+    await setFontScale(3.571);
+    await renderApp({ content: {}, initialUrl: '/nowhere/at/all' });
+
+    const around = screen.getByTestId('not-found-message');
+    const { paddingHorizontal } = styleOf(stateIn(within(around)));
+    expect(Number(styleOf(around).marginHorizontal) + Number(paddingHorizontal)).toBe(0);
+  });
+
+  test('« bibliothèque. » is whole in the title of an item that is gone, on a narrow iPhone', async () => {
+    await setFontScale(3.571);
+    await renderApp({ content: {}, initialUrl: '/item/01JB8Z6Q4M1X2Y3Z4A99999999' });
+
+    const around = inTop('today').getByTestId('fiche-gone');
+    const { paddingHorizontal } = styleOf(stateIn(within(around)));
+    const sides =
+      tokens.spacing.lg + Number(styleOf(around).marginHorizontal) + Number(paddingHorizontal);
+    // 354.2 points at that size, in the font of the titles.
+    expect(375 - 2 * sides).toBeGreaterThanOrEqual(355);
   });
 });

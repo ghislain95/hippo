@@ -33,20 +33,23 @@ No contract, no migration, no schema, no prompt. Groups 1 to 3 need nothing from
 
 ## 4. The launch (native rebuild; after `today-scene`)
 
-- [ ] 4.1 The time from the touch to the first screen written down on the present release build (`design.md`, « To check on a device », 1).
-- [ ] 4.2 The two drawings at 1,320 pixels: `build.mjs`, `make art`, `manifest.json`; `app/art/README.md`.
-- [ ] 4.3 Failing test: « The launch screen has the colours of the page » (`plugins/app-config.test.js`), then `npx expo install expo-splash-screen` and the plugin in `app.config.ts` (D2). `make doctor-app` green.
-- [ ] 4.4 Failing tests, the native module replaced in `testing/`: « The launch screen leaves with the first screen readable », « The launch screen does not wait for the server », « The first sync is not hidden by the launch screen », « A copy that cannot be opened is said at once », « The launch screen has a limit », « Opened on an event, the app waits for that event », « The launch screen fades with reduced motion too ».
-- [ ] 4.5 `features/launch/launchScreen.ts`, its call first in `index.ts`, `LaunchEnd` in `_layout.tsx` (D1).
-- [ ] 4.6 `make build-ios-sim`: the storyboard has the drawing and both colours; the folders of the share extension and of the widget are the same as before, and their targets do not have the pod.
+- [ ] 4.1 The time from the touch to the first screen written down on the present release build (`design.md`, « The native checks »).
+- [x] 4.2 The two drawings at 1,320 pixels: `build.mjs`, `make art`, `manifest.json`; `app/art/README.md`.
+- [x] 4.3 Failing test: « The launch screen has the colours of the page » (`plugins/app-config.test.js`), then `npx expo install expo-splash-screen` and the plugin in `app.config.ts` (D2). `make doctor-app` green.
+- [x] 4.4 Failing tests, the native module replaced in `testing/`: « The launch screen leaves with the first screen readable », « The launch screen does not wait for the server », « The first sync is not hidden by the launch screen », « A copy that cannot be opened is said at once », « The launch screen has a limit », « Opened on an event, the app waits for that event », « The launch screen fades with reduced motion too ».
+- [x] 4.5 `features/launch/launchScreen.ts`, held by the first import of `index.ts` (`holdAtStart.ts`), `LaunchEnd` in `_layout.tsx` (D1).
+- [ ] 4.6 On the release build of 4.7, no third one: the storyboard has the drawing and both colours; the folders of the share extension and of the widget are the same as before, and their targets do not have the pod.
 - [ ] 4.7 The same time written down after; the limit of 1.5 s kept or changed in `design.md` and in the spec.
-- [ ] 4.8 `docs/dev/conventions-app.md` (« Dépendances »: `launchScreen.ts`, only importer; « Configuration au build »), `app/CLAUDE.md`, `docs/glossary.md` (« Écran de lancement »), `docs/spec-v1.md` (« Application mobile »).
+- [x] 4.8 `docs/dev/conventions-app.md` (« Dépendances »: `launchScreen.ts`, only importer; « Configuration au build »), `app/CLAUDE.md`, `docs/glossary.md` (« Écran de lancement »), `docs/spec-v1.md` (« Application mobile »).
+
+- [x] 4.9 Review, tests first: the status bar of the page over the launch screen; a copy read again does not keep it; the limit runs before anything is asked of iOS; a forced theme written as a limit (D1).
 
 ## 5. The screens shared with the other branches
 
-- [ ] 5.1 Failing tests: « What is no longer there is said in the same form » (whole, the fiche included), « An unknown link offers to go to Aujourd'hui » (its new texts), « Aujourd'hui has one mascot ».
-- [ ] 5.2 `FicheScreen` and `NotFoundScreen` in the brick, the status bar of the latter kept.
-- [ ] 5.3 `docs/backlog.md` (E10-08).
+- [x] 5.1 Failing tests: « What is no longer there is said in the same form » (whole, the fiche included), « An unknown link offers to go to Aujourd'hui » (its new texts), « Aujourd'hui has one mascot ».
+- [x] 5.2 `FicheScreen` and `NotFoundScreen` in the brick, the status bar of the latter kept.
+- [x] 5.3 `docs/backlog.md` (E10-08).
+- [x] 5.4 Review, test first: « bibliothèque. » whole in the title of an item that is gone, at the largest text size.
 
 ## 6. Integration checks
 

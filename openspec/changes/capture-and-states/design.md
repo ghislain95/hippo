@@ -15,17 +15,19 @@
 `features/launch/launchScreen.ts` is the only importer of `expo-splash-screen`:
 
 ```ts
-/** Keeps the launch screen until `showApp`, `LAUNCH_LIMIT_MS` (1,500) at most. Called once, first, by index.ts. */
+/** Keeps the launch screen until `showApp`, `LAUNCH_LIMIT_MS` (1,500) at most. */
 export function holdLaunchScreen(): void;
 /** Shows the app, once: later calls do nothing. */
 export function showApp(): void;
 ```
 
+`features/launch/holdAtStart.ts` calls the first as it is loaded, and is the first import of `index.ts`, as `morningTask` for the background task: imports run before the code of a file, so a call written in `index.ts` would come after the whole app is loaded.
+
 `features/launch/LaunchEnd.tsx`, mounted once under `SyncProvider`, after the screens, draws nothing and calls `showApp` as soon as the first screen can say something true:
 
 - `useCopyGate` is no longer `blank`: the copy is open, or it cannot be, or it says why it holds nothing;
 - and, with a copy already synced, no query of the copy (`['offline', …]`) is still at its first reading: `useIsFetching` with a predicate on `state.data === undefined` (`app/node_modules/@tanstack/react-query/src/useIsFetching.ts:40`);
-- both asked again one frame later, so that a block that starts its own reading once the first has answered (the edition) is waited for.
+- both still true one frame later: a block that starts its own reading once the first has answered (the edition, then the buttons of « À lire ») makes them false again, and the frame is cancelled.
 
 It knows no screen: opened by the widget on an event, or by a link on a list, the app waits for that screen, as only the tab shown reads the copy (`useCopyQuery`, `subscribed`). It never waits for the network: the statistics and « Ta veille » are not under that key.
 
@@ -36,12 +38,18 @@ It knows no screen: opened by the widget on an event, or by a link on a list, th
 | Never synced, no server or refused access | at that answer, or at the start of the sync | the first sync, then why it failed |
 | The copy cannot be opened | at once | « Copie locale indisponible » |
 | The copy never answers | 1.5 s after the start of the JavaScript | the app as today: date, buttons, empty panel |
-| An error nobody catches | at once: expo-router hides it (`expo-router/build/utils/splash.js:93`) | the error of iOS or of Expo |
+| An error nobody catches | at once: expo-router hides it (`expo-router/build/utils/splash.js:93`); at the limit otherwise | the error of iOS or of Expo |
+| iOS refuses to keep it, or refuses the fade | at its first drawing, at the limit at the latest | the app as today |
+| A native build older than this change, without the module | at its first drawing: the package does nothing without its native part (`expo-splash-screen/build/SplashScreen.native.js`) | the app as today |
 | Started by iOS in the background (RG-135) | same rules, unseen | the app, at its next opening |
 
-The limit is a safety, not a duration: it is never waited for when the copy answers. Its value is a guess, to be compared with what is measured on the iPhone (« To check on a device »).
+The limit is a safety, not a duration: it is never waited for when the copy answers. It is armed before anything else and outside React, so that no failure of what follows can keep the launch screen. Its value is a guess, to be compared with what is measured on the iPhone (« To check on a device »).
 
-**It leaves by a native fade of 200 ms** (`setOptions({ fade: true, duration: 200 })`, `SplashScreenManager.swift:46`), the same with reduced motion: nothing moves. The fade also carries the change when the theme forced in Réglages is not the one of iOS, which the launch screen follows, and the last frame an image may need to be decoded.
+**It leaves by a native fade of 200 ms** (`setOptions({ fade: true, duration: 200 })`, `SplashScreenManager.swift:46`), the same with reduced motion: nothing moves. It also carries the last frame an image may need to be decoded.
+
+**A theme forced in Réglages against the one of iOS is a limit**: iOS draws the launch screen in its own theme before any JavaScript runs, then the drawing takes the forced one at once, without a fade, when the choice is read, as React Native forces the whole window (`RCTAppearance.mm:124`). One change, early, on the drawing; the first screen is right from its first image. Forcing the theme only as the drawing leaves would move that change to the native bars of the first screen, against `settings-screen` (« applied before the first screen »).
+
+**The status bar over it is the one of the page** (`LaunchEnd`): at night, the scene of Aujourd'hui, already mounted below, would write it in ivory on the light launch screen. The one of the scene comes with the first screen.
 
 *Source*: with `preventAutoHideAsync`, neither the first drawing nor expo-router hides it (`SplashScreenModule.swift:21-34`, `SplashScreenManager.swift:29-32`; `expo-router/build/ExpoRoot.js:196` hides at the first mount otherwise, too early here).
 
@@ -52,7 +60,8 @@ The limit is a safety, not a duration: it is never waited for when the copy answ
 - **Dependency**: `expo-splash-screen` `~58.0.16`, named by the SDK (`app/node_modules/expo/bundledNativeModules.json:88`), by `npx expo install`. Its own dependencies are already in `package-lock.json`.
 - **`app.config.ts`**: the plugin with `image: './assets/icon/splash-light.png'`, `imageWidth: 440`, `backgroundColor`, and `dark: { image: './assets/icon/splash-dark.png', backgroundColor }`. The two colours are read from `tokens.json`, never written twice.
 - **What the prebuild then writes**, in the target of the app only: an image set and a colour set, light and dark, the storyboard, `UILaunchStoryboardName` and `UIUserInterfaceStyle: Automatic`, already the present value (`plugin/src/withIosSplashInfoPlist.ts:27-46`). One pod more, iOS 16.4 and later. **It needs a native rebuild**: the development build, then the IPA.
-- **The share extension and the widget are not touched**: they have their own targets, without storyboard of launch nor this pod, and the module refuses to run in an extension (`SplashScreenManager.swift:15`). `make build-ios-sim` confirms it.
+- **The share extension and the widget are not touched**: they have their own targets, without storyboard of launch nor this pod, and the module refuses to run in an extension (`SplashScreenManager.swift:15`). Checked on the release build (« The native checks »).
+- **One door**: ESLint refuses `expo-splash-screen`, and the `SplashScreen` of `expo-router`, outside `launchScreen.ts`.
 - **The drawings**: 440 points wide, the widest iPhone, so that the line reaches both edges; a narrower one crops its ends only, the mascot stands in the middle. At three pixels a point that is 1,320 pixels: `build.mjs` makes these two at that size instead of 1,024, then `make art`.
 
 ## D3. « Capturer »
@@ -176,7 +185,7 @@ Nothing changes. The extension already says « Enregistré », « Hippo le range
 
 ## Vocabulary
 
-« Écran de lancement » (`LaunchScreen`, `features/launch/`): what iOS shows until the first screen can be read. To add to the glossary. « Capturer » and « Enregistrer » stay, not « Garder », which is the word for a news item (RG-125).
+« Écran de lancement » (`LaunchScreen`, `features/launch/`): what iOS shows until the first screen can be read. In the glossary. « Capturer » and « Enregistrer » stay, not « Garder », which is the word for a news item (RG-125).
 
 ## Decided alone
 
@@ -207,3 +216,17 @@ Once, on a release build, in light then dark:
 4. The sheet with the keyboard, « Privé » visible, on the narrowest simulator; a tall screenshot in « Image ».
 5. The message after a link, a private note, a photo, without network; with VoiceOver, that the return to the screen does not cut it.
 6. The four states with the mascot, then at the largest text size.
+
+## The native checks: what is measured, and how
+
+- **Two Release builds** for the iPhone 18 Pro simulator, each of a commit in its own worktree: « before », `97c321c`, the merge without the launch screen; « after », the commit of group 4. Release only: a Debug build opens on its own launcher, and its JavaScript is not the one of the iPhone.
+- **The state**: a base of fictitious items with an edition of the day, the first sync done, Aujourd'hui on screen, then the app stopped. Ten cold launches of each, recorded.
+- **The time** (4.1, 4.7): from the first change of the home screen, when iOS opens the app, to the first screen at rest. Read on the images, 60 a second, on the lower half of the screen, where neither the clock nor the mascot of the scene moves: the last one that differs from the final image (SSIM under 0.98). Median and longest below.
+- **To look at**, on the images of one launch, light then dark: the mascot first, its line on both edges, no blank image, no empty panel before the content.
+- **What the build holds** (4.6), on the « after »: the drawing in both themes, 1,320 pixels at `@3x`, both backgrounds, a storyboard of 440 points, `UILaunchStoryboardName` and `UIUserInterfaceStyle: Automatic`; `app/targets` as committed; the pod in the app, nothing of it under `PlugIns`.
+- **What it decides**: an empty panel after the mascot, on a copy already synced, means that the limit was reached: 1.5 s is then too short, and changes in `launchScreen.ts`, here and in the spec. An « after » longer than the « before » by more than the fade of 200 ms is said before merging.
+
+| Release build, iPhone 18 Pro simulator | Median | Longest |
+| --- | --- | --- |
+| Before (`97c321c`) | to measure | to measure |
+| After | to measure | to measure |

@@ -13,6 +13,7 @@ import {
 } from 'react';
 import {
   StyleSheet,
+  View,
   type ScrollViewInstance,
   type LayoutChangeEvent,
   type NativeScrollEvent,
@@ -36,6 +37,8 @@ import { RevealScope, useReveals } from '@/ui/motion/Reveal';
 import { useFollowedScroll, type ScrollDistance } from '@/ui/motion/scroll';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import type { SpokenAction } from '@/ui/menuAccessibility';
+import { stateIcons } from '@/ui/stateIcons';
+import { StateMessage } from '@/ui/StateMessage';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -333,7 +336,11 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
             </TitleActionsContext.Provider>
           </AnchorsContext.Provider>
         ) : fiche.settled ? (
-          <ThemedText>{GONE}</ThemedText>
+          // The message has its own sides: with those of the page too, « bibliothèque. » would be cut at
+          // the largest text size.
+          <View testID="fiche-gone" style={{ marginHorizontal: -theme.spacing.lg }}>
+            <StateMessage icon={stateIcons.gone} title={GONE} />
+          </View>
         ) : null}
         {barFixed ? null : bottomBar}
       </Animated.ScrollView>

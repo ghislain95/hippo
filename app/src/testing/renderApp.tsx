@@ -25,6 +25,7 @@ import { createApiClient, type ApiClient } from '@/api/client';
 // routes do not, so every app of a test has it defined, as the app has.
 import '@/features/notification/morningTask';
 import type { components } from '@/api/schema.gen';
+import { holdLaunchScreen } from '@/features/launch/launchScreen';
 import {
   lastPage,
   type Edition,
@@ -45,6 +46,7 @@ import { createSyncEngine, type SyncEngine } from '@/features/offline/sync';
 import { answerUploadsWith, resetFileSystem, type FakeExport } from './fakeFileSystem';
 import { resetImagePicker, type FakeImagePicker } from './fakeImagePicker';
 import { FakeItemGestures } from './fakeItemGestures';
+import { resetLaunchScreen, type FakeLaunchScreen } from './fakeLaunchScreen';
 import {
   resetNotifications,
   type FakeBackgroundTasks,
@@ -320,6 +322,8 @@ export type App = Harness & {
   tasks: FakeBackgroundTasks;
   /** The morning notification's choice kept on the phone. */
   morningStore: MemoryMorningChoiceStore;
+  /** The launch screen iOS keeps over the app until it is told to let it be seen. */
+  launch: FakeLaunchScreen;
   /** The writes, management and item ones, and the captures: every other `/api/…` but the sync. */
   writes: FakeWrites;
   pathname: () => string;
@@ -365,6 +369,8 @@ export type AppOptions = {
   openDb?: (db: CacheDb) => Promise<CacheDb | null>;
   /** Wraps the queue the app opens, to make its writes fail. */
   openQueue?: (db: CacheDb) => Promise<CacheDb | null>;
+  /** Prepares the launch screen, to see what is shown when it leaves. */
+  launch?: (launch: FakeLaunchScreen) => void;
   /** Prepares the server's answers to the app's syncs; none is answered otherwise. */
   server?: (server: Harness['server']) => void;
   /** Prepares the answers to the app's other `/api/…` requests, before it starts. */
@@ -412,6 +418,7 @@ export async function renderApp({
   initialUrl = '/',
   openDb = async (db) => db,
   openQueue = async (db) => db,
+  launch: prepareLaunch,
   server,
   writes: prepareWrites,
   news: prepareNews,
@@ -526,7 +533,14 @@ export async function renderApp({
   keepAwakeMock().deactivateKeepAwake.mockClear();
   scrollCommands();
   jest.useFakeTimers({ now: Date.parse(now) });
+  const launch = resetLaunchScreen();
+  prepareLaunch?.(launch);
+  // First, as the entry of the app does (index.ts); then again, as `renderRouter` starts the clock
+  // over, and the limit with it. The app lets it leave one frame later at the soonest.
+  holdLaunchScreen();
   const router = await renderRouter('./src/app', { initialUrl });
+  holdLaunchScreen();
+  launch.drawn();
   await settle();
   return {
     ...h,
@@ -541,6 +555,7 @@ export async function renderApp({
     notifications,
     tasks,
     morningStore,
+    launch,
     writes,
     pathname: () => router.getPathname(),
     syncs: async (next, token = 'T9') => {

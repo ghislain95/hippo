@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { clearExports } from '@/api/download';
 import { CaptureNotices } from '@/features/capture/CaptureNotices';
 import { captureTexts } from '@/features/capture/texts';
+import { LaunchEnd } from '@/features/launch/LaunchEnd';
 import { LibraryFilters } from '@/features/library/LibraryFilters';
 import { NewsNotices } from '@/features/news/NewsNotices';
 import { MorningNotifications } from '@/features/notification/MorningNotifications';
@@ -137,6 +138,8 @@ function RootStack() {
               </ThemeProvider>
             </NewsNotices>
           </LibraryFilters>
+          {/* After the screens: what they read of the copy has started when it looks. */}
+          <LaunchEnd />
         </MorningNotifications>
       </SyncProvider>
     </QueryClientProvider>

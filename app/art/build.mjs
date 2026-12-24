@@ -58,12 +58,15 @@ const patterns = SEEDS.map((seed, index) => {
   const svg = patternOf(seed);
   return { name: `art/pattern-${index + 1}.png`, svg, ...sized(svg, PATTERN.height, SOFT) };
 });
-const icons = ['light', 'dark', 'tinted', 'splash-light', 'splash-dark'].map((name) => ({
+const square = (name, side) => ({
   name: `icon/${name}.png`,
   svg: read(`icon/${name}.svg`),
-  width: 1024,
-  height: 1024,
-}));
+  width: side,
+  height: side,
+});
+const icons = ['light', 'dark', 'tinted'].map((name) => square(name, 1024));
+/** Those of the launch screen are as wide as the widest iPhone, 440 points: their line ends there. */
+const launch = ['splash-light', 'splash-dark'].map((name) => square(name, 440 * SHARP));
 
 const drawings = [
   ...mascot,
@@ -80,6 +83,7 @@ const drawings = [
   })),
   ...patterns,
   ...icons,
+  ...launch,
 ];
 
 const temporary = mkdtempSync(join(tmpdir(), 'hippo-art-'));
