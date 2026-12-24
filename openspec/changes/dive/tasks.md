@@ -1,11 +1,11 @@
 # Tasks
 
-Nothing starts before Ghislain has answered the two questions of `proposal.md`.
+Ghislain answered the two questions on 24 December 2026 (`proposal.md`, « Decided by Ghislain »).
 
 ## 1. Rule and bricks to start from
 
 - [ ] 1.1 `today-scene`, `library-tiles` and `capture-and-states` merged; the branch brought up to date with `main`; the deltas of `library-shelves`, `library` and `app-motion` copied again from the specs of that day. Delta `ink-drawings` added: « The mascot keeps to a few places » lets « Plonger » have it, diving along its line, then asleep at its bottom.
-- [ ] 1.2 `docs/metier.md`: RG-152 and the precision of RG-131, in the words Ghislain accepted, dated; `docs/glossary.md` (« Plonger », « Palier », « Période »).
+- [x] 1.2 `docs/metier.md`: RG-152 and the precision of RG-131, in the words Ghislain accepted, dated; `docs/glossary.md` (« Plonger », « Palier », « Période »).
 
 ## 2. A list opened on a period
 

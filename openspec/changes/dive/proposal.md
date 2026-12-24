@@ -2,7 +2,7 @@
 
 Backlog: E10-09 (epic « Refonte visuelle »), the last screen of the redesign.
 
-Rules: RG-11, RG-12, RG-13, RG-75, RG-90, RG-95, RG-96, RG-97, RG-100, RG-147, RG-151, none of which changes; RG-131, made precise on one more row of the shelves; **RG-152, proposed below, not decided** · ADRs: ADR-0018, ADR-0051, ADR-0056. No new ADR.
+Rules: RG-11, RG-12, RG-13, RG-75, RG-90, RG-95, RG-96, RG-97, RG-100, RG-147, RG-151, none of which changes; RG-131, made precise on one more row of the shelves; RG-152, written for this change · ADRs: ADR-0018, ADR-0051, ADR-0056. No new ADR.
 
 ## Why
 
@@ -48,17 +48,11 @@ What was cut from the mock-up, and why, is in `design.md` (« What is cut »).
 - **Order of merges**: `today-scene`, `library-tiles` and `capture-and-states` first. The code starts from the three of them.
 - **User QA: yes**, by daily use.
 
-## Open questions for Ghislain
+## Decided by Ghislain
 
-RG-152 is missing from `docs/metier.md`. The text below is a proposal: nothing is coded before his answer to the two questions, and it is written into `metier.md` with that answer.
+On 24 December 2026, before any code:
 
-1. **What does a month show?**
-   - **A (recommended)**: three items, others the next day, and « Tout voir » for the whole month. Example: October 2025 holds 34 items; today it shows a recipe, a tutorial and an article, tomorrow three others.
-   - B: its 34 items, in large cards, one under the other. Nothing is hidden, but a month is then 8 screens, and two years are 488.
-2. **Are the items already read among them?**
-   - **A (recommended)**: yes, with « Lu ». It is a memory: a recipe made last winter is worth finding again. Opening an item then never takes it out of the screen.
-   - B: only those never opened. The screen becomes « Remonté à la surface » in larger, and a month read whole disappears.
+1. **What a month shows**: three items, others the next day, and « Tout voir » for the whole month. All of them in large cards was turned down: two years would be 488 screens.
+2. **The items already read are among them**, with « Lu »: it is a memory, not a second list of what is to be read. Opening an item never takes it out of the screen.
 
-> **RG-152** — **Plonger.** *(Proposition du 24 décembre 2026, à confirmer par Ghislain.)* Depuis ses rayons, la Bibliothèque ouvre « Plonger » : la mémoire par le temps, du plus récent au plus ancien, par paliers. Un palier est une tranche de liste (« Cette semaine », « Plus tôt en décembre », puis mois par mois, RG-131), les épinglés à leur date. Il dit son nombre d'éléments et en montre trois au plus, parmi ceux qui ont une fiche, lus ou non, privés compris (RG-11). L'iPhone les tire au sort dans sa copie, hors ligne aussi, sans IA : les mêmes toute la journée, et les mêmes sur tous les iPhone de l'utilisateur. « Tout voir » ouvre la liste de la période, avec tous ses éléments, en attente et en échec compris. Une période sans aucune fiche n'a pas de palier ; sans aucune fiche dans la bibliothèque, « Plonger » n'est pas proposé.
-
-> **RG-131**, precision: after « « Tous les éléments » ; », add « « Plonger dans ta mémoire », dès qu'un élément a une fiche (RG-152) ; ».
+RG-152 and the precision of RG-131 are written in `docs/metier.md`. What the rule says beyond these two answers (the bands, the draw of the day, private items shown, no stop without a fiche) follows RG-11, RG-131 and RG-151, and was told to him.

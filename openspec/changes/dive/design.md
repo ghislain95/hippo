@@ -199,7 +199,6 @@ New in `docs/glossary.md`: **Plonger** (`DiveScreen`, route `dive`, `features/li
 
 ## Risks
 
-- **RG-152 is not decided.** Answer B to question 1 changes D1, D2 and the reads by window: the design is then to be written again. Answer B to question 2 changes one line of `stopsOf`, and needs the draw to be held while the screen is open.
 - **`json_extract` on 2,000 rows** (`datedItems`), as `forgottenItem` does on the items to read: the time on an iPhone is unverified. If it is felt, the fiche becomes a column of the copy, which is another change.
 - **A list that is not the first view of its screen**: the height of the bar and the back swipe are unverified on a device.
 - **Three changes to merge before**: nothing here is coded on bricks that may still move. Tasks 1.1 and 1.2 bring them.
