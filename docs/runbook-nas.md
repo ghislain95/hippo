@@ -1114,7 +1114,7 @@ Une ligne `comparison over its reserve` dit qu'un appel a coûté plus que ce qu
 
 ## 15. Le web
 
-Ajoutée le 23 décembre 2026 par le change `web-supplement` (RG-143, [ADR-0055](adr/0055-complement-web-a-part.md)). Après l'analyse d'un lien public qui laisse une question, au suivi suivant (toutes les 15 minutes), Hippo la fait chercher sur internet par l'IA d'analyse et montre ce qu'elle trouve à part, sous la fiche. C'est la même clé `ANTHROPIC_API_KEY`. Une recherche coûte 0,01 $, et environ 0,012 $ avec ses tokens ; 3 $ au plus par mois.
+Ajoutée le 23 décembre 2026 par le change `web-supplement` (RG-143, [ADR-0055](adr/0055-complement-web-a-part.md)). Après l'analyse d'un lien public qui laisse une question, au suivi suivant (toutes les 15 minutes), Hippo la fait chercher sur internet par l'IA d'analyse et montre ce qu'elle trouve à part, sous la fiche. C'est la même clé `ANTHROPIC_API_KEY`. Une recherche coûte 0,01 $, et une fiche complétée environ 0,015 $ avec ses tokens (mesuré le 24 décembre 2026) ; 3 $ au plus par mois.
 
 ### Une fois : la console et le budget
 
@@ -1131,7 +1131,7 @@ Ajoutée le 23 décembre 2026 par le change `web-supplement` (RG-143, [ADR-0055]
    Attendu : une seule ligne, `MONTHLY_BUDGET_USD=7` ; puis `-rw-------`, `0 0`, sans `+`. Aucune ligne trouvée : rien à faire, 7 est la valeur par défaut. Rien à redémarrer : la prochaine mise à jour lance la nouvelle version avec cette valeur. Le lendemain, Réglages › Coût du mois dit « … sur 7 $ ».
 
    Si la mise à jour est déjà passée, la valeur est prise à la suivante. Pour l'avoir tout de suite : le frein à main (section 11), puis `up -d`, comme pour la clé de Mistral (section 13, « Poser la clé »).
-3. **L'essai de la consigne**, sur le Mac, avant la fusion du change : `make try-web DRY_RUN=1` (gratuit), `make try-web STEP=1` (0,08 $ au plus), puis `make try-web STEP=2` (0,18 $ au plus). Le rapport est dans `backend/testdata/web/reports/` ; le seuil, dans [`eval-set.md`](prompt/eval-set.md#lessai-de-la-recherche-sur-internet).
+3. **L'essai de la consigne** est fait (23 et 24 décembre 2026) : rien à lancer. Il ne se rejoue que si la consigne change, sur accord ; le seuil est dans [`eval-set.md`](prompt/eval-set.md#lessai-de-la-recherche-sur-internet).
 
 ### Lire les lignes
 

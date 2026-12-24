@@ -61,8 +61,9 @@ Sans IA. Le texte est coupé aux retours à la ligne : une ligne, une phrase. `R
 
 **Ce que ces contrôles ne voient pas**, et que seule la lecture de l'essai cherche :
 
-- une phrase fausse sans chiffre ni nom, un mauvais nom en tête de phrase, ou une page qui ment ;
-- une autre chose du même nom ;
+- une phrase fausse sans chiffre ni nom, un mauvais nom en tête de phrase, un nom écrit en minuscules (« axios »), ou une page qui ment ;
+- une autre chose du même nom, ou une chose proche que la page nomme bien : à l'essai, une cafetière prise pour une autre ;
+- la date d'un article prise pour celle de l'événement ;
 - un prix d'un autre pays, ou d'une autre date ;
 - une phrase qui répète la fiche.
 
