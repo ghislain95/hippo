@@ -60,3 +60,4 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0052](0052-categories-secondaires.md) | Une catégorie principale, et d'autres catégories autour | Accepté | Données, métier |
 | [0053](0053-relier-deux-fiches.md) | Relier deux fiches par une phrase, sans en réécrire aucune | Accepté | IA, données |
 | [0054](0054-couverture-d-un-element.md) | La couverture d'un élément : une petite copie de l'image de sa page | Accepté | Données, backend, appli |
+| [0056](0056-dessins-en-images-preparees.md) | Les dessins de l'appli sont des images préparées à l'avance | Proposé | Appli |
