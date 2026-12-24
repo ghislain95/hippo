@@ -14,7 +14,14 @@ import Animated from 'react-native-reanimated';
 import { drawnStyle } from '@/testing/motion';
 import { followNativeScroll } from '@/testing/nativeScroll';
 
-import { Reveal, RevealScope, useReveals, type Reveals, type VisibleArea } from './Reveal';
+import {
+  Reveal,
+  RevealColumn,
+  RevealScope,
+  useReveals,
+  type Reveals,
+  type VisibleArea,
+} from './Reveal';
 import { useFollowedScroll } from './scroll';
 
 jest.unmock('react-native-reanimated');
@@ -26,12 +33,23 @@ const REST = -100;
 let reveals: Reveals;
 let scroll: ReturnType<typeof followNativeScroll>;
 
-type SceneProps = { names: string[]; plays?: boolean; area?: VisibleArea | null };
+type SceneProps = {
+  names: string[];
+  plays?: boolean;
+  area?: VisibleArea | null;
+  /** Two views, one in the other, around the parts. */
+  inBlock?: boolean;
+};
 
-function Scene({ names, plays = true, area = AREA }: SceneProps) {
+function Scene({ names, plays = true, area = AREA, inBlock = false }: SceneProps) {
   const own = useRef<ScrollViewInstance | null>(null);
   const { ref, position } = useFollowedScroll(own, REST);
   const scope = useReveals(position);
+  const parts = names.map((name) => (
+    <Reveal key={name} testID={name}>
+      <Text>{name}</Text>
+    </Reveal>
+  ));
   return (
     <RevealScope value={plays ? scope : null}>
       <Animated.ScrollView
@@ -44,11 +62,13 @@ function Scene({ names, plays = true, area = AREA }: SceneProps) {
           }
         }}
       >
-        {names.map((name) => (
-          <Reveal key={name} testID={name}>
-            <Text>{name}</Text>
-          </Reveal>
-        ))}
+        {inBlock ? (
+          <RevealColumn testID="block">
+            <RevealColumn testID="column">{parts}</RevealColumn>
+          </RevealColumn>
+        ) : (
+          parts
+        )}
       </Animated.ScrollView>
     </RevealScope>
   );
@@ -348,6 +368,76 @@ describe('A part is hidden only when it can enter', () => {
     await scroll(REST + 210, 200);
     await advance(420);
     expect(part('b')).toEqual(SHOWN);
+  });
+});
+
+describe('A part in a block of the screen is where it is in the page', () => {
+  /** Cards of 280 points, in a column 60 points down its block, the block `top` points down the page. */
+  async function openCards(top: number | null, names = ['a', 'b', 'c', 'd', 'e']) {
+    const view = await open(Object.fromEntries(names.map((name, index) => [name, index * 300])), {
+      inBlock: true,
+    });
+    await layOut('column', 60);
+    if (top !== null) {
+      await layOut('block', top, 1_600);
+    }
+    return view;
+  }
+  const hiddenOnes = () => ['a', 'b', 'c', 'd', 'e'].filter((name) => part(name).opacity === 0);
+
+  test('each card of a block taller than the screen enters, once, when it is reached', async () => {
+    await openCards(500);
+    // Their tops: 560, 860, 1 160, 1 460, 1 760; the screen shows 800 points, and 90 under a bar.
+    expect(hiddenOnes()).toEqual(['c', 'd', 'e']);
+
+    await drag(340);
+    expect(hiddenOnes()).toEqual(['c', 'd', 'e']);
+    await scroll(REST + 365);
+    await advance(60);
+    expect(part('c').opacity).toBeGreaterThan(0);
+    expect(part('c').opacity).toBeLessThan(1);
+    expect(hiddenOnes()).toEqual(['d', 'e']);
+    await advance(400);
+    await scroll(REST, 500);
+    await scroll(REST + 365, 500);
+    expect(part('c')).toEqual(SHOWN);
+  });
+
+  test('a card waits further down when something comes above its block, and enters there', async () => {
+    await openCards(500);
+    await layOut('block', 700, 1_600);
+
+    await drag(365, 555);
+    expect(hiddenOnes()).toEqual(['c', 'd', 'e']);
+    await scroll(REST + 565);
+    await advance(420);
+    expect(part('c')).toEqual(SHOWN);
+  });
+
+  test('cards that go up when one leaves are never left hidden in view', async () => {
+    const view = await openCards(500);
+    await drag(100);
+    await view.rerender(<Scene names={['b', 'c', 'd', 'e']} inBlock />);
+    // The finger does not move: `c` now begins at 860 points, 100 points above the lower edge.
+    for (const [index, name] of ['b', 'c', 'd', 'e'].entries()) {
+      await layOut(name, index * 300);
+    }
+
+    expect(part('c')).toEqual(SHOWN);
+    expect(part('d')).toEqual(HIDDEN);
+  });
+
+  test('a card whose block was never laid out is visible', async () => {
+    await openCards(null);
+
+    expect(hiddenOnes()).toEqual([]);
+  });
+
+  test('outside a screen that reveals, a column is a simple view', async () => {
+    await open({ a: 0, b: 900 }, { plays: false, inBlock: true });
+    await layOut('column', 60);
+
+    expect(part('b')).toEqual({});
   });
 });
 

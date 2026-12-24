@@ -4,6 +4,7 @@ import {
   StyleSheet,
   type LayoutChangeEvent,
   type ScrollViewInstance,
+  type ScrollViewProps,
 } from 'react-native';
 
 import type { ScrollPosition } from './motion/scroll';
@@ -11,7 +12,11 @@ import { TrackedScrollView } from './motion/TrackedScrollView';
 import { ScrollLockContext } from './scrollLock';
 import { useTheme } from './theme/useTheme';
 
-type Props = {
+type Props = Pick<
+  ScrollViewProps,
+  // For what follows its scroll (`useReveals`, `useDive`).
+  'onTouchStart' | 'onScrollBeginDrag' | 'onScrollEndDrag' | 'onMomentumScrollEnd'
+> & {
   children: ReactNode;
   testID?: string;
   /** To scroll it (`ScrollToTop`). */
@@ -28,14 +33,11 @@ type Props = {
  * home indicator by iOS, so that a large text size never cuts it. A row swiped sideways stops its
  * scroll (`useScrollLock`).
  */
-export function Screen({ children, testID, ref, onLayout, onContentSizeChange, position }: Props) {
+export function Screen({ children, position, ...given }: Props) {
   const theme = useTheme();
   const [locked, setLocked] = useState(false);
   const scroll = {
-    ref,
-    testID,
-    onLayout,
-    onContentSizeChange,
+    ...given,
     children,
     scrollEnabled: !locked,
     style: { backgroundColor: theme.colors.background },

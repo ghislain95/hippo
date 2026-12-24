@@ -1,12 +1,12 @@
 {
   "sources": {
-    "build.mjs": "87d99adf13bb896e79330587f1f152557a0c249f7c8f5ae9aa190c887dc50245",
+    "build.mjs": "bb2c54c6cc138de12360d3ae58c5aa691915a8d54f2f2753910e465081b7f326",
     "icon/dark.svg": "a502277611d46b66fc844091614c6a01aa21e6b25dfa9ad69c2d960e2e571a62",
     "icon/light.svg": "9498535c5d2492f4d48a9d42a9cfe6dad2c5ee3f0ea2cd0ffae7ab37e7f0e22e",
     "icon/splash-dark.svg": "94640a2f696e7f5861a2061b13dbfddccee2a786536afbe8c09668e3c5a9a93b",
     "icon/splash-light.svg": "4b5080a76aa14c38c60f4f5306be833f14cd51e167c4d9ed73db66b535fea597",
     "icon/tinted.svg": "56d2b03e9956678395d04fac1ffeffe5ae77df73fb5330550f2f26d4c04c01be",
-    "ink-line.svg": "f1fddd21afcbb9db6703d30d6c48c13adfefded66a66299564cdae415f685670",
+    "ink-line.svg": "14d438040ede2c6ce4df975907e8bfd4f6fbcb1e3f3018ea51ae535b927b09ea",
     "mascot/asleep.svg": "0457e3daeffa2d5ebd6cf1df4e2d86e874aae6c36c4920fdef29dbc96a8120e3",
     "mascot/awake.svg": "587848fa9f69ef9fb936785eb7ef6b6ae41e59be05b236c3dd6aab14aeb6aa57",
     "mascot/diving.svg": "c0204d3051fb3bf4acf3b6858952942028ab8c4359c58f6b30bc86c09d6f89f9",
@@ -14,7 +14,8 @@
     "mascot/reading.svg": "f7c4fb7f88ace1169795b60e51e39c4d4ca232d7ef9a42a622466b1a26965571",
     "patterns.mjs": "940baa5a70bc2f013a35056880c7f96e737e72c565c7e83abbe03e0848510fd3",
     "png.mjs": "9df42d33ce6ad17f5116bf4aafb9eb52d9bc3ba651385e34e1cef1f375aba616",
-    "render.swift": "1bd94201c6efd97f7f774eacc449fe9ba9777bd289384e38f2b64cd6d89b62a6"
+    "render.swift": "1bd94201c6efd97f7f774eacc449fe9ba9777bd289384e38f2b64cd6d89b62a6",
+    "wave.svg": "1c7317ba0a7eea8a777c768d62c89c53a907360c95120c9bbd56e46cb017d2c1"
   },
   "images": {
     "art/mascot-awake.png": {
@@ -28,14 +29,14 @@
       "height": 804
     },
     "art/mascot-asleep.png": {
-      "sha256": "3444f5307af811976747cfa9066ea6ac81324af697681295c2c478c067e9d42a",
-      "width": 636,
-      "height": 750
+      "sha256": "6a19da98a9db06698dbcbce08de00aa7f0df543bca6bb02551285f46704ca19c",
+      "width": 682,
+      "height": 804
     },
     "art/mascot-asleep-night.png": {
-      "sha256": "12a3a8abedd44e551e88a24202824a5d8297d1ef387e6973d94154250475d29c",
-      "width": 636,
-      "height": 750
+      "sha256": "755453ccf578e009236f968dcbe42dd05d52ef70ba30292c188d213c1e961fcd",
+      "width": 682,
+      "height": 804
     },
     "art/mascot-reading.png": {
       "sha256": "9d2bec3870ffbd57dda725262d8e6b22b540e02e16f6151fdef856ad9d8f06fc",
@@ -62,6 +63,11 @@
       "width": 60,
       "height": 60
     },
+    "art/ink-line-above.png": {
+      "sha256": "580389bcb59217b10d592413ad0584ecbdb4d08db5aed91efef79545f64fe816",
+      "width": 1320,
+      "height": 156
+    },
     "art/ink-line-below.png": {
       "sha256": "cdec8e9f129626ad814056b056a9523a39f2b002ac64d2de9fb374a71c660bea",
       "width": 1320,
@@ -71,6 +77,21 @@
       "sha256": "d41ba3498f183ae37a7c1578c7fec3644f23ab3a9011aab9a1951a0808c87ca2",
       "width": 1320,
       "height": 156
+    },
+    "art/wave-water.png": {
+      "sha256": "1f7137eafc1e6f42ab0012e557ba78960ca0df8ce39c829cdf6872f8993847ce",
+      "width": 1920,
+      "height": 180
+    },
+    "art/wave-edge.png": {
+      "sha256": "d77fb45ffd27a27bb9351f26f9cf85a4b2d3f6686b529df0cf7b28f93c7913a3",
+      "width": 1920,
+      "height": 180
+    },
+    "art/wave-lines.png": {
+      "sha256": "ffa796ed6c6352cc048b565f57e03d3b473de7fa2772d6085ad5e4904beff10f",
+      "width": 1920,
+      "height": 180
     },
     "art/pattern-1.png": {
       "sha256": "58370f68630dde88f5b4a427da6b58508a04e344bb3eee95c3b33e11875745be",

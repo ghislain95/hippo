@@ -4,6 +4,7 @@ import { AccessibilityInfo, AppState, StyleSheet, View, type AppStateStatus } fr
 import * as ReactNative from 'react-native';
 
 import { givenAnimation, swingAt } from '@/testing/motion';
+import { AMBIENT_MS } from '@/ui/motion/movements';
 import { useScrollPosition } from '@/ui/motion/scroll';
 import { Screen } from '@/ui/Screen';
 
@@ -36,10 +37,14 @@ function Scrolled({ pose }: { pose: Pose }) {
 }
 
 /** The mascot on the screen shown, on real routes: another screen can be opened above it. */
-async function show(pose: Pose, { scrolls = false } = {}) {
+async function show(
+  pose: Pose,
+  { scrolls = false, ground }: { scrolls?: boolean; ground?: 'light' | 'dark' } = {},
+) {
   await renderRouter({
     _layout: () => <Stack />,
-    index: () => (scrolls ? <Scrolled pose={pose} /> : <Mascot pose={pose} height={HEIGHT} />),
+    index: () =>
+      scrolls ? <Scrolled pose={pose} /> : <Mascot pose={pose} height={HEIGHT} ground={ground} />,
     other: () => <View />,
   });
   await advance(0);
@@ -158,6 +163,22 @@ describe('The mascot has four poses and says nothing', () => {
       expect(screen.queryByTestId('mascot')).toBeNull();
       expect(screen.queryByTestId('mascot-drawing')).toBeNull();
       expect(screen.getByTestId('mascot', hidden)).toHaveProp('accessibilityElementsHidden', true);
+      await screen.unmount();
+    }
+  });
+
+  test('The mascot keeps its edge under a night sky', async () => {
+    const drawn = () => screen.getByTestId('mascot-drawing', hidden).props.source;
+    for (const pose of poses) {
+      const { light, dark } = mascotPoses[pose].images;
+      expect(light).not.toEqual(dark);
+
+      // In the light theme, under the sky of the morning, then of the night.
+      await show(pose, { ground: 'light' });
+      expect(drawn()).toEqual(light);
+      await screen.unmount();
+      await show(pose, { ground: 'dark' });
+      expect(drawn()).toEqual(dark);
       await screen.unmount();
     }
   });
@@ -367,5 +388,26 @@ describe('The mascot moves only while it is seen', () => {
 
     expectAtRest();
     expect(await blinksOver(6_000)).toEqual([]);
+  });
+
+  test('in a scene, the mascot moves by the answer of the scene, and follows nothing itself', async () => {
+    const showMoved = async (moves: boolean) => {
+      jest.mocked(AppState.addEventListener).mockClear();
+      await renderRouter({
+        _layout: () => <Stack />,
+        index: () => <Mascot pose="awake" height={HEIGHT} moves={moves} />,
+      });
+    };
+    const followers = () =>
+      jest.mocked(AppState.addEventListener).mock.calls.filter(([type]) => type === 'change');
+
+    await showMoved(true);
+    expect(followers()).toEqual([]);
+    await advance(AMBIENT_MS + 1_000);
+    expect(isMoving()).toBe(true);
+    await screen.unmount();
+
+    await showMoved(false);
+    expectAtRest();
   });
 });

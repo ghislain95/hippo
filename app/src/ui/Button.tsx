@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native';
 import { Pressable } from './motion/Pressable';
 import { useAccessibilityTextSize } from './textScale';
 import { ThemedText } from './ThemedText';
+import { themeFor } from './theme/theme';
 import { useTheme } from './theme/useTheme';
 
 type Props = {
@@ -19,6 +20,8 @@ type Props = {
    * needs and grows into what is left (where the row wraps). Its text is then a size smaller.
    */
   fill?: 'equal' | 'grow';
+  /** What a filled one is on, when that is not the page: deep water is dark in the light theme too. */
+  ground?: 'light' | 'dark';
 };
 
 /**
@@ -32,8 +35,10 @@ export function Button({
   accessibilityLabel,
   disabled = false,
   fill,
+  ground,
 }: Props) {
   const theme = useTheme();
+  const { colors, onAction } = ground === undefined ? theme : themeFor(ground);
   const thinSides = useAccessibilityTextSize() || fill !== undefined;
   const primary = kind === 'primary' && !disabled;
   return (
@@ -53,9 +58,9 @@ export function Button({
           flexBasis: fill === 'equal' ? 0 : undefined,
           paddingVertical: theme.spacing.md,
           borderRadius: theme.radius.control,
-          borderColor: primary ? theme.colors.action : theme.colors.border,
+          borderColor: primary ? colors.action : theme.colors.border,
           backgroundColor: primary
-            ? theme.colors.action
+            ? colors.action
             : pressed
               ? theme.colors.border
               : theme.colors.surface,
@@ -69,7 +74,7 @@ export function Button({
         style={[
           styles.label,
           {
-            color: disabled ? theme.colors.textMuted : primary ? theme.onAction : theme.colors.text,
+            color: disabled ? theme.colors.textMuted : primary ? onAction : theme.colors.text,
           },
         ]}
       >

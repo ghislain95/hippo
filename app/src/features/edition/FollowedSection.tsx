@@ -1,8 +1,9 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { stateOf, type StoryStates } from '@/features/offline/useEditions';
 import type { EditionGestures } from '@/features/offline/useGestures';
 import type { KeptPages } from '@/features/offline/useKept';
+import { Reveal } from '@/ui/motion/Reveal';
 import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
 import { useLineFocus } from '@/ui/useLineFocus';
@@ -22,9 +23,10 @@ type Props = {
 };
 
 /**
- * « Tu suis » (RG-129, news-follow design D14): the next steps of the followed events, all of them
- * but those dismissed (RG-133), then how many followed events stayed quiet, or that the AI could not look. Nothing when there is
- * neither, and nothing of an edition of a server older than the follows.
+ * « Tu suis » (RG-129, news-follow design D14): the next steps of the followed events on the page,
+ * all of them but those dismissed (RG-133), then how many followed events stayed quiet, or that
+ * the AI could not look. Nothing when there is neither, and nothing of an edition of a server
+ * older than the follows.
  */
 export function FollowedSection({ edition, states, gestures, reducedMotion, pages }: Props) {
   const theme = useTheme();
@@ -38,21 +40,12 @@ export function FollowedSection({ edition, states, gestures, reducedMotion, page
     return null;
   }
   return (
-    <View testID="followed-section" style={{ gap: theme.spacing.sm }}>
+    <Reveal testID="followed-section" style={{ gap: theme.spacing.sm }}>
       <Title size="subheading" accessibilityRole="header">
         {followedTexts.title}
       </Title>
       {all.length === 0 ? null : (
-        <View
-          style={[
-            styles.group,
-            {
-              borderRadius: theme.radius.card,
-              borderColor: theme.colors.border,
-              backgroundColor: theme.colors.surface,
-            },
-          ]}
-        >
+        <View>
           {steps.map((story, index) => (
             <StoryRow
               key={lineKey(story, index)}
@@ -82,21 +75,10 @@ export function FollowedSection({ edition, states, gestures, reducedMotion, page
         </View>
       )}
       {quiet === null ? null : (
-        <ThemedText
-          size="callout"
-          color="textMuted"
-          style={{ paddingHorizontal: theme.spacing.xs }}
-        >
+        <ThemedText size="callout" color="textMuted">
           {quiet}
         </ThemedText>
       )}
-    </View>
+    </Reveal>
   );
 }
-
-const styles = StyleSheet.create({
-  group: {
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
-});

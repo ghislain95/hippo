@@ -6,7 +6,7 @@ import { ambientOf } from '@/ui/motion/movements';
 export type Pose = 'awake' | 'asleep' | 'reading' | 'diving';
 
 type Drawing = {
-  /** By theme: at night, its contour has a slate edge. */
+  /** By what is behind it: on a dark ground, its contour has a slate edge. */
   images: { light: ImageRequireSource; dark: ImageRequireSource };
   /** The size of its source (`app/art/mascot/`), whose unit is the one of `eye`. */
   box: { width: number; height: number };

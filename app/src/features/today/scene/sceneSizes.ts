@@ -1,0 +1,84 @@
+import { INK_LINE } from '@/ui/art/InkLine';
+import type { Pose } from '@/ui/art/mascotPoses';
+
+import { waveUnit } from './Wave';
+
+/** The air above the water at the accessibility text sizes, and the least the date leaves of it. */
+export const LEAST_AIR = 120;
+
+const AIR = { ofWindow: 0.26, least: 170, most: 212 };
+
+/** How deep the tail of the mascot goes behind the front wave. */
+export const TAIL = 56;
+
+/** How far what is behind a wave goes under it: past the hollows of its swell. */
+export const UNDER = 24;
+
+/** The date on one line, at the largest standard text size: asleep, the mascot takes its whole width. */
+const DATE = 32;
+
+/**
+ * The heights of the scene that are not those of its texts, in points (today-scene design D4): the
+ * air between the native bar and the front wave, and the mascot in it. `unit` is the size of what is
+ * drawn in the air, 1 when it is at its highest: the sun and the waves behind keep their place in it.
+ * `underDate` says that the mascot begins lower than the date, which then has the whole width: at the
+ * accessibility sizes, where the air is the one the date leaves, and asleep, when it is wider.
+ */
+export function sceneSizes(
+  window: { height: number },
+  accessibility: boolean,
+  pose: Pose,
+): { air: number; mascot: number; unit: number; underDate: boolean } {
+  const air = accessibility
+    ? LEAST_AIR
+    : Math.round(Math.min(Math.max(AIR.ofWindow * window.height, AIR.least), AIR.most));
+  const lower = pose === 'asleep' && !accessibility;
+  return {
+    air,
+    mascot: air + TAIL - (lower ? DATE : 0),
+    unit: air / AIR.most,
+    underDate: accessibility || lower,
+  };
+}
+
+/** Where the water is in the scene, in points from its top: where it begins, and where the scene ends. */
+export type WaterPlace = { top: number; end: number };
+
+/** How far over its line the front wave swells, and its ink, at the size of its drawing. */
+const SWELL = 12;
+
+/** The first points of the ink line, above its highest crest, are under the native bar. */
+const LINE_UNDER_BAR = 8;
+
+/** The strip that stays at the top once the scene is passed (design D5). */
+export type StripSizes = {
+  /** Where its edge, the ink line, begins in the window, and how tall it is. */
+  top: number;
+  line: number;
+  /** How far over its line the front wave swells, its ink with it. */
+  swell: number;
+};
+
+export function stripSizes(window: { width: number }, bar: number): StripSizes {
+  return {
+    top: Math.max(bar - LINE_UNDER_BAR, 0),
+    line: (window.width * INK_LINE.height) / INK_LINE.width,
+    swell: SWELL * waveUnit(window),
+  };
+}
+
+/**
+ * How far the page is scrolled when the strip takes the place of the scene. `water`: the hollows of
+ * the front wave have just passed under the bar, so all the page shows below it is water, and the bar
+ * turns to it. `edge`: the end of the scene is where the strip ends. A scene whose water is not as
+ * tall as that ends first: both come then.
+ */
+export function passageOf(
+  water: WaterPlace,
+  bar: number,
+  { top, line, swell }: StripSizes,
+): { water: number; edge: number } {
+  'worklet';
+  const edge = bar + water.end - (top + line);
+  return { water: Math.min(water.top + swell, edge), edge };
+}

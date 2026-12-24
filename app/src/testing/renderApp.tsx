@@ -12,6 +12,7 @@ import {
   Appearance,
   DeviceEventEmitter,
   Dimensions,
+  NativeModules,
   ScrollView,
   Share,
   StyleSheet,
@@ -132,7 +133,8 @@ jest.mock('@/features/library/openLibrary', () => {
 });
 // The native context menu renders nothing in jest, its row included (explore design, Context): the
 // row alone is drawn, and its gestures are reached through its accessibility actions. The props of
-// the row are kept: the menu's link needs them in a given form (`menuChildStyles`).
+// the row are kept: the menu's link needs them in a given form (`menuChildStyles`). A row without
+// `role` fails here: on iOS the link would give it its own, and VoiceOver would say « lien ».
 jest.mock('@/ui/ContextMenu', () => ({
   ContextMenu: ({
     actions,
@@ -141,6 +143,9 @@ jest.mock('@/ui/ContextMenu', () => ({
     actions: { title: string; disabled?: boolean; onPress: () => void }[];
     children: ReactElement<Record<string, unknown>>;
   }) => {
+    if (children.props.role === undefined) {
+      throw new Error('The row of a context menu needs `role`: its link passes `role="link"`');
+    }
     mockApp.menuChildren.push(children.props);
     mockApp.menuTitles.push({
       testID: children.props.testID,
@@ -608,17 +613,32 @@ function topScreen(name: TabName): Host {
   return only(screens.slice(-1), `screen in the tab ${name}`);
 }
 
+/** What the bar of the screen on top of a tab's stack asks of iOS. */
+export function topBar(name: TabName): Record<string, unknown> {
+  const [header] = hosts((node) => node.type === 'RNSScreenStackHeaderConfig', topScreen(name));
+  return { ...header?.props };
+}
+
+/** What iOS 26 lays between that bar and the page under it. */
+export function topScrollEdge(name: TabName): unknown {
+  return topScreen(name).props.topScrollEdgeEffect;
+}
+
 /** The title of the native header of the screen on top of a tab's stack. */
 export function topTitle(name: TabName): unknown {
-  const [header] = hosts((node) => node.type === 'RNSScreenStackHeaderConfig', topScreen(name));
-  return header?.props.title;
+  return topBar(name).title;
 }
 
 /** The native items at the right of the bar of the screen on top of a tab's stack, in reading order. */
 export function topBarItems(name: TabName): NativeHeaderItem[] {
-  const [header] = hosts((node) => node.type === 'RNSScreenStackHeaderConfig', topScreen(name));
-  const items = header?.props.headerRightBarButtonItems as NativeHeaderItem[] | undefined;
+  const items = topBar(name).headerRightBarButtonItems as NativeHeaderItem[] | undefined;
   return (items ?? []).toReversed();
+}
+
+/** What the status bar is written in, as iOS was last asked: React Native only tells its changes. */
+export function statusBar(): 'light' | 'dark' {
+  const { setStyle } = NativeModules.StatusBarManager as { setStyle: jest.Mock<void, [string]> };
+  return setStyle.mock.calls.at(-1)?.[0] === 'light-content' ? 'light' : 'dark';
 }
 
 /** Opens a list of the library, as a press on what names it does. */
@@ -1184,7 +1204,7 @@ export type FicheLayout = {
 const FICHE_WIDTH = 400;
 
 /** What the native tab bar covers at the bottom of the screens of a tab, as iOS tells it. */
-async function setTabBarHeight(bottom: number, height: number): Promise<void> {
+export async function setTabBarHeight(bottom: number, height: number): Promise<void> {
   const providers = hosts((node) => node.type === 'RNCSafeAreaProvider');
   await act(async () => {
     for (const host of providers) {

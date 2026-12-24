@@ -1,0 +1,278 @@
+import { useRouter } from 'expo-router';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+
+import { NO_BREAK_SPACE } from '@/features/library/itemText';
+import { DECORATION } from '@/ui/art/decoration';
+import { INK_LINE, InkLine } from '@/ui/art/InkLine';
+import { Mascot } from '@/ui/art/Mascot';
+import { mascotPoses } from '@/ui/art/mascotPoses';
+import { useAmbient } from '@/ui/art/useAmbient';
+import { Button } from '@/ui/Button';
+import { Icon } from '@/ui/Icon';
+import { useDive } from '@/ui/motion/useDive';
+import { useAccessibilityTextSize } from '@/ui/textScale';
+import { ThemedText } from '@/ui/ThemedText';
+import { useTheme } from '@/ui/theme/useTheme';
+import { Title } from '@/ui/Title';
+import { useNow } from '@/ui/useNow';
+
+import { Layer } from './Layer';
+import { lookOf, momentAt, ON_WATER, poses } from './moments';
+import { SceneBar } from './SceneBar';
+import { LEAST_AIR, sceneSizes, TAIL, UNDER } from './sceneSizes';
+import { UNKNOWN_TEXT, type SceneText } from './sceneText';
+import { Sky } from './Sky';
+import { useSceneCovered, type SceneScroll } from './useSceneScroll';
+import { Wave, WAVE, waveUnit } from './Wave';
+
+/** How high the seas behind begin over the front one, at the full size of the scene. */
+const SEAS = { far: 88, middle: 50 };
+
+/** From the mascot to the edge of the screen: asleep, it is wider. */
+const MASCOT_RIGHT = { asleep: 14, awake: 22, reading: 22, diving: 22 };
+
+/** The most a title to resume takes at the standard text sizes. */
+const TITLE_LINES = 4;
+
+type Props = {
+  /** « Jeudi 3 décembre ». */
+  date: string;
+  /**
+   * The one thing to do; null without any: the date is the title. Undefined while the copy has not
+   * answered: the scene keeps the room of a sentence, so that the likely case moves nothing.
+   */
+  text: SceneText | null | undefined;
+  scroll: SceneScroll;
+};
+
+/**
+ * The top of Aujourd'hui (today-scene design D4): the sea under the sky of the hour, with the mascot,
+ * and what there is to do, on the water. In the flow of the page, over the margins of `Screen` and
+ * under the bar; only the air has a height of its own, the water is as tall as its text. What is behind
+ * the front wave follows the scroll (design D3), and the scene cuts what goes past its end.
+ */
+export function TodayScene({ date, text, scroll }: Props) {
+  const { scheme, spacing } = useTheme();
+  const window = useWindowDimensions();
+  const large = useAccessibilityTextSize();
+  const now = useNow('minute');
+  const covered = useSceneCovered(scroll);
+  // One answer for the whole scene.
+  const { moves } = useAmbient({ covered });
+  const { depth } = scroll;
+  const dive = useDive(depth, scroll.greets);
+  const moment = momentAt(now);
+  const look = lookOf(moment, scheme);
+  const pose = poses[moment];
+  const { air, mascot, unit, underDate } = sceneSizes(window, large, pose);
+
+  /** Of the front wave, which grows with a wide window. */
+  const swell = waveUnit(window);
+
+  const right = MASCOT_RIGHT[pose];
+  const { box } = mascotPoses[pose];
+  const dateRight = underDate ? spacing.lg : right + (box.width / box.height) * mascot + spacing.sm;
+
+  return (
+    <>
+      <SceneBar look={look} onWater={covered} />
+      {/* What a pull uncovers. */}
+      <View
+        {...DECORATION}
+        testID="scene-pull"
+        style={[
+          styles.above,
+          { top: -window.height, height: window.height, backgroundColor: look.sky.top },
+        ]}
+      />
+      <View
+        testID="today-scene"
+        style={[
+          styles.scene,
+          {
+            marginTop: -spacing.lg,
+            marginHorizontal: -spacing.lg,
+            // Behind the front sea, which is not quite opaque.
+            backgroundColor: look.sea.near,
+          },
+        ]}
+      >
+        {/* From its bottom: the drawing is drawn first, the date over it, and laid out above it. */}
+        <View
+          testID="scene-sky"
+          style={[styles.sky, { minHeight: air, backgroundColor: look.sky.top }]}
+        >
+          <View
+            {...DECORATION}
+            testID="scene-drawing"
+            // Its horizon goes on behind the far sea, which goes down.
+            style={[styles.drawing, { minHeight: LEAST_AIR, backgroundColor: look.sky.horizon }]}
+          >
+            <Sky look={look} now={now} unit={unit} horizon={SEAS.far * unit} depth={depth} />
+            {(['far', 'middle'] as const).map((sea) => (
+              <Layer
+                key={sea}
+                of={sea}
+                depth={depth}
+                testID={`scene-${sea}`}
+                style={[styles.sea, { height: SEAS[sea] * unit + WAVE.line + UNDER }]}
+              >
+                <Wave sea={sea} look={look} moves={moves} />
+              </Layer>
+            ))}
+            <Animated.View testID="scene-mascot" style={[styles.mascot, { right }, dive]}>
+              <Mascot pose={pose} height={mascot} ground={look.ground} moves={moves} />
+            </Animated.View>
+          </View>
+          {text === null ? null : (
+            <ThemedText
+              testID="scene-date"
+              size="callout"
+              weight="semibold"
+              style={{
+                color: look.written,
+                paddingLeft: spacing.lg,
+                paddingRight: dateRight,
+                paddingBottom: spacing.sm,
+              }}
+            >
+              {date}
+            </ThemedText>
+          )}
+        </View>
+        <View
+          testID="scene-water"
+          onLayout={scroll.onWaterLayout}
+          style={{
+            gap: spacing.xs,
+            // Under the lines of the swell.
+            paddingTop: (WAVE.foot - WAVE.line) * swell,
+            paddingHorizontal: spacing.lg,
+            paddingBottom: (window.width * INK_LINE.height) / INK_LINE.width,
+          }}
+        >
+          <View testID="scene-front" style={[styles.front, { top: -WAVE.line * swell }]}>
+            <Wave sea="near" look={look} moves={moves} />
+          </View>
+          {text === null ? (
+            <Title
+              size={large ? 'subheading' : 'heading'}
+              accessibilityRole="header"
+              style={styles.written}
+            >
+              {date}
+            </Title>
+          ) : text === undefined ? (
+            <View
+              {...DECORATION}
+              testID="scene-waiting"
+              style={[styles.waiting, { gap: spacing.xs }]}
+            >
+              <Said text={UNKNOWN_TEXT} large={large} />
+            </View>
+          ) : (
+            <Said text={text} large={large} />
+          )}
+          <InkLine />
+        </View>
+      </View>
+    </>
+  );
+}
+
+/** What there is to do: the mascot says it, a button does it. */
+function Said({ text, large }: { text: SceneText; large: boolean }) {
+  const router = useRouter();
+  const { spacing } = useTheme();
+  const { overline, sentence, holdsTitle, isPrivate, detail, action } = text;
+  return (
+    <>
+      {overline === null ? null : (
+        // For the eye: VoiceOver has the sentence, then the button, which says it.
+        <ThemedText size="caption" weight="semibold" accessible={false} style={styles.written}>
+          {overline}
+        </ThemedText>
+      )}
+      <View style={[styles.sentence, { gap: spacing.sm }]}>
+        <Title
+          size={large ? 'subheading' : 'heading'}
+          accessibilityRole="header"
+          accessibilityLabel={sentence.replaceAll(NO_BREAK_SPACE, ' ')}
+          numberOfLines={holdsTitle && !large ? TITLE_LINES : undefined}
+          style={[styles.written, styles.words]}
+        >
+          {sentence}
+        </Title>
+        {isPrivate ? (
+          // For the eye: the button says it.
+          <View {...DECORATION} testID="scene-private">
+            <Icon name="lock.fill" size="callout" tintColor={ON_WATER} />
+          </View>
+        ) : null}
+      </View>
+      {detail === null ? null : (
+        <ThemedText size="callout" style={styles.written}>
+          {detail}
+        </ThemedText>
+      )}
+      <View style={styles.action}>
+        <Button
+          label={action.label}
+          accessibilityLabel={action.accessibilityLabel}
+          onPress={() => router.navigate(action.opens)}
+          ground="dark"
+        />
+      </View>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  above: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+  },
+  scene: {
+    overflow: 'hidden',
+  },
+  sky: {
+    flexDirection: 'column-reverse',
+  },
+  drawing: {
+    flexGrow: 1,
+  },
+  sea: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: -UNDER,
+  },
+  mascot: {
+    position: 'absolute',
+    bottom: -TAIL,
+  },
+  front: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  written: {
+    color: ON_WATER,
+  },
+  waiting: {
+    opacity: 0,
+  },
+  sentence: {
+    alignItems: 'center',
+    flexDirection: 'row',
+  },
+  words: {
+    flexShrink: 1,
+  },
+  action: {
+    alignItems: 'flex-start',
+  },
+});

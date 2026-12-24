@@ -77,6 +77,28 @@ export function formatAgo(ms: number, now: number): string {
 }
 
 /**
+ * How long ago a day was, by its largest unit: « il y a 12 jours », « il y a 2 mois », « il y a
+ * 1 an »; « aujourd'hui » for the day itself.
+ */
+export function formatSince(ms: number, now: number): string {
+  const days = daysBetween(ms, now);
+  if (days < 1) {
+    return "aujourd'hui";
+  }
+  const [from, to] = [new Date(ms), new Date(now)];
+  const months =
+    (to.getFullYear() - from.getFullYear()) * 12 +
+    (to.getMonth() - from.getMonth()) -
+    // The last one is not over yet.
+    (to.getDate() < from.getDate() ? 1 : 0);
+  if (months < 1) {
+    return `il y a ${days} ${days === 1 ? 'jour' : 'jours'}`;
+  }
+  const years = Math.floor(months / 12);
+  return years < 1 ? `il y a ${months} mois` : `il y a ${years} ${years === 1 ? 'an' : 'ans'}`;
+}
+
+/**
  * A moment alone, as a value: « Aujourd'hui, 07:05 », « Hier, 13:02 », « Lundi, 13:02 » from two to
  * six days before, « 9 septembre » beyond.
  */
@@ -196,6 +218,12 @@ function parisDate(now: number, daysBefore: number): string {
 export function nextMidnight(now: number): number {
   const day = new Date(now);
   return new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
+}
+
+/** When the local day of `now` started, or the one `daysBefore` days before it. */
+export function startOfDay(now: number, daysBefore = 0): number {
+  const day = new Date(now);
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate() - daysBefore).getTime();
 }
 
 /** When the local week of `now` started: Monday at 00:00 (library-shelves design D6). */

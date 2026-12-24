@@ -67,7 +67,7 @@ export function drawnBefore(first: string, second: string): boolean {
   return a !== -1 && b !== -1 && a < b;
 }
 
-/** A copy with an item analysed since its review date: the block is shown. */
+/** A copy with an item analysed since its review date: the scene says the review. */
 export function copyWithBlock(content: PageContent = {}): PageContent {
   return {
     lastReviewAt: '2026-12-04T07:12:00Z',

@@ -100,6 +100,8 @@ type Props = {
   id: string;
   /** At the bottom of the fiche of an item the copy holds. */
   bar?: ComponentType<FicheBarProps>;
+  /** Opened by the native zoom (`ui/ZoomLink`) without `bar`: pulling the fiche down closes it. */
+  zoomed?: boolean;
 };
 
 /**
@@ -109,7 +111,7 @@ type Props = {
  * a reel, and the cost. Laid over it: the reading progress, under the native bar; at its bottom the
  * button « Sommaire », the offer to resume and `bar`, which ends the fiche instead with large texts.
  */
-export function FicheScreen({ id, bar: Bar }: Props) {
+export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
   const theme = useTheme();
   const fiche = useFicheEntry(id);
   const gate = useCopyGate(fiche.unavailable);
@@ -309,13 +311,16 @@ export function FicheScreen({ id, bar: Bar }: Props) {
             <TitleActionsContext.Provider value={titleActions}>
               {/* None in a fiche already read: its sections listen to no scroll. */}
               <RevealScope value={plays === true ? reveals : null}>
-                {/* From a card of the review, the zoom of iOS brings the first screen. */}
-                <EntranceScope plays={plays === true && Bar === undefined} entrance="firstReading">
+                {/* From the review or a large cover, the zoom of iOS brings the first screen. */}
+                <EntranceScope
+                  plays={plays === true && Bar === undefined && !zoomed}
+                  entrance="firstReading"
+                >
                   <FicheContent
                     entry={entry}
                     cover={cover}
                     scrolled={scrolled}
-                    coverStretches={Bar === undefined}
+                    coverStretches={Bar === undefined && !zoomed}
                     offline={fiche.offline}
                     actions={actions}
                     onOpenSheet={openSheet}
@@ -372,7 +377,7 @@ type ContentProps = {
   cover: Cover | null;
   /** How far the fiche is from its top. */
   scrolled: ScrollDistance;
-  /** Not from a card of the review: pulling the fiche down closes it. */
+  /** Not in a fiche opened by a zoom, from the review or a large cover: pulling it down closes it. */
   coverStretches: boolean;
   offline: boolean;
   actions: FicheActions;

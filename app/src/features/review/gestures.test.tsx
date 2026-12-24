@@ -382,7 +382,7 @@ describe("Merging a proposal goes through the library's merge sheet and stays sh
       writes: (writes) =>
         writes.answer(writeAnswers.ok(review), writeAnswers.ok(review), writeAnswers.ok(tuto())),
     });
-    const block = () => today().getByRole('button', { name: /^Revue de la nuit, / });
+    const block = () => today().getByRole('button', { name: /^Faire la revue, / });
     await press(block());
     await settle();
     await act(async () => router.back());

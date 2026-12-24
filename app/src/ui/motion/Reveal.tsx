@@ -5,6 +5,7 @@ import {
   View,
   type LayoutChangeEvent,
   type StyleProp,
+  type ViewProps,
   type ViewStyle,
 } from 'react-native';
 import Animated, {
@@ -38,6 +39,27 @@ export type VisibleArea = {
 /** Where a part is in its column. */
 type Place = { y: number; height: number };
 
+/** A column inside the one of the screen (`RevealColumn`). */
+type Column = {
+  /** How far down the column of the screen it starts; null until it is laid out. */
+  top: () => number | null;
+  moved: (y: number) => void;
+};
+
+/** Outside React, as what follows. */
+function createColumn(parent: Column | null): Column {
+  let own: number | null = null;
+  return {
+    top: () => {
+      const above = parent === null ? 0 : parent.top();
+      return own === null || above === null ? null : above + own;
+    },
+    moved: (y) => {
+      own = y;
+    },
+  };
+}
+
 /** What moves a part, on the UI thread. */
 type Part = {
   /** How far from its top the screen is when the top of the part comes into view. */
@@ -51,8 +73,10 @@ export type Reveals = {
   position: ScrollDistance;
   /** How far the screen was from its top when it last stopped, as JavaScript was told. */
   stoppedAt: ScrollDistance;
-  /** The parts tell where they are, each time they are laid out. */
-  placed: (part: Part, place: Place) => void;
+  /** The parts tell where they are, each time they are laid out, and in which column of the screen's. */
+  placed: (part: Part, place: Place, column?: Column | null) => void;
+  /** A column inside the one of the screen is laid out elsewhere: its parts with it. */
+  columnMoved: () => void;
   /** What the user sees, each time the screen is laid out. */
   measure: (area: VisibleArea) => void;
   /** The user scrolls: what is not hidden yet never is. */
@@ -68,18 +92,19 @@ export type Reveals = {
 
 /** Outside React: where a part is, and whether it waits, draw nothing. */
 function createReveals(position: ScrollDistance, stoppedAt: SharedValue<number>) {
-  const places = new Map<Part, Place>();
+  const places = new Map<Part, Place & { column: Column | null }>();
   /** Those decided for: once each, at the opening. */
   const decided = new Set<Part>();
   let area: VisibleArea | null = null;
   /** Parts are hidden between the answer of iOS on VoiceOver and the first scroll. */
   let phase: 'asking' | 'opening' | 'over' = 'asking';
 
-  const look = ({ y, height }: Place, part: Part) => {
-    if (area === null) {
+  const look = ({ y, height, column }: Place & { column: Column | null }, part: Part) => {
+    const top = column === null ? 0 : column.top();
+    if (area === null || top === null) {
       return;
     }
-    const showsAt = area.top + y - area.height;
+    const showsAt = area.top + top + y - area.height;
     part.showsAt.set(showsAt);
     if (decided.has(part) || phase !== 'opening') {
       return;
@@ -102,10 +127,12 @@ function createReveals(position: ScrollDistance, stoppedAt: SharedValue<number>)
         places.forEach(look);
       }
     },
-    placed: (part: Part, place: Place) => {
-      places.set(part, place);
-      look(place, part);
+    placed: (part: Part, place: Place, column: Column | null = null) => {
+      const placed = { ...place, column };
+      places.set(part, placed);
+      look(placed, part);
     },
+    columnMoved: () => places.forEach(look),
     measure: (given: VisibleArea) => {
       area = given;
       places.forEach(look);
@@ -168,6 +195,31 @@ const RevealsContext = createContext<Reveals | null>(null);
 /** Around the parts of a screen that enter as it is scrolled; null: they are simply there. */
 export const RevealScope = RevealsContext.Provider;
 
+const ColumnContext = createContext<Column | null>(null);
+
+/**
+ * A view inside the column of the screen whose own children are parts, or hold such a view: the parts
+ * are then counted from the column of the screen. Every view between the two must be one: a part
+ * would enter too early below one that is not.
+ */
+export function RevealColumn({ onLayout, ...props }: ViewProps) {
+  const reveals = useContext(RevealsContext);
+  const parent = useContext(ColumnContext);
+  const [column] = useState(() => createColumn(parent));
+  return (
+    <ColumnContext.Provider value={column}>
+      <View
+        {...props}
+        onLayout={(event) => {
+          column.moved(event.nativeEvent.layout.y);
+          reveals?.columnMoved();
+          onLayout?.(event);
+        }}
+      />
+    </ColumnContext.Provider>
+  );
+}
+
 type Props = {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -177,7 +229,8 @@ type Props = {
 
 /**
  * A part that rises into place and fades in when the user first scrolls to it, once; outside a
- * `RevealScope`, it is simply there. Its parent is the column `VisibleArea.top` tells.
+ * `RevealScope`, it is simply there. Its parent is the column `VisibleArea.top` tells, or a
+ * `RevealColumn` in it.
  */
 export function Reveal(props: Props) {
   const reveals = useContext(RevealsContext);
@@ -186,6 +239,7 @@ export function Reveal(props: Props) {
 
 function Revealed({ reveals, children, style, onLayout, ...props }: Props & { reveals: Reveals }) {
   const { position, stoppedAt } = reveals;
+  const column = useContext(ColumnContext);
   const showsAt = useSharedValue(0);
   const waits = useSharedValue(false);
   const entered = useSharedValue(1);
@@ -225,7 +279,7 @@ function Revealed({ reveals, children, style, onLayout, ...props }: Props & { re
       style={[style, revealed]}
       onLayout={(event) => {
         const { y, height } = event.nativeEvent.layout;
-        reveals.placed(part, { y, height });
+        reveals.placed(part, { y, height }, column);
         onLayout?.(event);
       }}
     >

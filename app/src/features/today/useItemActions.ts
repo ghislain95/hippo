@@ -15,9 +15,10 @@ export type ItemActions = {
   actions: ItemAction[];
   /**
    * Does an action and, for read and pin, says it with « Annuler » (reading-gestures design D7,
-   * D10). Resolves whether it was done; false only when the queue could not be written.
+   * D10), which answers after `undoAfter` when that is given. Resolves whether it was done; false
+   * only when the queue could not be written.
    */
-  run: (action: ItemAction) => Promise<boolean>;
+  run: (action: ItemAction, undoAfter?: number) => Promise<boolean>;
   /**
    * Grows each time « Annuler » brings back an action that took the card out: the card's swipe is
    * drawn again at rest, even when « À lire » was not read again meanwhile (design D8).
@@ -62,7 +63,7 @@ export function useItemActions(entry: LibraryEntry): ItemActions {
   const actions = useMemo(() => itemActions(summary), [summary]);
 
   const run = useCallback(
-    async (action: ItemAction): Promise<boolean> => {
+    async (action: ItemAction, undoAfter?: number): Promise<boolean> => {
       switch (action.key) {
         case 'read':
         case 'unread': {
@@ -72,6 +73,7 @@ export function useItemActions(entry: LibraryEntry): ItemActions {
           }
           show({
             text: read ? itemDoneTexts.read : itemDoneTexts.unread,
+            undoAfter,
             undo: () => {
               if (action.leaves) {
                 setRound((was) => was + 1);
@@ -90,6 +92,7 @@ export function useItemActions(entry: LibraryEntry): ItemActions {
           }
           show({
             text: pinned ? itemDoneTexts.pinned : itemDoneTexts.unpinned,
+            undoAfter,
             undo: () => told(writes.setPinned(id, !pinned)),
           });
           return true;

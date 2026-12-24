@@ -62,7 +62,7 @@ const analysedAgain = (item: Item): Item => ({
   updated_at: at('05:00'),
 });
 
-const block = () => today().getByRole('button', { name: /^Revue de la nuit/ });
+const block = () => today().getByRole('button', { name: /^Faire la revue/ });
 
 /** The app on Aujourd'hui, its copy holding `held`. */
 const launch = (held: Item[], options: AppOptions = {}): Promise<App> =>
@@ -72,7 +72,7 @@ const launch = (held: Item[], options: AppOptions = {}): Promise<App> =>
     ...options,
   });
 
-/** Opens the review from its block, the server answering `answer`. */
+/** Opens the review from the scene, the server answering `answer`. */
 async function open(app: App, answer: Answer): Promise<void> {
   app.writes.answer(writeAnswers.ok(aReview(answer)));
   await press(block());
