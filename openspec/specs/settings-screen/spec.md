@@ -333,7 +333,7 @@ When iOS does not allow Hippo's notifications, the switch SHALL read off and be 
 - **THEN** the switch reads on, and the refusal is no longer said
 
 ### Requirement: Réglages sets the swipes of « À lire »
-The section « Gestes de « À lire » » SHALL show « Glisser vers la droite » and « Glisser vers la gauche », each with the name of its action, the one the copy holds, the defaults while it holds none, and the note « Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans la fiche. ». Each SHALL open the choice of « Lu ou non lu », « Épingler », « Annoter… », « Corriger… » and « Aucune », in that order, the current one checked. Offline, both rows SHALL be greyed with « Disponible avec le réseau », still naming the setting held (RG-134, RG-137).
+The section « Gestes de « À lire » » SHALL show « Glisser vers la droite » and « Glisser vers la gauche », each with the name of its action, the one the copy holds, the defaults while it holds none, and the note « Les boutons sous chaque carte font les mêmes actions. Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans la fiche. ». Each SHALL open the choice of « Lu ou non lu », « Épingler », « Annoter… », « Corriger… » and « Aucune », in that order, the current one checked. Offline, both rows SHALL be greyed with « Disponible avec le réseau », still naming the setting held (RG-134, RG-137).
 
 #### Scenario: The defaults of « À lire » are shown
 - **GIVEN** a copy that never received the setting of « À lire »

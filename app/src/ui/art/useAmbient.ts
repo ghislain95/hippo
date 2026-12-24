@@ -24,13 +24,19 @@ import { useReducedMotion } from '@/ui/useReducedMotion';
  * Its limit: iOS lays the decoration out again only when it moves in its parent. When something above
  * its parent changes height, it keeps the place it had until then; give no `scroll` there, it then
  * rests after its minute alone.
+ *
+ * `covered` is for a scene that already knows when something hides it: true, it rests as if it had left
+ * the window. Several drawings of one scene share one answer.
  */
-export function useAmbient(scroll?: ScrollDistance) {
+export function useAmbient({
+  scroll,
+  covered = false,
+}: { scroll?: ScrollDistance; covered?: boolean } = {}) {
   const focused = useIsFocused();
   const active = useSyncExternalStore(followApp, isAppActive);
   const reducedMotion = useReducedMotion();
   const { inSight, ref, onLayout } = useInSight(scroll);
-  const shown = focused && active && inSight && !reducedMotion;
+  const shown = focused && active && inSight && !covered && !reducedMotion;
   const [rested, setRested] = useState(false);
 
   useEffect(() => {

@@ -1,6 +1,7 @@
-// The shapes of a row that swipes (reading-gestures design D6): a line of a grouped list, drawn on
-// the surface with a hairline above it, and a rounded card of « À lire », which draws its own
-// surface and border, so that no square corner shows over the colour while it moves.
+// The shapes of a row that swipes (reading-gestures design D6): a line of an edition, in the
+// colour of the page with a hairline above it (today-scene design D10), and a rounded card of « À
+// lire », which draws its own surface and border, so that no square corner shows over the colour
+// while it moves.
 import { render, screen } from '@testing-library/react-native';
 import { StyleSheet, Text } from 'react-native';
 
@@ -104,7 +105,7 @@ describe('A card that swipes', () => {
 });
 
 describe('A line that swipes', () => {
-  test('has a hairline above it unless it is the first, and is drawn on the surface', async () => {
+  test('has a hairline above it unless it is the first, and is in the colour of the page', async () => {
     await showRow({ kind: 'line', first: false });
 
     expect(styleOf('swipe-row')).toMatchObject({
@@ -113,7 +114,7 @@ describe('A line that swipes', () => {
       overflow: 'hidden',
     });
     expect(styleOf('swipe-row').borderRadius).toBeUndefined();
-    expect(styleOf('swipe-moving')).toMatchObject({ backgroundColor: light.surface });
+    expect(styleOf('swipe-moving')).toMatchObject({ backgroundColor: light.background });
     expect(styleOf('swipe-moving').borderRadius).toBeUndefined();
   });
 

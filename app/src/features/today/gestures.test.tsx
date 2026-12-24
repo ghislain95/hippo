@@ -516,7 +516,7 @@ describe('VoiceOver reaches every action of a card without a swipe', () => {
   test('A card offers its actions to VoiceOver', async () => {
     await renderApp({ content: { items: items(1) }, ...offline });
 
-    expect(card('Élément 1').props.accessibilityRole).toBe('button');
+    expect(card('Élément 1').props.role).toBe('button');
     expect(actionsOf(card('Élément 1'))).toEqual([
       'Épingler',
       'Annoter',

@@ -1,7 +1,8 @@
-// « À envoyer » at the top of Aujourd'hui (today delta of app-capture, RG-06, RG-70).
-import { anItem } from '@/features/offline/__fixtures__/builders';
+// « À envoyer » right under the scene of Aujourd'hui (today delta of today-scene, RG-06, RG-70).
+import { anEdition, anItem } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
+import { stories } from '@/features/edition/__fixtures__/edition';
 import { captureLink, captureNote } from '@/features/capture/__fixtures__/sheet';
 import type { FakeWrites } from '@/testing/fakeWrites';
 import { inTab, renderApp, textOf } from '@/testing/renderApp';
@@ -21,19 +22,20 @@ const order = (texts: string[]) =>
     .map(textOf)
     .filter((text) => texts.includes(text));
 
-describe("Aujourd'hui shows the captures to send first", () => {
-  test('The captures come before the review', async () => {
+describe('The captures to send come right under the scene', () => {
+  test('The captures come before the edition', async () => {
     await renderApp({
       content: {
         items: [anItem({ title: 'Élément 1', analyzed_at: '2026-12-03T02:00:00Z' })],
         lastReviewAt: '2026-12-02T08:00:00Z',
       },
+      editions: [anEdition('2026-12-03', { general: stories(1) })],
       writes: networkOff,
     });
 
     await captureLink('https://example.com/a');
 
-    const texts = ['À envoyer · 1', 'Revue de la nuit', 'À lire'];
+    const texts = ['Revue de la nuit', 'À envoyer · 1', "L'édition du matin", 'À lire'];
     expect(order(texts)).toEqual(texts);
     expect(inTab('today').getByText('À envoyer · 1')).toBeVisible();
   });

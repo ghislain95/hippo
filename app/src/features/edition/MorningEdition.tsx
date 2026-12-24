@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
 import { useFinishEdition, type ShownEdition } from '@/features/offline/useEditions';
 import { Button } from '@/ui/Button';
 import { FoldArrow } from '@/ui/FoldArrow';
 import { Icon } from '@/ui/Icon';
+import { RevealColumn } from '@/ui/motion/Reveal';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useFocusWhen } from '@/ui/useFocusWhen';
@@ -63,7 +64,7 @@ export function MorningEdition({
       finishEdition(edition.date).catch(() => setFinished(false));
     };
     return (
-      <View style={{ gap: theme.spacing.sm }}>
+      <RevealColumn testID="edition-morning" style={{ gap: theme.spacing.sm }}>
         <EditionView
           edition={edition}
           states={states}
@@ -73,11 +74,11 @@ export function MorningEdition({
           proposes
         />
         <Button label={editionTexts.done} onPress={finish} />
-      </View>
+      </RevealColumn>
     );
   }
   return (
-    <View style={{ gap: theme.spacing.lg }}>
+    <RevealColumn style={{ gap: theme.spacing.lg }}>
       <Pressable
         ref={line}
         accessibilityRole="button"
@@ -113,7 +114,7 @@ export function MorningEdition({
           proposes
         />
       ) : null}
-    </View>
+    </RevealColumn>
   );
 }
 

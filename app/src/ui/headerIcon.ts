@@ -9,6 +9,8 @@ type Button = {
   label: string;
   icon: IconName;
   onPress: () => void;
+  /** The theme's text, unless what is under the bar is not the page. */
+  colour?: string;
 };
 
 /**
@@ -19,14 +21,14 @@ type Button = {
  */
 export function headerIcon(
   theme: Theme,
-  { label, icon, onPress }: Button,
+  { label, icon, onPress, colour = theme.colors.text }: Button,
 ): NativeStackHeaderItemButton {
   return {
     type: 'button',
     label: '',
     accessibilityLabel: label,
     icon: { type: 'sfSymbol', name: icon },
-    tintColor: theme.colors.text,
+    tintColor: colour,
     sharesBackground: true,
     onPress,
   };

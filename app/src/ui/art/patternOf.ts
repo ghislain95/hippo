@@ -1,3 +1,5 @@
+import { hashOf } from '@/ui/hashOf';
+
 /** The size of a drawing of curves, in points at its largest: the one `app/art/patterns.mjs` draws. */
 export const PATTERN = { width: 640, height: 480 };
 
@@ -22,17 +24,6 @@ export type Pattern = {
    */
   centre: { x: number; y: number };
 };
-
-/** 32 bits that change whole with any letter: FNV-1a, then the last mix of MurmurHash3. */
-function hashOf(text: string): number {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < text.length; index += 1) {
-    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193);
-  }
-  hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b);
-  hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);
-  return (hash ^ (hash >>> 16)) >>> 0;
-}
 
 /**
  * The pattern of an item, from its identifier alone (art-direction design D6): the same everywhere, at

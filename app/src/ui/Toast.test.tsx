@@ -78,3 +78,31 @@ test('a reason has no « Annuler »', async () => {
   expect(screen.getByText('Déjà dans ta bibliothèque.')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull();
 });
+
+test('« Annuler » may wait: shown at once, it answers later', async () => {
+  const undone: string[] = [];
+  await showToasts({ text: 'Épinglé.', undo: () => undone.push('Épinglé.'), undoAfter: 400 });
+  const undo = () => screen.getByRole('button', { name: 'Annuler' });
+  expect(undo()).toBeVisible();
+  // The message takes the touch, not what is behind it.
+  expect(undo().props.pointerEvents).toBe('none');
+  await fireEvent.press(undo());
+  expect(undone).toEqual([]);
+  expect(screen.getByText('Épinglé.')).toBeVisible();
+
+  await advance(210);
+  await fireEvent.press(undo());
+  expect(undone).toEqual(['Épinglé.']);
+  expect(screen.queryByText('Épinglé.')).toBeNull();
+});
+
+test('a message that waits holds nothing of the next one', async () => {
+  const undone: string[] = [];
+  await showToasts(
+    { text: 'Épinglé.', undo: () => undone.push('Épinglé.'), undoAfter: 400 },
+    { text: 'Lu.', undo: () => undone.push('Lu.') },
+  );
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Annuler' }));
+  expect(undone).toEqual(['Lu.']);
+});
