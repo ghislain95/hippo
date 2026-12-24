@@ -91,4 +91,4 @@ See `design.md`. The main ones: the rate of wrong sentences is unknown before th
 
 ## Open questions
 
-None for Ghislain. The choices made without him are listed in `design.md`, « Decisions taken alone ».
+None left. The gate of the trial was missed on one sentence of 16, and Ghislain chose on 24 December 2026 to deliver the search all the same (`design.md`, « Ghislain's answer »). The choices made without him are listed there, « Decisions taken alone ».
