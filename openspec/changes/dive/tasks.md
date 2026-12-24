@@ -49,7 +49,7 @@ Ghislain answered the two questions on 24 December 2026 (`proposal.md`, « Decid
 ## 8. Integration checks
 
 - [ ] 8.1 `make check` is green.
-- [ ] 8.2 `code-reviewer` on the uncommitted diff and `/web-design-guidelines`, findings settled.
-- [ ] 8.3 The grouped check of `design.md` (« To check on a device »), once.
-- [ ] 8.4 `/opsx:verify`: every scenario of the deltas named by a test.
+- [x] 8.2 `code-reviewer` on the uncommitted diff and `/web-design-guidelines`, findings settled.
+- [x] 8.3 The grouped check of `design.md` (« To check on a device »), once.
+- [x] 8.4 `/opsx:verify`: every scenario of the deltas named by a test.
 - [ ] 8.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
