@@ -146,11 +146,11 @@ describe('A card tells what the item is', () => {
   test('An invalid category colour falls back to the theme', async () => {
     await showCards(
       [anItem({ title: 'Invalide', category_id: 1 }), anItem({ title: 'Valide', category_id: 3 })],
-      [{ ...DEV, display_color: 'rouge' }, aCategory(3, 'Cuisine', { display_color: '#C2571A' })],
+      [{ ...DEV, display_color: 'rouge' }, aCategory(3, 'Cuisine', { display_color: '#2F7D4A' })],
     );
 
     expect(categoryIconIn(cardOf('Invalide'))?.colour).toBe(tokens.colors.light.accent);
-    expect(categoryIconIn(cardOf('Valide'))?.colour).toBe('#C2571A');
+    expect(categoryIconIn(cardOf('Valide'))?.colour).toBe('#2F7D4A');
   });
 });
 

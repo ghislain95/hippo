@@ -1,61 +1,113 @@
-import { categoryColour, contrast, tint } from '@/ui/colour';
+import { CATEGORY_PALETTE } from '@/ui/categoryPalette';
+import { categoryColour, categoryFill, contrast, tint } from '@/ui/colour';
 
 import tokens from './theme/tokens.json';
 
 const DARK_SURFACE = tokens.colors.dark.surface;
+const WHITE = '#FFFFFF';
+const INK = tokens.colors.light.text;
+
+/** Colours from every part of the cube, its corners included: the extremes of any tint. */
+const STEPS = ['00', '40', '80', 'C0', 'FF'];
+const COLOURS = STEPS.flatMap((r) => STEPS.flatMap((g) => STEPS.map((b) => `#${r}${g}${b}`)));
 
 describe('A category colour is checked before it is drawn', () => {
-  test.each(['#3A5BC7', '#c2571a'])('%s is a colour', (colour) => {
-    expect(categoryColour(colour, 'light', '#000000')).toBe(colour);
+  test.each(['#3A5BC7', '#3a5bc7'])('%s is a colour', (colour) => {
+    expect(categoryColour(colour, 'light', '#000000')).toBe('#3A5BC7');
   });
 
   test.each(['', 'red', '#FFF', '#3A5BC7FF', 'rgb(1,2,3)', '#3A5BCG', null, undefined])(
-    '%p falls back, in both themes',
+    '%p falls back, in both themes, and is filled as an item without category',
     (colour) => {
       expect(categoryColour(colour, 'light', '#000000')).toBe('#000000');
       expect(categoryColour(colour, 'dark', '#8FA8FF')).toBe('#8FA8FF');
+      expect(categoryFill(colour)).toEqual({ fill: tokens.colors.light.accent, on: WHITE });
     },
   );
 });
 
 describe('A category colour is drawn in the shade of the theme', () => {
   test.each([
-    ['#3F71D3', '#7BA7F8'],
-    ['#895FC9', '#B797EF'],
-    ['#088187', '#0DB9C0'],
-    ['#667789', '#9AA8B8'],
-    ['#946F04', '#CCA13A'],
-    ['#BC5805', '#EA915D'],
-    ['#32851B', '#76B668'],
-    ['#AD52A7', '#D98DD2'],
-    ['#C64955', '#F1888D'],
-    ['#bc5805', '#EA915D'],
-  ])('%s is drawn %s in the dark theme and kept in the light one', (light, dark) => {
-    expect(categoryColour(light, 'dark', '#000000')).toBe(dark);
-    expect(categoryColour(light, 'light', '#000000')).toBe(light);
+    ['#3F71D3', '#34587C', '#8FB3D6'],
+    ['#895FC9', '#5E4B7D', '#B6A4D9'],
+    ['#088187', '#2F6F6D', '#7DBDB8'],
+    ['#667789', '#53636F', '#A3B1BC'],
+    ['#946F04', '#86661B', '#D9B25F'],
+    ['#BC5805', '#96562A', '#DDA06B'],
+    ['#32851B', '#4B6A3B', '#A0C08B'],
+    ['#AD52A7', '#7C3E5B', '#D79AB6'],
+    ['#C64955', '#B0492F', '#EE8C70'],
+    ['#bc5805', '#96562A', '#DDA06B'],
+  ])('%s is drawn %s in the light theme and %s in the dark one', (stored, light, dark) => {
+    expect(categoryColour(stored, 'light', '#000000')).toBe(light);
+    expect(categoryColour(stored, 'dark', '#000000')).toBe(dark);
   });
 
   test.each([
-    ['#3A5BC7', '#6B84D5'],
+    ['#3A5BC7', '#758CD8'],
     ['#000000', '#8C8C8C'],
     ['#1C1C1E', '#8E8E8F'],
-    ['#b3366b', '#C66890'],
+    ['#b3366b', '#CA7297'],
   ])('%s, outside the palette, is lightened to %s in the dark theme', (colour, lightened) => {
     expect(categoryColour(colour, 'dark', '#8FA8FF')).toBe(lightened);
     expect(contrast(lightened, DARK_SURFACE)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test.each([
+    ['#FFFF00', '#737300'],
+    ['#FFFFFF', '#737373'],
+    ['#c2571a', '#B85319'],
+    ['#FF0000', '#E60000'],
+  ])('%s, outside the palette, is darkened to %s in the light theme', (colour, darkened) => {
+    expect(categoryColour(colour, 'light', '#000000')).toBe(darkened);
+    expect(contrast(darkened, WHITE)).toBeGreaterThanOrEqual(4.5);
   });
 
   test('A colour already readable in the dark theme is kept', () => {
     expect(categoryColour('#FFFF00', 'dark', '#8FA8FF')).toBe('#FFFF00');
   });
 
-  test('any colour outside the palette reaches 4.5:1 on the dark surface', () => {
-    const steps = ['00', '40', '80', 'C0', 'FF'];
-    for (const r of steps) {
-      for (const g of steps) {
-        for (const b of steps) {
-          const drawn = categoryColour(`#${r}${g}${b}`, 'dark', '#8FA8FF');
-          expect(contrast(drawn, DARK_SURFACE)).toBeGreaterThanOrEqual(4.5);
+  test('A colour already readable in the light theme is kept', () => {
+    expect(categoryColour('#3A5BC7', 'light', '#000000')).toBe('#3A5BC7');
+  });
+
+  test('any colour outside the palette reaches 4.5:1 on the surface of the theme', () => {
+    for (const any of COLOURS) {
+      for (const scheme of ['light', 'dark'] as const) {
+        const drawn = categoryColour(any, scheme, '#8FA8FF');
+        expect(contrast(drawn, tokens.colors[scheme].surface)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  test('Every filled surface carries a readable text', () => {
+    for (const { name, stored } of CATEGORY_PALETTE) {
+      const { fill, on } = categoryFill(stored);
+      expect(on).toBe(name === 'Ocre' ? INK : WHITE);
+      expect(contrast(on, fill)).toBeGreaterThanOrEqual(4.5);
+    }
+    // Any other colour, then an item without category.
+    for (const any of [...COLOURS, null]) {
+      const { fill, on } = categoryFill(any);
+      expect(on).toBe(WHITE);
+      expect(contrast(on, fill)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  test('a filled surface is the light mark, but for the ochre', () => {
+    expect(categoryFill('#bc5805')).toEqual({ fill: '#96562A', on: WHITE });
+    expect(categoryFill('#946F04')).toEqual({ fill: '#C89B3C', on: INK });
+    expect(categoryFill('#FFFF00')).toEqual({ fill: '#737300', on: WHITE });
+  });
+});
+
+describe('The colours of the theme are readable', () => {
+  test('Any tinted surface keeps its texts readable', () => {
+    for (const { surface, textMuted, accent, text } of [tokens.colors.light, tokens.colors.dark]) {
+      for (const any of COLOURS) {
+        const tinted = tint(any, surface);
+        for (const colour of [textMuted, accent, text]) {
+          expect(contrast(colour, tinted)).toBeGreaterThanOrEqual(4.5);
         }
       }
     }
@@ -66,21 +118,6 @@ describe('A tint keeps its texts readable', () => {
   test('a tint never goes beyond its limit', () => {
     expect(tint('#000000', '#FFFFFF', 1)).toBe(tint('#000000', '#FFFFFF'));
     expect(tint('#3A5BC7', '#FFFFFF', 0)).toBe('#FFFFFF');
-  });
-
-  test.each(['light', 'dark'] as const)('any colour, in %s', (scheme) => {
-    const { surface, textMuted, accent, text } = tokens.colors[scheme];
-    const steps = ['00', '40', '80', 'C0', 'FF'];
-    for (const r of steps) {
-      for (const g of steps) {
-        for (const b of steps) {
-          const tinted = tint(`#${r}${g}${b}`, surface);
-          for (const colour of [textMuted, accent, text]) {
-            expect(contrast(colour, tinted)).toBeGreaterThanOrEqual(4.5);
-          }
-        }
-      }
-    }
   });
 
   test.each(['light', 'dark'] as const)('the badges on the surface, in %s', (scheme) => {

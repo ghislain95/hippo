@@ -18,7 +18,7 @@ In both themes, every colour the app writes with SHALL have a contrast of 4.5:1 
 - **THEN** the text, the muted text and the links on it have a contrast of 4.5:1 at least
 
 ### Requirement: Ink acts, teal links, vermilion signals
-The main button SHALL be filled with ink in the light theme and with ivory in the dark one; links and selection SHALL be teal; vermilion SHALL be kept for what waits to be read, whose label still says so.
+The main button SHALL be filled with ink in the light theme and with ivory in the dark one; links and selection SHALL be teal; vermilion SHALL be kept for what waits to be read, in the app and in the widget, whose label, or the header of the widget, still says so.
 
 #### Scenario: The main button is in ink
 - **WHEN** « Réessayer » is shown in the light theme, then in the dark one
@@ -30,7 +30,7 @@ The main button SHALL be filled with ink in the light theme and with ivory in th
 - **THEN** each has a vermilion dot, « À lire » is read for the first, and the label of the second still says it is not read
 
 ### Requirement: Titles are in the title font
-The titles of the screens, of the fiches, of their sections and of the messages SHALL be in Instrument Serif, embedded in the app, never downloaded; every other text, the title of an item on a card or a row included, SHALL stay in the iPhone's font. Without that font a title SHALL still be written in full, in bold, in the iPhone's font.
+The titles of the screens, of the fiches, of their sections, of the cards of the review and of the messages SHALL be in Instrument Serif, embedded in the app, never downloaded; every other text, the title of an item in a list, card or row, included, SHALL stay in the iPhone's font. Without that font a title SHALL still be written in full, in bold, in the iPhone's font.
 
 #### Scenario: Titles and texts have each their font
 - **WHEN** Aujourd'hui, the shelves of the library, a fiche with its sections, the review and an empty state are shown

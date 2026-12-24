@@ -1,8 +1,10 @@
-// The cover of a link where the app shows it (RG-147, item-covers design D9): the card of
-// Aujourd'hui, the row of the Bibliothèque and the fiche, on the app's real routes, or a card and a
-// row drawn alone from a real copy.
+// The cover of an item, or its ink pattern, where the app shows it (RG-147, art-direction design
+// D7): the card of Aujourd'hui, the row of the Bibliothèque and the fiche, on the app's real routes,
+// or a card and a row drawn alone from a real copy.
+import { render } from '@testing-library/react-native';
 import { cleanup, fireEvent, screen } from 'expo-router/testing-library';
 import { act, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import {
   anAnalysedItem,
@@ -32,6 +34,7 @@ import { ItemCard } from '@/features/today/ItemCard';
 import { writeAnswers } from '@/testing/fakeWrites';
 import {
   categoryIconIn,
+  chooseFromMenu,
   ficheProgress,
   goBack,
   inLibraryList,
@@ -47,7 +50,11 @@ import {
   within,
   type App,
 } from '@/testing/renderApp';
+import { contrast } from '@/ui/colour';
 import tokens from '@/ui/theme/tokens.json';
+
+import { hidden, pictureIn } from './__fixtures__/picture';
+import { CoverImage } from './CoverImage';
 
 type Root = Parameters<typeof within>[0];
 
@@ -55,16 +62,17 @@ const { sizes } = tokens;
 const DEV = aCategory(1, 'Dev');
 const C1 = aCover('C1');
 const TITLE = 'Spring Boot 4';
+/** The frame of a fiche without cover: lower than the 16:9 of a cover. */
+const BAND = 5 / 2;
 const IMAGE_MISSING = 'Image disponible avec le réseau';
 
 /** The largest standard text size of iOS, then its first and last accessibility sizes. */
 const LARGEST_STANDARD = 1.353;
 const ACCESSIBILITY_SIZES = [1.786, 3.571];
 
-/** Covers are hidden from VoiceOver, so from the queries too. */
-const hidden = { includeHiddenElements: true };
 const frameIn = (root: Root) => within(root).queryByTestId('cover', hidden);
 const imageIn = (root: Root) => within(root).queryByTestId('cover-image', hidden);
+const patternIn = (root: Root) => within(root).queryByTestId('ink-pattern-image', hidden);
 
 function drawn<T>(found: T | null): T {
   if (found === null) {
@@ -72,12 +80,6 @@ function drawn<T>(found: T | null): T {
   }
   return found;
 }
-
-/** The symbols drawn in the place of the image. */
-const symbolsIn = (root: Root) =>
-  drawn(frameIn(root))
-    .queryAll((node) => /SymbolModule/.test(node.type))
-    .map((node) => node.props.name);
 
 const failToLoad = (root: Root) =>
   fireEvent(drawn(imageIn(root)), 'error', { nativeEvent: { error: 'offline' } });
@@ -92,9 +94,13 @@ const drawCard = (entry: LibraryEntry) => (
 const drawRow = (entry: LibraryEntry) => <ItemRow entry={entry} q="" />;
 
 /** Draws one card, or one row, for each item of a new copy, instead of what was drawn. */
-async function drawAlone(items: Item[], draw: (entry: LibraryEntry) => ReactNode): Promise<void> {
+async function drawAlone(
+  items: Item[],
+  draw: (entry: LibraryEntry) => ReactNode,
+  categories = [DEV],
+): Promise<void> {
   await cleanup();
-  await showEntries({ items, categories: [DEV] }, draw);
+  await showEntries({ items, categories }, draw);
 }
 
 const offline = (server: FakeSyncServer) => {
@@ -124,7 +130,7 @@ afterEach(async () => {
   await tearDown();
 });
 
-describe('The app shows the cover where the item already stands', () => {
+describe('The app shows the cover, or the pattern of the item, in one place', () => {
   const source = {
     uri: `${TEST_SERVER_URL}/api/assets/C1`,
     headers: { Authorization: `Bearer ${TEST_TOKEN}` },
@@ -172,6 +178,10 @@ describe('The app shows the cover where the item already stands', () => {
       .getAllByTestId(/^(cover|fiche-header)$/, hidden)
       .map((part) => part.props.testID);
     expect(parts).toEqual(['cover', 'fiche-header']);
+    // In its place, but not in what cuts the image: the image passes behind it.
+    expect(within(frameIn(fiche())!).getByTestId('ink-line', hidden)).toBeTruthy();
+    const cut = within(fiche()).getByTestId('cover-frame', hidden);
+    expect(within(cut).queryByTestId('ink-line', hidden)).toBeNull();
     // Not a button: nothing is larger than what is shown.
     expect(within(fiche()).queryByRole('button', { name: "Agrandir l'image" })).toBeNull();
   });
@@ -187,48 +197,174 @@ describe('The app shows the cover where the item already stands', () => {
     expect(styleOf(drawn(frameIn(fiche()))).aspectRatio).toBe(2);
   });
 
-  test('An item without cover is shown as before', async () => {
-    const without = anAnalysedItem(techArticleFiche(), { title: 'Sans image' });
-    const older = beforeCovers(anAnalysedItem(techArticleFiche(), { title: 'Copié avant' }));
-    const expectNone = () => {
-      expect(screen.queryAllByTestId('cover', hidden)).toEqual([]);
+  test('An item without cover shows its ink pattern', async () => {
+    const dev = aCategory(1, 'Dev', { display_color: '#3F71D3' });
+    const link = (title: string, overrides: Partial<Item> = {}) =>
+      anAnalysedItem(techArticleFiche(), { title, category_id: 1, ...overrides });
+    const items: [Item, string][] = [
+      [link('Sans image'), 'link'],
+      [beforeCovers(link('Copié avant')), 'link'],
+      [link('Une note', { kind: 'note', url: null }), 'note.text'],
+      [link('Réservé', { is_private: true }), 'link'],
+    ];
+    const onDev = { fill: '#34587C', curves: '#FFFFFF', icon: '#FFFFFF' };
+    const layers = ['ink-pattern', 'icon'];
+    const expectNoImage = () => {
       expect(screen.queryAllByTestId('cover-image', hidden)).toEqual([]);
     };
 
-    await drawAlone([without, older], drawCard);
-    expect(screen.getAllByTestId('reading-card')).toHaveLength(2);
-    expectNone();
-    await drawAlone([without, older], drawRow);
-    expect(screen.getAllByTestId('item-row')).toHaveLength(2);
-    expectNone();
-    for (const item of [without, older]) {
-      await openFiche([item]);
+    for (const [draw, button, side] of [
+      [drawCard, 'reading-card', sizes.row],
+      [drawRow, 'item-row', sizes.target],
+    ] as const) {
+      await drawAlone(
+        items.map(([item]) => item),
+        draw,
+        [dev],
+      );
+      for (const [{ title }, symbol] of items) {
+        const [shown] = screen
+          .getAllByTestId(button)
+          .filter((node) => String(node.props.accessibilityLabel).startsWith(title));
+        expect(pictureIn(shown!)).toMatchObject({
+          layers,
+          drawing: { ...onDev, symbols: [symbol] },
+        });
+        expect(styleOf(drawn(frameIn(shown!)))).toMatchObject({ width: side, height: side });
+      }
+      expectNoImage();
+    }
+    for (const [item, symbol] of items) {
+      await openFiche([item], { content: { categories: [dev] } });
       expect(within(fiche()).getByRole('header', { name: item.title })).toBeVisible();
-      expectNone();
+      expect(pictureIn(fiche())).toMatchObject({
+        layers,
+        drawing: { ...onDev, symbols: [symbol] },
+      });
+      expect(styleOf(drawn(frameIn(fiche()))).aspectRatio).toBe(BAND);
+      expect(within(frameIn(fiche())!).getByTestId('ink-line', hidden)).toBeTruthy();
+      expectNoImage();
     }
   });
 
+  test('An item without category shows its pattern on teal', async () => {
+    await drawAlone([anItem({ title: TITLE })], drawCard);
+
+    const shown = pictureIn(screen.getByTestId('reading-card')).drawing;
+    expect(shown).toMatchObject({ fill: tokens.colors.light.accent, symbols: ['link'] });
+    expect(contrast(String(shown.icon), String(shown.fill))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test('A captured image keeps its own image on its fiche', async () => {
+    const asset = { id: 'A1', content_type: 'image/jpeg', width: 800, height: 600, size: 1_000 };
+    const image = anAnalysedItem(genericExample(), {
+      title: 'Plan du métro',
+      kind: 'image',
+      url: null,
+      category_id: 1,
+      assets: [asset] as unknown as Item['assets'],
+    });
+    await openFiche([image], { content: { categories: [DEV] } });
+
+    expect(within(fiche()).getByTestId('item-image')).toBeVisible();
+    for (const testID of ['cover', 'ink-pattern', 'ink-line']) {
+      expect(within(fiche()).queryByTestId(testID, hidden)).toBeNull();
+    }
+
+    await goBack();
+    expect(pictureIn(row()).drawing).toMatchObject({
+      fill: DEV.display_color,
+      symbols: ['photo'],
+    });
+  });
+
   test('Thumbnails leave their room to the largest texts', async () => {
-    const item = anAnalysedItem(techArticleFiche(), { title: TITLE, cover: C1 });
-    for (const [draw, button] of [
-      [drawCard, 'reading-card'],
-      [drawRow, 'item-row'],
-    ] as const) {
-      await drawAlone([item], draw);
+    const link = { title: TITLE, category_id: 1 };
+    const items = [
+      anAnalysedItem(techArticleFiche(), { ...link, cover: C1 }),
+      anAnalysedItem(techArticleFiche(), link),
+    ];
+    const places = () => screen.queryAllByTestId(/^(cover|ink-pattern)$/, hidden).length;
+    for (const draw of [drawCard, drawRow]) {
+      await drawAlone(items, draw);
       await setFontScale(LARGEST_STANDARD);
-      expect(frameIn(screen.getByTestId(button))).not.toBeNull();
+      // The pattern is under the image too, until it comes.
+      expect(places()).toBe(4);
       for (const size of ACCESSIBILITY_SIZES) {
         await setFontScale(size);
-        expect(frameIn(screen.getByTestId(button))).toBeNull();
+        expect(places()).toBe(0);
       }
       await setFontScale(1);
     }
 
-    await openFiche([item]);
-    for (const size of ACCESSIBILITY_SIZES) {
-      await setFontScale(size);
-      expect(imageIn(fiche())).not.toBeNull();
+    for (const item of items) {
+      await openFiche([item]);
+      for (const size of ACCESSIBILITY_SIZES) {
+        await setFontScale(size);
+        expect(imageIn(fiche()) !== null).toBe(item.cover !== null);
+        expect(patternIn(fiche())).not.toBeNull();
+      }
+      await setFontScale(1);
     }
+  });
+});
+
+describe('An item keeps its own ink pattern', () => {
+  test('The same item has the same pattern everywhere', async () => {
+    const item = anAnalysedItem(techArticleFiche(), { title: TITLE });
+    const everywhere = async () => {
+      const onCard = pictureIn(card()).drawing;
+      await openList({ kind: 'all' });
+      const onRow = pictureIn(row()).drawing;
+      await press(row());
+      const onFiche = pictureIn(fiche()).drawing;
+      // Half as large in a small frame, which shows more of the curves.
+      expect([onCard.width, onRow.width]).toEqual([onFiche.width / 2, onFiche.width / 2]);
+      return [onCard.pattern, onRow.pattern, onFiche.pattern];
+    };
+    const app = await renderApp({
+      content: { items: [item] },
+      writes: (writes) => {
+        writes.networkOff = true;
+      },
+    });
+    const [first, ...others] = await everywhere();
+    expect(others).toEqual([first, first]);
+
+    // To read again, or it has no card any more.
+    await chooseFromMenu('Marquer comme lu');
+    await settle();
+    await chooseFromMenu('Marquer comme non lu');
+    await settle();
+
+    // Offline, on what the copy holds.
+    await renderApp({ relaunch: app, server: offline });
+    expect(await everywhere()).toEqual([first, first, first]);
+  });
+
+  test('a frame cuts its picture, and only a small one draws the curves half as large', async () => {
+    const item = { id: 'I1', cover: null, kind: 'link', colour: null } as const;
+    const places = ['card', 'row', 'review'] as const;
+    await render(
+      <>
+        {places.map((place) => (
+          <View key={place} testID={place}>
+            <CoverImage {...item} place={place} />
+          </View>
+        ))}
+      </>,
+    );
+
+    const widths = places.map((place) => {
+      const shown = screen.getByTestId(place);
+      expect(styleOf(drawn(frameIn(shown)))).toMatchObject({
+        overflow: 'hidden',
+        borderRadius: tokens.radius.tile,
+      });
+      return pictureIn(shown).drawing.width;
+    });
+    const [, , large] = widths;
+    expect(widths).toEqual([large! / 2, large! / 2, large]);
   });
 });
 
@@ -242,7 +378,7 @@ describe('A cover that is not loaded says nothing', () => {
       const frame = styleOf(drawn(frameIn(shown())));
       await failToLoad(shown());
 
-      expect(symbolsIn(shown())).toEqual(['link']);
+      expect(pictureIn(shown()).drawing.symbols).toEqual(['link']);
       expect(imageIn(shown())).toBeNull();
       // The same place, the same size: nothing moves.
       expect(styleOf(drawn(frameIn(shown())))).toEqual(frame);
@@ -254,6 +390,33 @@ describe('A cover that is not loaded says nothing', () => {
     await expectAnIcon(row);
     await press(row());
     await expectAnIcon(fiche);
+  });
+
+  test('a cover stands over the drawing the item has without one, and leaves it when it fails', async () => {
+    const without = anAnalysedItem(techArticleFiche(), { title: TITLE, category_id: 1 });
+    const layers = ['ink-pattern', 'icon'];
+    const expectTheSame = async (show: (item: Item) => Promise<unknown>, shown: () => Root) => {
+      await show(without);
+      const { drawing } = pictureIn(shown());
+
+      await show({ ...without, cover: C1 });
+      // The image goes last, over the whole of the frame.
+      expect(pictureIn(shown())).toEqual({ layers: [...layers, 'cover-image'], drawing });
+      expect(styleOf(drawn(imageIn(shown())))).toMatchObject(StyleSheet.absoluteFill);
+
+      await failToLoad(shown());
+      expect(pictureIn(shown())).toEqual({ layers, drawing });
+    };
+
+    await expectTheSame(
+      (item) => drawAlone([item], drawCard),
+      () => screen.getByTestId('reading-card'),
+    );
+    await expectTheSame(
+      (item) => drawAlone([item], drawRow),
+      () => screen.getByTestId('item-row'),
+    );
+    await expectTheSame((item) => openFiche([item], { content: { categories: [DEV] } }), fiche);
   });
 
   test('A cover is asked again once the network is back', async () => {
@@ -320,8 +483,22 @@ describe('A cover that is not loaded says nothing', () => {
       expect(new Set(labels).size).toBe(1);
       expect(screen.getAllByTestId('cover-image', hidden)).toHaveLength(1);
       // Without the hidden elements, what VoiceOver finds.
-      expect(screen.queryByTestId('cover')).toBeNull();
-      expect(screen.queryByTestId('cover-image')).toBeNull();
+      expect(screen.getAllByTestId('ink-pattern', hidden)).toHaveLength(2);
+      for (const testID of ['cover', 'cover-image', 'ink-pattern', 'ink-pattern-image']) {
+        expect(screen.queryByTestId(testID)).toBeNull();
+      }
+    }
+  });
+
+  test('VoiceOver never meets what is on top of a fiche', async () => {
+    const item = anAnalysedItem(techArticleFiche(), { title: TITLE });
+    for (const cover of [C1, null]) {
+      await openFiche([{ ...item, cover }]);
+
+      expect(imageIn(fiche()) !== null).toBe(cover !== null);
+      for (const testID of ['cover', 'cover-frame', 'cover-picture', 'cover-image', 'ink-line']) {
+        expect(within(fiche()).queryByTestId(testID)).toBeNull();
+      }
     }
   });
 });
@@ -363,13 +540,18 @@ describe('A cover never moves what is read (RG-76)', () => {
     const app = await openFiche([item], accepted);
     await layOutFiche({ templateBottom: 3_000 });
     await scrollFiche(1_100);
+    const band = styleOf(drawn(frameIn(fiche())));
+    expect(band.aspectRatio).toBe(BAND);
 
     await app.syncs({ items: [{ ...item, cover: C1 }] });
-    expect(frameIn(fiche())).toBeNull();
+    expect(imageIn(fiche())).toBeNull();
+    expect(patternIn(fiche())).not.toBeNull();
+    expect(styleOf(drawn(frameIn(fiche())))).toEqual(band);
 
     await goBack();
     await press(row());
     expect(imageIn(fiche())).not.toBeNull();
+    expect(styleOf(drawn(frameIn(fiche()))).aspectRatio).toBe(16 / 9);
   });
 
   test('a cover that came since the last opening of a fiche is shown at this one', async () => {
@@ -387,7 +569,7 @@ describe('A cover never moves what is read (RG-76)', () => {
   test('A cover that comes before there is a fiche shows at once', async () => {
     const item = anItem({ title: 'Tout juste capturé', status: 'extracted' });
     const app = await openFiche([item]);
-    expect(frameIn(fiche())).toBeNull();
+    expect(imageIn(fiche())).toBeNull();
 
     await app.syncs({ items: [{ ...item, cover: C1 }] });
     expect(imageIn(fiche())).not.toBeNull();

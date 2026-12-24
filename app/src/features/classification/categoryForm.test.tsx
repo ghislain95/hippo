@@ -208,7 +208,7 @@ const swatchesShown = () =>
     .map((choice) => choice.props.accessibilityLabel)
     .filter((label) => SWATCHES.includes(label));
 
-describe('Colours are chosen among the swatches of the category palette', () => {
+describe('The colour of a category is chosen among nine swatches', () => {
   test("Nine swatches, and the root's colour for a subcategory", async () => {
     await showShelves({ content: { categories: [aCategory(4, 'Voyages')] } });
 
@@ -229,21 +229,28 @@ describe('Colours are chosen among the swatches of the category palette', () => 
     expect(selected(PARENT_COLOUR)).toBeVisible();
   });
 
-  test('A swatch is sent as its light colour in the dark theme', async () => {
-    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('dark');
-    const app = await showShelves({ content: {} });
-    app.writes.answer(writeAnswers.created(aCategory(12, 'Jardin', { color: '#32851B' })));
-    await openNew();
+  test('A swatch is sent as its stored colour in both themes', async () => {
+    for (const [scheme, drawn] of [
+      ['light', '#4B6A3B'],
+      ['dark', '#A0C08B'],
+    ] as const) {
+      jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue(scheme);
+      const app = await showShelves({ content: {} });
+      app.writes.answer(writeAnswers.created(aCategory(12, 'Jardin', { color: '#32851B' })));
+      await openNew();
 
-    await type('Nom', 'Jardin');
-    await press(button('Vert'));
-    expect(
-      StyleSheet.flatten(within(button('Vert')).getByTestId('swatch').props.style),
-    ).toMatchObject({ backgroundColor: '#76B668' });
-    await press(button('Créer'));
-    await settle();
+      await type('Nom', 'Jardin');
+      await press(button('Vert'));
+      expect(
+        StyleSheet.flatten(within(button('Vert')).getByTestId('swatch').props.style),
+      ).toMatchObject({ backgroundColor: drawn });
+      await press(button('Créer'));
+      await settle();
 
-    expect(sent(app)).toEqual([['POST', '/api/categories', { name: 'Jardin', color: '#32851B' }]]);
+      expect(sent(app)).toEqual([
+        ['POST', '/api/categories', { name: 'Jardin', color: '#32851B' }],
+      ]);
+    }
   });
 
   test('A colour stored in lower case selects its swatch', async () => {

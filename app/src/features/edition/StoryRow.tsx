@@ -135,7 +135,7 @@ export const StoryRow = memo(function StoryRow({
                   width: theme.sizes.dot,
                   height: theme.sizes.dot,
                   borderRadius: theme.radius.pill,
-                  backgroundColor: theme.colors.accent,
+                  backgroundColor: theme.colors.signal,
                 }}
               />
             ) : null}

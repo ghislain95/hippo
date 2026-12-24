@@ -11,16 +11,13 @@ type Props = {
   items: readonly string[];
 };
 
-/** How much a warning tints its box: under `MAX_TINT`, its text keeps its contrast. */
-const WARNING_TINT = 0.1;
-
 /**
  * The warnings of a tip and the pitfalls of an article (H1, E1): each text in its own warning-tinted
  * box, in its order.
  */
 export function WarningList({ items }: Props) {
   const theme = useTheme();
-  const background = tint(theme.colors.warning, theme.colors.surface, WARNING_TINT);
+  const background = tint(theme.colors.warning, theme.colors.surface);
   return (
     <View style={{ gap: theme.spacing.sm }}>
       {items.map((item, index) => (

@@ -58,7 +58,7 @@ Skia stays accepted. What would reopen the choice: a drawing that changes shape 
 
 ### D2. Sources in `app/art/`, results in `app/assets/`, `make art` between them
 
-- `app/art/`: the traces of the mascot as one SVG by pose, the line, the eyelid, the icon and the launch drawings as SVG; `patterns.mjs`, which writes the curves; `render.swift`, which turns an SVG into a PNG of a given size, opaque or not; `build.mjs`, which runs all of it; `README.md` (how to change a drawing). The icon sources, already redrawn from the trace, are copied as they are.
+- `app/art/`: the traces of the mascot as one SVG by pose, the line, the eyelid, the icon and the launch drawings as SVG; `patterns.mjs`, which writes the curves; `render.swift`, which turns an SVG into pixels of a given size, opaque or not; `png.mjs`, which writes them as a PNG with a palette; `build.mjs`, which runs all of it; `README.md` (how to change a drawing). The icon sources, already redrawn from the trace, are copied as they are.
 - `app/assets/art/` and `app/assets/icon/`: the PNG files. Nothing in `app/art/` is imported, so nothing of it enters the app.
 - `make art` needs a Mac (AppKit), is run by hand when a source changes, and is in neither `make generate` nor the CI. It writes `app/art/manifest.json`: the SHA-256 of each source and of each result, with its size in pixels. A test compares the manifest with the files: a source changed without `make art`, or a PNG edited by hand, fails on Linux too.
 - One file by drawing, without `@2x` or `@3x`: every caller gives a size in points, and the file has three pixels a point at the largest use, two for the patterns.
@@ -66,10 +66,10 @@ Skia stays accepted. What would reopen the choice: a drawing that changes shape 
 
 | Drawing | Largest size, points | Files | Measured |
 | --- | --- | --- | --- |
-| Mascot, 4 poses, each for the light theme and with its slate edge for the night | awake 158 × 268, asleep 212 × 250, reading 160 × 268, diving 307 × 200 | 8 | day 447 KB in all; night, at most the same plus 260 KB |
-| Eyelid | the eye | 1 | a few KB |
-| Ink line: what is under it, its stroke | 440 × 52 | 2 | a few KB |
-| Patterns | 640 × 480 | 4 | 565 KB in all |
+| Mascot, 4 poses, each for the light theme and with its slate edge for the night | awake 158 × 268, asleep 212 × 250, reading 160 × 268, diving 307 × 200 | 8 | 260 KB in all, eyelid included |
+| Eyelid | the eye | 1 | 1 KB |
+| Ink line: what is under it, its stroke | 440 × 52 | 2 | 9 KB |
+| Patterns | 640 × 480 | 4 | 308 KB in all |
 
 ### D3. Shades and roles
 
@@ -81,7 +81,7 @@ Skia stays accepted. What would reopen the choice: a drawing that changes shape 
 | `text` | `#1C232B` | `#F5F2EB` | |
 | `textMuted` | `#53616B` | `#94A1AB` | |
 | `border` | `#DDD6C8` | `#303A45` | hairlines, pressed rows |
-| `primary` (new) | `#1C232B` | `#F5F2EB` | the main button |
+| `action` (new) | `#1C232B` | `#F5F2EB` | the main button |
 | `accent` | `#2F6F6D` | `#7DBDB8` | links, selection |
 | `success` | `#3F6B34` | `#9CC08A` | |
 | `warning` | `#7D5A12` | `#E0B65A` | |
@@ -89,10 +89,10 @@ Skia stays accepted. What would reopen the choice: a drawing that changes shape 
 | `signal` (new) | `#D95338` | `#D95338` | what is unread; a mark, never a text |
 
 - Computed (WCAG): the least text contrast on the page, a card or a quiet surface is 4.67:1 (`accent` and `danger` on `soft`, light); `signal` has 3.2:1 at least. The test recomputes them all.
-- `onPrimary` is `background` in both themes: derived in `theme.ts` beside `onAccent`, no token. The share extension's « Réessayer » takes `primary` and already writes with `background`. The three new names reach the extension and the widget by the loop, unused there but the first.
-- `soft` has no caller in this change: it is drawn and checked with the others, because a shade added later would have to be balanced again. The colour type of `ThemedText` leaves out `signal`, `soft` and `primary`.
+- `onAction` is `background` in both themes: derived in `theme.ts` beside `onAccent`, no token. The token is not named `primary`: SwiftUI has a colour of that name. The share extension's « Réessayer » takes `action` and already writes with `background`. The three new names reach the extension and the widget by the loop: « Réessayer » takes `action`, the unread dot of the widget `signal`, and `soft` has no use there.
+- `soft` has no caller in this change: it is drawn and checked with the others, because a shade added later would have to be balanced again. The colour type of `ThemedText` leaves out `signal`, `soft` and `action`.
 - **`MAX_TINT` goes from 12 % to 8 %.** With these shades, a card tinted at 12 % with any colour takes the muted text down to 4.15:1 in the dark theme; at 8 % the least is 4.70:1. Tinted squares are a little paler.
-- `signal` replaces `accent` on the unread dot of a row and of an event. The other uses planned for it (« Garder », the progress of the review) come with their screens.
+- `signal` replaces `accent` on the unread dot of a row, of an event and of the widget. The other uses planned for it (« Garder », the progress of the review) come with their screens.
 
 ### D4. Category colours: stored value, two marks, one fill
 
@@ -119,7 +119,7 @@ Skia stays accepted. What would reopen the choice: a drawing that changes shape 
 
 - `app/assets/fonts/InstrumentSerif-Regular.ttf` (70 KB, from Google Fonts' repository, SIL OFL 1.1) with its `OFL.txt` beside it. Rejected: the npm package `@expo-google-fonts/instrument-serif`, 440 KB with an italic and previews we do not use; a new dependency for one file that will not change.
 - Embedded by the config plugin of `expo-font`, already a dependency: `['expo-font', { fonts: [...] }]` adds the file to the target and to `UIAppFonts` (`expo-font/plugin/build/withFontsIos.js`). No loading at start, no flash. iOS knows it by its family, `Instrument Serif` ([doc](https://docs.expo.dev/versions/v58.0.0/sdk/font/)): `theme.fonts.title`.
-- **`ui/Title.tsx`** wraps `ThemedText`: `size` `heading` (36), `subheading` (26) or `body` (22), from a new `titleSizes` in the tokens. Instrument Serif is narrower than the bold font of iOS by 1.32 at least, measured letter by letter: at 1.3 times the size of today a title never takes more width, so none is cut more than before.
+- **`ui/Title.tsx`** wraps `ThemedText`: `size` `heading` (36), `subheading` (26) or `body` (22), from a new `titleSizes` in the tokens, which also holds the `large` one of the native bars (44). Instrument Serif is narrower than the bold font of iOS by 1.32 on average (`i`, `l`, `I` are not), measured on twenty titles: at 1.3 times the size of today a title never takes more width, so none is cut more than before.
 - **Height**: the font's own line is 1.30 of its size. `Title` gives 1.15 and adds the 0.11 that É needs above the first line as top padding, taken back by a negative margin, both times `fontScale`: React Native writes the baseline from the bottom of a line shorter than the font (`RCTAttributedTextUtils.mm:378`) and draws in the whole view, padding included (`RCTParagraphComponentView.mm`, `drawRect:`). To check on a device.
 - **Missing font**: the style keeps `fontWeight: '700'`. The family has one weight, and iOS gives the nearest without thickening it; if the family is not there, React Native takes the system font at that weight (`RCTFontUtils.mm`, « Failback to system font »). The test of the configuration guards against it.
 - **Who takes it**: the texts now written `heading` or `subheading` with `bold` (`EditionSection`, `EditionView`, `FollowedSection`, `StoryHeader`, `ThreadScreen`, `ItemTitle`, `RelatedFiches`, `SectionTitle`, `stepPages`, `CategoriesHeading`, `NotFoundScreen`, `FoundSource`, `PageTitle`, `ProposalCard`, `ReviewCard`, `ReviewDeck`, `ReviewList`, `ReadingBlock`, `StateMessage`). **Who does not**: the title of an item on a card or a row, the text of a step, an ingredient, the word on a swiped card.
@@ -128,8 +128,8 @@ Skia stays accepted. What would reopen the choice: a drawing that changes shape 
 ### D6. `ui/art/`: three bricks and one hook
 
 - **`Mascot`** `({ pose, height, scroll? })`. `mascotPoses.ts` holds for each pose its two images, its proportions, the place of its eye, and its movement. Movements are CSS animations of Reanimated on `transform`, going and coming: awake ±4 points in 3.5 s, asleep 1 to 1.03 in 4.5 s, reading ±2° in 3 s, diving none (its screen moves it). Blink: a timer shows the eyelid 130 ms every 5.4 s, so nothing is scheduled between two.
-- **`useAmbient`** says whether a decoration may move: screen focused (`useIsFocused`), app active, on screen, no reduced motion, less than a minute since it was last shown. False: the animation is taken away, which puts the mascot at its rest. A paused or absent loop is not scheduled (`react-native-reanimated/Common/cpp/reanimated/CSS/core/CSSLoopAnimation.cpp:27,61,113`); a running one keeps the display link at its full rate (`apple/reanimated/apple/READisplayLink.h:32`): hence the minute, a choice of this design. `scroll` is the position of the screen (`ui/motion/scroll.ts`): the mascot measures its place, and only a crossing goes back to React.
-- **`InkPattern`** `({ id, on, scale })` fills its frame. `patternOf(id)` hashes the identifier into one of four drawings, two mirrors and a centre; each place shows the same drawing around the same centre, at half size on a card and a row. The centre is kept far enough from the edges for the largest frame. At 34 % of `on`.
+- **`useAmbient`** says whether a decoration may move: screen focused (`useIsFocused`), app active, on screen, no reduced motion, less than a minute since it was last shown. False: the animation is taken away, which puts the mascot at its rest; it ends by itself there a little before the minute, so that it never jumps. A paused or absent loop is not scheduled (`react-native-reanimated/Common/cpp/reanimated/CSS/core/CSSLoopAnimation.cpp:27,61,113`); a running one keeps the display link at its full rate (`apple/reanimated/apple/READisplayLink.h:32`): hence the minute, a choice of this design. `scroll` is the position of the screen (`ui/motion/scroll.ts`): the mascot measures its place, and only a crossing goes back to React. It is measured when it is laid out only: under a block whose height changes, `scroll` is not given, and the minute is enough.
+- **`InkPattern`** `({ id, on, scale })` fills its frame. `patternOf(id)` hashes the identifier into one of four drawings, two mirrors and a centre; each place shows the same drawing around the same centre, at half size on a card and a row. The centre is kept far enough from the edges for the largest frame at 440 points; on a wider screen (a folding iPhone) the drawing grows with the window. At 34 % of `on`.
 - **`InkLine`** `({ below? })`: two masks, one tinted with the page, the other with `text`, at the bottom of its parent, over its last points.
 
 ### D7. Without an image: the pattern, where the cover stands
@@ -161,7 +161,7 @@ A wave strip and the thread are new sources in `app/art/`, not a new way.
 
 ## Tests
 
-- jest: scenarios of the four deltas; contrasts computed from `tokens.json` and the palette; `patternOf` on forty identifiers and on the frames of 375 and 440 points; the manifest. `Mascot` runs the real engine of Reanimated (`docs/dev/testing.md`, « Écrans et navigation »).
+- jest: scenarios of the four deltas; contrasts computed from `tokens.json` and the palette; `patternOf` on forty identifiers and on the frames of 375, 440, 466 and 669 points; the manifest. `Mascot` runs the real engine of Reanimated (`docs/dev/testing.md`, « Écrans et navigation »).
 - Tests that hold the former values change with them: `colour.test.ts`, `categoryPalette.test.ts`, `CategoryIcon.test.tsx`, `appearance.test.tsx`, `covers.test.tsx`, `FicheCover.test.tsx`. None is deleted.
 
 ## To check on a device
@@ -172,6 +172,7 @@ One grouped check, light and dark, once every slice is there:
 - The pattern on a row, a card, a card of the review and a fiche; the ink line under a photograph.
 - The three icons, small, and the launch screen in both appearances.
 - Scrolling a list of a hundred rows without cover.
+- Scrolling a list of rows whose covers are already in the cache: the coloured surface under each may blink before the image is drawn.
 - The mascot has no screen here: its movement and its cost in battery are checked with E10-03.
 
 ## Objections raised against this design
@@ -187,3 +188,4 @@ One grouped check, light and dark, once every slice is there:
 - **Memory**: a pattern takes 4.9 MB once decoded, 20 MB for the four. iOS loads a bundled image once for the whole app (`RCTLocalAssetImageLoader.mm:39`). If a list of a hundred rows shows it on a device, the patterns go down to 480 × 360 points.
 - **A test per screen reads colours**: the change of values touches many files. It is one slice, values only, so that a red test has one possible cause.
 - **`web-supplement`** may merge before: no file in common but the docs and `docs/adr/README.md`; ADR-0055 is its own.
+- **A short fiche without cover** starts some 150 to 175 points lower. One that just fitted on the screen no longer does: it is « Lu » once scrolled to its end, no longer by being left (RG-76). Its rule does not change.

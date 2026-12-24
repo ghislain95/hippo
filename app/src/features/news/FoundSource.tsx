@@ -7,6 +7,7 @@ import { Button } from '@/ui/Button';
 import { ChoiceSegment, type SegmentOption } from '@/ui/ChoiceSegment';
 import { RowGroup } from '@/ui/RowGroup';
 import { ThemedText } from '@/ui/ThemedText';
+import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import {
@@ -87,9 +88,7 @@ function HeldSource({ mode, choices, editable, found, sending, onSending, feedId
   };
   return (
     <ResultCard title={sheetTexts.held} text={heldText(choices, feed)}>
-      <ThemedText size="subheading" weight="bold">
-        {name}
-      </ThemedText>
+      <Title size="subheading">{name}</Title>
       {topic !== null && canBeTied ? (
         <Button
           label={tieText(topic.name)}
@@ -248,9 +247,7 @@ function FoundCard({ found, isRefused }: { found: FoundFeed; isRefused: boolean 
           description,
         )}
       >
-        <ThemedText size="subheading" weight="bold">
-          {found.name}
-        </ThemedText>
+        <Title size="subheading">{found.name}</Title>
         <ThemedText size="callout" color="textMuted">
           {description}
         </ThemedText>

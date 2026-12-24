@@ -2,6 +2,8 @@ import { screen } from 'expo-router/testing-library';
 import * as ReactNative from 'react-native';
 
 import { aCategory, aContentType, anItem, aTag } from '@/features/offline/__fixtures__/builders';
+import { aStory, showEdition, story } from '@/features/edition/__fixtures__/edition';
+import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import {
   allTexts,
@@ -17,6 +19,7 @@ import {
   styleOf,
   tabBarTint,
   unfoldAll,
+  within,
 } from '@/testing/renderApp';
 import { contrast } from '@/ui/colour';
 
@@ -79,6 +82,42 @@ describe('The theme follows the iOS appearance', () => {
   });
 });
 
+describe('Ink acts, teal links, vermilion signals', () => {
+  test('The main button is in ink', async () => {
+    for (const [scheme, ink, page] of [
+      ['light', '#1C232B', '#F5F2EB'],
+      ['dark', '#F5F2EB', '#14191F'],
+    ] as const) {
+      mockColorScheme = scheme;
+      await renderApp({ server: (server) => server.answer(answers.noAnswer()) });
+
+      const retry = inTab('today').getByRole('button', { name: 'Réessayer' });
+      expect(styleOf(retry)).toMatchObject({ backgroundColor: ink, borderColor: ink });
+      expect(styleOf(within(retry).getByText('Réessayer')).color).toBe(page);
+      expect(tokens.colors[scheme].background).toBe(page);
+    }
+  });
+
+  test('What is unread is marked in vermilion', async () => {
+    const vermilion = { backgroundColor: '#D95338' };
+    for (const scheme of ['light', 'dark'] as const) {
+      mockColorScheme = scheme;
+      await showEdition(
+        { general: [aStory('Arvenel vote son budget')] },
+        { content: { items: [anItem({ title: 'Tarte tatin' })] } },
+      );
+
+      const event = story('Arvenel vote son budget');
+      expect(within(event).getByTestId('unread-dot')).toHaveStyle(vermilion);
+      expect(event.props.accessibilityLabel).toMatch(/, non lue$/);
+
+      await openList({ kind: 'all' });
+      const row = inLibraryList().getByRole('button', { name: /^Tarte tatin, .*à lire$/ });
+      expect(within(row).getByLabelText('À lire')).toHaveStyle(vermilion);
+    }
+  });
+});
+
 describe('A category colour is drawn in the shade of the theme', () => {
   /** The colour of the icon on the row, in a list, of an item of a category coloured `colour`. */
   async function iconColourOf(scheme: 'light' | 'dark', colour: string): Promise<unknown> {
@@ -95,11 +134,11 @@ describe('A category colour is drawn in the shade of the theme', () => {
   }
 
   test('A palette colour keeps its light shade in the light theme', async () => {
-    expect(await iconColourOf('light', '#3F71D3')).toBe('#3F71D3');
+    expect(await iconColourOf('light', '#3F71D3')).toBe('#34587C');
   });
 
   test('A palette colour takes its dark pair in the dark theme', async () => {
-    expect(await iconColourOf('dark', '#3F71D3')).toBe('#7BA7F8');
+    expect(await iconColourOf('dark', '#3F71D3')).toBe('#8FB3D6');
   });
 
   test('A colour outside the palette is lightened in the dark theme', async () => {
@@ -111,6 +150,14 @@ describe('A category colour is drawn in the shade of the theme', () => {
     expect(contrast(String(drawn), tokens.colors.dark.surface)).toBeGreaterThan(
       contrast('#3A5BC7', tokens.colors.dark.surface),
     );
+  });
+
+  test('A colour outside the palette is darkened in the light theme', async () => {
+    const drawn = String(await iconColourOf('light', '#FFFF00'));
+
+    expect(drawn).toBe('#737300');
+    expect(contrast(drawn, '#000000')).toBeLessThan(contrast('#FFFF00', '#000000'));
+    expect(contrast(drawn, tokens.colors.light.surface)).toBeGreaterThanOrEqual(4.5);
   });
 });
 
@@ -142,7 +189,10 @@ describe('Text sizes follow the iOS text size setting', () => {
         items: [item, reading, anItem({ tag_ids: [1, 3] })],
       },
     });
-    const sizes: number[] = Object.values(tokens.textSizes);
+    const sizes: number[] = [
+      ...Object.values(tokens.textSizes),
+      ...Object.values(tokens.titleSizes),
+    ];
     const check = (atLeast: number) => {
       const texts = allTexts();
       expect(texts.length).toBeGreaterThanOrEqual(atLeast);

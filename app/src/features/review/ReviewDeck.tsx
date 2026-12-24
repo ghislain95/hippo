@@ -17,6 +17,7 @@ import { TrackedScrollView } from '@/ui/motion/TrackedScrollView';
 import { ScrollToTop } from '@/ui/ScrollToTop';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
+import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useFocusWhen } from '@/ui/useFocusWhen';
 
@@ -274,9 +275,7 @@ function LastPage({
       accessibilityRole="header"
       accessibilityLabel={deckTexts.end}
     >
-      <ThemedText size="heading" weight="bold">
-        {deckTexts.end}
-      </ThemedText>
+      <Title size="heading">{deckTexts.end}</Title>
     </View>,
     nothing === null ? null : (
       <ThemedText key="nothing" color="textMuted">

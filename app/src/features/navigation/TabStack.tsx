@@ -4,14 +4,16 @@ import type { ReactNode } from 'react';
 
 import { TabFocusContext } from '@/features/offline/tabFocus';
 import { headerIcon } from '@/ui/headerIcon';
+import { useBarTitles } from '@/ui/largeTitle';
 import { useTheme } from '@/ui/theme/useTheme';
 
 /**
- * The stack of a tab: large titles, « Capturer » then « Réglages » at its top, and whether the tab is
- * the one shown (even below a sheet), for the reads of the copy.
+ * The stack of a tab: large titles in the title font, « Capturer » then « Réglages » at its top, and
+ * whether the tab is the one shown (even below a sheet), for the reads of the copy.
  */
 export function TabStack({ children }: { children: ReactNode }) {
   const theme = useTheme();
+  const barTitles = useBarTitles();
   const router = useRouter();
   const route = useRoute();
   const focused = useNavigationState((state) => state.routes[state.index]?.key === route.key);
@@ -20,6 +22,7 @@ export function TabStack({ children }: { children: ReactNode }) {
     <TabFocusContext.Provider value={focused}>
       <Stack
         screenOptions={{
+          ...barTitles,
           headerLargeTitleEnabled: true,
           contentStyle: { backgroundColor: theme.colors.background },
           unstable_headerRightItems: () => [

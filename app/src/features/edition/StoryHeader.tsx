@@ -4,6 +4,7 @@ import { View, type ViewInstance } from 'react-native';
 import { followMark } from '@/features/follow/view';
 import { useFollows } from '@/features/offline/useFollows';
 import { ThemedText } from '@/ui/ThemedText';
+import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { sectionOf } from './navigation';
@@ -39,9 +40,7 @@ export function StoryHeader({ story, edition, ref }: Props) {
         </ThemedText>
       )}
       <View ref={ref} accessible accessibilityRole="header" accessibilityLabel={story.title}>
-        <ThemedText size="heading" weight="bold">
-          {story.title}
-        </ThemedText>
+        <Title size="heading">{story.title}</Title>
       </View>
     </View>
   );

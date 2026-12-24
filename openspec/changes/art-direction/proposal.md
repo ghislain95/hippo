@@ -37,7 +37,7 @@ Ghislain chose the art direction: a palette of ink and paper, titles in Instrume
 ## Impact
 
 - **AI cost, private items, persisted data, API contract, prompt and fiche schemas**: none. The pattern of an item is drawn on the iPhone from its identifier; nothing is asked nor sent, for a private item as for another.
-- **What changes for the user beyond colours**: every card and row now has a picture place, so a title has less width there, as it already does for an item with a cover; the fiche of a link without image and of a note starts about 140 points lower.
+- **What changes for the user beyond colours**: every card and row now has a picture place, so a title has less width there, as it already does for an item with a cover; the fiche of a link without image and of a note starts some 150 to 175 points lower.
 - **Dependencies**: none for the drawings nor the font. One for the launch screen, `expo-splash-screen` (see below).
 - **App**: one new build and install (font, icon, launch screen).
 - **User QA: yes**, by daily use.

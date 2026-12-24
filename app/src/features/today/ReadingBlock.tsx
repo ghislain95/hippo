@@ -4,6 +4,7 @@ import { useOpenLibrary } from '@/features/library/openLibrary';
 import type { LibraryEntry } from '@/features/offline/queries';
 import { DEFAULT_GESTURES, useGestures } from '@/features/offline/useGestures';
 import { ThemedText } from '@/ui/ThemedText';
+import { Title } from '@/ui/Title';
 import { useLineFocus } from '@/ui/useLineFocus';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -38,9 +39,7 @@ export function ReadingBlock({ entries, total }: Props) {
     <View style={{ gap: theme.spacing.md }}>
       <View style={[styles.header, { columnGap: theme.spacing.md }]}>
         <View ref={endLine} accessible accessibilityRole="header" accessibilityLabel={TITLE}>
-          <ThemedText size="subheading" weight="bold">
-            {TITLE}
-          </ThemedText>
+          <Title size="subheading">{TITLE}</Title>
         </View>
         <Pressable
           accessibilityRole="button"
