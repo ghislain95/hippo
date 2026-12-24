@@ -135,9 +135,9 @@ A name too long for the bar is cut by iOS in the large title, as today; its tile
 3. Curves darker than the fill (lighter on the ochre), where the mock-up has them light: with light ones, the texts fail.
 4. The items of a page stay in rows, not in the grid of covers of the mock-up.
 5. The native large title stays on the page of a category; no zoom from the tile.
-6. Shortcuts, « Tous les éléments », « Liste de courses », types and tags are not redrawn; the tab bar does not shrink.
+6. Shortcuts, but for their place when a name has no room (two by two, `shortcutColumns`), « Tous les éléments », « Liste de courses », types and tags are not redrawn; the tab bar does not shrink.
 7. « Les derniers rangés », in the mock-up, is not added: it would be a new feature.
-8. RG-131 gets a dated precision, in French, with this meaning: at the standard text sizes the roots are tiles in their colour, what a tile unfolds comes under its line, and the page of a category opens on a header in its colour. No new rule number.
+8. RG-131 gets a dated precision, in French, with this meaning: at the standard text sizes the roots are tiles in their colour, what a tile unfolds comes under its line, and, written with group 5, the page of a category opens on a header in its colour. No new rule number.
 
 ## Risks
 

@@ -18,7 +18,8 @@ const ACCENT_ROOM = 0.11;
 
 /**
  * A title of the app, in the title font (art-direction design D5): of a screen, a fiche, a section
- * or a message. The title of an item on a card or a row is a text. Bold, which iOS gives in its own
+ * or a message, and the name of a category on its tile. The title of an item on a card or a row is a
+ * text. Bold, which iOS gives in its own
  * font if this one is missing; the font has one weight and is not thickened.
  */
 export function Title({ size, style, ...props }: Props) {

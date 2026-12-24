@@ -81,7 +81,8 @@ describe('Titles are in the title font', () => {
       content: { categories: [aCategory(1, 'Dev')], items: [anItem({ category_id: 1 })] },
     });
     await pressTab('library');
-    expect(titlesOf('library-list')).toEqual(['Catégories']);
+    // The name of a category on its tile, not its number.
+    expect(titlesOf('library-list')).toEqual(['Catégories', 'Dev']);
 
     await openFiche([anAnalysedItem(techArticleFiche(), { title: 'Un article fictif' })]);
     expect(titlesOf('fiche-scroll')).toEqual([

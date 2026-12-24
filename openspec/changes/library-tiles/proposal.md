@@ -13,6 +13,7 @@ The library is where everything filed is found again, and it is a list of grey r
 - **The root categories are tiles**, two by two, in the colour of the category, with its own ink curves, its icon, its name in the title font, its number of items, and « 2 proposées » when it hides some. All the tiles of a row have the same size; the size never tells the number.
 - **A tile with subcategories unfolds in place**: they come right under its row, « Tout <name> » first, and unfold further as today, at any depth. A tile without subcategory opens its page. Nothing takes one more touch than today.
 - **One column** when the iPhone is narrow or the text larger; at the accessibility text sizes, the rows of today.
+- **The shortcuts stand two by two** where a name would be cut in the middle of the word, as « Épinglés » is today on an iPhone 375 points wide with the text at its largest standard size.
 - **The curves glide a little** with the scroll, and only with it; not with reduced motion.
 - **The page of a category opens on a header in its colour**: its title, its icon, its path, its number and its subcategories, ended by the ink line. Its items stay in rows, under their bands.
 - Everything else on the shelves keeps its place, its order, its words and its gestures. The table of `design.md` follows each feature.
@@ -24,8 +25,9 @@ The library is where everything filed is found again, and it is a list of grey r
 None.
 
 ### Modified Capabilities
-- `library-shelves`: the roots in tiles, where what they unfold is shown, the glide of the curves.
+- `library-shelves`: the roots in tiles, where what they unfold is shown, the glide of the curves, the shortcuts two by two when a name has no room.
 - `library`: the header of the page of a category.
+- `category-arrangement`: the order of the shelves in tiles, where what two roots unfold comes under their line.
 - `ink-drawings`: the pattern of a category.
 - `app-shell`: the icon of a category on its tile and its header; the title font on a tile.
 

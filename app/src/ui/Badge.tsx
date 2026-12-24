@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Icon, type IconName } from './Icon';
 import { ThemedText } from './ThemedText';
@@ -11,6 +11,17 @@ type Props = {
   icon?: IconName;
   dashed?: boolean;
 };
+
+const BORDER = 1;
+/** The height of a line, in sizes of its text: a little more than iOS's own. */
+const LINE = 1.2;
+
+/** The height of a badge: kept where one comes and goes, so that nothing around it moves. */
+export function useBadgeHeight(): number {
+  const { spacing, textSizes } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  return LINE * textSizes.caption * fontScale + 2 * (spacing.xxs + BORDER);
+}
 
 /**
  * A badge of a card: on the surface, with a border. On its own tint, its text would lose its
@@ -45,6 +56,6 @@ const styles = StyleSheet.create({
   badge: {
     alignItems: 'center',
     flexDirection: 'row',
-    borderWidth: 1,
+    borderWidth: BORDER,
   },
 });

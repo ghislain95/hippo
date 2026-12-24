@@ -73,7 +73,33 @@ describe('The icon of a category is shown wherever the category is', () => {
     await showShelves({ content: { categories: CATEGORIES } });
 
     const icons = ['Tech', 'Dev', 'Go', 'Photo'].map((name) => categoryIconIn(shelfRow(name)));
+    // The roots on their tile, bare, in what is written there; the others in their own colour.
+    expect(['Tech', 'Photo'].map((name) => styleOf(shelfRow(name)).backgroundColor)).toEqual([
+      BLUE,
+      COPPER,
+    ]);
     expect(icons).toEqual([
+      { symbol: 'desktopcomputer', colour: '#FFFFFF', size: body, square: null },
+      {
+        symbol: 'chevron.left.forwardslash.chevron.right',
+        colour: VIOLET,
+        size: callout,
+        square: null,
+      },
+      {
+        symbol: 'chevron.left.forwardslash.chevron.right',
+        colour: VIOLET,
+        size: callout,
+        square: null,
+      },
+      { symbol: 'folder', colour: '#FFFFFF', size: body, square: null },
+    ]);
+  });
+
+  test('Every list of categories shows the same icons', async () => {
+    const item = anItem({ title: 'Un cliché', category_id: 4 });
+    await showShelves({ content: { categories: CATEGORIES, items: [item] } });
+    const expected: DrawnIcon[] = [
       { symbol: 'desktopcomputer', colour: BLUE, size: body, square: tint(BLUE, surface) },
       {
         symbol: 'chevron.left.forwardslash.chevron.right',
@@ -81,34 +107,18 @@ describe('The icon of a category is shown wherever the category is', () => {
         size: callout,
         square: null,
       },
-      {
-        symbol: 'chevron.left.forwardslash.chevron.right',
-        colour: VIOLET,
-        size: callout,
-        square: null,
-      },
-      { symbol: 'folder', colour: COPPER, size: body, square: tint(COPPER, surface) },
-    ]);
-    const [square] = shelfRow('Tech').queryAll((node) => node.props.testID === 'category-icon');
-    expect(styleOf(square!).borderRadius).toBe(tokens.radius.tile);
-  });
+    ];
 
-  test('Every list of categories shows the same icons', async () => {
-    const item = anItem({ title: 'Un cliché', category_id: 4 });
-    await showShelves({ content: { categories: CATEGORIES, items: [item] } });
-    const expected = ['Tech', 'Dev'].map((name) => categoryIconIn(shelfRow(name)));
-    expect(expected).not.toContain(null);
-
-    const listed = () =>
-      ['Tech', 'Dev'].map((name) =>
-        // By its label: a row of « Organiser » that does not unfold is no button.
-        categoryIconIn(screen.getByLabelText(new RegExp(`^${name}(, |$)`))),
-      );
+    // By its label: a row of « Organiser » that does not unfold is no button.
+    const rowOf = (name: string) => screen.getByLabelText(new RegExp(`^${name}(, |$)`));
+    const listed = () => ['Tech', 'Dev'].map((name) => categoryIconIn(rowOf(name)));
 
     for (const url of ['/merge/category/4', '/move/4', '/arrange?unfolded=9'] as const) {
       await act(async () => router.push(url));
       await settle();
       expect(listed()).toEqual(expected);
+      const [square] = rowOf('Tech').queryAll((node) => node.props.testID === 'category-icon');
+      expect(styleOf(square!).borderRadius).toBe(tokens.radius.tile);
       await act(async () => router.back());
     }
 
@@ -237,11 +247,17 @@ describe('The icon of a category has one form by place', () => {
       expect(sizes[1]).toBeGreaterThan(sizes[0] ?? 0);
       expect(sizes[2]).toBeGreaterThan(sizes[1] ?? 0);
     }
-    expect(drawn.map(([tech]) => tech?.square)).toEqual([
-      tint(BLUE, surface),
-      tint(BLUE, surface),
-      null,
-    ]);
+    expect(drawn.at(-1)?.map((icon) => icon?.square)).toEqual([null, null]);
+
+    // Where a root has its square, it loses it at the same size.
+    await act(async () => router.push('/arrange'));
+    await settle();
+    const squares: unknown[] = [];
+    for (const scale of [1, 1.353, 3.571]) {
+      await setFontScale(scale);
+      squares.push(categoryIconIn(screen.getByLabelText(/^Tech(, |$)/))?.square);
+    }
+    expect(squares).toEqual([tint(BLUE, surface), tint(BLUE, surface), null]);
   });
 
   test('VoiceOver reads no icon', async () => {

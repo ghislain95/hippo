@@ -1,0 +1,149 @@
+import { Fragment, type ReactElement } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { CategoryTree } from '@/features/classification/tree/CategoryTree';
+import type { ShownCategory } from '@/features/classification/tree/shownRows';
+import { tileLines, type TilePanel } from '@/features/classification/tree/tileLines';
+import { useListAround } from '@/features/library/followedList';
+import { categoryColour } from '@/ui/colour';
+import { useGlide, useLaidOut, type LaidOut } from '@/ui/motion/scroll';
+import { useTheme } from '@/ui/theme/useTheme';
+
+import { categoryControl, type CategoryGestures } from './categoryControl';
+import { CategoryRows, WholeCategory } from './CategoryRows';
+import { CategoryTile } from './CategoryTile';
+
+type Props = {
+  /** The line above the tiles, « Catégories ». */
+  heading: ReactElement;
+  rows: ShownCategory[];
+  /** How many tiles stand on a line (`columnsFor`). */
+  columns: number;
+  gestures: CategoryGestures;
+  reducedMotion: boolean;
+};
+
+/**
+ * The roots in lines of tiles, in the order of the user (RG-132), each line followed by what its tiles
+ * unfold (library-tiles design D2): nothing above a tile just touched moves, nor does the tile. In the
+ * header of an `ItemList`, whose scroll moves the curves (design D3).
+ */
+export function CategoryTiles({ heading, rows, columns, gestures, reducedMotion }: Props) {
+  const theme = useTheme();
+  // Followed from the top of the list: a block that comes above the categories moves the lines too.
+  const section = useLaidOut(useListAround().bar);
+  const lines = useLaidOut(section.top);
+  return (
+    <View testID="tiles-section" onLayout={section.onLayout} style={{ gap: theme.spacing.xs }}>
+      {heading}
+      <View testID="tile-lines" onLayout={lines.onLayout} style={{ gap: theme.spacing.md }}>
+        {tileLines(rows, columns).map(({ tiles, panels }, index) => (
+          // By its place: a line keeps its tiles, each by its category, when a number changes.
+          <Fragment key={index}>
+            <TileLine
+              tiles={tiles}
+              above={lines.top}
+              gestures={gestures}
+              reducedMotion={reducedMotion}
+            />
+            {panels.map((panel) => (
+              <Panel
+                key={panel.root.category.id}
+                panel={panel}
+                gestures={gestures}
+                reducedMotion={reducedMotion}
+              />
+            ))}
+          </Fragment>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+type LineProps = {
+  tiles: ShownCategory[];
+  /** Where the lines are. */
+  above: LaidOut['top'];
+  gestures: CategoryGestures;
+  reducedMotion: boolean;
+};
+
+/** One or two tiles beside each other, whose curves glide by one style. */
+function TileLine({ tiles, above, gestures, reducedMotion }: LineProps) {
+  const theme = useTheme();
+  const line = useLaidOut(above);
+  const glide = useGlide(useListAround().distance, line);
+  return (
+    <View
+      testID="tile-line"
+      onLayout={line.onLayout}
+      style={[styles.line, { gap: theme.spacing.md }]}
+    >
+      <CategoryTree rows={tiles} reducedMotion={reducedMotion}>
+        {(row, category, place) => (
+          // The actions of the context menu are views beside the tile (`display: 'contents'` in
+          // expo-router): on the line itself, each would take a gap.
+          <View style={styles.place}>
+            <CategoryTile
+              name={row.name}
+              count={row.count}
+              badge={row.badge}
+              expanded={row.expanded}
+              reducedMotion={reducedMotion}
+              category={category}
+              wide={tiles.length === 1}
+              glide={glide}
+              {...categoryControl(row, category, place, gestures)}
+            />
+          </View>
+        )}
+      </CategoryTree>
+    </View>
+  );
+}
+
+type PanelProps = {
+  panel: TilePanel;
+  gestures: CategoryGestures;
+  reducedMotion: boolean;
+};
+
+/** What a tile unfolds, as wide as the shelves and edged with its colour: which of two is told. */
+function Panel({ panel: { root, rows }, gestures, reducedMotion }: PanelProps) {
+  const theme = useTheme();
+  return (
+    <View
+      testID="tile-panel"
+      style={[
+        styles.panel,
+        {
+          borderColor: categoryColour(
+            root.category.display_color,
+            theme.scheme,
+            theme.colors.accent,
+          ),
+          borderRadius: theme.radius.card,
+          backgroundColor: theme.colors.surface,
+        },
+      ]}
+    >
+      <WholeCategory category={root.category} depth={1} first onOpen={gestures.open} />
+      <CategoryRows rows={rows} gestures={gestures} reducedMotion={reducedMotion} under />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  // The tiles of a line are as wide as one another, and as high as the highest.
+  line: {
+    flexDirection: 'row',
+  },
+  place: {
+    flex: 1,
+  },
+  panel: {
+    borderWidth: 2,
+    overflow: 'hidden',
+  },
+});
