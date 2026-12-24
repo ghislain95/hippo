@@ -7,8 +7,8 @@ import { useMornings } from '@/features/offline/useEditions';
 import { formatDateAlone, parisTime } from '@/ui/dates';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/motion/Pressable';
-import { Notice } from '@/ui/Notice';
 import { Screen } from '@/ui/Screen';
+import { StateMessage } from '@/ui/StateMessage';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useNow } from '@/ui/useNow';
@@ -30,7 +30,7 @@ export function PastEditionsScreen() {
       {gate !== 'content' ? (
         <CopyGate gate={gate} />
       ) : mornings === null ? null : mornings.length === 0 ? (
-        <Notice icon="newspaper" text={editionTexts.noPastMorning} />
+        <StateMessage icon="newspaper" title={editionTexts.noPastMorning} />
       ) : (
         <View
           style={[

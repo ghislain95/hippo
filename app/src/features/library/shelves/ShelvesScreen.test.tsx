@@ -1145,12 +1145,12 @@ describe('The search of the shelves covers the whole library', () => {
     expect(activeFilters()).toEqual(['Épinglés', 'Recette']);
   });
 
-  test('« Retirer les filtres » shows the shelves again', async () => {
+  test('« Effacer la recherche » shows the shelves again', async () => {
     await showShelves({ content: { categories: [CUISINE], items: [anItem()] } });
     await search('zanzibar');
     const before = searchCommands().length;
 
-    await press(button('Retirer les filtres'));
+    await press(button('Effacer la recherche'));
 
     expect(searchCommands().slice(before)).toEqual(['cancelSearch']);
     expect(row('Cuisine')).toBeVisible();

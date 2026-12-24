@@ -10,19 +10,14 @@ import {
 
 import type { CaptureToSend } from '@/features/offline/captures';
 import { useCaptureActions } from '@/features/offline/useCaptures';
-import { Icon, type IconName } from '@/ui/Icon';
+import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
 
+import { kindIcons } from './kindIcons';
 import { captureTexts, choicesOf, contentOf, stateText, toSendTexts } from './texts';
-
-const kindIcons: Record<CaptureToSend['kind'], IconName> = {
-  link: 'link',
-  image: 'photo',
-  note: 'note.text',
-};
 
 type Props = {
   capture: CaptureToSend;

@@ -192,7 +192,7 @@ export function ReviewScreen() {
     content = (
       <Message>
         <StateMessage icon={state.icon} title={state.title} text={state.text}>
-          {state.retry ? <Button label="Réessayer" onPress={retry} /> : null}
+          <Button label="Réessayer" onPress={retry} />
         </StateMessage>
       </Message>
     );
@@ -211,7 +211,7 @@ export function ReviewScreen() {
     content = (
       <Message>
         <WritePending pending={pending} />
-        <StateMessage icon="checkmark" title="Rien de neuf" text={nothing} />
+        <StateMessage mascot="asleep" title="Rien de neuf" text={nothing} />
       </Message>
     );
   } else if (listShown) {

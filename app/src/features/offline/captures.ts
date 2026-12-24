@@ -83,9 +83,20 @@ export type CaptureToSend = {
   | { kind: 'image'; format: ImageFormat; size: number }
 );
 
-/** What the app says once about a capture (RG-04, RG-06, RG-15). */
+/**
+ * What the engine tells once about a capture (RG-04, RG-06, RG-15), nothing of its content. Told
+ * once the answer is recorded.
+ */
 export type CaptureNotice =
   /** The very first sending of a link was answered `200`: it was already in Hippo. */
-  | { kind: 'duplicate'; itemId: string | null; withNote: boolean; isPrivate: boolean }
+  | {
+      kind: 'duplicate';
+      clientId: string;
+      itemId: string | null;
+      withNote: boolean;
+      isPrivate: boolean;
+    }
+  /** The server accepted any other capture, or refused it: it is not sent again. */
+  | { kind: 'settled'; clientId: string; accepted: boolean }
   /** iOS deleted the image of one or more captures before they were sent: they were dropped. */
   | { kind: 'imageLost' };

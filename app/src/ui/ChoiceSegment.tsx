@@ -1,11 +1,17 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { Icon, type IconName } from './Icon';
 import { ThemedText } from './ThemedText';
 import { useAccessibilityTextSize } from './textScale';
 import { useTheme } from './theme/useTheme';
 
-export type SegmentOption<T extends string> = { value: T; label: string };
+export type SegmentOption<T extends string> = {
+  value: T;
+  label: string;
+  /** Before the label, decorative. */
+  icon?: IconName;
+};
 
 type Props<T extends string> = {
   /** What VoiceOver calls the group of tabs. */
@@ -50,7 +56,7 @@ export function ChoiceSegment<T extends string>({
         },
       ]}
     >
-      {options.map(({ value, label }) => {
+      {options.map(({ value, label, icon }) => {
         const chosen = value === selected;
         return (
           <Pressable
@@ -65,6 +71,7 @@ export function ChoiceSegment<T extends string>({
             }}
             style={({ pressed }) => [
               styles.segment,
+              icon !== undefined && [styles.withIcon, { gap: theme.spacing.xs }],
               {
                 flexBasis: stacked ? undefined : 0,
                 minHeight: theme.sizes.target,
@@ -80,11 +87,14 @@ export function ChoiceSegment<T extends string>({
               },
             ]}
           >
+            {icon === undefined ? null : (
+              <Icon name={icon} size="callout" color={disabled ? 'textMuted' : 'text'} />
+            )}
             <ThemedText
               size="callout"
               weight={chosen ? 'semibold' : 'regular'}
               color={disabled ? 'textMuted' : 'text'}
-              style={styles.label}
+              style={[styles.label, icon !== undefined && styles.labelWithIcon]}
               onTextLayout={({ nativeEvent }) => {
                 if (!stacked && nativeEvent.lines.length > 1) {
                   setWrappedAt(fontScale);
@@ -109,7 +119,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  withIcon: {
+    flexDirection: 'row',
+  },
   label: {
     textAlign: 'center',
+  },
+  labelWithIcon: {
+    flexShrink: 1,
   },
 });

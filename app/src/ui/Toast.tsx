@@ -23,6 +23,8 @@ const RISE_MS = 180;
 export type Toast = {
   /** What the action did, or why it did nothing. */
   text: string;
+  /** A touch on it closes it: a long one covers the screen at the largest text sizes. */
+  closesOnTouch?: boolean;
   /** Brings back what was before the action; without it, no « Annuler ». */
   undo?: () => void;
 };
@@ -78,13 +80,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ShowContext.Provider value={show}>
       <View style={styles.fill}>
         {children}
-        {shown === null ? null : <ToastView key={shown.key} toast={shown} onUndo={undo} />}
+        {shown === null ? null : (
+          <ToastView key={shown.key} toast={shown} onUndo={undo} onClose={() => setShown(null)} />
+        )}
       </View>
     </ShowContext.Provider>
   );
 }
 
-function ToastView({ toast, onUndo }: { toast: Toast; onUndo: (toast: Toast) => void }) {
+type ViewProps = { toast: Toast; onUndo: (toast: Toast) => void; onClose: () => void };
+
+function ToastView({ toast, onUndo, onClose }: ViewProps) {
   const theme = useTheme();
   const reducedMotion = useReducedMotion();
   // Outside a provider (a test of one component), the screen has no inset.
@@ -113,6 +119,7 @@ function ToastView({ toast, onUndo }: { toast: Toast; onUndo: (toast: Toast) => 
       ]}
     >
       <Animated.View
+        onTouchEnd={toast.closesOnTouch ? onClose : undefined}
         style={[
           styles.toast,
           {

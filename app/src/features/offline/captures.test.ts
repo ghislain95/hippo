@@ -34,15 +34,28 @@ const ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 const TOKEN_B = 'token-b-0123456789abcdef0123456789';
 const BYTES = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 
-type Offline = Harness & { refusals: Refusal[][]; notices: CaptureNotice[] };
+type Settled = Omit<Extract<CaptureNotice, { kind: 'settled' }>, 'kind'>;
+type Offline = Harness & {
+  refusals: Refusal[][];
+  /** What the app would say; the captures the server settled are apart. */
+  notices: CaptureNotice[];
+  settled: Settled[];
+};
 
 /** Records what the app would say. */
 function listening(h: Harness): Offline {
   const refusals: Refusal[][] = [];
   const notices: CaptureNotice[] = [];
+  const settled: Settled[] = [];
   h.engine.onRefusals((run) => refusals.push(run));
-  h.engine.onCaptureNotice((notice) => notices.push(notice));
-  return { ...h, refusals, notices };
+  h.engine.onCaptureNotice((notice) => {
+    if (notice.kind === 'settled') {
+      settled.push({ clientId: notice.clientId, accepted: notice.accepted });
+    } else {
+      notices.push(notice);
+    }
+  });
+  return { ...h, refusals, notices, settled };
 }
 
 /**
@@ -911,14 +924,15 @@ describe('A duplicate link is said once', () => {
     h.writes.networkOff = false;
     h.writes.answer(writeAnswers.ok(item), writeAnswers.ok(item));
 
-    await h.engine.capture(aLink('https://example.com/a', 'à tester', true));
+    const first = await h.engine.capture(aLink('https://example.com/a', 'à tester', true));
     await h.engine.idle();
-    await h.engine.capture(aLink('https://example.com/a'));
+    const second = await h.engine.capture(aLink('https://example.com/a'));
     await h.engine.idle();
 
+    const duplicate = { kind: 'duplicate', itemId: item.id };
     expect(h.notices).toEqual([
-      { kind: 'duplicate', itemId: item.id, withNote: true, isPrivate: true },
-      { kind: 'duplicate', itemId: item.id, withNote: false, isPrivate: false },
+      { ...duplicate, clientId: first, withNote: true, isPrivate: true },
+      { ...duplicate, clientId: second, withNote: false, isPrivate: false },
     ]);
   });
 
@@ -944,7 +958,7 @@ describe('A duplicate link is said once', () => {
   test('A duplicate captured without network is said too', async () => {
     const item = anItem({ created_at: KNOWN });
     const h = await offline([anItem(), item]);
-    await h.engine.capture(aLink('https://example.com/a'));
+    const clientId = await h.engine.capture(aLink('https://example.com/a'));
     h.writes.answer(writeAnswers.ok(item));
 
     await backOnline(h);
@@ -952,7 +966,7 @@ describe('A duplicate link is said once', () => {
     await h.engine.idle();
 
     expect(h.notices).toEqual([
-      { kind: 'duplicate', itemId: item.id, withNote: false, isPrivate: false },
+      { kind: 'duplicate', clientId, itemId: item.id, withNote: false, isPrivate: false },
     ]);
   });
 
@@ -1008,6 +1022,81 @@ describe('A duplicate link is said once', () => {
     expect(h.notices).toEqual([]);
     lost.release(writeAnswers.noAnswer());
     await first.engine.idle();
+  });
+});
+
+describe('What becomes of a capture is told by its capture id', () => {
+  test('a capture answers its capture id, whatever its form', async () => {
+    const h = await offline();
+    const ids = [
+      await h.engine.capture(aLink('https://example.com/a')),
+      await h.engine.capture(aNote('Idée')),
+      await h.engine.capture(anImage()),
+    ];
+    expect(ids).toEqual((await h.engine.capturesToSend()).map(({ clientId }) => clientId));
+  });
+
+  test('a capture accepted or refused is told settled, once', async () => {
+    const h = await offline();
+    h.writes.answer(writeAnswers.created(anItem()), writeAnswers.problem(400));
+    const accepted = await h.engine.capture(aNote('Idée'));
+    const refused = await h.engine.capture(aLink('https://example.com/a'));
+    await h.engine.idle();
+    expect(h.settled).toEqual([]);
+
+    await backOnline(h);
+    await backOnline(h);
+
+    expect(h.settled).toEqual([
+      { clientId: accepted, accepted: true },
+      { clientId: refused, accepted: false },
+    ]);
+  });
+
+  test('a duplicate is not told settled', async () => {
+    const item = anItem();
+    const h = await offline([item]);
+    h.writes.networkOff = false;
+    h.writes.answer(writeAnswers.ok(item));
+
+    await h.engine.capture(aLink('https://example.com/a'));
+    await h.engine.idle();
+
+    expect(h.notices).toHaveLength(1);
+    expect(h.settled).toEqual([]);
+  });
+
+  test.each([401, 408, 429, 500])(
+    'an answer that stops the sending settles nothing: %d',
+    async (status) => {
+      const h = await offline();
+      h.writes.networkOff = false;
+      h.writes.answer(writeAnswers.problem(status));
+
+      const clientId = await h.engine.capture(aNote('Idée'));
+      await h.engine.idle();
+      expect(sent(h)).toEqual(['Idée']);
+      expect(h.settled).toEqual([]);
+
+      await backOnline(h);
+      expect(h.settled).toEqual([{ clientId, accepted: true }]);
+    },
+  );
+
+  test('an answer that cannot be recorded settles nothing', async () => {
+    const h = onFaultyQueue(await offline());
+    h.writes.networkOff = false;
+    h.writes.fallback = () => {
+      h.faults.beforeWrite = h.fail;
+      return writeAnswers.created(anItem());
+    };
+
+    await h.engine.capture(aNote('Idée'));
+    await h.engine.idle();
+
+    expect(sent(h)).toEqual(['Idée']);
+    expect(h.settled).toEqual([]);
+    expect(await states(h)).toEqual([{ kind: 'waiting' }]);
   });
 });
 

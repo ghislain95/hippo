@@ -15,6 +15,7 @@ import { EntranceScope } from '@/ui/motion/EntranceScope';
 import { useScrollPosition } from '@/ui/motion/scroll';
 import { TrackedScrollView } from '@/ui/motion/TrackedScrollView';
 import { ScrollToTop } from '@/ui/ScrollToTop';
+import { StateMascot } from '@/ui/StateMessage';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
@@ -267,7 +268,9 @@ function LastPage({
     onEnd();
   });
   useEffect(() => reached(), []);
+  const large = useAccessibilityTextSize();
   const parts = [
+    large ? null : <StateMascot key="mascot" pose="awake" />,
     <View
       key="title"
       ref={title}

@@ -4,29 +4,32 @@ No contract, no migration, no schema, no prompt. Groups 1 to 3 need nothing from
 
 ## 1. One form for the screens with nothing to show
 
-- [ ] 1.1 Failing tests: « The same cause has the same icon everywhere », « No error shows the mascot », « VoiceOver reads the title then the text », « At the accessibility text sizes the text comes alone » (its part on the library and the empty review).
-- [ ] 1.2 `StateMessage` with `mascot` and an optional `text`, `ui/stateIcons.ts` (D6).
-- [ ] 1.3 `CopyGate`, `NewsGate` with its line above the choices, `ReviewScreen`, `ShoppingScreen` on the icons by cause; « A refused token is shown on the screen » changed first, then « Réessayer » after a refused access in the review.
-- [ ] 1.4 Failing tests: « A search alone is cleared by its name », « A page without item says so » (its new text), then `LibraryEmpty`, with the mascot.
-- [ ] 1.5 « An empty list says how to follow » changed first, then the empty list of the followed events, the followed event, the previous mornings, a previous edition, an event and a source that are gone, in the brick.
-- [ ] 1.6 Failing test: « The mascot is in its four places », then the review with nothing new and the last page of the cards; « The last page enters once a review, with one vibration » stays green.
-- [ ] 1.7 `docs/dev/conventions-app.md` (« Interface »: a whole screen uses `StateMessage`, a part of it `Notice`; the icon by cause; where the mascot may be).
+- [x] 1.1 Failing tests: « The same cause has the same icon everywhere », « No error shows the mascot », « VoiceOver reads the title then the text », « At the accessibility text sizes the text comes alone » (its part on the library and the empty review).
+- [x] 1.2 `StateMessage` with `mascot` and an optional `text`, `ui/stateIcons.ts` (D6).
+- [x] 1.3 `CopyGate`, `NewsGate` with its line above the choices, `ReviewScreen`, `ShoppingScreen` on the icons by cause; « A refused token is shown on the screen » changed first, then « Réessayer » after a refused access in the review.
+- [x] 1.4 Failing tests: « A search alone is cleared by its name », « A page without item says so » (its new text), then `LibraryEmpty`, with the mascot.
+- [x] 1.5 « An empty list says how to follow » changed first, then the empty list of the followed events, the followed event, the previous mornings, a previous edition, an event and a source that are gone, in the brick.
+- [x] 1.6 Failing test: « The mascot is in its four places », then the review with nothing new and the last page of the cards; « The last page enters once a review, with one vibration » stays green.
+- [x] 1.7 `docs/dev/conventions-app.md` (« Interface »: a whole screen uses `StateMessage`, a part of it `Notice`; the icon by cause; where the mascot may be).
+- [x] 1.8 Review, tests first: the drawing of a search without result mounted once whatever is typed (`useList`); every drawing of `StateMessage` hidden from VoiceOver, its title one size smaller at the accessibility sizes; the shopping list never received with the icon and the text of the cause; tests of « Pas encore là » and of the mascot first in the cascade.
 
 ## 2. What is said after a capture
 
-- [ ] 2.1 Failing tests on the engine: `capture` answers its identifier; `settled` told once by capture accepted or refused, never for a duplicate nor an answer that stops the sending.
-- [ ] 2.2 `captures.ts`, `captureReplay.ts`, `sync.ts` (D4); the tests of « Garder » stay green unchanged.
-- [ ] 2.3 Failing tests: « A capture the server accepts is said », « A private capture is said without the filing of the night », « A capture without answer is said kept on the iPhone », « A refused capture sends to its reason », « A duplicate has one message only », « Two captures in a row have each their message ».
-- [ ] 2.4 `sayCapture` and its texts, called by the sheet (D5); the tests « The capture logs nothing » stay green.
-- [ ] 2.5 `docs/spec-v1.md` (« Capture » and « Application mobile »: the message), `docs/dev/conventions-app.md` (« Copie locale »: the notice `settled`).
+- [x] 2.1 Failing tests on the engine: `capture` answers its identifier; `settled` told once by capture accepted or refused, never for a duplicate nor an answer that stops the sending.
+- [x] 2.2 `captures.ts`, `captureReplay.ts`, `sync.ts` (D4); the tests of « Garder » stay green unchanged.
+- [x] 2.3 Failing tests: « A capture the server accepts is said », « A private capture is said without the filing of the night », « A capture without answer is said kept on the iPhone », « A refused capture sends to its reason », « A duplicate has one message only », « Two captures in a row have each their message ».
+- [x] 2.4 `sayCapture` and its texts, called by the sheet (D5); the tests « The capture logs nothing » stay green.
+- [x] 2.5 `docs/spec-v1.md` (« Capture » and « Application mobile »: the message), `docs/dev/conventions-app.md` (« Copie locale »: the notice `settled`).
+- [x] 2.6 Review, tests first: « A photo still being sent is said so », « A photo refused after a while sends to its reason », « A sending that ends without answer is said kept on the iPhone », « A capture taken back at once is not said kept »; a touch closes the message.
 
 ## 3. The Capture sheet
 
-- [ ] 3.1 Failing test: « A tall screenshot is seen whole ». Every other test of the sheet stays green without a change of what it asserts.
-- [ ] 3.2 `ChoiceSegment` with an optional icon; Réglages unchanged.
-- [ ] 3.3 The content and its note in one card, « Coller » as a pill, « Privé » with its lock (D3).
-- [ ] 3.4 The photo whole, token `sizes.photoPreview`.
-- [ ] 3.5 `docs/dev/conventions-app.md` (« Interface »: the card of a form).
+- [x] 3.1 Failing test: « A tall screenshot is seen whole ». Every other test of the sheet stays green without a change of what it asserts.
+- [x] 3.2 `ChoiceSegment` with an optional icon; Réglages unchanged.
+- [x] 3.3 The content and its note in one card, « Coller » as a pill, « Privé » with its lock (D3).
+- [x] 3.4 The photo whole, token `sizes.photoPreview`.
+- [x] 3.5 `docs/dev/conventions-app.md` (« Interface »: the card of a form).
+- [x] 3.6 Review: tests of the icons of the three forms and of the lock of « Privé ».
 
 ## 4. The launch (native rebuild; after `today-scene`)
 

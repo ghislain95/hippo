@@ -48,12 +48,12 @@ At its launch, the app SHALL show the mascot on its line, still, on the backgrou
 A screen that has nothing to show, or cannot show it, SHALL say it in one form: a drawing, a title read as a header, a short text when the title is not enough, and one button at most, when there is something to do. The drawing SHALL be silent to VoiceOver. The same cause SHALL have the same icon on every screen: a server that does not answer, a refused access, a failure. An error of the server SHALL always offer « Réessayer ». A part of a screen that shows something else SHALL keep its discreet line (RG-97).
 
 #### Scenario: The same cause has the same icon everywhere
-- **WHEN** the library without any copy, the review and « Ta veille » are shown with a server that does not answer, then with a refused access, then with an error `500`
-- **THEN** the three have the same icon for each cause, and « Réessayer »
+- **WHEN** the library without any copy, the review, a shopping list never received and « Ta veille » are shown with a server that does not answer, then with a refused access, then with an error `500`
+- **THEN** the four have the same icon for each cause, and « Réessayer »
 
 #### Scenario: What is no longer there is said in the same form
-- **WHEN** an item, an event, an edition, a followed event and a source that the app no longer holds are opened
-- **THEN** each screen shows a drawing over « Cet élément n'est plus dans ta bibliothèque. », « Cette édition n'est plus disponible. » twice, « Cette nouvelle suivie n'est plus disponible. » and « Cette source n'existe plus. », without any button
+- **WHEN** an item, an event, an edition, a followed event, a source and a topic that the app no longer holds are opened
+- **THEN** each screen shows a drawing over « Cet élément n'est plus dans ta bibliothèque. », « Cette édition n'est plus disponible. » twice, « Cette nouvelle suivie n'est plus disponible. », « Cette source n'existe plus. » and « Ce thème n'existe plus. », without any button
 
 #### Scenario: VoiceOver reads the title then the text
 - **WHEN** a screen with nothing to show is read by VoiceOver

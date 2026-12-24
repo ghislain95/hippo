@@ -60,7 +60,7 @@ The limit is a safety, not a duration: it is never waited for when the copy answ
 Same file, same reducer, same checks, same question when it is left. What changes is what is drawn:
 
 - `ChoiceSegment` takes an optional `icon` by option: `link`, `note.text`, `photo`. Réglages keeps its segments without icon.
-- **One card** for the content and « Note (facultative) », a hairline between them, `spacing.md` between the cards. By the tokens, « Privé » ends 309 points under the bar instead of 328: above the keyboard on an iPhone 667 points high too, at the standard text size (heights of the bar and of the keyboard: unverified).
+- **One card** for the content and « Note (facultative) », a hairline between them, `spacing.md` between the cards. By the tokens, « Privé » ends about 319 points under the bar instead of 328: above the keyboard on an iPhone 667 points high too, at the standard text size (heights of the bar and of the keyboard: unverified).
 - **« Coller »** is a filled pill at the end of the first line, 44 points high, under the thumb that opened the sheet and that will touch « Enregistrer ».
 - **The photo** is shown whole (`contain`), 160 points high (token `sizes.photoPreview`), then its line, then « Choisir une autre photo ». React Native decodes it at the size drawn (`RCTImageUtils.mm:324-335`).
 - **« Privé »** has the lock of the private items before its name; its sentence stays.
@@ -88,7 +88,7 @@ and `duplicate` gains its `clientId`. Both are told where the answer is already 
 
 ## D5. What is said after a capture
 
-`features/capture/sayCapture.ts`, called by the sheet with the identifier, whether it is private, the engine and `useToast`: it outlives the sheet, listens to the notices for that identifier only, and speaks once.
+`features/capture/sayCapture.ts`, called by the sheet with the identifier, whether it is private, the engine and `useToast`: it outlives the sheet, listens to the notices for that identifier only, and speaks once, or twice for a slow sending that is refused or cut.
 
 | What is known | Message | When |
 | --- | --- | --- |
@@ -96,9 +96,11 @@ and `duplicate` gains its `clientId`. Both are told where the answer is already 
 | Accepted, private | « Enregistré. Privé : il attend dans À trier. » | same |
 | Already in Hippo | none: « Déjà dans Hippo » says it | — |
 | Refused | « Hippo a refusé cette capture. La raison est dans « À envoyer ». » | same |
-| No answer yet, no network, refused access | « Gardé sur l'iPhone. Il partira dès que possible. » | 1.5 s after it was kept |
+| No answer yet, being sent (`isSending`) | « Envoi en cours… », then the refusal of that sending, or « Gardé sur l'iPhone… » when it ends without an answer | 1.5 s after it was kept, then at the end of the sending |
+| No answer yet, not being sent: no network, refused access, waiting behind another | « Gardé sur l'iPhone. Il partira dès que possible. » | 1.5 s after it was kept |
+| Taken back before (no longer in `capturesToSend`) | none | — |
 
-Then it stops listening. A capture sent later is told by « À envoyer », then by its item. The first words are those of the share extension: the same act has the same answer. The message is `ui/Toast`: over the tabs, 5 s, 10 s with VoiceOver, announced, the last one only. No vibration.
+Then it stops listening; after « Envoi en cours… », once that sending has ended, whatever its end. A sending cut has no notice: `onApplied`, then `isSending`, tell it; an answer has its notice before, so an accepted capture is never said kept. A capture sent later is told by « À envoyer », then by its item. The first words are those of the share extension: the same act has the same answer. The message is `ui/Toast`: over the tabs, 5 s, 10 s with VoiceOver, announced, the last one only. No vibration. A touch closes it (`closesOnTouch`, asked for by these messages only): at the largest text size, the one of a refusal covers the screen.
 
 **RG-12**: the private message comes from the value taken with the capture, not from the sheet, and never says that Hippo files it at night; a test reads both.
 
@@ -132,7 +134,9 @@ Whole screens. « = »: the text does not change.
 | Review | Revue indisponible · Le serveur a répondu HTTP N. | = | `failed` | Réessayer |
 | Review, empty | Rien de neuf · Aucun élément rangé depuis ta dernière revue. / … pour l'instant. | = | **mascot asleep** | Terminer, in the bar |
 | Review, last page | Tout est vu · … | = | **mascot awake**, first of the cascade | Terminer la revue |
-| Shopping list | Liste pas encore reçue · Elle arrive avec la prochaine synchronisation… | = | `noAnswer` | Réessayer |
+| Shopping list, never received | Liste pas encore reçue · Elle arrive avec la prochaine synchronisation… | = | `noAnswer` | Réessayer |
+| Shopping list, never received, refused access | Liste pas encore reçue · (the same) | Liste pas encore reçue · **Le token de l'appli ne correspond plus au serveur. Reconstruis l'appli.** | `tokenRefused` | Réessayer |
+| Shopping list, never received, error of the server | Liste pas encore reçue · (the same) | Liste pas encore reçue · **Hippo n'a pas pu copier ta bibliothèque.** | `failed` | Réessayer |
 | Shopping list | Rien à acheter · Ouvre une recette… | = | `cart` | Voir les recettes |
 | Ta veille, reading | Lecture de ta veille… · Hippo demande tes thèmes et tes sources au NAS. | = | activity indicator | — |
 | Ta veille | Hors ligne · Ta veille se règle quand le NAS répond. | = | `noAnswer` (`wifi.slash` today) | Réessayer |
@@ -140,6 +144,7 @@ Whole screens. « = »: the text does not change.
 | Ta veille | Accès refusé · Le token de l'appli… | = | `tokenRefused` (triangle today) | Réessayer |
 | Ta veille | Le NAS n'a pas pu répondre · Ta veille se règle quand il répond. Réessaie dans un instant. | = | `failed` | Réessayer |
 | Ta veille, a source | Cette source n'existe plus. (text alone) | = | `gone` | — |
+| Ta veille, a topic | Ce thème n'existe plus. (text alone) | = | `gone` | — |
 | Nouvelles suivies | Tu ne suis aucune nouvelle. Ouvre un événement… (banner) | **Aucune nouvelle suivie** · Ouvre un événement de l'édition et touche « Suivre ». | `newspaper` | — |
 | A followed event | Cette nouvelle suivie n'est plus disponible. (banner) | = | `gone` | — |
 | Previous mornings | Aucun matin précédent. (banner) | = | `newspaper` | — |
@@ -162,8 +167,11 @@ Nothing changes. The extension already says « Enregistré », « Hippo le range
 - **A duplicate answered after 1.5 s** (sent again once the network is back): « Gardé sur l'iPhone… », then « Déjà dans Hippo »: both are true.
 - **Two captures in a row**: two listeners, one message at a time, the last one stays.
 - **The app is left before the answer**: the message is shown under nothing; « À envoyer » tells the rest.
-- **A photo of 20 MB**: rarely accepted in 1.5 s, so « Gardé sur l'iPhone… », true, then its line « Envoi… ».
-- **A search typed letter by letter with no result**: the drawing stays mounted from one letter to the next; it does not enter again.
+- **A photo of 20 MB**: rarely answered in 1.5 s, so « Envoi en cours… », as its line says « Envoi… »; refused at the end, its refusal is said.
+- **A sending cut after « Envoi en cours… »** (NAS off, weak network: a link or a note after 15 s, a photo after five minutes and a half): « Gardé sur l'iPhone… », once, as its line says « Pas encore envoyée »; its next sending is not said.
+- **The shopping list alone fails while the sync succeeds**: the engine does not tell why; the message stays the one of a server that does not answer.
+- **« Synchronisation » at the two largest text sizes**: 435 and 383 points wide, more than an iPhone 402 points wide leaves on a page (354): cut in the middle. The title goes down one size (`body`) at the accessibility sizes and its sides are thinner: enough for « injoignable », and for « synchronisation » up to the third largest size. In the text of the shopping list, the same word is cut at the largest size on an iPhone 375 points wide.
+- **A search typed letter by letter with no result**: the drawing stays mounted from one letter to the next (`useList`, `settled`); it does not enter again.
 - **An iPhone 667 points high, keyboard open, no result**: diving is the lowest pose, 72 points; the button may need a scroll.
 
 ## Vocabulary
@@ -175,7 +183,7 @@ Nothing changes. The extension already says « Enregistré », « Hippo le range
 1. The launch has no animation: the drawing, then a fade of 200 ms.
 2. The limit of 1.5 s, for the launch and for the answer to a capture.
 3. « Enregistrer » stays in the bar, not a large button in the page; the return key does not save.
-4. A message after each capture, with the four texts of D5; no vibration.
+4. A message after each capture, with the texts of D5; no vibration.
 5. « Première synchronisation » keeps its activity indicator: the scene of Aujourd'hui already has the mascot, and a wait must show that something runs.
 6. The mascot in four states, each with its pose; none at the accessibility text sizes.
 7. « Aucun élément pour l'instant. », « Effacer la recherche », « Aucune nouvelle suivie », « Ce lien ne mène à aucune page de Hippo. », and « Réessayer » after a refused access in the review.

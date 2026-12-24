@@ -7,7 +7,9 @@ import { useCaptureActions } from '@/features/offline/useCaptures';
 import { ChoiceSegment, type SegmentOption } from '@/ui/ChoiceSegment';
 import { FormSection } from '@/ui/FormSection';
 import { HeaderButton } from '@/ui/HeaderButton';
+import { Icon } from '@/ui/Icon';
 import { ThemedText } from '@/ui/ThemedText';
+import { useToast } from '@/ui/Toast';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useAnnounced } from '@/ui/useAnnounced';
 import { useKeyboardHeight } from '@/ui/useKeyboardHeight';
@@ -22,15 +24,17 @@ import {
   type CaptureFormAction,
 } from './captureForm';
 import { ImageForm } from './ImageForm';
+import { kindIcons } from './kindIcons';
 import { LinkForm } from './LinkForm';
 import { NoteForm } from './NoteForm';
+import { sayCapture } from './sayCapture';
 import { captureTexts } from './texts';
 import { usePhotoPicker } from './usePhotoPicker';
 
 const KINDS: readonly SegmentOption<CaptureForm['kind']>[] = [
-  { value: 'link', label: captureTexts.link },
-  { value: 'note', label: captureTexts.note },
-  { value: 'image', label: captureTexts.image },
+  { value: 'link', label: captureTexts.link, icon: kindIcons.link },
+  { value: 'note', label: captureTexts.note, icon: kindIcons.note },
+  { value: 'image', label: captureTexts.image, icon: kindIcons.image },
 ];
 
 /**
@@ -40,7 +44,8 @@ const KINDS: readonly SegmentOption<CaptureForm['kind']>[] = [
  */
 export function CaptureScreen() {
   const theme = useTheme();
-  const { capture } = useCaptureActions();
+  const captures = useCaptureActions();
+  const show = useToast();
   const close = useCloseSheet();
   const [form, dispatch] = useReducer(captureForm, EMPTY_FORM);
   const choosePhoto = usePhotoPicker(dispatch);
@@ -94,8 +99,9 @@ export function CaptureScreen() {
       return;
     }
     markSaving(true);
-    capture(draft).then(
-      () => {
+    captures.capture(draft).then(
+      (clientId) => {
+        sayCapture({ clientId, isPrivate: draft.isPrivate }, captures, show);
         // Both: the prevention is lifted before the closing is asked (`usePreventRemove`).
         setLeaving(true);
         letClose();
@@ -116,7 +122,7 @@ export function CaptureScreen() {
     }
   };
 
-  const show = (kind: CaptureForm['kind']) => {
+  const showForm = (kind: CaptureForm['kind']) => {
     if (saving.current) {
       return;
     }
@@ -162,7 +168,7 @@ export function CaptureScreen() {
         contentContainerStyle={{
           padding: theme.spacing.lg,
           paddingBottom: theme.spacing.lg + keyboardHeight,
-          gap: theme.spacing.lg,
+          gap: theme.spacing.md,
         }}
       >
         <FormSection>
@@ -171,7 +177,7 @@ export function CaptureScreen() {
               label={captureTexts.kinds}
               options={KINDS}
               selected={form.kind}
-              onChange={show}
+              onChange={showForm}
               disabled={keeping}
             />
           </View>
@@ -221,6 +227,7 @@ export function CaptureScreen() {
               },
             ]}
           >
+            <Icon name="lock.fill" size="body" />
             {/* Read once, by the switch. */}
             <ThemedText accessible={false} style={styles.label}>
               {captureTexts.private}

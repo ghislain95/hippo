@@ -12,7 +12,7 @@ Three moments still have the look, or the silence, of before the art direction. 
 
 - **The launch**: the mascot on its line, at once, on the colour of the page, in light and in dark. It leaves by a short fade as soon as the first screen can be read, after a second and a half at most, and never waits for the network.
 - **« Capturer »**: the same touches, words, keyboard, paste, errors and duplicates. The three forms have their icon, the content and its note share one card, the photo chosen is shown whole and larger.
-- **After a capture**, one message, once the sheet is closed: « Enregistré. Hippo le range dans la nuit. » when the server has it, « Gardé sur l'iPhone. Il partira dès que possible. » otherwise. It never says more than what is known.
+- **After a capture**, a message, once the sheet is closed: « Enregistré. Hippo le range dans la nuit. » when the server has it, « Envoi en cours… » when the answer takes longer, « Gardé sur l'iPhone. Il partira dès que possible. » when nothing is being sent or the sending ends without an answer. It never says more than what is known.
 - **One form for every screen with nothing to show**: a drawing, a title, a short text, and a button when there is something to do. The same cause has the same icon everywhere. `design.md` lists every state, before and after.
 - **The mascot in four of them only**: an empty library, a search that finds nothing, a review with nothing new, the end of a review. Never with an error, a refusal or a wait.
 - **Three texts get clearer**: « Effacer la recherche » when there is no filter to remove, « Aucun élément pour l'instant. » on an empty page, a sentence under « Page introuvable ». « Accès refusé » offers « Réessayer » in the review too, as elsewhere.
