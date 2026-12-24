@@ -1081,6 +1081,11 @@ Once « Ranger » or the choice of the type is closed after a change, a message 
 - **WHEN** « Annuler » is pressed
 - **THEN** « Une de ces catégories n'existe plus. L'élément reste où il est. » is said, nothing is sent, and the header shows Cuisine
 
+#### Scenario: A message stands above what floats over a fiche
+- **GIVEN** a fiche with its button « Sommaire » at the bottom
+- **WHEN** its item is filed from « Ranger », the sheet is closed, then the user goes back to the list
+- **THEN** the message stands above the button as soon as it is shown, and above the tabs alone once on the list
+
 ### Requirement: The Corriger sheet corrects the categories, the type and the tags
 « Corriger… » SHALL open the sheet « Corriger » with the rows Catégorie, Type and Tags showing their current value; each opens its choice, that of the category being the tree of « Ranger », with the same gestures; « OK » writes each changed field alone, with or without network, and « Annuler » writes nothing. A category that leaves the copy while the sheet is open SHALL leave the draft alone, the rest of it staying: the one it was merged into takes its place when the item was in it, else the main one gives its place to the first of the others. A draft left without any by this SHALL go back to the categories of the item; one the user emptied SHALL stay in À trier. When « OK » could not keep a change on the iPhone, « Enregistrement impossible » SHALL be said and the sheet SHALL stay open with its draft; « OK » again SHALL write only what was not kept. The sheet SHALL open for any item of the copy by its id (RG-50, RG-58, RG-60, RG-73, RG-102).
 
