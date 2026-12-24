@@ -65,6 +65,19 @@ export default function TabLayout({ segment }: { segment: string }) {
         : [
             <Stack.Screen key="library" name="library" options={{ title: 'Bibliothèque' }} />,
             <Stack.Screen key="list" name="list" options={{ title: '' }} />,
+            <Stack.Screen
+              key="dive"
+              name="dive"
+              // Its water goes under the bar, and gives it its colours (`DiveBar`). No « Capturer » nor
+              // « Réglages »: the menu of its periods alone.
+              options={{
+                title: 'Plonger',
+                headerLargeTitleEnabled: false,
+                headerTransparent: true,
+                scrollEdgeEffects: { top: 'hidden' },
+                unstable_headerRightItems: undefined,
+              }}
+            />,
           ]}
       <Stack.Screen
         name="shopping"

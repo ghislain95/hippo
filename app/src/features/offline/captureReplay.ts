@@ -107,15 +107,19 @@ export class CaptureReplay {
           if (capture.kind === 'link' && isDuplicate(capture, answer, started.first)) {
             this.deps.notify({
               kind: 'duplicate',
+              clientId: capture.clientId,
               itemId: answer.itemId,
               withNote: capture.body.user_note !== undefined,
               isPrivate: capture.body.is_private,
             });
+          } else {
+            this.deps.notify({ kind: 'settled', clientId: capture.clientId, accepted: true });
           }
           return true;
         case 'refused':
           await captures.refuse(capture.seq, answer.status, answer.detail);
           onAnswer();
+          this.deps.notify({ kind: 'settled', clientId: capture.clientId, accepted: false });
           return true;
         case 'stop':
           return false;

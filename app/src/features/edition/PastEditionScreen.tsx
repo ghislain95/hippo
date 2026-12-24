@@ -4,8 +4,9 @@ import { CopyGate } from '@/features/offline/CopyGate';
 import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useEdition } from '@/features/offline/useEditions';
 import { firstEditionDay, formatDateAlone } from '@/ui/dates';
-import { Notice } from '@/ui/Notice';
 import { Screen } from '@/ui/Screen';
+import { stateIcons } from '@/ui/stateIcons';
+import { StateMessage } from '@/ui/StateMessage';
 import { useNow } from '@/ui/useNow';
 
 import { EditionView } from './EditionView';
@@ -31,7 +32,7 @@ export function PastEditionScreen({ date }: { date: string }) {
         {gate !== 'content' ? (
           <CopyGate gate={gate} />
         ) : !answered ? null : edition == null ? (
-          <Notice icon="newspaper" text={editionTexts.gone} />
+          <StateMessage icon={stateIcons.gone} title={editionTexts.gone} />
         ) : eventsOf(edition) === 0 ? (
           <EmptyEdition edition={edition} />
         ) : (

@@ -6,6 +6,8 @@ import { confirm } from '@/features/classification/dialogs';
 import { ChoiceSegment, type SegmentOption } from '@/ui/ChoiceSegment';
 import { Pressable } from '@/ui/motion/Pressable';
 import { RowGroup } from '@/ui/RowGroup';
+import { stateIcons } from '@/ui/stateIcons';
+import { StateMessage } from '@/ui/StateMessage';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useNow } from '@/ui/useNow';
@@ -36,7 +38,7 @@ export function TopicScreen({ topicId }: { topicId: number }) {
       {(choices, editable) => {
         const topic = topicOf(choices, topicId);
         return topic === null ? (
-          <ThemedText color="textMuted">{newsTexts.topicGone}</ThemedText>
+          <StateMessage icon={stateIcons.gone} title={newsTexts.topicGone} />
         ) : (
           <TopicPage choices={choices} topic={topic} editable={editable} />
         );

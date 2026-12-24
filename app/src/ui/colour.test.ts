@@ -21,7 +21,11 @@ describe('A category colour is checked before it is drawn', () => {
     (colour) => {
       expect(categoryColour(colour, 'light', '#000000')).toBe('#000000');
       expect(categoryColour(colour, 'dark', '#8FA8FF')).toBe('#8FA8FF');
-      expect(categoryFill(colour)).toEqual({ fill: tokens.colors.light.accent, on: WHITE });
+      expect(categoryFill(colour)).toEqual({
+        fill: tokens.colors.light.accent,
+        on: WHITE,
+        curves: INK,
+      });
     },
   );
 });
@@ -95,9 +99,9 @@ describe('A category colour is drawn in the shade of the theme', () => {
   });
 
   test('a filled surface is the light mark, but for the ochre', () => {
-    expect(categoryFill('#bc5805')).toEqual({ fill: '#96562A', on: WHITE });
-    expect(categoryFill('#946F04')).toEqual({ fill: '#C89B3C', on: INK });
-    expect(categoryFill('#FFFF00')).toEqual({ fill: '#737300', on: WHITE });
+    expect(categoryFill('#bc5805')).toEqual({ fill: '#96562A', on: WHITE, curves: INK });
+    expect(categoryFill('#946F04')).toEqual({ fill: '#C89B3C', on: INK, curves: WHITE });
+    expect(categoryFill('#FFFF00')).toEqual({ fill: '#737300', on: WHITE, curves: INK });
   });
 });
 

@@ -162,7 +162,16 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
+    # The checks in one job, the tests in three others: a single job took 13 of its 15 minutes on
+    # 2026-12-24. jest cuts the test files itself (`--shard`), and the three parts play them all;
+    # ci-ok fails when one of the four jobs does.
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [checks, 1/3, 2/3, 3/3]
+    env:
+      PART: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -174,17 +183,21 @@ jobs:
         working-directory: app
         run: npm ci --no-fund --no-audit
       - name: Lint (ESLint, Prettier)
+        if: matrix.part == 'checks'
         run: make lint-app
       - name: Type-check
+        if: matrix.part == 'checks'
         run: make typecheck-app
       - name: Test (jest-expo)
+        if: matrix.part != 'checks'
         run: make test-app
       - name: Expo configuration (expo-doctor, without the SDK version check)
+        if: matrix.part == 'checks'
         run: make doctor-app
       # Pull requests only: on main, an Expo patch published between the green pull request and
       # its merge would turn main red without any code change.
       - name: Packages match the Expo SDK (expo-doctor, only when the app dependencies change)
-        if: needs.changes.outputs.app_deps == 'true' && github.event_name == 'pull_request'
+        if: matrix.part == 'checks' && needs.changes.outputs.app_deps == 'true' && github.event_name == 'pull_request'
         run: make doctor-app-versions
 
   # The pure logic of the share extension (design D12 of app-foundation-share): swift format and

@@ -54,16 +54,21 @@ const mascot = Object.entries(poses).flatMap(([pose, height]) => {
 const eyelid = read('mascot/eyelid.svg');
 const line = read('ink-line.svg');
 const wave = read('wave.svg');
+/** The line of « Plonger », in its two pieces. */
+const dive = { crossing: read('dive-line.svg'), end: read('dive-line-end.svg') };
 const patterns = SEEDS.map((seed, index) => {
   const svg = patternOf(seed);
   return { name: `art/pattern-${index + 1}.png`, svg, ...sized(svg, PATTERN.height, SOFT) };
 });
-const icons = ['light', 'dark', 'tinted', 'splash-light', 'splash-dark'].map((name) => ({
+const square = (name, side) => ({
   name: `icon/${name}.png`,
   svg: read(`icon/${name}.svg`),
-  width: 1024,
-  height: 1024,
-}));
+  width: side,
+  height: side,
+});
+const icons = ['light', 'dark', 'tinted'].map((name) => square(name, 1024));
+/** Those of the launch screen are as wide as the widest iPhone, 440 points: their line ends there. */
+const launch = ['splash-light', 'splash-dark'].map((name) => square(name, 440 * SHARP));
 
 const drawings = [
   ...mascot,
@@ -78,8 +83,11 @@ const drawings = [
     svg: only(wave, part),
     ...sized(wave, 60),
   })),
+  { name: 'art/dive-line-crossing.png', svg: dive.crossing, ...sized(dive.crossing, 208) },
+  { name: 'art/dive-line-end.png', svg: dive.end, ...sized(dive.end, 280) },
   ...patterns,
   ...icons,
+  ...launch,
 ];
 
 const temporary = mkdtempSync(join(tmpdir(), 'hippo-art-'));

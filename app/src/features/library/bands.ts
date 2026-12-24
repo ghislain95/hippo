@@ -1,8 +1,11 @@
 import type { ListDate } from '@/features/offline/queries';
-import { formatMonth, startOfWeek } from '@/ui/dates';
+import { formatMonth, startOfMonth, startOfWeek } from '@/ui/dates';
 
 /** A part of a list, by date, with the number of items it holds in all (RG-131). */
 export type Band = { key: string; title: string; count: number };
+
+/** The capture dates of a dated band, in ms: `before` is left out, null when there is no end (RG-152). */
+export type Period = { from: number; before: number | null };
 
 export const PINNED_BAND = 'pinned';
 const WEEK_BAND = 'week';
@@ -22,6 +25,18 @@ export function bandKeyOf(item: ListDate, now: number): string {
     return PINNED_BAND;
   }
   return item.createdMs >= startOfWeek(now) ? WEEK_BAND : monthKeyOf(item.createdMs);
+}
+
+/**
+ * The period of the dated band `key`, from the date `ms` of one of its items: exactly the dates
+ * `bandKeyOf` puts in it (dive design D4). The week has no end, for a date in the future; a month ends
+ * where the next one starts, or the week when it took its last days.
+ */
+export function periodOf(key: string, ms: number, now: number): Period {
+  const week = startOfWeek(now);
+  return key === WEEK_BAND
+    ? { from: week, before: null }
+    : { from: startOfMonth(ms), before: Math.min(startOfMonth(ms, 1), week) };
 }
 
 /** The bands of a list from the dates of all its items, in the order the list has them. */

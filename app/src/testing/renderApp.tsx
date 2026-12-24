@@ -4,7 +4,15 @@
 // design D3). The native boundaries of Réglages are fakes too: the theme choice's store, the
 // appearance, the file system and its download, the share sheet (settings design D2, D6). Imported
 // by tests only.
-import { act, cleanup, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  getMockContext,
+  renderRouter,
+  screen,
+  within,
+} from 'expo-router/testing-library';
 import type { ReactElement } from 'react';
 import {
   ActionSheetIOS,
@@ -25,6 +33,7 @@ import { createApiClient, type ApiClient } from '@/api/client';
 // routes do not, so every app of a test has it defined, as the app has.
 import '@/features/notification/morningTask';
 import type { components } from '@/api/schema.gen';
+import { holdLaunchScreen } from '@/features/launch/launchScreen';
 import {
   lastPage,
   type Edition,
@@ -38,13 +47,14 @@ import {
   syncLast,
   type Harness,
 } from '@/features/offline/__fixtures__/harness';
-import type { ListScope } from '@/features/library/scope';
+import type { OpenLibrary } from '@/features/library/openLibrary';
 import type { CacheDb } from '@/features/offline/db/CacheDb';
 import { createSyncEngine, type SyncEngine } from '@/features/offline/sync';
 
 import { answerUploadsWith, resetFileSystem, type FakeExport } from './fakeFileSystem';
 import { resetImagePicker, type FakeImagePicker } from './fakeImagePicker';
 import { FakeItemGestures } from './fakeItemGestures';
+import { resetLaunchScreen, type FakeLaunchScreen } from './fakeLaunchScreen';
 import {
   resetNotifications,
   type FakeBackgroundTasks,
@@ -59,7 +69,7 @@ import {
 import { FakeNews } from './fakeNews';
 import { FakeStats, type StatsAnswer } from './fakeStats';
 import { FakeWrites } from './fakeWrites';
-import type { NativeHeaderItem } from './nativeHeader';
+import type { NativeHeaderItem, NativeMenuLine } from './nativeHeader';
 import { requestSignal } from './requestSignal';
 import {
   resetThemeChoice,
@@ -78,12 +88,13 @@ const mockApp: {
   menuChildren: Record<string, unknown>[];
   /**
    * The titles of the actions of each context menu drawn, by the `testID` and the accessibility
-   * label of its child, with what each action does.
+   * label of its child, with what each action does and what is written above them.
    */
   menuTitles: {
     testID: unknown;
     label: unknown;
     titles: string[];
+    heading: string | undefined;
     actions: { title: string; disabled?: boolean; onPress: () => void }[];
   }[];
   /** What the clipboard gives: its text, empty without any; an error when it cannot be read. */
@@ -91,7 +102,7 @@ const mockApp: {
   /** How many times its content was read: iOS may ask the user at each. */
   clipboardReads: number;
   /** The app's own way to a list, as the screens drawn were given it. */
-  openLibrary: ((scope: ListScope) => void) | null;
+  openLibrary: OpenLibrary | null;
 } = {
   engine: null,
   client: null,
@@ -138,9 +149,11 @@ jest.mock('@/features/library/openLibrary', () => {
 jest.mock('@/ui/ContextMenu', () => ({
   ContextMenu: ({
     actions,
+    title,
     children,
   }: {
     actions: { title: string; disabled?: boolean; onPress: () => void }[];
+    title?: string;
     children: ReactElement<Record<string, unknown>>;
   }) => {
     if (children.props.role === undefined) {
@@ -151,6 +164,7 @@ jest.mock('@/ui/ContextMenu', () => ({
       testID: children.props.testID,
       label: children.props.accessibilityLabel,
       titles: actions.map((action) => action.title),
+      heading: title,
       actions,
     });
     return children;
@@ -316,6 +330,8 @@ export type App = Harness & {
   tasks: FakeBackgroundTasks;
   /** The morning notification's choice kept on the phone. */
   morningStore: MemoryMorningChoiceStore;
+  /** The launch screen iOS keeps over the app until it is told to let it be seen. */
+  launch: FakeLaunchScreen;
   /** The writes, management and item ones, and the captures: every other `/api/…` but the sync. */
   writes: FakeWrites;
   pathname: () => string;
@@ -361,6 +377,8 @@ export type AppOptions = {
   openDb?: (db: CacheDb) => Promise<CacheDb | null>;
   /** Wraps the queue the app opens, to make its writes fail. */
   openQueue?: (db: CacheDb) => Promise<CacheDb | null>;
+  /** Prepares the launch screen, to see what is shown when it leaves. */
+  launch?: (launch: FakeLaunchScreen) => void;
   /** Prepares the server's answers to the app's syncs; none is answered otherwise. */
   server?: (server: Harness['server']) => void;
   /** Prepares the answers to the app's other `/api/…` requests, before it starts. */
@@ -390,6 +408,18 @@ export type AppOptions = {
 
 export const NOW = '2026-12-03T10:00:00+01:00';
 
+const ROUTES = './src/app';
+/** How long a cold worker of the CI may take to load the whole app, coverage included. */
+const LOADS_MS = 120_000;
+
+// Not in the time of the first test: it alone took more than a test may on a busy worker, then every
+// later test of the file failed on what it had left mounted. Not when this file is imported either:
+// the mocks of a test file may read what it declares after its imports.
+beforeAll(() => {
+  const routes = getMockContext(ROUTES);
+  routes.keys().forEach((route) => routes(route));
+}, LOADS_MS);
+
 /**
  * Starts the app on a new copy. Without `server`, the sync at launch answers an empty page: the
  * state is up to date. `renderRouter` turns the fake timers on.
@@ -408,6 +438,7 @@ export async function renderApp({
   initialUrl = '/',
   openDb = async (db) => db,
   openQueue = async (db) => db,
+  launch: prepareLaunch,
   server,
   writes: prepareWrites,
   news: prepareNews,
@@ -522,7 +553,14 @@ export async function renderApp({
   keepAwakeMock().deactivateKeepAwake.mockClear();
   scrollCommands();
   jest.useFakeTimers({ now: Date.parse(now) });
-  const router = await renderRouter('./src/app', { initialUrl });
+  const launch = resetLaunchScreen();
+  prepareLaunch?.(launch);
+  // First, as the entry of the app does (index.ts); then again, as `renderRouter` starts the clock
+  // over, and the limit with it. The app lets it leave one frame later at the soonest.
+  holdLaunchScreen();
+  const router = await renderRouter(ROUTES, { initialUrl });
+  holdLaunchScreen();
+  launch.drawn();
   await settle();
   return {
     ...h,
@@ -537,6 +575,7 @@ export async function renderApp({
     notifications,
     tasks,
     morningStore,
+    launch,
     writes,
     pathname: () => router.getPathname(),
     syncs: async (next, token = 'T9') => {
@@ -635,6 +674,15 @@ export function topBarItems(name: TabName): NativeHeaderItem[] {
   return (items ?? []).toReversed();
 }
 
+/** The lines of the menu of that bar, in order; a submenu is its title, then its own lines. */
+export function topMenu(name: TabName): MenuLine[] {
+  const lineOf = ({ title, items }: NativeMenuLine): MenuLine =>
+    items === undefined ? title : [title, items.map(lineOf)];
+  return topBarItems(name).flatMap((item) => (item.menu?.items ?? []).map(lineOf));
+}
+
+export type MenuLine = string | [title: string, lines: MenuLine[]];
+
 /** What the status bar is written in, as iOS was last asked: React Native only tells its changes. */
 export function statusBar(): 'light' | 'dark' {
   const { setStyle } = NativeModules.StatusBarManager as { setStyle: jest.Mock<void, [string]> };
@@ -642,12 +690,12 @@ export function statusBar(): 'light' | 'dark' {
 }
 
 /** Opens a list of the library, as a press on what names it does. */
-export async function openList(scope: ListScope): Promise<void> {
+export async function openList(...asked: Parameters<OpenLibrary>): Promise<void> {
   const { openLibrary } = mockApp;
   if (openLibrary === null) {
     throw new Error('No screen of the app opens a list yet');
   }
-  await act(async () => openLibrary(scope));
+  await act(async () => openLibrary(...asked));
   await settle();
 }
 
@@ -1060,6 +1108,11 @@ export function menuTitlesLabelled(label: string): string[] | null {
   return lastMenuLabelled(label)?.titles ?? null;
 }
 
+/** What is written above the actions of the native menu of the child labelled `label…`: the AI's reason. */
+export function menuHeadingLabelled(label: string): string | undefined {
+  return lastMenuLabelled(label)?.heading;
+}
+
 /** The titles of the actions greyed in the native menu of the child labelled `label…`, in order. */
 export function menuDisabledLabelled(label: string): string[] {
   return (lastMenuLabelled(label)?.actions ?? [])
@@ -1205,12 +1258,25 @@ const FICHE_WIDTH = 400;
 
 /** What the native tab bar covers at the bottom of the screens of a tab, as iOS tells it. */
 export async function setTabBarHeight(bottom: number, height: number): Promise<void> {
+  await setSafeArea({ bottom, height });
+}
+
+/** What the status bar and the tab bar cover of a window `height` points high, as iOS tells it. */
+export async function setSafeArea({
+  top = 0,
+  bottom = 0,
+  height,
+}: {
+  top?: number;
+  bottom?: number;
+  height: number;
+}): Promise<void> {
   const providers = hosts((node) => node.type === 'RNCSafeAreaProvider');
   await act(async () => {
     for (const host of providers) {
       host.props.onInsetsChange?.({
         nativeEvent: {
-          insets: { top: 0, right: 0, bottom, left: 0 },
+          insets: { top, right: 0, bottom, left: 0 },
           frame: { x: 0, y: 0, width: FICHE_WIDTH, height },
         },
       });

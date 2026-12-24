@@ -1,8 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
+import { useWindowDimensions } from 'react-native';
 
-import { CategoryTree } from '@/features/classification/tree/CategoryTree';
-import { menuTitle, rowLabel } from '@/features/classification/tree/labels';
+import { rowLabel } from '@/features/classification/tree/labels';
 import { typesProposal } from '@/features/classification/tree/proposals';
 import { ShelfRow } from '@/features/classification/tree/ShelfRow';
 import { shownRows } from '@/features/classification/tree/shownRows';
@@ -25,10 +25,15 @@ import type { MenuAction } from '@/ui/ContextMenu';
 import { CreationRow } from '@/ui/CreationRow';
 import { Icon } from '@/ui/Icon';
 import { itemCount } from '@/ui/itemCount';
+import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { CategoriesHeading } from './CategoriesHeading';
+import type { CategoryGestures } from './categoryControl';
+import { CategoryRows } from './CategoryRows';
+import { CategoryTiles } from './CategoryTiles';
+import { columnsFor } from './columnsFor';
 import { ShelfSection } from './ShelfSection';
 import { Shortcuts } from './Shortcuts';
 import { TagList } from './TagList';
@@ -41,6 +46,9 @@ type Props = {
   folding: ReturnType<typeof useUnfolded>;
   onOpen: (scope: ListScope) => void;
 };
+
+/** The way to « Plonger » (RG-152). */
+const DIVE = 'Plonger dans ta mémoire';
 
 /** « 1 type », « 7 types »: read by VoiceOver, the number alone is drawn. */
 function countOf(count: number, what: 'type' | 'tag'): string {
@@ -62,16 +70,18 @@ function menuOf(actions: RowAction[]): MenuAction[] {
 }
 
 /**
- * The shelves themselves, from the copy only: the shortcuts, the shopping list, the categories, the
- * types and the tags (RG-131). A touch unfolds a row or opens its list; a long press, its management
- * gestures.
+ * The shelves themselves, from the copy only: the shortcuts, « Plonger », the shopping list, the
+ * categories, the types and the tags (RG-131). A touch unfolds a tile or a row, or opens its list; a
+ * long press, its management gestures.
  */
 export function ShelvesContent({ shelves, folding, onOpen }: Props) {
   const actions = useClassificationActions();
   const reducedMotion = useReducedMotion();
   const router = useRouter();
   const toBuy = useToBuy();
-  const { counts, categories, types, tags } = shelves;
+  const { width, fontScale } = useWindowDimensions();
+  const large = useAccessibilityTextSize();
+  const { counts, dives, categories, types, tags } = shelves;
   const { unfolded, toggle, foldCategories } = folding;
   const carried = tags.filter((tag) => tag.item_count > 0);
 
@@ -80,6 +90,34 @@ export function ShelvesContent({ shelves, folding, onOpen }: Props) {
   const tagsUnfolded = unfolded.has('tags');
   const typesBadge = typesProposal(types, typesUnfolded);
   const all = scopeTitle({ kind: 'all' });
+  const gestures: CategoryGestures = {
+    open: ({ id, name, display_color }) =>
+      onOpen({ kind: 'category', id, name, colour: display_color }),
+    toggle: ({ id }) => toggle(categoryKey(id)),
+    actionsOf: (category) => menuOf(actions.categoryActions(category, categories)),
+  };
+
+  const heading = (
+    <CategoriesHeading
+      foldable={rows.some((row) => row.unfolded)}
+      onFold={foldCategories}
+      onArrange={
+        flattenTree(categories).length < 2
+          ? undefined
+          : () => actions.arrange(unfoldedCategories(unfolded))
+      }
+      arrangeDisabled={actions.pending}
+    />
+  );
+  // Rows at the accessibility text sizes: a tile would leave its name no room.
+  const inTiles = !large && rows.length > 0;
+  const creation = (
+    <CreationRow
+      label="Nouvelle catégorie"
+      first={inTiles || rows.length === 0}
+      onPress={() => actions.newCategory()}
+    />
+  );
 
   return (
     <>
@@ -94,6 +132,15 @@ export function ShelvesContent({ shelves, folding, onOpen }: Props) {
           first
           onPress={() => onOpen({ kind: 'all' })}
         />
+        {dives ? (
+          <ShelfRow
+            name={DIVE}
+            count={null}
+            label={rowLabel([DIVE, 'du plus récent au plus ancien'])}
+            leading={<Icon name="water.waves" size="body" color="accent" />}
+            onPress={() => router.navigate('/dive')}
+          />
+        ) : null}
         <ShelfRow
           name={listTexts.row}
           count={toBuy}
@@ -102,63 +149,23 @@ export function ShelvesContent({ shelves, folding, onOpen }: Props) {
           onPress={() => router.navigate('/shopping')}
         />
       </ShelfSection>
-      <ShelfSection
-        heading={
-          <CategoriesHeading
-            foldable={rows.some((row) => row.unfolded)}
-            onFold={foldCategories}
-            onArrange={
-              flattenTree(categories).length < 2
-                ? undefined
-                : () => actions.arrange(unfoldedCategories(unfolded))
-            }
-            arrangeDisabled={actions.pending}
+      {inTiles ? (
+        <>
+          <CategoryTiles
+            heading={heading}
+            rows={rows}
+            columns={columnsFor(width, fontScale)}
+            gestures={gestures}
+            reducedMotion={reducedMotion}
           />
-        }
-      >
-        <CategoryTree rows={rows} reducedMotion={reducedMotion}>
-          {(row, category, place) => {
-            const whole = `Tout ${row.name}`;
-            const open = () => onOpen({ kind: 'category', id: category.id, name: category.name });
-            return (
-              <>
-                <ShelfRow
-                  {...row}
-                  testID="category"
-                  label={rowLabel([
-                    row.name,
-                    place,
-                    row.badge?.toLowerCase(),
-                    itemCount(row.count),
-                  ])}
-                  menuTitle={menuTitle(category, 'Proposée')}
-                  actions={menuOf(actions.categoryActions(category, categories))}
-                  onPress={() =>
-                    row.expanded === undefined ? open() : toggle(categoryKey(category.id))
-                  }
-                />
-                {row.expanded ? (
-                  <ShelfRow
-                    testID="whole-category"
-                    name={whole}
-                    count={row.count}
-                    label={rowLabel([whole, itemCount(row.count)])}
-                    depth={row.depth + 1}
-                    leading={<Icon name="tray.full" size="callout" color="accent" />}
-                    accent
-                    onPress={open}
-                  />
-                ) : null}
-              </>
-            );
-          }}
-        </CategoryTree>
-        <CreationRow
-          label="Nouvelle catégorie"
-          first={rows.length === 0}
-          onPress={() => actions.newCategory()}
-        />
-      </ShelfSection>
+          <ShelfSection>{creation}</ShelfSection>
+        </>
+      ) : (
+        <ShelfSection heading={heading}>
+          <CategoryRows rows={rows} gestures={gestures} reducedMotion={reducedMotion} />
+          {creation}
+        </ShelfSection>
+      )}
       {types.length + carried.length === 0 ? null : (
         <ShelfSection>
           {types.length === 0 ? null : (

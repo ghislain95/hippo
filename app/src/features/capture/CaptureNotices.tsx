@@ -7,13 +7,8 @@ import { getItem } from '@/features/offline/queries';
 import type { SyncEngine } from '@/features/offline/sync';
 import { SyncContext } from '@/features/offline/useSyncState';
 
+import { SHEET_CLOSING_MS } from './sayCapture';
 import { duplicateMessage, noticeTexts } from './texts';
-
-/**
- * A duplicate waits for the end of the sheet's closing: on a fast network, its answer comes while the
- * sheet that captured it is still leaving the screen.
- */
-const SHEET_CLOSING_MS = 400;
 
 type NavigationTree = { index?: number; routes: { name: string; state?: NavigationTree }[] };
 
@@ -62,6 +57,10 @@ export function CaptureNotices() {
       ]);
     };
     const unsubscribe = engine.onCaptureNotice((notice) => {
+      // Said by `sayCapture`, to the user who has just made it only.
+      if (notice.kind === 'settled') {
+        return;
+      }
       if (notice.kind === 'imageLost') {
         Alert.alert(noticeTexts.imageLost, noticeTexts.imageLostMessage, [
           { text: noticeTexts.ok },

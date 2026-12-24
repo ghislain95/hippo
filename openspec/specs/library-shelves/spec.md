@@ -8,20 +8,25 @@ Terms used below: **the copy** is the app's local copy (`offline-cache`); a **sh
 ## Requirements
 
 ### Requirement: The library opens on its shelves
-The library SHALL open on its shelves, its search in sight until they scroll, in this order: the sync line, the captures to send, the shortcuts, « Liste de courses », « Catégories », with « Organiser » when there are two categories or more, the roots and « Nouvelle catégorie », then « Types » and « Tags », folded; without any item the shortcuts read 0, and without any type or carried tag its row is absent (RG-06, RG-131, RG-132).
+The library SHALL open on its shelves, its search in sight until they scroll, in this order: the sync line, the captures to send, the shortcuts, « Tous les éléments » last, « Plonger dans ta mémoire » once an item has a fiche, « Liste de courses », « Catégories », with « Organiser » when there are two categories or more, the roots and « Nouvelle catégorie », then « Types » and « Tags », folded; without any item the shortcuts read 0, and without any type or carried tag its row is absent (RG-06, RG-131, RG-132, RG-152).
 
 #### Scenario: The shelves are in order and folded
-- **GIVEN** a copy with Tech, Dev under it and Cuisine, the type Recette and the tag `helm`, carried by an item
+- **GIVEN** a copy with Tech, Dev under it and Cuisine, the type Recette and the tag `helm`, carried by an item that has a fiche
 - **WHEN** the library is shown
-- **THEN** it reads, in order, « À jour », « À lire », « En cours », « Épinglés », « À trier », « Tous les éléments », « Liste de courses », « Catégories », « Organiser », Cuisine, Tech, « Nouvelle catégorie », « Types » 1, « Tags » 1, and neither Dev, Recette nor `helm`
+- **THEN** it reads, in order, « À jour », « À lire », « En cours », « Épinglés », « À trier », « Tous les éléments », « Plonger dans ta mémoire », « Liste de courses », « Catégories », « Organiser », Cuisine, Tech, « Nouvelle catégorie », « Types » 1, « Tags » 1, and neither Dev, Recette nor `helm`
 
 #### Scenario: Without any item the shelves are still there
 - **GIVEN** a copy with the category Cuisine, without any item, type nor tag
 - **WHEN** the library is shown
-- **THEN** the five shortcuts and Cuisine read 0, and neither « Types » nor « Tags » is shown
+- **THEN** the five shortcuts and Cuisine read 0, and neither « Plonger dans ta mémoire », « Types » nor « Tags » is shown
+
+#### Scenario: « Plonger dans ta mémoire » comes with the first fiche
+- **GIVEN** a copy whose two items are pending
+- **WHEN** the library is shown, then a sync brings the fiche of one of them, and the row « Plonger dans ta mémoire » is pressed
+- **THEN** the row was absent, then there without any number, and « Plonger » is shown over the shelves
 
 ### Requirement: A shortcut counts what its list holds
-Each shortcut SHALL show the number of items its list holds, private and pending ones included, and open that list: « À lire » every item never opened, with or without a fiche; « À trier » every item without category (RG-11, RG-13, RG-75, RG-96, RG-131).
+Each shortcut SHALL show the number of items its list holds, private and pending ones included, and open that list: « À lire » every item never opened, with or without a fiche; « À trier » every item without category. Their names MUST NOT be cut in the middle of a word: the four SHALL stand on one line where each name has its room, two by two otherwise (RG-11, RG-13, RG-75, RG-96, RG-131).
 
 #### Scenario: Each number is that of its list
 - **GIVEN** items to read with and without fiche, in progress, read, pinned, private, failed, pending and without category
@@ -33,8 +38,12 @@ Each shortcut SHALL show the number of items its list holds, private and pending
 - **WHEN** the shelves are shown at a standard text size, then at an accessibility size
 - **THEN** « À lire » is one button of 44 points at least read « À lire, 12 éléments », beside the three others, then above them
 
+#### Scenario: The shortcuts stand two by two when a name has no room
+- **WHEN** the shelves are laid out 320, 375, 402 and 440 points wide, at the standard text size, then at 1.235 and 1.353 times it
+- **THEN** the shortcuts keep their order, two by line at each size on 320, four then two and two on 375, four, four and two on 402, and four at each size on 440
+
 ### Requirement: Categories are folded and unfold in place
-A category with subcategories SHALL carry an arrow and say to VoiceOver whether it is unfolded. Touching it SHALL show under it « Tout <name> », then those directly under it, or hide them, without moving the touched row nor opening a list. Several can be unfolded; a category folds with what it holds and is found again as it was (RG-51, RG-131).
+A category with subcategories SHALL carry an arrow and say to VoiceOver whether it is unfolded. Touching it SHALL show under it « Tout <name> », then those directly under it, or hide them, without moving what was touched nor opening a list; what a tile unfolds SHALL come right under its line, edged with its colour, and when both tiles of a line are unfolded, one after the other in their order. Several can be unfolded; a category folds with what it holds and is found again as it was (RG-51, RG-131).
 
 #### Scenario: Touching a category unfolds it in place
 - **GIVEN** Tech, Dev under it, and Cuisine, all folded
@@ -55,6 +64,16 @@ A category with subcategories SHALL carry an arrow and say to VoiceOver whether 
 - **GIVEN** iOS set to reduce motion
 - **WHEN** Tech is unfolded
 - **THEN** its arrow points down at once, without animation
+
+#### Scenario: Two tiles of a line unfold one after the other
+- **GIVEN** Maison with Ménage under it, Tech with Dev under it, side by side, and Voyages on the next line
+- **WHEN** Tech is unfolded, then Maison
+- **THEN** it reads, in order, Maison, Tech, « Tout Maison », Ménage, « Tout Tech », Dev, Voyages
+
+#### Scenario: A deep subcategory takes one touch by level
+- **GIVEN** five categories, each under the one before, all folded
+- **WHEN** the first four are touched in turn, then the fifth
+- **THEN** each of the four unfolded in place, and the page of the fifth is shown
 
 ### Requirement: Unfolded categories last while the app runs
 Every category, « Types » and « Tags » SHALL be folded when the app starts and keep their state while it runs, whatever is opened meanwhile; « Tout replier », shown while a category is unfolded, SHALL fold them all (RG-131).
@@ -131,22 +150,22 @@ The shelves SHALL list the roots and, once unfolded, those under a category, at 
 - **THEN** the rows of the fifth, sixth and seventh start at the same place, and the seventh is read with the path of the six above it
 
 #### Scenario: At an accessibility text size the rows are set in by a smaller step
-- **GIVEN** Tech unfolded on Dev
+- **GIVEN** Tech unfolded on Dev, itself unfolded on Java & Spring
 - **WHEN** it is shown at a standard text size, then iOS is set to its largest accessibility size
-- **THEN** Dev is set in further than Tech each time, by less at the accessibility size
+- **THEN** Java & Spring is set in further than Dev each time, by less at the accessibility size
 
 #### Scenario: The unfolded tree follows the order of the user
 - **GIVEN** the roots Tech and Cuisine arranged in that order, a root Actus created since, and Dev and Cloud, never arranged, under Tech
-- **WHEN** Tech is unfolded
-- **THEN** the categories read, in order, Tech, « Tout Tech », Cloud, Dev, Cuisine, Actus
+- **WHEN** Tech is unfolded, two tiles standing side by side, then one by line
+- **THEN** the categories read, in order, Tech, Cuisine, « Tout Tech », Cloud, Dev, Actus, then Tech, « Tout Tech », Cloud, Dev, Cuisine, Actus
 
 ### Requirement: A row of the shelves leaves its name its room
-At the accessibility text sizes a row SHALL give its name the whole line: no empty room for an arrow it has not, its number under the name when both do not fit on a line, and its badge on a line of its own. At the standard sizes the numbers SHALL stay under each other (RG-131).
+At the accessibility text sizes a row SHALL give its name the whole line: no empty room for an arrow it has not, its number under the name when both do not fit on a line, and its badge on a line of its own. At the standard sizes the numbers of the rows SHALL stay under each other (RG-131).
 
 #### Scenario: At the accessibility sizes a name has the whole line
-- **GIVEN** Cuisine, without subcategory, and the proposed Tech with Dev under it
+- **GIVEN** Tech unfolded on Cloud, without subcategory, and on the proposed Dev, with Java & Spring under it
 - **WHEN** the shelves are shown at a standard text size, then at an accessibility size
-- **THEN** Cuisine keeps the room of an arrow only at the first, and at the second the number can go under each name and « Proposée » has its own line under Tech
+- **THEN** Cloud keeps the room of an arrow only at the first, and at the second the number can go under each name and « Proposée » has its own line under Dev
 
 ### Requirement: A proposal is told, folded or not
 A proposed category or type SHALL carry « Proposée » or « Proposé »; a folded category that is not itself a proposal and holds some below it SHALL carry their number, « 1 proposée », « 2 proposées », and « Types », folded, « 1 proposé », « 2 proposés » (RG-53, RG-57, RG-73).
@@ -291,3 +310,67 @@ Under « Tous les éléments », the library SHALL show one row « Liste de cour
 - **GIVEN** a copy that never received the list
 - **WHEN** the library is shown
 - **THEN** the row reads « Liste de courses » without a number
+
+### Requirement: The roots are tiles in their colour
+At the standard text sizes, the shelves SHALL show each root category as a tile filled with the colour it displays, with its ink pattern, its icon, its whole name, its number of items, its badge and, when it has subcategories, its arrow. Two tiles SHALL stand side by side and have the same size, whatever they count; the last one, alone on its line, SHALL take the whole width. Where two would be too narrow for the text, there SHALL be one by line. At the accessibility text sizes the roots SHALL be rows (RG-51, RG-59, RG-130, RG-131, RG-132).
+
+#### Scenario: A root is a tile in its colour
+- **GIVEN** Cuisine, orange, with 13 items, and Maison, ochre, with one
+- **WHEN** the library is shown
+- **THEN** each is a tile filled with its colour, with its icon, its name and « 13 éléments » or « 1 élément », written in white on the orange and in ink on the ochre
+
+#### Scenario: The size of a tile does not tell its number
+- **GIVEN** Cuisine without any item beside Tech with 9999
+- **WHEN** the library is shown, then a sync adds 20 items to Cuisine
+- **THEN** both tiles have the same width and height, before and after, at the same place
+
+#### Scenario: A tile alone on its line takes the whole width
+- **GIVEN** a copy with one category, then with three
+- **WHEN** the library is shown
+- **THEN** the only tile, then the third one, is as wide as the shelves
+
+#### Scenario: Forty roots keep the order of the user
+- **GIVEN** forty roots arranged by the user
+- **WHEN** the library is shown
+- **THEN** they read line by line, from left to right, in that order, followed by « Nouvelle catégorie »
+
+#### Scenario: A long name is written whole
+- **GIVEN** a root whose name has 60 characters, beside Cuisine
+- **WHEN** the library is shown
+- **THEN** the name is not limited to a number of lines, and Cuisine is as high as it
+
+#### Scenario: The number of columns follows the width and the text size
+- **WHEN** the shelves are laid out 320, 375, 402 and 440 points wide, at the standard text size, then at 1.235 and 1.353 times it
+- **THEN** there is one column at each size on 320, two then one and one on 375, two, two and one on 402, and two at each size on 440
+
+#### Scenario: At the accessibility sizes the roots are rows
+- **GIVEN** Tech, with Dev under it, and the proposed Cuisine
+- **WHEN** the library is shown at an accessibility text size
+- **THEN** each is a row without fill nor pattern, with its icon, its name, its number and its badge, and Tech unfolds in place
+
+#### Scenario: VoiceOver reads a tile as one button
+- **GIVEN** Tech with 5 items, hiding two proposals, folded
+- **WHEN** its tile is read
+- **THEN** it is one button read « Tech, 2 proposées, 5 éléments », said folded, with its gestures as actions, and its icon and its pattern are not read
+
+#### Scenario: What is written on a tile is readable over its curves
+- **WHEN** each colour of the palette, and one outside it, fills a tile
+- **THEN** its texts have a contrast of 4.5:1 at least on the fill and on the curves
+
+### Requirement: The curves of the tiles glide with the scroll
+While the shelves scroll, the curves of a tile SHALL glide in it by a small fixed share of the scroll, 24 points at most, always covering the tile, and be at their place when the shelves are at their top. They MUST NOT move by themselves, nor at all with reduced motion.
+
+#### Scenario: The curves glide by a small share of the scroll
+- **GIVEN** the shelves at their top
+- **WHEN** they are scrolled by 200 points, then back to their top
+- **THEN** the curves of the first tiles moved by 4 points, then are at their place, and the tiles followed the scroll as any row
+
+#### Scenario: The curves cover the tile all along
+- **GIVEN** the highest tile, on the narrowest and the widest iPhone
+- **WHEN** it crosses the whole screen
+- **THEN** its curves cover it at each moment, and do not move any more once it is out of sight
+
+#### Scenario: The curves are still with reduced motion
+- **GIVEN** iOS set to reduce motion
+- **WHEN** the shelves are scrolled
+- **THEN** the curves keep their place in each tile

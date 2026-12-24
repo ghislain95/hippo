@@ -53,3 +53,17 @@ const window = Dimensions.get('window');
 export async function setFontScale(fontScale: number = window.fontScale): Promise<void> {
   await act(async () => Dimensions.set({ window: { ...window, fontScale } }));
 }
+
+/** An iPhone of this width, at this text size; `setFontScale` brings back the window of jest. */
+export async function setPhone(width: number, fontScale: number = 1): Promise<void> {
+  await act(async () => Dimensions.set({ window: { ...window, width, fontScale } }));
+}
+
+/**
+ * For `describe.each`: the roots are tiles at the standard text sizes, rows at the accessibility ones
+ * (library-tiles). The text size of each, for `setPhone(402, scale)`.
+ */
+export const SHOWN = [
+  ['in tiles', 1],
+  ['in rows', 2],
+] as const;

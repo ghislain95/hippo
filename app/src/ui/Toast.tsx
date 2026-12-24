@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
   type ReactNode,
@@ -23,6 +24,8 @@ const RISE_MS = 180;
 export type Toast = {
   /** What the action did, or why it did nothing. */
   text: string;
+  /** A touch on it closes it: a long one covers the screen at the largest text sizes. */
+  closesOnTouch?: boolean;
   /** Brings back what was before the action; without it, no « Annuler ». */
   undo?: () => void;
   /**
@@ -39,12 +42,46 @@ const ShowContext = createContext<(toast: Toast) => void>(() => undefined);
 /** Shows a message above the tab bar (`ToastProvider`); the same function at each render. */
 export const useToast = (): ((toast: Toast) => void) => useContext(ShowContext);
 
+const RoomContext = createContext<(id: string, height: number) => void>(() => undefined);
+
+/**
+ * Keeps the message above what floats at the bottom of a screen: its height over the tab bar, 0
+ * without anything or while that screen is not the one seen. A sheet that covers the screen does not
+ * count (`useSeen`): the message of what was done in it is then at its place at once.
+ */
+export function useToastRoom(height: number): void {
+  const id = useId();
+  const keep = useContext(RoomContext);
+  useEffect(() => {
+    keep(id, height);
+    return () => keep(id, 0);
+  }, [id, keep, height]);
+}
+
 /**
  * The message of an action (edition-redesign design D10), above every screen: one at a time, the
  * newest replacing the former, whose « Annuler » is then lost, as in Mail; announced to VoiceOver.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [shown, setShown] = useState<(Toast & { key: number }) | null>(null);
+  /** What each screen asks to keep free; none asks for 0. */
+  const [rooms, setRooms] = useState<ReadonlyMap<string, number>>(new Map());
+  const keepRoom = useCallback(
+    (id: string, height: number) =>
+      setRooms((before) => {
+        if ((before.get(id) ?? 0) === height) {
+          return before;
+        }
+        const next = new Map(before);
+        if (height === 0) {
+          next.delete(id);
+        } else {
+          next.set(id, height);
+        }
+        return next;
+      }),
+    [],
+  );
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const count = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -81,19 +118,37 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   return (
     <ShowContext.Provider value={show}>
-      <View style={styles.fill}>
-        {children}
-        {shown === null ? null : <ToastView key={shown.key} toast={shown} onUndo={undo} />}
-      </View>
+      <RoomContext.Provider value={keepRoom}>
+        <View style={styles.fill}>
+          {children}
+          {shown === null ? null : (
+            <ToastView
+              key={shown.key}
+              toast={shown}
+              room={Math.max(0, ...rooms.values())}
+              onUndo={undo}
+              onClose={() => setShown(null)}
+            />
+          )}
+        </View>
+      </RoomContext.Provider>
     </ShowContext.Provider>
   );
 }
 
-function ToastView({ toast, onUndo }: { toast: Toast; onUndo: (toast: Toast) => void }) {
+type ViewProps = {
+  toast: Toast;
+  /** The height it leaves free under it (`useToastRoom`). */
+  room: number;
+  onUndo: (toast: Toast) => void;
+  onClose: () => void;
+};
+
+function ToastView({ toast, room, onUndo, onClose }: ViewProps) {
   const theme = useTheme();
   const reducedMotion = useReducedMotion();
   // Outside a provider (a test of one component), the screen has no inset.
-  const bottom = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
+  const { top, bottom } = useContext(SafeAreaInsetsContext) ?? { top: 0, bottom: 0 };
   // It rises from below, never fades: a message half seen is not read.
   const [rise] = useState(() => new Animated.Value(reducedMotion ? 0 : theme.spacing.lg));
   useEffect(() => {
@@ -122,11 +177,13 @@ function ToastView({ toast, onUndo }: { toast: Toast; onUndo: (toast: Toast) => 
         styles.place,
         {
           paddingHorizontal: theme.spacing.lg,
+          top,
           bottom: bottom + theme.sizes.tabBar + theme.spacing.sm,
         },
       ]}
     >
       <Animated.View
+        onTouchEnd={toast.closesOnTouch ? onClose : undefined}
         style={[
           styles.toast,
           {
@@ -167,6 +224,8 @@ function ToastView({ toast, onUndo }: { toast: Toast; onUndo: (toast: Toast) => 
           </Pressable>
         )}
       </Animated.View>
+      {/* A message too tall for both, at the largest text sizes, takes it back: it stays whole. */}
+      <View testID="toast-room" pointerEvents="none" style={[styles.room, { height: room }]} />
     </View>
   );
 }
@@ -177,6 +236,7 @@ const styles = StyleSheet.create({
   },
   place: {
     alignItems: 'center',
+    justifyContent: 'flex-end',
     left: 0,
     position: 'absolute',
     right: 0,
@@ -185,6 +245,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     maxWidth: '100%',
+  },
+  room: {
+    flexShrink: 1,
   },
   text: {
     flexShrink: 1,

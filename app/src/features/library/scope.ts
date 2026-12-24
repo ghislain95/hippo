@@ -2,6 +2,7 @@ import type { components } from '@/api/schema.gen';
 import { oneLine } from '@/features/classification/names';
 import type { ItemFilters } from '@/features/offline/queries';
 
+import type { Period } from './bands';
 import { hasSearch, type LibraryFilterState } from './filters';
 
 type ReadStatus = components['schemas']['ReadStatus'];
@@ -13,9 +14,17 @@ type ReadStatus = components['schemas']['ReadStatus'];
  */
 export type ListScope =
   | { kind: 'all' | 'toRead' | 'inProgress' | 'pinned' | 'unsorted' }
-  | { kind: 'category'; id: number; name: string }
+  | {
+      kind: 'category';
+      id: number;
+      name: string;
+      /** The one it displays where it was opened: its page has it before the copy is read. */
+      colour: string;
+    }
   | { kind: 'type'; id: string; name: string }
-  | { kind: 'tag'; id: number; name: string };
+  | { kind: 'tag'; id: number; name: string }
+  // Of « Plonger » (RG-152), as it was when it was opened: its title and its dates go together.
+  | ({ kind: 'period'; title: string } & Period);
 
 export const ALL_ITEMS: ListScope = { kind: 'all' };
 
@@ -31,6 +40,8 @@ export function scopeTitle(scope: ListScope): string {
       return 'Épinglés';
     case 'unsorted':
       return 'À trier';
+    case 'period':
+      return scope.title;
     default:
       return oneLine(scope.name);
   }
@@ -59,6 +70,8 @@ export function itemFiltersOf(
     type: scope.kind === 'type' ? scope.id : filters.type?.id,
     categoryId: scope.kind === 'category' ? (narrowedTo ?? scope.id) : filters.category?.id,
     tagIds: scope.kind === 'tag' ? [scope.id, ...tagIds] : tagIds,
+    capturedFrom: scope.kind === 'period' ? scope.from : undefined,
+    capturedBefore: scope.kind === 'period' ? (scope.before ?? undefined) : undefined,
     pinnedFirst: true,
   };
 }

@@ -17,8 +17,9 @@ import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useFollowActions, useFollows } from '@/features/offline/useFollows';
 import { Button } from '@/ui/Button';
 import { formatDateAlone } from '@/ui/dates';
-import { Notice } from '@/ui/Notice';
 import { Screen } from '@/ui/Screen';
+import { stateIcons } from '@/ui/stateIcons';
+import { StateMessage } from '@/ui/StateMessage';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
@@ -54,7 +55,7 @@ export function ThreadScreen({ id }: { id: string }) {
       {gate !== 'content' ? (
         <CopyGate gate={gate} />
       ) : !answered ? null : follow === null ? (
-        <Notice icon="newspaper" text={listTexts.gone} />
+        <StateMessage icon={stateIcons.gone} title={listTexts.gone} />
       ) : (
         <View style={{ gap: theme.spacing.lg }}>
           <View style={{ gap: theme.spacing.xs }}>

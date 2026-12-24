@@ -3,7 +3,7 @@ import { act, isHiddenFromAccessibility, screen } from 'expo-router/testing-libr
 import { AccessibilityInfo, Animated } from 'react-native';
 
 import * as bandTitle from '@/features/library/BandTitle';
-import { setFontScale } from '@/features/library/__fixtures__/entries';
+import { setFontScale, setPhone, SHOWN } from '@/features/library/__fixtures__/entries';
 import { heldCopy } from '@/features/library/__fixtures__/heldCopy';
 import {
   aCategory,
@@ -136,7 +136,7 @@ describe('The library opens on its shelves', () => {
     expect(texts()).toEqual([
       'À jour',
       ...['1', 'À lire', '0', 'En cours', '0', 'Épinglés', '0', 'À trier'],
-      ...['Tous les éléments', '1', 'Liste de courses', '0'],
+      ...['Tous les éléments', '1', 'Plonger dans ta mémoire', 'Liste de courses', '0'],
       ...['Catégories', 'Organiser'],
       ...['Cuisine', '0', 'Tech', '1', 'Nouvelle catégorie'],
       ...['Types', '1', 'Tags', '1'],
@@ -150,8 +150,30 @@ describe('The library opens on its shelves', () => {
     for (const name of [...SHORTCUTS, 'Cuisine']) {
       expect(button(`${name}, 0 élément`)).toBeVisible();
     }
-    expect(shelves().queryByText('Types')).toBeNull();
-    expect(shelves().queryByText('Tags')).toBeNull();
+    for (const name of ['Plonger dans ta mémoire', 'Types', 'Tags']) {
+      expect(shelves().queryByText(name)).toBeNull();
+    }
+  });
+
+  test('« Plonger dans ta mémoire » comes with the first fiche', async () => {
+    const pending = items(2, { status: 'queued', content_ok: null });
+    const app = await showShelves({ content: { items: pending } });
+    expect(button('Tous les éléments, 2 éléments')).toBeVisible();
+    expect(shelves().queryByText('Plonger dans ta mémoire')).toBeNull();
+
+    await app.syncs({ items: [{ ...pending[0]!, status: 'analyzed', content_ok: true }] });
+    await settle();
+    const dive = button('Plonger dans ta mémoire, du plus récent au plus ancien');
+    expect(allTexts(dive).map(textOf)).toEqual(['Plonger dans ta mémoire']);
+
+    await press(dive);
+    await settle();
+    expect(app.pathname()).toBe('/dive');
+    expect(topTitle('library')).toBe('Plonger');
+
+    await goBack();
+    expect(app.pathname()).toBe('/library');
+    expect(row('Tous les éléments')).toBeVisible();
   });
 
   test('its bar holds « Capturer » then « Réglages »', async () => {
@@ -259,7 +281,9 @@ describe('A shortcut counts what its list holds', () => {
   });
 });
 
-describe('Categories are folded and unfold in place', () => {
+describe.each(SHOWN)('Categories are folded and unfold in place, %s', (_, scale) => {
+  beforeEach(() => setPhone(402, scale));
+
   test('Touching a category unfolds it in place', async () => {
     const app = await showShelves({ content: { categories: [TECH, DEV, CUISINE] } });
     expect(names()).toEqual(['Cuisine', 'Tech']);
@@ -394,7 +418,9 @@ describe('Categories are folded and unfold in place', () => {
   });
 });
 
-describe('Unfolded categories last while the app runs', () => {
+describe.each(SHOWN)('Unfolded categories last while the app runs, %s', (_, scale) => {
+  beforeEach(() => setPhone(402, scale));
+
   test('The state is kept until the app starts again', async () => {
     const app = await showShelves({
       content: {
@@ -473,7 +499,9 @@ describe('Unfolded categories last while the app runs', () => {
   });
 });
 
-describe('Touching a shelf opens its list', () => {
+describe.each(SHOWN)('Touching a shelf opens its list, %s', (_, scale) => {
+  beforeEach(() => setPhone(402, scale));
+
   const dev = { categories: [aCategory(1, 'Dev'), JAVA, CUISINE] };
 
   test('Tout opens the whole category', async () => {
@@ -564,7 +592,9 @@ describe('Touching a shelf opens its list', () => {
   });
 });
 
-describe('The tree has its order, its counts and its setting in', () => {
+describe.each(SHOWN)('The tree has its order, its counts and its setting in, %s', (_, scale) => {
+  beforeEach(() => setPhone(402, scale));
+
   test('The unfolded tree lists its levels by name with their counts', async () => {
     await showShelves({
       content: {
@@ -593,24 +623,6 @@ describe('The tree has its order, its counts and its setting in', () => {
     ]);
   });
 
-  test('The unfolded tree follows the order of the user', async () => {
-    await showShelves({
-      content: {
-        categories: [
-          aCategory(4, 'Dev', { parent_id: 9 }),
-          aCategory(8, 'Actus'),
-          aCategory(3, 'Cuisine', { position: 2 }),
-          aCategory(9, 'Tech', { position: 1 }),
-          aCategory(5, 'Cloud', { parent_id: 9 }),
-        ],
-      },
-    });
-
-    await unfold('Tech');
-
-    expect(names()).toEqual(['Tech', 'Tout Tech', 'Cloud', 'Dev', 'Cuisine', 'Actus']);
-  });
-
   test('Private items are counted', async () => {
     await showShelves({
       content: {
@@ -634,7 +646,10 @@ describe('The tree has its order, its counts and its setting in', () => {
   });
 
   /** Where the content of a row starts. */
-  const startOf = (name: string) => Number(styleOf(row(name)).paddingLeft);
+  const startOf = (name: string) => {
+    const { padding, paddingLeft = padding } = styleOf(row(name));
+    return Number(paddingLeft);
+  };
 
   test('A category whose parent is not in the copy keeps those below it', async () => {
     const app = await showShelves({
@@ -709,16 +724,40 @@ describe('The tree has its order, its counts and its setting in', () => {
       'Sept, dans Un › Deux › Trois › Quatre › Cinq › Six, 0 élément',
     );
   });
+});
 
+describe('The tree has its order, its counts and its setting in', () => {
   test('At an accessibility text size the rows are set in by a smaller step', async () => {
-    await showShelves({ content: { categories: [TECH, DEV] } });
-    await unfold('Tech');
+    await showShelves({ content: { categories: [TECH, DEV, JAVA] } });
+    await unfold('Tech', 'Dev');
     const { sm, xl } = tokens.spacing;
+    const step = () => {
+      const [java, dev] = ['Java & Spring', 'Dev'].map((name) => styleOf(row(name)).paddingLeft);
+      return Number(java) - Number(dev);
+    };
 
     await setFontScale(1);
-    expect(startOf('Dev') - startOf('Tech')).toBe(xl);
+    expect(step()).toBe(xl);
     await setFontScale(3.571);
-    expect(startOf('Dev') - startOf('Tech')).toBe(sm);
+    expect(step()).toBe(sm);
+  });
+
+  test('in rows, the unfolded tree follows the order of the user', async () => {
+    await showShelves({
+      content: {
+        categories: [
+          aCategory(4, 'Dev', { parent_id: 9 }),
+          aCategory(8, 'Actus'),
+          aCategory(3, 'Cuisine', { position: 2 }),
+          aCategory(9, 'Tech', { position: 1 }),
+          aCategory(5, 'Cloud', { parent_id: 9 }),
+        ],
+      },
+    });
+
+    await unfold('Tech');
+
+    expect(names()).toEqual(['Tech', 'Tout Tech', 'Cloud', 'Dev', 'Cuisine', 'Actus']);
   });
 });
 
@@ -726,10 +765,15 @@ describe('A row of the shelves leaves its name its room', () => {
   test('At the accessibility sizes a name has the whole line', async () => {
     await showShelves({
       content: {
-        categories: [CUISINE, { ...TECH, status: 'proposed' }, DEV],
-        items: [anItem({ category_id: 3 })],
+        categories: [
+          TECH,
+          aCategory(4, 'Cloud', { parent_id: 9 }),
+          { ...DEV, status: 'proposed' },
+          JAVA,
+        ],
       },
     });
+    await unfold('Tech');
     const parts = (name: string) => {
       const lines = row(name).queryAll((node) => node.props.testID === 'shelf-texts');
       return {
@@ -746,19 +790,21 @@ describe('A row of the shelves leaves its name its room', () => {
 
     // At the standard sizes, the numbers stay under each other.
     await setFontScale(1);
-    expect(parts('Cuisine')).toEqual({ room: true, arrow: false, wraps: [], badge: [] });
-    expect(parts('Tech')).toEqual({ room: false, arrow: true, wraps: [], badge: [] });
+    expect(parts('Cloud')).toEqual({ room: true, arrow: false, wraps: [], badge: [] });
+    expect(parts('Dev')).toEqual({ room: false, arrow: true, wraps: [], badge: [] });
 
     // At the others, no empty column; the number goes under a name that needs the whole line, and
     // the badge has its own.
     await setFontScale(3.571);
-    expect(parts('Cuisine')).toEqual({ room: false, arrow: false, wraps: ['wrap'], badge: [] });
-    expect(parts('Tech')).toEqual({ room: false, arrow: true, wraps: ['wrap'], badge: ['100%'] });
+    expect(parts('Cloud')).toEqual({ room: false, arrow: false, wraps: ['wrap'], badge: [] });
+    expect(parts('Dev')).toEqual({ room: false, arrow: true, wraps: ['wrap'], badge: ['100%'] });
     expect(parts('Tous les éléments')).toMatchObject({ room: false, wraps: ['wrap'] });
   });
 });
 
-describe('A proposal is told, folded or not', () => {
+describe.each(SHOWN)('A proposal is told, folded or not, %s', (_, scale) => {
+  beforeEach(() => setPhone(402, scale));
+
   const INFRA = aCategory(3, 'Infra & DevOps');
 
   test('A proposal carries its badge', async () => {
@@ -952,7 +998,9 @@ describe('Tags are listed under their row with their numbers', () => {
   });
 });
 
-describe('The search of the shelves covers the whole library', () => {
+describe.each(SHOWN)('The search of the shelves covers the whole library, %s', (_, scale) => {
+  beforeEach(() => setPhone(402, scale));
+
   test('Typing on the shelves shows results in their place', async () => {
     const app = await showShelves({
       content: {
@@ -1145,12 +1193,12 @@ describe('The search of the shelves covers the whole library', () => {
     expect(activeFilters()).toEqual(['Épinglés', 'Recette']);
   });
 
-  test('« Retirer les filtres » shows the shelves again', async () => {
+  test('« Effacer la recherche » shows the shelves again', async () => {
     await showShelves({ content: { categories: [CUISINE], items: [anItem()] } });
     await search('zanzibar');
     const before = searchCommands().length;
 
-    await press(button('Retirer les filtres'));
+    await press(button('Effacer la recherche'));
 
     expect(searchCommands().slice(before)).toEqual(['cancelSearch']);
     expect(row('Cuisine')).toBeVisible();
@@ -1158,7 +1206,9 @@ describe('The search of the shelves covers the whole library', () => {
   });
 });
 
-describe('The shelves follow the copy, online or not', () => {
+describe.each(SHOWN)('The shelves follow the copy, online or not, %s', (_, scale) => {
+  beforeEach(() => setPhone(402, scale));
+
   test('A sync updates the shelves', async () => {
     const app = await showShelves({
       content: {
@@ -1209,64 +1259,69 @@ describe('The shelves follow the copy, online or not', () => {
   });
 });
 
-describe('The shelves say where their gestures are and how to create a category', () => {
-  test('A category that unfolds keeps its gestures', async () => {
-    const app = await showShelves({
-      content: { categories: [aCategory(1, 'Dev'), JAVA, CUISINE] },
+describe.each(SHOWN)(
+  'The shelves say where their gestures are and how to create a category, %s',
+  (_, scale) => {
+    beforeEach(() => setPhone(402, scale));
+
+    test('A category that unfolds keeps its gestures', async () => {
+      const app = await showShelves({
+        content: { categories: [aCategory(1, 'Dev'), JAVA, CUISINE] },
+      });
+
+      expect(actionsOf(row('Dev'))).toEqual([
+        'Modifier…',
+        'Déplacer vers…',
+        'Nouvelle sous-catégorie',
+        'Fusionner dans…',
+      ]);
+      await chooseAction(row('Dev'), 'Modifier…');
+      expect(app.pathname()).toBe('/category/1');
+      expect(headerTitles()).toContain('Modifier');
+
+      await press(screen.getByRole('button', { name: 'Annuler' }));
+      expect(app.pathname()).toBe('/library');
+      expect(isUnfolded('Dev')).toBe(false);
     });
 
-    expect(actionsOf(row('Dev'))).toEqual([
-      'Modifier…',
-      'Déplacer vers…',
-      'Nouvelle sous-catégorie',
-      'Fusionner dans…',
-    ]);
-    await chooseAction(row('Dev'), 'Modifier…');
-    expect(app.pathname()).toBe('/category/1');
-    expect(headerTitles()).toContain('Modifier');
+    test('The help line is shown below the content', async () => {
+      await showShelves({
+        content: {
+          categories: [CUISINE],
+          contentTypes: [aContentType('recipe', 'Recette')],
+          tags: [aTag(1, 'pain')],
+          items: [anItem({ category_id: 3, content_type: 'recipe', tag_ids: [1] })],
+        },
+      });
+      await unfoldAll();
+      expect(texts()).toEqual(expect.arrayContaining(['Cuisine', 'Recette', 'pain']));
+      expect(texts().at(-1)).toBe(HELP);
 
-    await press(screen.getByRole('button', { name: 'Annuler' }));
-    expect(app.pathname()).toBe('/library');
-    expect(isUnfolded('Dev')).toBe(false);
-  });
-
-  test('The help line is shown below the content', async () => {
-    await showShelves({
-      content: {
-        categories: [CUISINE],
-        contentTypes: [aContentType('recipe', 'Recette')],
-        tags: [aTag(1, 'pain')],
-        items: [anItem({ category_id: 3, content_type: 'recipe', tag_ids: [1] })],
-      },
+      await showShelves({ content: {} });
+      expect(button('Nouvelle catégorie')).toBeVisible();
+      expect(shelves().queryByText(HELP)).toBeNull();
     });
-    await unfoldAll();
-    expect(texts()).toEqual(expect.arrayContaining(['Cuisine', 'Recette', 'pain']));
-    expect(texts().at(-1)).toBe(HELP);
 
-    await showShelves({ content: {} });
-    expect(button('Nouvelle catégorie')).toBeVisible();
-    expect(shelves().queryByText(HELP)).toBeNull();
-  });
+    test('every row and tag gives the context menu a flat style', async () => {
+      await showShelves({
+        content: {
+          categories: [aCategory(1, 'Dev'), JAVA],
+          contentTypes: [aContentType('recipe', 'Recette')],
+          tags: [aTag(1, 'pain')],
+          items: [anItem({ category_id: 2, content_type: 'recipe', tag_ids: [1] })],
+        },
+      });
+      await unfoldAll();
+      const styles = menuChildStyles();
 
-  test('every row and tag gives the context menu a flat style', async () => {
-    await showShelves({
-      content: {
-        categories: [aCategory(1, 'Dev'), JAVA],
-        contentTypes: [aContentType('recipe', 'Recette')],
-        tags: [aTag(1, 'pain')],
-        items: [anItem({ category_id: 2, content_type: 'recipe', tag_ids: [1] })],
-      },
+      // Dev, Java & Spring, Recette and pain, at least once each.
+      expect(styles.length).toBeGreaterThanOrEqual(4);
+      for (const style of styles) {
+        // The menu's link (a Radix Slot) drops an array or a function on iOS.
+        expect(typeof style).toBe('object');
+        expect(style).not.toBeNull();
+        expect(Array.isArray(style)).toBe(false);
+      }
     });
-    await unfoldAll();
-    const styles = menuChildStyles();
-
-    // Dev, Java & Spring, Recette and pain, at least once each.
-    expect(styles.length).toBeGreaterThanOrEqual(4);
-    for (const style of styles) {
-      // The menu's link (a Radix Slot) drops an array or a function on iOS.
-      expect(typeof style).toBe('object');
-      expect(style).not.toBeNull();
-      expect(Array.isArray(style)).toBe(false);
-    }
-  });
-});
+  },
+);

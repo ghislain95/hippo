@@ -248,9 +248,11 @@ lint-app: ## Lint the app (ESLint, Prettier)
 typecheck-app: ## Type-check the app (tsc --noEmit)
 	cd app && npx --no-install tsc --noEmit
 
+# PART=1/3 plays a third of the test files, for the parallel jobs of the CI: jest cuts the whole list
+# itself, so that a new file is never forgotten.
 .PHONY: test-app
-test-app: ## Run the app tests (jest-expo, React Native Testing Library)
-	cd app && npx --no-install jest --coverage --coverageReporters=text-summary
+test-app: ## Run the app tests (jest-expo, React Native Testing Library); a part of them with PART=1/3
+	cd app && npx --no-install jest --coverage --coverageReporters=text-summary $(if $(PART),--shard=$(PART))
 
 # expo-doctor compares the installed SDK packages with the versions the Expo API lists *today* for
 # the installed SDK: every Expo patch release would turn CI red on a pull request that changed

@@ -1,6 +1,6 @@
 // The « Image » form of the Capture sheet (capture-screen, app-capture design D7): the picker, the
 // formats, the sizes, and the files it leaves.
-import { act, fireEvent, screen } from 'expo-router/testing-library';
+import { act, fireEvent, isHiddenFromAccessibility, screen } from 'expo-router/testing-library';
 import { AccessibilityInfo } from 'react-native';
 
 import { tearDown } from '@/features/offline/__fixtures__/harness';
@@ -12,9 +12,11 @@ import {
   pressAlertButton,
   renderApp,
   settle,
+  styleOf,
   swipeSheetDown,
   type App,
 } from '@/testing/renderApp';
+import tokens from '@/ui/theme/tokens.json';
 
 import {
   cancelButton,
@@ -34,6 +36,9 @@ afterEach(async () => {
 });
 
 const button = (name: string) => screen.getByRole('button', { name });
+type Host = ReturnType<typeof button>;
+/** These elements in the order they are drawn. */
+const hostsOf = (...of: Host[]) => screen.root?.queryAll((node) => of.includes(node)) ?? [];
 
 async function offlineSheet(): Promise<App> {
   const app = await renderApp({
@@ -143,6 +148,26 @@ describe('An image comes from the photo library, one at a time', () => {
     });
     await settle();
     expect(sheetIsOpen(app)).toBe(false);
+  });
+});
+
+describe('The photo chosen is shown whole', () => {
+  test('A tall screenshot is seen whole', async () => {
+    const app = await offlineSheet();
+
+    await choosePhoto(app, 'capture.png', new Uint8Array(400_000));
+
+    const preview = screen.getByTestId('photo-preview', { includeHiddenElements: true });
+    // Its frame is as wide as the card and as high as the token, the whole photo drawn inside.
+    expect(preview.props.resizeMode).toBe('contain');
+    expect(styleOf(preview)).toMatchObject({ width: '100%', height: tokens.sizes.photoPreview });
+    expect(preview.props.source).toEqual({ uri: expect.stringMatching(/ImagePicker.*png$/) });
+    // Above its format and its size, which are all VoiceOver reads of it.
+    const caption = screen.getByText('Image · PNG · 0,4 Mo');
+    expect(caption).toBeVisible();
+    const inOrder = hostsOf(preview, caption);
+    expect(inOrder).toEqual([preview, caption]);
+    expect(isHiddenFromAccessibility(preview)).toBe(true);
   });
 });
 

@@ -1,8 +1,16 @@
 // Jest draws no native item of a bar (testing.md, « Barres natives »). Each button given to the header
 // of `react-native-screens` (`ui/headerIcon`) becomes a plain button inside that header, named and
 // disabled as iOS is told; pressing it sends the header the event iOS sends. Each action of a menu
-// (`headerMenu`) does too, the menu always open. Loaded by jest.config.js.
+// (`headerMenu`) does too, those of its submenus included, all always open. Loaded by jest.config.js.
 import type { ComponentType, ReactNode } from 'react';
+
+/** A line of a menu: an action, or a submenu, which has lines of its own. */
+export type NativeMenuLine = {
+  title: string;
+  menuId?: string;
+  disabled?: boolean;
+  items?: NativeMenuLine[];
+};
 
 /** What `react-native-screens` gives iOS for an item of a bar (`prepareHeaderBarButtonItems`). */
 export type NativeHeaderItem = {
@@ -15,8 +23,11 @@ export type NativeHeaderItem = {
   tintColor?: unknown;
   disabled?: boolean;
   sharesBackground?: boolean;
-  menu?: { items: { menuId: string; title: string; disabled?: boolean }[] };
+  menu?: { items: NativeMenuLine[] };
 };
+
+const actionsOf = (lines: NativeMenuLine[]): NativeMenuLine[] =>
+  lines.flatMap((line) => (line.items === undefined ? [line] : actionsOf(line.items)));
 
 type NativeHeaderProps = {
   children?: ReactNode;
@@ -53,8 +64,8 @@ jest.mock('react-native-screens/lib/commonjs/fabric/ScreenStackHeaderConfigNativ
             }),
           ),
         ...(props.headerRightBarButtonItems ?? [])
-          .flatMap((item) => item.menu?.items ?? [])
-          .map(({ menuId, title, disabled }) =>
+          .flatMap((item) => actionsOf(item.menu?.items ?? []))
+          .map(({ menuId = '', title, disabled }) =>
             h(Pressable, {
               key: menuId,
               accessibilityRole: 'button',

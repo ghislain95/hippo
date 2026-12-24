@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type { FlatList } from 'react-native';
 
+import type { ScrollPosition } from '@/ui/motion/scroll';
 import { useUnfoldedHeader } from '@/ui/useUnfoldedHeader';
 
 type Props = {
@@ -14,6 +15,8 @@ type Props = {
    * moves the search into the bar and drops the large title. Its top is then the height of now.
    */
   searching?: boolean;
+  /** Told how high the bar stands over the list at its top, for what moves with its scroll. */
+  bar?: ScrollPosition;
 };
 
 /**
@@ -28,12 +31,14 @@ type Props = {
  * of the bar as it is now: while it is, iOS unfolds the title or the search, and moves it itself.
  * While a search is typed, the top is minus the height of now, as iOS shows the bar then.
  */
-export function BackToTop({ list, offset, of, searching = false }: Props) {
+export function BackToTop({ list, offset, of, searching = false, bar }: Props) {
   const { height, unfolded } = useUnfoldedHeader();
   const shown = useRef(of);
   // After the jump, iOS unfolds the title and moves the content down by as much: a void, until the
   // list goes to its top once more.
   const unfolding = useRef(false);
+
+  useEffect(() => bar?.set(unfolded()), [bar, height, unfolded]);
 
   useEffect(() => {
     const top = searching ? height : unfolded();

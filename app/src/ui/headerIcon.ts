@@ -1,4 +1,8 @@
-import type { NativeStackHeaderItemButton, NativeStackHeaderItemMenu } from 'expo-router';
+import type {
+  NativeStackHeaderItemButton,
+  NativeStackHeaderItemMenu,
+  NativeStackHeaderItemMenuAction,
+} from 'expo-router';
 
 import type { MenuAction } from './ContextMenu';
 import type { IconName } from './Icon';
@@ -34,27 +38,55 @@ export function headerIcon(
   };
 }
 
-/** The « ⋯ » menu of a native bar, the same kind of item. */
+type MenuLine = Omit<MenuAction, 'icon'> & { icon?: IconName };
+
+/** Lines behind one, which opens on them. */
+type MenuGroup = { key: string; title: string; actions: MenuLine[] };
+
+type Menu = {
+  /** What VoiceOver reads. */
+  label: string;
+  /** « ⋯ » by default. */
+  icon?: IconName;
+  colour?: string;
+  actions: (MenuLine | MenuGroup)[];
+};
+
+/** The menu of a native bar, the same kind of item. */
 export function headerMenu(
   theme: Theme,
-  { label, actions }: { label: string; actions: MenuAction[] },
+  { label, icon = 'ellipsis', colour = theme.colors.text, actions }: Menu,
 ): NativeStackHeaderItemMenu {
   return {
     type: 'menu',
     label: '',
     accessibilityLabel: label,
-    icon: { type: 'sfSymbol', name: 'ellipsis' },
-    tintColor: theme.colors.text,
+    icon: { type: 'sfSymbol', name: icon },
+    tintColor: colour,
     sharesBackground: true,
     menu: {
-      items: actions.map(({ title, icon, destructive, disabled, onPress }) => ({
-        type: 'action',
-        label: title,
-        icon: { type: 'sfSymbol', name: icon },
-        destructive,
-        disabled,
-        onPress,
-      })),
+      items: actions.map((line) =>
+        'actions' in line
+          ? { type: 'submenu', label: line.title, items: line.actions.map(menuAction) }
+          : menuAction(line),
+      ),
     },
+  };
+}
+
+function menuAction({
+  title,
+  icon,
+  destructive,
+  disabled,
+  onPress,
+}: MenuLine): NativeStackHeaderItemMenuAction {
+  return {
+    type: 'action',
+    label: title,
+    icon: icon && { type: 'sfSymbol', name: icon },
+    destructive,
+    disabled,
+    onPress,
   };
 }

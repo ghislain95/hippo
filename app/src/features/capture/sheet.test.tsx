@@ -20,6 +20,7 @@ import {
   type App,
   type AppOptions,
 } from '@/testing/renderApp';
+import { symbolsOf } from '@/ui/__fixtures__/state';
 
 import {
   cancelButton,
@@ -99,6 +100,16 @@ describe('The sheet captures one link, one note or one image', () => {
         },
       },
     ]);
+  });
+});
+
+describe('The sheet is told by its icons', () => {
+  test('each form has the icon its line has in « À envoyer », and « Privé » its lock', async () => {
+    await offlineSheet();
+    const forms = (['Lien', 'Note', 'Image'] as const).map((name) => symbolsOf(formTab(name)));
+    expect(forms).toEqual([['link'], ['note.text'], ['photo']]);
+    // Beside its name, which the switch alone reads.
+    expect(symbolsOf(privateSwitch().parent!)).toEqual(['lock.fill']);
   });
 });
 
