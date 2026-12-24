@@ -62,7 +62,7 @@ The app SHALL draw for an item a pattern of ink curves that depends on its ident
 #### Scenario: Items side by side do not look alike
 - **GIVEN** forty items of the same category, without cover
 - **WHEN** their patterns are drawn
-- **THEN** no two show the same part of the same curves
+- **THEN** no two are drawn alike, and two that follow each other never show the same curves, turned the same way, around nearly the same point
 
 #### Scenario: A pattern fills its frame
 - **GIVEN** the frame of a row, of a card, of a card of the review and of a fiche, on the narrowest and the widest iPhone

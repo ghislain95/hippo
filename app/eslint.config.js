@@ -412,10 +412,10 @@ module.exports = defineConfig([
     },
   },
   {
-    // The config plugins and their tests are CommonJS run by Node (plugins/, design D1): jest's
-    // globals are declared here because the TypeScript block of eslint-config-expo, which
-    // relaxes no-undef, does not apply to .js files.
-    files: ['plugins/**/*.test.js'],
+    // The config plugins, the drawings and their tests are run by Node (plugins/, design D1; art/,
+    // art-direction design D2): jest's globals are declared here because the TypeScript block of
+    // eslint-config-expo, which relaxes no-undef, does not apply to .js files.
+    files: ['plugins/**/*.test.js', 'art/**/*.test.js'],
     languageOptions: {
       globals: { describe: 'readonly', test: 'readonly', expect: 'readonly' },
     },
