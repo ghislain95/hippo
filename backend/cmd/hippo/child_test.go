@@ -18,8 +18,11 @@ import (
 // TestMain makes the test binary the binary of production when a test runs it with
 // imagecopy.ChildCommand, soundcopy.ChildCommand, framegrab.ChildCommand or backupCommandName: main
 // dispatches it. main returns on a successful backup, as the real binary ends with exit code 0:
-// never run the tests then.
+// never run the tests then. heldChild is the child of the tests of the turn (turn_test.go).
 func TestMain(m *testing.M) {
+	if len(os.Args) == 4 && os.Args[1] == heldChild {
+		os.Exit(runHeldChild(os.Args[2], os.Args[3]))
+	}
 	if len(os.Args) > 1 && (os.Args[1] == imagecopy.ChildCommand || os.Args[1] == soundcopy.ChildCommand ||
 		os.Args[1] == framegrab.ChildCommand || os.Args[1] == backupCommandName) {
 		main()

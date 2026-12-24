@@ -1706,9 +1706,10 @@ export interface components {
             size_bytes: number;
         };
         /**
-         * @description The image Hippo keeps for a link: a reduced JPEG copy of the one its page gives, 800
-         *     pixels on its longer side at most, served by `GET /api/assets/{asset_id}` (RG-147).
-         *     It never goes to the AI.
+         * @description The small image Hippo keeps for an item: a reduced JPEG copy, 800 pixels on its longer
+         *     side at most, of the image its page gives for a link, of the captured image itself for an
+         *     image. Served by `GET /api/assets/{asset_id}` (RG-147). It never goes to the AI, and is
+         *     never among the `assets` of its item.
          */
         Cover: {
             id: components["schemas"]["Ulid"];
@@ -1797,7 +1798,10 @@ export interface components {
             reading_minutes: number | null;
             /** @description False when the AI found the content too poor (RG-37); null until analysed. */
             content_ok: boolean | null;
-            /** @description Its cover (RG-147); null for an item without one. */
+            /**
+             * @description Its cover, for a link or a captured image (RG-147); null for an item without one, and for a
+             *     captured image until its copy is made, shortly after the capture.
+             */
             cover: components["schemas"]["Cover"] | null;
             /** Format: date-time */
             created_at: string;
@@ -1864,7 +1868,10 @@ export interface components {
             /** @description Null for an item neither listened to nor looked at - anything but an Instagram reel or post, a private one, one not analysed since it is listened to and looked at, or any item of a backend without key of the AI service. */
             reel_sources: components["schemas"]["ReelSources"] | null;
             assets: components["schemas"]["Asset"][];
-            /** @description Its cover (RG-147); null for an item without one. */
+            /**
+             * @description Its cover, for a link or a captured image (RG-147); null for an item without one, and for a
+             *     captured image until its copy is made, shortly after the capture.
+             */
             cover: components["schemas"]["Cover"] | null;
             /** @description Its links with other items (RG-144), the item captured last first; empty without any. */
             related: components["schemas"]["RelatedItem"][];

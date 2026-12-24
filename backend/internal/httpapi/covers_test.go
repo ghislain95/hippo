@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"fmt"
 	"io"
@@ -26,7 +27,7 @@ import (
 // (RG-147): one subtest each, named after it, grouped by requirement. Those of the worker are in
 // internal/extraction, those of the AI in covers_private_test.go.
 
-// covered gives the extracted link id of userID a cover of 800 × 533 whose file holds content.
+// covered gives the extracted item id of userID a cover of 800 × 533 whose file holds content.
 func (f fixture) covered(t *testing.T, userID, id, content string) store.NewCover {
 	t.Helper()
 	cover := storetest.GiveCover(t, f.store, userID, id)
@@ -43,10 +44,49 @@ func (f fixture) covered(t *testing.T, userID, id, content string) store.NewCove
 // covers are the options of the covers in production, over the assets folder of f.
 func (f fixture) covers() *extraction.CoverOptions {
 	return &extraction.CoverOptions{
-		Files:   &pagestest.CoverFolder{Path: f.assetsDir},
-		Copier:  imagecopy.NewCopier([]string{os.Args[0], imagecopy.ChildCommand}, extraction.CoverLimits()),
-		Timeout: time.Minute, // a loaded machine does not miss it
+		Files:    &pagestest.CoverFolder{Path: f.assetsDir},
+		Copier:   imagecopy.NewCopier([]string{os.Args[0], imagecopy.ChildCommand}, extraction.CoverLimits()),
+		Captured: imagecopy.NewCopier([]string{os.Args[0], imagecopy.ChildCommand}, extraction.CapturedLimits()),
+		Timeout:  time.Minute, // a loaded machine does not miss it
 	}
+}
+
+// pictured captures content for the owner of testToken, through the API, and returns the ids of the item,
+// still queued, and of its image.
+func (f fixture) pictured(t *testing.T, content []byte, parts ...part) (id, assetID string) {
+	t.Helper()
+	_, item := capturedItem(t, f.captureImage(t, testToken, append([]part{imagePart(content)}, parts...)...), http.StatusCreated)
+	id, _ = item["id"].(string)
+	assetID, _ = singleAsset(t, item)["id"].(string)
+	return id, assetID
+}
+
+// heldCopier is a copier whose copy waits: begun is closed when it starts, and it goes on once release is.
+type heldCopier struct {
+	extraction.CoverCopier
+	begun, release chan struct{}
+}
+
+func (c *heldCopier) Copy(ctx context.Context, asset, out *os.File) (imagecopy.Result, error) {
+	close(c.begun)
+	select {
+	case <-c.release:
+		return c.CoverCopier.Copy(ctx, asset, out)
+	case <-ctx.Done():
+		return imagecopy.Result{}, imagecopy.ErrStopped
+	}
+}
+
+// download is the body of the image id, asked by the owner of testToken.
+func (f fixture) download(t *testing.T, id string) []byte {
+	t.Helper()
+	resp := f.get(t, "/api/assets/"+id, testToken)
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("the image %s answers %d, %v; want 200", id, resp.StatusCode, err)
+	}
+	return body
 }
 
 func TestItemCovers(t *testing.T) {
@@ -84,6 +124,52 @@ func TestItemCovers(t *testing.T) {
 			}
 			if got, _ := items[0]["cover"].(map[string]any); got["id"] != cover.ID {
 				t.Errorf("cover = %v, want %s", items[0]["cover"], cover.ID)
+			}
+		})
+
+		t.Run("Only the cover of an image changes", func(t *testing.T) {
+			f := newFixture(t)
+			content := imagetest.PNG(400, 300)
+			id, asset := f.pictured(t, content, field("user_note", "Une note de capture"))
+			before := f.startWorker(t, nil, http.NotFoundHandler(), "blog.example.com") // it makes no cover
+			before.pass(t)
+			before.stop()
+			analysed, annotations := f.clock.Now(), "Une annotation"
+			storetest.SetAnalysisState(t, f.dbPath, f.userID, id, "analyzed", &analysed, 0)
+			storetest.SetFicheJSON(t, f.dbPath, f.userID, id, zanzibarFiche)
+			storetest.SetAnnotations(t, f.dbPath, f.userID, id, &annotations)
+			if _, err := f.store.UpdateReading(t.Context(), f.userID, id, func(_ store.Reading, now time.Time) store.Reading {
+				return store.Reading{Status: "read", Progress: 1, ReadAt: &now, ProgressAt: &now}
+			}); err != nil {
+				t.Fatal(err)
+			}
+			pages, token := f.fullSync(t)
+			synced := all(pages).Items
+			if len(synced) != 1 || synced[0]["cover"] != nil || synced[0]["annotations"] != annotations || synced[0]["read_status"] != "read" {
+				t.Fatalf("the app has %v, want the image read and annotated, without cover", synced)
+			}
+
+			f.clock.Advance(24 * time.Hour)
+			after := f.startWorker(t, f.covers(), http.NotFoundHandler(), "blog.example.com")
+			after.night(t)
+			after.stop()
+			items := all(f.syncPages(t, testToken, params("sync_token", token))).Items
+			if got := keys(items); !slices.Equal(got, []string{id}) {
+				t.Fatalf("the sync answers %v, want the image", got)
+			}
+			cover, _ := items[0]["cover"].(map[string]any)
+			if cover["width"] != float64(400) || cover["height"] != float64(300) {
+				t.Errorf("cover = %v, want one of 400 × 300", items[0]["cover"])
+			}
+			for _, changing := range []string{"cover", "updated_at"} {
+				delete(items[0], changing)
+				delete(synced[0], changing)
+			}
+			if !reflect.DeepEqual(items[0], synced[0]) {
+				t.Errorf("item %v\nwant %v", items[0], synced[0])
+			}
+			if !bytes.Equal(f.download(t, asset), content) {
+				t.Error("the captured image changed")
 			}
 		})
 
@@ -165,6 +251,44 @@ func TestItemCovers(t *testing.T) {
 				t.Errorf("files = %v, want the cover of the other item alone", got)
 			}
 		})
+
+		t.Run("Deleting a captured image removes its two files", func(t *testing.T) {
+			f := newFixture(t)
+			first, firstAsset := f.pictured(t, imagetest.PNG(400, 300))
+			covers := f.covers()
+			held := &heldCopier{CoverCopier: covers.Captured, begun: make(chan struct{}), release: make(chan struct{})}
+			worker := f.startWorker(t, covers, http.NotFoundHandler(), "blog.example.com")
+			worker.pass(t)
+			worker.stop()
+			cover := f.storedItem(t, f.userID, first).Cover
+			if cover == nil || len(f.assetFiles(t)) != 2 {
+				t.Fatalf("cover %+v, files %v: the test proves nothing", cover, f.assetFiles(t))
+			}
+
+			second, secondAsset := f.pictured(t, imagetest.PNG(300, 400))
+			covers.Captured = held
+			worker = f.startWorker(t, covers, http.NotFoundHandler(), "blog.example.com")
+			worker.Wake()
+			select {
+			case <-held.begun:
+			case <-time.After(30 * time.Second):
+				t.Fatal("the copy never started")
+			}
+			f.deleted(t, first)
+			f.deleted(t, second)
+			close(held.release)
+			worker.settled(t)
+			worker.stop()
+			for _, id := range []string{firstAsset, secondAsset, cover.ID} {
+				assertNoImage(t, f.get(t, "/api/assets/"+id, testToken))
+			}
+			if got := f.assetFiles(t); len(got) != 0 {
+				t.Errorf("files %v, want none", got)
+			}
+			if row := storetest.Cover(t, f.dbPath, f.userID, second); row != nil {
+				t.Errorf("row %+v left for a deleted item", row)
+			}
+		})
 	})
 
 	t.Run("Covers are backed up and not exported", func(t *testing.T) {
@@ -174,13 +298,21 @@ func TestItemCovers(t *testing.T) {
 			const content = "octets de la couverture"
 			cover := f.covered(t, f.userID, id, content)
 			image := imagetest.PNG(8, 8)
-			_, item := capturedItem(t, f.captureImage(t, testToken, imagePart(image)), http.StatusCreated)
-			asset, _ := singleAsset(t, item)["id"].(string)
+			pictured, asset := f.pictured(t, image)
+			if written, err := f.store.WriteExtraction(t.Context(), f.userID, pictured, store.Extraction{Mode: "none"}); err != nil || !written {
+				t.Fatalf("WriteExtraction = %t, %v", written, err)
+			}
+			own := f.covered(t, f.userID, pictured, content)
 			archive, images := f.export(t), 0
 			for _, name := range archive.names() {
 				body := archive.read(t, name)
-				if strings.Contains(name, cover.ID) || strings.Contains(body, cover.ID) || strings.Contains(body, content) {
-					t.Errorf("the entry %s holds the cover", name)
+				if strings.Contains(body, content) {
+					t.Errorf("the entry %s holds the file of a cover", name)
+				}
+				for _, id := range []string{cover.ID, own.ID} {
+					if strings.Contains(name, id) || strings.Contains(body, id) {
+						t.Errorf("the entry %s names the cover %s", name, id)
+					}
 				}
 				if strings.Contains(name, "/images/") {
 					images++

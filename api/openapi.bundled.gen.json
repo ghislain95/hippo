@@ -2858,7 +2858,7 @@
       },
       "Cover": {
         "type": "object",
-        "description": "The image Hippo keeps for a link: a reduced JPEG copy of the one its page gives, 800\npixels on its longer side at most, served by `GET /api/assets/{asset_id}` (RG-147).\nIt never goes to the AI.\n",
+        "description": "The small image Hippo keeps for an item: a reduced JPEG copy, 800 pixels on its longer\nside at most, of the image its page gives for a link, of the captured image itself for an\nimage. Served by `GET /api/assets/{asset_id}` (RG-147). It never goes to the AI, and is\nnever among the `assets` of its item.\n",
         "required": [
           "id",
           "width",
@@ -3111,7 +3111,7 @@
             "description": "False when the AI found the content too poor (RG-37); null until analysed."
           },
           "cover": {
-            "description": "Its cover (RG-147); null for an item without one.",
+            "description": "Its cover, for a link or a captured image (RG-147); null for an item without one, and for a\ncaptured image until its copy is made, shortly after the capture.\n",
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Cover"
@@ -3396,7 +3396,7 @@
             }
           },
           "cover": {
-            "description": "Its cover (RG-147); null for an item without one.",
+            "description": "Its cover, for a link or a captured image (RG-147); null for an item without one, and for a\ncaptured image until its copy is made, shortly after the capture.\n",
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Cover"

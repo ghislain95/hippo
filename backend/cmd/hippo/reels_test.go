@@ -28,20 +28,20 @@ func TestReelConfig(t *testing.T) {
 	ai := analysistest.New(nil)
 
 	t.Run("Without a key nothing is looked at", func(t *testing.T) {
-		if got := reelConfig(nil, fakeTranscriber{}, "/bin/hippo", tmp); got != nil {
+		if got := reelConfig(nil, fakeTranscriber{}, "/bin/hippo", tmp, newHeavyTurn()); got != nil {
 			t.Errorf("reelConfig = %+v, want nil without the AI service", got)
 		}
 	})
 
 	t.Run("Without a transcription key the screen is still read", func(t *testing.T) {
-		got := reelConfig(ai, nil, "/bin/hippo", tmp)
+		got := reelConfig(ai, nil, "/bin/hippo", tmp, newHeavyTurn())
 		if got == nil || got.Reels == nil || got.Frames == nil || got.Covers == nil || got.Voice != nil {
 			t.Errorf("reelConfig = %+v, want the reels, the frames and the covers, and no voice", got)
 		}
 	})
 
 	t.Run("With both keys the voice is listened to", func(t *testing.T) {
-		got := reelConfig(ai, fakeTranscriber{}, "/bin/hippo", tmp)
+		got := reelConfig(ai, fakeTranscriber{}, "/bin/hippo", tmp, newHeavyTurn())
 		if got == nil || got.Voice == nil || got.Voice.Transcriber == nil || got.Voice.Sounds == nil {
 			t.Errorf("reelConfig = %+v, want the voice", got)
 		}

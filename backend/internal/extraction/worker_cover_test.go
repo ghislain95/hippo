@@ -224,11 +224,8 @@ func TestCoverOfANewLink(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			pictured, err := h.capture.CaptureImage(t.Context(), h.owner, capture.ImageRequest{Image: memImage{bytes.NewReader(imagetest.PNG(8, 8))}})
-			if err != nil {
-				t.Fatal(err)
-			}
-			unread := map[string]string{noted.Item.ID: "", pictured.Item.ID: "", h.keep(linkOnly).ID: ""}
+			pictured := h.captureImage(imagetest.PNG(300, 200))
+			unread := map[string]string{noted.Item.ID: "", h.keep(linkOnly).ID: ""}
 			for _, address := range []string{pdf, bare, missing} {
 				unread[h.captureLink(address, false).ID] = store.CoverNone // settled: the night leaves them alone
 			}
@@ -239,10 +236,14 @@ func TestCoverOfANewLink(t *testing.T) {
 				}
 				h.wantNoCover(id, outcome)
 			}
+			h.wantCover(pictured.ID, 300, 200) // a copy of itself
 			if n := h.web.requestsTo(coverImage); n != 0 {
 				t.Errorf("an image was asked %d times, want never", n)
 			}
-			h.wantNoFile()
+			if files := h.coverFiles(); len(files) != 2 {
+				t.Errorf("files %v, want the captured image and its copy alone", files)
+			}
+			h.wantEmptyTemp()
 		})
 	})
 
@@ -607,7 +608,7 @@ func (w *web) held(t *testing.T, rawURL string, body []byte) (asked <-chan struc
 	return first, answer
 }
 
-func waitFor(t *testing.T, done <-chan struct{}, failure string) {
+func waitFor[T any](t *testing.T, done <-chan T, failure string) {
 	t.Helper()
 	select {
 	case <-done:

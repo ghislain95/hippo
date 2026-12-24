@@ -46,7 +46,7 @@ func ForgetCovers(t testing.TB, path string) {
 	}
 }
 
-// GiveCover gives, through the store, a cover of 800 × 533 to the extracted link itemID of userID, and
+// GiveCover gives, through the store, a cover of 800 × 533 to the extracted item itemID of userID, and
 // returns it: its file, at Path under the assets directory, is written by the caller that needs it.
 func GiveCover(t testing.TB, st *store.Store, userID, itemID string) store.NewCover {
 	t.Helper()
@@ -59,4 +59,36 @@ func GiveCover(t testing.TB, st *store.Store, userID, itemID string) store.NewCo
 		t.Fatalf("KeepCover = %t, %v", kept, err)
 	}
 	return cover
+}
+
+// RefuseCovers makes the database at path refuse, by a trigger, the rows of item_covers of the item itemID
+// whose outcome is outcome, until allow is called; "" stands for every item, or every outcome.
+func RefuseCovers(t testing.TB, path, itemID, outcome string) (allow func()) {
+	t.Helper()
+	const name = "storetest_refuse_covers"
+	when := "1"
+	if itemID != "" {
+		when += " AND NEW.item_id = " + quoted(t, itemID)
+	}
+	if outcome != "" {
+		when += " AND NEW.outcome = " + quoted(t, outcome)
+	}
+	refuseOn(t, path, "INSERT", "item_covers", name, when) // before the conflict of an upsert too
+	return func() {
+		t.Helper()
+		ExecWithoutSequence(t, path, `DROP TRIGGER `+name)
+	}
+}
+
+// AddAsset adds, by SQL, the image id at path to the item itemID of userID: a capture makes one image, the
+// tables admit several.
+func AddAsset(t testing.TB, dbPath, userID, itemID, id, path string) {
+	t.Helper()
+	db := openForWrite(t, dbPath)
+	defer func() { _ = db.Close() }() // the statement below is committed when Exec returns
+	if _, err := db.ExecContext(context.Background(),
+		`INSERT INTO assets (id, item_id, user_id, path, mime_type, size_bytes, created_at) VALUES (?, ?, ?, ?, 'image/png', 1, '2026-12-24T10:00:00.000Z')`,
+		id, itemID, userID, path); err != nil {
+		t.Fatalf("add an image: %v", err)
+	}
 }

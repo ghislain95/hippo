@@ -93,8 +93,8 @@ func newAnalysisEnv(t *testing.T) *analysisEnv {
 			Store: st, Analyzer: ai, Model: "claude-haiku-5-5", Prompt: p, Related: related, Web: web, BudgetUSD: 5,
 			Prices:   analysis.Prices{InputPerMTok: 1, OutputPerMTok: 5},
 			Schedule: daily, Location: paris, Assets: assets, Temp: tmp,
-			CopierCommand: []string{os.Args[0], imagecopy.ChildCommand},
-			Clock:         clock, FollowClock: follow, Logger: slog.New(slog.NewJSONHandler(logs, nil)),
+			Copier: newHeavyTurn().copier(imagecopy.NewCopier([]string{os.Args[0], imagecopy.ChildCommand}, imagecopy.DefaultLimits())),
+			Clock:  clock, FollowClock: follow, Logger: slog.New(slog.NewJSONHandler(logs, nil)),
 		},
 	}
 }

@@ -261,26 +261,42 @@ describe('The app shows the cover, or the pattern of the item, in one place', ()
     expect(contrast(String(shown.icon), String(shown.fill))).toBeGreaterThanOrEqual(4.5);
   });
 
-  test('A captured image keeps its own image on its fiche', async () => {
-    const image = anAnalysedItem(genericExample(), {
+  const capturedImage = (overrides: Partial<Item>) =>
+    anAnalysedItem(genericExample(), {
       title: 'Plan du métro',
       kind: 'image',
       url: null,
       category_id: 1,
       assets: [{ id: 'A1', mime_type: 'image/jpeg', width: 800, height: 600, size_bytes: 1_000 }],
+      ...overrides,
     });
-    await openFiche([image], { content: { categories: [DEV] } });
 
-    expect(within(fiche()).getByTestId('item-image')).toBeVisible();
-    for (const testID of ['cover', 'ink-pattern', 'ink-line']) {
-      expect(within(fiche()).queryByTestId(testID, hidden)).toBeNull();
+  test('A captured image keeps its own image on its fiche', async () => {
+    for (const cover of [C1, null]) {
+      await openFiche([capturedImage({ cover })], { content: { categories: [DEV] } });
+
+      const [shown, ...others] = within(fiche()).getAllByTestId('item-image');
+      expect(others).toEqual([]);
+      expect(shown).toBeVisible();
+      expect(shown!.props.source).toMatchObject({ uri: `${TEST_SERVER_URL}/api/assets/A1` });
+      for (const testID of ['cover', 'cover-image', 'ink-pattern', 'ink-line']) {
+        expect(within(fiche()).queryByTestId(testID, hidden)).toBeNull();
+      }
+
+      await goBack();
+      const { layers, drawing } = pictureIn(row());
+      expect(drawing).toMatchObject({ fill: DEV.display_color, symbols: ['photo'] });
+      expect(layers.includes('cover-image')).toBe(cover !== null);
+      expect(imageIn(row())?.props.source).toEqual(cover === null ? undefined : source);
     }
+  });
 
-    await goBack();
-    expect(pictureIn(row()).drawing).toMatchObject({
-      fill: DEV.display_color,
-      symbols: ['photo'],
-    });
+  test('a card shows the cover of a captured image, never the image itself', async () => {
+    const image = capturedImage({ cover: C1 });
+    await renderApp({ content: { items: [image], categories: [DEV] } });
+
+    expect(drawn(imageIn(card())).props.source).toEqual(source);
+    expect(within(card()).queryByTestId('item-image', hidden)).toBeNull();
   });
 
   test('Thumbnails leave their room to the largest texts', async () => {

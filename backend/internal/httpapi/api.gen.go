@@ -1321,9 +1321,10 @@ type ContentTypePatchStatus string
 // CorrectedField A field the user corrected by hand (RG-60). `category` stands for the main category and the others together.
 type CorrectedField string
 
-// Cover The image Hippo keeps for a link: a reduced JPEG copy of the one its page gives, 800
-// pixels on its longer side at most, served by `GET /api/assets/{asset_id}` (RG-147).
-// It never goes to the AI.
+// Cover The small image Hippo keeps for an item: a reduced JPEG copy, 800 pixels on its longer
+// side at most, of the image its page gives for a link, of the captured image itself for an
+// image. Served by `GET /api/assets/{asset_id}` (RG-147). It never goes to the AI, and is
+// never among the `assets` of its item.
 type Cover struct {
 	// Height Of the copy, in pixels.
 	Height int `json:"height"`
@@ -2006,7 +2007,8 @@ type Item struct {
 	// ContentType Content type key; null until analysed or sorted.
 	ContentType nullable.Nullable[ContentTypeKey] `json:"content_type"`
 
-	// Cover Its cover (RG-147); null for an item without one.
+	// Cover Its cover, for a link or a captured image (RG-147); null for an item without one, and for a
+	// captured image until its copy is made, shortly after the capture.
 	Cover          nullable.Nullable[Cover]          `json:"cover"`
 	CreatedAt      time.Time                         `json:"created_at"`
 	ExtractedAt    nullable.Nullable[time.Time]      `json:"extracted_at"`
@@ -2144,7 +2146,8 @@ type ItemSummary struct {
 	// ContentType Content type key; null until analysed or sorted.
 	ContentType nullable.Nullable[ContentTypeKey] `json:"content_type"`
 
-	// Cover Its cover (RG-147); null for an item without one.
+	// Cover Its cover, for a link or a captured image (RG-147); null for an item without one, and for a
+	// captured image until its copy is made, shortly after the capture.
 	Cover     nullable.Nullable[Cover] `json:"cover"`
 	CreatedAt time.Time                `json:"created_at"`
 

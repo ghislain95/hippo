@@ -9,6 +9,7 @@ Binaire Go unique : API HTTP, stockage SQLite, extraction, batch nocturne ([ADR-
 - `user_id` dans chaque requête sur une table métier (RG-90) ; jamais d'élément privé vers l'IA (RG-12) ; budget vérifié avant chaque envoi (RG-81).
 - Handlers sans logique métier ; seul `internal/analysis/anthropic` importe le SDK Anthropic, seuls `internal/imagecopy` et `internal/framegrab` importent `golang.org/x/image`, seul `internal/imagecopy` le décodeur HEIC `github.com/gen2brain/h265`, seul `internal/framegrab` le décodeur vidéo `github.com/gen2brain/h264` et `github.com/gen2brain/demux`, seul `internal/naming` importe `golang.org/x/text` (règles `depguard` de `.golangci.yml`).
 - **Tout se construit avec `-tags noasm`** (décodeurs sans assembleur devant un fichier hostile) : les cibles `make` l'ajoutent ; une commande `go` lancée à la main le prend aussi, sinon la compilation s'arrête sur `buildWithTagNoasm`.
+- Un grand processus enfant (`copy-image` sous ses grandes limites, `grab-frames`) prend son tour, un à la fois pour tout le service : `cmd/hippo/turn.go` ([ADR-0038](../docs/adr/0038-limite-memoire-384-mo.md)).
 - Migrations : nouveau fichier `internal/store/migrations/NNNNN_<nom>.sql`, jamais la modification d'un fichier existant.
 - Logs JSON sans secret ni contenu d'élément.
 - Tests d'intégration sur vraie SQLite (`t.TempDir()`), sans réseau ; un scénario OpenSpec = un sous-test nommé d'après lui.

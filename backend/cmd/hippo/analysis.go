@@ -10,7 +10,6 @@ import (
 
 	"github.com/ghislain95/hippo/backend/internal/analysis"
 	"github.com/ghislain95/hippo/backend/internal/analysis/prompt"
-	"github.com/ghislain95/hippo/backend/internal/imagecopy"
 	"github.com/ghislain95/hippo/backend/internal/schedule"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
@@ -34,8 +33,8 @@ type analysisOptions struct {
 	Location *time.Location // Europe/Paris
 	Assets   analysis.AssetOpener
 	Temp     analysis.TempFiles
-	// CopierCommand runs the child that copies an image: [executable, "copy-image"].
-	CopierCommand []string
+	// Copier copies an image for the AI, in the turn of the large children (turn.go).
+	Copier turnCopier
 	// Clock is the clock of the schedule and of the pass.
 	Clock schedule.Clock
 	// FollowClock is the clock of the 15-minute follow-up of the batches in progress; nil means
@@ -67,7 +66,7 @@ func startAnalysis(ctx context.Context, opts analysisOptions) (pass *analysis.Pa
 		Location:  opts.Location,
 		Now:       opts.Clock.Now,
 		Assets:    opts.Assets,
-		Copier:    imagecopy.NewCopier(opts.CopierCommand, imagecopy.DefaultLimits()),
+		Copier:    opts.Copier,
 		Temp:      opts.Temp,
 		Reels:     opts.Reels,
 		Logger:    opts.Logger,

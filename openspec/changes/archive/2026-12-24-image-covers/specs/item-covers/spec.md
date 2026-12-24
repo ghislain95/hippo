@@ -1,0 +1,216 @@
+# Delta for item-covers
+
+## ADDED Requirements
+
+### Requirement: The cover of a captured image is a small copy of it
+An item whose capture is an image SHALL have as cover a copy Hippo makes of that image on the NAS, within the bounds of any cover: 800 pixels on its longer side and 300 KiB at most, upright, never enlarged, without metadata. It SHALL be made once the item is `extracted`, without asking anything of a site nor of an AI, and SHALL change neither the captured image nor anything else of the item. The capture SHALL neither wait for it nor fail by it. An image Hippo cannot read, one above 50 million pixels or above the memory of a copy, and one whose copy has a side under 200 pixels SHALL leave the item without cover, for good. The cover of an item with several images SHALL be the copy of the first, the one its fiche shows (RG-147, RG-02, RG-12, RG-20).
+
+#### Scenario: A captured photo has its small copy
+- **GIVEN** a JPEG of 4000 × 3000 whose metadata say it is to be turned a quarter, and name a camera and a place
+- **WHEN** it is captured and extracted
+- **THEN** the item has a cover of 600 × 800, a JPEG under 300 KiB, upright, that holds neither the camera nor the place, its image is served byte for byte as captured, and no site was asked
+
+#### Scenario: Each format captured has its copy
+- **GIVEN** a PNG, a HEIC, a HEIC made of tiles and a WebP
+- **WHEN** they are captured and extracted
+- **THEN** each has a cover, a JPEG of the proportions of its image
+
+#### Scenario: A capture does not wait for its copy
+- **GIVEN** a copy that does not end
+- **WHEN** an image is captured
+- **THEN** the capture is answered `201`, the item becomes `extracted` with `cover` null, and it has its cover once the copy has ended
+
+#### Scenario: An image without a usable copy keeps none
+- **GIVEN** a JPEG cut after its header, an image above 50 million pixels, one of 400 × 4000 and one of 150 × 150
+- **WHEN** they are captured and extracted, then a night passes
+- **THEN** each is `extracted` with `cover` null and its image served as captured, no file was added to theirs, and each was tried once
+
+#### Scenario: A stop during the copy leaves the image to the night
+- **GIVEN** an image `extracted` whose copy is under way
+- **WHEN** the backend stops, starts again, and the next night comes
+- **THEN** no file was left by the stop, and the item has its cover after that night
+
+#### Scenario: The first image of an item is the one copied
+- **GIVEN** an item with two images
+- **WHEN** a night passes
+- **THEN** its cover has the proportions of the first
+
+### Requirement: Captured images already there are copied by night
+Each night, before the links, Hippo SHALL make the cover of at most 20 captured images that never had a look, the newest first of each user, all users together, one at a time, without asking anything of a site nor of an AI. They SHALL not count among the links of the night. Each image SHALL be copied once ever; one that a failure of the NAS prevents, or whose copy ends without an answer or runs out of time, SHALL go behind the others, three tries at most, and three failures in a row of the files, of the database or of the start of a copy SHALL end the night. Nothing of an item but its cover SHALL change. An item deleted or still `queued` SHALL never be looked at (RG-147, RG-63, RG-90, RG-97).
+
+#### Scenario: A night copies the twenty newest images
+- **GIVEN** 25 images captured before the update, 15 of a user and 10 of another
+- **WHEN** a night passes, then another, then a third
+- **THEN** the 15 of the first user and the 5 newest of the other have a cover after the first, all 25 after the second, and none was copied twice
+
+#### Scenario: The images of before need no network
+- **GIVEN** 4 images and 5 links of before the update, and a NAS without network
+- **WHEN** a night passes
+- **THEN** the 4 images have their covers, 3 links were tried, and nothing else was asked
+
+#### Scenario: Only the cover of an image changes
+- **GIVEN** an analysed image of before the update, read and annotated, that the app has synced
+- **WHEN** a night passes and the app syncs with its last token
+- **THEN** the sync answers the item with its `cover`, and its title, fiche, status, dates of capture and analysis, reading state, annotations and image are the same
+
+#### Scenario: A night cut short goes on the next one
+- **GIVEN** 5 images of before the update, and a backend stopped during the third copy
+- **WHEN** it starts again and the next night comes
+- **THEN** the first 2 kept the covers they had, and the 3 others have theirs
+
+#### Scenario: An image the NAS fails to copy does not hold back the others
+- **GIVEN** 22 images of before the update, the file of the newest unreadable on the disk
+- **WHEN** four nights pass
+- **THEN** the 21 others have their covers, and the newest was tried on three nights only
+
+## MODIFIED Requirements
+
+### Requirement: The cover of a link is the image its page gives
+A link whose page answers with a success status SHALL have as cover the image that page declares: `og:image`, else `twitter:image`, resolved against the final address of the page and asked in https. For an Instagram reel or post it SHALL be the cover its page gives, for a YouTube video the largest thumbnail its page gives. An address that leads to the page itself SHALL count as none. A PDF, a note and a link-only item SHALL have none, and nothing SHALL be asked for a captured image, whose cover is a copy of itself (RG-147, RG-23, RG-104, RG-125).
+
+#### Scenario: The preview image of a page becomes the cover
+- **GIVEN** a page that declares an `og:image` and a `twitter:image`
+- **WHEN** its link has been extracted
+- **THEN** the item has a cover made from the `og:image`, and the other image was never asked
+
+#### Scenario: The Twitter image serves without og:image
+- **GIVEN** a page that declares a `twitter:image` only
+- **WHEN** its link has been extracted
+- **THEN** the item has a cover made from it
+
+#### Scenario: A relative image address follows the final page
+- **GIVEN** a link that redirects to another page, whose `og:image` is `/img/cover.jpg`
+- **WHEN** it has been extracted
+- **THEN** the image was asked to the site of the final page
+
+#### Scenario: A page without main text still gives its cover
+- **GIVEN** a page of a paywall, with an `og:image` and no main text
+- **WHEN** its link has been extracted
+- **THEN** the item is a `fallback` with a cover
+
+#### Scenario: A reel has the cover its page gives
+- **GIVEN** a public reel whose embed page gives a caption, a video and a cover
+- **WHEN** its link has been extracted
+- **THEN** the item has a cover made from it, and the video was never asked
+
+#### Scenario: A video has its largest thumbnail
+- **GIVEN** a YouTube video whose page lists five thumbnails
+- **WHEN** its link has been extracted
+- **THEN** the item has a cover made from the largest, and no other was asked
+
+#### Scenario: What has no page image asks for none
+- **GIVEN** a note, a PDF, a link-only item, a page without image and a page that answers `404` with an `og:image`, and a captured image
+- **WHEN** they have been extracted
+- **THEN** each but the captured image has `cover` null, and no image was asked
+
+#### Scenario: A page that names itself as its image is asked once
+- **GIVEN** pages whose `og:image` is `#`, `?` and their own address
+- **WHEN** their links have been extracted
+- **THEN** each has `cover` null, and its page was asked once
+
+### Requirement: No cover ever reaches an AI
+No request to an AI service SHALL hold the bytes, the id nor the address of a cover, for any item. A private item SHALL have its cover like another: the one of a link SHALL go from its site to the NAS and to its owner only, the one of a captured image from the NAS to its owner only. The analysis of a captured image SHALL be sent a copy made for it from the captured image, never its cover (RG-147, RG-12, RG-38, RG-92).
+
+#### Scenario: No cover in what the AI receives
+- **GIVEN** a public web page, a public reel and a private link, each with a cover
+- **WHEN** the night analysis runs, then the page is analysed at once
+- **THEN** no request to an AI service holds the bytes, the id or the address of a cover kept, and the private link is in none
+
+#### Scenario: A private link has its cover
+- **GIVEN** a private link whose page declares an image
+- **WHEN** it has been extracted
+- **THEN** it has a cover, its owner downloads it, and the AI services received nothing
+
+#### Scenario: The analysis of a captured image does not hold its cover
+- **GIVEN** a public image of 2000 × 1500 and a private one, each with a cover
+- **WHEN** the night analysis runs, then the public one is analysed at once
+- **THEN** each request about the public image holds one image, of 1568 × 1176, neither the bytes nor the id of a cover is in any request, and the private image is in none
+
+#### Scenario: A private image has its cover
+- **GIVEN** an image captured private
+- **WHEN** it has been extracted
+- **THEN** it has a cover, its owner downloads it, another user gets `404`, and the AI services received nothing
+
+### Requirement: A cover leaves with its item
+Deleting an item SHALL remove its cover and its file. A cover that arrives for an item deleted meanwhile SHALL not be kept (RG-79, RG-147).
+
+#### Scenario: Deleting an item removes its cover
+- **GIVEN** a link with a cover
+- **WHEN** the user deletes it
+- **THEN** the cover answers `404`, and its file is no longer in the images folder
+
+#### Scenario: An item deleted during the download keeps no cover
+- **GIVEN** a link whose image is being downloaded
+- **WHEN** the user deletes it and the image arrives
+- **THEN** no file remains in the images folder, and the next sync answers a tombstone only
+
+#### Scenario: Deleting a captured image removes its two files
+- **GIVEN** a captured image with a cover, and another whose copy is under way
+- **WHEN** the user deletes both, and the copy ends
+- **THEN** both images and the cover answer `404`, and no file of either is left in the images folder
+
+### Requirement: Covers are backed up and not exported
+A backup SHALL hold the covers with the images. The Markdown export SHALL hold none and name none: a captured image is in it once, as captured (RG-98, RG-91, RG-147).
+
+#### Scenario: A backup holds the covers
+- **GIVEN** a link with a cover
+- **WHEN** a backup runs
+- **THEN** its `assets/` holds the file of the cover, byte for byte
+
+#### Scenario: The export holds no cover
+- **GIVEN** a link and a captured image, each with a cover
+- **WHEN** the user exports
+- **THEN** the archive holds the captured image alone, once and as captured, and the file of the link embeds no image
+
+### Requirement: The app shows the cover, or the pattern of the item, in one place
+A card of Aujourd'hui SHALL show the cover of its item, behind its title on a large one (`today`) and as a thumbnail on the others, a row of the Bibliothèque SHALL show it as a thumbnail, and a card of the review SHALL show it on top, twice as wide as tall, all three at the standard text sizes only; the fiche of a link SHALL show it on top, in a frame never taller than 16:9, ended by the ink line. It SHALL be asked at `/api/assets/{id}` with the build's token and kept by the system's cache. Without a cover, the card and the row SHALL show in the same place the ink pattern of the item (`ink-drawings`) on the colour of its main category, or on the theme's teal without one, with the icon of its kind, and no image SHALL be asked; the card of the review and the fiche of a link or of a note SHALL show the same in a lower band, the fiche of a captured image showing that image itself on top, once, and never its cover (RG-147, RG-59, ADR-0018). A cover that a sync brings to a fiche already open SHALL wait for its next opening, so that the text being read never moves; while the item has no fiche to read, it SHALL show at once (RG-76).
+
+#### Scenario: A card shows the cover of its item
+- **GIVEN** a link to read with the cover C1
+- **WHEN** Aujourd'hui is shown
+- **THEN** its card shows the image `<server>/api/assets/C1`, asked with `Authorization: Bearer <token>`, and its category as before
+
+#### Scenario: A row shows the cover of its item
+- **GIVEN** a link of Dev with the cover C1
+- **WHEN** its row is shown
+- **THEN** it shows that image at its right, and the icon of Dev at its left as before
+
+#### Scenario: The fiche of a link shows its cover on top
+- **GIVEN** a link with a cover of 450 × 800
+- **WHEN** its fiche is opened
+- **THEN** the image is above the title, in a 16:9 frame ended by the ink line
+
+#### Scenario: An item without cover shows its ink pattern
+- **GIVEN** a link of Dev without cover, one copied before the update, without the member, a note of Dev, and a private link of Dev without cover
+- **WHEN** their cards, rows and fiches are shown
+- **THEN** each shows, where a cover would be, its pattern on the colour of Dev with the icon of its kind, on the fiche in a band lower than 16:9 ended by the ink line, and no image is asked
+
+#### Scenario: An item without category shows its pattern on teal
+- **GIVEN** a link without cover nor category
+- **WHEN** its card is shown
+- **THEN** its pattern is on the theme's teal, readable under the icon
+
+#### Scenario: A captured image keeps its own image on its fiche
+- **GIVEN** a captured image of Dev with the cover C1, and another without cover
+- **WHEN** their rows, then their fiches are shown
+- **THEN** the first row shows C1 and the second its pattern with the icon of an image, and each fiche shows the captured image itself, once, with neither cover nor pattern
+
+#### Scenario: Thumbnails leave their room to the largest texts
+- **GIVEN** a link with a cover, and one without
+- **WHEN** their cards and rows are shown at an accessibility text size
+- **THEN** none shows a thumbnail nor a pattern, and their fiches show the cover and the pattern
+
+#### Scenario: A cover that comes during the reading waits for the next opening
+- **GIVEN** the fiche of a link without cover, open and scrolled
+- **WHEN** a sync brings its cover, then the fiche is closed and opened again
+- **THEN** the open fiche keeps its pattern in the same band, and the next opening shows the cover on top
+
+#### Scenario: A cover that comes before there is a fiche shows at once
+- **GIVEN** the open screen of a link just captured, without cover nor fiche
+- **WHEN** a sync brings its cover, then another its fiche
+- **THEN** the cover is shown after the first, and still after the second
+
+#### Scenario: A card of the review shows the cover on top
+- **GIVEN** a review answering a link with the cover C1, then a link without cover
+- **WHEN** the card of each is shown, then both again at an accessibility text size
+- **THEN** the first shows the image `<server>/api/assets/C1` above its title, hidden from VoiceOver, the second its pattern in a band half as tall, and at the accessibility size neither has a place for an image
