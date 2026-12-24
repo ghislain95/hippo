@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { oneLine } from '@/features/classification/names';
+import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { Chip } from './Chip';
@@ -42,14 +43,17 @@ function activeFiltersOf(filters: LibraryFilterState): ActiveFilter[] {
 export function ActiveFilters({ of, withButton = false }: Props) {
   const theme = useTheme();
   const router = useRouter();
+  const large = useAccessibilityTextSize();
   const { filters, change } = useLibraryFilters(of);
   const active = activeFiltersOf(filters);
 
   if (active.length === 0 && !withButton) {
     return null;
   }
+  // The target of a chip is higher than its pill, but at the accessibility sizes.
+  const { sm } = theme.spacing;
   return (
-    <View style={[styles.chips, { columnGap: theme.spacing.sm }]}>
+    <View style={[styles.chips, { columnGap: sm, rowGap: large ? sm : 0 }]}>
       {withButton ? (
         <Chip
           label="Filtrer"

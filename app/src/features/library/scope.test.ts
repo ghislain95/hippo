@@ -1,7 +1,7 @@
 import { NO_FILTER, type LibraryFilterState } from './filters';
 import { itemFiltersOf, offeredBy, scopeTitle, type ListScope } from './scope';
 
-const DEV: ListScope = { kind: 'category', id: 1, name: 'Dev' };
+const DEV: ListScope = { kind: 'category', id: 1, name: 'Dev', colour: '#3A5BC7' };
 const RECIPE: ListScope = { kind: 'type', id: 'recipe', name: 'Recette' };
 const HELM: ListScope = { kind: 'tag', id: 8, name: 'helm' };
 

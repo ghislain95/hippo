@@ -108,6 +108,22 @@ describe('The curves of the tiles glide with the scroll', () => {
     expect(drawn).not.toHaveBeenCalled();
   });
 
+  test('the title that folds during the scroll makes no jump', async () => {
+    await showShelves();
+    await scrollBy(200);
+    expect(glideOf(0)).toBe(4);
+
+    // iOS tells a shorter bar: the shelves are no less far from their top.
+    await setHeaderHeight(HEADER - 52);
+    expect(glideOf(0)).toBe(4);
+    await scrollBy(210);
+    expect(glideOf(0)).toBeCloseTo(4.2);
+
+    await scrollBy(0);
+    await setHeaderHeight(HEADER);
+    expect(glideOf(0)).toBe(0);
+  });
+
   test('The curves cover the tile all along', async () => {
     // Six lines of name.
     const highest = 276;

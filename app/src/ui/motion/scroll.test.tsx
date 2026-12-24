@@ -2,7 +2,13 @@
 // Reanimated.
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useRef } from 'react';
-import { AccessibilityInfo, Text, type FlatList, type ScrollViewInstance } from 'react-native';
+import {
+  AccessibilityInfo,
+  Text,
+  View,
+  type FlatList,
+  type ScrollViewInstance,
+} from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { drawnStyle } from '@/testing/motion';
@@ -12,6 +18,8 @@ import { Screen } from '@/ui/Screen';
 import {
   useFollowedList,
   useFollowedScroll,
+  useGlide,
+  useLaidOut,
   useParallax,
   useScrollPosition,
   useStretch,
@@ -54,6 +62,27 @@ function Listed() {
         list = followed;
         followed.bar.set(200);
       }}
+    />
+  );
+}
+
+/** A list under a bar 200 points high, and in its header a line whose drawing glides. */
+function Gliding() {
+  const { ref, followed } = useFollowedList(useRef<FlatList<string> | null>(null));
+  const line = useLaidOut(followed.bar);
+  const glide = useGlide(followed.distance, line);
+  return (
+    <Animated.FlatList
+      ref={ref}
+      testID="list"
+      data={[]}
+      renderItem={() => null}
+      onLayout={() => followed.bar.set(200)}
+      ListHeaderComponent={
+        <View testID="line" onLayout={line.onLayout}>
+          <Animated.View testID="drawing" style={glide} />
+        </View>
+      }
     />
   );
 }
@@ -227,6 +256,26 @@ test('a list that is followed tells how far it is from its top, and keeps its ow
     nativeEvent: { contentOffset: { x: 0, y: 12 } },
   });
   expect(onScroll).toHaveBeenCalledTimes(1);
+});
+
+test('a drawing stays at its place until its line is laid out, then glides', async () => {
+  const scroll = followNativeScroll();
+  await render(<Gliding />);
+  await fireEvent(screen.getByTestId('list'), 'layout', {
+    nativeEvent: { layout: { x: 0, y: 0, width: 402, height: 874 } },
+  });
+  const drawing = () => drawnStyle(screen.getByTestId('drawing'));
+
+  for (const y of [-200, 0, 300]) {
+    await scroll(y);
+    expect(drawing()).toEqual(movedBy(0));
+  }
+
+  await fireEvent(screen.getByTestId('line'), 'layout', {
+    nativeEvent: { layout: { x: 0, y: 100, width: 402, height: 400 } },
+  });
+  await scroll(200);
+  expect(drawing()).toEqual(movedBy(8));
 });
 
 describe('Nothing moves with reduced motion', () => {

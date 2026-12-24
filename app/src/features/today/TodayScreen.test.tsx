@@ -274,7 +274,7 @@ describe('« Tout voir » opens the library on what is to read', () => {
       await filterOnPinned();
     };
     const fromPage = async () => {
-      await openList({ kind: 'category', id: 1, name: 'Dev' });
+      await openList({ kind: 'category', id: 1, name: 'Dev', colour: '#3A5BC7' });
       await filterOnPinned();
       await searchKube();
     };

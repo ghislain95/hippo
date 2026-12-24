@@ -105,6 +105,13 @@ export type FollowedList = {
    * component that follows the bar: the list is not drawn again when the bar changes.
    */
   bar: ScrollPosition;
+  /** Where iOS counts it, its content's own top at 0; not a number until it tells the first one. */
+  position: ScrollDistance;
+  /**
+   * Where what opens it ends in its content, when the native bar has its colour: written by that part
+   * once it is laid out, not a number until then.
+   */
+  opening: ScrollPosition;
 };
 
 /**
@@ -116,12 +123,13 @@ export function useFollowedList<Row>(listRef: RefObject<FlatList<Row> | null>) {
   /** Not a number until iOS tells the first one: the list is at its top. */
   const told = useSharedValue(Number.NaN);
   const bar = useSharedValue(0);
+  const opening = useSharedValue(Number.NaN);
   const distance = useDerivedValue(() => {
     const y = told.get() + bar.get();
     return Number.isNaN(y) ? 0 : Math.max(y, 0);
   });
   // One object for good, as in `useFollowedScroll`.
-  const [followed] = useState<FollowedList>({ distance, bar });
+  const [followed] = useState<FollowedList>({ distance, bar, position: told, opening });
   const ref = useAnimatedRef<FlatList<Row>>();
   useScrollOffset(ref, told);
   useLayoutEffect(() => {

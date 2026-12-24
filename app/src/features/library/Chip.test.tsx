@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import type { ComponentProps } from 'react';
 
 import { styleOf } from '@/testing/renderApp';
 import tokens from '@/ui/theme/tokens.json';
@@ -8,8 +9,8 @@ import { Chip } from './Chip';
 const { accent, border, surface } = tokens.colors.light;
 
 /** The look of the pill, at rest then under the finger. */
-async function looks(selected: boolean) {
-  await render(<Chip label="helm" selected={selected} onPress={() => undefined} />);
+async function looks(selected: boolean, over?: ComponentProps<typeof Chip>['over']) {
+  await render(<Chip label="helm" selected={selected} over={over} onPress={() => undefined} />);
   const pill = () => {
     const { backgroundColor, opacity } = styleOf(screen.getByTestId('chip-pill'));
     return { backgroundColor, opacity };
@@ -31,5 +32,18 @@ test('a chip shows that it is pressed, selected or not', async () => {
   expect(await looks(true)).toEqual({
     rest: { backgroundColor: accent, opacity: 1 },
     pressed: { backgroundColor: accent, opacity: 0.8 },
+  });
+});
+
+test('over a surface of colour, a press shows in its two colours only', async () => {
+  const over = { fill: '#96562A', on: '#FFFFFF' };
+
+  expect(await looks(false, over)).toEqual({
+    rest: { backgroundColor: 'transparent', opacity: 1 },
+    pressed: { backgroundColor: 'transparent', opacity: 0.8 },
+  });
+  expect(await looks(true, over)).toEqual({
+    rest: { backgroundColor: over.on, opacity: 1 },
+    pressed: { backgroundColor: over.on, opacity: 0.8 },
   });
 });

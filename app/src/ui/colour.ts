@@ -63,6 +63,14 @@ export function categoryFill(colour: string | null | undefined): CategoryFill {
     : { fill, on: ink, curves: WHITE };
 }
 
+/**
+ * What iOS must take the ground for when it draws over that surface: its clock, the glass of its buttons
+ * and the hint of its search field then go with what is written there.
+ */
+export function groundOf({ on }: Pick<CategoryFill, 'on'>): 'light' | 'dark' {
+  return on === WHITE ? 'dark' : 'light';
+}
+
 /** `colour` mixed by the smallest 5 % step that reads at 4.5:1 on a card of the theme. */
 function readable(colour: string, scheme: 'light' | 'dark'): string {
   const { surface } = tokens.colors[scheme];
