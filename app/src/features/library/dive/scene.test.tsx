@@ -10,6 +10,7 @@ import '@/ui/motion/scroll';
 
 import './DiveScene';
 import './DiveWater';
+import './useArrived';
 import './useJump';
 import './useNight';
 
@@ -29,6 +30,7 @@ import {
   topTitle,
   within,
 } from '@/testing/renderApp';
+import { mascotsIn } from '@/ui/__fixtures__/state';
 import { contrast } from '@/ui/colour';
 
 import {
@@ -242,6 +244,21 @@ describe('The mascot dives along the line and sleeps at the bottom', () => {
     }
     expect(mascotsSeen()).toEqual(['dive-mascot']);
     expect(givenAnimation(body())).toBeNull();
+  });
+
+  test('« Plonger » has one mascot', async () => {
+    const seen = () => mascotsSeen().flatMap((testID) => mascotsIn(within(drawn(testID))));
+    await show();
+    expect(seen()).toEqual([{ pose: 'diving', height: expect.any(Number) }]);
+    await restAt(BOTTOM);
+    expect(seen()).toEqual([{ pose: 'asleep', height: 140 }]);
+    expect(mascotsIn(page())).toHaveLength(2);
+
+    // Nothing to dive into: neither of the two, nor the one of a search without result.
+    const pending = several(2, '2026-12-15T10:00:00', { status: 'queued', content_ok: null });
+    await showDive({ content: { items: pending } });
+    expect(page().getByRole('header', { name: "Rien au fond pour l'instant." })).toBeVisible();
+    expect(mascotsIn(page())).toEqual([]);
   });
 
   test('it falls asleep a little before the very end, where a finger may stop', async () => {

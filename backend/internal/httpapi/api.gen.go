@@ -1986,7 +1986,7 @@ type IdTombstone struct {
 
 // Item An item with everything shown on its fiche screen and kept in the offline cache. Never carries the extracted content; the transcript of a reel, which is not part of it, is in `reel_sources`.
 type Item struct {
-	// AnalysisCostMicroUsd What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106), the reading of its screen (RG-107) and the comparisons with other items made after its analysis (RG-144); null when nothing was counted.
+	// AnalysisCostMicroUsd What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106), the reading of its screen (RG-107), the comparisons with other items made after its analysis (RG-144) and its web searches, the price of the searches included (RG-143); null when nothing was counted.
 	AnalysisCostMicroUsd nullable.Nullable[int64]     `json:"analysis_cost_micro_usd"`
 	AnalyzedAt           nullable.Nullable[time.Time] `json:"analyzed_at"`
 	Annotations          nullable.Nullable[string]    `json:"annotations"`
@@ -2080,6 +2080,9 @@ type Item struct {
 
 	// UserNote Capture note; the content itself for a note item (RG-03).
 	UserNote nullable.Nullable[string] `json:"user_note"`
+
+	// WebSupplement What was found on the web about it (RG-143); null for an item without any, whether it was never searched, nothing was found or the user removed it.
+	WebSupplement nullable.Nullable[WebSupplement] `json:"web_supplement"`
 }
 
 // ItemGestureAction `read` toggles read and unread (RG-75), `pin` pins or unpins (RG-77), `annotate` opens the annotations (RG-78), `correct` opens the correction of the type, the category and the tags (RG-60), `none` leaves the side still (RG-137).
@@ -2603,7 +2606,7 @@ type Stats struct {
 		Submitted int `json:"submitted"`
 	} `json:"items_by_status"`
 
-	// MonthCostUsd Recorded AI cost of the current calendar month in Paris time, from the tokens really used (RG-80, RG-82) - the user's batches, by the month they were sent, immediate analyses, transcriptions and screen calls of reels (RG-106, RG-107), comparisons of two items (RG-144) and calls of the morning editions (RG-121). A batch still in progress counts once its cost is recorded; a transcription, a screen call, a comparison or a call of an edition that got no answer counts its highest possible cost. The very sum the budget guards compare; unrounded.
+	// MonthCostUsd Recorded AI cost of the current calendar month in Paris time, from the tokens really used (RG-80, RG-82) - the user's batches, by the month they were sent, immediate analyses, transcriptions and screen calls of reels (RG-106, RG-107), comparisons of two items (RG-144), web searches, the price of the searches included (RG-143), and calls of the morning editions (RG-121). A batch still in progress counts once its cost is recorded; a transcription, a screen call, a comparison, a web search or a call of an edition that got no answer counts its highest possible cost. The very sum the budget guards compare; unrounded.
 	MonthCostUsd float64 `json:"month_cost_usd"`
 
 	// MonthlyBudgetUsd The configured monthly budget (`MONTHLY_BUDGET_USD`).
@@ -2714,6 +2717,35 @@ type Ulid = string
 // Instagram or the transcription service gave no usable answer; `budget`: the month's
 // budget would be reached (RG-81). The last three are tried again at the next analysis.
 type VoiceOutcome string
+
+// WebSentence A sentence of a web supplement, with the pages it cites.
+type WebSentence struct {
+	// Sources The pages it cites, each once.
+	Sources []WebSource `json:"sources"`
+
+	// Text One sentence in French written by the AI, on one line, without web address.
+	Text string `json:"text"`
+}
+
+// WebSource A page cited by a sentence of a web supplement. Its address comes from the citation of the search service, never from the text of the AI.
+type WebSource struct {
+	// Site The host of `url` without `www.`, in its ASCII form; never the title the page gives itself.
+	Site string `json:"site"`
+
+	// Url The address of the page, `http` or `https`, without credentials nor port.
+	Url string `json:"url"`
+}
+
+// WebSupplement What the AI found by searching the web about a public link after its analysis, apart from the
+// fiche, which it never changes (RG-143). Every sentence is written by the AI and cites its
+// pages (RG-145).
+type WebSupplement struct {
+	// SearchedAt When the web was searched, shown with the sentences; nothing refreshes them by itself.
+	SearchedAt time.Time `json:"searched_at"`
+
+	// Sentences In the order of the answer, the most useful first.
+	Sentences []WebSentence `json:"sentences"`
+}
 
 // AssetId ULID, sortable by creation time.
 //
@@ -3306,6 +3338,9 @@ type ServerInterface interface {
 	// RetryItem Queue an item again
 	// (POST /api/items/{item_id}/retry)
 	RetryItem(w http.ResponseWriter, r *http.Request, itemId ItemId)
+	// RemoveWebSupplement Remove what was found on the web
+	// (DELETE /api/items/{item_id}/web-supplement)
+	RemoveWebSupplement(w http.ResponseWriter, r *http.Request, itemId ItemId)
 	// GetNewsChoices The topics and the sources of the watch
 	// (GET /api/news)
 	GetNewsChoices(w http.ResponseWriter, r *http.Request)
@@ -4213,6 +4248,32 @@ func (siw *ServerInterfaceWrapper) RetryItem(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// RemoveWebSupplement operation middleware
+func (siw *ServerInterfaceWrapper) RemoveWebSupplement(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "item_id" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "item_id", r.PathValue("item_id"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "item_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveWebSupplement(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetNewsChoices operation middleware
 func (siw *ServerInterfaceWrapper) GetNewsChoices(w http.ResponseWriter, r *http.Request) {
 
@@ -4808,6 +4869,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/items/{item_id}", wrapper.UpdateItem)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/items/{item_id}/progress", wrapper.UpdateReadingProgress)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/items/{item_id}/related/{other_id}", wrapper.RemoveRelatedItem)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/items/{item_id}/web-supplement", wrapper.RemoveWebSupplement)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/items/{item_id}/analyze", wrapper.AnalyzeItem)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/items/{item_id}/retry", wrapper.RetryItem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/item-gestures", wrapper.GetItemGestures)
@@ -7194,6 +7256,54 @@ func (response RetryItem409ApplicationProblemPlusJSONResponse) VisitRetryItemRes
 	return err
 }
 
+type RemoveWebSupplementRequestObject struct {
+	ItemId ItemId `json:"item_id"`
+}
+
+type RemoveWebSupplementResponseObject interface {
+	VisitRemoveWebSupplementResponse(w http.ResponseWriter) error
+}
+
+type RemoveWebSupplement204Response struct {
+}
+
+func (response RemoveWebSupplement204Response) VisitRemoveWebSupplementResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveWebSupplement401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveWebSupplement401ApplicationProblemPlusJSONResponse) VisitRemoveWebSupplementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveWebSupplement404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveWebSupplement404ApplicationProblemPlusJSONResponse) VisitRemoveWebSupplementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetNewsChoicesRequestObject struct {
 }
 
@@ -8699,6 +8809,9 @@ type StrictServerInterface interface {
 	// RetryItem Queue an item again
 	// (POST /api/items/{item_id}/retry)
 	RetryItem(ctx context.Context, request RetryItemRequestObject) (RetryItemResponseObject, error)
+	// RemoveWebSupplement Remove what was found on the web
+	// (DELETE /api/items/{item_id}/web-supplement)
+	RemoveWebSupplement(ctx context.Context, request RemoveWebSupplementRequestObject) (RemoveWebSupplementResponseObject, error)
 	// GetNewsChoices The topics and the sources of the watch
 	// (GET /api/news)
 	GetNewsChoices(ctx context.Context, request GetNewsChoicesRequestObject) (GetNewsChoicesResponseObject, error)
@@ -9722,6 +9835,32 @@ func (sh *strictHandler) RetryItem(w http.ResponseWriter, r *http.Request, itemI
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RetryItemResponseObject); ok {
 		if err := validResponse.VisitRetryItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveWebSupplement operation middleware
+func (sh *strictHandler) RemoveWebSupplement(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+	var request RemoveWebSupplementRequestObject
+
+	request.ItemId = itemId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveWebSupplement(ctx, request.(RemoveWebSupplementRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveWebSupplement")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveWebSupplementResponseObject); ok {
+		if err := validResponse.VisitRemoveWebSupplementResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

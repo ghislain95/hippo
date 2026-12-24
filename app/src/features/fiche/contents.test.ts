@@ -37,13 +37,20 @@ describe('belowOf, what is under the fiche', () => {
       [{ key: 'note', title: 'Texte de la note' }],
     ],
   ])('%s', (_name, given, expected) => {
-    expect(belowOf(given, false)).toEqual(expected);
+    expect(belowOf(given, { web: false, linked: false })).toEqual(expected);
   });
 
-  test('the links come first, before what the user noted', () => {
-    expect(belowOf(item({ annotations: 'À relire.', user_note: null }), true)).toEqual([
+  test('the web comes first, then the links, before what the user noted', () => {
+    const annotated = item({ annotations: 'À relire.', user_note: null });
+
+    expect(belowOf(annotated, { web: true, linked: true })).toEqual([
+      { key: 'web', title: 'Trouvé sur le web' },
       { key: 'related', title: 'Dans tes autres fiches' },
       { key: 'annotations', title: 'Mes annotations' },
+    ]);
+    expect(belowOf(annotated, { web: false, linked: true }).map(({ key }) => key)).toEqual([
+      'related',
+      'annotations',
     ]);
   });
 });
@@ -54,6 +61,7 @@ describe('yOf, where a part is in the content', () => {
   test('a section is counted from the top of the template, what is below it is not', () => {
     expect(yOf('pitfalls', place, frame)).toBe(2_400);
     expect(yOf('annotations', place, frame)).toBe(2_100);
+    expect(yOf('web', place, frame)).toBe(2_100);
   });
 
   test('nothing is known before the layouts', () => {

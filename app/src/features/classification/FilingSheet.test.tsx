@@ -5,7 +5,7 @@ import { act, fireEvent, screen } from 'expo-router/testing-library';
 import { router } from 'expo-router';
 import { AccessibilityInfo, Animated } from 'react-native';
 
-import { pressUndo, toastText } from '@/features/edition/__fixtures__/edition';
+import { pressUndo, toastBottom, toastText } from '@/features/edition/__fixtures__/edition';
 import { setFontScale } from '@/features/library/__fixtures__/entries';
 import {
   anAnalysedItem,
@@ -33,6 +33,7 @@ import {
   headerTitles,
   inLibraryList,
   press,
+  pressTab,
   settle,
   styleOf,
   swipeSheetDown,
@@ -268,6 +269,37 @@ describe('An item is filed from its fiche', () => {
     expect(patches(app)).toEqual([filed(IA, INFRA, DEV)]);
     expect(fiche().getByText('Aussi dans Dev, Infra')).toBeVisible();
     expect(toastText()).toBe('Rangé dans IA.');
+  });
+
+  test('A message stands above what floats over a fiche', async () => {
+    await setFontScale(1);
+    await showFiche(anItemIn(IA, [], { read_status: 'in_progress', read_progress: 0.4 }));
+    const footer = () => screen.getByTestId('fiche-footer', { includeHiddenElements: true });
+    await fireEvent(footer(), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 660, width: 402, height: 52 } },
+    });
+    expect(within(footer()).getByRole('button', { name: /^Sommaire, / })).toBeVisible();
+    await press(fiche().getByRole('button', { name: /^Ranger, / }));
+    await settle();
+    await check('Dev');
+    const usual = tokens.sizes.tabBar + tokens.spacing.sm;
+    await press(screen.getByRole('button', { name: 'OK' }));
+
+    // From its first image: the gap under the button, its height, then the same gap.
+    expect(toastText()).toBe('Rangé dans IA.');
+    expect(toastBottom()).toBe(usual + 52 + tokens.spacing.sm);
+    await settle();
+    expect(toastBottom()).toBe(usual + 52 + tokens.spacing.sm);
+
+    // The fiche stays open in its tab, unseen.
+    await pressTab('today');
+    expect(toastBottom()).toBe(usual);
+    await pressTab('library');
+    expect(toastBottom()).toBe(usual + 52 + tokens.spacing.sm);
+
+    await goBack();
+    expect(toastText()).toBe('Rangé dans IA.');
+    expect(toastBottom()).toBe(usual);
   });
 
   test('an item the copy does not hold is said', async () => {

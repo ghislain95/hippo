@@ -11,7 +11,7 @@ import {
 import { turnedAt, xAt, type Knot } from './line';
 import { timingOf } from './movements';
 import type { ScrollDistance } from './scroll';
-import { KEEPS } from './usePassed';
+import { KEEPS } from './useCrossed';
 
 /** Points a millisecond: beyond, the eye no longer follows what the scroll carries. */
 const FASTEST = 1.5;

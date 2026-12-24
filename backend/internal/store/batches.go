@@ -70,20 +70,20 @@ func (s *Store) HasBatchWithoutCost(ctx context.Context, userID string) (bool, e
 }
 
 // MonthSpend returns the recorded cost of userID's batches, immediate analyses, transcriptions of
-// reels, screen calls of reels, comparisons of items and calls of the editions created in [from, to),
-// in US dollars: the caller gives the bounds of the Paris calendar month. A batch counts in the month
-// it was created (sent), whenever it ends; any other call in the month it was sent, a transcription, a
-// screen call, a comparison and a call of an edition at their highest cost until their answer. The
-// nightly guard and the guard of an immediate analysis both read it (RG-81, design.md D3 of
-// nightly-batch, D11 of analyze-and-retry, D4 of news-writing, D7 of reel-voice, D7 of reel-images, D6
-// of related-items).
+// reels, screen calls of reels, comparisons of items, web searches and calls of the editions created in
+// [from, to), in US dollars: the caller gives the bounds of the Paris calendar month. A batch counts in
+// the month it was created (sent), whenever it ends; any other call in the month it was sent, a
+// transcription, a screen call, a comparison, a web search and a call of an edition at their highest cost
+// until their answer. The nightly guard and the guard of an immediate analysis both read it (RG-81,
+// design.md D3 of nightly-batch, D11 of analyze-and-retry, D4 of news-writing, D7 of reel-voice, D7 of
+// reel-images, D6 of related-items, D6 of web-supplement).
 func (s *Store) MonthSpend(ctx context.Context, userID string, from, to time.Time) (float64, error) {
 	return monthSpend(ctx, s.db, userID, from, to)
 }
 
 // monthSpend is the one SQL text of the month's spend, read by MonthSpend for the budget guards,
 // by Stats in its snapshot (stats design D3), by ReserveEditionCall, ReserveTranscription,
-// ReserveScreenCall and ReserveComparison in their transactions.
+// ReserveScreenCall, ReserveComparison and ReserveWebSearch in their transactions.
 func monthSpend(ctx context.Context, db querier, userID string, from, to time.Time) (float64, error) {
 	var spent float64
 	lo, hi := from.UTC().Format(TimeLayout), to.UTC().Format(TimeLayout)
@@ -93,7 +93,8 @@ func monthSpend(ctx context.Context, db querier, userID string, from, to time.Ti
 		      + (SELECT COALESCE(SUM(cost_usd), 0) FROM edition_calls WHERE user_id = ?1 AND created_at >= ?2 AND created_at < ?3)
 		      + (SELECT COALESCE(SUM(cost_usd), 0) FROM transcription_calls WHERE user_id = ?1 AND created_at >= ?2 AND created_at < ?3)
 		      + (SELECT COALESCE(SUM(cost_usd), 0) FROM screen_calls WHERE user_id = ?1 AND created_at >= ?2 AND created_at < ?3)
-		      + (SELECT COALESCE(SUM(cost_usd), 0) FROM comparison_calls WHERE user_id = ?1 AND created_at >= ?2 AND created_at < ?3)`,
+		      + (SELECT COALESCE(SUM(cost_usd), 0) FROM comparison_calls WHERE user_id = ?1 AND created_at >= ?2 AND created_at < ?3)
+		      + (SELECT COALESCE(SUM(cost_usd), 0) FROM web_calls WHERE user_id = ?1 AND created_at >= ?2 AND created_at < ?3)`,
 		userID, lo, hi).Scan(&spent); err != nil {
 		return 0, fmt.Errorf("read month spend: %w", err)
 	}

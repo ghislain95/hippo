@@ -207,7 +207,7 @@ describe('Text sizes follow the iOS text size setting', () => {
     expect(inTab('today').getByText('Reprendre la lecture')).toBeVisible();
     check(15);
 
-    await openList({ kind: 'category', id: 2, name: 'Cuisine' });
+    await openList({ kind: 'category', id: 2, name: 'Cuisine', colour: '#3A5BC7' });
     expect(inTop('library').getByText('Boulangerie 1')).toBeVisible();
     expect(inTop('library').getByText('Novembre')).toBeVisible();
     check(45);

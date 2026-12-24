@@ -6,7 +6,7 @@ The drawings of the app: the mascot, its poses and when it moves, the ink line t
 ## Requirements
 
 ### Requirement: The mascot has four poses and says nothing
-The app SHALL draw its mascot in the pose it is asked for: awake, asleep, reading or diving. In the dark theme its contour SHALL be edged in slate, so that its ink does not melt into the night. It SHALL keep its proportions at any height and be hidden from VoiceOver: it MUST NOT be the only bearer of an information.
+The app SHALL draw its mascot in the pose it is asked for: awake, asleep, reading or diving. On a dark ground, in the dark theme or under a dark sky in the light one, its contour SHALL be edged in slate, so that its ink does not melt into the night. It SHALL keep its proportions at any height and be hidden from VoiceOver: it MUST NOT be the only bearer of an information.
 
 #### Scenario: Each pose has its drawing in each theme
 - **WHEN** the four poses are shown in the light theme, then in the dark one
@@ -15,6 +15,11 @@ The app SHALL draw its mascot in the pose it is asked for: awake, asleep, readin
 #### Scenario: VoiceOver does not meet the mascot
 - **WHEN** the mascot is shown in any pose
 - **THEN** no accessibility element is offered
+
+#### Scenario: The mascot keeps its edge under a night sky
+- **GIVEN** the light theme
+- **WHEN** the mascot is shown under the sky of the morning, then of the night
+- **THEN** its drawing is the one without edge, then the one edged in slate
 
 ### Requirement: The mascot moves only while it is seen
 Shown on a screen, the mascot SHALL move slowly in its place: awake it rises and sinks, asleep it breathes, reading it sways; diving it follows only what its screen tells it. With its eyes open it SHALL blink from time to time. It SHALL come to rest, and cost nothing, when its screen is no longer the one shown, when the app leaves the foreground, when it is scrolled out of sight, and after one minute; it moves again when it is next shown. With reduced motion it MUST NOT move nor blink.
@@ -78,3 +83,40 @@ Where a surface of colour or an image ends on the page, the app SHALL be able to
 #### Scenario: The ink line follows the theme
 - **WHEN** the line is shown in the light theme, then in the dark one
 - **THEN** its stroke has the text colour of each, and what is under it the background colour of each
+
+### Requirement: A category keeps its own ink pattern
+The app SHALL draw for a category a pattern of ink curves that depends on its identifier alone: the same on its tile and on its page, at every start and offline, whatever its name, its colour or its place become. Texts being written over them, the curves SHALL be drawn in the opposite of the colour written on the surface, ink under white and white under ink, so that no text loses contrast on them; they SHALL never end inside the frame (RG-59, RG-131, ADR-0056).
+
+#### Scenario: A category has the same pattern on its tile and on its page
+- **GIVEN** the root Cuisine
+- **WHEN** its tile and its page are shown, then again once it is renamed, recoloured and moved
+- **THEN** each draws the same curves, around the same point
+
+#### Scenario: The curves take nothing from the texts
+- **WHEN** the pattern is drawn on each colour of the palette, and on one outside it
+- **THEN** the text written on the surface has more contrast on a curve than on the fill
+
+#### Scenario: The pattern of a category fills its frame
+- **GIVEN** the highest tile, a tile as wide as the shelves and the header of a page, on the narrowest and the widest iPhone
+- **WHEN** the pattern of any category is drawn in it
+- **THEN** the curves cover the whole frame
+
+### Requirement: The mascot keeps to a few places
+Outside the launch screen and the scene of Aujourd'hui, the mascot SHALL be shown in four places only: awake over a library that holds nothing yet and at the end of a review, asleep over a review with nothing new, diving over a search or filters that find nothing. It MUST NOT be shown with an error, a refusal or a wait, nor twice on one screen. At the accessibility text sizes these four places SHALL do without it: the text takes its room.
+
+#### Scenario: The mascot is in its four places
+- **WHEN** « Encore rien à ranger », « Tout est vu », « Rien de neuf » and « Aucun résultat » are shown
+- **THEN** the mascot is awake, awake, asleep, then diving, once on each screen
+
+#### Scenario: No error shows the mascot
+- **WHEN** the library without any copy, the review, « Ta veille » and the shopping list are shown with a server that does not answer, then with a refused access
+- **THEN** none of them shows the mascot
+
+#### Scenario: Aujourd'hui has one mascot
+- **GIVEN** a copy synced without any item
+- **WHEN** Aujourd'hui is shown with « Rien à lire »
+- **THEN** the mascot is in its scene only
+
+#### Scenario: At the accessibility text sizes the text comes alone
+- **WHEN** « Encore rien à ranger », « Tout est vu », « Rien de neuf » and « Aucun résultat » are shown at an accessibility text size
+- **THEN** none of them shows the mascot, and their texts and buttons are whole

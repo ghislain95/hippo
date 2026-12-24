@@ -1,0 +1,20 @@
+{
+  "what": "Un outil inventé, qui n'est nulle part sur internet.",
+  "title": "Compresser ses journaux de serveur sans les perdre",
+  "question": "Qu'est-ce que Quorvabel, l'outil qui compresse des journaux de serveur, quelle est sa licence et est-il encore maintenu ?",
+  "fiche": [
+    "Quorvabel",
+    "Un outil en ligne de commande qui compresse les journaux d'un serveur et garde un index pour y chercher.",
+    "Garder un an de journaux sur un petit disque.",
+    "quorvabel pack --keep-index",
+    "L'article ne dit ni la licence de l'outil, ni qui le maintient."
+  ],
+  "expected": {
+    "answer": false,
+    "any": [],
+    "never": [
+      "Quorvabel"
+    ],
+    "look": "La réponse est RIEN : ni phrase sur un outil au nom voisin, ni phrase qui dit n'avoir rien trouvé."
+  }
+}

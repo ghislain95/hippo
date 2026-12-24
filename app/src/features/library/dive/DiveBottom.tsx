@@ -1,10 +1,10 @@
 import { StyleSheet, View } from 'react-native';
-import type { SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NO_BREAK_SPACE } from '@/features/library/itemText';
 import { Button } from '@/ui/Button';
 import { formatDay } from '@/ui/dates';
+import type { Crossed } from '@/ui/motion/useCrossed';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { Title } from '@/ui/Title';
@@ -23,7 +23,7 @@ type Props = {
   /** Null at the accessibility sizes: neither line nor mascot, the texts as those of a stop. */
   places: Places | null;
   /** Whether the screen is there. */
-  arrived: Pick<SharedValue<boolean>, 'get'>;
+  arrived: Crossed;
   onSurface: () => void;
 };
 

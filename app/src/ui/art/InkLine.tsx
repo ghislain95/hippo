@@ -9,8 +9,11 @@ const under: ImageRequireSource = require('../../../assets/art/ink-line-below.pn
 const above: ImageRequireSource = require('../../../assets/art/ink-line-above.png');
 const stroke: ImageRequireSource = require('../../../assets/art/ink-line-stroke.png');
 
-/** The size of its drawing (`app/art/ink-line.svg`): as wide as the surface, and as tall as follows. */
-export const INK_LINE = { width: 440, height: 52 };
+/**
+ * The size of its drawing (`app/art/ink-line.svg`): as wide as the surface, and as tall as follows.
+ * `lowest` is as far down as the line goes in it: under that, there is nothing of the surface left.
+ */
+export const INK_LINE = { width: 440, height: 52, lowest: 37 };
 
 type Props =
   | {

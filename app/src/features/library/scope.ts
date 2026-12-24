@@ -14,7 +14,13 @@ type ReadStatus = components['schemas']['ReadStatus'];
  */
 export type ListScope =
   | { kind: 'all' | 'toRead' | 'inProgress' | 'pinned' | 'unsorted' }
-  | { kind: 'category'; id: number; name: string }
+  | {
+      kind: 'category';
+      id: number;
+      name: string;
+      /** The one it displays where it was opened: its page has it before the copy is read. */
+      colour: string;
+    }
   | { kind: 'type'; id: string; name: string }
   | { kind: 'tag'; id: number; name: string }
   // Of « Plonger » (RG-152), as it was when it was opened: its title and its dates go together.

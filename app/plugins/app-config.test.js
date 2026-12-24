@@ -77,12 +77,53 @@ describe('The app has an icon of its own (art-direction design D8)', () => {
   });
 });
 
-describe('The entry of the app defines the background task first (morning-notification design D4)', () => {
-  test('index.ts imports the task before expo-router', () => {
+describe('The launch screen is the mascot on the colour of the page (capture-and-states design D2)', () => {
+  test('The launch screen has the colours of the page', () => {
+    const { plugins } = appConfig({ config: { name: 'Hippo', slug: 'hippo' } });
+    const [, launch] = plugins.find((plugin) => plugin[0] === 'expo-splash-screen');
+    const WIDEST_IPHONE = 440;
+
+    expect(Object.keys(launch).sort()).toEqual(['backgroundColor', 'dark', 'image', 'imageWidth']);
+    expect(launch.imageWidth).toBe(WIDEST_IPHONE);
+    for (const [theme, given] of [
+      ['light', launch],
+      ['dark', launch.dark],
+    ]) {
+      const { background, text } = tokens.colors[theme];
+      expect(given.backgroundColor).toBe(background);
+      const { width, height, pixel } = readPng(path.relative('assets', given.image));
+      // Three pixels a point: iOS enlarges nothing.
+      expect([width, height]).toEqual([WIDEST_IPHONE * 3, WIDEST_IPHONE * 3]);
+      // On no background of its own, in the ink of the theme, and its line reaches both edges.
+      expect(pixel(0, 0)[3]).toBe(0);
+      const inked = (x) =>
+        Array.from({ length: height }, (_, y) => pixel(x, y)).filter(
+          ([, , , alpha]) => alpha === 255,
+        );
+      // One point from each edge: the very end of a line is softened.
+      for (const x of [3, width / 2, width - 4]) {
+        const hex = new Set(inked(x).map((rgba) => hexOf(rgba)));
+        expect([x, [...hex]]).toEqual([x, [text]]);
+      }
+    }
+  });
+});
+
+const hexOf = ([red, green, blue]) =>
+  `#${Buffer.from([red, green, blue]).toString('hex').toUpperCase()}`;
+
+describe('The entry of the app keeps the launch screen, then defines the background task', () => {
+  test('index.ts imports both before expo-router, in this order', () => {
     const entry = readFileSync(path.resolve('index.ts'), 'utf8');
     const imports = [...entry.matchAll(/^import '([^']+)';$/gm)].map((match) => match[1]);
 
-    expect(imports).toEqual(['@/features/notification/morningTask', 'expo-router/entry']);
+    // Imports, not calls: a call would run after every import (capture-and-states design D1;
+    // morning-notification design D4).
+    expect(imports).toEqual([
+      '@/features/launch/holdAtStart',
+      '@/features/notification/morningTask',
+      'expo-router/entry',
+    ]);
     expect(require('../package.json').main).toBe('index.ts');
   });
 });

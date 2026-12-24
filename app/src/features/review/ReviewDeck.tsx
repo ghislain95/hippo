@@ -4,6 +4,7 @@ import { StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SENDING, WritePending } from '@/features/classification/WritePending';
+import { useSeen } from '@/features/navigation/useSeen';
 import type { CategoryNode } from '@/features/offline/categoryTree';
 import type { ReviewEntry } from '@/features/offline/queries';
 import { Button } from '@/ui/Button';
@@ -20,6 +21,7 @@ import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
+import { useToastRoom } from '@/ui/Toast';
 import { useFocusWhen } from '@/ui/useFocusWhen';
 
 import { BottomBar } from './BottomBar';
@@ -93,6 +95,9 @@ export function ReviewDeck(props: Props) {
   const card = cards[front];
   const buttons = card === undefined ? null : <Buttons card={card} {...props} />;
   const fixed = buttons !== null && !accessibilitySize;
+  /** How high what floats over the page is: the buttons, and the row, alone on the last page. */
+  const floating = (fixed ? barHeight : 0) + (hasDock ? dock.size : 0);
+  useToastRoom(useSeen() ? floating : 0);
   return (
     <>
       <TrackedScrollView
@@ -107,7 +112,7 @@ export function ReviewDeck(props: Props) {
           gap: theme.spacing.md,
           minHeight: visibleHeight,
           padding: theme.spacing.lg,
-          paddingBottom: theme.spacing.lg + (fixed ? barHeight : 0) + (hasDock ? dock.size : 0),
+          paddingBottom: theme.spacing.lg + floating,
         }}
       >
         <Status subtitle={subtitle} pending={pending} />

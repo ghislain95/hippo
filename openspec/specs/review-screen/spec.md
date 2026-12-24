@@ -197,14 +197,14 @@ A proposal gesture SHALL follow the management gestures: without an answer it is
 - **THEN** the server received the completion only, and no write on Kubernetes
 
 #### Scenario: The block disappears once the sync brings the new review date
-- **GIVEN** a copy whose review date is before an item's analysis, and the review screen opened from the block
+- **GIVEN** a copy whose review date is before an item's analysis, and the review screen opened from « Faire la revue »
 - **WHEN** « Terminer » is pressed, the server answers `200`, and the sync after it answers one empty page with the new `last_review_at`
-- **THEN** Aujourd'hui is shown without the « Revue de la nuit » block
+- **THEN** Aujourd'hui is shown, and its scene no longer says « Revue de la nuit »
 
 #### Scenario: An item analysed during the review keeps the block
 - **GIVEN** a review read with `reviewed_until` 02:01, then an item analysed at 09:00 received by a sync
 - **WHEN** « Terminer » is pressed and the sync after it brings `last_review_at` 02:01
-- **THEN** Aujourd'hui shows the « Revue de la nuit » block with « 1 élément rangé »
+- **THEN** the scene of Aujourd'hui says « Revue de la nuit » and « J'ai rangé 1 élément. »
 
 #### Scenario: A review without any date goes back without sending
 - **GIVEN** a review answering no item, a proposed type, and `reviewed_until` null
@@ -235,7 +235,7 @@ A completion without answer SHALL say « Pas de réseau » and « La revue n'a p
 - **THEN** « Accès refusé » and « Le token de l'appli ne correspond plus au serveur. Reconstruis l'appli. » are said
 
 ### Requirement: The review screen says when it cannot show a review
-Without an answer to `GET /api/review` within 15 seconds, or with `502`, `503` or `504`, the screen SHALL show « Pas de réseau », « La revue se fait avec le serveur. Tes éléments restent lisibles dans la Bibliothèque. » and « Réessayer », which reads the review again; « Terminer » is not offered then. A `401` SHALL show « Accès refusé »; any other error SHALL show « Revue indisponible » with its HTTP status and « Réessayer » (RG-73, RG-97, ADR-0018).
+Without an answer to `GET /api/review` within 15 seconds, or with `502`, `503` or `504`, the screen SHALL show « Pas de réseau », « La revue se fait avec le serveur. Tes éléments restent lisibles dans la Bibliothèque. » and « Réessayer », which reads the review again; « Terminer » is not offered then. A `401` SHALL show « Accès refusé » with « Réessayer »; any other error SHALL show « Revue indisponible » with its HTTP status and « Réessayer » (RG-73, RG-97, ADR-0018).
 
 #### Scenario: The review offline says so and can be read again
 - **GIVEN** a copy with an item analysed since the last review, and a server that does not answer the review
@@ -249,7 +249,7 @@ Without an answer to `GET /api/review` within 15 seconds, or with `502`, `503` o
 
 #### Scenario: A refused token is shown on the screen
 - **WHEN** the review screen is opened and the server answers the review with `401`
-- **THEN** « Accès refusé » is shown, without « Terminer »
+- **THEN** « Accès refusé » is shown with « Réessayer », without « Terminer »
 
 #### Scenario: A server error is shown with its status
 - **WHEN** the review screen is opened and the server answers the review with `500`

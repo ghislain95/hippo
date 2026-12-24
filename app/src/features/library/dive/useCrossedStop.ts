@@ -1,7 +1,7 @@
 import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
 
 import type { ScrollDistance } from '@/ui/motion/scroll';
-import { KEEPS } from '@/ui/motion/usePassed';
+import { KEEPS } from '@/ui/motion/useCrossed';
 import { useTold } from '@/ui/motion/useTold';
 
 /** No stop yet: the title of the first one is still on the page. */

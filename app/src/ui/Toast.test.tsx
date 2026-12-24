@@ -2,9 +2,10 @@
 // tab bar, 5 s or 10 s with VoiceOver, announced, with « Annuler » when it can be undone.
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useEffect } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 
-import { ToastProvider, useToast, type Toast } from './Toast';
+import tokens from './theme/tokens.json';
+import { ToastProvider, useToast, useToastRoom, type Toast } from './Toast';
 
 /** Shows `toasts`, one after another, as actions would. */
 function Show({ toasts }: { toasts: Toast[] }) {
@@ -115,4 +116,51 @@ test('a message that waits holds nothing of the next one', async () => {
 
   await fireEvent.press(screen.getByRole('button', { name: 'Annuler' }));
   expect(undone).toEqual(['Lu.']);
+});
+
+describe('A message stands above what floats at the bottom of the screen', () => {
+  const USUAL = tokens.sizes.tabBar + tokens.spacing.sm;
+  /** What floats at the bottom of a screen, this high over the tab bar. */
+  function Floating({ height }: { height: number }) {
+    useToastRoom(height);
+    return null;
+  }
+  const toasts: Toast[] = [{ text: 'Rangé dans Cuisine.' }];
+  const over = (...heights: number[]) => (
+    <ToastProvider>
+      {heights.map((height, index) => (
+        <Floating key={index} height={height} />
+      ))}
+      <Show toasts={toasts} />
+    </ToastProvider>
+  );
+  const styleOf = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style);
+  const standsAt = () => styleOf('toast').bottom + styleOf('toast-room').height;
+
+  test('it goes up by what is asked, by the highest of two, and comes back once they leave', async () => {
+    const { rerender } = await render(over());
+    expect(standsAt()).toBe(USUAL);
+
+    await rerender(over(60));
+    expect(standsAt()).toBe(USUAL + 60);
+    await rerender(over(60, 132));
+    expect(standsAt()).toBe(USUAL + 132);
+    await rerender(over(132, 60));
+    expect(standsAt()).toBe(USUAL + 132);
+    await rerender(over(60, 0));
+    expect(standsAt()).toBe(USUAL + 60);
+    await rerender(over());
+    expect(standsAt()).toBe(USUAL);
+    expect(screen.getByText('Rangé dans Cuisine.')).toBeVisible();
+  });
+
+  test('a tall message takes this room back rather than leave the screen by its top', async () => {
+    await render(over(300));
+
+    const { top, justifyContent } = styleOf('toast');
+    expect([top, justifyContent]).toEqual([0, 'flex-end']);
+    expect(styleOf('toast-room').flexShrink).toBe(1);
+    expect(screen.getByTestId('toast-room').props.pointerEvents).toBe('none');
+    expect(screen.getByTestId('toast').props.pointerEvents).toBe('box-none');
+  });
 });

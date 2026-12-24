@@ -1,5 +1,4 @@
 import { Stack, useRouter, type Href } from 'expo-router';
-import { useMemo } from 'react';
 import { ScrollView } from 'react-native';
 
 import { useCloseSheet } from '@/features/classification/useCloseSheet';
@@ -11,10 +10,10 @@ import { RowGroup } from '@/ui/RowGroup';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import { BACK, contentsOf, TOP } from './contents';
+import { BACK, TOP } from './contents';
 import { announceChoice } from './contentsChoice';
 import { backLabel, backText, contentsLineLabel, contentsTexts, GONE } from './texts';
-import { useLinksOf } from './useLinkRemoval';
+import { useContentsOf } from './useContentsOf';
 
 /** Where the reader is when the sheet opens. Its address never holds a title. */
 type Reader = {
@@ -59,8 +58,7 @@ export function ContentsSheet({ itemId, on, at, back }: Props) {
   const fiche = useFicheEntry(itemId);
   const entry = fiche.value ?? null;
   const item = entry?.item ?? null;
-  const linked = useLinksOf(entry).length > 0;
-  const contents = useMemo(() => (item === null ? null : contentsOf(item, linked)), [item, linked]);
+  const contents = useContentsOf(entry);
   const analyzedAt = item?.analyzed_at ?? null;
   // Analysed again while open: where the reader was on the fiche before means nothing on this one.
   const same = analyzedAt === (on ?? null);

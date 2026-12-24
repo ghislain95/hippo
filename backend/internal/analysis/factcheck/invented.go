@@ -60,6 +60,9 @@ var dottedHour = regexp.MustCompile(`(?i)\b(\d{1,2})\.(\d{2}\s?[ap]\.?m)\b`)
 // midnight is the first hour of the day in a source, 12:30 am.
 var midnight = regexp.MustCompile(`(?i)^12(?::\d{2})?\s?a\.?m\b`)
 
+// euroCents is a price whose cents follow its sign at once, 11€70: « 9 € 12 modules » are two numbers.
+var euroCents = regexp.MustCompile(`(\d)\p{Zs}?€(\d{2})\b`)
+
 // covid is the only name with a number that its sources often cut short.
 var covid = regexp.MustCompile(`(?i)\bcovid[- ]19\b`)
 
@@ -67,21 +70,7 @@ var covid = regexp.MustCompile(`(?i)\bcovid[- ]19\b`)
 // is the French text to check, not a source: a source may hold more readings of a number than it
 // has, a draft may not.
 func scanScaled(text string, draft bool) ([]fact, keys) {
-	text = dottedHour.ReplaceAllString(text, "$1:$2")
-	text = covid.ReplaceAllString(text, "covid")
-	links := linkSpans(text)
-	// The numbers of a link or of a code-like word stay to scan.
-	code := slices.Clone(links)
-	for _, f := range append(codeWords(text, links, keys{}), shortOptions(text, links, keys{})...) {
-		code = append(code, []int{f.start, f.end})
-	}
-	slices.SortStableFunc(code, func(a, b []int) int { return cmp.Compare(a[0], b[0]) })
-
-	found := inDigits(text, links, code, draft)
-	words, others := inLetters(text, code, draft)
-	found = append(found, words...)
-	slices.SortStableFunc(found, func(a, b quantity) int { return cmp.Compare(a.start, b.start) })
-	shareScales(text, found)
+	text, found, others := quantities(text, draft)
 
 	var facts []fact
 	var rest strings.Builder
@@ -117,6 +106,32 @@ func scanScaled(text string, draft bool) ([]fact, keys) {
 		}
 	}
 	return append(facts, plain...), held
+}
+
+// quantities returns the numbers of text, in digits and in letters, in the order of read, which is text as
+// they are read, and the keys of its other words.
+func quantities(text string, draft bool) (read string, found []quantity, others keys) {
+	text = dottedHour.ReplaceAllString(text, "$1:$2")
+	text = covid.ReplaceAllString(text, "covid")
+	if joined := euroCents.ReplaceAllString(text, "$1,$2 €"); draft {
+		text = joined
+	} else if joined != text {
+		text += "\n" + joined // « 5 €10 » may be two prices
+	}
+	links := linkSpans(text)
+	// The numbers of a link or of a code-like word stay to scan.
+	code := slices.Clone(links)
+	for _, f := range append(codeWords(text, links, keys{}), shortOptions(text, links, keys{})...) {
+		code = append(code, []int{f.start, f.end})
+	}
+	slices.SortStableFunc(code, func(a, b []int) int { return cmp.Compare(a[0], b[0]) })
+
+	found = inDigits(text, links, code, draft)
+	words, others := inLetters(text, code, draft)
+	found = append(found, words...)
+	slices.SortStableFunc(found, func(a, b quantity) int { return cmp.Compare(a.start, b.start) })
+	shareScales(text, found)
+	return text, found, others
 }
 
 // inDigits returns the numbers of text written in digits.
@@ -396,28 +411,36 @@ func scaleAfter(text string, start, i int, draft bool) (power int, both bool, en
 	return 0, false, i
 }
 
-// currencies are the words of a currency, before a number or after its scale.
-var currencies = map[string]bool{
-	"usd": true, "eur": true, "gbp": true, "chf": true, "euro": true, "euros": true, "dollar": true, "dollars": true,
-	"pound": true, "pounds": true, "livres": true,
+// currencies are the words of a currency, before a number or after its scale, with its sign.
+var currencies = map[string]string{
+	"usd": "$", "eur": "€", "gbp": "£", "chf": "chf", "euro": "€", "euros": "€", "dollar": "$", "dollars": "$",
+	"pound": "£", "pounds": "£", "livres": "£",
 }
 
 const currencySigns = "$€£¥₹"
 
 // isPrice tells whether a currency stands before text[start:] or after text[:end].
-func isPrice(text string, start, end int) bool {
+func isPrice(text string, start, end int) bool { return len(currenciesOf(text, start, end)) > 0 }
+
+// currenciesOf returns the signs of the currencies that stand before text[start:] and after text[:end]: the
+// 15 of « 12 € 15 $ » has two.
+func currenciesOf(text string, start, end int) []string {
+	var signs []string
 	before := strings.TrimRight(text[max(0, start-8):start], " \u00a0\u202f")
 	if r, _ := utf8.DecodeLastRuneInString(before); strings.ContainsRune(currencySigns, r) && r != utf8.RuneError {
-		return true
+		signs = append(signs, string(r))
 	}
-	if i := len(before) - 3; i >= 0 && currencies[strings.ToLower(before[i:])] {
-		return true
+	if i := len(before) - 3; i >= 0 && currencies[strings.ToLower(before[i:])] != "" {
+		signs = append(signs, currencies[strings.ToLower(before[i:])])
 	}
 	if r, _ := utf8.DecodeRuneInString(skipSpace(text[end:])); strings.ContainsRune(currencySigns, r) && r != utf8.RuneError {
-		return true
+		signs = append(signs, string(r))
 	}
 	from, to := nextWord(text, end)
-	return currencies[strings.ToLower(text[from:to])]
+	if sign := currencies[strings.ToLower(text[from:to])]; sign != "" {
+		signs = append(signs, sign)
+	}
+	return signs
 }
 
 // sharing is what stands between the two numbers of a range.

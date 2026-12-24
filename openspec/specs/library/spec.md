@@ -52,7 +52,7 @@ With a search or a filter, a list SHALL show the number of items found (« 1 ré
 - **THEN** no count, « 2 résultats », « 3 éléments », then « 2 résultats », are visible
 
 ### Requirement: An empty list says why
-With a copy, an empty list SHALL say « Aucun résultat » with the reason (the words, the filters, or both) and « Retirer les filtres », which clears the filters and the search, when a search or a filter is active; otherwise « Rien ici », « Aucun élément ne correspond. », or, when the copy holds no item at all, « Encore rien à ranger » with how to capture and « Capturer » (RG-01, RG-96).
+With a copy, an empty list SHALL say « Aucun résultat » with the reason (the words, the filters, or both) when a search or a filter is active, with « Retirer les filtres », which clears the filters and the search, or « Effacer la recherche » when no filter is active; otherwise « Rien ici », « Aucun élément pour l'instant. », or, when the copy holds no item at all, « Encore rien à ranger » with how to capture and « Capturer » (RG-01, RG-96).
 
 #### Scenario: No result says why
 - **WHEN** a search alone, a filter alone, then both find nothing
@@ -71,7 +71,12 @@ With a copy, an empty list SHALL say « Aucun résultat » with the reason (the 
 #### Scenario: A page without item says so
 - **GIVEN** a copy with one item, in Dev, and an empty category Cuisine
 - **WHEN** the page of Cuisine is shown
-- **THEN** « Rien ici » and « Aucun élément ne correspond. » are visible, without « Retirer les filtres »
+- **THEN** « Rien ici » and « Aucun élément pour l'instant. » are visible, without any button
+
+#### Scenario: A search alone is cleared by its name
+- **GIVEN** « Tous les éléments » with one item, and a search that finds nothing, without filter
+- **WHEN** « Effacer la recherche » is pressed
+- **THEN** « Retirer les filtres » was not visible, the search is empty and the item is listed
 
 ### Requirement: An offline search says what it reads
 With a search and the server unreachable, a list, as the results of the shelves, SHALL show « Hors ligne · résultats depuis la copie locale » with the date of the copy (RG-97).
@@ -129,7 +134,7 @@ A list SHALL open over the shelves, in the same tab, titled by what it was opene
 - **THEN** « Tous les éléments » is shown, and going back shows the shelves
 
 ### Requirement: The page of a category says what the category is
-The page of a category SHALL show its icon and its name as the copy holds them now, the path of the categories above it, none for a root, and the number of items listed, those of its subcategories included; a category the copy no longer holds keeps the last name shown. Until it is read, it SHALL say no number, its room kept (RG-11, RG-51, RG-130, RG-131).
+The page of a category SHALL open on a header filled with the colour the category displays, its large title included, with its ink pattern, ended by the ink line. It SHALL show its icon and its name as the copy holds them now, the path of the categories above it, none for a root, and the number of items listed, those of its subcategories included; a category the copy no longer holds keeps the last name and the last colour shown. Until it is read, it SHALL say no number, its room kept. The native bar SHALL have the colour of the header as long as some of it is in sight, then that of the page: wherever the page rests, the clock, the title and the buttons MUST have a contrast of 4.5:1 at least on what is under them, whatever the colour of the category and in both themes. Every other list keeps the colour of the page (RG-11, RG-51, RG-59, RG-130, RG-131).
 
 #### Scenario: The page of a subcategory shows its path and its number
 - **GIVEN** Tech, Dev under it, one item in Dev and two in Java & Spring, under Dev, one of them private
@@ -151,8 +156,33 @@ The page of a category SHALL show its icon and its name as the copy holds them n
 - **WHEN** a sync renames it Recettes, then another removes it, its item moved to Dev
 - **THEN** the page is titled « Recettes », then still « Recettes » with « Rien ici »
 
+#### Scenario: The header has the colour of the category
+- **GIVEN** Cuisine, orange, Maison, ochre, and « Tous les éléments »
+- **WHEN** each is opened
+- **THEN** the title, the icon, the path and the number are in white on the orange, in ink on the ochre, and the last one has no header of colour
+
+#### Scenario: The header has its colour before the page is read
+- **GIVEN** the root Cuisine, orange, and a copy slow to answer
+- **WHEN** its tile is touched
+- **THEN** the header is orange at once, and stays so when the copy answers
+
+#### Scenario: The header follows the colour of its category
+- **GIVEN** the page of Cuisine, orange
+- **WHEN** a sync makes it green, then another removes it
+- **THEN** the header is green, then still green
+
+#### Scenario: The buttons of the bar are readable on the header and past it
+- **GIVEN** the page of Cuisine, long enough to scroll
+- **WHEN** it is scrolled past its header, then back to its top
+- **THEN** the buttons of the bar and the status bar are in the colour written on the header, then in those of the theme, then as at first
+
+#### Scenario: The bar is readable wherever the page rests
+- **GIVEN** the page of a category in each colour of the palette, then in light, pale, black and white ones outside it
+- **WHEN** it is pulled, scrolled down and back up, and stopped at any place, in the light and in the dark theme
+- **THEN** the clock, the title, the back button and the icons have a contrast of 4.5:1 at least on what is under them, which is one plain colour: that of the header or that of the page, never between the two
+
 ### Requirement: The page of a category narrows to one of its subcategories
-The page of a category that has subcategories SHALL show a row with « Tout » and those directly under it, in the order of the shelves, each with its number; choosing one lists it alone with everything below it, « Tout » the whole category again. One that is no longer directly under the category SHALL give way to « Tout » (RG-51, RG-131, RG-132).
+The page of a category that has subcategories SHALL show in its header a row with « Tout » and those directly under it, in the order of the shelves, each with its number; at the accessibility text sizes the row SHALL wrap, under the header. Choosing one lists it alone with everything below it, « Tout » the whole category again. One that is no longer directly under the category SHALL give way to « Tout » (RG-51, RG-131, RG-132).
 
 #### Scenario: A subcategory narrows the page
 - **GIVEN** Dev with one item, two in Java & Spring and one in Spring Boot, under Java & Spring
@@ -167,6 +197,16 @@ The page of a category that has subcategories SHALL show a row with « Tout » a
 - **GIVEN** the page of Dev narrowed to Java & Spring
 - **WHEN** a sync moves Java & Spring under Tech
 - **THEN** « Tout » is selected and the items left in Dev are listed
+
+#### Scenario: The subcategories are readable on the header
+- **GIVEN** the page of Dev narrowed to Java & Spring
+- **WHEN** its header is shown in each colour of the palette, and in one outside it
+- **THEN** the chip chosen is filled with the colour written on the header and written in the colour of the header, the others are outlined in it, each text with a contrast of 4.5:1 at least
+
+#### Scenario: At the accessibility sizes the subcategories are under the header
+- **GIVEN** the page of Dev, with twelve subcategories
+- **WHEN** it is shown at an accessibility text size
+- **THEN** its header has no curves and ends above the subcategories, which wrap on the page in the colours of the theme
 
 ### Requirement: A list is cut in bands by date
 Without a search, a list SHALL be cut in titled bands, newest capture first in each: « Épinglés » with the pinned items; « Cette semaine », since Monday; « Plus tôt en <month> » for the rest of the current month; then one by month, with its year when it is not the current one. Dates SHALL follow the local calendar day, a band without item is absent, and each title shows how many items the band holds in all (RG-77, RG-131).

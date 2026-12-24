@@ -1,6 +1,6 @@
 {
   "sources": {
-    "build.mjs": "b0bacc93308af64b71c79042d7bf505a955d5529f78b0b80e01e5a5bb7873c13",
+    "build.mjs": "cba273988bf6cd8fb070c8e779ec42b52c128d79f6ffaae8a691b2630e945bc5",
     "dive-line-end.svg": "81033fd9601ec1c4f5402e4c56fb84f180cf5b73d9ef8fc9cac2ffd9ac0a3564",
     "dive-line.svg": "78c341b1c656b36472f2e2d83597ff1de2c3fc222d15246d3773e84d370ec383",
     "icon/dark.svg": "a502277611d46b66fc844091614c6a01aa21e6b25dfa9ad69c2d960e2e571a62",
@@ -141,14 +141,14 @@
       "height": 1024
     },
     "icon/splash-light.png": {
-      "sha256": "0865515d017a924d31132682a003597c46216525109f8ef5826ff2f5ac69906a",
-      "width": 1024,
-      "height": 1024
+      "sha256": "20aae404c9c42482ebd48a23ec753e2b9fa489772523d8f8f7fef9de5bbcec8a",
+      "width": 1320,
+      "height": 1320
     },
     "icon/splash-dark.png": {
-      "sha256": "42dc9f94d02b2319f1ba2a4a0f91fb106170669ca0ff7396f0d8071b01f754d4",
-      "width": 1024,
-      "height": 1024
+      "sha256": "a53203be2ae62b5ee593976e7fb0d4c124125894739def0fac406c78f753fe35",
+      "width": 1320,
+      "height": 1320
     }
   }
 }

@@ -51,6 +51,7 @@ type ItemEditor interface {
 	UpdateReading(ctx context.Context, userID, itemID string, progress editing.Progress) (store.Item, error)
 	Delete(ctx context.Context, userID, itemID string, files editing.AssetRemover) error
 	RemoveRelation(ctx context.Context, userID, itemID, otherID string) error
+	RemoveWebSupplement(ctx context.Context, userID, itemID string) error
 }
 
 // Library reads the library of a user: the list, the search, the detail of an item and the

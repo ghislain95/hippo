@@ -3,11 +3,20 @@
 import { act, fireEvent, screen, within } from 'expo-router/testing-library';
 import { Dimensions } from 'react-native';
 
+import { toastBottom, toastText } from '@/features/edition/__fixtures__/edition';
 import { aCategory, anItem, type Item } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { letGo, moveCard, takeCard } from '@/testing/pan';
-import { allTexts, press, settle, styleOf, textOf, type App } from '@/testing/renderApp';
+import {
+  allTexts,
+  endTransition,
+  press,
+  settle,
+  styleOf,
+  textOf,
+  type App,
+} from '@/testing/renderApp';
 import { writeAnswers } from '@/testing/fakeWrites';
 import { aReview } from '@/testing/review';
 import { contrast } from '@/ui/colour';
@@ -18,6 +27,7 @@ import {
   cardShown,
   chooseCategory,
   copyWithBlock,
+  itemCard,
   pressCard,
   showReview,
 } from './__fixtures__/review';
@@ -170,6 +180,32 @@ describe('A card passed goes to its category', () => {
       [TECH, '1'],
       [CUISINE, '1'],
     ]);
+  });
+
+  test('the message of a filing stands above the row, on the cards and on the last page', async () => {
+    await show([helm(), tatin()]);
+    await press(itemCard()!);
+    await settle();
+    await press(screen.getByRole('button', { name: /^Ranger, / }));
+    await settle();
+    await press(screen.getByRole('checkbox', { name: /^Jardin/ }));
+    await settle();
+    await press(screen.getByRole('button', { name: 'OK' }));
+    await press(
+      within(screen.getByTestId('fiche-review-bar')).getByRole('button', { name: 'Bien rangé' }),
+    );
+    await settle();
+    await endTransition();
+
+    // The tab bar and the usual gap, then the buttons and the row.
+    const usual = tokens.sizes.tabBar + tokens.spacing.sm;
+    expect([cardShown(), tiles().length]).toEqual(['Tarte tatin', 2]);
+    expect(toastText()).toMatch(/^Rangé dans /);
+    expect(toastBottom()).toBe(usual + 70 + tokens.sizes.dockTile);
+
+    await pressCard('Bien rangé');
+    expect(screen.getByText('Tout est vu')).toBeVisible();
+    expect(toastBottom()).toBe(usual + tokens.sizes.dockTile);
   });
 
   test('The tile a card would go to stands out', async () => {

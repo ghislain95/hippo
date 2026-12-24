@@ -1,7 +1,7 @@
 import { memo } from 'react';
-import type { SharedValue } from 'react-native-reanimated';
 
 import type { FollowedList } from '@/ui/motion/scroll';
+import type { Crossed } from '@/ui/motion/useCrossed';
 
 import { DiveBar } from './DiveBar';
 import { DiveLine } from './DiveLine';
@@ -19,7 +19,7 @@ type Props = {
   places: Places | null;
   /** From how far the screen is scrolled the bar names each stop (`reachedAt`); none, never. */
   reached: readonly number[];
-  arrived: Pick<SharedValue<boolean>, 'get'>;
+  arrived: Crossed;
   toStop: (key: string) => void;
   toSurface: () => void;
 };

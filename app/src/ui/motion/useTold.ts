@@ -4,7 +4,8 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 /**
  * What a value of the UI thread is, for React: drawn again when it changes, so only for one that
- * changes at a threshold, never for a distance. `first` is what it is before anything moves.
+ * changes at a point of the scroll (`useCrossed`), never for a distance. `first` is what it is before
+ * anything moves.
  */
 export function useTold<Value extends string | number | boolean>(
   value: Pick<SharedValue<Value>, 'get'>,

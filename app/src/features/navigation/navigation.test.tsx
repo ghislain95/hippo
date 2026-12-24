@@ -1,4 +1,4 @@
-import { act, screen } from 'expo-router/testing-library';
+import { act, screen, within } from 'expo-router/testing-library';
 import { router } from 'expo-router';
 import * as ReactNative from 'react-native';
 
@@ -18,6 +18,7 @@ import {
   topBarItems,
   topTitle,
 } from '@/testing/renderApp';
+import { iconOf, readOf, stateIn } from '@/ui/__fixtures__/state';
 import tokens from '@/ui/theme/tokens.json';
 
 afterEach(async () => {
@@ -97,13 +98,19 @@ describe("The app opens on Aujourd'hui, with its tabs at the bottom", () => {
 describe('An unknown link is said in French', () => {
   test("An unknown link offers to go to Aujourd'hui", async () => {
     const app = await renderApp({ content: {}, initialUrl: '/nowhere/at/all' });
-    expect(screen.getByText('Page introuvable.')).toBeVisible();
+    const state = stateIn(within(screen.getByTestId('not-found-screen')));
+    expect(iconOf(state)).toBe('questionmark.circle');
+    expect(readOf(state)).toEqual([
+      ['header', 'Page introuvable'],
+      ['text', 'Ce lien ne mène à aucune page de Hippo.'],
+      ['button', "Aller à Aujourd'hui"],
+    ]);
 
     await press(screen.getByRole('button', { name: "Aller à Aujourd'hui" }));
 
     expect(app.pathname()).toBe('/');
     expect(shownTab()).toBe('today');
-    expect(screen.queryByText('Page introuvable.')).toBeNull();
+    expect(screen.queryByText('Page introuvable')).toBeNull();
     expect(tabTitles()).toEqual(["Aujourd'hui", 'Bibliothèque']);
   });
 });

@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import Animated, { useDerivedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, { useDerivedValue } from 'react-native-reanimated';
 
 import { DECORATION } from '@/ui/art/decoration';
 import { Mascot } from '@/ui/art/Mascot';
@@ -7,14 +7,12 @@ import { mascotPoses } from '@/ui/art/mascotPoses';
 import { useAmbient } from '@/ui/art/useAmbient';
 import type { ScrollDistance } from '@/ui/motion/scroll';
 import { useAlongLine } from '@/ui/motion/useAlongLine';
+import type { Crossed } from '@/ui/motion/useCrossed';
 import { useTold } from '@/ui/motion/useTold';
 import { useTurn } from '@/ui/motion/useTurn';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { MASCOT, type Places } from './places';
-
-/** Whether the screen is at its bottom, where the mascot sleeps. */
-type Arrived = Pick<SharedValue<boolean>, 'get'>;
 
 const { box } = mascotPoses.diving;
 const DIVING = { width: MASCOT, height: (MASCOT * box.height) / box.width };
@@ -23,7 +21,8 @@ type DivingProps = {
   places: Places;
   bar: number;
   distance: ScrollDistance;
-  arrived: Arrived;
+  /** The screen is at its bottom, where the mascot sleeps. */
+  arrived: Crossed;
 };
 
 /**
@@ -59,7 +58,7 @@ type SleeperProps = {
   /** How far under the top of the bottom its middle is: where the one that dives stops. */
   middle: number;
   height: number;
-  arrived: Arrived;
+  arrived: Crossed;
 };
 
 /**

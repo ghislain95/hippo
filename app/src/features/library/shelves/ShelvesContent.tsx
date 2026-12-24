@@ -71,8 +71,8 @@ function menuOf(actions: RowAction[]): MenuAction[] {
 
 /**
  * The shelves themselves, from the copy only: the shortcuts, « Plonger », the shopping list, the
- * categories, the types and the tags (RG-131). A touch unfolds a tile or a row, or opens its list; a long press, its
- * management gestures.
+ * categories, the types and the tags (RG-131). A touch unfolds a tile or a row, or opens its list; a
+ * long press, its management gestures.
  */
 export function ShelvesContent({ shelves, folding, onOpen }: Props) {
   const actions = useClassificationActions();
@@ -91,7 +91,8 @@ export function ShelvesContent({ shelves, folding, onOpen }: Props) {
   const typesBadge = typesProposal(types, typesUnfolded);
   const all = scopeTitle({ kind: 'all' });
   const gestures: CategoryGestures = {
-    open: ({ id, name }) => onOpen({ kind: 'category', id, name }),
+    open: ({ id, name, display_color }) =>
+      onOpen({ kind: 'category', id, name, colour: display_color }),
     toggle: ({ id }) => toggle(categoryKey(id)),
     actionsOf: (category) => menuOf(actions.categoryActions(category, categories)),
   };

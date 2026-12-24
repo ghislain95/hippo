@@ -13,6 +13,7 @@ import {
 } from 'react';
 import {
   StyleSheet,
+  View,
   type ScrollViewInstance,
   type LayoutChangeEvent,
   type NativeScrollEvent,
@@ -36,6 +37,8 @@ import { RevealScope, useReveals } from '@/ui/motion/Reveal';
 import { useFollowedScroll, type ScrollDistance } from '@/ui/motion/scroll';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import type { SpokenAction } from '@/ui/menuAccessibility';
+import { stateIcons } from '@/ui/stateIcons';
+import { StateMessage } from '@/ui/StateMessage';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -82,6 +85,7 @@ import { useFicheActions, type FicheActions } from './useFicheActions';
 import { useFicheEntry } from '@/features/offline/useFicheEntry';
 import { useReadingPosition, type Reading } from './useReadingPosition';
 import { useSteadyCover } from './useSteadyCover';
+import { WebSupplement } from './WebSupplement';
 
 /** What a bar laid at the bottom of the fiche is given. */
 export type FicheBarProps = {
@@ -107,9 +111,10 @@ type Props = {
 /**
  * The fiche of an item (E1 to G6, design D9): one scroll view, with its image, its cover or its ink
  * pattern, the header, where the fiche comes from, the notices, the template (or why there is none),
- * « Lu ✓ », the user's other fiches, what they noted, the original, the transcript and the sources of
- * a reel, and the cost. Laid over it: the reading progress, under the native bar; at its bottom the
- * button « Sommaire », the offer to resume and `bar`, which ends the fiche instead with large texts.
+ * « Lu ✓ », what was found on the web, the user's other fiches, what they noted, the original, the
+ * transcript and the sources of a reel, and the cost. Laid over it: the reading progress, under the
+ * native bar; at its bottom the button « Sommaire », the offer to resume and `bar`, which ends the
+ * fiche instead with large texts.
  */
 export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
   const theme = useTheme();
@@ -333,7 +338,11 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
             </TitleActionsContext.Provider>
           </AnchorsContext.Provider>
         ) : fiche.settled ? (
-          <ThemedText>{GONE}</ThemedText>
+          // The message has its own sides: with those of the page too, « bibliothèque. » would be cut at
+          // the largest text size.
+          <View testID="fiche-gone" style={{ marginHorizontal: -theme.spacing.lg }}>
+            <StateMessage icon={stateIcons.gone} title={GONE} />
+          </View>
         ) : null}
         {barFixed ? null : bottomBar}
       </Animated.ScrollView>
@@ -466,6 +475,7 @@ const FicheContent = memo(function FicheContent({
         />
       ) : null}
       {item.read_status === 'read' ? <ReadMark /> : null}
+      <WebSupplement entry={entry} offline={offline} />
       <RelatedFiches entry={entry} offline={offline} />
       <SectionTitle title={NOTED_BY_YOU} />
       <Annotations

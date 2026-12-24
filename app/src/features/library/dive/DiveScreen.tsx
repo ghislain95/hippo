@@ -9,7 +9,6 @@ import { CopyGate } from '@/features/offline/CopyGate';
 import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useBarTitles } from '@/ui/largeTitle';
 import { useFollowedList } from '@/ui/motion/scroll';
-import { usePassed } from '@/ui/motion/usePassed';
 import { Screen } from '@/ui/Screen';
 import { StateMessage } from '@/ui/StateMessage';
 import { useAccessibilityTextSize } from '@/ui/textScale';
@@ -22,12 +21,10 @@ import { DiveStopView } from './DiveStopView';
 import { DiveWater } from './DiveWater';
 import type { Depth } from './light';
 import { partsOf, placesOf, reachedAt } from './places';
+import { useArrived } from './useArrived';
 import { useJump } from './useJump';
 import { useNight } from './useNight';
 import { useStops, type ShownStop } from './useStops';
-
-/** How far before its end the screen is at its bottom, in points. */
-const ASLEEP_BEFORE = 40;
 
 const NO_LIGHT: Depth[] = [];
 
@@ -142,11 +139,7 @@ function Stops({ stops, oldestMs, now, free }: Props) {
     distance,
     night,
   });
-  // The mascot falls asleep a little before the very end: a finger may stop short of it.
-  const arrived = usePassed(
-    distance,
-    places === null ? Number.POSITIVE_INFINITY : places.bottom.y - ASLEEP_BEFORE,
-  );
+  const arrived = useArrived(distance, places);
 
   const renderStop = useCallback(
     ({ item, index }: ListRenderItemInfo<ShownStop>) => {

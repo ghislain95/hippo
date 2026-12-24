@@ -1,7 +1,7 @@
 // Package export writes the Markdown export of GET /api/export (E4-10, RG-91, RG-92, ADR-0007):
 // a zip archive of every live item of a user, private ones included, one Markdown file per item
-// in the folder of its category, with its front matter, capture note, fiche, annotations and
-// images, readable in Obsidian. The archive is written as a stream to the writer it is given:
+// in the folder of its category, with its front matter, capture note, fiche, web supplement, links,
+// annotations and images, readable in Obsidian. The archive is written as a stream to the writer it is given:
 // items read by short pages, one image file copied at a time, nothing written to disk.
 //
 // It works in two phases (markdown-export design D1), so that a failure before the first byte
@@ -27,6 +27,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
@@ -313,7 +314,7 @@ func (r *Run) otherPaths(ctx context.Context, ids []int64) ([]string, error) {
 }
 
 // markdown writes the item's file (design D5): front matter, title, images, capture note or text,
-// fiche, links with other fiches, annotations.
+// fiche, what was found on the web, links with other fiches, annotations.
 func (r *Run) markdown(item store.ExportItem, categoryPath, otherPaths []string, depth int, images []openImage) string {
 	m := meta{
 		Title: item.Title, URL: item.URL, Type: item.TypeName, TypeKey: item.TypeKey, Category: categoryPath,
@@ -350,11 +351,33 @@ func (r *Run) markdown(item store.ExportItem, categoryPath, otherPaths []string,
 		}
 		parts = append(parts, fiche...)
 	}
+	parts = append(parts, r.webParts(item.WebSupplement)...)
 	parts = append(parts, linkParts(item.Links)...)
 	if item.Annotations != nil && strings.TrimSpace(*item.Annotations) != "" {
 		parts = append(parts, "## Annotations", userText(*item.Annotations))
 	}
 	return joinParts(parts)
+}
+
+// webParts writes what the AI found on the web about an item (RG-143, web-supplement design D14), nothing
+// without any: the words that say the AI searched and wrote it, with the date (RG-145), then each
+// sentence, as text, and under it its sites, each a link to its page.
+func (r *Run) webParts(found *store.WebSupplement) []string {
+	if found == nil {
+		return nil
+	}
+	parts := []string{
+		"## Trouvé sur le web",
+		"Recherché et écrit par l'IA le " + capture.FrenchDay(found.SearchedAt.In(r.svc.cfg.Location)),
+	}
+	for _, sentence := range found.Sentences {
+		sites := make([]string, len(sentence.Sources))
+		for i, page := range sentence.Sources {
+			sites[i] = link(page.Site, page.URL)
+		}
+		parts = append(parts, aiLine(sentence.Text), strings.Join(sites, ", "))
+	}
+	return parts
 }
 
 // linkParts writes the links of an item with other fiches (RG-144, related-items design D12), nothing

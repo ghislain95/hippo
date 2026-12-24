@@ -1,6 +1,6 @@
 # ADR-0021 — Garde-fous de coût de l'IA
 
-- **Statut** : Accepté — plafonds de sortie et coût attendu amendés par [ADR-0043](0043-haiku-5-5.md) ; édition du matin amendée par [ADR-0044](0044-edition-en-appels-directs.md) (plafond à part, coût réservé avant l'appel) ; complété par [ADR-0047](0047-voix-des-reels-par-voxtral.md) (la voix des reels)
+- **Statut** : Accepté — plafonds de sortie et coût attendu amendés par [ADR-0043](0043-haiku-5-5.md) ; édition du matin amendée par [ADR-0044](0044-edition-en-appels-directs.md) (plafond à part, coût réservé avant l'appel) ; complété par [ADR-0047](0047-voix-des-reels-par-voxtral.md) (la voix des reels) ; budget par défaut et part du web amendés par [ADR-0055](0055-complement-web-a-part.md)
 - **Date** : 2026-10-10
 
 ## Contexte

@@ -108,7 +108,7 @@ test('a search erased does not say that the list is empty before the copy answer
     },
     openDb: copy.openDb,
   });
-  await openList({ kind: 'category', id: 3, name: 'Cuisine' });
+  await openList({ kind: 'category', id: 3, name: 'Cuisine', colour: '#3A5BC7' });
   await type('zan');
   // Long enough for TanStack to forget the list read before the search; that of every item is kept
   // by the shelves.
@@ -129,7 +129,7 @@ test('the first letter in an empty category says nothing before the copy answers
     content: { categories: [aCategory(3, 'Cuisine')], items: [anItem({ title: 'Tarte' })] },
     openDb: copy.openDb,
   });
-  await openList({ kind: 'category', id: 3, name: 'Cuisine' });
+  await openList({ kind: 'category', id: 3, name: 'Cuisine', colour: '#3A5BC7' });
   expect(inTab('library').getByText('Rien ici')).toBeVisible();
 
   copy.hold();

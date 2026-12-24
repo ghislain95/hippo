@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useSeen } from '@/features/navigation/useSeen';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
+import { useToastRoom } from '@/ui/Toast';
 
 type Props = {
   /** « Reprendre à N % », at the left; above the button at the accessibility text sizes. */
@@ -24,13 +26,17 @@ export function FicheFooter({ offer, button, over }: Props) {
   const stacked = useAccessibilityTextSize();
   // In a tab, the inset counts the tab bar (conventions-app, « Routes et navigation »).
   const { bottom } = useSafeAreaInsets();
-  if (offer === null && button === null) {
+  const [height, setHeight] = useState(0);
+  const empty = offer === null && button === null;
+  useToastRoom(useSeen() ? over + (empty ? 0 : theme.spacing.sm + height) : 0);
+  if (empty) {
     return null;
   }
   return (
     <View
       testID="fiche-footer"
       pointerEvents="box-none"
+      onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
       style={[
         styles.footer,
         stacked ? styles.stacked : styles.row,

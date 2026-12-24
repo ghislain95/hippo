@@ -82,7 +82,8 @@ type userLibrary struct {
 	// Items written through the store, at every processing status.
 	extracted, privateExtracted, failed, privateFailed string
 	submitted, analysed, privateAnalysed, deleted      string
-	// An analysed item linked to analysed, whose sentence carries the marker (RG-144).
+	// An analysed item linked to analysed, whose sentence carries the marker (RG-144), as what was found
+	// on the web about it does, with the page it cites (RG-143).
 	linked string
 	// The image of the captured image item, and its bytes.
 	assetID    string
@@ -226,6 +227,7 @@ func (f fixture) sweepLibrary(t *testing.T, lib *userLibrary, other bool) {
 		fiche: summaryFiche(t, "résumé "+m), annotations: text("annotation " + m),
 	})
 	storetest.Relate(t, f.store, lib.userID, lib.linked, lib.analysed, "Donne le détail "+m+".")
+	storetest.Supplement(t, f.store, lib.userID, lib.linked, storetest.Cited(t, "Trouvé "+m+".", "https://"+m+".example.com/"+m))
 	lib.coverID = f.covered(t, lib.userID, lib.extracted, "couverture "+m).ID
 	lib.privateCoverID = f.covered(t, lib.userID, lib.privateAnalysed, "couverture "+m+" "+secret).ID
 	lib.deleted = seeded(seed{title: "commun " + m + " supprimé"})
@@ -830,6 +832,19 @@ var sweepEntries = []sweepEntry{
 			remove("two of the user's items without a link", u.link, u.linked, http.StatusNotFound),
 			remove("the user's link", u.linked, u.analysed, http.StatusNoContent),
 			remove("the user's link again", u.analysed, u.linked, http.StatusNoContent),
+		}
+	}},
+	{op: "removeWebSupplement", write: true, calls: func(_ *testing.T, s *sweep) []sweepCall {
+		u, o := s.user, s.other
+		remove := func(what, id string, status int) sweepCall {
+			return sweepSend(what, http.MethodDelete, supplementPath(id), "", status)
+		}
+		return []sweepCall{
+			remove("what was found about the other user's item", o.linked, http.StatusNotFound).
+				asUnknown(supplementPath(unknownItemID), ""),
+			remove("the user's item without a supplement", u.link, http.StatusNotFound),
+			remove("what was found about the user's item", u.linked, http.StatusNoContent),
+			remove("the same again", u.linked, http.StatusNoContent),
 		}
 	}},
 	{op: "deleteItem", write: true, calls: func(_ *testing.T, s *sweep) []sweepCall {

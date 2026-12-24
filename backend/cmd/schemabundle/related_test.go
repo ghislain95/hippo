@@ -126,7 +126,7 @@ func TestRunRelated(t *testing.T) {
 		return append([]string{
 			"-schemas", schemasDir, "-examples", examplesDir, "-out", bundleFile, "-openapi-out", openAPIFile,
 			"-prompt", promptFile, "-prompt-out", promptOutFile, "-edition", editionDir, "-edition-out", editionOutFile,
-			"-screen", screenDir, "-screen-out", screenOutFile, "-related", related, "-related-out", relatedOut,
+			"-screen", screenDir, "-screen-out", screenOutFile, "-related", related, "-related-out", relatedOut, "-web", webDir, "-web-out", webOutFile,
 		}, more...)
 	}
 

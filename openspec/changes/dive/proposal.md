@@ -31,8 +31,7 @@ What was cut from the mock-up, and why, is in `design.md` (« What is cut »).
 - `library-shelves`: the row that opens it.
 - `library`: a list opened on a period, over « Plonger ».
 - `app-motion`: a drawing may keep to a line of the page instead of moving by a share of the scroll.
-
-`ink-drawings` will be modified too, by one sentence, once `capture-and-states` is merged: its requirement « The mascot keeps to a few places » does not exist yet in the specs (task 1.1).
+- `ink-drawings`: « Plonger » has the mascot too, diving along its line, then asleep at its bottom.
 
 ## Non-goals
 
