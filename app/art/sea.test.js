@@ -5,6 +5,7 @@
 // that follows it ends on the other side of the ink line (D5): what the app counts on, checked on the
 // images themselves.
 const { WAVE } = require('../src/features/today/scene/Wave');
+const { INK_LINE } = require('../src/ui/art/InkLine');
 
 const manifest = require('./manifest.json');
 const readPng = require('./readPng');
@@ -87,4 +88,21 @@ test('the two sides of the ink line fill the whole, and meet under its stroke', 
       }
     }
   }
+});
+
+test('the ink line goes as far down as the header of a page counts on', () => {
+  const { width, height, alpha } = alphaOf('ink-line-stroke');
+  expect(width / height).toBeCloseTo(INK_LINE.width / INK_LINE.height, 1);
+
+  let lowest = 0;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      lowest = alpha(x, y) > CLOSE ? y + 1 : lowest;
+    }
+  }
+
+  const end = (lowest * INK_LINE.width) / width;
+  expect(end).toBeLessThanOrEqual(INK_LINE.lowest);
+  // Nor much less: the bar would keep the colour of a header that is gone.
+  expect(end).toBeGreaterThan(INK_LINE.lowest - 2);
 });

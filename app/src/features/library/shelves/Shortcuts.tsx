@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { rowLabel } from '@/features/classification/tree/labels';
 import { scopeTitle } from '@/features/library/scope';
@@ -9,6 +9,7 @@ import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
+import { shortcutColumns } from './shortcutColumns';
 import type { ShortcutKind } from './useShelves';
 
 const shortcuts: { kind: ShortcutKind; icon: IconName }[] = [
@@ -25,15 +26,24 @@ type Props = {
 
 /**
  * « À lire », « En cours », « Épinglés » and « À trier », each with the number of items of its list
- * (RG-131): side by side, one per line at the accessibility text sizes.
+ * (RG-131): side by side, two by two where a name has no room, one per line at the accessibility text
+ * sizes.
  */
 export function Shortcuts({ counts, onOpen }: Props) {
   const theme = useTheme();
   const large = useAccessibilityTextSize();
+  const { width, fontScale } = useWindowDimensions();
+  const twoByTwo = !large && shortcutColumns(width, fontScale) === 2;
   return (
     <View
+      // Drawn anew when it turns from lines to a row: its places kept the widths of the text of the
+      // accessibility sizes, and two of the four went off the screen (seen on the simulator).
+      key={large ? 'lines' : 'row'}
       testID="shortcuts"
-      style={{ flexDirection: large ? 'column' : 'row', gap: theme.spacing.sm }}
+      style={[
+        twoByTwo ? styles.wrapped : null,
+        { flexDirection: large ? 'column' : 'row', gap: theme.spacing.sm },
+      ]}
     >
       {shortcuts.map(({ kind, icon }) => {
         const name = scopeTitle({ kind });
@@ -44,7 +54,7 @@ export function Shortcuts({ counts, onOpen }: Props) {
             accessibilityLabel={rowLabel([name, itemCount(counts[kind])])}
             onPress={() => onOpen(kind)}
             style={({ pressed }) => [
-              large ? null : styles.side,
+              large ? null : twoByTwo ? styles.half : styles.fourth,
               styles.shortcut,
               {
                 gap: theme.spacing.xs,
@@ -69,8 +79,16 @@ export function Shortcuts({ counts, onOpen }: Props) {
 }
 
 const styles = StyleSheet.create({
-  side: {
+  wrapped: {
+    flexWrap: 'wrap',
+  },
+  fourth: {
     flexBasis: 0,
+    flexGrow: 1,
+  },
+  // With the gap, a third one does not fit: it goes to the next line.
+  half: {
+    flexBasis: '45%',
     flexGrow: 1,
   },
   shortcut: {

@@ -1,10 +1,14 @@
 import { act, render, screen } from '@testing-library/react-native';
 import { Dimensions, StyleSheet, View } from 'react-native';
 
+import { blend } from '@/testing/blend';
+
 import manifest from '../../../art/manifest.json';
+import { CATEGORY_PALETTE } from '../categoryPalette';
+import { categoryFill, contrast } from '../colour';
 
 import { InkPattern } from './InkPattern';
-import { PATTERN, patternOf } from './patternOf';
+import { categoryPattern, PATTERN, patternOf } from './patternOf';
 
 const hidden = { includeHiddenElements: true };
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -81,7 +85,7 @@ describe('An item keeps its own ink pattern', () => {
     // And two that follow each other are never the same drawing, turned the same way, a few points
     // apart.
     ids(40)
-      .map(patternOf)
+      .map((id) => patternOf(id))
       .forEach((pattern, index, all) => {
         const before = all[index - 1];
         if (before?.drawing === pattern.drawing && before.turn === pattern.turn) {
@@ -169,5 +173,132 @@ describe('An item keeps its own ink pattern', () => {
     const { width, height } = manifest.images['art/pattern-1.png'];
 
     expect(width / height).toBe(PATTERN.width / PATTERN.height);
+  });
+
+  test('the patterns of the items are those they have always had', () => {
+    expect(patternOf('01JB8Z6Q4M1X2Y3Z4A00000000')).toEqual({
+      drawing: 3,
+      turn: 1,
+      centre: { x: 343, y: 227 },
+    });
+    expect(patternOf('01JB8Z6Q4M1X2Y3Z4A00000001')).toEqual({
+      drawing: 0,
+      turn: 0,
+      centre: { x: 410, y: 324 },
+    });
+    expect(patternOf('01JB8Z6Q4M1X2Y3Z4A0000001Z')).toEqual({
+      drawing: 1,
+      turn: 2,
+      centre: { x: 265, y: 178 },
+    });
+  });
+});
+
+/** The identifiers of a user's categories, small whole numbers given by the server. */
+const categoryIds = Array.from({ length: 400 }, (_, index) => index + 1);
+/** On a tile, then on the header of a page. */
+const [TILE, HEADER] = [1, 1.35];
+/**
+ * The frames of a category, with the scale of each: the highest tile (six lines of name) with the 24
+ * points its curves may glide by on either side, and the header of a page, under its title.
+ */
+const categoryFramesOn = (width: number) => [
+  { place: 'highest tile', scale: TILE, width: (width - 44) / 2, height: 276 + 2 * 24 },
+  { place: 'tile as wide as the shelves', scale: TILE, width: width - 32, height: 276 + 2 * 24 },
+  { place: 'header', scale: HEADER, width, height: 540 },
+];
+
+describe('A category keeps its own ink pattern', () => {
+  const showCategories = async (which: number[], scale: number) => {
+    await render(
+      <>
+        {which.map((id) => (
+          <View key={id}>
+            <InkPattern {...categoryPattern(id)} on="#1C232B" scale={scale} />
+          </View>
+        ))}
+      </>,
+    );
+    return drawings();
+  };
+
+  test('A category has the same pattern on its tile and on its page', async () => {
+    const some = categoryIds.slice(0, 40);
+    const onTile = await showCategories(some, TILE);
+    await screen.unmount();
+    const onPage = await showCategories(some, HEADER);
+
+    onTile.forEach(({ source, style }, index) => {
+      const page = onPage[index];
+      expect(page?.source).toEqual(source);
+      expect(page?.style.transform).toEqual(style.transform);
+      // Around the same point of the drawing, larger on the page.
+      for (const length of ['width', 'height', 'marginLeft', 'marginTop']) {
+        expect(page?.style[length]).toBeCloseTo(Number(style[length]) * HEADER);
+      }
+    });
+    // And two categories do not share theirs, nor does an item that would have the same identifier.
+    const looks = onTile.map((drawn) => JSON.stringify(drawn));
+    expect(new Set(looks).size).toBe(some.length);
+    expect(patternOf('1')).not.toEqual(patternOf(categoryPattern(1).id));
+  });
+
+  test('The curves take nothing from the texts', async () => {
+    // The palette, then colours outside it, darkened or not. Only one darker than the ink itself
+    // would lose, from 21:1 to 19:1 on black.
+    const outside = ['#3A5BC7', '#C2571A', '#FFFFFF', '#FFFF00'];
+    for (const colour of [...CATEGORY_PALETTE.map(({ stored }) => stored), ...outside]) {
+      const { fill, on, curves } = categoryFill(colour);
+      await render(<InkPattern {...categoryPattern(1)} on={curves} scale={TILE} />);
+      const [drawn] = drawings();
+      const curve = blend(String(drawn?.style.tintColor), fill, Number(drawn?.style.opacity));
+
+      expect(contrast(on, curve)).toBeGreaterThan(contrast(on, fill));
+      await screen.unmount();
+    }
+  });
+
+  test('The pattern of a category fills its frame', async () => {
+    for (const wide of [320, ...widths]) {
+      await onScreen(wide);
+      for (const scale of [TILE, HEADER]) {
+        const seen = await showCategories(categoryIds, scale);
+        const frames = categoryFramesOn(wide).filter((frame) => frame.scale === scale);
+        for (const { style } of seen) {
+          const [left, top] = [Number(style.marginLeft), Number(style.marginTop)];
+          const [right, bottom] = [left + Number(style.width), top + Number(style.height)];
+          for (const { width, height } of frames) {
+            expect(Math.max(left, -right)).toBeLessThanOrEqual(-width / 2 + ROUNDING);
+            expect(Math.max(top, -bottom)).toBeLessThanOrEqual(-height / 2 + ROUNDING);
+          }
+        }
+        await screen.unmount();
+      }
+    }
+  });
+
+  test('a glide moves the curves inside their frame, which stays', async () => {
+    const glide = { transform: [{ translateY: 24 }] };
+    await render(<InkPattern {...categoryPattern(1)} on="#1C232B" scale={TILE} glide={glide} />);
+
+    const frame = screen.getByTestId('ink-pattern', hidden);
+    expect(StyleSheet.flatten(frame.props.style).transform).toBeUndefined();
+    const [drawn] = drawings();
+    const [still] = await screen.unmount().then(() => showCategories([1], TILE));
+    // The curves keep the way they are turned: the glide is that of the sheet that bears them.
+    expect(drawn?.style).toEqual(still?.style);
+    await screen.unmount();
+    await render(<InkPattern {...categoryPattern(1)} on="#1C232B" scale={TILE} glide={glide} />);
+    const [gliding] = screen
+      .getByTestId('ink-pattern', hidden)
+      .queryAll((node) => StyleSheet.flatten(node.props.style)?.transform !== undefined);
+    expect(StyleSheet.flatten(gliding?.props.style)).toMatchObject({
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top: 0,
+      bottom: 0,
+      ...glide,
+    });
   });
 });

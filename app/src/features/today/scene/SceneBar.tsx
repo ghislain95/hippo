@@ -1,10 +1,9 @@
-import { Stack, useRoute, useRouter } from 'expo-router';
-import { useNavigationState } from 'expo-router/react-navigation';
+import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { memo, useContext } from 'react';
+import { memo } from 'react';
 
 import { tabItems } from '@/features/navigation/tabItems';
-import { TabFocusContext } from '@/features/offline/tabFocus';
+import { useSeen } from '@/features/navigation/useSeen';
 import { useBarTitles } from '@/ui/largeTitle';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -44,10 +43,3 @@ export const SceneBar = memo(function SceneBar({ look, onWater }: Props) {
     </>
   );
 });
-
-/** Whether this screen is the one its tab shows, itself shown, even behind a sheet. */
-function useSeen(): boolean {
-  const route = useRoute();
-  const onTop = useNavigationState((state) => state.routes[state.index]?.key === route.key);
-  return useContext(TabFocusContext) && onTop;
-}

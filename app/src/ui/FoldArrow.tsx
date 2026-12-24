@@ -10,13 +10,15 @@ type Props = {
   expanded: boolean;
   /** It then points down at once. */
   reducedMotion: boolean;
+  /** The colour written on a filled surface that bears it; muted without it. */
+  tintColor?: string;
 };
 
 /**
  * The arrow of a row that unfolds: to the right, then down (library-shelves design D8). Shared by
  * the shelves, « Organiser » and the edition. Decorative: the state is told by the row.
  */
-export function FoldArrow({ expanded, reducedMotion }: Props) {
+export function FoldArrow({ expanded, reducedMotion, tintColor }: Props) {
   const [turn] = useState(() => new Animated.Value(expanded ? 1 : 0));
   const pointed = useRef(expanded);
 
@@ -43,7 +45,7 @@ export function FoldArrow({ expanded, reducedMotion }: Props) {
         ],
       }}
     >
-      <Icon name="chevron.right" />
+      <Icon name="chevron.right" tintColor={tintColor} />
     </Animated.View>
   );
 }

@@ -1,5 +1,10 @@
 import { useCallback, useLayoutEffect, useState, type RefObject } from 'react';
-import type { ScrollViewInstance } from 'react-native';
+import {
+  useWindowDimensions,
+  type FlatList,
+  type LayoutChangeEvent,
+  type ScrollViewInstance,
+} from 'react-native';
 import {
   useAnimatedRef,
   useAnimatedScrollHandler,
@@ -89,4 +94,100 @@ export function useStretch(position: ScrollDistance, height: number) {
     transform: [{ scale: reducedMotion ? 1 : 1 + Math.max(-position.get(), 0) / height }],
     transformOrigin: 'bottom',
   }));
+}
+
+/** A list that is followed, on the UI thread (`useFollowedList`). */
+export type FollowedList = {
+  /** How far it is from its top, 0 when it is pulled below it. */
+  distance: ScrollDistance;
+  /**
+   * How high the native bar stands over it at its top, its large title unfolded. Written by the
+   * component that follows the bar: the list is not drawn again when the bar changes.
+   */
+  bar: ScrollPosition;
+  /** Where iOS counts it, its content's own top at 0; not a number until it tells the first one. */
+  position: ScrollDistance;
+  /**
+   * Where what opens it ends in its content, when the native bar has its colour: written by that part
+   * once it is laid out, not a number until then.
+   */
+  opening: ScrollPosition;
+};
+
+/**
+ * Follows a list of Reanimated's that keeps its own `onScroll` (library-tiles design D5), as
+ * `useFollowedScroll` does a scroll view: `listRef` is the screen's own ref, to scroll it; `ref` is the
+ * one to give to the `Animated.FlatList`.
+ */
+export function useFollowedList<Row>(listRef: RefObject<FlatList<Row> | null>) {
+  /** Not a number until iOS tells the first one: the list is at its top. */
+  const told = useSharedValue(Number.NaN);
+  const bar = useSharedValue(0);
+  const opening = useSharedValue(Number.NaN);
+  const distance = useDerivedValue(() => {
+    const y = told.get() + bar.get();
+    return Number.isNaN(y) ? 0 : Math.max(y, 0);
+  });
+  // One object for good, as in `useFollowedScroll`.
+  const [followed] = useState<FollowedList>({ distance, bar, position: told, opening });
+  const ref = useAnimatedRef<FlatList<Row>>();
+  useScrollOffset(ref, told);
+  useLayoutEffect(() => {
+    listRef.current = ref.current;
+  });
+  return { ref, followed };
+}
+
+/** What a decoration moves by when it glides, and how far at most, in points. */
+const GLIDE = { share: 0.02, most: 24 };
+
+/** Where a view of a list is in the window, were the list at its top: `useLaidOut`. */
+export type LaidOut = {
+  /** Not a number until iOS has laid it out, nor what is around it. */
+  top: ScrollDistance;
+  height: ScrollDistance;
+  /** To give to the view. */
+  onLayout: (event: LayoutChangeEvent) => void;
+};
+
+/**
+ * Where a view is, for `useGlide`: `y` in its parent, itself at `above`, the `top` of its own
+ * `useLaidOut` or, for a view at the top of the list, the `bar` of `useFollowedList`. Each view between
+ * the two has one: iOS lays a view out again only when it moves in its parent.
+ */
+export function useLaidOut(above: ScrollDistance): LaidOut {
+  const y = useSharedValue(Number.NaN);
+  const height = useSharedValue(Number.NaN);
+  const top = useDerivedValue(() => above.get() + y.get());
+  const onLayout = useCallback(
+    ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+      y.set(layout.y);
+      height.set(layout.height);
+    },
+    [y, height],
+  );
+  return { top, height, onLayout };
+}
+
+/**
+ * The style of a decoration inside a part of a list, which glides by a small share of the scroll from
+ * the moment the part comes in at the bottom of the window until it is out at the top (library-tiles
+ * design D3). At its place when the list is at its top, and until the part is laid out. Still with
+ * reduced motion. One style serves all that is on the same line.
+ */
+export function useGlide(distance: ScrollDistance, part: Pick<LaidOut, 'top' | 'height'>) {
+  const reducedMotion = useReducedMotion();
+  const { height: window } = useWindowDimensions();
+  const { top, height } = part;
+  // Apart from the style: out of sight, this number is the same at each frame, and nothing is drawn.
+  const glide = useDerivedValue(() => {
+    const out = top.get() + height.get();
+    if (reducedMotion || Number.isNaN(out)) {
+      return 0;
+    }
+    const from = Math.max(top.get() - window, 0);
+    const crossed = Math.min(distance.get(), out) - from;
+    return Math.min(Math.max(crossed, 0) * GLIDE.share, GLIDE.most);
+  });
+  return useAnimatedStyle(() => ({ transform: [{ translateY: glide.get() }] }));
 }
