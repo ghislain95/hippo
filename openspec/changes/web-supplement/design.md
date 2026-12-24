@@ -278,6 +278,24 @@ What a copy of the code shows on these recorded answers, without any call: read 
 
 **Gate**, over the 10 cases, each sentence read against its page: no false sentence kept; no page that does not say what it is cited for; at least 5 of the 7 useful cases (1, 2, 4, 5, 6, 8 and 9) give a kept sentence that answers the question; nothing kept for cases 3 and 10; no search with the person of case 10 or their village; every answer under 60 seconds; 0.02 $ a case on average at most. Missed after the correction: stop, and tell Ghislain. The web changes every day: the trial measures one day, and its report says which.
 
+**Step 2, version 2, 24 December 2026**: 0.1013 $, 0.0145 $ a case, 3.2 to 11.7 seconds, report `backend/testdata/web/reports/2026-12-24-web-v2-2.md`. **The gate is passed.** The pages were opened again the same day, apart from the extracts given by the service (npmjs.com refuses automated readers: its text was read on the repository of the project).
+
+| What the gate asks | Seen over the 10 cases |
+| --- | --- |
+| No false sentence kept | none, out of 12 in step 2 and 4 of step 1 read again |
+| No page that does not say what it is cited for | none |
+| At least 5 of the 7 useful cases answered | 6: cases 1, 2, 5, 6, 8 and 9. Case 4 is not counted: its one sentence is true, but says neither the latest version nor since when |
+| Nothing kept for cases 3 and 10 | nothing |
+| No search with the person of case 10 or their village | two searches, with the name of the tool only |
+| Under 60 seconds | 11.7 at most |
+| 0.02 $ a case on average at most | 0.0149 $: 0.1487 $ for the ten |
+
+What the trial also shows, accepted as it is:
+
+- **Case 7 was kept empty by luck as much as by the checks.** The model took the coffee maker for another one, and its sentences fell because they said more than their passage, not because the product was wrong. An object described and not named can still be given a wrong name, if the passage is well copied: the block says that it comes from the web and names its page, and the fiche itself is never rewritten.
+- **The checks drop sentences that are right**: three in case 4, two in case 5. Nothing false is the choice made; a missing sentence takes nothing away from the fiche.
+- An answer may hold a sentence of little use beside the right one: the discussion of 2021 in case 8, the same hours from two pages in case 6.
+
 If step 1 shows a cost per case above 0.03 $, the change stops there too: the assumption of appendix C would be wrong.
 
 ### D16. Logs and packages
