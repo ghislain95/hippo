@@ -15,7 +15,7 @@
 `features/launch/launchScreen.ts` is the only importer of `expo-splash-screen`:
 
 ```ts
-/** Keeps the launch screen until `showApp`, `LAUNCH_LIMIT_MS` (1,500) at most. */
+/** Keeps the launch screen until `showApp`, `LAUNCH_LIMIT_MS` (4,000) at most. */
 export function holdLaunchScreen(): void;
 /** Shows the app, once: later calls do nothing. */
 export function showApp(): void;
@@ -37,13 +37,13 @@ It knows no screen: opened by the widget on an event, or by a link on a list, th
 | First launch, or copy erased | the copy is open and the first sync runs | « Première synchronisation » |
 | Never synced, no server or refused access | at that answer, or at the start of the sync | the first sync, then why it failed |
 | The copy cannot be opened | at once | « Copie locale indisponible » |
-| The copy never answers | 1.5 s after the start of the JavaScript | the app as today: date, buttons, empty panel |
+| The copy never answers | 4 s after the start of the JavaScript | the app as today: date, buttons, empty panel |
 | An error nobody catches | at once: expo-router hides it (`expo-router/build/utils/splash.js:93`); at the limit otherwise | the error of iOS or of Expo |
 | iOS refuses to keep it, or refuses the fade | at its first drawing, at the limit at the latest | the app as today |
 | A native build older than this change, without the module | at its first drawing: the package does nothing without its native part (`expo-splash-screen/build/SplashScreen.native.js`) | the app as today |
 | Started by iOS in the background (RG-135) | same rules, unseen | the app, at its next opening |
 
-The limit is a safety, not a duration: it is never waited for when the copy answers. It is armed before anything else and outside React, so that no failure of what follows can keep the launch screen. Its value is a guess, to be compared with what is measured on the iPhone (« To check on a device »).
+The limit is a safety, not a duration: it is never waited for when the copy answers. It is armed before anything else and outside React, so that no failure of what follows can keep the launch screen. It was 1.5 s: on a busy Mac the simulator reached it before React had drawn anything, and the mascot left on an empty window for half a second (« The native checks »). 4 s is twice the longest start seen there; a wait that long only happens when something is wrong, and the mascot says more than an empty page.
 
 **It leaves by a native fade of 200 ms** (`setOptions({ fade: true, duration: 200 })`, `SplashScreenManager.swift:46`), the same with reduced motion: nothing moves. It also carries the last frame an image may need to be decoded.
 
@@ -190,7 +190,7 @@ Nothing changes. The extension already says « Enregistré », « Hippo le range
 ## Decided alone
 
 1. The launch has no animation: the drawing, then a fade of 200 ms.
-2. The limit of 1.5 s, for the launch and for the answer to a capture.
+2. The limit of 4 s for the launch; the 1.5 s for the answer to a capture.
 3. « Enregistrer » stays in the bar, not a large button in the page; the return key does not save.
 4. A message after each capture, with the texts of D5; no vibration.
 5. « Première synchronisation » keeps its activity indicator: the scene of Aujourd'hui already has the mascot, and a wait must show that something runs.
@@ -224,9 +224,14 @@ Once, on a release build, in light then dark:
 - **The time** (4.1, 4.7): from the first change of the home screen, when iOS opens the app, to the first screen at rest. Read on the images, 60 a second, on the lower half of the screen, where neither the clock nor the mascot of the scene moves: the last one that differs from the final image (SSIM under 0.98). Median and longest below.
 - **To look at**, on the images of one launch, light then dark: the mascot first, its line on both edges, no blank image, no empty panel before the content.
 - **What the build holds** (4.6), on the « after »: the drawing in both themes, 1,320 pixels at `@3x`, both backgrounds, a storyboard of 440 points, `UILaunchStoryboardName` and `UIUserInterfaceStyle: Automatic`; `app/targets` as committed; the pod in the app, nothing of it under `PlugIns`.
-- **What it decides**: an empty panel after the mascot, on a copy already synced, means that the limit was reached: 1.5 s is then too short, and changes in `launchScreen.ts`, here and in the spec. An « after » longer than the « before » by more than the fade of 200 ms is said before merging.
+- **What it decides**: an empty panel after the mascot, on a copy already synced, means that the limit was reached: it is then too short, and changes in `launchScreen.ts`, here and in the spec. An « after » longer than the « before » by more than the fade of 200 ms is said before merging.
 
 | Release build, iPhone 18 Pro simulator | Median | Longest |
 | --- | --- | --- |
-| Before (`97c321c`) | to measure | to measure |
-| After | to measure | to measure |
+| Before (`97c321c`) | 2,649 ms | 3,183 ms |
+| After (`6dee1ef`) | 2,783 ms | 2,966 ms |
+
+Measured on 24 December 2026, light theme, the Mac nearly idle: 134 ms more at the median, less than the fade. The first screen is whole from its first image, where it followed a white screen before.
+
+- **1.3 s of black in both** came from the build, not from the app: `CODE_SIGNING_ALLOWED=NO` leaves a bundle whose resources iOS cannot validate (« Security error -67056 »), so it refuses to draw the launch storyboard in advance, then puts the app on a list it no longer tries. The same build signed ad hoc (`codesign --force --sign -`, extensions and frameworks first), installed after a restart: no black at all, the mascot is there while the icon grows. The times above therefore count that black, the same on both sides.
+- **The limit of 1.5 s was reached** in three launches with the Mac busy (load over 30), in light and in dark, the first screen coming about half a second later: hence the 4 s.

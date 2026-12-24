@@ -189,14 +189,14 @@ describe('The launch screen shows the mascot until the first screen can be read'
       copy.release();
     }
     // React Native tells iOS just after.
-    await settle(1_500 - STARTED_MS + 20);
+    await settle(4_000 - STARTED_MS + 20);
 
     expect([launch.shown, statusBar()]).toEqual([false, 'light']);
   });
 
   test('The launch screen has a limit', async () => {
     const { launch } = await renderApp({ openDb: neverOpens });
-    await settle(1_499 - STARTED_MS);
+    await settle(3_999 - STARTED_MS);
     expect(launch.shown).toBe(true);
 
     await settle(1);
@@ -215,7 +215,7 @@ describe('The launch screen shows the mascot until the first screen can be read'
     const copy = heldCopy();
     copy.hold();
     const { launch } = await renderApp({ content: TARTE, openDb: copy.openDb, ...options });
-    await settle(1_499 - STARTED_MS);
+    await settle(3_999 - STARTED_MS);
     expect([what, launch.shown]).toEqual([what, true]);
 
     await settle(1);

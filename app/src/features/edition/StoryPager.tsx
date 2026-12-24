@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useSeen } from '@/features/navigation/useSeen';
 import { Icon } from '@/ui/Icon';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import { useToastRoom } from '@/ui/Toast';
 
 import type { Walk } from './navigation';
 import type { EditionStory } from './stories';
@@ -26,10 +29,15 @@ export function StoryPager({ walk, onGo, onLayout }: Props) {
   // In a tab, the inset counts the tab bar (conventions-app, « Routes et navigation »).
   const { bottom } = useSafeAreaInsets();
   const { previous, next, place, count } = walk;
+  const [height, setHeight] = useState(0);
+  useToastRoom(useSeen() ? height : 0);
   return (
     <View
       testID="story-pager"
-      onLayout={onLayout}
+      onLayout={(event) => {
+        setHeight(event.nativeEvent.layout.height);
+        onLayout(event);
+      }}
       style={[
         styles.bar,
         {

@@ -4,8 +4,11 @@ import { hide, preventAutoHideAsync, setOptions } from 'expo-splash-screen';
 // made before this module has none of it: `expo-splash-screen` then does nothing, and iOS shows the
 // app at its first drawing, as before.
 
-/** A safety, never waited for when the copy answers: the app is shown as it is. */
-export const LAUNCH_LIMIT_MS = 1_500;
+/**
+ * A safety, never waited for when the copy answers: the app is shown as it is. Long enough for a slow
+ * start: before React has drawn anything, what is behind is an empty window.
+ */
+export const LAUNCH_LIMIT_MS = 4_000;
 
 /** The same with reduced motion: nothing moves. */
 const EXIT = { fade: true, duration: 200 };

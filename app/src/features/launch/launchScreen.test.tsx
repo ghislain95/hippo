@@ -35,10 +35,10 @@ test('held, it outlives the first drawing; then the app is shown once', () => {
   expect(launch.shown).toBe(false);
 });
 
-test('the limit is 1.5 seconds', () => {
-  expect(LAUNCH_LIMIT_MS).toBe(1_500);
+test('the limit is 4 seconds', () => {
+  expect(LAUNCH_LIMIT_MS).toBe(4_000);
   holdLaunchScreen();
-  jest.advanceTimersByTime(1_499);
+  jest.advanceTimersByTime(3_999);
   expect(launch.shown).toBe(true);
   jest.advanceTimersByTime(1);
   expect(launch.shown).toBe(false);

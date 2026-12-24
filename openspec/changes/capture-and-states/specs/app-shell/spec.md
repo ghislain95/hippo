@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: The launch screen shows the mascot until the first screen can be read
-At its launch, the app SHALL show the mascot on its line, still, on the background colour of the theme iOS reports, in light and in dark; a theme forced in Réglages SHALL change its colours once, as soon as the choice is read. The launch screen SHALL leave as soon as the first screen, whichever it is, shows what the copy answered, or why it cannot; 1.5 seconds at most after the app started to run, the screen being then shown as it is. It MUST NOT wait for the network, nor come back while the app runs. It SHALL leave by a fade of 200 milliseconds, the same with reduced motion (RG-97, ADR-0051).
+At its launch, the app SHALL show the mascot on its line, still, on the background colour of the theme iOS reports, in light and in dark; a theme forced in Réglages SHALL change its colours once, as soon as the choice is read. The launch screen SHALL leave as soon as the first screen, whichever it is, shows what the copy answered, or why it cannot; 4 seconds at most after the app started to run, the screen being then shown as it is. It MUST NOT wait for the network, nor come back while the app runs. It SHALL leave by a fade of 200 milliseconds, the same with reduced motion (RG-97, ADR-0051).
 
 #### Scenario: The launch screen has the colours of the page
 - **WHEN** the configuration of the app is evaluated
@@ -31,7 +31,7 @@ At its launch, the app SHALL show the mascot on its line, still, on the backgrou
 
 #### Scenario: The launch screen has a limit
 - **GIVEN** a copy that never answers
-- **WHEN** 1.5 seconds pass after the start of the app
+- **WHEN** 4 seconds pass after the start of the app
 - **THEN** the launch screen leaves, and Aujourd'hui shows its date and its buttons
 
 #### Scenario: Opened on an event, the app waits for that event
