@@ -4,7 +4,8 @@ import { useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
 import { useScrollPosition, type ScrollDistance, type ScrollPosition } from '@/ui/motion/scroll';
-import { useCrossed, useToldCrossed, type Crossed } from '@/ui/motion/useCrossed';
+import { useCrossed, type Crossed } from '@/ui/motion/useCrossed';
+import { useTold } from '@/ui/motion/useTold';
 
 import { passageOf, stripSizes, type WaterPlace } from './sceneSizes';
 
@@ -63,5 +64,5 @@ export function useSceneScroll(): SceneScroll {
  * told of the scroll: once when the bar turns, once when it turns back.
  */
 export function useSceneCovered({ onWater }: SceneScroll): boolean {
-  return useToldCrossed(onWater);
+  return useTold(onWater, false);
 }

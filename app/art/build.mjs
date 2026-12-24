@@ -54,6 +54,8 @@ const mascot = Object.entries(poses).flatMap(([pose, height]) => {
 const eyelid = read('mascot/eyelid.svg');
 const line = read('ink-line.svg');
 const wave = read('wave.svg');
+/** The line of « Plonger », in its two pieces. */
+const dive = { crossing: read('dive-line.svg'), end: read('dive-line-end.svg') };
 const patterns = SEEDS.map((seed, index) => {
   const svg = patternOf(seed);
   return { name: `art/pattern-${index + 1}.png`, svg, ...sized(svg, PATTERN.height, SOFT) };
@@ -81,6 +83,8 @@ const drawings = [
     svg: only(wave, part),
     ...sized(wave, 60),
   })),
+  { name: 'art/dive-line-crossing.png', svg: dive.crossing, ...sized(dive.crossing, 208) },
+  { name: 'art/dive-line-end.png', svg: dive.end, ...sized(dive.end, 280) },
   ...patterns,
   ...icons,
   ...launch,

@@ -8,12 +8,17 @@ type NavigationTree = {
   routes: { name: string; state?: NavigationTree & { key?: string } }[];
 };
 
-/** The key of the stack of the library tab, when it has one. */
-function libraryStackKey(state: NavigationTree | undefined): string | undefined {
+/** Opens a list; with `over`, on top of the screen shown, which going back shows again. */
+export type OpenLibrary = (scope: ListScope, options?: { over?: boolean }) => void;
+
+/** The stack of the library tab, when it has one. */
+function libraryStack(
+  state: NavigationTree | undefined,
+): (NavigationTree & { key?: string }) | undefined {
   for (const route of state?.routes ?? []) {
-    const key = route.name === '(library)' ? route.state?.key : libraryStackKey(route.state);
-    if (key !== undefined) {
-      return key;
+    const stack = route.name === '(library)' ? route.state : libraryStack(route.state);
+    if (stack !== undefined) {
+      return stack;
     }
   }
   return undefined;
@@ -21,21 +26,26 @@ function libraryStackKey(state: NavigationTree | undefined): string | undefined 
 
 /**
  * The only way to a list of the library (library-shelves design D1): it starts without any filter
- * nor search, over the first screen, whatever the tab was showing.
+ * nor search, over the first screen, whatever the tab was showing. « Plonger » alone asks for it
+ * `over` itself, to be found again where it was left (dive design D4).
  */
-export function useOpenLibrary(): (scope: ListScope) => void {
+export function useOpenLibrary(): OpenLibrary {
   const { open } = useListPage();
   const navigation = useNavigationContainerRef();
   const router = useRouter();
 
   return useCallback(
-    (scope) => {
+    (scope, { over = false } = {}) => {
+      const stack = libraryStack(navigation.getRootState());
+      if (over && stack?.routes.at(-1)?.name === 'list') {
+        // A second press: the list is there already, and no new screen would `take` it.
+        return;
+      }
       open(scope);
-      const target = libraryStackKey(navigation.getRootState());
-      if (target !== undefined) {
+      if (!over && stack?.key !== undefined) {
         // `navigate` alone would stack the list over an opened item, and keep a list already
         // shown as it was left.
-        navigation.dispatch({ type: 'POP_TO_TOP', target });
+        navigation.dispatch({ type: 'POP_TO_TOP', target: stack.key });
       }
       router.navigate('/list');
     },

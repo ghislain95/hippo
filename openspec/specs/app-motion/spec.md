@@ -82,7 +82,7 @@ What enters together SHALL rise by 8 points and fade in, in 240 ms, one element 
 - **THEN** each starts 24 points below its place, takes 400 ms, and comes 60 ms after the one before
 
 ### Requirement: What follows the scroll moves with it
-A drawing that follows the scroll of a screen SHALL move by a fixed share of the distance scrolled, and be at its place when the screen is at its top (ADR-0051).
+A drawing that follows the scroll of a screen SHALL move by a fixed share of the distance scrolled, and be at its place when the screen is at its top; or, where the page has a line drawn for it, keep to that line at one height of the screen, as the mascot of « Plonger » does (ADR-0051).
 
 #### Scenario: A drawing follows the scroll by its share
 - **GIVEN** a drawing that follows a screen by a quarter

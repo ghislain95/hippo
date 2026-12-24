@@ -2,7 +2,8 @@ import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useDerivedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useCrossed, useToldCrossed, type Crossed } from '@/ui/motion/useCrossed';
+import { useCrossed, type Crossed } from '@/ui/motion/useCrossed';
+import { useTold } from '@/ui/motion/useTold';
 
 import { useListAround } from '../followedList';
 
@@ -28,6 +29,6 @@ export function useStrip(): Strip {
   const height = Math.min(useHeaderHeight(), useSafeAreaInsets().top + FOLDED);
   const beyond = useDerivedValue(() => position.get() + height - opening.get());
   const past = useCrossed(beyond);
-  const turned = useToldCrossed(past);
+  const turned = useTold(past, false);
   return { height, past, turned };
 }

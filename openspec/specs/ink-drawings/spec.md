@@ -102,7 +102,7 @@ The app SHALL draw for a category a pattern of ink curves that depends on its id
 - **THEN** the curves cover the whole frame
 
 ### Requirement: The mascot keeps to a few places
-Outside the launch screen and the scene of Aujourd'hui, the mascot SHALL be shown in four places only: awake over a library that holds nothing yet and at the end of a review, asleep over a review with nothing new, diving over a search or filters that find nothing. It MUST NOT be shown with an error, a refusal or a wait, nor twice on one screen. At the accessibility text sizes these four places SHALL do without it: the text takes its room.
+Outside the launch screen, the scene of Aujourd'hui and « Plonger », the mascot SHALL be shown in four places only: awake over a library that holds nothing yet and at the end of a review, asleep over a review with nothing new, diving over a search or filters that find nothing. In « Plonger » it SHALL dive along its line, then sleep at its bottom (RG-152). It MUST NOT be shown with an error, a refusal or a wait, nor twice on one screen, but for the moment it falls asleep in « Plonger ». At the accessibility text sizes these four places and « Plonger » SHALL do without it: the text takes its room.
 
 #### Scenario: The mascot is in its four places
 - **WHEN** « Encore rien à ranger », « Tout est vu », « Rien de neuf » and « Aucun résultat » are shown
@@ -120,3 +120,8 @@ Outside the launch screen and the scene of Aujourd'hui, the mascot SHALL be show
 #### Scenario: At the accessibility text sizes the text comes alone
 - **WHEN** « Encore rien à ranger », « Tout est vu », « Rien de neuf » and « Aucun résultat » are shown at an accessibility text size
 - **THEN** none of them shows the mascot, and their texts and buttons are whole
+
+#### Scenario: « Plonger » has one mascot
+- **GIVEN** a copy with fiches from several months
+- **WHEN** « Plonger » is shown at its top, then at its bottom, then on a copy without any fiche
+- **THEN** the mascot is diving, then asleep, alone each time, then is not there

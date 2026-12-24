@@ -78,6 +78,18 @@ export function percentText(summary: Pick<ItemSummary, 'read_progress'>): string
   return `${percentRead(summary)}${NO_BREAK_SPACE}%`;
 }
 
+/** Where the reading stands, in words: « À lire », « En cours, 45 % », « Lu ». */
+export function readingText(summary: ItemSummary): string {
+  switch (summary.read_status) {
+    case 'to_read':
+      return 'À lire';
+    case 'in_progress':
+      return `En cours, ${percentText(summary)}`;
+    case 'read':
+      return 'Lu';
+  }
+}
+
 /**
  * The minutes left to read, 1 at least; null when the reading time is unknown. It is the
  * original's (RG-25): an estimate.

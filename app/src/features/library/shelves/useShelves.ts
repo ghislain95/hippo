@@ -2,15 +2,23 @@ import type { components } from '@/api/schema.gen';
 import { NO_FILTER } from '@/features/library/filters';
 import { itemFiltersOf, type ListScope } from '@/features/library/scope';
 import type { CategoryNode } from '@/features/offline/categoryTree';
-import { countItems, listCategories, listContentTypes, listTags } from '@/features/offline/queries';
+import {
+  countItems,
+  holdsFiche,
+  listCategories,
+  listContentTypes,
+  listTags,
+} from '@/features/offline/queries';
 import { useCopyQuery, type CopyQuery } from '@/features/offline/useCopyQuery';
 
 /** A list the shelves count and open by its own name (RG-131). */
-export type ShortcutKind = Exclude<ListScope['kind'], 'category' | 'type' | 'tag'>;
+export type ShortcutKind = Exclude<ListScope['kind'], 'category' | 'type' | 'tag' | 'period'>;
 
 export type Shelves = {
   /** The number of items of each shortcut. */
   counts: Record<ShortcutKind, number>;
+  /** Whether « Plonger » has something to show (RG-152). */
+  dives: boolean;
   /** The tree: the roots, each with those under it, siblings in the order of the user (RG-132). */
   categories: CategoryNode[];
   types: components['schemas']['ContentType'][];
@@ -31,6 +39,7 @@ export function useShelves(): CopyQuery<Shelves> {
         unsorted: await count('unsorted'),
         all: await count('all'),
       },
+      dives: await holdsFiche(db),
       categories: await listCategories(db),
       types: await listContentTypes(db),
       tags: await listTags(db),

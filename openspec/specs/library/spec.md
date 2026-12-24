@@ -113,7 +113,7 @@ Pulling the list SHALL request one sync and release its indicator after a second
 - **THEN** « Impossible d'ouvrir l'original. » is visible
 
 ### Requirement: A list is a page named by what it was opened on
-A list SHALL open over the shelves, in the same tab, titled by what it was opened on (a category, a type, a tag, « À lire », « En cours », « Épinglés », « À trier », « Tous les éléments »), and hold every item of the copy it names, private and pending ones included. Going back SHALL show the shelves as they were left (RG-11, RG-13, RG-96, RG-131).
+A list SHALL open over the shelves, or over « Plonger » for that of a period, in the same tab, titled by what it was opened on (a category, a type, a tag, « À lire », « En cours », « Épinglés », « À trier », « Tous les éléments », a period such as « Octobre 2025 »), and hold every item of the copy it names, private and pending ones included. Going back SHALL show the shelves, or « Plonger », as they were left (RG-11, RG-13, RG-96, RG-131, RG-152).
 
 #### Scenario: A list holds what it names, and going back shows the shelves
 - **GIVEN** items to read, in progress, read and pinned, private and pending ones among them, and Dev unfolded on the shelves
@@ -132,6 +132,11 @@ A list SHALL open over the shelves, in the same tab, titled by what it was opene
 #### Scenario: A link to the list opens it over the shelves
 - **WHEN** the app starts on the link `/list`
 - **THEN** « Tous les éléments » is shown, and going back shows the shelves
+
+#### Scenario: The filters narrow the list of a period
+- **GIVEN** the list « Octobre 2025 » opened from « Plonger », with 34 items, 5 of them pinned, and other pinned items in other months
+- **WHEN** it is filtered on Épinglés, then the filter is removed
+- **THEN** it holds the 5 pinned ones, then the 34, and its title never appears among the active filters
 
 ### Requirement: The page of a category says what the category is
 The page of a category SHALL open on a header filled with the colour the category displays, its large title included, with its ink pattern, ended by the ink line. It SHALL show its icon and its name as the copy holds them now, the path of the categories above it, none for a root, and the number of items listed, those of its subcategories included; a category the copy no longer holds keeps the last name and the last colour shown. Until it is read, it SHALL say no number, its room kept. The native bar SHALL have the colour of the header as long as some of it is in sight, then that of the page: wherever the page rests, the clock, the title and the buttons MUST have a contrast of 4.5:1 at least on what is under them, whatever the colour of the category and in both themes. Every other list keeps the colour of the page (RG-11, RG-51, RG-59, RG-130, RG-131).

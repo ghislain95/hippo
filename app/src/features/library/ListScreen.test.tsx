@@ -220,6 +220,40 @@ describe('A list is a page named by what it was opened on', () => {
     expect(app.pathname()).toBe('/library');
   });
 
+  test('a list opened over a screen leaves it as it was, and is stacked once', async () => {
+    const october = Date.parse('2025-10-01T00:00:00+02:00');
+    const period: ListScope = {
+      kind: 'period',
+      title: 'Octobre 2025',
+      from: october,
+      before: Date.parse('2025-11-01T00:00:00+01:00'),
+    };
+    const tarte = anItem({ title: 'Tarte', created_at: '2025-10-12T10:00:00+02:00' });
+    const app = await renderApp({ content: { items: [tarte, anItem({ title: 'Go' })] } });
+    await pressTab('library');
+    // A fiche, for want of « Plonger ».
+    await act(async () => router.push(`/item/${tarte.id}`));
+    await settle();
+    expect(app.pathname()).toBe(`/item/${tarte.id}`);
+
+    await openList(period, { over: true });
+    await openList(period, { over: true });
+
+    expect(app.pathname()).toBe('/list');
+    expect(title()).toBe('Octobre 2025');
+    expect(listedTitles()).toEqual(['Tarte']);
+    await goBack();
+    expect(app.pathname()).toBe(`/item/${tarte.id}`);
+    await goBack();
+    expect(app.pathname()).toBe('/library');
+
+    // What was pressed twice leaves nothing to the next list.
+    await act(async () => router.navigate('/list'));
+    await settle();
+    expect(title()).toBe('Tous les éléments');
+    expect(listedTitles().sort()).toEqual(['Go', 'Tarte']);
+  });
+
   test('its bar holds « Capturer » then « Filtrer », and no « Réglages »', async () => {
     const app = await showList({ content: { items: [anItem()] } });
 
@@ -954,6 +988,7 @@ describe('The sheet offers nothing the page already is', () => {
         .queryAll((node) => node.props.accessibilityRole === 'button')
         .map((node) => node.props.accessibilityLabel);
     const helm: ListScope = { kind: 'tag', id: 8, name: 'helm' };
+    const week: ListScope = { kind: 'period', title: 'Cette semaine', from: 0, before: null };
     await renderApp({ content });
 
     for (const [scope, expected] of [
@@ -964,6 +999,7 @@ describe('The sheet offers nothing the page already is', () => {
       [{ kind: 'inProgress' }, without('À lire', 'En cours', 'Lu')],
       [{ kind: 'pinned' }, without('Épinglés')],
       [UNSORTED, without('À trier', 'Catégorie, Toutes')],
+      [week, everything],
       [ALL, everything],
     ] as const) {
       await openList(scope);
@@ -1008,6 +1044,53 @@ describe('What is active is written above the list and removed from there', () =
 
     expect(activeFilters()).toEqual(['Épinglés', 'nas']);
     expect(listedTitles().sort()).toEqual(['Les deux', 'Un seul']);
+  });
+
+  test('The filters narrow the list of a period', async () => {
+    const captured = (count: number, date: string, overrides: Partial<Item> = {}) =>
+      Array.from({ length: count }, () =>
+        anItem({ created_at: new Date(date).toISOString(), ...overrides }),
+      );
+    await showList(
+      {
+        now: '2026-12-16T10:00:00+01:00',
+        content: {
+          items: [
+            ...captured(29, '2025-10-20T10:00:00+02:00'),
+            ...captured(5, '2025-10-01T00:00:00+02:00', { is_pinned: true }),
+            ...captured(3, '2025-11-01T00:00:00+01:00', { is_pinned: true }),
+            ...captured(2, '2025-09-30T23:59:59+02:00', { is_pinned: true }),
+          ],
+        },
+      },
+      {
+        kind: 'period',
+        title: 'Octobre 2025',
+        from: Date.parse('2025-10-01T00:00:00+02:00'),
+        before: Date.parse('2025-11-01T00:00:00+01:00'),
+      },
+    );
+    /** Each band by its title and the number it says, read or not yet. */
+    const bands = () => shownBands().map((band) => [band.title, band.count]);
+    const whole = [
+      ['Épinglés', 5],
+      ['Octobre 2025', 29],
+    ];
+    expect(title()).toBe('Octobre 2025');
+    expect(bands()).toEqual(whole);
+    expect(activeFilters()).toEqual([]);
+
+    await toggle('Épinglés');
+
+    expect(bands()).toEqual([['Épinglés', 5]]);
+    expect(list().getByText('5 résultats')).toBeVisible();
+    expect(activeFilters()).toEqual(['Épinglés']);
+
+    await press(inLibraryList().getByRole('button', { name: 'Épinglés' }));
+
+    expect(bands()).toEqual(whole);
+    expect(activeFilters()).toEqual([]);
+    expect(title()).toBe('Octobre 2025');
   });
 
   test('the lines of the filters do not touch at the accessibility sizes', async () => {

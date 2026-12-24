@@ -1,6 +1,7 @@
 // Dates are shown by local calendar day (library design D8): every test runs in Paris time, inherited
-// by jest's workers.
-process.env.TZ = 'Europe/Paris';
+// by jest's workers. `TZ` itself is overwritten, so that a machine set elsewhere changes nothing;
+// JEST_TZ runs a suite written for any time zone in another one (docs/dev/testing.md).
+process.env.TZ = process.env.JEST_TZ ?? 'Europe/Paris';
 
 /** @type {import('jest').Config} */
 module.exports = {

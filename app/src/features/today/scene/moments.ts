@@ -73,9 +73,9 @@ function look(
 const NIGHT = look('dark', ['#14191F', '#1C232B'], ['#2A4A50', '#223E45', '#1B333A'], '#F5F2EB');
 
 /**
- * The colours of a drawing, not of the theme: nothing else takes them. Any change goes through the
- * contrasts of `moments.test.ts`. In the dark theme the sky is dark at every hour, and the hour tints
- * its horizon.
+ * The colours of a drawing, not of the theme: nothing else takes them, but « Plonger » its water
+ * (`features/library/dive/light.ts`). Any change goes through the contrasts of `moments.test.ts`. In
+ * the dark theme the sky is dark at every hour, and the hour tints its horizon.
  */
 const LOOKS: Record<Theme['scheme'], Record<Moment, Look>> = {
   light: {

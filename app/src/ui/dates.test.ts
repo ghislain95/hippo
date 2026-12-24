@@ -12,10 +12,12 @@ import {
   formatSyncedAt,
   formatToday,
   formatWhen,
+  monthsBefore,
   nextMidnight,
   parisTime,
   shiftDay,
   startOfDay,
+  startOfMonth,
   startOfWeek,
 } from '@/ui/dates';
 import { phoneInTokyo, phoneInUtc } from '@/testing/phoneInUtc';
@@ -128,6 +130,28 @@ describe('A day starts at midnight, whatever the clocks', () => {
     ['2026-04-10T12:00:00+02:00', 30, '2026-03-11T00:00:00+01:00'],
   ])('%s, %d days before', (now, days, expected) => {
     expect(startOfDay(at(now), days)).toBe(at(expected));
+  });
+});
+
+describe('Months are those of the local calendar', () => {
+  test.each([
+    ['2026-12-16T10:00:00+01:00', 0, '2026-12-01T00:00:00+01:00'],
+    ['2026-12-01T00:00:00+01:00', 0, '2026-12-01T00:00:00+01:00'],
+    ['2026-12-31T23:59:59+01:00', 1, '2027-01-01T00:00:00+01:00'],
+    // The clocks change in between, and February has no 31st.
+    ['2026-10-31T10:00:00+01:00', 0, '2026-10-01T00:00:00+02:00'],
+    ['2026-01-31T10:00:00+01:00', 1, '2026-02-01T00:00:00+01:00'],
+  ])('that of %s, %s after, starts at %s', (ms, after, expected) => {
+    expect(startOfMonth(at(ms), after)).toBe(at(expected));
+  });
+
+  test.each([
+    ['2026-12-01T00:00:00+01:00', 0],
+    ['2026-11-30T23:59:59+01:00', 1],
+    ['2025-12-31T23:59:59+01:00', 12],
+    ['2024-01-01T00:00:00+01:00', 35],
+  ])('%s is %s before December 2026', (ms, expected) => {
+    expect(monthsBefore(at(ms), at('2026-12-16T10:00:00+01:00'))).toBe(expected);
   });
 });
 
