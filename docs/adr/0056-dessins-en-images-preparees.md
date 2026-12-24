@@ -1,6 +1,6 @@
 # ADR-0056 — Les dessins de l'appli sont des images préparées à l'avance
 
-- **Statut** : Proposé — complète l'[ADR-0051](0051-reanimated-et-gesture-handler.md), qui laissait le dessin décoratif à la direction artistique
+- **Statut** : Accepté — complète l'[ADR-0051](0051-reanimated-et-gesture-handler.md), qui laissait le dessin décoratif à la direction artistique
 - **Date** : 2026-12-24
 
 ## Contexte

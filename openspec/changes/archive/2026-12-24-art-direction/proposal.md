@@ -42,7 +42,7 @@ Ghislain chose the art direction: a palette of ink and paper, titles in Instrume
 - **App**: one new build and install (font, icon).
 - **User QA: yes**, by daily use.
 
-## Open question for Ghislain
+## Answered by Ghislain on 24 December 2026
 
-- **ADR-0056**: the drawings are images made beforehand from vectors, and Skia, accepted on 22 December 2026, is not installed. Recommended: yes. The change is built that way and is not merged before the answer.
-- The launch screen left this change for E10-08, which redraws the launch anyway: it asks for a new npm package, `expo-splash-screen`, still to be accepted. Its two drawings are ready in `app/assets/icon/`; until then the launch stays plain, as today.
+- **ADR-0056**: yes. The drawings are images made beforehand from vectors, and Skia, accepted on 22 December 2026, is not installed.
+- **The launch screen**: yes to its npm package, `expo-splash-screen`. It is added with E10-08, which redraws the launch; its two drawings are ready in `app/assets/icon/`. Until then the launch stays plain, as today.
