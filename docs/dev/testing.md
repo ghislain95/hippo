@@ -300,7 +300,7 @@ Chaque job alimente la porte `ci-ok` ([ADR-0029](../adr/0029-workflow-git-autono
 
 ## Couverture
 
-Mesurée et affichée (`go test -cover`, `jest --coverage`), **sans seuil bloquant** : un seuil pousse à tester ce qui est facile plutôt que ce qui compte. La relecture vérifie qu'aucun scénario n'est orphelin et que les tests obligatoires existent.
+Mesurée et affichée (`go test -cover`, `jest --coverage`), **sans seuil bloquant** : un seuil pousse à tester ce qui est facile plutôt que ce qui compte. La relecture vérifie qu'aucun scénario n'est orphelin et que les tests obligatoires existent. La CI joue les tests par parties et n'affiche que la couverture de chacune : le total de l'appli se lit avec `make test-app` seul.
 
 ## Anti-patterns
 
