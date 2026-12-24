@@ -682,7 +682,7 @@ describe('The review opens on its cards', () => {
     expect(app.pathname()).toBe('/');
     app.writes.answer(writeAnswers.ok(aReview({ items: [item] })));
 
-    await press(today().getByRole('button', { name: /^Revue de la nuit, / }));
+    await press(today().getByRole('button', { name: /^Faire la revue, / }));
     await settle();
 
     expect(cardShown()).toBe('Helm');
@@ -847,7 +847,7 @@ describe('Tout est vu enters once, with a single vibration', () => {
     expect(success()).toBe(1);
     await goBack();
     app.writes.answer(writeAnswers.ok(aReview({ items })));
-    await press(today().getByRole('button', { name: /^Revue de la nuit/ }));
+    await press(today().getByRole('button', { name: /^Faire la revue/ }));
     await settle();
     expect(inReview().getByText('Tout est vu')).toBeVisible();
 

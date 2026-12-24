@@ -71,7 +71,7 @@ describe('The review screen reads the review from the server, once per opening',
     });
     const syncsBefore = app.server.requests.length;
 
-    await press(today().getByRole('button', { name: /^Revue de la nuit, / }));
+    await press(today().getByRole('button', { name: /^Faire la revue, / }));
     await settle();
 
     expect(app.pathname()).toBe('/review');
@@ -89,7 +89,7 @@ describe('The review screen reads the review from the server, once per opening',
       content: copyWithBlock(),
       writes: (writes) => writes.answer(writeAnswers.ok(aReview()), writeAnswers.ok(aReview())),
     });
-    const block = () => today().getByRole('button', { name: /^Revue de la nuit, / });
+    const block = () => today().getByRole('button', { name: /^Faire la revue, / });
     await press(block());
     await settle();
     await act(async () => router.back());

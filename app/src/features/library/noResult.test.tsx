@@ -24,9 +24,11 @@ jest.mock('@/ui/art/Mascot', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   const { Mascot: Drawn } = jest.requireActual<typeof import('@/ui/art/Mascot')>('@/ui/art/Mascot');
   function Mascot(props: ComponentProps<typeof Drawn>) {
+    const { pose } = props;
     useEffect(() => {
-      mockMounts.count += 1;
-    }, []);
+      // That of the scene of Aujourd'hui, in the tab beside, is awake.
+      mockMounts.count += pose === 'diving' ? 1 : 0;
+    }, [pose]);
     return <Drawn {...props} />;
   }
   return { Mascot };

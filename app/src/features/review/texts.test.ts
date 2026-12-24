@@ -3,38 +3,27 @@ import type { ReviewEntry } from '@/features/offline/queries';
 import { asSummary } from '@/testing/review';
 
 import {
-  blockLabel,
-  blockLine,
   categoryLine,
   completionAlertOf,
+  proposalCount,
   reasonText,
   reviewRowLabel,
   reviewSubtitle,
   typeLine,
 } from './texts';
 
-describe('the block line', () => {
+describe('the proposals that wait', () => {
   test.each([
-    [{ items: 1, categories: 0, types: 0 }, '1 élément rangé'],
-    [{ items: 6, categories: 0, types: 0 }, '6 éléments rangés'],
-    [{ items: 2, categories: 2, types: 0 }, '2 éléments rangés · 2 catégories proposées'],
-    [{ items: 1, categories: 1, types: 0 }, '1 élément rangé · 1 catégorie proposée'],
-    [{ items: 1, categories: 0, types: 1 }, '1 élément rangé · 1 type proposé'],
-    [{ items: 4, categories: 0, types: 2 }, '4 éléments rangés · 2 types proposés'],
-    [{ items: 6, categories: 1, types: 1 }, '6 éléments rangés · 1 catégorie et 1 type proposés'],
-    [{ items: 3, categories: 1, types: 2 }, '3 éléments rangés · 1 catégorie et 2 types proposés'],
-    [{ items: 3, categories: 2, types: 1 }, '3 éléments rangés · 2 catégories et 1 type proposés'],
+    [{ categories: 0, types: 0 }, null],
+    [{ categories: 2, types: 0 }, '2 catégories proposées'],
+    [{ categories: 1, types: 0 }, '1 catégorie proposée'],
+    [{ categories: 0, types: 1 }, '1 type proposé'],
+    [{ categories: 0, types: 2 }, '2 types proposés'],
+    [{ categories: 1, types: 1 }, '1 catégorie et 1 type proposés'],
+    [{ categories: 1, types: 2 }, '1 catégorie et 2 types proposés'],
+    [{ categories: 2, types: 1 }, '2 catégories et 1 type proposés'],
   ])('%o', (counts, line) => {
-    expect(blockLine(counts)).toBe(line);
-  });
-
-  test('the label says the title and the parts, with commas', () => {
-    expect(blockLabel({ items: 6, categories: 1, types: 1 })).toBe(
-      'Revue de la nuit, 6 éléments rangés, 1 catégorie et 1 type proposés',
-    );
-    expect(blockLabel({ items: 1, categories: 0, types: 0 })).toBe(
-      'Revue de la nuit, 1 élément rangé',
-    );
+    expect(proposalCount(counts)).toBe(line);
   });
 });
 

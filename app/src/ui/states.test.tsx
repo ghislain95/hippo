@@ -29,7 +29,7 @@ import tokens from './theme/tokens.json';
 import {
   iconOf,
   isDrawingSilent,
-  mascotsShown,
+  mascotsIn,
   readOf,
   stateIn,
   symbolsOf,
@@ -261,8 +261,9 @@ describe('A screen with nothing to show says so in one form', () => {
     ]);
 
     // With the mascot too, which is there and says nothing.
-    const empty = stateIn(await showEmptyLibrary());
-    expect(mascotsShown()).toHaveLength(1);
+    const library = await showEmptyLibrary();
+    const empty = stateIn(library);
+    expect(mascotsIn(library)).toHaveLength(1);
     expect(readOf(empty)).toEqual([
       ['header', 'Encore rien à ranger'],
       ['text', 'Partage un lien depuis Safari ou Instagram. Hippo le rangera cette nuit.'],
@@ -307,7 +308,7 @@ describe('The mascot keeps to a few places', () => {
     for (const { show, pose, height, title } of PLACES) {
       const shown = await show();
       expect(shown.getByText(title)).toBeVisible();
-      expect(mascotsShown()).toEqual([{ pose, height }]);
+      expect(mascotsIn(shown)).toEqual([{ pose, height }]);
     }
   });
 
@@ -321,9 +322,9 @@ describe('The mascot keeps to a few places', () => {
   test('No error shows the mascot', async () => {
     for (const outage of ['noAnswer', 'tokenRefused'] as const) {
       for (const show of Object.values(ASKING)) {
-        const state = stateIn(await show(outage));
-        expect(iconOf(state)).not.toBeNull();
-        expect(mascotsShown()).toEqual([]);
+        const shown = await show(outage);
+        expect(iconOf(stateIn(shown))).not.toBeNull();
+        expect(mascotsIn(shown)).toEqual([]);
       }
     }
   });
@@ -335,14 +336,14 @@ describe('The mascot keeps to a few places', () => {
     const state = stateIn(inTab('library'));
     expect(readOf(state)[0]).toEqual(['header', 'Première synchronisation']);
     expect(iconOf(state)).toBeNull();
-    expect(mascotsShown()).toEqual([]);
+    expect(mascotsIn(inTab('library'))).toEqual([]);
   });
 
   test('At the accessibility text sizes the text comes alone', async () => {
     await setFontScale(3.571);
     for (const { show, title, texts, button } of PLACES) {
       const shown = await show();
-      expect(mascotsShown()).toEqual([]);
+      expect(mascotsIn(shown)).toEqual([]);
       for (const text of [title, ...texts]) {
         const written = shown.getByText(text);
         expect(written).toBeVisible();

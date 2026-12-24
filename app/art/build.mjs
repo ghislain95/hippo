@@ -17,10 +17,10 @@ const [SHARP, SOFT] = [3, 2];
 
 const read = (name) => readFileSync(join(here, name), 'utf8');
 
-/** A drawing with one of its paths only. */
+/** A drawing with one of its paths, or groups of paths, only. */
 function only(svg, id) {
-  const path = svg.match(new RegExp(`<path id="${id}"[^>]*/>`))[0];
-  return `${svg.match(/<svg[^>]*>/)[0]}${path}</svg>`;
+  const [part] = svg.match(new RegExp(`<path id="${id}"[^>]*/>|<g id="${id}"[^]*?</g>`));
+  return `${svg.match(/<svg[^>]*>/)[0]}${part}</svg>`;
 }
 
 /** The slate of the edge that keeps the mascot apart from the night, and its width, half hidden. */
@@ -42,7 +42,7 @@ function sized(svg, height, density = SHARP) {
 }
 
 /** The largest height of each pose in the app, in points. */
-const poses = { awake: 268, asleep: 250, reading: 268, diving: 200 };
+const poses = { awake: 268, asleep: 268, reading: 268, diving: 200 };
 
 const mascot = Object.entries(poses).flatMap(([pose, height]) => {
   const svg = read(`mascot/${pose}.svg`);
@@ -53,6 +53,7 @@ const mascot = Object.entries(poses).flatMap(([pose, height]) => {
 });
 const eyelid = read('mascot/eyelid.svg');
 const line = read('ink-line.svg');
+const wave = read('wave.svg');
 const patterns = SEEDS.map((seed, index) => {
   const svg = patternOf(seed);
   return { name: `art/pattern-${index + 1}.png`, svg, ...sized(svg, PATTERN.height, SOFT) };
@@ -67,8 +68,16 @@ const icons = ['light', 'dark', 'tinted', 'splash-light', 'splash-dark'].map((na
 const drawings = [
   ...mascot,
   { name: 'art/mascot-eyelid.png', svg: eyelid, ...sized(eyelid, 20) },
-  { name: 'art/ink-line-below.png', svg: only(line, 'below'), ...sized(line, 52) },
-  { name: 'art/ink-line-stroke.png', svg: only(line, 'stroke'), ...sized(line, 52) },
+  ...['above', 'below', 'stroke'].map((part) => ({
+    name: `art/ink-line-${part}.png`,
+    svg: only(line, part),
+    ...sized(line, 52),
+  })),
+  ...['water', 'edge', 'lines'].map((part) => ({
+    name: `art/wave-${part}.png`,
+    svg: only(wave, part),
+    ...sized(wave, 60),
+  })),
   ...patterns,
   ...icons,
 ];

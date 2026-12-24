@@ -2,6 +2,7 @@
 import { screen } from 'expo-router/testing-library';
 import { AccessibilityInfo } from 'react-native';
 
+import { setFontScale, setPhone, SHOWN } from '@/features/library/__fixtures__/entries';
 import { aCategory, lastPage } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
@@ -21,6 +22,7 @@ import { row, sent, showShelves } from './__fixtures__/shelves';
 
 afterEach(async () => {
   jest.restoreAllMocks();
+  await setFontScale();
   await tearDown();
 });
 
@@ -49,7 +51,9 @@ const shelved = () =>
 const CUISINE = aCategory(2, 'Cuisine');
 const MAISON = aCategory(4, 'Maison');
 
-describe('A category is moved from a sheet of every place', () => {
+describe.each(SHOWN)('A category is moved from a sheet of every place, %s', (_, scale) => {
+  beforeEach(() => setPhone(402, scale));
+
   test('A category is moved by one touch', async () => {
     const said = announcements();
     const app = await showShelves({

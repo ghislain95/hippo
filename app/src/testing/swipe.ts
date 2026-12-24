@@ -70,13 +70,18 @@ export async function moveSwipe(side: 'right' | 'left', share: number): Promise<
   swiped = { host: held.host, x };
 }
 
-/** Lifts the finger of `startSwipe`, then lets the action, its message and the copy end. */
-export async function releaseSwipe(): Promise<void> {
+/** Lifts the finger of `startSwipe`, and nothing more. */
+export async function liftSwipe(): Promise<void> {
   const held = swiped;
   swiped = null;
   if (held !== null) {
     await act(async () => held.host.props.onResponderRelease(touchAt(held.x)));
   }
+}
+
+/** Lifts the finger of `startSwipe`, then lets the action, its message and the copy end. */
+export async function releaseSwipe(): Promise<void> {
+  await liftSwipe();
   await settle();
   await settle();
 }

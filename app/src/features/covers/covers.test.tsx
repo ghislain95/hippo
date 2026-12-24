@@ -139,14 +139,19 @@ describe('The app shows the cover, or the pattern of the item, in one place', ()
   };
 
   test('A card shows the cover of its item', async () => {
-    await renderApp({
-      content: { items: [anItem({ title: TITLE, category_id: 1, cover: C1 })], categories: [DEV] },
-    });
+    const link = { title: TITLE, category_id: 1, cover: C1 };
+    await renderApp({ content: { items: [anItem(link), anItem(link)], categories: [DEV] } });
 
-    expect(drawn(imageIn(card())).props.source).toEqual(source);
-    expect(styleOf(drawn(frameIn(card())))).toMatchObject({ width: sizes.row, height: sizes.row });
-    expect(within(card()).getByText('Dev')).toBeVisible();
-    expect(categoryIconIn(card())?.symbol).toBe('folder');
+    const cards = inTab('today').getAllByTestId('reading-card');
+    // Behind its title on the first, which is large; beside it on the other.
+    const frames = [StyleSheet.absoluteFill, { width: sizes.row, height: sizes.row }];
+    expect(cards).toHaveLength(2);
+    for (const [index, shown] of cards.entries()) {
+      expect(drawn(imageIn(shown)).props.source).toEqual(source);
+      expect(styleOf(drawn(frameIn(shown)))).toMatchObject(frames[index]!);
+      expect(within(shown).getByText('Dev')).toBeVisible();
+      expect(categoryIconIn(shown)?.symbol).toBe('folder');
+    }
   });
 
   test('A row shows the cover of its item', async () => {
@@ -318,8 +323,8 @@ describe('An item keeps its own ink pattern', () => {
       const onRow = pictureIn(row()).drawing;
       await press(row());
       const onFiche = pictureIn(fiche()).drawing;
-      // Half as large in a small frame, which shows more of the curves.
-      expect([onCard.width, onRow.width]).toEqual([onFiche.width / 2, onFiche.width / 2]);
+      // As large on the large card; half in a small frame, which shows more of the curves.
+      expect([onCard.width, onRow.width]).toEqual([onFiche.width, onFiche.width / 2]);
       return [onCard.pattern, onRow.pattern, onFiche.pattern];
     };
     const app = await renderApp({

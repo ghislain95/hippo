@@ -1,88 +1,144 @@
-import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
   categoryPath,
+  filingLabel,
+  kindIcons,
+  metaLabels,
   metaParts,
   minutesLeft,
   NO_BREAK_SPACE,
   percentRead,
   percentText,
+  standingOf,
+  stateLabels,
 } from '@/features/library/itemText';
+import { StandingBadges } from '@/features/library/StandingBadges';
+import type { LibraryEntry } from '@/features/offline/queries';
+import { CategoryIcon } from '@/ui/CategoryIcon';
+import { categoryColour } from '@/ui/colour';
+import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ProgressBar } from '@/ui/ProgressBar';
-import type { LibraryEntry } from '@/features/offline/queries';
-import { categoryColour, tint } from '@/ui/colour';
-import { Icon } from '@/ui/Icon';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import { ZoomLink } from '@/ui/ZoomLink';
+
+import { CoverCard } from './CoverCard';
 
 type Props = {
   entry: LibraryEntry;
 };
 
-/** « Reprendre la lecture »: the item read last (RG-101), as one button that opens it. */
+const HEADING = 'Reprendre la lecture';
+
+/**
+ * « Reprendre la lecture »: the item read last (RG-101), as a large cover with its progress under it.
+ * One button, from which its fiche grows (today-scene design D7).
+ */
 export function ResumeCard({ entry }: Props) {
   const theme = useTheme();
-  const router = useRouter();
   const { summary, category } = entry;
-  const colour = categoryColour(category?.color, theme.scheme, theme.colors.accent);
   const percent = percentRead(summary);
   const minutes = minutesLeft(summary);
-  const meta = [
-    categoryPath(category),
-    entry.contentTypeName ?? metaParts({ ...summary, reading_minutes: null }, null)[0],
-    minutes === null ? null : `encore${NO_BREAK_SPACE}~${minutes}${NO_BREAK_SPACE}min`,
-  ].filter((part) => part != null);
+  const left = minutes === null ? null : `encore${NO_BREAK_SPACE}~${minutes}${NO_BREAK_SPACE}min`;
+  // What is left to read takes the place of the reading time.
+  const timeless = { ...summary, reading_minutes: null };
+  const [origin, type] = metaParts(timeless, entry.contentTypeName);
+  const written = (parts: (string | null | undefined)[]) => parts.filter((part) => part != null);
+  const about = written([categoryPath(category), type, left]);
+  const standing = standingOf(summary);
+  const states = stateLabels(summary);
+  // Not a style function: the link drops it (ui/ZoomLink), so the pressed state is kept here.
+  const [pressed, setPressed] = useState(false);
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={['Reprendre la lecture', summary.title, ...meta, `en cours, ${percent} %`]
-        .join(', ')
-        .replaceAll(NO_BREAK_SPACE, ' ')}
-      onPress={() => router.navigate({ pathname: '/item/[id]', params: { id: summary.id } })}
-      style={({ pressed }) => [
-        styles.card,
-        {
-          gap: theme.spacing.xs,
-          padding: theme.spacing.lg,
-          borderRadius: theme.radius.card,
-          borderColor: theme.colors.border,
-          backgroundColor: pressed ? theme.colors.border : tint(colour, theme.colors.surface),
-        },
-      ]}
-    >
-      <View style={[styles.row, { gap: theme.spacing.sm }]}>
-        <Icon name="clock" color="accent" />
-        <ThemedText size="caption" weight="semibold" color="accent" style={styles.grow}>
-          Reprendre la lecture
-        </ThemedText>
-        <Icon name="chevron.right" />
-      </View>
-      <ThemedText weight="semibold">{summary.title}</ThemedText>
-      <ThemedText size="caption" color="textMuted">
-        {meta.join(' · ')}
-      </ThemedText>
-      <View style={[styles.row, { gap: theme.spacing.sm, marginTop: theme.spacing.xs }]}>
-        <View style={styles.grow}>
-          <ProgressBar percent={percent} colour={colour} height="bar" />
-        </View>
-        <ThemedText size="caption" color="textMuted">
-          {percentText(summary)}
-        </ThemedText>
-      </View>
-    </Pressable>
+    <ZoomLink href={{ pathname: '/item/[id]', params: { id: summary.id, opened: 'zoom' } }}>
+      <Pressable
+        // `role`, not `accessibilityRole`: the link passes `role="link"`, which would win over it.
+        role="button"
+        accessibilityLabel={written([
+          HEADING,
+          summary.title,
+          filingLabel(entry),
+          ...metaLabels(timeless, entry.contentTypeName),
+          left,
+          ...states,
+          `en cours, ${percent} %`,
+        ])
+          .join(', ')
+          .replaceAll(NO_BREAK_SPACE, ' ')}
+        onPressIn={() => setPressed(true)}
+        onPressOut={() => setPressed(false)}
+        style={StyleSheet.flatten([
+          styles.card,
+          {
+            borderRadius: theme.radius.card,
+            borderColor: theme.colors.border,
+            backgroundColor: pressed ? theme.colors.border : theme.colors.surface,
+          },
+        ])}
+      >
+        <CoverCard entry={entry} size="subheading" overline={{ icon: 'clock', text: HEADING }}>
+          {about.length === 0 ? null : (
+            <View style={[styles.row, { gap: theme.spacing.xs }]}>
+              {category === null ? null : (
+                <CategoryIcon icon={category.icon} colour={category.color} />
+              )}
+              <ThemedText size="caption" color="textMuted" style={styles.shrink}>
+                {about.join(' · ')}
+              </ThemedText>
+            </View>
+          )}
+          <View style={[styles.row, { gap: theme.spacing.xs }]}>
+            <Icon name={kindIcons[summary.kind]} />
+            <ThemedText size="caption" color="textMuted" style={styles.shrink}>
+              {origin}
+            </ThemedText>
+          </View>
+          {states.length > 0 || standing.unsorted ? (
+            <View
+              testID="resume-marks"
+              style={[styles.row, styles.wrap, { gap: theme.spacing.sm }]}
+            >
+              <StandingBadges standing={standing} />
+              {summary.is_pinned ? <Icon name="pin.fill" color="accent" label="Épinglé" /> : null}
+              {summary.is_private ? <Icon name="lock.fill" label="Privé" /> : null}
+            </View>
+          ) : null}
+          <View style={[styles.row, { gap: theme.spacing.sm }]}>
+            <View style={styles.grow}>
+              <ProgressBar
+                percent={percent}
+                colour={categoryColour(category?.color, theme.scheme, theme.colors.accent)}
+                height="bar"
+              />
+            </View>
+            <ThemedText size="caption" color="textMuted">
+              {percentText(summary)}
+            </ThemedText>
+          </View>
+        </CoverCard>
+      </Pressable>
+    </ZoomLink>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
     borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
   },
   row: {
     alignItems: 'center',
     flexDirection: 'row',
+  },
+  wrap: {
+    flexWrap: 'wrap',
+  },
+  shrink: {
+    flexShrink: 1,
   },
   grow: {
     flex: 1,

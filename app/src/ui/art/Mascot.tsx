@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
 import { Image, StyleSheet, View, type ImageRequireSource } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -14,16 +14,23 @@ const eyelid: ImageRequireSource = require('../../../assets/art/mascot-eyelid.pn
 /** Between two blinks, and how long the eye is closed (ms). */
 const BLINK = { every: 5_400, closed: 130 };
 
-type Props = {
+type DrawingProps = {
   pose: Pose;
   /** In points; its width follows. Sharp up to the size of `app/art/build.mjs`. */
   height: number;
+  /** What is behind it, when that is not the page: a night sky is dark in the light theme too. */
+  ground?: 'light' | 'dark';
+};
+
+type Props = DrawingProps & {
   /**
    * The position of the screen it is scrolled with: out of sight, it rests. Under a native bar, created
    * with its height, `useScrollPosition(-headerHeight)`; not below a block that changes height
    * (`useAmbient`).
    */
   scroll?: ScrollDistance;
+  /** What `useAmbient` answers for the whole scene it is in: it then follows nothing itself. */
+  moves?: boolean;
 };
 
 /**
@@ -31,9 +38,28 @@ type Props = {
  * seen (`useAmbient`); it says nothing that is not written beside it. On a screen of the app only: it
  * follows its focus.
  */
-export function Mascot({ pose, height, scroll }: Props) {
+export function Mascot({ moves, scroll, ...drawing }: Props) {
+  return moves === undefined ? (
+    <OwnMascot scroll={scroll} {...drawing} />
+  ) : (
+    <DrawnMascot moves={moves} {...drawing} />
+  );
+}
+
+/** Alone: it follows by itself whether it is seen. */
+function OwnMascot({ scroll, ...drawing }: Omit<Props, 'moves'>) {
+  return <DrawnMascot {...useAmbient({ scroll })} {...drawing} />;
+}
+
+function DrawnMascot({
+  pose,
+  height,
+  ground,
+  moves,
+  ref,
+  onLayout,
+}: DrawingProps & { moves: boolean } & Pick<ComponentProps<typeof View>, 'ref' | 'onLayout'>) {
   const { scheme } = useTheme();
-  const { moves, ref, onLayout } = useAmbient(scroll);
   const { images, box, eye, movement } = mascotPoses[pose];
   const closed = useBlink(moves && eye !== null);
   /** Points for a unit of the drawing. */
@@ -47,7 +73,7 @@ export function Mascot({ pose, height, scroll }: Props) {
       style={{ width: box.width * unit, height }}
     >
       <Animated.View testID="mascot-body" style={[styles.body, moves && movement]}>
-        <Image testID="mascot-drawing" source={images[scheme]} style={styles.drawing} />
+        <Image testID="mascot-drawing" source={images[ground ?? scheme]} style={styles.drawing} />
         {eye === null ? null : (
           <Image
             testID="mascot-eyelid"

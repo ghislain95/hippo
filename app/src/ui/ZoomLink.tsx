@@ -2,6 +2,7 @@ import { Link, type Href } from 'expo-router';
 import type { ReactElement } from 'react';
 
 type Props = {
+  /** To a fiche, it says the zoom (`opened: 'zoom'`, or `from: 'review'`): pulled down, it closes. */
   href: Href;
   /**
    * What opens: a single `Pressable` without `onPress`, its `style` one plain object

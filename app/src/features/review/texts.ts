@@ -1,5 +1,5 @@
-// The texts of the « Revue de la nuit » block and of the review screen (review design D5, D6, D11).
-// Pure.
+// The texts of the review screen, and what the scene of Aujourd'hui says of a review that waits
+// (review design D5, D6, D11). Pure.
 import { alsoInLabel } from '@/features/classification/filingTexts';
 import { oneLine } from '@/features/classification/names';
 import { alertOf, type AlertText, type WriteOutcome } from '@/features/classification/problems';
@@ -13,7 +13,7 @@ import { stateIcons } from '@/ui/stateIcons';
 
 import type { ReviewRead } from './useReview';
 
-/** The title of the block and of the screen. */
+/** The title of the screen, and what the scene of Aujourd'hui calls it. */
 export const REVIEW_TITLE = 'Revue de la nuit';
 
 /** « 1 élément rangé », « 6 éléments rangés ». */
@@ -21,8 +21,11 @@ export function filedCount(count: number): string {
   return `${itemCount(count)} ${count < 2 ? 'rangé' : 'rangés'}`;
 }
 
-/** « 1 catégorie proposée », « 2 types proposés », « 1 catégorie et 2 types proposés ». */
-function proposalCount({ categories, types }: ReviewCounts): string | null {
+/** « 1 catégorie proposée », « 2 types proposés », « 1 catégorie et 2 types proposés »; none without any. */
+export function proposalCount({
+  categories,
+  types,
+}: Pick<ReviewCounts, 'categories' | 'types'>): string | null {
   const categoryWord = categories < 2 ? 'catégorie' : 'catégories';
   const typeWord = types < 2 ? 'type' : 'types';
   if (categories > 0 && types > 0) {
@@ -36,21 +39,6 @@ function proposalCount({ categories, types }: ReviewCounts): string | null {
     return `${types} ${typeWord} ${types < 2 ? 'proposé' : 'proposés'}`;
   }
   return null;
-}
-
-function blockParts(counts: ReviewCounts): string[] {
-  const proposals = proposalCount(counts);
-  return proposals === null ? [filedCount(counts.items)] : [filedCount(counts.items), proposals];
-}
-
-/** The line of the block: « 6 éléments rangés · 1 catégorie et 1 type proposés ». */
-export function blockLine(counts: ReviewCounts): string {
-  return blockParts(counts).join(' · ');
-}
-
-/** The block as VoiceOver reads it: its title and its parts, with commas. */
-export function blockLabel(counts: ReviewCounts): string {
-  return [REVIEW_TITLE, ...blockParts(counts)].join(', ');
 }
 
 /**

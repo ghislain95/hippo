@@ -30,7 +30,7 @@ const UNSAVED = 'Réglage non enregistré\u00a0: serveur injoignable. Réessaie 
 const CHOICES = ['Lue ou non lue', 'Garder', 'Suivre', 'Pas pour moi', 'Aucune'];
 const UNKNOWN = "Réglage illisible\u00a0: copie locale indisponible. Ferme puis rouvre l'appli.";
 const ITEM_NOTE =
-  "Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans la fiche.";
+  "Les boutons sous chaque carte font les mêmes actions. Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans la fiche.";
 const ITEM_CHOICES = ['Lu ou non lu', 'Épingler', 'Annoter…', 'Corriger…', 'Aucune'];
 
 async function showSettings(options: AppOptions = {}): Promise<App> {

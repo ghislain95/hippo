@@ -1,5 +1,5 @@
 // What a screen with nothing to show draws (`ui/StateMessage`). Imported by tests only.
-import { isHiddenFromAccessibility, screen, within } from 'expo-router/testing-library';
+import { isHiddenFromAccessibility, within } from 'expo-router/testing-library';
 
 import { styleOf, textOf } from '@/testing/renderApp';
 import { mascotPoses, type Pose } from '@/ui/art/mascotPoses';
@@ -22,9 +22,12 @@ export const symbolsOf = (view: Host): string[] =>
     .queryAll((node) => /SymbolModule/.test(node.type))
     .map((symbol) => String(symbol.props.name));
 
-/** The poses of the mascot drawn on the whole screen shown, and how high. */
-export function mascotsShown(): { pose: Pose | undefined; height: unknown }[] {
-  return screen.queryAllByTestId('mascot', hidden).map((mascot) => {
+/**
+ * The poses of the mascot drawn on this whole screen, and how high. The scene of Aujourd'hui has its
+ * own, in the tab beside.
+ */
+export function mascotsIn(shown: Queries): { pose: Pose | undefined; height: unknown }[] {
+  return shown.queryAllByTestId('mascot', hidden).map((mascot) => {
     const { source } = within(mascot).getByTestId('mascot-drawing', hidden).props;
     const poses = Object.keys(mascotPoses) as Pose[];
     return {

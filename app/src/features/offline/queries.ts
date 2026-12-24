@@ -14,6 +14,8 @@ import { overlayItem, tagIdsByName } from '@/features/offline/overlay';
 import type { QueuedWrite } from '@/features/offline/queue/WriteQueue';
 import { relatedTitlesOf } from '@/features/offline/relatedItems';
 import { isBlank, matchExpression, searchWords } from '@/features/offline/searchQuery';
+import { startOfDay } from '@/ui/dates';
+import { hashOf } from '@/ui/hashOf';
 
 type Item = components['schemas']['Item'];
 type ItemSummary = components['schemas']['ItemSummary'];
@@ -86,6 +88,9 @@ export type FicheEntry = Omit<Names, 'tags'> & {
 
 export const DEFAULT_LIST_LIMIT = 50;
 
+/** Written with the fiche, cleared only by a deletion: kept while a new analysis is queued. */
+const HAS_FICHE = "json_extract(items.summary, '$.content_ok') IS NOT NULL";
+
 /** The rows a list holds; null when its filters and search can match none. */
 type Selection = { from: string; where: string; params: SqlValue[]; searching: boolean };
 
@@ -139,8 +144,7 @@ function selectionOf(filters: ItemFilters): Selection | null {
     where.push('items.category_id IS NULL');
   }
   if (filters.hasFiche) {
-    // Written with the fiche, cleared only by a deletion: kept while a new analysis is queued.
-    where.push("json_extract(items.summary, '$.content_ok') IS NOT NULL");
+    where.push(HAS_FICHE);
   }
   return {
     from,
@@ -241,12 +245,46 @@ export async function itemToResume(db: CacheExecutor): Promise<LibraryEntry | nu
       latest = { id: row.id, instant };
     }
   }
-  if (latest === null) {
-    return null;
+  return latest === null ? null : summaryEntry(db, latest.id);
+}
+
+/** An item is forgotten once it was captured more days ago than these (RG-151). */
+const FORGOTTEN_DAYS = 30;
+
+/**
+ * The item that comes back up on the day of `now` (RG-151, today-scene design D8), null without any:
+ * of the items to read that have a fiche, captured more than 30 days ago and not among those `shown`
+ * by « À lire », the one whose hash with the day is the lowest. Nothing is stored: the same copy gives
+ * the same item, on every iPhone. The days are those of the phone, so that no item becomes old enough
+ * in the middle of one, and changes the draw.
+ */
+export async function forgottenItem(
+  db: CacheExecutor,
+  { now, shown }: { now: number; shown: readonly string[] },
+): Promise<LibraryEntry | null> {
+  // In the order of the index: two iPhones that received them in another order read them in this one.
+  const rows = await db.all<{ id: string }>(
+    `SELECT items.id FROM items
+     WHERE items.created_ms < ? AND items.read_status = 'to_read' AND ${HAS_FICHE}
+     ORDER BY items.created_ms DESC, items.id DESC`,
+    [startOfDay(now, FORGOTTEN_DAYS)],
+  );
+  const day = new Date(now).toDateString();
+  let lowest: { id: string; hash: number } | null = null;
+  for (const { id } of rows) {
+    if (!shown.includes(id)) {
+      const hash = hashOf(`${day} ${id}`);
+      if (lowest === null || hash < lowest.hash) {
+        lowest = { id, hash };
+      }
+    }
   }
-  const row = await db.first<{ summary: string }>('SELECT summary FROM items WHERE id = ?', [
-    latest.id,
-  ]);
+  return lowest === null ? null : summaryEntry(db, lowest.id);
+}
+
+/** An item as a list gives it; null for an id the copy lacks. */
+async function summaryEntry(db: CacheExecutor, id: string): Promise<LibraryEntry | null> {
+  const row = await db.first<{ summary: string }>('SELECT summary FROM items WHERE id = ?', [id]);
   const [entry] = row === null ? [] : await entriesOf(db, [summaryOf(row)]);
   return entry ?? null;
 }

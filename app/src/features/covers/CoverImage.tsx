@@ -13,10 +13,11 @@ import { useTheme } from '@/ui/theme/useTheme';
 import type { Cover } from './coverOf';
 
 /**
- * Where the picture of an item is shown: a card of Aujourd'hui, a row of the Bibliothèque, a card of
- * the review. At the top of a fiche, it follows the scroll: `FicheCover`.
+ * Where the picture of an item is shown: a card of Aujourd'hui, or behind what is written on a large
+ * one, a row of the Bibliothèque, a card of the review. At the top of a fiche, it follows the
+ * scroll: `FicheCover`.
  */
-type Place = 'card' | 'row' | 'review';
+type Place = 'card' | 'behind' | 'row' | 'review';
 
 /** What the picture of an item is drawn from, wherever it stands. */
 export type PictureProps = {
@@ -46,7 +47,11 @@ export function CoverImage({ place, ...picture }: PictureProps & { place: Place 
       {...DECORATIVE}
       style={[styles.frame, frameOf(place, picture.cover !== null, theme)]}
     >
-      <CoverPicture {...picture} large={place === 'review'} />
+      <CoverPicture
+        {...picture}
+        large={place === 'review' || place === 'behind'}
+        writtenOn={place === 'behind'}
+      />
     </View>
   );
 }
@@ -60,7 +65,8 @@ export const DECORATIVE = {
 /**
  * What fills a frame: the colour of the category, the ink pattern of the item and the icon of its
  * kind, then its cover over them. A cover that is not there yet, one that does not load and no cover
- * at all are the same drawing. `large` is for a frame as wide as the screen, or nearly.
+ * at all are the same drawing. `large` is for a frame as wide as the screen, or nearly; `writtenOn`
+ * for one whose foot carries a text: the icon stands at its top.
  */
 export function CoverPicture({
   id,
@@ -68,10 +74,18 @@ export function CoverPicture({
   kind,
   colour,
   large,
-}: PictureProps & { large: boolean }) {
+  writtenOn = false,
+}: PictureProps & { large: boolean; writtenOn?: boolean }) {
+  const theme = useTheme();
   const { fill, on } = categoryFill(colour);
   return (
-    <View style={[styles.picture, { backgroundColor: fill }]}>
+    <View
+      style={[
+        styles.picture,
+        { backgroundColor: fill },
+        writtenOn ? { justifyContent: 'flex-start', paddingTop: theme.spacing.lg } : null,
+      ]}
+    >
       <InkPattern id={id} on={on} scale={large ? 1 : 0.5} />
       <Icon name={kindIcons[kind]} size={large ? 'heading' : 'body'} tintColor={on} />
       {cover === null ? null : <LoadedImage cover={cover} />}
@@ -95,6 +109,9 @@ function LoadedImage({ cover }: { cover: Cover }) {
 }
 
 function frameOf(place: Place, covered: boolean, theme: Theme): ViewStyle {
+  if (place === 'behind') {
+    return StyleSheet.absoluteFill;
+  }
   const borderRadius = theme.radius.tile;
   if (place === 'review') {
     // Never the ratio of the image: the texts of two cards with a cover start at the same height.
