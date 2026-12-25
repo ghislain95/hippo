@@ -98,7 +98,7 @@ export function contrast(a: string, b: string): number {
 }
 
 /** `base` moved towards `top` by `part` (0 to 1), as `#RRGGBB` in upper case. */
-function mix(base: string, top: string, part: number): string {
+export function mix(base: string, top: string, part: number): string {
   const over = channels(top);
   const channel = channels(base).map((value, i) =>
     Math.round(value + ((over[i] ?? value) - value) * part),

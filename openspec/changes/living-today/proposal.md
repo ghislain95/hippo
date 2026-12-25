@@ -12,7 +12,7 @@ Today the mascot goes up and down in one block, 4 points each way, and does not 
 
 ## What Changes
 
-- **The body of the mascot undulates**, from the neck to the tail, wherever it is shown awake, reading or diving: the same drawing in leaning strips. Nothing is added to the app, no image is redrawn.
+- **The body of the mascot undulates**, from the neck to the tail, wherever it is shown awake, reading or diving: the same drawing, cut by `make art` into a head and ten strips that slide and lean. No image is redrawn while it moves.
 - **The sky and the sea go through the day without a jump**: the colours between two hours are drawn every minute, the sun sets, the moon rises, the stars twinkle, the light glitters under the sun and moves on the water.
 - **The mascot answers the finger** in four ways, in turn: a loop, bubbles, a dive, a sway, each with a light tap.
 - **It leaves bubbles** as it goes under the water by the scroll, and as it comes back.

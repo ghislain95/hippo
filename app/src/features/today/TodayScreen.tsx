@@ -23,6 +23,7 @@ import { CAPTURE_EXPLANATION } from './captureExplanation';
 import { ForgottenBlock } from './ForgottenBlock';
 import { ReadingBlock } from './ReadingBlock';
 import { ResumeCard } from './ResumeCard';
+import { SceneClock } from './scene/SceneClock';
 import { SceneStrip } from './scene/SceneStrip';
 import { sceneText } from './scene/sceneText';
 import { TodayScene } from './scene/TodayScene';
@@ -61,57 +62,59 @@ export function TodayScreen() {
 
   return (
     <RevealScope value={reveals}>
-      <Screen ref={screen} testID="today-screen" {...scrolled}>
-        <ScrollToTop screen={screen} when={back.times} animated={back.animated} />
-        <TodayScene
-          date={formatToday(now)}
-          text={gate === 'blank' ? undefined : gate === 'content' ? sceneText(today.value) : null}
-          scroll={scene}
-        />
-        <SyncLine />
-        {stats?.budget_reached ? (
-          <BudgetAlert onPress={() => router.navigate('/settings')} />
-        ) : null}
-        {/* Outside the gate: a capture made before the first sync is shown too. */}
-        <ToSendBlock />
-        {gate !== 'content' ? (
-          <CopyGate gate={gate} />
-        ) : (
-          <>
-            <ResyncNotice />
-            {editions.value ? (
-              <EditionBlock
-                now={now}
-                held={editions.value}
-                onFinished={onFinished}
-                onChanged={onChanged}
-              />
-            ) : null}
-            {today.value?.resume ? (
-              <Reveal testID="today-resume">
-                <ResumeCard entry={today.value.resume} />
-              </Reveal>
-            ) : null}
-            {today.value && today.value.reading.length > 0 ? (
-              <ReadingBlock entries={today.value.reading} total={today.value.toRead} />
-            ) : null}
-            {today.value?.forgotten ? (
-              <Reveal testID="today-forgotten">
-                <ForgottenBlock entry={today.value.forgotten} now={now} />
-              </Reveal>
-            ) : null}
-            {today.settled &&
-            !today.value?.resume &&
-            !today.value?.reading.length &&
-            (editions.answered || editions.unavailable) &&
-            !isToRead(editions.value?.edition ?? null) ? (
-              <StateMessage icon="checkmark" title="Rien à lire" text={CAPTURE_EXPLANATION} />
-            ) : null}
-          </>
-        )}
-      </Screen>
-      {/* After the page, which the native screen looks for first. */}
-      <SceneStrip scroll={scene} />
+      <SceneClock>
+        <Screen ref={screen} testID="today-screen" {...scrolled}>
+          <ScrollToTop screen={screen} when={back.times} animated={back.animated} />
+          <TodayScene
+            date={formatToday(now)}
+            text={gate === 'blank' ? undefined : gate === 'content' ? sceneText(today.value) : null}
+            scroll={scene}
+          />
+          <SyncLine />
+          {stats?.budget_reached ? (
+            <BudgetAlert onPress={() => router.navigate('/settings')} />
+          ) : null}
+          {/* Outside the gate: a capture made before the first sync is shown too. */}
+          <ToSendBlock />
+          {gate !== 'content' ? (
+            <CopyGate gate={gate} />
+          ) : (
+            <>
+              <ResyncNotice />
+              {editions.value ? (
+                <EditionBlock
+                  now={now}
+                  held={editions.value}
+                  onFinished={onFinished}
+                  onChanged={onChanged}
+                />
+              ) : null}
+              {today.value?.resume ? (
+                <Reveal testID="today-resume">
+                  <ResumeCard entry={today.value.resume} />
+                </Reveal>
+              ) : null}
+              {today.value && today.value.reading.length > 0 ? (
+                <ReadingBlock entries={today.value.reading} total={today.value.toRead} />
+              ) : null}
+              {today.value?.forgotten ? (
+                <Reveal testID="today-forgotten">
+                  <ForgottenBlock entry={today.value.forgotten} now={now} />
+                </Reveal>
+              ) : null}
+              {today.settled &&
+              !today.value?.resume &&
+              !today.value?.reading.length &&
+              (editions.answered || editions.unavailable) &&
+              !isToRead(editions.value?.edition ?? null) ? (
+                <StateMessage icon="checkmark" title="Rien à lire" text={CAPTURE_EXPLANATION} />
+              ) : null}
+            </>
+          )}
+        </Screen>
+        {/* After the page, which the native screen looks for first. */}
+        <SceneStrip scroll={scene} />
+      </SceneClock>
     </RevealScope>
   );
 }

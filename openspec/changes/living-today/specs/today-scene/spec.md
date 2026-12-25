@@ -147,3 +147,20 @@ The waves SHALL drift slowly while the scene is seen, the stars twinkle, the gli
 - **GIVEN** iOS set to reduce motion
 - **WHEN** Aujourd'hui is shown
 - **THEN** nothing in the scene moves, and its stars and its glitter are drawn
+
+### Requirement: The scene leaves room for what follows, at any text size
+The drawing above the water SHALL take 26 % of the height of the window, between 170 and 212 points, and 120 at the accessibility text sizes, and 7 points more over the mascot, so that the top of the scene never cuts it, whatever it does; what is written on the scene SHALL never be drawn over by the mascot nor cut by the end of the scene.
+
+#### Scenario: The drawing is measured on each iPhone
+- **WHEN** Aujourd'hui is shown in windows of 375 × 667, 393 × 852, then 440 × 956 points
+- **THEN** the drawing above the water is 180, 219, then 219 points high
+
+#### Scenario: The drawing gives its room to the largest texts
+- **GIVEN** a review that waits
+- **WHEN** Aujourd'hui is shown at an accessibility text size in a window of 375 × 667
+- **THEN** the drawing above the water is 127 points high, and the sentence of the scene and its button have no limit of lines
+
+#### Scenario: The top of the scene never cuts the mascot
+- **GIVEN** the mascot at the highest of its own movement, on a light or a dark ground
+- **WHEN** it gives each of its four answers, then hops at « J'ai terminé »
+- **THEN** its crest and its edge stay in the scene at every moment

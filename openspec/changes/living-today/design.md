@@ -21,7 +21,7 @@ Conventions followed: conventions-app, « Interface » (movement, bars at the bo
 
 ### D1 — The body is ten strips that slide and lean
 
-The drawing is cut across its length in a **head**, which never bends (28 % of it, with the eye and its lid), and **ten strips**, each a `View` that clips the same image at its own place. A wave goes down the body: at `v`, from 0 at the neck to 1 at the tail, and at the phase `φ`,
+The drawing is cut across its length in a **head**, which never bends (28 % of it, with the eye and its lid), and **ten strips**, each an image of its own. A wave goes down the body: at `v`, from 0 at the neck to 1 at the tail, and at the phase `φ`,
 
 `d(v, φ) = 2.97 % × height × v^1.3 × sin(φ − 3.31 v)`
 
@@ -36,11 +36,13 @@ which is that of the mock-up: 8 points at the tail of the scene (268 points high
 | 8 | 3.4° | 0.31 pt | 8 |
 | 6 | 4.4° | 0.45 pt | 6 |
 
-The angles do not depend on the size. Edges are at whole points; each strip goes one point further under the next one, which hides the smoothing of a leaning edge.
+The angles do not depend on the size.
+
+**The pieces are images, cut by `make art`.** The first version cut the drawing on the phone: a view a strip, which clips the whole image. A view that clips and leans is clipped apart by iOS, in a pass of its own, once a strip and an image (D9). An upright window with the image leaning inside would not do: the whole mascot leans with the scroll (`useDive`), and `reading` sways by 2°. So each pose that has a body is eleven images, a head and ten strips, by ground: 66 files, the pixels of six drawings, and nothing clips. Each strip has a little of the next one, which hides the smoothing of a leaning edge: 1 point, 3 for `diving`, shown down to six times smaller than its images. The cut is at fixed parts of the drawing, the same at every size. A test compares it with `stripsOf`.
 
 **One clock.** `swayOf(...)` (`ui/motion/movements.ts`) gives each strip one CSS animation: 16 stops, linear, the same duration, no delay. Reanimated reads one time for all the animations of a frame (`Common/cpp/reanimated/Fabric/updates/OperationsLoop.cpp`, `resolveTimestamp`, `beginFrame`), so the strips keep in step for as long as they run; a stop has the same two steps in the same order, which are interpolated one by one. `skewX` and `skewY` are known to both (`CSS/interpolation/transforms/operations/skew.cpp`; `ReactCommon/react/renderer/components/view/conversions.h:902,912`).
 
-**No jump.** The loop starts at `φ = π`, where the body is the straightest (3.8 points at most), and that is the shape at rest, with reduced motion and before the first frame. 2.4 s goes 25 times in a minute: `useAmbient` stops it where it started, to less than a point (a timer two frames late moves the tail by 0.4).
+**No jump.** The loop starts at `φ = π`, where the body is the straightest (3.8 points at most), and that is the shape at rest, with reduced motion and before the first frame. It goes 24 times and stops by itself, 57.6 s, right before `useAmbient` does: never cut on its way.
 
 `mascotPoses` says, by pose, the axis, the part that stays still, the amplitude:
 
@@ -51,7 +53,7 @@ The angles do not depend on the size. Edges are at whole points; each strip goes
 
 `skew` is not in the list of ADR-0056 (« déplacement, échelle, rotation, opacité »). It is one more transform of a prepared image, never drawn again: the decision holds, no new ADR. ADR-0051 only asks for `transform` and `opacity`.
 
-**The image** is decoded once for all the strips: `imageNamed` keeps one `UIImage` by asset (`Libraries/Image/RCTLocalAssetImageLoader.mm:39`). In a development build it comes from Metro, through a cache of 2 MB an image (`RCTImageCache.mm:21`), under which the drawings of 2.2 MB are decoded once a strip: measure in release only.
+**Two grounds, one place**: `mascotPoses` says which images each pose takes on a light and on a dark ground, whole or in pieces; `Mascot` alone reads it.
 
 `moves={false}` in « Plonger » (`DiveMascot`): its diver gets the strips, still. It undulates with E10-17's change on the library.
 
@@ -70,7 +72,7 @@ The angles do not depend on the size. Edges are at whole points; each strip goes
 
 Two steps of 35 and 38 parts in 255, where there were six larger ones. All the rest moves by less than 2 parts a minute, unseen.
 
-Lowest contrast over 1,440 minutes: light theme, sky 4.70, water 5.20, water over the mascot 4.70; dark theme 14.2, 9.1, 8.0. The three floors on the water are those of today. A test goes through every minute.
+Lowest contrast over 1,440 minutes: light theme, sky 4.70, water 5.20, water over the mascot 4.70; dark theme 14.2, 9.1, 7.9. The three floors on the water are those of today. A test goes through every minute.
 
 **The sun and the moon.** `sunAt(now)` lets `up` go under 0, to −1 where the outer ring is wholly behind the far sea: sun up from 4:30 to 5:00, on its path of today, down from 19:35 to 20:05; moon up from 20:05 to 21:35, down from 3:00 to 4:30. One changes into the other while neither is seen. `starsAt(now)` gives the opacity of the stars.
 
@@ -88,13 +90,14 @@ At rest, with no reduced motion needed: all are drawn, still.
 
 - `ScenePress`: a plain `Pressable` over the part of the mascot above the water, 44 points at least, `DECORATION` (hidden from VoiceOver), `accessible={false}`. It is not `ui/motion/Pressable`: it is no control and does not give way at 97 %.
 - `useAnswers()` plays one of four on one shared value, in a view between the dive and the drawing: the dive, the rise, the strips and the hop go on under it. 900, 620, 1,900 and 900 ms, as on the mock-up; the way down is the height above the water plus 20 points, to go wholly under. The counter lives as long as the screen, and is not kept.
+- **Room for them**: the stretch and the end of the dive lift the crest by up to 3.8 points more than its own rise, the hop of « J'ai terminé » by 3.4; the edge it has on a dark ground goes higher still. The scene has 7 points more of air, over the same mascot, rather than smaller movements: those are the ones seen and liked on the iPhone.
 - A touch while one plays: ring and tap only. A touch with `depth` over 60, or `covered`: nothing. A scroll that starts there takes the touch back, as for any `Pressable` of a scroll view.
 - `ui/haptics`: `tick()`, only from a finger.
 - The place of the mascot across the scene is read from one value, `across`, fixed here: bubbles, rings and `ScenePress` take it from there, not from a constant each. The next change only has to move it, for the mascot to come where the water is touched.
 
 ### D5 — Bubbles
 
-`Bubbles` (`ui/art/`): twelve circles in four groups and two rings, always mounted, unseen, moved by one shared progress that `burst(count)` sets off. No render of React, no view made by a touch nor by the scroll; the places come from a pure `bubbleAt(seed, t)`.
+`Bubbles` (`ui/art/`): twelve circles in four groups and two rings, always mounted, unseen, moved by one shared progress that `burst(count)` sets off. No render of React, no view made by a touch nor by the scroll; the places come from a pure `bubbleAt(seed, t)`. The groups are there twice, set off in turn: a second touch does not put out the bubbles of the first, which rise to the end.
 
 Under water by the scroll: at `depth = (mascot − tail) / 2 / 0.62`, half of the mascot has gone; 171 points on a large iPhone, 140 on the smallest. `useCrossed` already forgives a finger that trembles there. All the groups on the way down, two of them on the way up.
 
@@ -125,7 +128,7 @@ function drawnOf(tip: number, top: number, height: number): number;
 
 ### D8 — Who swims there
 
-A mascot diving, 48 points long, with **five** strips led by the tip and not by the time: it undulates because the page goes. It is clipped by its room, so it goes under the block above and the block below. It turns to the side of the crossing.
+A mascot diving, 48 points long, with **five** strips, two of its ten images each, led by the tip and not by the time: it undulates because the page goes. It is clipped by its room, so it goes under the block above and the block below. It turns to the side of the crossing.
 
 « Never two at once »: it is seen only once the bar has turned to the water (`onWater`), which has then covered the one of the scene. The first room, right under the scene, goes by before: it has its thread, without a mascot. A single tip is in one room at a time.
 
@@ -139,23 +142,38 @@ Reanimated writes all the views moved in a frame in one commit (`NativeModules/R
 | --- | --- |
 | The scene today | 4 |
 | By day: 3 waves, bands, glitter in 3, body, 10 strips | 18 |
-| Dawn and dusk: the same with 3 groups of stars | 21 |
+| Dusk, 20:59 to 21:29: stars and glitter together | 20 |
 | Night: asleep, no bands | 10 |
-| The scene scrolled | 25 at most, in two commits |
-| An answer or a passage under water | 7 more, for 2 s |
+| The scene scrolled | 25 by day, 27 at dusk, in two commits |
+| An answer or a passage under water | 7 more for 2 s, 9 when bubbles still rise |
 | The page past the scene, scrolled | 8, in the room the tip is in; 0 between two |
 | After a minute, page still, another screen, app behind | 0 |
 
-**Budget**, on the iPhone, release build, at 120 Hz (8.3 ms a frame): 2 ms a frame of the main thread at most while the scene is still, and no hitch seen nor recorded while it is scrolled. Unverified until measured.
+**Budget**, on the iPhone, release build, at 120 Hz (8.3 ms a frame): 2 ms a frame of the main thread at most while the scene is still, and no hitch seen nor recorded while it is scrolled.
 
-**If it is over, in this order**, each one a constant:
+**Measured** on 25 December 2026, iPhone 18 Pro, iOS 27.2.1, release build, invented contents, by day, before the thread:
 
-1. ten strips to six (4.4° between two, hardly seen at 268 points);
-2. glitter, bands and stars drawn still;
+| | Main thread by image | Graphics chip by image | Hitches |
+| --- | --- | --- | --- |
+| The scene of before, still, 10 s | 1.48 ms | 1.01 ms | 1, of 12.5 ms |
+| This one, still, 10 s | 1.86 ms | 2.00 ms | none |
+| This one, scrolled and touched by hand, 32 s | 2.84 ms | 1.82 ms | 5, 62 ms in all: 1.9 ms a second (Apple: good under 5) |
+| This one after a minute, untouched | nothing drawn | | |
+
+Still, it is within the budget. Scrolled, it is not: five hitches recorded, where none was asked for. The scene of before was not scrolled for this measure, so what of it is new is not known. Three of the five are of the render server, and that is where the scene costs more: 38 passes off the screen an image instead of 18, 2.0 ms of graphics chip instead of 1.0, about eleven of them for the windows that leaned.
+
+The pose measured was `reading`, between 14:04 and 14:18: a head and ten strips that lean at every moment.
+
+So, before any step down: the pieces are images (D1), and the opacity of the whole path of light, and of the shade, goes to what they are made of. React Native still sets `clipsToBounds` on the view of each image (`RCTImageComponentView.mm`), which has nothing else in it: iOS should not need a pass for that, unproved. That the passes come from the strips is deduced from their number, not proved either.
+
+To measure again, once, with the thread, in the pose `reading`: the scene of before scrolled, which is missing above; this one still, where the thread moves nothing, so that the passes tell what the cut has brought; this one scrolled.
+
+**If it is over, in this order**:
+
+1. glitter, bands and stars drawn still (`LIVELY`);
+2. ten strips to six (`STRIPS`, then `make art`: 4.4° between two, hardly seen at 268 points);
 3. the strips move for ten seconds after the scene is shown, scrolled or touched, not for a minute;
-4. no strips: the body moves in one block, as today. That way stays in the code, since `asleep` takes it.
-
-If the time is in the render server and not in the app (clipping of leaning views, unverified), the strips are cut by `make art` instead of by the view: eleven images a pose, no clip, same movement.
+4. the pieces do not move (`swayOf` not given): the body moves in one block, as today.
 
 ## What is not as on the mock-up
 
@@ -173,7 +191,8 @@ If the time is in the render server and not in the app (clipping of leaning view
 
 ## Risks
 
-- **The cost of eleven clipped images**: unverified, measured before the merge, four steps down.
+- **The cost of ten strips that move**: measured before the merge, four steps down.
+- **A body that comes in pieces**: eleven images to load instead of one; to look at when the app opens and when the pose changes.
 - **A seam seen on a leaning strip**: smoothing is hidden by one point of overlap; to look at closely, at 268 and at 48 points.
 - **A tired sea**: the more it moves, the more the minute of `useAmbient` matters. It does not change.
 - **`make art` runs on a Mac only**: the PNG is committed, as the others.

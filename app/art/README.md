@@ -34,7 +34,8 @@ Un dessin d'une seule couleur (lignes, vagues, motifs) est un **masque** : sa co
 
 - **Une couleur ou une forme de la mascotte** : son SVG, puis `make art`.
 - **Un dessin montré plus grand** : sa hauteur en points dans `build.mjs` (trois pixels par point, deux pour les motifs), puis `make art`.
-- **D'animal** : les quatre poses dans `mascot/`, `make art`, puis `app/src/ui/art/mascotPoses.ts` (proportions, place de l'œil, mouvement). Rien d'autre ne connaît sa forme.
+- **D'animal** : les quatre poses dans `mascot/`, `app/src/ui/art/mascotPoses.ts` (proportions, place de l'œil, mouvement) et `mascotCut.ts` (taille des images, découpe du corps), puis `make art`. Rien d'autre ne connaît sa forme.
+- **La découpe du corps** : les poses qui ondulent sont onze images, la tête et dix bandes ; `asleep` reste entière. `app/src/ui/art/mascotCut.ts` la dit, à l'appli comme à `build.mjs`. Puis `make art`, qui écrit aussi `mascotPieces.ts` ; enlever à la main les images qui ne servent plus. `mascot.test.js` compare les images à ce que l'appli attend.
 - **Une vague** : `wave.svg`, sans toucher à sa période, à sa hauteur ni à sa ligne sans changer `WAVE` dans `app/src/features/today/scene/Wave.tsx`. `sea.test.js` compare les deux.
 - **La ligne de « Plonger »** : sa courbe ne change pas sans `crossing`, ni ses proportions sans `DIVE_LINE` (`app/src/features/library/dive/DiveLine.tsx`) ; `dive.test.js` compare les trois. Sous la mascotte endormie, le trait est libre.
 - **Un motif** : `SEEDS` dans `patterns.mjs`. Le changer change les courbes d'éléments déjà vus.

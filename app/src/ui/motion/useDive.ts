@@ -16,8 +16,11 @@ import type { ScrollDistance } from './scroll';
 const DIVE = { share: 0.62, lean: 0.17, most: 46 };
 /** Nearer than this, a page is at its top: iOS stops on a pixel, not on the height of the bar. */
 export const AT_TOP = 1;
-/** How high it hops, in points: less than the air above the crest, which the top of the scene cuts. */
+/** How high it hops, in points: the scene has the room for it over the mascot (`sceneSizes`). */
 const HOP = 6;
+
+/** How far the screen is scrolled once what dives has gone down by so many points on the page. */
+export const scrolledFor = (down: number) => down / DIVE.share;
 
 /**
  * The style of what dives as the screen is scrolled (today-scene design D3): it goes down in the page

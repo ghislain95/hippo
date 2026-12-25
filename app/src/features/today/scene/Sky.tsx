@@ -1,9 +1,12 @@
 import { StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
+import { shimmerOf } from '@/ui/motion/movements';
 import type { ScrollDistance } from '@/ui/motion/scroll';
 
 import { Layer } from './Layer';
-import { momentAt, ON_WATER, sunAt, type Look, type Moment } from './moments';
+import { LIVELY } from './light';
+import { ON_WATER, type Look, type Sun } from './moments';
 import { UNDER } from './sceneSizes';
 
 /** Radii at the full size of the scene; the moon is smaller. */
@@ -14,9 +17,7 @@ const RINGS = [
 ];
 const MOON = 0.72;
 
-/** When stars are seen: the sky is dark all day long in the dark theme. */
-const STARRY: Moment[] = ['night', 'dawn', 'dusk'];
-/** Parts of the sky, from its left and its top. */
+/** Parts of the sky, from its left and its top; each star twinkles with one in three. */
 const STARS = [
   [0.05, 0.62],
   [0.13, 0.2],
@@ -28,26 +29,36 @@ const STARS = [
   [0.84, 0.74],
   [0.95, 0.12],
 ] as const;
+/** Out of step; the least of a star is still seen. */
+const TWINKLES = [
+  { duration: 1_900, phase: 0 },
+  { duration: 2_300, phase: 0.4 },
+  { duration: 2_700, phase: 0.8 },
+];
+const [BRIGHT, FAINT] = [{ opacity: 1 }, { opacity: 0.35 }];
 
 type Props = {
   look: Look;
-  now: number;
+  sun: Sun;
+  /** How bright the stars are, from 0 to 1 (`starsAt`). */
+  stars: number;
   /** The size of what is drawn (`sceneSizes`). */
   unit: number;
   /** Where the far sea begins, from the bottom of the drawing. */
   horizon: number;
   depth: ScrollDistance;
+  /** What `useAmbient` answers for the whole scene. */
+  moves: boolean;
 };
 
 /**
  * The sky under the date (today-scene design D1): its colours, a few stars, and the sun or the moon,
- * at its place of the hour. Nothing of it goes above its frame, which begins under the date: at its
+ * at its place of the minute. Nothing of it goes above its frame, which begins under the date: at its
  * highest, the outer ring of the sun touches the top.
  */
-export function Sky({ look, now, unit, horizon, depth }: Props) {
-  const moment = momentAt(now);
-  const { across, up } = sunAt(now);
-  const size = moment === 'night' ? MOON * unit : unit;
+export function Sky({ look, sun, stars, unit, horizon, depth, moves }: Props) {
+  const { body, across, up } = sun;
+  const size = body === 'moon' ? MOON * unit : unit;
   return (
     <>
       <View
@@ -60,14 +71,30 @@ export function Sky({ look, now, unit, horizon, depth }: Props) {
           },
         ]}
       />
-      {STARRY.includes(moment) ? (
-        <View style={[styles.sky, { bottom: horizon }]}>
-          {STARS.map(([x, y]) => (
-            <View
-              key={x}
-              testID="scene-star"
-              style={[styles.star, { left: `${x * 100}%`, top: `${y * 100}%` }]}
-            />
+      {stars > 0 ? (
+        <View style={[styles.sky, { bottom: horizon, opacity: stars }]}>
+          {TWINKLES.map((twinkle, group) => (
+            <Animated.View
+              key={twinkle.duration}
+              testID="scene-stars"
+              style={[
+                StyleSheet.absoluteFill,
+                shimmerOf({
+                  from: BRIGHT,
+                  to: FAINT,
+                  ...twinkle,
+                  plays: moves && LIVELY.stars,
+                }),
+              ]}
+            >
+              {STARS.filter((_, star) => star % TWINKLES.length === group).map(([x, y]) => (
+                <View
+                  key={x}
+                  testID="scene-star"
+                  style={[styles.star, { left: `${x * 100}%`, top: `${y * 100}%` }]}
+                />
+              ))}
+            </Animated.View>
           ))}
         </View>
       ) : null}
@@ -79,7 +106,14 @@ export function Sky({ look, now, unit, horizon, depth }: Props) {
       >
         <View
           testID="scene-sun"
-          style={[styles.middle, { left: `${across * 100}%`, bottom: `${up * 100}%` }]}
+          style={[
+            styles.middle,
+            {
+              left: `${across * 100}%`,
+              // Under the horizon, down to where its outer ring is under the hollows of the far sea.
+              bottom: up < 0 ? up * (SUN.halo * size + UNDER) : `${up * 100}%`,
+            },
+          ]}
         >
           <View
             testID="scene-sun-disc"

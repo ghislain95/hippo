@@ -8,10 +8,12 @@ import {
   type WithTimingConfig,
 } from 'react-native-reanimated';
 
-type Curve = readonly [number, number, number, number];
+import { AT_REST, leanOf, type Strip } from './sway';
+
+export type Curve = readonly [number, number, number, number];
 
 /** Leaves at once and lands softly: what answers the user or comes in. */
-const OUT: Curve = [0.23, 1, 0.32, 1];
+export const OUT: Curve = [0.23, 1, 0.32, 1];
 
 /**
  * The movements of the app: one curve and one duration (ms) for each use (motion-foundation design
@@ -157,7 +159,7 @@ export function relayOf(part: 'comes' | 'leaves', way: 1 | -1 | 0): CSSAnimation
 export const AMBIENT_MS = 60_000;
 
 /** Goes and comes like the swell: soft at both ends. */
-const SWELL: Curve = [0.45, 0, 0.55, 1];
+export const SWELL: Curve = [0.45, 0, 0.55, 1];
 
 /** One step of a transform. */
 type Step = { translateY: number } | { scale: number } | { rotate: string };
@@ -194,6 +196,30 @@ export function ambientOf({
 }
 
 /**
+ * One loop of a body that undulates (ms); its stops, between which it goes straight; and how long it
+ * does in all, `AMBIENT_MS` at most: less, if the iPhone cannot afford it.
+ */
+const SWAY = { loop: 2_400, stops: 16, lasts: AMBIENT_MS };
+
+/**
+ * What a strip of a body does while it is seen (living-today design D1), played by Reanimated alone:
+ * given together, the strips of a body keep in step. As `ambientOf`, it starts at its place, which is
+ * `leanOf` it `AT_REST`, and is back there by itself a second at least before the minute ends.
+ */
+export function swayOf(strip: Strip): CSSAnimationProperties {
+  const stops = Array.from({ length: SWAY.stops + 1 }, (_, stop) => {
+    const part = stop / SWAY.stops;
+    return [`${100 * part}%`, { transform: leanOf(strip, AT_REST + 2 * Math.PI * part) }];
+  });
+  return {
+    animationName: Object.fromEntries(stops),
+    animationDuration: SWAY.loop,
+    animationTimingFunction: 'linear',
+    animationIterationCount: Math.floor((SWAY.lasts - 1_000) / SWAY.loop),
+  };
+}
+
+/**
  * What a decoration that comes back to itself every `period` points does while it is seen: it drifts
  * to the left, or `backwards`, at an even pace and without end, played by Reanimated alone, from
  * `phase` (0 to 1) of its way. When `useAmbient` says so, take `plays` away and not the movement: it
@@ -223,6 +249,38 @@ export function driftOf({
     animationIterationCount: 'infinite',
     // Backwards by its direction: either way it stays between the same two ends.
     animationDirection: backwards ? 'reverse' : 'normal',
+    animationDelay: -phase * duration,
+    animationPlayState: plays ? 'running' : 'paused',
+  };
+}
+
+/** How bright what shimmers is, and how wide. */
+export type Light = { opacity: number; transform?: [{ scaleX: number }] };
+
+/**
+ * What a light does in its place while it is seen (living-today design D3): it goes and comes between
+ * two states without end, each way in `duration`, from `phase` (0 to 1) of its first way. As `driftOf`,
+ * take `plays` away and not the movement: it stops as it is.
+ */
+export function shimmerOf({
+  from,
+  to,
+  duration,
+  phase,
+  plays,
+}: {
+  from: Light;
+  to: Light;
+  duration: number;
+  phase: number;
+  plays: boolean;
+}): CSSAnimationProperties {
+  return {
+    animationName: { from, to },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...SWELL),
+    animationIterationCount: 'infinite',
+    animationDirection: 'alternate',
     animationDelay: -phase * duration,
     animationPlayState: plays ? 'running' : 'paused',
   };

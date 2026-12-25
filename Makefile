@@ -275,7 +275,7 @@ app: ## Start the Expo dev server for the development build (HIPPO_API_URL, HIPP
 # the images go with their sources (ADR-0056).
 .PHONY: art
 art: ## Make the drawings and icons of the app from app/art/ (on a Mac, then commit the images)
-	node app/art/build.mjs
+	node --experimental-strip-types --no-warnings app/art/build.mjs
 
 .PHONY: build-ios-sim
 build-ios-sim: ## Prebuild and build the app and its extensions for the simulator (HIPPO_API_TOKEN)

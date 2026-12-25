@@ -4,10 +4,10 @@ test('The drawing is measured on each iPhone', () => {
   // 375 × 667, 393 × 852 and 440 × 956 points.
   const windows = [{ height: 667 }, { height: 852 }, { height: 956 }];
 
-  expect(windows.map((window) => sceneSizes(window, false, 'awake').air)).toEqual([173, 212, 212]);
-  expect(windows.map((window) => sceneSizes(window, true, 'awake').air)).toEqual([120, 120, 120]);
+  expect(windows.map((window) => sceneSizes(window, false, 'awake').air)).toEqual([180, 219, 219]);
+  expect(windows.map((window) => sceneSizes(window, true, 'awake').air)).toEqual([127, 127, 127]);
   // Shorter than any iPhone: an iPhone on its side.
-  expect(sceneSizes({ height: 393 }, false, 'awake').air).toBe(170);
+  expect(sceneSizes({ height: 393 }, false, 'awake').air).toBe(177);
 });
 
 test('the mascot has its tail in the water, and is never drawn larger than its image', () => {
@@ -18,10 +18,21 @@ test('the mascot has its tail in the water, and is never drawn larger than its i
         // Asleep, it is wider: it lies under the date rather than beside it.
         const beside = pose !== 'asleep' && !large;
         expect(underDate).toBe(!beside);
-        expect(mascot - air).toBe(pose === 'asleep' && !large ? 24 : 56);
+        // Its tail is 56 points deep, and there are 7 over it for its movements.
+        expect(mascot - air).toBe(pose === 'asleep' && !large ? 17 : 49);
         expect(mascot).toBeLessThanOrEqual(268);
       }
     }
+  }
+});
+
+test('the room over the mascot changes the size of nothing that is drawn', () => {
+  for (const [height, large, mascot, unit] of [
+    [667, false, 229, 173 / 212],
+    [874, false, 268, 1],
+    [874, true, 176, 120 / 212],
+  ] as const) {
+    expect(sceneSizes({ height }, large, 'awake')).toMatchObject({ mascot, unit });
   }
 });
 

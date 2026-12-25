@@ -2,8 +2,22 @@
 // with the types of jest 30 (testing.md, « Mouvement »). Only in a file that runs its real engine:
 // `jest.unmock('react-native-reanimated')`. Imported by tests only.
 import type { screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import type { CSSAnimationProperties } from 'react-native-reanimated';
+
+/**
+ * iOS does not reduce motion, in a `beforeEach`: the mock answers no, and what a test before told is
+ * forgotten. `useReducedMotion` keeps it once all is unmounted, and a screen that reads it at its first
+ * drawing would then have all its blocks at their place for good (`useReveals`).
+ */
+export function resetReducedMotion(): void {
+  jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(false);
+  jest.mocked(AccessibilityInfo.addEventListener).mock.calls.forEach(([type, listener]) => {
+    if (type === 'reduceMotionChanged') {
+      (listener as (reduced: boolean) => void)(false);
+    }
+  });
+}
 
 /** The style of an element now: the one React gave, then what the animation last put over it. */
 export function drawnStyle(element: ReturnType<typeof screen.getByTestId>) {
@@ -39,4 +53,37 @@ export function swingAt(animation: CSSAnimationProperties, ms: number): number {
   const ways = Math.min((ms - delay) / duration, count);
   const way = Math.floor(ways);
   return way % 2 === 0 ? ways - way : 1 - (ways - way);
+}
+
+/**
+ * How each step of the transform of a looping animation is, `ms` after it was given: between its two
+ * stops around that moment, at an even pace, its unit aside. Null once its last loop is over.
+ */
+export function loopAt(
+  animation: CSSAnimationProperties,
+  ms: number,
+): Record<string, number> | null {
+  const [duration, count] = [
+    Number(animation.animationDuration),
+    animation.animationIterationCount,
+  ];
+  if (count !== 'infinite' && ms > Number(count) * duration) {
+    return null;
+  }
+  const stops = Object.entries(
+    animation.animationName as Record<string, { transform: Record<string, string | number>[] }>,
+  ).map(([at, { transform }]) => ({
+    at: parseFloat(at) / 100,
+    steps: transform.map((step) => Object.entries(step)[0]!),
+  }));
+  const part = (ms / duration) % 1;
+  const next = stops.findIndex(({ at }) => at > part);
+  const [from, to] = [stops[next - 1]!, stops[next]!];
+  const way = (part - from.at) / (to.at - from.at);
+  return Object.fromEntries(
+    from.steps.map(([step, start], index) => {
+      const [low, high] = [start, to.steps[index]![1]].map((end) => parseFloat(String(end)));
+      return [step, low! + (high! - low!) * way];
+    }),
+  );
 }

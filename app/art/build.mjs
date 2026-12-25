@@ -1,10 +1,14 @@
 // Makes the images of the app from their vector sources (`make art`, on a Mac), and the manifest that
 // says which sources made which images.
+import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { bodies, STRIPS } from '../src/ui/art/mascotCut.ts';
+import { stripsOf } from '../src/ui/motion/sway.ts';
 
 import { PATTERN, patternOf, SEEDS } from './patterns.mjs';
 import { pngOf } from './png.mjs';
@@ -41,16 +45,39 @@ function sized(svg, height, density = SHARP) {
   };
 }
 
-/** The largest height of each pose in the app, in points. */
-const poses = { awake: 268, asleep: 268, reading: 268, diving: 200 };
-
-const mascot = Object.entries(poses).flatMap(([pose, height]) => {
+/** The two images of a pose: by day as it is drawn, by night with its edge. */
+function onEachGround(pose, size) {
   const svg = read(`mascot/${pose}.svg`);
   return [
-    { name: `art/mascot-${pose}.png`, svg, ...sized(svg, height) },
-    { name: `art/mascot-${pose}-night.png`, svg: atNight(svg), ...sized(svg, height) },
+    { name: `art/mascot-${pose}.png`, svg, ...size(svg) },
+    { name: `art/mascot-${pose}-night.png`, svg: atNight(svg), ...size(svg) },
   ];
-});
+}
+
+/** Where the images of a pose that has a body are in its drawing, in pixels: its head, then its strips. */
+function piecesOf(body) {
+  const { head, strips } = stripsOf(body, body.size, STRIPS);
+  return [head, ...strips.map(({ box }) => box)].map((box, place) => ({
+    part: place === 0 ? 'head' : place,
+    left: Math.round(box.left * SHARP),
+    top: Math.round(box.top * SHARP),
+    width: Math.round(box.width * SHARP),
+    height: Math.round(box.height * SHARP),
+  }));
+}
+
+/** The largest height of the asleep mascot in the app, in points; `bodies` has those of the others. */
+const ASLEEP = 268;
+
+const mascot = [
+  ...onEachGround('asleep', (svg) => sized(svg, ASLEEP)),
+  ...Object.entries(bodies).flatMap(([pose, body]) => {
+    const [width, height] = [body.size.width, body.size.height].map((side) =>
+      Math.round(side * SHARP),
+    );
+    return onEachGround(pose, () => ({ width, height, pieces: piecesOf(body) }));
+  }),
+];
 const eyelid = read('mascot/eyelid.svg');
 const line = read('ink-line.svg');
 const wave = read('wave.svg');
@@ -107,19 +134,69 @@ try {
     mkdirSync(join(assets, folder), { recursive: true });
   }
   list.forEach(({ pixels, width, height }, index) => {
-    const { name } = drawings[index];
-    const png = pngOf(readFileSync(pixels), width, height);
-    writeFileSync(join(assets, name), png);
-    images[name] = { sha256: sha256(png), width, height };
-    console.log(`${name}  ${width} x ${height}  ${(png.length / 1000).toFixed(1)} KB`);
+    const { name, pieces } = drawings[index];
+    const drawn = readFileSync(pixels);
+    if (pieces === undefined) {
+      write(name, drawn, width, height);
+    }
+    for (const { part, ...box } of pieces ?? []) {
+      const piece = cut(drawn, width, box);
+      write(name.replace('.png', `-${part}.png`), piece, box.width, box.height, drawn);
+    }
   });
 } finally {
   rmSync(temporary, { recursive: true, force: true });
 }
 
+/** The pixels of a part of a drawing, `whole` pixels wide. */
+function cut(pixels, whole, { left, top, width, height }) {
+  return Buffer.concat(
+    Array.from({ length: height }, (_, row) => {
+      const start = ((top + row) * whole + left) * 4;
+      return pixels.subarray(start, start + width * 4);
+    }),
+  );
+}
+
+function write(name, pixels, width, height, whole) {
+  const png = pngOf(pixels, width, height, whole);
+  writeFileSync(join(assets, name), png);
+  images[name] = { sha256: sha256(png), width, height };
+  console.log(`${name}  ${width} x ${height}  ${(png.length / 1000).toFixed(1)} KB`);
+}
+
 function sha256(bytes) {
   return createHash('sha256').update(bytes).digest('hex');
 }
+
+/** Where the app finds the images of each piece: its bundler wants each name written. */
+const pieces = Object.entries(bodies).map(([pose, body]) => {
+  const grounds = Object.entries({ light: '', dark: '-night' }).map(([ground, suffix]) => {
+    const [head, ...strips] = piecesOf(body).map(
+      ({ part }) => `require('../../../assets/art/mascot-${pose}${suffix}-${part}.png'),`,
+    );
+    return `    ${ground}: {
+      head: ${head}
+      strips: [
+${strips.map((strip) => `        ${strip}\n`).join('')}      ],
+    },\n`;
+  });
+  return `  ${pose}: {\n${grounds.join('')}  },\n`;
+});
+writeFileSync(
+  join(here, '..', 'src', 'ui', 'art', 'mascotPieces.ts'),
+  `// Written by \`make art\` (app/art/build.mjs), never by hand.
+import type { ImageRequireSource } from 'react-native';
+
+import type { bodies } from './mascotCut';
+
+/** The images of a pose that has a body: its head, then its strips, from the neck to the tail. */
+export type Pieces = { head: ImageRequireSource; strips: ImageRequireSource[] };
+
+export const mascotPieces: Record<keyof typeof bodies, Record<'light' | 'dark', Pieces>> = {
+${pieces.join('')}};
+`,
+);
 
 const sources = Object.fromEntries(
   readdirSync(here, { recursive: true })

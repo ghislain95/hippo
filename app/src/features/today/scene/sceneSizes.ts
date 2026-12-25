@@ -3,10 +3,19 @@ import type { Pose } from '@/ui/art/mascotPoses';
 
 import { waveUnit } from './Wave';
 
-/** The air above the water at the accessibility text sizes, and the least the date leaves of it. */
-export const LEAST_AIR = 120;
+/**
+ * What there is over the mascot for what lifts it, in points (living-today design D4): its answers
+ * (`useAnswers`) and its hop (`useDive`), on top of its own rise. The top of the scene would cut its
+ * crest, or the edge it has by night, which goes further.
+ */
+const ROOM = 7;
 
+/** The mascot over the water, without its tail: at the accessibility text sizes, then at the others. */
+const LARGE_TEXTS = 120;
 const AIR = { ofWindow: 0.26, least: 170, most: 212 };
+
+/** The air above the water at the accessibility text sizes, and the least the date leaves of it. */
+export const LEAST_AIR = LARGE_TEXTS + ROOM;
 
 /** How deep the tail of the mascot goes behind the front wave. */
 export const TAIL = 56;
@@ -29,14 +38,14 @@ export function sceneSizes(
   accessibility: boolean,
   pose: Pose,
 ): { air: number; mascot: number; unit: number; underDate: boolean } {
-  const air = accessibility
-    ? LEAST_AIR
+  const over = accessibility
+    ? LARGE_TEXTS
     : Math.round(Math.min(Math.max(AIR.ofWindow * window.height, AIR.least), AIR.most));
   const lower = pose === 'asleep' && !accessibility;
   return {
-    air,
-    mascot: air + TAIL - (lower ? DATE : 0),
-    unit: air / AIR.most,
+    air: over + ROOM,
+    mascot: over + TAIL - (lower ? DATE : 0),
+    unit: over / AIR.most,
     underDate: accessibility || lower,
   };
 }

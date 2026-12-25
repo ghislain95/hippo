@@ -1,6 +1,6 @@
 {
   "sources": {
-    "build.mjs": "cba273988bf6cd8fb070c8e779ec42b52c128d79f6ffaae8a691b2630e945bc5",
+    "build.mjs": "706de080734961f0a8c7bfe974c8f0cb9a943afa8727b9d6946b051961472f0e",
     "dive-line-end.svg": "81033fd9601ec1c4f5402e4c56fb84f180cf5b73d9ef8fc9cac2ffd9ac0a3564",
     "dive-line.svg": "78c341b1c656b36472f2e2d83597ff1de2c3fc222d15246d3773e84d370ec383",
     "icon/dark.svg": "a502277611d46b66fc844091614c6a01aa21e6b25dfa9ad69c2d960e2e571a62",
@@ -15,21 +15,11 @@
     "mascot/eyelid.svg": "e113d7e7e1d3657babc0620bc62a40e5397d6aa92067b6c29329b275f21f6758",
     "mascot/reading.svg": "f7c4fb7f88ace1169795b60e51e39c4d4ca232d7ef9a42a622466b1a26965571",
     "patterns.mjs": "940baa5a70bc2f013a35056880c7f96e737e72c565c7e83abbe03e0848510fd3",
-    "png.mjs": "9df42d33ce6ad17f5116bf4aafb9eb52d9bc3ba651385e34e1cef1f375aba616",
+    "png.mjs": "bd0aaab348230ccd6c074a73ccee42d401688abf4de1724be2c95fd946f5d908",
     "render.swift": "1bd94201c6efd97f7f774eacc449fe9ba9777bd289384e38f2b64cd6d89b62a6",
     "wave.svg": "1c7317ba0a7eea8a777c768d62c89c53a907360c95120c9bbd56e46cb017d2c1"
   },
   "images": {
-    "art/mascot-awake.png": {
-      "sha256": "278ed0829d4d43f6752847eae36931ac6f0fc06f47c262dd27e7d0439f2b9b0c",
-      "width": 475,
-      "height": 804
-    },
-    "art/mascot-awake-night.png": {
-      "sha256": "4f77bedf460c553c1f09bf901b35479568afbb8c49e1796fe9c2e8a3b741efcb",
-      "width": 475,
-      "height": 804
-    },
     "art/mascot-asleep.png": {
       "sha256": "6a19da98a9db06698dbcbce08de00aa7f0df543bca6bb02551285f46704ca19c",
       "width": 682,
@@ -40,24 +30,334 @@
       "width": 682,
       "height": 804
     },
-    "art/mascot-reading.png": {
-      "sha256": "9d2bec3870ffbd57dda725262d8e6b22b540e02e16f6151fdef856ad9d8f06fc",
-      "width": 478,
-      "height": 804
+    "art/mascot-awake-head.png": {
+      "sha256": "39d1361daad7d6e1a47ce845d48b2f11263dfc7f8efe7945760bcc33aaab20d6",
+      "width": 475,
+      "height": 228
     },
-    "art/mascot-reading-night.png": {
-      "sha256": "45e5c7d52258bce0dbe01f5a7885e276faca498ac70e8faed735080f6001a38d",
-      "width": 478,
-      "height": 804
+    "art/mascot-awake-1.png": {
+      "sha256": "319bfb008a61c27d26d846a46b6b97f1d3ab2940a25f9b5c2547f02510d2f8c3",
+      "width": 475,
+      "height": 60
     },
-    "art/mascot-diving.png": {
-      "sha256": "46612092016beac872ef344ca182f41835c1baffb597bb958d1fe12069c4ea32",
-      "width": 922,
+    "art/mascot-awake-2.png": {
+      "sha256": "df020a4dad6a8e4c1e7f9abf4c0b65fe5caf405fd2b8e656de0487d27d6cf300",
+      "width": 475,
+      "height": 63
+    },
+    "art/mascot-awake-3.png": {
+      "sha256": "e2f0caa10cc3b584f11fa7edba2baad4911f12d81032db54d1bc77072feeccfc",
+      "width": 475,
+      "height": 60
+    },
+    "art/mascot-awake-4.png": {
+      "sha256": "36c98c3fcb7b330a5b588a211a812eed5a7a0aa41fe2c8308be863f46217e42f",
+      "width": 475,
+      "height": 60
+    },
+    "art/mascot-awake-5.png": {
+      "sha256": "e28ba8069210702bc0539aab3db0651637755fcc8a053055780d6d8914c91783",
+      "width": 475,
+      "height": 63
+    },
+    "art/mascot-awake-6.png": {
+      "sha256": "5222a3b77e28f931b5d563f464be4017028d02d0a026169772d1d3722f71f7f4",
+      "width": 475,
+      "height": 60
+    },
+    "art/mascot-awake-7.png": {
+      "sha256": "5d11d0521b60d7bfb18151ec28f8cc59f378a9a7a8c12f0936d068a9ee8da92c",
+      "width": 475,
+      "height": 60
+    },
+    "art/mascot-awake-8.png": {
+      "sha256": "f6c48f3183be4079adfd245a3d56d83fc4e5a46ccdafb4dbe88c4f41aaa469f6",
+      "width": 475,
+      "height": 60
+    },
+    "art/mascot-awake-9.png": {
+      "sha256": "7b3466a6090085a262f69b9c7aa1a75a1fc3199baab2424c87672895f9688da8",
+      "width": 475,
+      "height": 63
+    },
+    "art/mascot-awake-10.png": {
+      "sha256": "60114fcfc5fb6e495ce1d2f229ca8631219e308fa905b109fb7d3101d1a39906",
+      "width": 475,
+      "height": 57
+    },
+    "art/mascot-awake-night-head.png": {
+      "sha256": "65be633fdc4fb60476cb0cc225d3b5f72eb84b3f39abe9aeabd71185dd235fa3",
+      "width": 475,
+      "height": 228
+    },
+    "art/mascot-awake-night-1.png": {
+      "sha256": "9a4f2a3f0e7b1c43510d2c2a5483ae590de3fae75d395e3d1b9ff83e6bcfa095",
+      "width": 475,
+      "height": 60
+    },
+    "art/mascot-awake-night-2.png": {
+      "sha256": "7ba5da58af4ad696879da0ef8dbe5334f4c60c5da4ba744d273b8c81495718ab",
+      "width": 475,
+      "height": 63
+    },
+    "art/mascot-awake-night-3.png": {
+      "sha256": "53ca62b15395359afcf24b5ed63d4fa95b1372ec314f091c087947f5e545a37b",
+      "width": 475,
+      "height": 60
+    },
+    "art/mascot-awake-night-4.png": {
+      "sha256": "1bc348144cbd80ba809cffa56e636433d37c8cc6f19b7af2027ada8f4e20a966",
+      "width": 475,
+      "height": 60
+    },
+    "art/mascot-awake-night-5.png": {
+      "sha256": "c1a2c037c15766d9caa14bebfff8781ad2a30b294c6692c59421787506885be0",
+      "width": 475,
+      "height": 63
+    },
+    "art/mascot-awake-night-6.png": {
+      "sha256": "0c42c19c754f09a1c16c1253a48a37129d9e693d330b43bc6e06399dc42906d7",
+      "width": 475,
+      "height": 60
+    },
+    "art/mascot-awake-night-7.png": {
+      "sha256": "e39a46ff7c2e79c1c687ffe5b58a121a7e70dad66bf018f84f4e6330ac606105",
+      "width": 475,
+      "height": 60
+    },
+    "art/mascot-awake-night-8.png": {
+      "sha256": "0dcfa92c09148f68739be55389f1007a745161e52c9cf3ba5015776f8127d9fc",
+      "width": 475,
+      "height": 60
+    },
+    "art/mascot-awake-night-9.png": {
+      "sha256": "c5264ac965e1e5f87b7787ed2e321b9f63d5ea48ea03344642088e273df24596",
+      "width": 475,
+      "height": 63
+    },
+    "art/mascot-awake-night-10.png": {
+      "sha256": "20764c7131fa9c8a6fc90b412599ec8226ff801fcb888eb3465d68ede51ccc83",
+      "width": 475,
+      "height": 57
+    },
+    "art/mascot-reading-head.png": {
+      "sha256": "8096589df70edb6f99e385e74875469c4b49a82bb784729e8197067dc0c25fe8",
+      "width": 478,
+      "height": 228
+    },
+    "art/mascot-reading-1.png": {
+      "sha256": "8802d0856ae65623b62113c0b6322d17d4af8b9b7e04f8a26fb3e6ef86a912f9",
+      "width": 478,
+      "height": 60
+    },
+    "art/mascot-reading-2.png": {
+      "sha256": "89cfbb20defda3bad5ae88bacd8baf4ec75583ed11c9a821bb8dca2da14b3b98",
+      "width": 478,
+      "height": 63
+    },
+    "art/mascot-reading-3.png": {
+      "sha256": "f7e5f278f4f97a204fc5e62af65fe2bd40587030049e0d62859213a1f0625b36",
+      "width": 478,
+      "height": 60
+    },
+    "art/mascot-reading-4.png": {
+      "sha256": "00611ae6a20e9c71fc7e10a0588683ed6928b35cf00be19ba19c79589f96db7d",
+      "width": 478,
+      "height": 60
+    },
+    "art/mascot-reading-5.png": {
+      "sha256": "2c70c78feef4e5a2e240bab247e3ddbf7f99815ad34206de29251eb64f4def5c",
+      "width": 478,
+      "height": 63
+    },
+    "art/mascot-reading-6.png": {
+      "sha256": "f6cb4f82b1326034d246b7d913285bda1ee48d49c8f0cfb65679d406df80bae3",
+      "width": 478,
+      "height": 60
+    },
+    "art/mascot-reading-7.png": {
+      "sha256": "aa7851510e49f5e2d9ce83a9f657a1fa8c93ba5173db48e871057cc531df5f3a",
+      "width": 478,
+      "height": 60
+    },
+    "art/mascot-reading-8.png": {
+      "sha256": "0325a9ffcc5d77c594720f5a4e397fa6decaad76e2404ded03821617965e3ebe",
+      "width": 478,
+      "height": 60
+    },
+    "art/mascot-reading-9.png": {
+      "sha256": "3fb8f36f94fab1234d545d5a69ec297b24dc4a0235562b37e8db440bca5f1e39",
+      "width": 478,
+      "height": 63
+    },
+    "art/mascot-reading-10.png": {
+      "sha256": "a0843264016776a45df001304718a6ecf0bf840c468e81ca5b7db091a7b3654c",
+      "width": 478,
+      "height": 57
+    },
+    "art/mascot-reading-night-head.png": {
+      "sha256": "1facc3c900204bd3ff7d83c51f7b090c54db1911ebfe65c51c7d9a75444072a0",
+      "width": 478,
+      "height": 228
+    },
+    "art/mascot-reading-night-1.png": {
+      "sha256": "7b62b89c975d003ec941232bbeec33b6f21988f68b4c438279c22248780c2d0e",
+      "width": 478,
+      "height": 60
+    },
+    "art/mascot-reading-night-2.png": {
+      "sha256": "c6c7c21d32ad7ad0f739c02d676481eec20eedf209aa05197846a5f5420f14bf",
+      "width": 478,
+      "height": 63
+    },
+    "art/mascot-reading-night-3.png": {
+      "sha256": "4d55a7a9e62edf3e28ce831f8e3a34d09da4f7777fa518c114f191a1b9340cb5",
+      "width": 478,
+      "height": 60
+    },
+    "art/mascot-reading-night-4.png": {
+      "sha256": "b5f21c5678879c00729d40c59a6e2ff355fc3ace7c8c499afec07d40d2cefda9",
+      "width": 478,
+      "height": 60
+    },
+    "art/mascot-reading-night-5.png": {
+      "sha256": "025fa1f4435069159dd2d57a91046283dc03d863c90675cb43886363332e9e49",
+      "width": 478,
+      "height": 63
+    },
+    "art/mascot-reading-night-6.png": {
+      "sha256": "635796e055fac20e71eb195068b19781210d38ed43be9f7a6f3594b6af9e7ec0",
+      "width": 478,
+      "height": 60
+    },
+    "art/mascot-reading-night-7.png": {
+      "sha256": "6bc31bb7a8ed1ed1cb7e0d2e70c77c5e698d274df4f466b6b45b16cc87cbcad0",
+      "width": 478,
+      "height": 60
+    },
+    "art/mascot-reading-night-8.png": {
+      "sha256": "f2b911762b10ae5a98930e565120552b1257b3ed15d5dd89bdd4de85b84c5ac3",
+      "width": 478,
+      "height": 60
+    },
+    "art/mascot-reading-night-9.png": {
+      "sha256": "12a97000211be1adc6552cb2307d78270161a8a17f7aeb9b678195a027c7cbc8",
+      "width": 478,
+      "height": 63
+    },
+    "art/mascot-reading-night-10.png": {
+      "sha256": "22338250d1806b86524cf664b72a4b43773c482ee4242d457b8702d3ff2a11ef",
+      "width": 478,
+      "height": 57
+    },
+    "art/mascot-diving-head.png": {
+      "sha256": "61a0ecaf0086687cd914c98f7929d4ff543b1c57fac95a5551bec9225a621f48",
+      "width": 268,
       "height": 600
     },
-    "art/mascot-diving-night.png": {
-      "sha256": "12d15a3616d2805c1cbc240178bba975ede1cbf688181bedbdd3cc26ddfc049a",
-      "width": 922,
+    "art/mascot-diving-1.png": {
+      "sha256": "2650b0110c2b002b5cd693f54b4139a915a7dce656b7e73d451fb4734ecec522",
+      "width": 75,
+      "height": 600
+    },
+    "art/mascot-diving-2.png": {
+      "sha256": "d25e805d8950646e5ba66a9907b78d923e7baa32c0fba4dec83e41bca496b897",
+      "width": 75,
+      "height": 600
+    },
+    "art/mascot-diving-3.png": {
+      "sha256": "51d366cf663ebc9b504f2ab195487e5dceb26412d9f3a6e5fc3deba866fad57c",
+      "width": 75,
+      "height": 600
+    },
+    "art/mascot-diving-4.png": {
+      "sha256": "ec81eb09d2c862642fd7d1ee7ae104e1a8f4ed10025209e0e190cce26d4c5f6e",
+      "width": 75,
+      "height": 600
+    },
+    "art/mascot-diving-5.png": {
+      "sha256": "d8c09ece9ce56910510ea5942739cb28a5ff417d8a6fab75eb3407299c18d72b",
+      "width": 75,
+      "height": 600
+    },
+    "art/mascot-diving-6.png": {
+      "sha256": "11229e63270b2628346be77d7e73df8916fdcb77cf7ddcaa79c0b7da07a2e8c7",
+      "width": 78,
+      "height": 600
+    },
+    "art/mascot-diving-7.png": {
+      "sha256": "50a096d48a34ef247ed9455d8d111f7d48b4e728a8038dbbc003fd856c6e98db",
+      "width": 75,
+      "height": 600
+    },
+    "art/mascot-diving-8.png": {
+      "sha256": "603557e7f42046f04c64a3a056a04edb107f13937d39b9aca61aa1cf3baf57ac",
+      "width": 75,
+      "height": 600
+    },
+    "art/mascot-diving-9.png": {
+      "sha256": "18a7e7e66d33ed9e357be26b5bdb3955923b3d6bc5b996e88dd46efd3652cf72",
+      "width": 75,
+      "height": 600
+    },
+    "art/mascot-diving-10.png": {
+      "sha256": "f451a19f3702952dee7e5c49851565c30a3a9a41bd304f2b633237e9740bc882",
+      "width": 66,
+      "height": 600
+    },
+    "art/mascot-diving-night-head.png": {
+      "sha256": "d56a0c396a1d63007f6838a71daf25b1334cb6e8b8713df39c35c6b6a3cf6ebf",
+      "width": 268,
+      "height": 600
+    },
+    "art/mascot-diving-night-1.png": {
+      "sha256": "6466b617a668c03def4aa48ffc7e1131d90b1fd34181c8562ea5c5a59d2776d9",
+      "width": 75,
+      "height": 600
+    },
+    "art/mascot-diving-night-2.png": {
+      "sha256": "5711680d7426959afd222eb991bdf23e6a356c0e3126fa721a2e194d68d2ec9d",
+      "width": 75,
+      "height": 600
+    },
+    "art/mascot-diving-night-3.png": {
+      "sha256": "5fdcc7aaefba33159603e9561ae4c5bc4ec57adca55af4b3974b76a97c985a03",
+      "width": 75,
+      "height": 600
+    },
+    "art/mascot-diving-night-4.png": {
+      "sha256": "f1c80149bbf2602fe172e0c4f080373fd22b9c4047fa544cb347fa090caf353b",
+      "width": 75,
+      "height": 600
+    },
+    "art/mascot-diving-night-5.png": {
+      "sha256": "156cabde2d2007813b34b7db8198014d559b77e809a6276e84144db858ba09f0",
+      "width": 75,
+      "height": 600
+    },
+    "art/mascot-diving-night-6.png": {
+      "sha256": "fc49152a90bcab3bb868f52d421668fdb07821e47118f1d013034fc2d18ccff4",
+      "width": 78,
+      "height": 600
+    },
+    "art/mascot-diving-night-7.png": {
+      "sha256": "663eb02638c71015c23a48dcd5b0c427ce538d8d248e40b61cc0715325c87341",
+      "width": 75,
+      "height": 600
+    },
+    "art/mascot-diving-night-8.png": {
+      "sha256": "47aed96846ba68f703a44910f02e1e5e1fdca911363544e630c2bf36d04aeaa5",
+      "width": 75,
+      "height": 600
+    },
+    "art/mascot-diving-night-9.png": {
+      "sha256": "1c931129b45a2cbe3d5c1a3d207b38fee8861649ebadc48691e897edcba52973",
+      "width": 75,
+      "height": 600
+    },
+    "art/mascot-diving-night-10.png": {
+      "sha256": "b910ef8d4d1806d3af707a2dd837fd4b7fa25f34f7af665c9ec45688166dcd90",
+      "width": 66,
       "height": 600
     },
     "art/mascot-eyelid.png": {
