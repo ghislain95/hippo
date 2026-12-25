@@ -17,6 +17,7 @@ import { createThemeChoiceStore } from '@/features/settings/deviceSettings';
 import { sheetTexts } from '@/features/shopping/texts';
 import { useBarTitles } from '@/ui/largeTitle';
 import { GestureRoot } from '@/ui/motion/GestureRoot';
+import { TabBarProvider } from '@/ui/tabBar';
 import { navigationThemeFor } from '@/ui/theme/theme';
 import { ThemeChoiceProvider } from '@/ui/theme/themeChoice';
 import { ToastProvider } from '@/ui/Toast';
@@ -46,7 +47,10 @@ export default function RootLayout() {
   return (
     <GestureRoot>
       <ThemeChoiceProvider store={store}>
-        <RootStack />
+        {/* Around the message of an action, which stands above the tabs or in their place. */}
+        <TabBarProvider>
+          <RootStack />
+        </TabBarProvider>
       </ThemeChoiceProvider>
     </GestureRoot>
   );

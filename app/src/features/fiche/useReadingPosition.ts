@@ -8,11 +8,11 @@ import {
   type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { components } from '@/api/schema.gen';
 import { READ_THRESHOLD } from '@/features/offline/reading';
 import { useItemWrites } from '@/features/offline/useItemWrites';
+import { useBottomInset } from '@/ui/tabBar';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import type { Frame } from './contents';
@@ -32,6 +32,9 @@ const MIN_MOVE = 0.01;
 /** The end of a scroll by the app, that iOS rounds to a pixel. */
 const ARRIVED = 1;
 
+/** More than iOS takes for an animated scroll, whatever its length: about a third of a second. */
+const LONGEST_WAY_MS = 1_000;
+
 /** Whether what moves the fiche is reading it (RG-75, RG-149). */
 type Mode =
   /** Moved by iOS alone: not touched since the opening. */
@@ -48,7 +51,7 @@ type Metrics = {
   offsetY: number | null;
   /** What the native header covers, status bar included. */
   insetTop: number;
-  /** What the native tab bar and the bar of the fiche above it cover. */
+  /** What the home indicator and the bar of the fiche above it cover. */
   insetBottom: number;
   /** The scroll view's height, what the bars cover included; null until laid out. */
   height: number | null;
@@ -121,8 +124,11 @@ export type ReadingPosition = {
   placeLeft: () => number | null;
   /** Takes the fiche back there, where the reading counts again. */
   comeBack: () => void;
+  /** Whether the fiche is on its way where the app takes it: what it passes by is not to be told. */
+  onItsWay: () => boolean;
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   onScrollBeginDrag: () => void;
+  onMomentumScrollEnd: () => void;
   onLayout: (event: LayoutChangeEvent) => void;
   onTemplateLayout: (event: LayoutChangeEvent) => void;
   onContentSizeChange: (width: number, height: number) => void;
@@ -162,7 +168,7 @@ export function useReadingPosition(
   // The insets iOS adjusts are in no event: the `contentInset` of a scroll event is the scroll
   // view's own, zero here (`_scrollViewMetrics` of RCTScrollViewComponentView.mm).
   const insetTop = useHeaderHeight();
-  const { bottom } = useSafeAreaInsets();
+  const bottom = useBottomInset();
   const insetBottom = bottom + coveredBottom;
   useEffect(() => {
     metrics.current.insetTop = insetTop;
@@ -363,9 +369,18 @@ export function useReadingPosition(
     }
   };
 
+  /**
+   * When the scroll of the app is over at the latest, 0 when none is on its way: iOS tells its end, or
+   * a finger stops it, but a touch, the status bar or VoiceOver may cut it without a word.
+   */
+  const arrivesBy = useRef(0);
   const scrollTo = useCallback(
     (y: number) => {
       beforeScroll();
+      // iOS moves nothing when it is already there, and then tells no end; without animation, there is
+      // no way to go.
+      const goes = !reducedMotion && Math.abs(offsetOf(metrics.current) - y) > ARRIVED;
+      arrivesBy.current = goes ? Date.now() + LONGEST_WAY_MS : 0;
       scrollRef.current?.scrollTo({ y, animated: !reducedMotion });
     },
     [beforeScroll, scrollRef, reducedMotion],
@@ -440,6 +455,7 @@ export function useReadingPosition(
     };
   }, [bottom]);
 
+  const onItsWay = useCallback(() => Date.now() < arrivesBy.current, []);
   const stop = useCallback(() => {
     recording.current = false;
   }, []);
@@ -463,8 +479,13 @@ export function useReadingPosition(
     jump,
     placeLeft,
     comeBack,
+    onItsWay,
     onScroll,
+    onMomentumScrollEnd: () => {
+      arrivesBy.current = 0;
+    },
     onScrollBeginDrag: () => {
+      arrivesBy.current = 0;
       const { current: now } = mode;
       if (now.kind === 'returning') {
         // Stopped on its way: the place is still to go back to.

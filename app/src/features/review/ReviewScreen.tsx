@@ -13,6 +13,7 @@ import type { components } from '@/api/schema.gen';
 import { correctionHref } from '@/features/classification';
 import { onMerged } from '@/features/classification/mergeEvents';
 import { WritePending } from '@/features/classification/WritePending';
+import { useSeen } from '@/features/navigation/useSeen';
 import type { CategoryNode } from '@/features/offline/categoryTree';
 import type { ReviewEntry } from '@/features/offline/queries';
 import { usePassedCards } from '@/features/offline/usePassedCards';
@@ -20,6 +21,7 @@ import { Button } from '@/ui/Button';
 import { HeaderButton } from '@/ui/HeaderButton';
 import { Screen } from '@/ui/Screen';
 import { StateMessage } from '@/ui/StateMessage';
+import { useWithoutTabs } from '@/ui/tabBar';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useNow } from '@/ui/useNow';
 
@@ -111,6 +113,8 @@ function useEntries(items: ItemSummary[], readAt: number) {
  * proposals treated, « Terminer ». Online only: without the server it says so.
  */
 export function ReviewScreen() {
+  // One sorts here, whatever it then shows.
+  useWithoutTabs(useSeen());
   const theme = useTheme();
   const router = useRouter();
   const now = useNow();

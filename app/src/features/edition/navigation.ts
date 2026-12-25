@@ -54,6 +54,11 @@ export function walkOf(edition: Edition, states: StoryStates, story: EditionStor
   };
 }
 
+/** Whether the bar of the event has anything to say: a neighbour, or a place. */
+export function hasPager({ place, previous, next }: Walk): boolean {
+  return place !== null || previous !== null || next !== null;
+}
+
 /** Where an event is in its edition, as its overline tells it (`overlineOf`). */
 export type Section = {
   /** A next step of « Tu suis ». */

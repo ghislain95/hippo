@@ -14,11 +14,11 @@ import { writeAnswers } from '@/testing/fakeWrites';
 import { act } from 'expo-router/testing-library';
 import {
   alertsShown,
+  followLink,
   goBack,
   inLibraryList,
   openList,
   press,
-  pressTab,
   settle,
   type App,
 } from '@/testing/renderApp';
@@ -88,7 +88,7 @@ describe('Keeping can be undone while nothing would be lost', () => {
     expect(deletions(app)).toEqual([`/api/items/${item.id}`]);
     expect(alertsShown()).toEqual([]);
     expect([offers('Garder'), says(KEPT)]).toEqual([true, false]);
-    await pressTab('library');
+    await followLink('/library');
     await openList({ kind: 'all' });
     expect(inLibraryList().queryByText(item.title)).toBeNull();
   });

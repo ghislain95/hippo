@@ -199,7 +199,7 @@ describe('The position is measured on the template only', () => {
 describe('What the native bars cover is not visible', () => {
   const toRead = () => anAnalysedItem(genericExample(), { title: 'Conférence Go' });
 
-  test('a fiche whose end is under the tab bar is not read when left without scrolling', async () => {
+  test('a fiche whose end is under the bars is not read when left without scrolling', async () => {
     const item = toRead();
     const app = await openFiche([item], serverWith({ ...item, read_status: 'in_progress' }));
     // The height of the recipe example, as laid out on the simulator.
@@ -214,7 +214,7 @@ describe('What the native bars cover is not visible', () => {
   });
 
   test.each([
-    ['just above the tab bar', IPHONE_VISIBLE, [{ read_progress: 0 }, { read_progress: 1 }]],
+    ['just above what they cover', IPHONE_VISIBLE, [{ read_progress: 0 }, { read_progress: 1 }]],
     ['one point under it', IPHONE_VISIBLE + 1, [{ read_progress: 0 }]],
   ])('a fiche left without scrolling, its end %s', async (_name, templateBottom, bodies) => {
     const app = await openFiche([toRead()], serverWith(null));
@@ -226,7 +226,7 @@ describe('What the native bars cover is not visible', () => {
     expect(progressBodies(app)).toEqual(bodies);
   });
 
-  test('the position goes from the top under the header to the end above the tab bar', async () => {
+  test('the position goes from the top under the header to the end above what the bottom keeps', async () => {
     await openFiche([inProgress(0.1)], serverWith(null));
     await layOutFiche({ templateBottom: IPHONE_VISIBLE + 2_000, ...IPHONE });
 

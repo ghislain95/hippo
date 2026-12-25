@@ -29,11 +29,11 @@ const SPAN = TEMPLATE_BOTTOM - 800;
 const at = (position: number) => position * SPAN;
 
 const HEADINGS = ['Contexte', 'Réglages', 'Pièges', 'Liens', 'Fin'];
-/** « Pièges » is where the fiche is at 60 %, under the progress bar and its air. */
+/** « Pièges » is where the fiche is at 60 %, under a little air. */
 const TOPS = {
   'section:0': 400,
   'section:1': 2_000,
-  'section:2': at(0.6) + 11,
+  'section:2': at(0.6) + 8,
   'section:3': 6_000,
   'section:4': 7_900,
 };

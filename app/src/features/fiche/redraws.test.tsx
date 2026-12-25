@@ -1,9 +1,10 @@
-// What a scroll draws again (RG-41, RG-75, fiche-redesign design D7): the progress bar, the
+// What a scroll draws again (RG-41, RG-75, fiche-redesign design D7): the reading bar, the
 // percentage of the header, the title of the native bar; never a part of the fiche. And the whole
 // of a very long fiche, drawn at its opening.
 import { screen } from 'expo-router/testing-library';
 
 import { anAnalysedItem, genericExample, openFiche } from '@/features/fiche/__fixtures__/fiche';
+import { setFontScale } from '@/features/library/__fixtures__/entries';
 import type { Item } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
@@ -42,7 +43,10 @@ jest.mock('./Annotations', () => {
   };
 });
 
-afterEach(tearDown);
+afterEach(async () => {
+  await setFontScale();
+  await tearDown();
+});
 
 const sections = (count: number, length = 40) =>
   Array.from({ length: count }, (_, index) => ({
@@ -67,13 +71,17 @@ const accepted = {
 
 describe('A scroll does not redraw the fiche', () => {
   test('Scrolling redraws no section', async () => {
+    // Where the reading bar has the title of the section.
+    await setFontScale(1);
     await openFiche([reading({ ...genericExample(), sections: sections(15) })], accepted);
     await layOutFiche({ templateBottom: 3_000, titleBottom: 120 });
     expect(mockDrawn).toHaveBeenCalledWith('Partie 15');
     mockDrawn.mockClear();
 
+    // Of 800 points, the reading bar covers its 52, 16 from the bottom of the screen.
+    const visible = 800 - 52 - 16;
     const step = (index: number) =>
-      scrollFiche((index / 60) * (3_000 - 800), { drag: index === 1 });
+      scrollFiche((index / 60) * (3_000 - visible), { drag: index === 1 });
     // The first steps take the offer « Reprendre » away and pass the title: neither draws a part.
     for (let index = 1; index <= 54; index += 1) {
       await step(index);

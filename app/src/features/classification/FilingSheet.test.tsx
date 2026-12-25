@@ -29,11 +29,13 @@ import {
   alertsShown,
   allTexts,
   chooseAction,
+  followLink,
   goBack,
   headerTitles,
   inLibraryList,
   press,
   pressTab,
+  setSafeArea,
   settle,
   styleOf,
   swipeSheetDown,
@@ -274,28 +276,35 @@ describe('An item is filed from its fiche', () => {
   test('A message stands above what floats over a fiche', async () => {
     await setFontScale(1);
     await showFiche(anItemIn(IA, [], { read_status: 'in_progress', read_progress: 0.4 }));
-    const footer = () => screen.getByTestId('fiche-footer', { includeHiddenElements: true });
-    await fireEvent(footer(), 'layout', {
-      nativeEvent: { layout: { x: 0, y: 660, width: 402, height: 52 } },
-    });
-    expect(within(footer()).getByRole('button', { name: /^Sommaire, / })).toBeVisible();
+    await setSafeArea({ bottom: 34, height: 874 });
+    const layOut = (testID: string, height: number) =>
+      fireEvent(screen.getByTestId(testID), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 660, width: 402, height } },
+      });
+    await layOut('fiche-reading-bar', 52);
+    await layOut('fiche-footer', 44);
+    expect(screen.getByRole('button', { name: 'Reprendre à 40 %' })).toBeVisible();
     await press(fiche().getByRole('button', { name: /^Ranger, / }));
     await settle();
     await check('Dev');
-    const usual = tokens.sizes.tabBar + tokens.spacing.sm;
+    const { sm } = tokens.spacing;
+    /** Where there are tabs, over them. */
+    const usual = 34 + tokens.sizes.tabBar + sm;
+    /** On the fiche, which has none: over its bar, then over the offer and its gap. */
+    const onFiche = 34 + 52 + sm + 44 + sm;
     await press(screen.getByRole('button', { name: 'OK' }));
 
-    // From its first image: the gap under the button, its height, then the same gap.
+    // From its first image.
     expect(toastText()).toBe('Rangé dans IA.');
-    expect(toastBottom()).toBe(usual + 52 + tokens.spacing.sm);
+    expect(toastBottom()).toBe(onFiche);
     await settle();
-    expect(toastBottom()).toBe(usual + 52 + tokens.spacing.sm);
+    expect(toastBottom()).toBe(onFiche);
 
     // The fiche stays open in its tab, unseen.
-    await pressTab('today');
+    await followLink('/');
     expect(toastBottom()).toBe(usual);
     await pressTab('library');
-    expect(toastBottom()).toBe(usual + 52 + tokens.spacing.sm);
+    expect(toastBottom()).toBe(onFiche);
 
     await goBack();
     expect(toastText()).toBe('Rangé dans IA.');

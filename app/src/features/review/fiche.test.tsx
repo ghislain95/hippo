@@ -33,6 +33,7 @@ import {
   allTexts,
   endTransition,
   goBack,
+  ficheProgress,
   inLibraryList,
   layOutFiche,
   openList,
@@ -41,6 +42,7 @@ import {
   renderApp,
   screenText,
   scrollFiche,
+  setSafeArea,
   settle,
   shownTab,
   styleOf,
@@ -391,12 +393,14 @@ describe('A fiche opened from a card of the review can be settled there', () => 
     await setFontScale(1);
     await showItems([filed('Helm'), filed('Tarte tatin')]);
     await openCard();
+    await setSafeArea({ bottom: 34, height: 874 });
     const inScroll = () => within(screen.getByTestId('fiche-scroll'));
     const freeUnder = () => {
       const { contentContainerStyle } = screen.getByTestId('fiche-scroll').props;
       return Number(styleOf({ props: { style: contentContainerStyle } } as never).paddingBottom);
     };
-    const alone = freeUnder();
+    // Until it is laid out, the bar counts for the 52 points its buttons are known to have.
+    const alone = freeUnder() - 52;
     await fireEvent(bar()!, 'layout', {
       nativeEvent: { layout: { x: 0, y: 620, width: 390, height: 180 } },
     });
@@ -441,6 +445,36 @@ describe('A fiche opened from a card of the review can be settled there', () => 
     expect(within(screen.getByTestId('contents-scroll')).getByText('Cinq')).toBeVisible();
   });
 
+  test('its two buttons have the same width, but beside the ring', async () => {
+    await setFontScale(1);
+    const widths = () =>
+      ['Corriger', 'Bien rangé'].map((name) => styleOf(barButton(name)).flexBasis);
+    const headed = (...headings: string[]) => ({
+      ...genericExample(),
+      sections: headings.map((heading) => ({ heading, body: heading })),
+      key_points: [],
+    });
+    await showItems([
+      filed('Helm', { fiche: headed('Un') }),
+      filed('Kafka', { fiche: headed('Un', 'Deux', 'Trois') }),
+    ]);
+
+    await openCard();
+    expect(screen.queryByRole('button', { name: /^Sommaire, / })).toBeNull();
+    expect(widths()).toEqual([0, 0]);
+    await pressBar('Bien rangé');
+    expect(
+      ['Corriger', 'Bien rangé'].map(
+        (name) =>
+          styleOf(within(screen.getByTestId('review-bar')).getByRole('button', { name })).flexBasis,
+      ),
+    ).toEqual([0, 0]);
+
+    await openCard();
+    expect(screen.getByRole('button', { name: /^Sommaire, 3 sections, / })).toBeVisible();
+    expect(widths()).toEqual([undefined, undefined]);
+  });
+
   test('« Reprendre » stands above the bar of the review', async () => {
     await setFontScale(1);
     await showItems([
@@ -451,15 +485,17 @@ describe('A fiche opened from a card of the review can be settled there', () => 
       }),
     ]);
     await openCard();
+    await setSafeArea({ bottom: 34, height: 874 });
     const footer = () => Number(styleOf(screen.getByTestId('fiche-footer')).bottom);
-    const before = footer();
+    // Until the bar is laid out, right above the 52 points its buttons are known to have.
+    expect(footer()).toBe(34 + 52 + tokens.spacing.sm);
 
     await fireEvent(bar()!, 'layout', {
       nativeEvent: { layout: { x: 0, y: 620, width: 390, height: 180 } },
     });
 
     expect(within(screen.getByTestId('fiche-footer')).getByTestId('fiche-resume')).toBeVisible();
-    expect(footer()).toBe(before + 180);
+    expect(footer()).toBe(34 + 180 + tokens.spacing.sm);
   });
 
   test('A fiche opened from elsewhere has no such bar', async () => {
@@ -535,6 +571,7 @@ describe('A fiche opened from a card of the review can be settled there', () => 
     ]);
     const layOut = (node: ReturnType<typeof screen.getByTestId>, height: number) =>
       fireEvent(node, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height } } });
+    await setSafeArea({ bottom: 34, height: 874 });
     await layOut(screen.getByTestId('review-bar'), 120);
     await openCard();
     await layOut(bar()!, 80);
@@ -546,8 +583,8 @@ describe('A fiche opened from a card of the review can be settled there', () => 
     await press(screen.getByRole('button', { name: 'OK' }));
     await settle();
 
-    // The bar, then « Reprendre » with its gap.
-    const usual = tokens.sizes.tabBar + tokens.spacing.sm;
+    // The bar, then « Reprendre » with its gap; no room for the tabs, which are not there.
+    const usual = 34 + tokens.spacing.sm;
     expect(toastText()).toBe('Dans À trier.');
     expect(toastBottom()).toBe(usual + 80 + tokens.spacing.sm + 44);
     await press(screen.getByRole('button', { name: 'Fermer la reprise' }));
@@ -562,21 +599,18 @@ describe('A fiche opened from a card of the review can be settled there', () => 
     await setFontScale(1);
     await showItems([filed('Helm')]);
     await openCard();
+    // 800 points over the home indicator.
+    const height = 800 + 34;
+    await layOutFiche({ templateBottom: 3000, height, tabBarHeight: 34 });
     await fireEvent(screen.getByTestId('fiche-review-bar'), 'layout', {
       nativeEvent: { layout: { x: 0, y: 720, width: 390, height: 80 } },
     });
-    await layOutFiche({ templateBottom: 3000, height: 800 });
-    const percent = () =>
-      (
-        screen.getByTestId('fiche-progress', { includeHiddenElements: true }).props
-          .accessibilityValue as { now: number }
-      ).now;
 
-    await scrollFiche(2200, { height: 800 });
-    expect(percent()).toBeLessThan(100);
+    await scrollFiche(2200, { height });
+    expect(ficheProgress()).toBeLessThan(100);
 
-    await scrollFiche(2280, { height: 800 });
-    expect(percent()).toBe(100);
+    await scrollFiche(2280, { height });
+    expect(ficheProgress()).toBe(100);
     const { contentContainerStyle } = screen.getByTestId('fiche-scroll').props;
     const free = styleOf({ props: { style: contentContainerStyle } } as never).paddingBottom;
     expect(free).toBeGreaterThanOrEqual(80);

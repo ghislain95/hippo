@@ -11,6 +11,7 @@ import {
 import { AccessibilityInfo, Animated, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
+import { useTabsHidden } from './tabBar';
 import { ThemedText } from './ThemedText';
 import { useTheme } from './theme/useTheme';
 import { useReducedMotion } from './useReducedMotion';
@@ -39,14 +40,15 @@ const UNDO = 'Annuler';
 
 const ShowContext = createContext<(toast: Toast) => void>(() => undefined);
 
-/** Shows a message above the tab bar (`ToastProvider`); the same function at each render. */
+/** Shows a message at the bottom of the screen (`ToastProvider`); the same function at each render. */
 export const useToast = (): ((toast: Toast) => void) => useContext(ShowContext);
 
 const RoomContext = createContext<(id: string, height: number) => void>(() => undefined);
 
 /**
- * Keeps the message above what floats at the bottom of a screen: its height over the tab bar, 0
- * without anything or while that screen is not the one seen. A sheet that covers the screen does not
+ * Keeps the message above what floats at the bottom of a screen: its height over the tab bar or, where
+ * the tabs left their place, over the home indicator (`FloatingBar` tells it); 0 without anything or
+ * while that screen is not the one seen. A sheet that covers the screen does not
  * count (`useSeen`): the message of what was done in it is then at its place at once.
  */
 export function useToastRoom(height: number): void {
@@ -149,6 +151,7 @@ function ToastView({ toast, room, onUndo, onClose }: ViewProps) {
   const reducedMotion = useReducedMotion();
   // Outside a provider (a test of one component), the screen has no inset.
   const { top, bottom } = useContext(SafeAreaInsetsContext) ?? { top: 0, bottom: 0 };
+  const tabs = useTabsHidden() ? 0 : theme.sizes.tabBar;
   // It rises from below, never fades: a message half seen is not read.
   const [rise] = useState(() => new Animated.Value(reducedMotion ? 0 : theme.spacing.lg));
   useEffect(() => {
@@ -178,7 +181,7 @@ function ToastView({ toast, room, onUndo, onClose }: ViewProps) {
         {
           paddingHorizontal: theme.spacing.lg,
           top,
-          bottom: bottom + theme.sizes.tabBar + theme.spacing.sm,
+          bottom: bottom + tabs + theme.spacing.sm,
         },
       ]}
     >

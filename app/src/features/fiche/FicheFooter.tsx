@@ -1,31 +1,30 @@
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useSeen } from '@/features/navigation/useSeen';
+import { useBottomInset } from '@/ui/tabBar';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useToastRoom } from '@/ui/Toast';
 
 type Props = {
-  /** « Reprendre à N % », at the left; above the button at the accessibility text sizes. */
+  /** « Reprendre à N % », at the left; above the button. */
   offer: ReactNode;
-  /** The button « Sommaire », at the right; in the bar of the fiche when there is one. */
+  /** The reading bar, round, at the right: at the accessibility text sizes, where no bar floats. */
   button: ReactNode;
-  /** The height of the bar laid over the bottom of the fiche, which this is above. */
+  /** The height of the bar floating over the bottom of the fiche, which this is above. */
   over: number;
 };
 
 /**
- * What is laid over the bottom of a fiche, above the tab bar (fiche-redesign design D1): nothing in
+ * What is laid over the bottom of a fiche, above its bar (fiche-redesign design D1): nothing in
  * the content depends on its coming nor on its leaving. Around it, touches go to the fiche. Drawn
  * after the scroll view, which the native screen looks for first.
  */
 export function FicheFooter({ offer, button, over }: Props) {
   const theme = useTheme();
   const stacked = useAccessibilityTextSize();
-  // In a tab, the inset counts the tab bar (conventions-app, « Routes et navigation »).
-  const { bottom } = useSafeAreaInsets();
+  const bottom = useBottomInset();
   const [height, setHeight] = useState(0);
   const empty = offer === null && button === null;
   useToastRoom(useSeen() ? over + (empty ? 0 : theme.spacing.sm + height) : 0);

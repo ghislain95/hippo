@@ -14,6 +14,7 @@ import { statsAnswers } from '@/testing/fakeStats';
 import {
   actionsOf,
   activeFilters,
+  followLink,
   goBack,
   inLibraryList,
   inTab,
@@ -248,8 +249,9 @@ describe('« Tout voir » opens the library on what is to read', () => {
       created_at: '2026-11-01T09:00:00Z',
     }),
   ];
+  /** From any screen: a fiche of the other tab has no tab bar. */
   const seeAll = async () => {
-    await pressTab('today');
+    await followLink('/');
     await press(today().getByRole('button', { name: 'Tout voir (2)' }));
     await settle();
   };

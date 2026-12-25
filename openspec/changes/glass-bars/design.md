@@ -32,16 +32,18 @@
 
 ### D2 — One component knows the glass
 
-`ui/glass/Glass.tsx`, the only importer of `expo-glass-effect`, held by ESLint: `GlassView` with `colorScheme={theme.scheme}` when `isGlassEffectAPIAvailable()`, else a `View` on `colors.surface` with a hairline edge. Same props: `radius`, `interactive`, `style`.
+`ui/glass/Glass.tsx`, the only importer of `expo-glass-effect`, held by ESLint: `GlassView` with `colorScheme={theme.scheme}` when `isGlassEffectAPIAvailable()`, else a `View` on `colors.surface` with a hairline edge. Same props: `radius`, `style`.
 
-`GlassView` waits for an opacity above 0.02, its own and that of its parents (`GlassView.swift`, `isEffectRenderable`). What comes or goes over the page moves by a transform, never by its opacity alone. A pressed control shrinks as anywhere else (`ui/motion/Pressable`); with reduced motion, where nothing shrinks, its content is paler.
+`GlassView` waits for an opacity above 0.02, its own and that of its parents (`GlassView.swift`, `isEffectRenderable`). What comes or goes over the page moves by a transform, never by its opacity alone. A pressed control shrinks as anywhere else (`ui/motion/Pressable`); with reduced motion, where nothing shrinks, its content is paler. `isInteractive` is not used: iOS would scale and bounce the glass under a control that already shrinks, and the whole pill of an event under one of its two buttons.
+
+« Réduire la transparence » is followed as « Réduire les animations » is (`ui/useReducedMotion`): the plain surface then, rather than what iOS makes of its glass, which no test sees.
 
 *Not chosen*: `expo-blur`, one more dependency for something that is not the material of the bars next to it.
 
 ### D3 — `FloatingBar` floats, `PageFade` is behind all that floats
 
-- `ui/glass/FloatingBar.tsx`: absolute, `lg` from the sides, `floatingBottom()` from the bottom: the root inset, or `lg` where there is none. One function, read by the row of categories too. `box-none`. It rises into place once, by a transform, as the tabs go down; at once with reduced motion. It tells its height **above the root inset**: what depends on it (end of the content, what counts as seen, room of the message) keeps its path.
-- `ui/glass/PageFade.tsx`: a view of its own, drawn right after the scroll view and before anything that floats, `pointerEvents="none"`. Two stops: the page's colour at zero alpha, `xxl` above what floats; the same colour, full, at the lower edge of the bar, and down to the bottom of the screen. The review gives it the height of the row and of the buttons, whichever are there: the last page keeps the row alone, and its fade.
+- `ui/glass/FloatingBar.tsx`: absolute, `lg` from the sides, `floatingBottom()` from the bottom: the root inset, or `lg` where there is none. One function, read by the row of categories too. `box-none`. It rises into place each time it appears, by a transform, as the tabs go down; in the review it goes down after the last card, `lg` past the edge of the screen for the edge and the shadow of the glass, with the curve and the time of the row of categories (`leave`), still mounted but neither touched nor read, and comes back with them; at once with reduced motion. Until it is laid out, its height is the one its controls are known to have (`useBarControlSize`), never 0: what stands above it does not jump. It tells its height **above the root inset**: what depends on it (end of the content, what counts as seen, room of the message) keeps its path.
+- `ui/glass/PageFade.tsx`: a view of its own, drawn right after the scroll view and before anything that floats, `pointerEvents="none"`. Two stops: the page's colour at zero alpha, `xxl` above what floats; the same colour, full, at the lower edge of the bar, and down to the bottom of the screen. The review gives it the height of the row and of the buttons, whichever are there: the last page keeps the row alone, and its fade, lower at once: sliding it would show the page under the row while the bar goes down. Without a row, it goes down with the bar (`gone`).
 - `BarButton` (`kind: 'glass' | 'ink'`, an icon and a label, a pill higher than a target) replaces `Button` in these bars. `Button` stays in the pages, and in the bars that end a page at the accessibility text sizes.
 
 ### D4 — The reading bar
@@ -49,15 +51,16 @@
 `ReadingBar` replaces `ContentsButton`: a ring, the title of the section, « Sommaire · 2 sur 5 ». `compact`: the ring alone, a target or more with the text size, with the list icon in it; from the review and at the accessibility text sizes.
 
 - **From side to side, it covers the fiche**: its height joins `covered`, as that of the review's bar does. Without it, a short fiche would be « Lu » with its end behind the bar. Alone in a corner at the accessibility sizes, the round one still counts as seen, as today.
-- The section is `hereOf`, which « Tu es ici » already uses: same answer in the bar and in the sheet. It is computed in `onScroll` and at each layout that `serve` follows, kept in a `Live` value; only the bar listens to it, and it changes a few times a fiche. Nothing else of the fiche is drawn (« A scroll does not redraw the fiche »). The name slides to the next one.
-- The ring is two half discs that turn behind two masks (`transform` alone): no drawing library is needed (ADR-0056). It is drawn again when the whole percentage changes, as the bar was, in the colour of the category.
+- The section is `hereOf`, which « Tu es ici » already uses: same answer in the bar and in the sheet. It is computed in `onScroll` and at each layout that `serve` follows, kept in a `Live` value; only the bar listens to it, and it changes a few times a fiche. A scroll the app makes by itself holds it until `onMomentumScrollEnd`, which iOS tells after an animated scroll too, until a finger takes the fiche, or for a second at most, then until the next scroll, since a jump cut short may never tell its end: a jump over ten sections would play ten slides at once. Nothing else of the fiche is drawn (« A scroll does not redraw the fiche »). The name slides to the next one.
+- The ring is two half discs that turn behind two masks (`transform` alone): no drawing library is needed (ADR-0056). It is drawn again when the whole percentage changes, as the bar was, in the colour of the category; its track is `textMuted` at half, since `border` is not seen on dark glass.
 - `ReadingProgress`, under the native bar, is kept for a fiche without a reading bar; `above`, in `useContents`, loses the height of the thin bar.
 - The offer to resume keeps `FicheFooter`, above the bar.
 
 ### D5 — The review and the event
 
 - The review: « Corriger » in glass, « Bien rangé » in ink, in a `FloatingBar`. The row of categories loses its ground from side to side and its edge, and stands on the fade; each tile keeps its own ground, its place, and where a card goes does not change (E10-14 redoes it).
-- The event: one glass pill, « Précédente », the place, « Suivante ». E10-15 redoes it.
+- The two buttons of the review have the same width when the ring is not beside them.
+- The event: one glass pill, « Précédente », the place, « Suivante »; the arrows alone at the accessibility text sizes, where the words would go to eight lines. E10-15 redoes it.
 
 ### D6 — The message
 
@@ -73,4 +76,12 @@
 
 ## To check on a device
 
-Once, on the iPhone 18 Pro simulator, light then dark, all together: a fiche from the library (long, with « Reprendre »), from the review, an event, the review; back by the button, by the edge gesture, and by a gesture given up half way; a sheet over a fiche; the message after « Garder »; the text at an accessibility size. Also: a radius of 999 on the glass, and « Réduire la transparence », for which no source was found: the text must stay readable.
+Once, on the iPhone 18 Pro simulator, light then dark, all together: a fiche from the library (long, with « Reprendre »), from the review, an event, the review; back by the button, by the edge gesture, and by a gesture given up half way; a sheet over a fiche; the message of an event dismissed, over the next one opened; the text at an accessibility size. Also: the texts on the glass over a dark image, then a light one, in both themes; the ring at 0 %; the margins of the bar beside those of the tab bar it replaces; whether the rise is seen, or played under the transition of the screen.
+
+### Seen on 25 December 2026
+
+iPhone 18 Pro simulator, iOS 27, development build, invented contents, light and dark. Good: the tabs leave and come back with the screen, by the button, by a gesture given up half way; the reading bar, its sheet, a jump over three sections, whose name changes once; the review, its two equal buttons, its end and « Précédente »; an event, its message above the bar, then above the tabs; four text sizes. The rise is seen under the transition of the screen.
+
+Put right after it: a grey line of the glass left at the edge of the screen once the bar of the review was gone; the small text on the dark glass, at 4.2:1; the track of the ring, unseen in dark.
+
+Not seen: « Reduce Transparency », which could not be set from outside the simulator (held by a test); VoiceOver; the glass over a photo; 120 Hz.

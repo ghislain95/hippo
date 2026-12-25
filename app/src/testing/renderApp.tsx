@@ -4,6 +4,7 @@
 // design D3). The native boundaries of Réglages are fakes too: the theme choice's store, the
 // appearance, the file system and its download, the share sheet (settings design D2, D6). Imported
 // by tests only.
+import { router, type Href } from 'expo-router';
 import {
   act,
   cleanup,
@@ -635,6 +636,11 @@ export function shownTab(): TabName {
   return key === '(library)' ? 'library' : 'today';
 }
 
+/** Whether iOS is asked to hide the tab bar. */
+export function tabsHidden(): boolean {
+  return tabsHost().props.tabBarHidden === true;
+}
+
 /** What a tab draws, its bars included: every tab is mounted at launch. */
 export function inTab(name: TabName): Queries {
   const tab = tabHosts().find((node) => String(node.props.nativeID).includes(`(${name})`));
@@ -765,13 +771,22 @@ export async function press(element: Host): Promise<void> {
   await settle(50);
 }
 
-/** Presses a tab of the native tab bar, as iOS tells it. */
+/** Presses a tab of the native tab bar, as iOS tells it: none while it is hidden (`followLink`). */
 export async function pressTab(name: TabName): Promise<void> {
+  if (tabsHidden()) {
+    throw new Error(`The tabs are hidden: ${name} cannot be pressed`);
+  }
   await act(async () => {
     tabsHost().props.onTabSelected({
       nativeEvent: { selectedScreenKey: `(${name})`, provenance: 1, actionOrigin: 'user' },
     });
   });
+  await settle(50);
+}
+
+/** Goes to a screen as a link of the app does: the way to the other tab where the bar is hidden. */
+export async function followLink(href: Href): Promise<void> {
+  await act(async () => router.navigate(href));
   await settle(50);
 }
 
@@ -1261,22 +1276,31 @@ export async function setTabBarHeight(bottom: number, height: number): Promise<v
   await setSafeArea({ bottom, height });
 }
 
-/** What the status bar and the tab bar cover of a window `height` points high, as iOS tells it. */
+/**
+ * What the status bar and the tab bar cover of a window `height` points high, as iOS tells it. `inTabs`:
+ * what is covered at the bottom of a screen of the tabs, when it is not `bottom`: while they are there,
+ * iOS tells more to these screens than to what is around them.
+ */
 export async function setSafeArea({
   top = 0,
   bottom = 0,
+  inTabs = bottom,
   height,
 }: {
   top?: number;
   bottom?: number;
+  inTabs?: number;
   height: number;
 }): Promise<void> {
-  const providers = hosts((node) => node.type === 'RNCSafeAreaProvider');
+  const isProvider = (node: Host) => node.type === 'RNCSafeAreaProvider';
+  const ofTabs = new Set(tabHosts().flatMap((tab) => hosts(isProvider, tab)));
+  // The first one is the root itself, which no query finds.
+  const providers = [screen.root, ...hosts(() => true)].filter((node) => node !== null);
   await act(async () => {
-    for (const host of providers) {
+    for (const host of providers.filter(isProvider)) {
       host.props.onInsetsChange?.({
         nativeEvent: {
-          insets: { top, right: 0, bottom, left: 0 },
+          insets: { top, right: 0, bottom: ofTabs.has(host) ? inTabs : bottom, left: 0 },
           frame: { x: 0, y: 0, width: FICHE_WIDTH, height },
         },
       });
@@ -1355,10 +1379,15 @@ export async function scrollFiche(
   await settle(50);
 }
 
-/** The percentage the fiche's progress bar shows: hidden from VoiceOver, it is decorative. */
+/**
+ * The percentage the fiche shows: on the ring of its reading bar or, without one, on the thin bar under
+ * the native bar, never on both. Hidden from VoiceOver, either is decorative.
+ */
 export function ficheProgress(): unknown {
-  return screen.getByTestId('fiche-progress', { includeHiddenElements: true }).props
-    .accessibilityValue?.now;
+  const shown = screen.getByTestId(/^(progress-ring|fiche-progress)$/, {
+    includeHiddenElements: true,
+  });
+  return shown.props.accessibilityValue?.now;
 }
 
 /** What `Share.share` resolves with. */

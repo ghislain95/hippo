@@ -43,26 +43,28 @@ describe("The app opens on Aujourd'hui, with its tabs at the bottom", () => {
   });
 
   test('A tab keeps its place', async () => {
-    const item = anItem({ title: 'Tarte tatin', user_note: 'Pour dimanche' });
     const app = await renderApp({
-      content: { categories: [aCategory(3, 'Cuisine')], items: [{ ...item, category_id: 3 }] },
+      content: {
+        categories: [aCategory(3, 'Cuisine')],
+        items: [anItem({ title: 'Tarte tatin', category_id: 3 })],
+      },
     });
+    /** The page of a category, not the shelves under it. */
+    const cuisine = () => [
+      shownTab(),
+      app.pathname(),
+      topTitle('library'),
+      inLibraryList().queryAllByRole('button', { name: /^Tarte tatin/ }).length,
+    ];
     await pressTab('library');
     await press(inLibraryList().getByRole('button', { name: /^Cuisine, / }));
-    await press(inLibraryList().getByRole('button', { name: /^Tarte tatin/ }));
-    expect(app.pathname()).toBe(`/item/${item.id}`);
-    expect(inTop('library').getByText('Pour dimanche')).toBeVisible();
+    expect(cuisine()).toEqual(['library', '/list', 'Cuisine', 1]);
 
     await pressTab('today');
-    expect(shownTab()).toBe('today');
-    expect(app.pathname()).toBe('/');
+    expect([shownTab(), app.pathname()]).toEqual(['today', '/']);
     await pressTab('library');
 
-    expect(shownTab()).toBe('library');
-    expect(app.pathname()).toBe(`/item/${item.id}`);
-    expect(inTop('library').getByText('Pour dimanche')).toBeVisible();
-    await goBack();
-    expect(topTitle('library')).toBe('Cuisine');
+    expect(cuisine()).toEqual(['library', '/list', 'Cuisine', 1]);
     await goBack();
     expect(app.pathname()).toBe('/library');
     expect(inTop('library').getByText('Catégories')).toBeVisible();

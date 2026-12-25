@@ -23,9 +23,10 @@ type Props = {
 
 /**
  * Under the cards, the root categories this review files items in, each with how many of its cards
- * were passed (RG-148, review-deck design D10): where a card passed goes, behind the edge of the row as
- * into a drawer. The tile it would go to stands out from the others, whose numbers stay legible. A
- * picture: silent for VoiceOver and never touched, the cards say it all.
+ * were passed (RG-148, review-deck design D10): where a card passed goes. It has no ground of its own
+ * but that of each tile: the page fades behind it (`PageFade`). The tile it would go to stands out from
+ * the others, whose numbers stay legible. A picture: silent for VoiceOver and never touched, the cards
+ * say it all.
  */
 export function CategoryDock({ tiles, size, bottom, lowered, aimed }: Props) {
   const theme = useTheme();
@@ -36,15 +37,7 @@ export function CategoryDock({ tiles, size, bottom, lowered, aimed }: Props) {
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[
-        styles.dock,
-        {
-          bottom,
-          height: size,
-          borderTopColor: theme.colors.border,
-          backgroundColor: theme.colors.background,
-        },
-      ]}
+      style={[styles.dock, { bottom, height: size }]}
     >
       {tiles.map(({ id, display_icon: icon, display_color: colour, passed }) => (
         <Swell
@@ -85,7 +78,6 @@ export function CategoryDock({ tiles, size, bottom, lowered, aimed }: Props) {
 
 const styles = StyleSheet.create({
   dock: {
-    borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     justifyContent: 'center',
     left: 0,

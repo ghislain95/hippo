@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: A fiche of three sections or more offers its table of contents
-A fiche whose template shows three titled sections or more, free sections included, its essential and what is below the template not counted, SHALL show a reading bar at its bottom, whatever the scroll: a ring filled as far as the fiche is read, the title of the last section that has reached the top of the visible area, « Début de la fiche » before the first one, and its place, « Sommaire · 2 sur 5 ». Touching it SHALL open the « Sommaire ». Opened from a card of the review, and at the accessibility text sizes, the bar SHALL be the ring alone, round. VoiceOver SHALL name it « Sommaire, N sections, lu à N % » in every case. The end of the content SHALL stay clear of it, and what the bar covers from side to side MUST NOT count as seen; the round one is a corner, and hides nothing of the reading. The name SHALL slide to the next as the section changes, and change at once with reduced motion. VoiceOver SHALL also find « Sommaire », and « Reprendre à N % » while it is offered, among the actions of the title of the item. A fiche with fewer sections, a fiche shown by the fallback and an item without fiche MUST NOT show it (RG-42, RG-149).
+A fiche whose template shows three titled sections or more, free sections included, its essential and what is below the template not counted, SHALL show a reading bar at its bottom, whatever the scroll: a ring filled as far as the fiche is read, the title of the last section that has reached the top of the visible area, « Début de la fiche » before the first one, and its place, « Sommaire · 2 sur 5 ». Touching it SHALL open the « Sommaire ». Opened from a card of the review, and at the accessibility text sizes, the bar SHALL be the ring alone, round. VoiceOver SHALL name it « Sommaire, N sections, lu à N % » in every case, and give as its value the section reached and its place, « Pièges, 2 sur 5 ». The end of the content SHALL stay clear of it, and what the bar covers from side to side MUST NOT count as seen; the round one is a corner, and hides nothing of the reading. The name SHALL slide to the next as the section changes, and change at once with reduced motion. While the app scrolls the fiche by itself, for a line of the « Sommaire », « Reprendre » or « Revenir », the name SHALL wait, and change once at the end. VoiceOver SHALL also find « Sommaire », and « Reprendre à N % » while it is offered, among the actions of the title of the item. A fiche with fewer sections, a fiche shown by the fallback and an item without fiche MUST NOT show it (RG-42, RG-149).
 
 #### Scenario: Three sections bring the button
 - **GIVEN** a `generic` fiche with two sections, then the same with three, neither with « Points clés »
@@ -14,6 +14,11 @@ A fiche whose template shows three titled sections or more, free sections includ
 - **GIVEN** a fiche of five sections, just opened
 - **WHEN** it is scrolled until the title of the second has reached the top, then back to its start
 - **THEN** the bar said « Début de la fiche » and « Sommaire », then the title of the second section and « Sommaire · 2 sur 5 », then « Début de la fiche » again
+
+#### Scenario: A jump over several sections changes the name once
+- **GIVEN** a fiche of ten sections, just opened
+- **WHEN** the ninth is chosen in the « Sommaire », and the fiche scrolls to it
+- **THEN** the bar says « Début de la fiche », then the title of the ninth, and none between
 
 #### Scenario: What the reading bar covers is not read yet
 - **GIVEN** a fiche of five sections opened from the library, whose template ends 3 000 points down a content of 4 000, in a visible area of 800 of which the reading bar covers 80

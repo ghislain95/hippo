@@ -331,7 +331,12 @@ export const contentsTexts = {
   here: 'Tu es ici',
 } as const;
 
-/** « Sommaire, 6 sections, lu à 42 % »: the button has no text. */
+/** The place of a section among them, as the reading bar says it: « 2 sur 5 ». */
+export function placeText(section: number, of: number): string {
+  return `${section} sur ${of}`;
+}
+
+/** « Sommaire, 6 sections, lu à 42 % »: the reading bar, whatever it shows. */
 export function contentsButtonLabel(sections: number, percent: number): string {
   return `${contentsTexts.title}, ${sections} sections, ${readLabel(percent)}`;
 }

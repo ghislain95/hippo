@@ -1,13 +1,15 @@
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useEffect, useEffectEvent, useRef, useState, type ReactElement } from 'react';
 import { StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SENDING, WritePending } from '@/features/classification/WritePending';
 import { useSeen } from '@/features/navigation/useSeen';
 import type { CategoryNode } from '@/features/offline/categoryTree';
 import type { ReviewEntry } from '@/features/offline/queries';
 import { Button } from '@/ui/Button';
+import { FloatingBar } from '@/ui/glass/FloatingBar';
+import { useBarHeight } from '@/ui/glass/measures';
+import { PageFade } from '@/ui/glass/PageFade';
 import { success } from '@/ui/haptics';
 import type { SpokenAction } from '@/ui/menuAccessibility';
 import { CardDeck, NOT_MEASURED, type Sides } from '@/ui/motion/CardDeck';
@@ -17,6 +19,7 @@ import { useScrollPosition } from '@/ui/motion/scroll';
 import { TrackedScrollView } from '@/ui/motion/TrackedScrollView';
 import { ScrollToTop } from '@/ui/ScrollToTop';
 import { StateMascot } from '@/ui/StateMessage';
+import { useBottomInset } from '@/ui/tabBar';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
@@ -24,7 +27,6 @@ import { useTheme } from '@/ui/theme/useTheme';
 import { useToastRoom } from '@/ui/Toast';
 import { useFocusWhen } from '@/ui/useFocusWhen';
 
-import { BottomBar } from './BottomBar';
 import { ItemButtons, ProposalButton } from './CardButtons';
 import { CategoryDock } from './CategoryDock';
 import type { DeckCard } from './deck';
@@ -73,7 +75,7 @@ type Props = {
 
 /**
  * The review card by card (RG-148, review-deck design D1, D11): « Précédente », the place, « Tout
- * voir », then one card, then, fixed above the tab bar, the row of the categories the cards go to and
+ * voir », then one card, then, floating over the page, the row of the categories the cards go to and
  * the buttons. At the accessibility text sizes the buttons follow the card in the scroll: fixed, they
  * could cover half the screen. What a finger does to a card and how it leaves are `CardDeck`'s; each
  * gesture has its button and its action of VoiceOver.
@@ -86,17 +88,19 @@ export function ReviewDeck(props: Props) {
   const visibleHeight = useVisibleHeight(headerHeight);
   const position = useScrollPosition(-headerHeight);
   const screen = useRef<ScrollViewInstance>(null);
-  const [barHeight, setBarHeight] = useState(0);
+  const [barHeight, setBarHeight] = useBarHeight();
   const [box, setBox] = useState(NOT_MEASURED);
   /** The card past the third under the finger, then on its way: its tile stands out. */
   const [aiming, setAiming] = useState<string | null>(null);
   const dock = useDock(props, { box, headerHeight, visibleHeight, barHeight });
   const hasDock = dock.tiles.length > 0;
   const card = cards[front];
-  const buttons = card === undefined ? null : <Buttons card={card} {...props} />;
-  const fixed = buttons !== null && !accessibilitySize;
+  /** On the last page the bar keeps the buttons of the last card: it goes down, and comes back with it. */
+  const barCard = card ?? cards.at(-1);
+  const hasBar = barCard !== undefined && !accessibilitySize;
+  const barGone = card === undefined;
   /** How high what floats over the page is: the buttons, and the row, alone on the last page. */
-  const floating = (fixed ? barHeight : 0) + (hasDock ? dock.size : 0);
+  const floating = hasDock ? dock.height : hasBar && !barGone ? barHeight : 0;
   useToastRoom(useSeen() ? floating : 0);
   return (
     <>
@@ -144,8 +148,11 @@ export function ReviewDeck(props: Props) {
           )}
           renderEnd={(takesFocus) => <LastPage takesFocus={takesFocus} {...props} />}
         />
-        {accessibilitySize ? buttons : null}
+        {accessibilitySize && card !== undefined ? <Buttons card={card} {...props} /> : null}
       </TrackedScrollView>
+      {hasBar ? (
+        <PageFade height={hasDock ? dock.height : barHeight} gone={barGone && !hasDock} />
+      ) : null}
       {/* Another card starts at its top. */}
       <ScrollToTop screen={screen} when={front} animated={false} />
       {hasDock ? (
@@ -157,14 +164,10 @@ export function ReviewDeck(props: Props) {
           aimed={dock.tileOf(aiming)}
         />
       ) : null}
-      {fixed ? (
-        <BottomBar
-          testID="review-bar"
-          under={hasDock}
-          onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}
-        >
-          {buttons}
-        </BottomBar>
+      {hasBar ? (
+        <FloatingBar testID="review-bar" onHeight={setBarHeight} gone={barGone}>
+          <Buttons card={barCard} {...props} />
+        </FloatingBar>
       ) : null}
     </>
   );
@@ -198,8 +201,7 @@ function Status({ subtitle, pending }: Pick<Props, 'subtitle' | 'pending'>) {
 /** What the native bars leave of the screen: the card fills it, and the screen then scrolls. */
 function useVisibleHeight(headerHeight: number): number {
   const { height } = useWindowDimensions();
-  const { bottom } = useSafeAreaInsets();
-  return height - headerHeight - bottom;
+  return height - headerHeight - useBottomInset();
 }
 
 type CardProps = Props & { card: DeckCard };
@@ -242,7 +244,7 @@ function Card(props: CardProps & { takesFocus: boolean }) {
 
 function Buttons({ card, isTreated, onCorrect, onPass }: CardProps) {
   return card.kind === 'item' ? (
-    <ItemButtons onCorrect={() => onCorrect(card.id)} onPass={() => onPass()} />
+    <ItemButtons even onCorrect={() => onCorrect(card.id)} onPass={() => onPass()} />
   ) : (
     <ProposalButton treated={isTreated(card.key)} onPass={() => onPass()} />
   );

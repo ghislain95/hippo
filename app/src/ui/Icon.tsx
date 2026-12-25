@@ -15,6 +15,8 @@ type Props = {
   fixed?: boolean;
   /** A colour that is not a token: the theme's `onAccent`. */
   tintColor?: string;
+  /** As thick as the text it is beside, when that is semibold. */
+  weight?: 'semibold';
   /** What it tells; without it, the icon is decorative. */
   label?: string;
 };
@@ -26,6 +28,7 @@ export function Icon({
   color = 'textMuted',
   fixed = false,
   tintColor,
+  weight,
   label,
 }: Props) {
   const theme = useTheme();
@@ -35,6 +38,7 @@ export function Icon({
       name={name}
       size={theme.textSizes[size] * (fixed ? 1 : fontScale)}
       tintColor={tintColor ?? theme.colors[color]}
+      weight={weight}
       accessible={label !== undefined}
       accessibilityRole={label === undefined ? undefined : 'image'}
       accessibilityLabel={label}

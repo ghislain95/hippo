@@ -5,7 +5,15 @@ import type { components } from '@/api/schema.gen';
 import type { Place } from './Anchor';
 import { outlineOf, type OutlineEntry } from './templates/outline';
 import { templateFor } from './templates/templateFor';
-import { annotationTexts, isShown, noteTexts, relatedTexts, webTexts } from './texts';
+import {
+  annotationTexts,
+  placeText,
+  contentsTexts,
+  isShown,
+  noteTexts,
+  relatedTexts,
+  webTexts,
+} from './texts';
 
 type Item = components['schemas']['Item'];
 
@@ -68,13 +76,44 @@ export function belowOf(item: Noted, added: Added): OutlineEntry[] {
   });
 }
 
+/** How many sections the « Sommaire » of a fiche lists; null when it has none (RG-149). */
+export function countOf(contents: Contents | null): number | null {
+  const count = contents?.sections.length ?? 0;
+  return count >= MIN_SECTIONS ? count : null;
+}
+
+/** What the reading bar says of the part reached. */
+export type Reached = {
+  /** Its place in the order of the screen, 0 for the start of the fiche. */
+  rank: number;
+  title: string;
+  /** « Sommaire · 2 sur 5 » in a section, « Sommaire » before and after them. */
+  place: string;
+  /** What VoiceOver reads: « Pièges, 2 sur 5 » in a section, the title alone before and after them. */
+  value: string;
+};
+
+/** The part of this key (`hereOf`); null, or one that is gone: the start of the fiche. */
+export function reachedOf({ sections, below }: Contents, key: string | null): Reached {
+  const index = [...sections, ...below].findIndex((part) => part.key === key);
+  const part = sections[index] ?? below[index - sections.length];
+  const title = part?.title ?? contentsTexts.top;
+  const place = sections[index] === undefined ? [] : [placeText(index + 1, sections.length)];
+  return {
+    rank: index + 1,
+    title,
+    place: [contentsTexts.title, ...place].join(' · '),
+    value: [title, ...place].join(', '),
+  };
+}
+
 /** The scroll view of a fiche as it is laid out; null until it is. */
 export type Frame = {
   /** `contentOffset.y`: minus `barHeight` at rest. */
   offsetY: number;
   /** What the native header covers. */
   barHeight: number;
-  /** What iOS leaves free under the content: the tab bar. */
+  /** What iOS leaves free under the content: the home indicator. */
   insetBottom: number;
   height: number | null;
   /** The top of the template in the content. */
@@ -99,9 +138,9 @@ export function yOf(
 }
 
 /**
- * The scroll that puts what is at `y` under the native bar and `above` (the progress bar and a little
- * air), never above the top of the fiche nor past the end of its content. The end is ours to keep:
- * with `scrollToOverflowEnabled`, iOS scrolls as far as it is told.
+ * The scroll that puts what is at `y` under the native bar and `above` (a little air), never above the
+ * top of the fiche nor past the end of its content. The end is ours to keep: with
+ * `scrollToOverflowEnabled`, iOS scrolls as far as it is told.
  */
 export function offsetOf(y: number, frame: Frame, above: number): number {
   const { barHeight, insetBottom, height, contentHeight } = frame;

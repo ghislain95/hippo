@@ -31,6 +31,7 @@ Nothing alive leaves: the scene of Aujourd'hui, « Plonger », the mascot of the
 - `item-fiche`: the progress is the ring of the reading bar, or the thin bar without one; « Reprendre à N % » stands above it.
 - `app-shell`: a tab keeps its place, seen from a screen that has the tabs.
 - `edition-gestures`: on an event, the message is above its floating bar.
+- `story-screen`: « Précédente » and « Suivante » are in the floating bar, by their arrows alone with a very large text.
 
 ## Non-goals
 
