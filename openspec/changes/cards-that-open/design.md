@@ -1,0 +1,159 @@
+# Design
+
+## Context
+
+`proposal.md` says what changes and why; the deltas say what is seen. Three cards already open by the zoom of iOS (`ui/ZoomLink`: `ResumeCard`, `DiveCard`, `ReviewCard`). The mock-up asks for the others, for a landing and for neighbours that make room.
+
+App only: `ui/`, `ui/motion/`, `features/today`, `features/library`, `features/fiche`, `testing/`. No operation of `api/openapi.yaml`, no migration, no prompt nor fiche schema, no dependency. No request is added and none changes: `user_id` (RG-90), private items (RG-12) and the AI budget (RG-81) are on no path touched, so nothing new has to be proved about them.
+
+Versions read: expo-router 58.1.2, react-native-screens 4.31.0, React Native 0.88.2, Reanimated 4.7.1. Paths under `node_modules/` are those of `app/`.
+
+### What is known of the zoom
+
+| Fact | Source |
+| --- | --- |
+| The source is a mounted component, with an identifier of its own. Unmounted, it is no longer registered. | `expo-router/ios/LinkPreview/LinkZoomTransition.swift:27-43`, `:171`, `:186` |
+| Without a source, UIKit goes back to the centre of the screen. | https://github.com/expo/expo/issues/50690 (iOS 26.5 and 27.0), https://douglashill.co/zoom-transitions/; not in Apple's documentation |
+| A menu and a zoom can share a link: `Link.Trigger withAppleZoom`. | `expo-router/build/link/elements.js`, `LinkTrigger`; never tried in this app |
+| The handler of the link runs before it navigates, and `preventDefault` stops it. | `expo-router/build/link/useLinkToPathProps.js:55-81` |
+| Where a closing gesture may start can be bounded; without a zoom the hook does nothing. | `expo-router/build/link/zoom/usePreventZoomTransitionDismissal.ios.js:45-71` |
+| The screen below hears `transitionStart` when a closing starts, a pull included, and nothing more if the pull is called off. | `react-native-screens/ios/RNSScreen.mm:1614-1712`, `expo-router/build/react-navigation/native-stack/views/NativeStackView.native.js:413-431` |
+| After a zoom closes, the screen stops moving about 0.6 s before JavaScript hears of it. A touch meanwhile reaches JavaScript, navigates over a stale state, and is lost (0 of 5, against 5 of 5 after a push). | https://github.com/expo/expo/issues/42797, measured on react-native-screens 4.31.0, iOS 27.2 simulator; fix not merged: https://github.com/software-mansion/react-native-screens/pull/4711 |
+
+The last line corrects the design of `touch-and-depth`, which planned the settling « at `transitionEnd` »: it would come half a second after the card has landed.
+
+## Goals
+
+One brick for every card; nothing decided by a guess on how iOS behaves; each part can be dropped alone after the trial.
+
+## The trial (task 1)
+
+iPhone 18 Pro simulator, on a patch thrown away: `ItemCard`, `ForgottenBlock` and `CategoryTile` on a zoom, `!zoomed` out of `plays`, the neighbours and the settling in their simplest form, and a trace of the transition events and of the progress. Animations at normal speed, then slowed down where the eye hesitates. Each question is closed; « no » has its decision already.
+
+| # | Question | Yes | No |
+| --- | --- | --- | --- |
+| Q1 | On a card of « À lire » with its menu: does a touch grow the fiche, a long press show the menu, a swipe and the two buttons do what they do today? | D2 | `ItemCard` and `CategoryTile` keep the push. `ForgottenBlock`, without menu, still grows. Groups 5 and 6 lose the tiles. |
+| Q2 | Opened from « À lire » and closed by the button, the edge and a pull: does the fiche shrink calmly to the middle, over a page already up to date, without a flash or a jump? | D3 | « À lire » and « Remonté à la surface » keep the push of today. |
+| Q3 | As the card grows, is its place free of an empty frame or a shadow left alone? | nothing | `SwipeRow` drops its shadow from the touch on (`shape`), and Q3 is looked at again. |
+| Q4 | On the page of a category opened from its tile: does a pull from the middle sync, the left edge close, and are the bar and its colour whole, also after a closing called off? | D4 | The tiles keep the push; group 5 is dropped, and the tiles leave group 6. |
+| Q5 | Are the neighbours seen making room, and coming back, while the page grows and shrinks? | D6 | Group 5 is dropped with its delta: a movement nobody sees is not written. |
+| Q6 | Does the progress reach 1 as the card lands, by the button, the edge and a pull, and stay below 1 when a pull is called off? | D5 | Look at `transitionEnd` instead. If the settling is then seen as late, group 6 is dropped but for VoiceOver (6.4). |
+| Q7 | A second card touched as soon as the first is back: does it open, once, with the touch kept (D7), without a jump? | D7 | Group 3 is dropped, and the lost touch is told to Ghislain as a known limit. |
+| Q8 | Does the first screen that arrives inside a growing card read as one movement? | D8 | `!zoomed` stays in `plays`; the delta of `item-fiche` keeps its cover requirement only. |
+| Q9 | Do the tabs come back after a closing without a jump of the page? They wait for JavaScript, so some 0.6 s. | nothing | They are asked back at `transitionStart {closing: true}` of the fiche, and leave again at `gestureCancel` (`NativeStackView.native.js:450`): one task more in group 2. |
+
+The answers are written in this table. A « no » also removes its scenarios from the deltas, before group 2 starts.
+
+## Decisions
+
+### D1. What grows, and what keeps the push
+
+| Opens by growing | Keeps the push | Why the push |
+| --- | --- | --- |
+| Cards of « À lire », large and small; « Remonté à la surface » (new) | Rows of a list, « Tout <name> », types, tags, roots drawn as rows at the accessibility sizes | A thin row stretched to a screen is poor (Hill, above), and a list is gone through a hundred times |
+| The tile of a category without subcategory (new) | A tile that unfolds | A touch unfolds it, it opens nothing (RG-131) |
+| « Reprendre la lecture », « Plonger », the review (already) | The accesses, « Tout voir » | They open a list, not themselves |
+| | « Ouvrir » of a menu, « Reprendre » of the scene, links, the notification | No card under the finger |
+| | An event of the edition | `StoryRow` is a row until E10-15 |
+
+With reduced motion, everything is a push. Decided by the app, since what UIKit does with a zoom then is unverified.
+
+### D2. One brick
+
+- `ui/zoom.ts`, new: `useZoom(href)` tells whether what opens grows (`!useReducedMotion()`, the one line that makes every opening a push again), adds `opened: 'zoom'` to the parameters when it does, and gives the `onPress` of D7. Callers no longer write `opened` themselves.
+- `ui/ZoomLink` takes it; its three callers change only there.
+- `ui/ContextMenu` gets `opens?: { href: Href; ready?: () => void }`. Without it, nothing changes: the navigation is prevented and the row's own `onPress` decides. With it, the link goes to `href`, on `Link.Trigger withAppleZoom` when it grows. `ready` runs just before the opening, whichever way it is made.
+- `ContextMenu` with no action returns its child alone: with `opens`, it returns a `ZoomLink`.
+- **Each source is keyed by its item**, in `ResumeCard` and `ForgottenBlock` as in the lists. The identifier follows the component: without a key, a fiche shrinks into the card of the item that took the place, which « Reprendre la lecture » can do today.
+
+Rejected: `Link.AppleZoom` in each card (ten montages); `Link.AppleZoomTarget` on the cover of the fiche, to line up the pictures (one more alpha API; may come with `living-fiche`).
+
+### D3. A card that has gone: the fiche closes to the middle
+
+Opening an item to read makes it « En cours » (RG-75). It leaves « À lire » (RG-100) or « Remonté à la surface » (RG-151) and takes « Reprendre la lecture » (RG-101) while its fiche covers the page. Its card no longer exists when the fiche closes.
+
+| Way | Gain | Cost |
+| --- | --- | --- |
+| Push of today | Nothing to do | The cards touched most are those that do not open as chosen |
+| **Grow, then close to the middle** | The opening chosen; no rule touched, no code to hold anything; the page is ready before it is seen, so nothing moves under the eyes | The return says nothing of where the item went |
+| Card kept until the return | The full round trip of the mock-up | All of Aujourd'hui must be frozen, not one card: « Reprendre la lecture » changes above and pushes the page. Then the card settles and vanishes at once, and the page jumps |
+| Card kept until Aujourd'hui is left | The round trip, without the jump | An item « En cours » under « À lire »: against RG-100, so a rule to decide with Ghislain |
+
+**Recommended: the second.** It is the only one that gives the opening without a rule or a jump. The fallback is the first (Q2). The last is written here for the day he misses the return; it is not to be built without him.
+
+### D4. The tile and its page
+
+- `CategoryTile` gives `opens` when the category does not unfold: `href: '/list'`, and `ready` puts the scope (`useListPage().open`), as `useOpenLibrary` does first. That hook also empties the stack; from the shelves there is nothing above them to empty. The function lives in `openLibrary.ts`, which stays the only way to a list.
+- The page of a list calls `usePreventZoomTransitionDismissal` with `unstable_dismissalBoundsRect: { maxX: 32 }`, through `useClosesFromEdge()` in `ui/zoom.ts`. A closing then starts from the left edge only, and a pull is left to the refresh (ADR-0018, `library`). Opened by a push, the hook does nothing.
+- The tabs stay on that page, as today: `useWithoutTabs` is for where one reads.
+
+Rejected: refreshing by the button only on that page, which would take a gesture away from him.
+
+### D5. The card that settles
+
+- `ui/motion/Landing`, a view around the link and outside its source, with an optional `style` for the place it takes over (`DiveCard`, the tile). `movements.ts` gets `settle` (300 ms: 1 → 0.982 → 1, the OUT curve) and `ring` (620 ms: opacity 0.55 → 0, 22 points wider and higher).
+- It is armed when its card opens something by growing, and plays once at the landing. **Landing** is the first of: the progress of the transition at 1 after a `transitionStart {closing: false}` (`useTransitionProgress`, `react-native-screens/src/index.tsx:63`; native side `RNSScreen.mm:1935-1967`), or `transitionEnd {closing: false}`. The first is expected at the 340 ms UIKit declares; for a zoom this is **unverified** (Q6). The second is the net, and the only one jest can fire.
+- The ring is one bordered view, mounted while it plays only, under `DECORATION`, without touches. `transform` and `opacity` only; its scale comes from the size laid out.
+- Used by `ResumeCard`, `DiveCard`, `CategoryTile`. Not by `ItemCard` nor `ForgottenBlock`, whose card has gone, nor by `ReviewCard`, which flies away (`useDeck`, `usePassedInFiche`).
+- **VoiceOver**: at `transitionEnd`, `focusLater` on the card that opened. When that card has gone, today's behaviour is kept (`useLineFocus`). Where iOS puts the focus by itself is unverified, and the simulator does not tell.
+
+### D6. The neighbours
+
+- `features/library/shelves/parting.ts`: one shared value from 0 to 1 for the shelves, and the place touched (line, column). Pure `partingOf(line, column, touched)` gives the way each goes: the tile beside, 28 points to its side; a line above or below, 34 points up or down, a quarter less for each line further; opacity 0.25. `movements.ts` gets `aside` (460 ms).
+- One animated style a line, its panels included, and one for the tile beside. The tile touched never moves: it is the source, and UIKit reads its place at the return.
+- They leave at the touch, and come back at `transitionStart {closing: false}`, so also when a pull starts and is called off: they are then at rest under the page, where nobody sees them.
+- **Never left apart**: put at rest at the focus, at `transitionEnd`, and one second after the touch if the shelves still have the focus (the page did not open). At rest is the state drawn first.
+- Interrupted, the value starts from where it is (`withTiming` on the same shared value).
+
+### D7. A touch right after a return
+
+In `useZoom`, for a card and a tile alike. At a press:
+
+1. The screen has the focus: the link goes.
+2. It has not, and the last it heard is `transitionStart {closing: false}`: it is coming back. The navigation is prevented, and the opening is kept in one slot for the whole app, which the next touch replaces. At `focus`, it is made by `router.navigate`: a push, since only a press of the link can grow.
+3. It has not, otherwise: a second press while the screen opens. Prevented, as `useOpenLibrary` does with `over`.
+
+The slot is emptied when it is used and when the screen loses the focus. Rows keep today's behaviour: a push has no such delay, but a row touched after a zoom closes would be lost too; from Aujourd'hui and the shelves, what is touched next is mostly a card.
+
+Rejected: patching react-native-screens with the open pull request (a patch of a native library to carry at each version). When it is merged, step 2 no longer happens by itself.
+
+### D8. The fiche that arrives
+
+`plays` loses `!zoomed` (`FicheScreen.tsx:361`), so only the review keeps a first screen at its place. Otherwise the arrival of `fiche-redesign` would nearly disappear: a fiche never read is mostly opened from « À lire ». `coverStretches` keeps it (`:368`): under a zoom, a pull closes the fiche.
+
+### D9. What jest proves, and what it cannot
+
+| Jest | The simulator only |
+| --- | --- |
+| Which touch grows and which pushes, the screen and the tab reached, `ready` before the opening | The zoom itself, its calm, the bars |
+| Menu, swipe, buttons, double press, touch kept, last one alone | That UIKit lets these gestures live together |
+| Settling, ring and neighbours given to the engine, once, and their nets by `transitionEnd` and timers | That they are seen, and at the right time (progress) |
+| Reduced motion, labels, the focus asked for | Where VoiceOver really is: neither (daily use) |
+
+`renderApp` replaces the two bricks, which draw nothing natively. Its doubles call the real `useZoom` and note how each screen was opened; `startReturn()` fires `onWillAppear` on the screen below, `endReturn()` `onDismissed` then `onAppear`. The progress cannot be fired: a native `Animated.event` never writes its values in jest.
+
+## What is not as on the mock-up
+
+- The opening and the closing have the curve and the time of iOS, not 640 and 760 ms.
+- A card of « À lire » does not get its fiche back (D3).
+- Only the tiles and what they unfold make room, not the accesses nor the lists under them.
+
+## Vocabulary
+
+No term of `docs/glossary.md` changes. Two to add, for the code: « Pose » (`Landing`), what a card does when its screen is back in it; « Écart » (`parting`), the neighbours of a tile that make room. Both to be confirmed by `doc-keeper`.
+
+## Risks
+
+- **`Link.AppleZoom` is an alpha API**, advised against between two screens with a header, which is our case. It is used three times already without a complaint; one line goes back to the push.
+- **The return to the middle may feel poor** once used daily. Q2 looks at it once; he will tell. The fallback costs one property in two files.
+- **iOS may change the return without a source**: it is observed, not promised by Apple.
+- **The signal of the settling is unverified.** Its net plays late rather than never; Q6 decides.
+- **`ContextMenu` serves seven rows.** Without `opens`, its path is unchanged, and their tests stay as they are.
+
+## Migration
+
+None. Order: after PR 142. Groups 2 to 6 are each a commit; 3 to 6 can be dropped or reverted alone.
+
+## To look at on the simulator, at the end
+
+One pass, on the real code: the nine questions again, then a card touched while it settles, a second tile touched during the return of the first, both themes, the largest standard text size, and reduced motion.
