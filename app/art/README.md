@@ -1,6 +1,6 @@
 # Dessins de l'appli
 
-Les sources des dessins de Hippo : la mascotte, la ligne d'encre, les vagues, les motifs et l'icône. L'appli n'importe rien d'ici : elle embarque les images de `app/assets/art/` et `app/assets/icon/`, faites à l'avance ([ADR-0056](../../docs/adr/0056-dessins-en-images-preparees.md)).
+Les sources des dessins de Hippo : la mascotte, la ligne et le fil d'encre, les vagues, les motifs et l'icône. L'appli n'importe rien d'ici : elle embarque les images de `app/assets/art/` et `app/assets/icon/`, faites à l'avance ([ADR-0056](../../docs/adr/0056-dessins-en-images-preparees.md)).
 
 ## Refaire les images
 
@@ -22,20 +22,23 @@ Regarder les images avant de committer : aucun bord coupé, l'œil à sa place, 
 | `wave.svg`          | Une vague, pour les trois de la scène d'Aujourd'hui : `water`, l'eau, `edge`, son bord, `lines`, ses lignes fines. Trois images. Elle revient à elle-même tous les 200 points.                  |
 | `dive-line.svg`     | La ligne de « Plonger », d'un bord à l'autre de l'écran : la courbe que suit la mascotte (`crossing`, `ui/motion/line.ts`). L'appli l'étire et la retourne.                                     |
 | `dive-line-end.svg` | Sa fin : la même courbe jusqu'au milieu du fond, puis ce qui passe sous la mascotte endormie                                                                                                    |
+| `ink-thread.svg`    | Le fil d'encre, entre deux blocs d'Aujourd'hui : la même courbe (`crossing`), dans un intervalle de 72 points. L'appli l'étire et la retourne un bloc sur deux.                                 |
 | `patterns.mjs`      | Les courbes des motifs, calculées à partir d'un nombre                                                                                                                                          |
 | `icon/*.svg`        | L'icône (claire, sombre, teintée), 1 024 pixels, et le dessin du lancement, large de 440 points comme le plus large iPhone : 1 320 pixels                                                       |
 | `render.swift`      | Dessine un SVG en pixels                                                                                                                                                                        |
 | `png.mjs`           | Écrit ces pixels en PNG à palette, deux à quatre fois plus léger, sans différence visible                                                                                                       |
-| `build.mjs`         | Enchaîne le tout ; la taille de chaque image y est écrite                                                                                                                                       |
+| `*.test.js`         | Comparent les images à ce que l'appli en attend : `manifest` (les sources), `mascot` (la découpe), `eye` (la paupière), `sea`, `dive` et `thread` (les courbes)                                 |
+| `build.mjs`         | Enchaîne le tout ; la taille de chaque image y est écrite, sauf celle des poses qui ondulent (`mascotCut.ts`)                                                                                   |
 
 Un dessin d'une seule couleur (lignes, vagues, motifs) est un **masque** : sa couleur ne compte pas, l'appli le teinte.
 
 ## Changer
 
 - **Une couleur ou une forme de la mascotte** : son SVG, puis `make art`.
-- **Un dessin montré plus grand** : sa hauteur en points dans `build.mjs` (trois pixels par point, deux pour les motifs), puis `make art`.
+- **Un dessin montré plus grand** : sa hauteur en points dans `build.mjs` (trois pixels par point, deux pour les motifs), ou sa taille dans `mascotCut.ts` pour une pose qui ondule, puis `make art`.
 - **D'animal** : les quatre poses dans `mascot/`, `app/src/ui/art/mascotPoses.ts` (proportions, place de l'œil, mouvement) et `mascotCut.ts` (taille des images, découpe du corps), puis `make art`. Rien d'autre ne connaît sa forme.
-- **La découpe du corps** : les poses qui ondulent sont onze images, la tête et dix bandes ; `asleep` reste entière. `app/src/ui/art/mascotCut.ts` la dit, à l'appli comme à `build.mjs`. Puis `make art`, qui écrit aussi `mascotPieces.ts` ; enlever à la main les images qui ne servent plus. `mascot.test.js` compare les images à ce que l'appli attend.
+- **La découpe du corps** : les poses qui ondulent sont onze images, la tête et dix bandes ; `asleep` reste entière. `app/src/ui/art/mascotCut.ts` la dit, à l'appli comme à `build.mjs`. Puis `make art`, qui écrit aussi `mascotPieces.ts` ; enlever à la main les images qui ne servent plus. `mascot.test.js` compare les images à ce que l'appli attend. Découpées, ces poses pèsent 245 Ko au lieu de 184 (25 décembre 2026).
 - **Une vague** : `wave.svg`, sans toucher à sa période, à sa hauteur ni à sa ligne sans changer `WAVE` dans `app/src/features/today/scene/Wave.tsx`. `sea.test.js` compare les deux.
 - **La ligne de « Plonger »** : sa courbe ne change pas sans `crossing`, ni ses proportions sans `DIVE_LINE` (`app/src/features/library/dive/DiveLine.tsx`) ; `dive.test.js` compare les trois. Sous la mascotte endormie, le trait est libre.
+- **Le fil d'encre** : sa courbe ne change pas sans `crossing`, ni sa taille, son trait et ses deux bouts sans `THREAD` (`app/src/ui/motion/thread.ts`). `thread.test.js` les compare, et vérifie que le petit hippocampe sort tout entier de l'intervalle avant de passer derrière un bloc : à revoir si `SWIMMER` (`app/src/ui/art/ThreadMascot.tsx`) change.
 - **Un motif** : `SEEDS` dans `patterns.mjs`. Le changer change les courbes d'éléments déjà vus.

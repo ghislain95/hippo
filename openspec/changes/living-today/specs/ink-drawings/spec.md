@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: The body of the mascot undulates as one drawing
-Awake, reading or diving, the mascot SHALL undulate from the neck to the tail, the more the nearer to the tail, its head keeping its shape; asleep it SHALL not. It MUST look like one drawing at every moment: no part missing, no step in its outline. At rest its body SHALL have the shape it has at the start and at the end of a movement, so that it neither starts nor stops with a jump (ADR-0051, ADR-0056).
+Awake, reading or diving, wherever it moves by itself, the mascot SHALL undulate from the neck to the tail, the more the nearer to the tail, its head keeping its shape; asleep it SHALL not, nor on the line of « Plonger », which the scroll alone moves. It MUST look like one drawing at every moment: no part missing, no step in its outline. At rest its body SHALL have the shape it has at the start and at the end of a movement, so that it neither starts nor stops with a jump (ADR-0051, ADR-0056).
 
 #### Scenario: The body undulates and the head does not
 - **GIVEN** the mascot awake on the screen shown
@@ -26,7 +26,7 @@ Awake, reading or diving, the mascot SHALL undulate from the neck to the tail, t
 ## MODIFIED Requirements
 
 ### Requirement: The mascot moves only while it is seen
-Shown on a screen, the mascot SHALL move slowly in its place: awake it rises, sinks and undulates, asleep it breathes, reading it sways and undulates less, diving it undulates and goes only where its screen takes it. With its eyes open it SHALL blink from time to time. It SHALL come to rest, and cost nothing, when its screen is no longer the one shown, when the app leaves the foreground, when it is scrolled out of sight, and after one minute; it moves again when it is next shown. With reduced motion it MUST NOT move nor blink.
+Shown on a screen, the mascot SHALL move slowly in its place: awake it rises, sinks and undulates, asleep it breathes, reading it sways and undulates less, diving it undulates; where the scroll alone moves it, it goes only where its screen takes it. With its eyes open it SHALL blink from time to time. It SHALL come to rest, and cost nothing, when its screen is no longer the one shown, when the app leaves the foreground, when it is scrolled out of sight, and after one minute; it moves again when it is next shown. With reduced motion it MUST NOT move nor blink.
 
 #### Scenario: The awake mascot moves and blinks
 - **GIVEN** the mascot awake on the screen shown

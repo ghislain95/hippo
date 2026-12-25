@@ -1,6 +1,6 @@
 {
   "sources": {
-    "build.mjs": "706de080734961f0a8c7bfe974c8f0cb9a943afa8727b9d6946b051961472f0e",
+    "build.mjs": "7fabf6427dfb0be9a8e90f6924479ab9ae9a46f0659e1e4bb994a97cef9e142b",
     "dive-line-end.svg": "81033fd9601ec1c4f5402e4c56fb84f180cf5b73d9ef8fc9cac2ffd9ac0a3564",
     "dive-line.svg": "78c341b1c656b36472f2e2d83597ff1de2c3fc222d15246d3773e84d370ec383",
     "icon/dark.svg": "a502277611d46b66fc844091614c6a01aa21e6b25dfa9ad69c2d960e2e571a62",
@@ -9,6 +9,7 @@
     "icon/splash-light.svg": "4b5080a76aa14c38c60f4f5306be833f14cd51e167c4d9ed73db66b535fea597",
     "icon/tinted.svg": "56d2b03e9956678395d04fac1ffeffe5ae77df73fb5330550f2f26d4c04c01be",
     "ink-line.svg": "14d438040ede2c6ce4df975907e8bfd4f6fbcb1e3f3018ea51ae535b927b09ea",
+    "ink-thread.svg": "93618981928d5332223dda302b837de415ae2883466f0305a5c743eab1790e5e",
     "mascot/asleep.svg": "0457e3daeffa2d5ebd6cf1df4e2d86e874aae6c36c4920fdef29dbc96a8120e3",
     "mascot/awake.svg": "587848fa9f69ef9fb936785eb7ef6b6ae41e59be05b236c3dd6aab14aeb6aa57",
     "mascot/diving.svg": "c0204d3051fb3bf4acf3b6858952942028ab8c4359c58f6b30bc86c09d6f89f9",
@@ -404,6 +405,11 @@
       "sha256": "46bd5bf6e1dd9fb305f414832e63f0e4eb6cd95b5a4df3dd1f27629b5878bbd5",
       "width": 642,
       "height": 840
+    },
+    "art/ink-thread.png": {
+      "sha256": "48886f3cbcd3f28d9205ee7b694c5a188d8ce6b99874586823ba2393e059bb16",
+      "width": 1179,
+      "height": 216
     },
     "art/pattern-1.png": {
       "sha256": "58370f68630dde88f5b4a427da6b58508a04e344bb3eee95c3b33e11875745be",

@@ -22,6 +22,10 @@ type Props = {
   pages: KeptPages | null;
 };
 
+/** Whether an edition has something to say of the followed events: « Tu suis » is there. */
+export const hasFollowed = ({ followed = [], followed_quiet: quiet }: Edition): boolean =>
+  followed.length > 0 || quietLine(quiet, 0) !== null;
+
 /**
  * « Tu suis » (RG-129, news-follow design D14): the next steps of the followed events on the page,
  * all of them but those dismissed (RG-133), then how many followed events stayed quiet, or that
@@ -36,7 +40,7 @@ export function FollowedSection({ edition, states, gestures, reducedMotion, page
   const dismissed = all.filter((story) => stateOf(states, story).dismissed);
   const quiet = quietLine(edition.followed_quiet, all.length);
   const { lines, leftAt, endLine } = useLineFocus(steps.map(lineKey), null);
-  if (all.length === 0 && quiet === null) {
+  if (!hasFollowed(edition)) {
     return null;
   }
   return (

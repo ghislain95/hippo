@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   AppState,
@@ -60,6 +60,15 @@ function createColumn(parent: Column | null): Column {
   };
 }
 
+/** A view that is followed and never hidden (`usePlaceInPage`). */
+type Followed = {
+  /** How far down the content it starts; not a number until it is laid out, and the columns around it. */
+  top: SharedValue<number>;
+  /** How many of the followed views are above it. */
+  rank: SharedValue<number>;
+  place: Column;
+};
+
 /** What moves a part, on the UI thread. */
 type Part = {
   /** How far from its top the screen is when the top of the part comes into view. */
@@ -77,6 +86,10 @@ export type Reveals = {
   placed: (part: Part, place: Place, column?: Column | null) => void;
   /** A column inside the one of the screen is laid out elsewhere: its parts with it. */
   columnMoved: () => void;
+  /** To tell a view where it is in the content, until the function it gives back is called. */
+  follow: (view: Followed) => () => void;
+  /** One of them is laid out: the others with it, for their ranks. */
+  find: () => void;
   /** What the user sees, each time the screen is laid out. */
   measure: (area: VisibleArea) => void;
   /** The user scrolls: what is not hidden yet never is. */
@@ -93,6 +106,7 @@ export type Reveals = {
 /** Outside React: where a part is, and whether it waits, draw nothing. */
 function createReveals(position: ScrollDistance, stoppedAt: SharedValue<number>) {
   const places = new Map<Part, Place & { column: Column | null }>();
+  const followed = new Set<Followed>();
   /** Those decided for: once each, at the opening. */
   const decided = new Set<Part>();
   let area: VisibleArea | null = null;
@@ -117,6 +131,24 @@ function createReveals(position: ScrollDistance, stoppedAt: SharedValue<number>)
     }
   };
 
+  /** Where the followed views are now, from top to bottom: one that comes or goes changes the ranks. */
+  const find = () => {
+    [...followed]
+      .flatMap((view) => {
+        const top = view.place.top();
+        return area === null || top === null ? [] : [{ view, top: area.top + top }];
+      })
+      .sort((a, b) => a.top - b.top)
+      .forEach(({ view, top }, rank) => {
+        view.top.set(top);
+        view.rank.set(rank);
+      });
+  };
+  const lookAgain = () => {
+    places.forEach(look);
+    find();
+  };
+
   return {
     position,
     stoppedAt,
@@ -132,10 +164,19 @@ function createReveals(position: ScrollDistance, stoppedAt: SharedValue<number>)
       places.set(part, placed);
       look(placed, part);
     },
-    columnMoved: () => places.forEach(look),
+    columnMoved: lookAgain,
+    find,
+    follow: (view: Followed) => {
+      followed.add(view);
+      find();
+      return () => {
+        followed.delete(view);
+        find();
+      };
+    },
     measure: (given: VisibleArea) => {
       area = given;
-      places.forEach(look);
+      lookAgain();
     },
     touch: () => {
       phase = 'over';
@@ -218,6 +259,28 @@ export function RevealColumn({ onLayout, ...props }: ViewProps) {
       />
     </ColumnContext.Provider>
   );
+}
+
+/**
+ * Where a view is in the content of a screen, on the UI thread, and its rank among those that ask, from
+ * the top: for what is drawn there as the screen is scrolled (`ui/art/InkThread`). `onLayout` goes to
+ * the view, whose parent is the one of a part (`Reveal`). It is never hidden.
+ */
+export function usePlaceInPage(): Pick<Followed, 'top' | 'rank'> & Pick<ViewProps, 'onLayout'> {
+  const reveals = useContext(RevealsContext);
+  const column = useContext(ColumnContext);
+  const top = useSharedValue(Number.NaN);
+  const rank = useSharedValue(0);
+  const [view] = useState<Followed>(() => ({ top, rank, place: createColumn(column) }));
+  useEffect(() => reveals?.follow(view), [reveals, view]);
+  const onLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      view.place.moved(event.nativeEvent.layout.y);
+      reveals?.find();
+    },
+    [reveals, view],
+  );
+  return { top: view.top, rank: view.rank, onLayout };
 }
 
 type Props = {

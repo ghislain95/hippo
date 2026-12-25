@@ -31,7 +31,7 @@ Under the scene, an ink thread SHALL cross the page in the room before the editi
 - **THEN** they are those of its blocks, and nothing of the thread
 
 ### Requirement: The thread is drawn by the scroll
-The thread SHALL be drawn as the page is scrolled, its tip at one height of the screen, stop when the page stops, and go back up with it. At the end of the page the whole thread SHALL be drawn, however little is under its last room. No image SHALL be made nor drawn again by the scroll, and nothing SHALL move once the page is still (ADR-0051).
+The thread SHALL be drawn as the page is scrolled, its tip at one height of the screen, stop when the page stops, and go back up with it. At the end of the page the whole thread SHALL be drawn, however little is under its last room. No image SHALL be made nor drawn again by the scroll, and nothing SHALL move once the page is still, save when a block that comes under its end makes it longer: the tip then goes to its new place by itself, in less than a third of a second (ADR-0051).
 
 #### Scenario: The tip stops with the finger and goes back with it
 - **GIVEN** Aujourd'hui scrolled until the tip is in the middle of a room
@@ -43,13 +43,18 @@ The thread SHALL be drawn as the page is scrolled, its tip at one height of the 
 - **WHEN** each is shown at its end
 - **THEN** every crossing is drawn whole
 
+#### Scenario: A page that grows under its end takes the tip back gently
+- **GIVEN** Aujourd'hui at its end, the whole thread drawn
+- **WHEN** one more block, or many, come under the last one
+- **THEN** the tip goes back up in less than a third of a second, not in one image, and as gently however much came; no mascot is seen on its way
+
 #### Scenario: The scroll draws no room again
 - **GIVEN** Aujourd'hui with all its blocks
 - **WHEN** it is scrolled from its top to its end by forty steps
 - **THEN** no block and no room of the thread was rendered again
 
 ### Requirement: The mascot swims at the tip of the thread
-In a room, the mascot SHALL dive at the tip of the thread, turned to where it goes, its body undulating with the way it has made: it stops when the finger does. Behind a block it is not seen. It SHALL be there only once the mascot of the scene has gone under the bar, and touching it does nothing (ADR-0051).
+In a room, the mascot SHALL dive at the tip of the thread, turned to where it goes, its body undulating with the way it has made: it stops when the finger does, and leaves while the page is thrown faster than the eye follows. Behind a block it is not seen. It SHALL be there only once the mascot of the scene has gone under the bar, and touching it does nothing (ADR-0051).
 
 #### Scenario: The mascot is on the thread
 - **GIVEN** Aujourd'hui scrolled past its scene
@@ -60,6 +65,11 @@ In a room, the mascot SHALL dive at the tip of the thread, turned to where it go
 - **GIVEN** Aujourd'hui at its top, with the edition right under its scene
 - **WHEN** the tip goes through the first room while the mascot of the scene is still seen
 - **THEN** the thread is drawn there without a mascot
+
+#### Scenario: Thrown, the page has no mascot on its thread
+- **GIVEN** Aujourd'hui scrolled past its scene
+- **WHEN** the page is thrown so fast that a room goes by in less than a tenth of a second, then slows down
+- **THEN** the mascot leaves the thread, which is drawn as before, and is back once the page is slower
 
 #### Scenario: The mascot of the thread rests with the page
 - **GIVEN** the mascot in the middle of a room

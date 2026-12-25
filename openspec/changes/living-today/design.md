@@ -57,7 +57,7 @@ The angles do not depend on the size.
 
 `moves={false}` in « Plonger » (`DiveMascot`): its diver gets the strips, still. It undulates with E10-17's change on the library.
 
-*Discarded*: Skia or a mesh (Ghislain, question 1; ADR-0056); whole strips as in the mock-up (steps); one shared value and ten `useAnimatedStyle` (ten worklets a frame where CSS animations run in C++); strips cut by `make art`, kept as the way out if clipping is what costs (D9).
+*Discarded*: Skia or a mesh (Ghislain, question 1; ADR-0056); whole strips as in the mock-up (steps); one shared value and ten `useAnimatedStyle` (ten worklets a frame where CSS animations run in C++); strips cut on the phone, the first version (above).
 
 ### D2 — The sky of the minute
 
@@ -105,8 +105,8 @@ Under water by the scroll: at `depth = (mascot − tail) / 2 / 0.62`, half of th
 
 The texts of the edition are written flat on the page: a line from top to bottom would go behind them. The thread is therefore drawn **only in the rooms between the blocks**; it goes on in the mind behind each. A room is always 72 points high, whatever the length of the edition: a long page costs what a short one does, and nothing is measured but the place of each room.
 
-- **`ThreadGap`** (`ui/art/InkThread.tsx`), before each block; it draws nothing and takes nothing outside a `ThreadScope`. `EditionView` puts one between its sections: the previous mornings, which have no scope, do not change. In place of the 24 points between two blocks: 48 more a room, 290 on a full page.
-- **The drawing**: one new source, `app/art/ink-thread.svg`, 393 × 72, a stroke of 3 points from 15 % to 85 % of the width, tinted `accent`, mirrored every other room. Its curve is `crossing(t)` of `ui/motion/line.ts`; a test of `app/art` compares the two, as `dive.test.js` does.
+- **`ThreadGap`** (`ui/art/InkThread.tsx`), before each block; it draws nothing and takes nothing outside a `ThreadScope`. `EditionView` puts one between its sections: the previous mornings, which have no scope, do not change. In place of the 16 or 24 points between two blocks: 48 or 56 more a room, 320 on a full page. A room fades into the page over 14 points at its two ends: what goes behind a block is not cut there.
+- **The drawing**: one new source, `app/art/ink-thread.svg`, 393 × 72, a stroke of 3 points from 15 % to 85 % of the width, tinted `accent`, mirrored every other room; the first one starts from the right, where the mascot of the scene goes under. Its curve is `crossing(t)` of `ui/motion/line.ts`; a test of `app/art` compares the two, as `dive.test.js` does.
 - **Its side** is given by its rank among the rooms laid out, from top to bottom: a block that goes away leaves no two crossings on the same side.
 - **How it is drawn**: two views, a frame that slides up and clips, its content that slides down as much. `transform` alone, no image drawn again.
 
@@ -123,14 +123,17 @@ function drawnOf(tip: number, top: number, height: number): number;
 
 - The tip is at 60 % of what is seen of the page, and goes down to all of it over the last 300 points: the last rooms are always drawn at the end, and a page that does not scroll has its thread whole.
 - On the mock-up it follows with a delay. Not here: « it stops when the finger stops » (the rule of « Plonger »), and nothing runs once the page is still.
-- **Where a room is** comes from `Reveal`: `useShowsAt()` gives `showsAt` and `onLayout`, through the same nested columns, for a view that is followed and never hidden. `usePageScroll` gives the height seen and the end of the page (`onContentSizeChange`).
+- **Where a room is** comes from `Reveal`: `usePlaceInPage()` gives its place in the page and its rank, through the same nested columns, for a view that is followed and never hidden. `usePageScroll` gives the height seen and the end of the page (`onContentSizeChange`).
+- A block that comes under the end the user is at moves the end away. The height of the page then slides over the 300 points that the tip follows (`timingOf('move')`), whatever more there is, or the tip would jump back. It goes faster than a mascot can be followed: the swimmer leaves meanwhile, as when the page is thrown (D8). Only when the page grows and is scrolled into its last 300 points, where the end leads the tip: as it opens, higher up, or when a block leaves, the value is set at once.
 - Each value is in a `useDerivedValue`, held between 0 and 1, so that a room the tip is not in writes nothing (as `useGlide`).
 
 ### D8 — Who swims there
 
-A mascot diving, 48 points long, with **five** strips, two of its ten images each, led by the tip and not by the time: it undulates because the page goes. It is clipped by its room, so it goes under the block above and the block below. It turns to the side of the crossing.
+A mascot diving, 48 points long, with **five** strips, two of its ten images each, led by the tip and not by the time: it undulates because the page goes. It is clipped by its room, so it goes under the block above and the block below. It leans with the line, 34° at most, and undulates once every 48 points of the page; so small, its wave is 2.5 times larger, or it would not be seen.
 
-« Never two at once »: it is seen only once the bar has turned to the water (`onWater`), which has then covered the one of the scene. The first room, right under the scene, goes by before: it has its thread, without a mascot. A single tip is in one room at a time.
+« Never two at once »: a room has it only when the tip comes into it once the page has passed the point where the bar turns to the water, which has then covered the one of the scene. Bound to the room and not to the bar, a page that is scrolled never makes it appear halfway down one. The first room, right under the scene, goes by before: it has its thread, without a mascot. A single tip is in one room at a time.
+
+Thrown, the page has no swimmer. In the middle of a room it goes sideways six times as fast as the page: at the 1.5 points a millisecond of « Plonger » it would jump 73 points an image, more than its length. It leaves (`useTurn`) while a room goes by in less than a tenth of a second, 0.72 point a millisecond, and fades back in where the tip is, in the middle of a room if the page stops there. `useAlongLine` and the thread measure it with the same hook, `useFollowed`, each with its limit. It is the speed of the page, not of the tip, which goes 1.9 times as fast over the last 300 points: measured there, the swimmer would leave the last room at 0.38 point a millisecond, slower than one reads.
 
 Reduced motion: the thread whole, no swimmer. Accessibility text sizes: no `ThreadGap` at all.
 
@@ -147,6 +150,7 @@ Reanimated writes all the views moved in a frame in one commit (`NativeModules/R
 | The scene scrolled | 25 by day, 27 at dusk, in two commits |
 | An answer or a passage under water | 7 more for 2 s, 9 when bubbles still rise |
 | The page past the scene, scrolled | 8, in the room the tip is in; 0 between two |
+| A page thrown | 6 more for 0.2 s as the swimmers leave, then as they are back |
 | After a minute, page still, another screen, app behind | 0 |
 
 **Budget**, on the iPhone, release build, at 120 Hz (8.3 ms a frame): 2 ms a frame of the main thread at most while the scene is still, and no hitch seen nor recorded while it is scrolled.
@@ -196,7 +200,7 @@ To measure again, once, with the thread, in the pose `reading`: the scene of bef
 - **A seam seen on a leaning strip**: smoothing is hidden by one point of overlap; to look at closely, at 268 and at 48 points.
 - **A tired sea**: the more it moves, the more the minute of `useAmbient` matters. It does not change.
 - **`make art` runs on a Mac only**: the PNG is committed, as the others.
-- **The rooms add 290 points of scroll** on a full page.
+- **The rooms add 320 points of scroll** on a full page.
 
 ## Migration
 

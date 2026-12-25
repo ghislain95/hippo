@@ -12,7 +12,7 @@ Today the mascot goes up and down in one block, 4 points each way, and does not 
 
 ## What Changes
 
-- **The body of the mascot undulates**, from the neck to the tail, wherever it is shown awake, reading or diving: the same drawing, cut by `make art` into a head and ten strips that slide and lean. No image is redrawn while it moves.
+- **The body of the mascot undulates**, from the neck to the tail, wherever it moves by itself awake, reading or diving (the one of « Plonger » keeps its shape until the change on the library): the same drawing, cut by `make art` into a head and ten strips that slide and lean. No image is redrawn while it moves.
 - **The sky and the sea go through the day without a jump**: the colours between two hours are drawn every minute, the sun sets, the moon rises, the stars twinkle, the light glitters under the sun and moves on the water.
 - **The mascot answers the finger** in four ways, in turn: a loop, bubbles, a dive, a sway, each with a light tap.
 - **It leaves bubbles** as it goes under the water by the scroll, and as it comes back.
@@ -44,10 +44,10 @@ Today the mascot goes up and down in one block, 4 points each way, and does not 
 ## Impact
 
 - **AI cost, private items, persisted data, API contract, migration, prompt and fiche schemas**: none.
-- **Dependencies**: none, npm or native. One new drawing, made by `make art` on a Mac. The app is not rebuilt natively.
+- **Dependencies**: none, npm or native. One new drawing, made by `make art` on a Mac; the drawings of `app/assets/art` go from 613 to 679 KB, most of it the body cut in pieces. The app is not rebuilt natively.
 - **Battery**: more views move while the scene is seen, for a minute at most, as today. It is measured on the iPhone before the merge, with a budget and four steps down (`design.md`, D9).
 - **Order of merges**: `glass-bars` first. Nothing else.
-- **What is lost**: 48 points of scroll for each room of the thread, some 290 on a full page. The night is complete at 22:00, not 21:30.
+- **What is lost**: 48 or 56 points of scroll for each room of the thread, some 320 on a full page. The night is complete at 22:00, not 21:30.
 - **User QA: yes**, by daily use.
 
 ## Decided by Ghislain

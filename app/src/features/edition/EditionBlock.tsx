@@ -8,6 +8,7 @@ import { listedFollows } from '@/features/follow/view';
 import { activeCount } from '@/features/offline/follows';
 import type { ShownEdition } from '@/features/offline/useEditions';
 import { useFollows } from '@/features/offline/useFollows';
+import { ThreadGap } from '@/ui/art/InkThread';
 import { Icon } from '@/ui/Icon';
 import { RevealColumn } from '@/ui/motion/Reveal';
 import { Notice } from '@/ui/Notice';
@@ -31,7 +32,8 @@ type Props = {
  * What Aujourd'hui shows of the morning editions (RG-122, RG-124): the one of the day, or the one of
  * yesterday until it is there, under what is known of it from 05:00 (edition-redesign design D7),
  * or that alone; then the ways to the followed events (RG-128), when there is any, to the
- * previous mornings and to « Ta veille ». Nothing before any edition.
+ * previous mornings and to « Ta veille ». Nothing before any edition: the ink thread that comes before
+ * the block is told here, in the column of the screen.
  */
 export function EditionBlock({ now, held, onFinished, onChanged }: Props) {
   const theme = useTheme();
@@ -55,37 +57,43 @@ export function EditionBlock({ now, held, onFinished, onChanged }: Props) {
     return null;
   }
   return (
-    <RevealColumn testID="edition" style={{ gap: theme.spacing.sm }}>
-      {shown.kind === 'edition' && shown.awaited !== null ? (
-        <Notice icon="newspaper" text={awaitedText(shown.awaited, true)} />
-      ) : null}
-      {shown.kind === 'missing' ? (
-        shown.why === null ? null : (
-          <Notice icon="newspaper" text={awaitedText(shown.why, false)} />
-        )
-      ) : stored === null ? (
-        <Notice icon="newspaper" text={editionTexts.gone} />
-      ) : (
-        <MorningEdition
-          key={version}
-          stored={stored}
-          past={shown.past}
-          onFinished={onFinished}
-          onReadElsewhere={onChanged}
-        />
-      )}
-      {follows.length === 0 ? null : (
-        <BlockLink
-          label={lineText(activeCount(follows))}
-          highlighted
-          onPress={() => router.navigate('/follows')}
-        />
-      )}
-      {shown.others ? (
-        <BlockLink label={editionTexts.pastMornings} onPress={() => router.navigate('/editions')} />
-      ) : null}
-      <BlockLink label={editionTexts.news} onPress={() => router.navigate('/news')} />
-    </RevealColumn>
+    <>
+      <ThreadGap gap="lg" />
+      <RevealColumn testID="edition" style={{ gap: theme.spacing.sm }}>
+        {shown.kind === 'edition' && shown.awaited !== null ? (
+          <Notice icon="newspaper" text={awaitedText(shown.awaited, true)} />
+        ) : null}
+        {shown.kind === 'missing' ? (
+          shown.why === null ? null : (
+            <Notice icon="newspaper" text={awaitedText(shown.why, false)} />
+          )
+        ) : stored === null ? (
+          <Notice icon="newspaper" text={editionTexts.gone} />
+        ) : (
+          <MorningEdition
+            key={version}
+            stored={stored}
+            past={shown.past}
+            onFinished={onFinished}
+            onReadElsewhere={onChanged}
+          />
+        )}
+        {follows.length === 0 ? null : (
+          <BlockLink
+            label={lineText(activeCount(follows))}
+            highlighted
+            onPress={() => router.navigate('/follows')}
+          />
+        )}
+        {shown.others ? (
+          <BlockLink
+            label={editionTexts.pastMornings}
+            onPress={() => router.navigate('/editions')}
+          />
+        ) : null}
+        <BlockLink label={editionTexts.news} onPress={() => router.navigate('/news')} />
+      </RevealColumn>
+    </>
   );
 }
 

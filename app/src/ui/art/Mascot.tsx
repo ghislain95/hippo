@@ -18,7 +18,7 @@ const BLINK = { every: 5_400, closed: 130 };
 
 type DrawingProps = {
   pose: Pose;
-  /** In points; its width follows. Sharp up to the size of `app/art/build.mjs`. */
+  /** In points; its width follows. Sharp up to the size of its images (`mascotCut.ts`). */
   height: number;
   /** What is behind it, when that is not the page: a night sky is dark in the light theme too. */
   ground?: 'light' | 'dark';

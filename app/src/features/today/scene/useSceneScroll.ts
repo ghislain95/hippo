@@ -27,6 +27,11 @@ export type SceneScroll = {
   onWaterLayout: (event: LayoutChangeEvent) => void;
   /** The bar is on the water of the scene, not on its sky any more: what is written on it follows. */
   onWater: Crossed;
+  /**
+   * How far the page is scrolled when it turns to it: nothing of the mascot of the scene is seen from
+   * there on. Not a number until the scene is laid out.
+   */
+  passage: ScrollDistance;
   /** The mascot hops once the page is back at its top, unless a finger takes it before. */
   greets: SharedValue<boolean>;
 };
@@ -49,13 +54,21 @@ export function useSceneScroll(): SceneScroll {
     [water],
   );
   const sizes = stripSizes(useWindowDimensions(), bar);
-  const beyond = useDerivedValue(() => {
+  const passage = useDerivedValue(() => {
     const place = water.get();
-    return place === null ? Number.NaN : depth.get() - passageOf(place, bar, sizes).water;
+    return place === null ? Number.NaN : passageOf(place, bar, sizes).water;
   });
-  const onWater = useCrossed(beyond);
+  const onWater = useCrossed(useDerivedValue(() => depth.get() - passage.get()));
   // Reanimated's own never change; its mock gives others at each drawing.
-  const [values] = useState({ position, distance, depth, water, onWater, greets });
+  const [values] = useState({
+    position,
+    distance,
+    depth,
+    water,
+    onWater,
+    passage,
+    greets,
+  });
   return useMemo(() => ({ ...values, bar, onWaterLayout }), [values, bar, onWaterLayout]);
 }
 

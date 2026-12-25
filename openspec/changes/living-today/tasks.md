@@ -31,21 +31,21 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided by 
 
 ## 5. The ink thread
 
-- [ ] 5.1 Failing tests: on `tipOf` and `drawnOf`, « The tip stops with the finger and goes back with it », « The whole thread is there at the end of the page »; `app/art/thread.test.js`, the drawing against `crossing`.
-- [ ] 5.2 `app/art/ink-thread.svg`, `make art`, `ui/motion/thread.ts`, `useShowsAt` in `ui/motion/Reveal.tsx`, its tests as they are (D6, D7).
-- [ ] 5.3 Failing tests on the screen: « The thread crosses from side to side », « A block that is not there leaves no thread », « The thread is never behind a text », « The previous mornings have no thread », « VoiceOver does not meet the thread », « The scroll draws no room again », « With reduced motion the thread is whole and still », « At the accessibility text sizes there is no thread »; « Aujourd'hui is in order » and those of « The blocks under the scene enter once » as they are.
-- [ ] 5.4 `InkThread` (`ThreadScope`, `ThreadGap`), `TodayScreen`, `usePageScroll`, `EditionView` (D6).
-- [ ] 5.5 Failing tests: « The mascot is on the thread », « The mascot of the thread waits for the one of the scene », « The mascot of the thread rests with the page », « Aujourd'hui never shows two mascots at once »; « Aujourd'hui has one mascot » as it is.
-- [ ] 5.6 The swimmer (D8).
+- [x] 5.1 Failing tests: on `tipOf` and `drawnOf`, « The tip stops with the finger and goes back with it », « The whole thread is there at the end of the page »; `app/art/thread.test.js`, the drawing against `crossing`.
+- [x] 5.2 `app/art/ink-thread.svg`, `make art`, `ui/motion/thread.ts`, `usePlaceInPage` in `ui/motion/Reveal.tsx`, its tests as they are (D6, D7).
+- [x] 5.3 Failing tests on the screen: « The thread crosses from side to side », « A block that is not there leaves no thread », « The thread is never behind a text », « The previous mornings have no thread », « VoiceOver does not meet the thread », « The scroll draws no room again », « With reduced motion the thread is whole and still », « At the accessibility text sizes there is no thread »; « Aujourd'hui is in order » and those of « The blocks under the scene enter once » as they are.
+- [x] 5.4 `InkThread` (`ThreadScope`, `ThreadGap`), `TodayScreen`, `usePageScroll`, `EditionView` (D6).
+- [x] 5.5 Failing tests: « The mascot is on the thread », « The mascot of the thread waits for the one of the scene », « The mascot of the thread rests with the page », « Aujourd'hui never shows two mascots at once », « Thrown, the page has no mascot on its thread », « A page that grows under its end takes the tip back gently »; « Aujourd'hui has one mascot » as it is.
+- [x] 5.6 The swimmer (D8).
 
 ## 6. Documentation
 
-- [ ] 6.1 `docs/glossary.md` (« Fil d'encre », « Moment », « Mascotte »), `docs/spec-v1.md` (the scene, the page of Aujourd'hui), `docs/dev/conventions-app.md` (« Interface »: a body in strips, a thread between blocks, what a loop costs), `docs/dev/testing.md` (strips, a loop read at a moment), `app/art/README.md`, `app/CLAUDE.md` if a rule is new, `docs/backlog.md` (E10-17 and its changes).
+- [x] 6.1 `docs/glossary.md` (« Fil d'encre », « Moment », « Mascotte »), `docs/spec-v1.md` (the scene, the page of Aujourd'hui), `docs/dev/conventions-app.md` (« Interface »: a body in strips, a thread between blocks, what a loop costs), `docs/dev/testing.md` (strips, a loop read at a moment), `app/art/README.md`, `app/CLAUDE.md` if a rule is new, `docs/backlog.md` (E10-17 and its changes).
 
 ## 7. Integration checks
 
 - [ ] 7.1 `make check` is green.
-- [ ] 7.2 `code-reviewer` on the uncommitted diff, `/web-design-guidelines` and `/review-animations`, findings settled.
+- [x] 7.2 `code-reviewer` on the uncommitted diff, `/web-design-guidelines` and `/review-animations`, findings settled.
 - [ ] 7.3 The check of `design.md` (« To measure and to look at on a device »), once, its figures written in D9.
 - [ ] 7.4 `/opsx:verify`: every scenario of the deltas named by a test.
 - [ ] 7.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
