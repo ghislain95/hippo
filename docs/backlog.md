@@ -673,7 +673,7 @@ Validée par Ghislain sur maquette le 22 décembre 2026. La direction artistique
 | E10-14 | « Corriger » et « Ranger » en une seule feuille : un champ qui cherche ou crée une catégorie, un type, un tag ; dans la revue, seules les catégories qui viennent de recevoir une carte se montrent (RG-50, RG-60, RG-148) | — | À faire |
 | E10-15 | Les nouvelles en cartes : la liste reste, la nouvelle touchée grandit en carte, balayer mène à la suivante, Garder, Suivre et Pas pour moi restent des boutons, et l'édition a une fin (RG-122) | — | À faire |
 | E10-16 | Le reste de l'audit : « À lire » en paquet, « Nouvelles suivies » et « Ta veille » refaites, les liens sous l'édition en tuiles, la carte d'une proposition, « À jour » seulement quand un envoi attend ou échoue | — | À faire |
-| E10-17 | Plus vivant : la mascotte plus présente et qui réagit, des effets au défilement, de la lumière et de la matière, choisis après une recherche et une maquette ; rien de ce qui vit aujourd'hui ne part | — | À faire |
+| E10-17 | Plus vivant, choisi sur deux maquettes interactives le 25 décembre 2026 ; rien de ce qui vit aujourd'hui ne part. Par étapes : Aujourd'hui (le corps de la mascotte ondule, elle répond au doigt, le ciel et la lumière de la minute, un fil d'encre entre les blocs) ; les textes, l'encre sous le doigt et les cartes qui s'ouvrent, avec E10-13 ; la revue ; la Bibliothèque ; la fiche ; un grand moment tous les cent éléments (RG-153) | `living-today`, puis un change par étape | 🚧 |
 
 ---
 
