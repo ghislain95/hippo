@@ -40,4 +40,4 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided by 
 - [x] 7.2 `code-reviewer` on the uncommitted diff and `/web-design-guidelines`, findings settled.
 - [x] 7.3 The grouped check of `design.md` (« To check on a device »), once.
 - [x] 7.4 `/opsx:verify`: every scenario of the deltas named by a test.
-- [ ] 7.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 7.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

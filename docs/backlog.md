@@ -668,7 +668,7 @@ Validée par Ghislain sur maquette le 22 décembre 2026. La direction artistique
 
 | ID | Story | Change | Statut |
 | --- | --- | --- | --- |
-| E10-12 | Une seule barre en bas : les onglets s'effacent quand on lit ou trie, les actions flottent en verre sur un fondu, et la fiche a une barre de lecture qui dit la section où l'on est ([ADR-0057](adr/0057-barres-flottantes-en-verre.md)) | `glass-bars` | 🚧 |
+| E10-12 | Une seule barre en bas : les onglets s'effacent quand on lit ou trie, les actions flottent en verre sur un fondu, et la fiche a une barre de lecture qui dit la section où l'on est ([ADR-0057](adr/0057-barres-flottantes-en-verre.md)) | `glass-bars` | ✅ 25 décembre 2026 ([archive](../openspec/changes/archive/2026-12-25-glass-bars/proposal.md)) |
 | E10-13 | Du relief : trois niveaux d'ombre à l'encre (ligne, carte, carte tenue), et l'ouverture qui grandit depuis chaque carte, si elle est assez rapide sur l'iPhone | — | À faire |
 | E10-14 | « Corriger » et « Ranger » en une seule feuille : un champ qui cherche ou crée une catégorie, un type, un tag ; dans la revue, seules les catégories qui viennent de recevoir une carte se montrent (RG-50, RG-60, RG-148) | — | À faire |
 | E10-15 | Les nouvelles en cartes : la liste reste, la nouvelle touchée grandit en carte, balayer mène à la suivante, Garder, Suivre et Pas pour moi restent des boutons, et l'édition a une fin (RG-122) | — | À faire |

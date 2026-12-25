@@ -178,7 +178,7 @@ Opening an item « À lire » that has a fiche SHALL record the position 0, so t
 - **THEN** the position 0 is recorded on the new analysis
 
 ### Requirement: The position is measured on the template only
-The position SHALL be how far the top of the visible area went from the top of the content towards the point where the end of the template shows, from 0 to 1; what lies below the template (annotations, capture note, original) MUST NOT count; a progress bar SHALL show it, right under the navigation bar whatever the scroll (RG-75, RG-76).
+The position SHALL be how far the top of the visible area went from the top of the content towards the point where the end of the template shows, from 0 to 1; what lies below the template (annotations, capture note, original) MUST NOT count; the ring of the reading bar (`fiche-contents`) SHALL show it or, in a fiche that has none, a thin progress bar right under the navigation bar whatever the scroll, never both (RG-75, RG-76, RG-149).
 
 #### Scenario: Scrolling to the end of the template is the whole fiche
 - **GIVEN** a fiche whose template ends 3 000 points down a content of 4 000, in a visible area of 800
@@ -186,9 +186,14 @@ The position SHALL be how far the top of the visible area went from the top of t
 - **THEN** the progress bar shows 50 %, then 100 %, then 100 %
 
 #### Scenario: The progress bar stays under the native bar
-- **GIVEN** a fiche taller than the screen, opened under a native bar
+- **GIVEN** a fiche of two sections, without a reading bar, taller than the screen, opened under a native bar
 - **WHEN** it is scrolled down
 - **THEN** the progress bar is right under the native bar, as before the scroll
+
+#### Scenario: One progress at a time
+- **GIVEN** a fiche of two sections, then one of five
+- **WHEN** each is scrolled to 50 %
+- **THEN** the first shows 50 % under the native bar, and the second 50 % on the ring of its reading bar alone
 
 ### Requirement: The position is recorded while reading and when leaving
 While a fiche is shown, its position SHALL be recorded every 5 seconds when it changed by 1 % or more since the last one recorded, at once when it reaches 95 %, and when the fiche is left; an item read stays read when its position goes back (RG-75, RG-76).
@@ -237,7 +242,7 @@ The menu SHALL offer « Marquer comme lu » for an item not read and « Marquer 
 - **THEN** the server received `{"read_status":"read"}` only, and its card reads « Lu »
 
 ### Requirement: Reopening a fiche in progress offers to resume
-Opening a fiche « En cours » whose position is 1 % or more SHALL show « Reprendre à N % » over the bottom of the fiche, above the tab bar and above the bar of the review when it is there, without covering the button « Sommaire »; it scrolls the fiche to that position. Its ✕, any scroll by the user, or a jump of the « Sommaire » SHALL remove it, and so SHALL another analysis that replaces the open fiche. Its coming and its leaving MUST NOT move the content. The position resumed SHALL be the one recorded, not the rounded percentage shown: resuming alone MUST NOT mark the fiche « Lu ». What the fiche passes by on its way there MUST NOT be read: the position kept stays the one resumed until the fiche is there or, when a finger stops it on its way, until the user has scrolled a screen from where it stopped, as after a jump (RG-62, RG-75, RG-76, RG-149).
+Opening a fiche « En cours » whose position is 1 % or more SHALL show « Reprendre à N % » over the bottom of the fiche, above its reading bar and the bar of the review when they are there, covering neither; it scrolls the fiche to that position. Its ✕, any scroll by the user, or a jump of the « Sommaire » SHALL remove it, and so SHALL another analysis that replaces the open fiche. Its coming and its leaving MUST NOT move the content. The position resumed SHALL be the one recorded, not the rounded percentage shown: resuming alone MUST NOT mark the fiche « Lu ». What the fiche passes by on its way there MUST NOT be read: the position kept stays the one resumed until the fiche is there or, when a finger stops it on its way, until the user has scrolled a screen from where it stopped, as after a jump (RG-62, RG-75, RG-76, RG-149).
 
 #### Scenario: Reprendre scrolls to the position
 - **GIVEN** an item in progress at 40 % with a fiche
@@ -1210,7 +1215,7 @@ A fiche opened from a card of the review SHALL show « Corriger » and « Bien r
 #### Scenario: The bar does not count as fiche already seen
 - **GIVEN** a fiche opened from its card, whose template ends 3 000 points down a content of 4 000, in a visible area of 800 of which the bar covers 80
 - **WHEN** it is scrolled to 2 200, then to 2 280
-- **THEN** the progress bar shows less than 100 %, then 100 %
+- **THEN** the progress shown is less than 100 %, then 100 %
 
 #### Scenario: An item whose last analysis failed is settled the same way
 - **GIVEN** a review showing the card of an item whose last analysis failed after an earlier one, with « Échec »
@@ -1396,12 +1401,12 @@ A fiche opened before any of it was read SHALL bring in turn its header with its
 - **THEN** the first screen of the first is at its place at once, and the one of the second arrives in turn
 
 ### Requirement: A scroll does not redraw the fiche
-The whole fiche SHALL be drawn at its opening, whatever its length, so that its text can be selected, read by VoiceOver, measured and gone to. While it is scrolled, only the progress bar, the percentage said by its header and its « Sommaire » button, and the title of the native bar SHALL be drawn again, each only when what it says changes; no part of the fiche SHALL be (RG-41, RG-75, RG-149).
+The whole fiche SHALL be drawn at its opening, whatever its length, so that its text can be selected, read by VoiceOver, measured and gone to. While it is scrolled, only the progress, the percentage said by its header, the reading bar and the title of the native bar SHALL be drawn again, each only when what it says changes; no part of the fiche SHALL be (RG-41, RG-75, RG-149).
 
 #### Scenario: Scrolling redraws no section
 - **GIVEN** a fiche of fifteen sections, open
 - **WHEN** it is scrolled by the user in sixty steps from 0 to 100 %
-- **THEN** none of its sections was drawn again, and the progress bar shows 100 %
+- **THEN** none of its sections was drawn again, and its ring shows 100 %
 
 #### Scenario: A fiche of 40,000 characters is whole
 - **GIVEN** a `generic` fiche of 40 000 characters in thirty sections
