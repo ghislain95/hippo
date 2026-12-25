@@ -1,6 +1,6 @@
 import { AccessibilityInfo, View } from 'react-native';
 
-import { flattenTree, type CategoryNode } from '@/features/offline/categoryTree';
+import type { CategoryNode } from '@/features/offline/categoryTree';
 import type { Filing } from '@/features/offline/itemCategories';
 import { FormSection } from '@/ui/FormSection';
 import { ThemedText } from '@/ui/ThemedText';
@@ -9,7 +9,7 @@ import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { findInTree } from './categoryChanges';
 import { tell } from './dialogs';
-import { categoriesOf, isFull, makeMain, toggle } from './filing';
+import { aboveChecked, isFull, makeMain, toggle } from './filing';
 import { filingTexts, TOO_MANY } from './filingTexts';
 import { oneLine } from './names';
 import { CategoryTree } from './tree/CategoryTree';
@@ -26,18 +26,10 @@ type Props = {
   footnote?: string;
 };
 
-/** The categories above each one checked: what is unfolded when the sheet opens. */
-function aboveChecked(tree: CategoryNode[], filing: Filing): number[] {
-  const checked = new Set(categoriesOf(filing));
-  return flattenTree(tree)
-    .filter(({ category }) => checked.has(category.id))
-    .flatMap(({ parents }) => parents.map(({ id }) => id));
-}
-
 /**
  * The categories of an item, checked in the tree of the library (RG-50, secondary-categories design
- * D8): in « Ranger », which writes each change, and in « Corriger », which keeps them until « OK ».
- * What it unfolds is its own: checking one unfolds nothing, and the shelves do not move.
+ * D8), in « Corriger », which keeps them until « OK ». What it unfolds is its own: checking one unfolds
+ * nothing, and the shelves do not move.
  */
 export function FilingTree({ tree, filing, onChange, footnote }: Props) {
   const theme = useTheme();

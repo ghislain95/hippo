@@ -17,13 +17,23 @@ type Props = {
   footnote?: string;
   /** « Nouveau type », last; not offered without it. */
   onNew?: () => void;
+  /** Muted, and gives none. */
+  disabled?: boolean;
 };
 
 /**
  * The types an item can be given, « Proposé » on a proposal (RG-57, RG-73): in « Ranger », alone
  * from the type of the header, and in « Corriger ».
  */
-export function ContentTypeList({ types, selected, onChoose, title, footnote, onNew }: Props) {
+export function ContentTypeList({
+  types,
+  selected,
+  onChoose,
+  title,
+  footnote,
+  onNew,
+  disabled,
+}: Props) {
   return (
     <FormSection title={title} footnote={footnote}>
       <View testID="type-choices">
@@ -34,6 +44,7 @@ export function ContentTypeList({ types, selected, onChoose, title, footnote, on
             count={type.item_count}
             selected={selected === type.key}
             badge={type.status === 'proposed' ? filingTexts.proposedType : undefined}
+            disabled={disabled}
             onPress={() => onChoose(type.key)}
           />
         ))}

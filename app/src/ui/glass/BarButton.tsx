@@ -12,6 +12,8 @@ type Props = {
   label: string;
   /** As wide as the one beside it, `even` too, whatever their texts. */
   even?: boolean;
+  /** Muted, and does nothing. */
+  disabled?: boolean;
   onPress: () => void;
 };
 
@@ -19,12 +21,14 @@ type Props = {
  * A button of a `FloatingBar`, with an icon and its text. It takes the room its text needs and grows
  * into what is left; a text too long goes to a second line, never cut.
  */
-export function BarButton({ kind, icon, label, even = false, onPress }: Props) {
+export function BarButton({ kind, icon, label, even = false, disabled = false, onPress }: Props) {
   const theme = useTheme();
-  const colour = kind === 'ink' ? theme.onAction : theme.colors.text;
+  const { text, textMuted } = theme.colors;
+  const colour = disabled ? textMuted : kind === 'ink' ? theme.onAction : text;
   return (
     <BarControl
       kind={kind}
+      disabled={disabled}
       onPress={onPress}
       style={[styles.button, even ? styles.even : null]}
       contentStyle={{

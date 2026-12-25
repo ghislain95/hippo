@@ -1,5 +1,5 @@
 // Every text of « Ranger » and of the choice of the type (item-fiche, secondary-categories design
-// D8). Pure.
+// D8, filing-sheet). Pure.
 import { oneLine } from './names';
 import type { AlertText } from './problems';
 
@@ -23,7 +23,54 @@ export const filingTexts = {
   proposedType: 'Proposé',
   /** « Annuler », once a category it would bring back is gone. */
   notUndone: "Une de ces catégories n'existe plus. L'élément reste où il est.",
+  category: 'Catégorie',
+  tags: 'Tags',
+  /** A kind without any value. */
+  none: 'Aucun',
+  toSort: 'À trier',
+  field: 'Chercher ou créer',
+  /** What the two touches of a category do, above the tree. */
+  touches: "Touche un nom pour y ranger l'élément, la case pour l'y mettre aussi.",
+  add: 'Ajouter',
+  takeOut: 'Retirer',
+  unfold: 'Déplier',
+  fold: 'Replier',
+  tagsHelp: '5 tags au plus. Écrits en minuscules, avec des tirets.',
+  existingTags: 'Tags existants',
 } as const;
+
+/** What the field says when nothing has what is typed. */
+export const notFound = {
+  category: 'Aucune catégorie de ce nom.',
+  type: 'Aucun type de ce nom.',
+  tags: 'Aucun tag de ce nom.',
+} as const;
+
+/** The button of the sheet: where the item goes, `main` being its name. */
+export function saveLabel(main: string | null, wasToSort: boolean): string {
+  if (main !== null) {
+    return `Ranger dans ${main}`;
+  }
+  return wasToSort ? 'Garder dans À trier' : 'Mettre dans À trier';
+}
+
+/** « Créer « spring-boot » ». */
+export function createLabel(name: string): string {
+  return `Créer «${NO_BREAK_SPACE}${name}${NO_BREAK_SPACE}»`;
+}
+
+/** The ✕ of a chosen tag, as VoiceOver reads it. */
+export function takeOutLabel(name: string): string {
+  return `Retirer ${name}`;
+}
+
+/** A tag of the draft added or taken out, as VoiceOver is told. */
+export function tagAdded(name: string): string {
+  return `${name} ajouté`;
+}
+export function tagTakenOut(name: string): string {
+  return `${name} retiré`;
+}
 
 /** One category more than the server takes. */
 export const TOO_MANY: AlertText = {
@@ -58,6 +105,8 @@ export function filedText(main: string | null): string {
 export function typeText(name: string): string {
   return `Type${NO_BREAK_SPACE}: ${name}.`;
 }
+
+export const TAGS_CHANGED = 'Tags modifiés.';
 
 /** After an « Annuler » that cannot take a first type back: the server clears none. */
 export function typeStays(name: string): string {

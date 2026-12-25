@@ -103,6 +103,23 @@ test('two buttons side by side have the width of their text, or the same one', a
   expect(basis()).toEqual([0, 0]);
 });
 
+test.each(['glass', 'ink'] as const)('one that is disabled is muted (%s)', async (kind) => {
+  const onPress = jest.fn();
+  await render(<BarButton kind={kind} icon="pencil" label="Corriger" disabled onPress={onPress} />);
+  const { colors } = themeFor('light');
+
+  expect(button()).toBeDisabled();
+  expect(styleOf(screen.getByText('Corriger')).color).toBe(colors.textMuted);
+  if (kind === 'ink') {
+    expect(styleOf(screen.getByTestId('bar-control-ink')).backgroundColor).toBe(colors.surface);
+  }
+  // Never by an opacity, which would take the glass away.
+  expect(styleOf(button()).opacity).toBeUndefined();
+  await holdPress(button());
+  await liftPress(button());
+  expect(onPress).not.toHaveBeenCalled();
+});
+
 test('the main action is filled with ink, its text and its icon read on it', async () => {
   await show('ink');
   const { colors, onAction } = themeFor('light');

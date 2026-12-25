@@ -18,10 +18,11 @@ import { useChoice } from './useChoice';
 const notKept = () => tell(NOT_KEPT);
 
 /**
- * An item filed from its fiche (secondary-categories design D8), by « Ranger » and by the choice of
- * its type alone. It is read anew when the sheet opens, then followed; each change starts from what
- * is on the screen, and is written at once through the queue, with or without network (RG-102). Once
- * the sheet is gone, whatever closed it, a message says what the item now is, with « Annuler ».
+ * An item given a type from its fiche, by the choice of the type alone (secondary-categories design
+ * D8); « Ranger » has its own draft (`sheet/useFilingDraft`). It is read anew when the sheet opens, then
+ * followed; each change starts from what is on the screen, and is written at once through the queue,
+ * with or without network (RG-102). Once the sheet is gone, whatever closed it, a message says what the
+ * item now is, with « Annuler ».
  */
 export function useItemFiling(itemId: string) {
   const writes = useItemWrites();

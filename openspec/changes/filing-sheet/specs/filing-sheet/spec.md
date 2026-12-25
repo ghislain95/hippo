@@ -82,7 +82,7 @@ Touching the name of a category SHALL make it the main one of the draft: the for
 - **THEN** « 51 catégories au plus » is said, and Dev is not checked
 
 ### Requirement: The field finds what exists
-What is typed SHALL be compared without case, accents, extra spaces, the kind of apostrophe nor joined letters (« œ » is « oe »). The field SHALL find, at any level and folded or not, each category, type or tag whose name holds what is typed, and each one whose name of four letters at least is held in it. The same name SHALL come first, then those that start with it, then the others in their order. A category found SHALL show where it is. Choosing one SHALL empty the field, close the keyboard, and show it in its place, its branch unfolded. Another kind opened SHALL empty the field (RG-51, RG-54, RG-58, RG-73).
+What is typed SHALL be compared without case, accents, extra spaces, the kind of apostrophe nor joined letters (« œ » is « oe »). The field SHALL find, at any level and folded or not, each category, type or tag whose name holds what is typed, and each one whose name of four letters at least is held in it. The same name SHALL come first, then those that start with it, then the others in their order. A category found SHALL show where it is. Choosing one SHALL empty the field, close the keyboard, and show it in its place, its branch unfolded. The return key SHALL choose the one that has the very name typed, and nothing when two have it. Another kind opened SHALL empty the field; the open one touched again SHALL change nothing (RG-51, RG-54, RG-58, RG-73).
 
 #### Scenario: A category is found whatever its accents and its depth
 - **GIVEN** the sheet of an item, and Ménage under Maison, folded
@@ -108,6 +108,11 @@ What is typed SHALL be compared without case, accents, extra spaces, the kind of
 - **GIVEN** the categories Cuisine and Cuisine du monde
 - **WHEN** the return key is pressed after « cuisine », then after « jardin »
 - **THEN** Cuisine is chosen the first time; the second time the keyboard is closed, « jardin » is still in the field, and nothing was sent
+
+#### Scenario: The return key does not choose between two of the same name
+- **GIVEN** the sheet of an item in Cuisine, Outils under Dev, under Tech, and Outils under Maison
+- **WHEN** the return key is pressed after « outils »
+- **THEN** « outils » is still in the field with both under it, and the button still reads « Ranger dans Cuisine »
 
 ### Requirement: A category that does not exist is created where it is wanted
 When no category has the name typed, or one has it but elsewhere, the sheet SHALL offer « Créer « … » ». It SHALL then ask « Où la mettre ? »: « Premier niveau », the category the item is in, the one at the top of its branch, the other roots, and « Ailleurs… », which gives every category at any level; the one at the top of the branch of the item SHALL be chosen first, « Premier niveau » for an item without category. When nothing is found, this question SHALL be there at once. A place where the name is taken MUST NOT be offered. The sheet SHALL say « L'IA lira ce nom pour ranger tes éléments. ». Once created, the category SHALL be the main one of the draft as a touch on its name would make it, at the place the order of the user gives it. One of the first level SHALL get a colour of the palette, the first that no root has; one under another SHALL take its colour and its icon. A name of more than 50 characters SHALL be refused before it is sent (RG-12, RG-51, RG-52, RG-54, RG-59, RG-74, RG-130, RG-132).
@@ -191,7 +196,7 @@ Without network, the sheet SHALL say where a category or a type is created « Pa
 - **THEN** the server received one creation, nothing of the item was written, and the sheet is closed
 
 ### Requirement: One button writes what changed, and nothing before
-Nothing of the item SHALL be written before the button at the bottom is pressed. It SHALL read « Ranger dans <main category> », or « Mettre dans À trier », or « Garder dans À trier » when the item was already there. It SHALL write each kind that changed, alone, with or without network, then close the sheet; without a change, it SHALL close it and write nothing. « Annuler » and pulling the sheet down SHALL write nothing of the item. When the iPhone could not keep a write, « Enregistrement impossible » SHALL be said and the sheet SHALL stay open with its draft; the button again SHALL write only what was not kept (RG-60, RG-63, RG-102).
+Nothing of the item SHALL be written before the button at the bottom is pressed. It SHALL read « Ranger dans <main category> », or « Mettre dans À trier », or « Garder dans À trier » when the item was already there. It SHALL write each kind that changed, alone, with or without network, then close the sheet; without a change, it SHALL close it and write nothing. « Annuler » and pulling the sheet down SHALL write nothing of the item. While the button writes, nothing SHALL be chosen, and once it lasts the choices and the button SHALL be shown inactive. When the iPhone could not keep a write, « Enregistrement impossible » SHALL be said and the sheet SHALL stay open with its draft; the button again SHALL write only what was not kept (RG-60, RG-63, RG-102).
 
 #### Scenario: Only what changed is written
 - **GIVEN** the sheet of an item in Dev, of type Astuce, and a server that accepts writes
@@ -207,6 +212,11 @@ Nothing of the item SHALL be written before the button at the bottom is pressed.
 - **GIVEN** the sheet of an item in Dev, Cuisine touched and Tuto given, and an iPhone that cannot keep the categories
 - **WHEN** the button is pressed, then again once it can
 - **THEN** « Enregistrement impossible » was said and the sheet still showed Cuisine and « Tuto »; it is then closed, and the server received the type once and the categories once
+
+#### Scenario: Nothing is chosen while the button writes
+- **GIVEN** the sheet of an item in Dev, Cuisine touched, and a copy that is slow to show a write
+- **WHEN** the button is pressed, then another category, a type and a tag are touched before the sheet closes
+- **THEN** the draft does not change, and the server receives the filing in Cuisine alone
 
 ### Requirement: A creation is not undone when the filing is not made
 What was created in the sheet SHALL stay, whatever happens to the item. When it is not in what the item is given, a message SHALL say it once the sheet is closed: « « Électricité » existe maintenant, sans élément. ». It can be deleted from the shelves as any other empty one. A write of the item the iPhone could not keep MUST NOT create it a second time (RG-57, RG-72, RG-74).
@@ -250,7 +260,11 @@ The sheet SHALL follow the item until something is changed in it; a sync then MU
 - **THEN** Électricité is « Principale » and shown once, all along
 
 ### Requirement: A filing is said and can be undone
-Once the sheet is closed by its button after a change, a message SHALL say what the item is now: « Rangé dans <main category>. » or « Dans À trier. » when its categories changed, then « Type : <type>. », then « Tags modifiés. », each only when it did, with « Annuler », which SHALL write back what each was when the sheet was opened. A first type given to an item cannot be taken back: it is said without « Annuler », or stays and is said to when « Annuler » brings back the rest. When one of the categories to bring back no longer exists, nothing SHALL be written for them and a message SHALL say it (RG-60, RG-74, RG-102).
+Once the sheet is closed after a write, a message SHALL say what the item is now: « Rangé dans <main category>. » or « Dans À trier. » when its categories changed, then « Type : <type>. », then « Tags modifiés. », each only when it did, with « Annuler », which SHALL write back what each was when the sheet was opened. A first type given to an item cannot be taken back: it is said without « Annuler », or stays and is said to when « Annuler » brings back the rest. When one of the categories to bring back no longer exists, nothing SHALL be written for them and a message SHALL say it.
+
+What was written SHALL be said whatever closed the sheet. When the iPhone kept a part only, « Annuler » in the sheet and pulling it down give up the rest, and the part kept SHALL be said. A sheet pulled down while its button writes does not stop it: the filing SHALL be made, then said.
+
+The message says what the iPhone kept, before the server answers. When the server then refuses, the item SHALL be as it was, the refusal SHALL be said apart as RG-102 says, and the message SHALL stay until its time is over, as those of the other gestures on an item do (« Lu. », « Épinglé. ») (RG-60, RG-74, RG-102).
 
 #### Scenario: Annuler brings back the categories, the type and the tags
 - **GIVEN** an item in IA, and in Infra as another category, of type Astuce, tagged `java`, given Cuisine, Tuto and `rust`
@@ -272,13 +286,28 @@ Once the sheet is closed by its button after a change, a message SHALL say what 
 - **WHEN** « Annuler » is pressed
 - **THEN** « Une de ces catégories n'existe plus. L'élément reste où il est. » is said, nothing is sent, and the item is in Cuisine
 
+#### Scenario: What was kept before the rest is given up is said
+- **GIVEN** the sheet of an item in Dev, of type Astuce, given Cuisine and Tuto, and an iPhone that could keep the type only
+- **WHEN** « Annuler » is pressed in the sheet
+- **THEN** « Type : Tuto. » is said, and « Annuler » in it gives Astuce back
+
+#### Scenario: A sheet pulled down while it writes files the item
+- **GIVEN** the sheet of an item in IA, Cuisine touched, and a copy that is slow to show a write
+- **WHEN** the button is pressed, and the sheet pulled down before it closes
+- **THEN** the item is in Cuisine, and « Rangé dans Cuisine. » is said, with « Annuler »
+
+#### Scenario: A filing the server refuses leaves the item as it was, its message shown
+- **GIVEN** an item in IA, and a server that answers `400` `urn:hippo:problem:unknown-category`
+- **WHEN** Dev is touched and the button pressed
+- **THEN** « Une modification n'a pas pu être appliquée » is said once, the fiche shows IA, and « Rangé dans Dev. » is still there
+
 #### Scenario: A message stands above what floats over a fiche
 - **GIVEN** a fiche with its button « Sommaire » at the bottom
 - **WHEN** its item is filed, then the user goes back to the list
 - **THEN** the message stands above the button as soon as it is shown, and above the tabs alone once on the list
 
 ### Requirement: The sheet is usable with the keyboard, large texts, VoiceOver and reduced motion
-The three kinds and the field SHALL stay above the list while it scrolls, and the end of the list SHALL be reachable above the keyboard and above the button. At the accessibility text sizes, all of it SHALL scroll, nothing being cut, and the button SHALL be in the bar of the sheet, as « Ranger ». Each target SHALL be 44 points at least. VoiceOver SHALL read a category as one element, with its place, its number, whether it is checked and « catégorie principale », and offer « Ajouter » or « Retirer », « En principale » and « Déplier » or « Replier » as its actions, those that apply only; the new main category and what was just created SHALL be announced. With reduced motion, nothing in the sheet SHALL move (RG-50, ADR-0051).
+The three kinds and the field SHALL stay above the list while it scrolls, and the end of the list SHALL be reachable above the keyboard and above the button. At the accessibility text sizes, all of it SHALL scroll, nothing being cut, and the button SHALL be in the bar of the sheet, as « Ranger ». Each target SHALL be 44 points at least. VoiceOver SHALL read a category as one element, with its place, its number, whether it is checked and « catégorie principale », and offer « Ajouter » or « Retirer », « En principale » and « Déplier » or « Replier » as its actions, those that apply only; the new main category, a tag added or taken out and what was just created SHALL be announced. With reduced motion, nothing in the sheet SHALL move (RG-50, ADR-0051).
 
 #### Scenario: Nothing is hidden by the keyboard nor by the button
 - **GIVEN** the sheet of an item, and thirty categories

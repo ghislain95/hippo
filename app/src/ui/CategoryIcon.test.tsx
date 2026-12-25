@@ -1,6 +1,6 @@
 // How a category is shown, the same on every screen (app-shell; category-icons design D8), on the
 // app's real routes.
-import { act, screen } from 'expo-router/testing-library';
+import { act, fireEvent, screen } from 'expo-router/testing-library';
 import { router } from 'expo-router';
 import { Dimensions } from 'react-native';
 
@@ -9,6 +9,7 @@ import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
 import {
   categoryIconIn,
+  chooseAction,
   inLibraryList,
   inTab,
   inTop,
@@ -131,19 +132,28 @@ describe('The icon of a category is shown wherever the category is', () => {
     await act(async () => router.push(`/correct/${item.id}`));
     await settle();
     await press(screen.getByRole('button', { name: 'Catégorie, Photo' }));
-    const unfolded = async (testID: string) => {
+    const iconsOf = (testID: string) => {
       const tree = within(screen.getByTestId(testID));
       // The icon is in the row of a category that unfolds, its box beside.
       const row = (name: string) => tree.getByRole('button', { name: new RegExp(`^${name}, `) });
-      await press(row('Tech'));
-      return ['Tech', 'Dev'].map((name) => categoryIconIn(row(name)));
+      return { row, icons: () => ['Tech', 'Dev'].map((name) => categoryIconIn(row(name))) };
     };
-    expect(await unfolded('correct-sheet')).toEqual(expected);
+    const correcting = iconsOf('correct-sheet');
+    await press(correcting.row('Tech'));
+    expect(correcting.icons()).toEqual(expected);
     await act(async () => router.back());
 
     await act(async () => router.push(`/filing/${item.id}`));
     await settle();
-    expect(await unfolded('filing-sheet')).toEqual(expected);
+    const filing = iconsOf('filing-sheet');
+    await chooseAction(filing.row('Tech'), 'Déplier');
+    expect(filing.icons()).toEqual(expected);
+    // Out of the tree, what the field finds has the same ones.
+    for (const [index, name] of ['Tech', 'Dev'].entries()) {
+      await fireEvent.changeText(screen.getByLabelText('Chercher ou créer'), name);
+      await settle();
+      expect(categoryIconIn(filing.row(name))).toEqual(expected[index]);
+    }
   });
 
   test('The category of an item is shown with its icon', async () => {

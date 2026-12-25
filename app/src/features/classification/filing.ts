@@ -59,6 +59,14 @@ export function isFull({ others }: Filing): boolean {
   return others.length >= MAX_OTHERS;
 }
 
+/** The categories above each one of a filing: what is unfolded when its sheet opens. */
+export function aboveChecked(tree: readonly CategoryNode[], filing: Filing): number[] {
+  const checked = new Set(categoriesOf(filing));
+  return flattenTree(tree)
+    .filter(({ category }) => checked.has(category.id))
+    .flatMap(({ parents }) => parents.map(({ id }) => id));
+}
+
 /** Whether two filings are the same for the server, which keeps no order of the others. */
 export function sameFiling(a: Filing, b: Filing): boolean {
   return (

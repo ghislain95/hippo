@@ -26,6 +26,10 @@ type Props = RowContentProps & {
   color?: TextColorName;
   /** Beside its name, before its badge: « Principale ». */
   mark?: string;
+  /** Under its name, where it is: a category out of its tree (« Tech › Dev »). */
+  path?: string | null;
+  /** False in a row whose arrow is a control of its own, which draws it or keeps its room. */
+  arrow?: boolean;
   /**
    * What does not fit beside the name goes under it, as at the accessibility sizes: a row with more
    * than a name and a number, measured by its container at the width of its texts.
@@ -43,6 +47,8 @@ export function RowContent({
   reducedMotion = false,
   color = 'text',
   mark,
+  path = null,
+  arrow = true,
   wraps = false,
 }: Props) {
   const theme = useTheme();
@@ -71,6 +77,11 @@ export function RowContent({
           <Badge label={badge} color="warning" />
         </View>
       )}
+      {path === null ? null : (
+        <ThemedText size="caption" color="textMuted" style={styles.path}>
+          {path}
+        </ThemedText>
+      )}
     </>
   );
 
@@ -92,8 +103,8 @@ export function RowContent({
       ) : (
         texts
       )}
-      {unfolds ? <FoldArrow expanded={expanded} reducedMotion={reducedMotion} /> : null}
-      {unfolds || large ? null : (
+      {arrow && unfolds ? <FoldArrow expanded={expanded} reducedMotion={reducedMotion} /> : null}
+      {!arrow || unfolds || large ? null : (
         // The room of an arrow: the numbers stay under each other.
         <View testID="arrow-room" style={{ width: theme.textSizes.caption * fontScale }} />
       )}
@@ -123,6 +134,9 @@ const styles = StyleSheet.create({
   },
   underName: {
     alignItems: 'flex-start',
+    flexBasis: '100%',
+  },
+  path: {
     flexBasis: '100%',
   },
 });

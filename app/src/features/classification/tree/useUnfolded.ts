@@ -37,17 +37,14 @@ export function useUnfolded(opened: () => readonly number[] = () => []) {
       return next;
     });
   }, []);
-  useEffect(
-    () =>
-      onMoved(({ above }) => {
-        setUnfolded((current) => new Set([...current, ...above.map(categoryKey)]));
-      }),
-    [],
-  );
+  const unfold = useCallback((ids: readonly number[]) => {
+    setUnfolded((current) => new Set([...current, ...ids.map(categoryKey)]));
+  }, []);
+  useEffect(() => onMoved(({ above }) => unfold(above)), [unfold]);
   /** « Tout replier »: the categories, those unfolded inside a folded one included. */
   const foldCategories = useCallback(() => {
     setUnfolded((current) => new Set([...current].filter((key) => !key.startsWith(CATEGORY))));
   }, []);
 
-  return { unfolded, toggle, foldCategories };
+  return { unfolded, toggle, unfold, foldCategories };
 }

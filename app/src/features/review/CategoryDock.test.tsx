@@ -3,6 +3,7 @@
 import { act, fireEvent, screen, within } from 'expo-router/testing-library';
 import { Dimensions, StyleSheet } from 'react-native';
 
+import { check, save } from '@/features/classification/sheet/__fixtures__/filingSheet';
 import { toastBottom, toastText } from '@/features/edition/__fixtures__/edition';
 import { aCategory, anItem, type Item } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
@@ -192,9 +193,8 @@ describe('A card passed goes to its category', () => {
     await settle();
     await press(screen.getByRole('button', { name: /^Ranger, / }));
     await settle();
-    await press(screen.getByRole('checkbox', { name: /^Jardin/ }));
-    await settle();
-    await press(screen.getByRole('button', { name: 'OK' }));
+    await check('Jardin');
+    await save(/^Ranger dans /);
     await press(
       within(screen.getByTestId('fiche-review-bar')).getByRole('button', { name: 'Bien rangé' }),
     );

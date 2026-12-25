@@ -29,7 +29,7 @@ type Props = CategoryRowProps & {
 };
 
 /**
- * A category of « Ranger » (secondary-categories design D8): its box, then what the shelves show of
+ * A category of « Corriger » (secondary-categories design D8): its box, then what the shelves show of
  * it. One that has subcategories is two controls, its box and the rest of the row, which unfolds it;
  * another is one, checked by a touch anywhere on it. « En principale », on one of the others, is a
  * control of its own at the end, and an action of the box too.

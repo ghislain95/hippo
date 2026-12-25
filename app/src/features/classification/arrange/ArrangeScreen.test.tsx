@@ -1149,7 +1149,8 @@ describe.each(SHOWN)('Every list of categories has the same order, %s', (shown, 
     await back();
 
     await open(`/filing/${item.id}`);
-    await press(button(/^Tech, /));
+    // Its name files the item: it unfolds by its arrow.
+    await chooseAction(button(/^Tech, /), 'Déplier');
     expect(listed()).toEqual(ORDER);
     await back();
 

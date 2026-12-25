@@ -157,13 +157,16 @@ One test holds the list with the real engine: « What was alive in the review st
   2. the keyboard: up, down on a choice, with the block « Où la mettre ? » above it;
   3. the button at the bottom of a sheet, with the home indicator;
   4. the sheet that closes, then the card that leaves: neither too early nor too late;
-  5. the largest text size, both themes.
+  5. the largest text size, both themes;
+  6. the order in which VoiceOver reads the sheet: the kinds and the field are drawn after the list, and may be read after it.
 
 ## Risks / Trade-offs
 
 - **A category created by mistake** → it takes a touch on « Créer « … » » with its place written, what is near is shown first, and it is deleted when empty.
 - **The names the user types go to the AI** (RG-52), those made for a private item too → said in the block, as on the shelves.
 - **A touch on a name used to unfold** in « Ranger » → a line says what it does; nothing is written before the button.
+- **An item filed elsewhere while its sheet is open** → nothing touched yet, the sheet follows it. After a first touch, the draft keeps what the item was then: « Annuler » in the message writes that category back, not the one given elsewhere since; and when the draft started in IA and the item is now in Maison, « Ranger dans IA » writes no category, and it stays in Maison. Rare with one user; accepted.
+- **A tag merged elsewhere while the sheet is open** → the draft keeps tags by their names. When the tags are changed here, the old name is sent with the others, and the server makes this tag again. As before this change (`CorrectSheet`); accepted.
 - **A card that leaves by itself may surprise** → « Annuler » in the message, « Précédente » above the card. RG-148 does not say it yet: option A of the proposal, to confirm.
 - **`FicheScreen.tsx` is changed by `cards-that-open` too** → two lines here; the second to merge takes the other in.
 - **The largest test files of the app move** (`FilingSheet.test.tsx`, `correct.test.tsx`) → groups 2 and 3 add the sheet in new files, group 4 moves the callers and deletes: the build is green between.

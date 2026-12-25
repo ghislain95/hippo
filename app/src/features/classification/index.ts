@@ -4,7 +4,8 @@
 import type { Href } from 'expo-router';
 
 export { CorrectSheet } from './CorrectSheet';
-export { FilingSheet, ItemTypeSheet } from './FilingSheet';
+export { ItemTypeSheet } from './FilingSheet';
+export { FilingSheet } from './sheet/FilingSheet';
 export { alsoIn, alsoInLabel } from './filingTexts';
 
 /** The route of the Corriger sheet of an item: `/correct/<id>`, a formSheet above the tabs. */
@@ -12,7 +13,7 @@ export function correctionHref(itemId: string): Href {
   return `/correct/${encodeURIComponent(itemId)}`;
 }
 
-/** The route of « Ranger », the categories and the type of an item: `/filing/<id>`. */
+/** The route of « Ranger », the categories, the type and the tags of an item: `/filing/<id>`. */
 export function filingHref(itemId: string): Href {
   return `/filing/${encodeURIComponent(itemId)}`;
 }
