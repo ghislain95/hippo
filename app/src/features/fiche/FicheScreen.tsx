@@ -30,6 +30,7 @@ import { CopyGate } from '@/features/offline/CopyGate';
 import type { FicheEntry } from '@/features/offline/queries';
 import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useItemWrites } from '@/features/offline/useItemWrites';
+import { StrokeScope } from '@/ui/art/InkStroke';
 import { Button } from '@/ui/Button';
 import { categoryColour } from '@/ui/colour';
 import { FloatingBar } from '@/ui/glass/FloatingBar';
@@ -89,6 +90,7 @@ import { transcriptHref } from './TranscriptSheet';
 import { useContents } from './useContents';
 import { useContentsOf } from './useContentsOf';
 import { useFicheActions, type FicheActions } from './useFicheActions';
+import { useFicheStrokes } from './useFicheStrokes';
 import { useFicheEntry } from '@/features/offline/useFicheEntry';
 import { useReadingPosition, type Reading } from './useReadingPosition';
 import { useSteadyCover } from './useSteadyCover';
@@ -233,6 +235,10 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
   const inCorner = barFixed ? null : readingBar;
   const { onTemplateLayout: measureTemplate, frame } = position;
   const { measure, settle } = reveals;
+  const { page, measure: measureStrokes } = useFicheStrokes(scrolled, frame, {
+    barHeight,
+    covered,
+  });
   /** What shows of the fiche, for its sections to know which are below it. */
   const measureArea = useCallback(() => {
     const { height, templateY, insetBottom } = frame();
@@ -240,7 +246,8 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
       const under = insetBottom + covered;
       measure({ top: templateY, height: height - barHeight - under, under });
     }
-  }, [frame, measure, barHeight, covered]);
+    measureStrokes();
+  }, [frame, measure, measureStrokes, barHeight, covered]);
   // The bars are told after the fiche is laid out.
   useEffect(measureArea, [measureArea]);
   const onTemplateLayout = useCallback(
@@ -326,7 +333,10 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
           position.onLayout(event);
           measureArea();
         }}
-        onContentSizeChange={position.onContentSizeChange}
+        onContentSizeChange={(width, height) => {
+          position.onContentSizeChange(width, height);
+          measureStrokes();
+        }}
         contentContainerStyle={[
           styles.content,
           {
@@ -345,24 +355,26 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
             <TitleActionsContext.Provider value={titleActions}>
               {/* None in a fiche already read: its sections listen to no scroll. */}
               <RevealScope value={plays === true ? reveals : null}>
-                {/* From the review or a large cover, the zoom of iOS brings the first screen. */}
-                <EntranceScope
-                  plays={plays === true && Bar === undefined && !zoomed}
-                  entrance="firstReading"
-                >
-                  <FicheContent
-                    entry={entry}
-                    cover={cover}
-                    scrolled={scrolled}
-                    coverStretches={Bar === undefined && !zoomed}
-                    offline={fiche.offline}
-                    actions={actions}
-                    onOpenSheet={openSheet}
-                    percent={position.percent}
-                    onHeaderLayout={onHeaderLayout}
-                    onTemplateLayout={onTemplateLayout}
-                  />
-                </EntranceScope>
+                <StrokeScope page={plays === true ? page : null}>
+                  {/* From the review or a large cover, the zoom of iOS brings the first screen. */}
+                  <EntranceScope
+                    plays={plays === true && Bar === undefined && !zoomed}
+                    entrance="firstReading"
+                  >
+                    <FicheContent
+                      entry={entry}
+                      cover={cover}
+                      scrolled={scrolled}
+                      coverStretches={Bar === undefined && !zoomed}
+                      offline={fiche.offline}
+                      actions={actions}
+                      onOpenSheet={openSheet}
+                      percent={position.percent}
+                      onHeaderLayout={onHeaderLayout}
+                      onTemplateLayout={onTemplateLayout}
+                    />
+                  </EntranceScope>
+                </StrokeScope>
               </RevealScope>
             </TitleActionsContext.Provider>
           </AnchorsContext.Provider>

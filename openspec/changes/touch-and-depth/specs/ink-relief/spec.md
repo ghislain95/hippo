@@ -30,7 +30,7 @@ While a finger holds it, a card SHALL have the shadow of a row, and a row SHALL 
 
 #### Scenario: A held card goes down one level
 - **WHEN** a finger holds a card of « À lire » and an access of the shelves, then lets each go
-- **THEN** the card has the shadow of a row and the access none, then each its own again
+- **THEN** the card has the shadow of a row and the access none, then each its own again, and the shadow follows the card: as it gives way, nothing of the page shows between the two
 
 #### Scenario: A shadow is never animated
 - **WHEN** a raised control is pressed and let go

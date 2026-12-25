@@ -45,7 +45,7 @@ export function FollowedSection({ edition, states, gestures, reducedMotion, page
   }
   return (
     <Reveal testID="followed-section" style={{ gap: theme.spacing.sm }}>
-      <Title size="subheading" accessibilityRole="header">
+      <Title size="subheading" accessibilityRole="header" rises="part">
         {followedTexts.title}
       </Title>
       {all.length === 0 ? null : (

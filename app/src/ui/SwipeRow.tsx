@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
+import Reanimated from 'react-native-reanimated';
 
 import { Icon, type IconName } from './Icon';
+import { useGivingWay } from './motion/useGivingWay';
 import { useShadow } from './relief';
 import { ThemedText } from './ThemedText';
 import { useTheme } from './theme/useTheme';
@@ -24,7 +26,8 @@ export type SwipeAction = {
 
 /**
  * `line`: a line on the page, hairline above unless `first`; `card`: a rounded card, raised above the page
- * at its place (one level less while `pressed`).
+ * at its place. While what it holds is `pressed`, it gives way for it (`givesWay` of `Pressable`), one level
+ * lower: its shadow stays around it.
  */
 export type SwipeShape = { kind: 'line'; first: boolean } | { kind: 'card'; pressed?: boolean };
 
@@ -71,17 +74,19 @@ export function SwipeRow<A extends SwipeAction>({
     shape.kind === 'card' ? 'card' : null,
     shape.kind === 'card' && shape.pressed,
   );
+  const size = useGivingWay(shape.kind === 'card' ? (shape.pressed ?? false) : null);
   const shown = swipe.side === null ? null : actions[swipe.side];
   const third = swipe.width / 3;
 
   return (
-    <View
+    <Reanimated.View
       testID="swipe-row"
       collapsable={false}
       {...swipe.handlers}
       style={[
         styles.row,
         shadow,
+        size,
         shape.kind === 'card'
           ? { borderRadius: theme.radius.card }
           : {
@@ -141,7 +146,7 @@ export function SwipeRow<A extends SwipeAction>({
       >
         {children}
       </Animated.View>
-    </View>
+    </Reanimated.View>
   );
 }
 

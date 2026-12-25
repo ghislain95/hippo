@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { cardLabel } from '@/features/library/itemText';
 import type { LibraryEntry } from '@/features/offline/queries';
+import { InkStroke } from '@/ui/art/InkStroke';
 import { formatSince } from '@/ui/dates';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
@@ -31,9 +32,12 @@ export function ForgottenBlock({ entry, now }: Props) {
 
   return (
     <View style={{ gap: theme.spacing.md }}>
-      <Title size="subheading" accessibilityRole="header">
-        Remonté à la surface
-      </Title>
+      <View>
+        <Title size="subheading" accessibilityRole="header" rises="part">
+          Remonté à la surface
+        </Title>
+        <InkStroke />
+      </View>
       <Pressable
         // Another item is another card: it never inherits a press, nor an image that did not load.
         key={summary.id}

@@ -75,6 +75,8 @@ export async function touchDown(element: Host, touch: Touch = {}): Promise<void>
   await act(async () => {
     if (host?.props.onStartShouldSetResponder?.() === true) {
       host.props.onResponderGrant(finger);
+      // Told after the responder, in the same event (`dispatchNativeEvent.js` of React Native).
+      host.props.onTouchStart?.(finger);
     }
   });
 }
@@ -82,7 +84,7 @@ export async function touchDown(element: Host, touch: Touch = {}): Promise<void>
 /** Puts a finger on this control and leaves it there, long enough for the press to show. */
 export async function holdPress(element: Host, touch?: Touch): Promise<void> {
   await touchDown(element, touch);
-  await wait(100);
+  await wait(180);
 }
 
 /** Lifts the finger. */

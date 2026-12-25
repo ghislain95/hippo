@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { tint } from '@/ui/colour';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/motion/Pressable';
+import { STROKE_ROOM } from '@/ui/motion/stroke';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -22,7 +23,10 @@ export function StepsHeader({ label, openLabel, onOpen }: Props) {
   const theme = useTheme();
   return (
     <View style={[styles.header, { gap: theme.spacing.sm }]}>
-      <SectionTitle title={templateTexts.steps} />
+      {/* As much above the title as its stroke takes under it: the pill stays level with it. */}
+      <View style={{ paddingTop: STROKE_ROOM }}>
+        <SectionTitle title={templateTexts.steps} />
+      </View>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label === stepModeTexts.open ? openLabel : label}

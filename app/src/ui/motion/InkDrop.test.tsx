@@ -215,7 +215,7 @@ describe('What opens something answers with a drop of ink', () => {
     await render(<Card />);
 
     await touchDown(button('Le pain au levain'));
-    await wait(40);
+    await wait(110);
     expect(drops()).toEqual([]);
     await takeByScroll(button('Le pain au levain'));
     for (let passed = 0; passed < 600; passed += 20) {

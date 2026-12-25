@@ -2,7 +2,7 @@
 
 ## Context
 
-- `ui/motion/Pressable` is what gives way under the finger, in 43 files: 50 ms after the touch, a CSS transition of Reanimated to 0.97. It already keeps `pressed`, and is drawn again at each press.
+- `ui/motion/Pressable` is what gives way under the finger, in 43 files: 50 ms after the touch (130 since this change, D1), a CSS transition of Reanimated to 0.97. It already keeps `pressed`, and is drawn again at each press.
 - One shadow in the app: `DragCopy` (`features/classification/arrange/`), a `boxShadow` written there.
 - `Reveal` (`ui/motion/Reveal.tsx`) brings in what the scroll reaches: `entered` goes from 0 to 1 on the UI thread, 1 by default. `Entrance` plays the first screen of a fiche by a CSS animation, visible by default.
 - `ui/motion/thread.ts` and `ui/art/InkThread.tsx` draw a line by the scroll: a frame that slides and clips, its content that slides as much the other way.
@@ -35,7 +35,7 @@ Forty-three callers have the brick already: the drop is on by default, and a cal
 drop?: string | null;
 ```
 
-- **Mounted with the press.** `onPressIn` already draws the control again (`setPressed`); the drop comes in the same drawing. It is therefore 50 ms late, as the shrink is: a scroll shows none (`react-native/Libraries/Pressability/Pressability.js:766-771`, called after the delay). A timer takes it away once over; a new press gives it another key, so there is one at most.
+- **Mounted with the press.** `onPressIn` already draws the control again (`setPressed`); the drop comes in the same drawing. It is therefore as late as the shrink is, and a scroll shows none (`react-native/Libraries/Pressability/Pressability.js:766-771`, called after the delay). **That wait goes from 50 to 130 ms**, for the colour and the shrink too: on the simulator, a thumb that rested 70 ms before it moved, as thumbs do, lost its touch to the scroll some 110 ms after it was put down, and the whole card darkened each time the page was scrolled. iOS too makes what scrolls wait before it shows a press. A shorter tap is seen as the finger is lifted (`:744-748`), for 130 ms at least. Seen again after: the same scrolls leave the card as it was; a thumb that rests some 150 ms before it moves still shows the press, as motion-foundation accepts. **The release is told by us when React Native forgets it**: it keeps a press for 130 ms at least, by a timer that the next touch cancels (`:456`), and a scroll that takes that next touch before it shows says nothing: the control stayed pressed until it was touched again. `onTouchStart`, told in the same event as the responder is granted, lets it go, and tells the caller (`onPressOut`), who may keep a colour of its own; a second finger on a held control changes nothing. A timer takes the drop away once over; a new press gives it another key, so there is one at most.
 - **Two views**: a layer (absolute, `overflow: 'hidden'`, the corner radii read from the flattened style of the control, `pointerEvents="none"`, `DECORATION`), and in it a circle. An absolute child is out of the flow and takes no `gap` (`react-native/ReactCommon/yoga/yoga/algorithm/FlexLine.cpp:47`): nothing moves in the control. In a group that clips (a row of the shelves), the group cuts it too.
 - **Over what the control holds, not behind it**: behind, a cover would hide it, and a grey text would lose more (5.04 instead of 5.64:1 on a card at rest).
 - **Its movement**: a CSS animation of Reanimated, `dropOf()` in `movements.ts`, `transform` and `opacity` alone, filled at both ends. In 480 ms, `OUT` on each part: the scale from 0.05 to 1 at 60 %, the opacity from 0.28 to 0.12 meanwhile, then to 0. It is dark where the finger is and light once spread, as on the mock-up, which takes 680: too long for what is touched all day.
@@ -68,6 +68,7 @@ In dark a shadow hardly shows: the hairline and the lighter surface, there today
 
 - `ResumeCard`, `ForgottenBlock`, `CategoryTile`, `ShelfSection`, `ToSendBlock` carry theirs themselves, though they clip. The three groups that were the same view (`ToSendBlock`, `FollowsScreen`, `PastEditionsScreen`) are now one, `ui/RaisedGroup`. So does what a tile unfolds (`Panel` of `CategoryTiles`), a group of rows too: `row`. « Courses » is made of `ShelfSection`s: its groups are raised with those of the shelves.
 - `ItemCard` is inside `SwipeRow`, which clips the colour of the swipe: the shadow is on `swipe-row`, which has the radius of the card. It stays there while the card slides, around the colour.
+- **What casts the shadow is what gives way.** Seen on the simulator: with the card alone at 0.97, a light edge of the page showed between it and its shadow. So `swipe-row` gives way, for a `card`, and the `Pressable` in it keeps its size (`givesWay={false}`). The two sizes and their transition are written once, in `ui/motion/useGivingWay.ts`, which gives none with reduced motion. A `line` has no shadow: what is in it gives way by itself, as before.
 - **A view that clips never goes from a shadow to none**: its content would change parents under the finger (`RCTViewComponentView.mm:1022-1040`). What clips is at the level of a card, or is not pressed itself.
 
 **What is pressed goes down one level**: a card to `row`, a row to nothing. At once: a shadow is never animated. The shrink, which takes 140 ms, covers the change.
@@ -105,10 +106,20 @@ The mock-up brings the words one by one, leaning by 7°. Here **the whole title 
 
 - **The accents.** `Title` draws them in a padding that a negative margin takes back (`ui/Title.tsx`). The frame takes that margin, the text keeps the padding: the frame is as high as the text with its accents, and the title does not move by a point. `rises` and `style` exclude each other. A frame without round corners costs no pass.
 - **`'part'`**: `Reveal` gives what is under it its `entered` by a context. The title is `(1 − entered)^0.5` of its height below its place: no state nor timer of its own, and where `entered` is 1, the default, it is there. The square root is what makes it seen: with the curve of the part itself, 78 % would be done in 100 ms; with it, half is left then and a fifth at 200 ms. It ends with its part, at 400.
-- **`'opening'`**: a CSS animation, `titleRiseOf()` in `movements.ts`, 520 ms with `OUT`, filled backwards: not played, the title is there. Given only when an `EntranceScope` around it plays, read once (`useEntranceName`). For « Ce matin », `EditionView` puts one around its head; for the item, the one of the fiche.
+- **`'opening'`**: a CSS animation, `titleRiseOf()` in `movements.ts`, 520 ms with `OUT`, filled backwards: not played, the title is there. Given only when an `EntranceScope` around it plays, read once (`useEntranceName`). For « L'édition du matin », `EditionView` puts one around its head; for the item, the one of the fiche.
 - Outside both, and with reduced motion, `Title` draws what it draws today: no frame.
 - **« À lire »**: its head, the title with « Tout voir », was a plain view. It becomes a `Reveal`, and so does the head of the edition.
 - Scrolling fast, VoiceOver, a scroll by the app: `Reveal` already puts `entered` at 1, and the title follows.
+
+**As built** (groups 4 and 5, 25 December 2026):
+
+- **The first image.** Reanimated 4.7.1 gives a CSS animation in `componentDidMount`, and its first keyframe reaches the screen only with the next commit of React: drawn once, a title would show at its place, then jump down. The frame is therefore drawn twice in the same turn of JavaScript, by a layout effect that turns its `overflow` from `visible` to `hidden`. Nothing is hidden by a style of our own: if the engine never plays, the title is at its place. Read in the sources and held by a test on what is given; what iOS shows is for the simulator.
+- **The keyframes are in per cent** (`'100%'` to `'0%'`), so no height has to be measured.
+- **The edition under the launch screen.** Its title would rise unseen. It is at its place meanwhile, then is mounted again when the launch screen leaves, and waits behind its line for the 200 ms of that fade (`wait`).
+- **The title of the edition is « L'édition du matin »** (or « L'édition d'hier »): « Ce matin » was the text of the mock-up. No text of the interface changes.
+- **An opening title in a part further down** follows its part too, so that it is not already up when the scroll reaches it.
+- **A `minor` title of a fiche does not rise**, as it has no stroke: it is inside a section, not at its head.
+- **Once for an edition.** A title keeps its opening once given, whatever the text size becomes. « J'ai terminé » that cannot be kept draws the edition anew: `MorningEdition`, which holds it, remembers that it came back, and its title is there (`wasShown`). An edition made again in the day is another one, and its title rises.
 
 ### D5 — The stroke
 
@@ -123,9 +134,18 @@ function strokeTipOf(distance: number, visible: number, end: number): number;
 ```
 
   From 97 % of what is seen to 73 %, the figures of the mock-up; over the last 300 points of the page the tip goes beyond the end, so that every stroke is whole there. `drawnOf` holds it between 0 and 1: nothing is written for one that is whole or not started.
-- **Who gives it**: `StrokeScope`, by the screen: `usePageScroll` on Aujourd'hui, with the end the thread already follows gently; `FicheScreen` at a first reading, with what it already knows of its size. No scope, or a place not known: whole.
-- **Where**: `SectionTitle` of a fiche, but for a `minor` one; the heads of « Ce matin », « À lire », « Remonté à la surface ». The sections of the edition have none: five strokes in one block would be a pattern, no more a mark.
+- **Who gives it**: `StrokeScope`, by the screen: `usePageScroll` on Aujourd'hui, with the end the thread already follows gently; `FicheScreen` at a first reading, with what it already knows of its size. No scope: whole.
+- **Where**: `SectionTitle` of a fiche, but for a `minor` one; the heads of « L'édition du matin », « À lire », « Remonté à la surface ». The sections of the edition have none: five strokes in one block would be a pattern, no more a mark.
 - 9 points high, 4 under its title. Hidden from VoiceOver.
+
+**As built**:
+
+- **Under a `StrokeScope`, a stroke waits for its measure**: as long as the page or its part is not laid out, it is not started. Whole by default, as first built, it was seen whole for an image, then went back, at the opening of a fiche, at the launch, and for a block that a sync brings. Without a scope, in no part or with reduced motion, it is whole at once.
+- **What makes the measure come**: React Native tells its layout to every view that listens, the first time it is laid out, seen or not (`uimanager/LayoutEventEmitter.cpp`); the height of the content is the layout of its container (`ScrollView.js`, `_handleContentOnLayout`). A stroke waits only for views drawn with it: the scroll view, its content, its part and the columns around it. A stroke in a part not laid out is thus in a part that is not on the screen.
+- **`StrokeScope` works the tip out**, from the `page` it is given: with none, in a fiche already read, nothing is worked out at each image.
+- **The end of the page is followed gently, on both screens** (`ui/motion/usePageEnd.ts`, taken out of `usePageScroll`): a block that unfolds under the end takes the strokes back in 280 ms, as it does the thread. Not at the top of the page: that is where it opens, and what comes there is counted at once, so a block that unfolds in a page as short as the screen takes them back in one image. `useMeasuredPage`, there too, is for a page whose size JavaScript is told, a fiche.
+
+Beside a control (« À lire » with « Tout voir », « Étapes » with « Pas à pas »), as much room goes above the title as the stroke takes under it (`STROKE_ROOM`), so that the two stay level: those rows are about 7 points higher. In « Pas à pas », the title of the « En cas de problème » block is in no part: at its place, its stroke whole.
 
 ### D6 — Where each effect applies
 
@@ -134,7 +154,7 @@ function strokeTipOf(distance: number, visible: number, end: number): number;
 | Screen | Drop | Relief | Title that rises | Stroke | Opening (next change) |
 | --- | --- | --- | --- | --- | --- |
 | Aujourd'hui, scene | its button | flat: it is the sky | no: liked as it is | no | — |
-| Aujourd'hui, edition | events, « Garder », buttons | flat: lines written on the page | « Ce matin » at the opening; « Tu suis », « Actualités », « Ta veille » with their part | « Ce matin » | push; the news as cards is E10-15 |
+| Aujourd'hui, edition | events, « Garder », buttons | flat: lines written on the page | « L'édition du matin » at the opening; « Tu suis », « Actualités », « Ta veille » with their part | « L'édition du matin » | push; the news as cards is E10-15 |
 | Aujourd'hui, read edition, captures to send, budget | what opens | `row` | no | no | push |
 | « Reprendre la lecture » | yes | `card` | no title | no | zoom, there today |
 | « À lire » | card and its two buttons | `card`; the buttons flat | yes | yes | to decide: a card leaves the list once opened (RG-75) |
@@ -144,11 +164,13 @@ function strokeTipOf(distance: number, visible: number, end: number): number;
 | « Plonger » | cards | flat: in the water | no: its light is its arrival | no | zoom, there today |
 | « Organiser » | no: it is dragged | the copy `held` | no | no | — |
 | A fiche | what opens | flat: a page to read | at its first reading: the item, then each section | each section | — |
-| An event, followed news, past mornings | what has a pressed colour | groups `row` | « Ce matin » of a past morning, at its opening; the others with E10-15 | whole and still | push |
+| An event, followed news, past mornings | what has a pressed colour | groups `row` | « L'édition du matin » of a past morning, at its opening; the others with E10-15 | whole and still | push |
 | Review | card (after its 200 ms), rows | flat until `living-review` | no | no | zoom, there today |
 | « Courses » | the buttons of its messages; none on what is ticked | groups `row`, as on the shelves: the same component | no | no | — |
 | Sheets, Réglages, « Ta veille », capture | rows, buttons | flat: forms | no | no | sheet of iOS |
 | Bars on glass | no | no: the glass has its own | — | — | — |
+
+**As built**: a past morning has no title on its page, the bar names it, and its sections have no stroke. So nothing rises nor is underlined there, against the row above; « whole and still » is proven on a fiche already read.
 
 ### D7 — What it costs, and what holds it
 
@@ -219,8 +241,8 @@ None. The groups are in an order that keeps each commit shippable: drop, relief,
 
 Once, at the end, iPhone 18 Pro, light then dark. No measure, no iPhone plugged in. What jest cannot say:
 
-1. The drop: on a card with a cover, a tile, a row in the middle and at the end of a band, the main button; on a card that zooms; at a long press that opens a menu.
+1. The drop: on a card with a cover, a tile, a row in the middle and at the end of a band, the main button, whose answer is not felt late for its 130 ms; on a card that zooms; at a long press that opens a menu.
 2. The three levels, on the page and on the tiles; the last row of a band; a card swiped; the card lifted by its menu.
 3. Aujourd'hui with the clock at 06:00, 12:00, 19:30 and 23:00: the shadow against the sun of the scene, and over the thread.
-4. The titles: accents and descenders at the standard size and at the largest; « Ce matin » at the opening, « À lire » by the scroll, a fiche at its first reading.
+4. The titles: accents and descenders at the standard size and at the largest; « L'édition du matin » at the opening, « À lire » by the scroll, a fiche at its first reading.
 5. The stroke at the bottom of the page, half drawn, then at the end; the scene and the thread as before.

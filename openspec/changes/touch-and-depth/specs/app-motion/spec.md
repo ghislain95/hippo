@@ -18,7 +18,7 @@ When a finger holds a control that gives way and has a surface, or is a row, a d
 - **THEN** the drop is cut at the edges and by the round corners of each, and moves nothing in it
 
 #### Scenario: A scroll that starts on a control leaves no drop
-- **WHEN** a finger is put on a card, and a scroll takes the touch 40 ms later
+- **WHEN** a finger is put on a card, and a scroll takes the touch 110 ms later
 - **THEN** no drop was there
 
 #### Scenario: Nothing of a drop is left at rest
@@ -52,7 +52,7 @@ Where a part enters as the scroll reaches it, its title SHALL rise from behind t
 
 #### Scenario: The title of the edition rises when it is first shown
 - **WHEN** the app opens on an edition to read
-- **THEN** « Ce matin » rises once from behind its line, and neither a scroll nor a minute makes it rise again
+- **THEN** « L'édition du matin » rises once from behind its line, and neither a scroll nor a minute makes it rise again
 
 #### Scenario: A title is one text, there before it has risen
 - **WHEN** a title starts to rise
@@ -68,6 +68,42 @@ Where a part enters as the scroll reaches it, its title SHALL rise from behind t
 - **THEN** the frame that hid it is as high as the text with the room of its accents, and the title is where one that does not rise would be
 
 ## MODIFIED Requirements
+
+### Requirement: What is pressed gives way under the finger
+A button, a card or a row that opens something SHALL be drawn at 97 % of its size while a finger holds it, and come back to its size once let go (ADR-0051). The press SHALL show 130 ms after the touch, in size and in colour, so that a scroll which takes the touch before then shows nothing, that of a thumb that rests a moment before it moves included; a shorter tap SHALL still be seen, as the finger is lifted. A touch that follows another at once SHALL let the control go first, whatever becomes of it. A disabled control, and one that is ticked or touched many times in a row (a tick, a choice of a sheet, a switch, a segmented choice, a swatch), MUST NOT move.
+
+#### Scenario: A button gives way under the finger
+- **WHEN** a finger holds a button, then lets it go
+- **THEN** the button is drawn at 97 % of its size, in 140 ms, then at its full size
+
+#### Scenario: A card and a row that open something give way
+- **GIVEN** an item shown as a card of « À lire » and as a row of a list of the library
+- **WHEN** a finger holds each of them
+- **THEN** each is drawn at 97 % of its size
+
+#### Scenario: A scroll that starts on a control does not make it give way
+- **WHEN** a finger is put on a control, and a scroll takes the touch 110 ms later
+- **THEN** the control never changes size nor colour, and its action does not run
+
+#### Scenario: A quick tap is still seen
+- **WHEN** a finger is put on a button and lifted 20 ms later
+- **THEN** the button is drawn at 97 % of its size for 130 ms, then at its full size
+
+#### Scenario: The press shows 130 ms after the touch
+- **WHEN** a finger is put on a button and stays
+- **THEN** the button has its size at 129 ms, and is drawn at 97 % of it at 130
+
+#### Scenario: A scroll right after a quick tap leaves nothing pressed
+- **WHEN** a finger is lifted from a control 70 ms after it was put down, put back 60 ms later, and a scroll takes the touch
+- **THEN** the control has its size and its colour of rest
+
+#### Scenario: A disabled button does not move
+- **WHEN** a finger is put on a disabled button
+- **THEN** the button keeps its size
+
+#### Scenario: What is ticked does not move
+- **WHEN** a finger holds a row to tick of the shopping list, a choice of a sheet, and an option of a group
+- **THEN** each keeps its size
 
 ### Requirement: Nothing moves with reduced motion
 When iOS is set to reduce motion, a control SHALL keep its size under the finger, its pressed colour alone answering, without a drop of ink; what enters SHALL only fade in; a title SHALL be at its place, and a stroke of ink whole, at once; and what follows the scroll SHALL stay still. The setting SHALL be followed while the app runs (ADR-0051).

@@ -17,7 +17,7 @@ export const TitleActionsContext = createContext<readonly SpokenAction[]>([]);
 /**
  * The title of the item, whole and selectable, and the first heading of its fiche. One view for
  * VoiceOver: React Native (0.88) makes the element of a text itself and gives it no custom action
- * (`RCTParagraphComponentAccessibilityProvider.mm`).
+ * (`RCTParagraphComponentAccessibilityProvider.mm`). It rises with the header, when the fiche arrives.
  */
 export function ItemTitle({ title }: { title: string }) {
   const actions = useContext(TitleActionsContext);
@@ -29,7 +29,7 @@ export function ItemTitle({ title }: { title: string }) {
       accessibilityLabel={title}
       {...menuAccessibility(actions)}
     >
-      <Title size="heading" selectable>
+      <Title size="heading" selectable rises="opening">
         {title}
       </Title>
     </View>

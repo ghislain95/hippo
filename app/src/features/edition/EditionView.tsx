@@ -1,12 +1,16 @@
+import { useState, useSyncExternalStore } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { EXIT, isLaunchScreenHeld, onAppShown } from '@/features/launch/launchScreen';
 import { storiesOf } from '@/features/offline/editions';
 import { stateOf, type StoryStates } from '@/features/offline/useEditions';
 import { DEFAULT_GESTURES, useGestures } from '@/features/offline/useGestures';
 import { useKeptPages } from '@/features/offline/useKept';
+import { InkStroke } from '@/ui/art/InkStroke';
 import { ThreadGap } from '@/ui/art/InkThread';
 import { tint } from '@/ui/colour';
 import { Icon } from '@/ui/Icon';
+import { EntranceScope } from '@/ui/motion/EntranceScope';
 import { Reveal, RevealColumn } from '@/ui/motion/Reveal';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
@@ -27,6 +31,8 @@ type Props = {
   states: StoryStates;
   /** Null when something above already names it. */
   title: string | null;
+  /** The edition was shown with its title already, which does not rise again. */
+  wasShown?: boolean;
   /** What its end says, and what comes next. */
   end: string;
   next: string | null;
@@ -39,10 +45,17 @@ type Props = {
  * its end. Shared by Aujourd'hui and the previous mornings, whose lines swipe alike (RG-134); the ink
  * thread between the sections is of Aujourd'hui alone (living-today design D6).
  */
-export function EditionView({ edition, states, title, end, next, proposes = false }: Props) {
+export function EditionView({
+  edition,
+  states,
+  title,
+  wasShown = false,
+  end,
+  next,
+  proposes = false,
+}: Props) {
   const theme = useTheme();
   const reducedMotion = useReducedMotion();
-  const large = useAccessibilityTextSize();
   // Once for the edition: its events read nothing themselves.
   const pages = useKeptPages(edition);
   // Read once for the edition too; the defaults until the copy answers.
@@ -51,17 +64,17 @@ export function EditionView({ edition, states, title, end, next, proposes = fals
   const shared = { edition, states, gestures, reducedMotion, pages };
   return (
     <RevealColumn testID="edition-view" style={{ gap: theme.spacing.xl }}>
-      <View style={{ gap: theme.spacing.xxs }}>
+      <Reveal testID="edition-head" style={{ gap: theme.spacing.xxs }}>
         {title === null ? null : (
-          // As a heading, it does not hold in the width at the largest text size.
-          <Title size={large ? 'subheading' : 'heading'} accessibilityRole="header">
-            {title}
-          </Title>
+          <View>
+            <EditionTitle title={title} wasShown={wasShown} />
+            <InkStroke />
+          </View>
         )}
         <ThemedText size="callout" color="textMuted">
           {summaryOf(edition, unread)}
         </ThemedText>
-      </View>
+      </Reveal>
       <FollowedSection {...shared} />
       {hasFollowed(edition) ? <ThreadGap gap="xl" /> : null}
       <Reveal testID="edition-general">
@@ -93,6 +106,30 @@ export function EditionView({ edition, states, title, end, next, proposes = fals
         )}
       </View>
     </RevealColumn>
+  );
+}
+
+/**
+ * The title of the edition, that rises when it is first shown (touch-and-depth design D4). Aujourd'hui is
+ * drawn under the launch screen, where it would have risen for nobody: it is there meanwhile, and rises
+ * once that screen has left.
+ */
+function EditionTitle({ title, wasShown }: { title: string; wasShown: boolean }) {
+  const large = useAccessibilityTextSize();
+  const covered = useSyncExternalStore(onAppShown, isLaunchScreenHeld);
+  const [wasCovered] = useState(covered);
+  return (
+    <EntranceScope key={covered ? 'covered' : 'seen'} plays={!covered && !wasShown}>
+      <Title
+        // As a heading, it does not hold in the width at the largest text size.
+        size={large ? 'subheading' : 'heading'}
+        accessibilityRole="header"
+        rises="opening"
+        wait={wasCovered ? EXIT.duration : 0}
+      >
+        {title}
+      </Title>
+    </EntranceScope>
   );
 }
 

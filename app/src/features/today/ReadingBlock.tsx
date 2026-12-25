@@ -4,7 +4,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useOpenLibrary } from '@/features/library/openLibrary';
 import type { LibraryEntry } from '@/features/offline/queries';
 import { DEFAULT_GESTURES, useGestures } from '@/features/offline/useGestures';
+import { InkStroke } from '@/ui/art/InkStroke';
 import { Reveal, RevealColumn } from '@/ui/motion/Reveal';
+import { STROKE_ROOM } from '@/ui/motion/stroke';
 import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
 import { useLineFocus } from '@/ui/useLineFocus';
@@ -26,8 +28,8 @@ type Props = {
  * « À lire » (RG-100): the newest items ready to read, and the list of all of them. Each card swipes
  * by the setting of « À lire » (RG-137), never by the edition's; once one leaves, VoiceOver's focus
  * goes to the card that took its place, or to the title (reading-gestures design D8). The first card
- * is large. The block enters card by card, each with its buttons: whole, it is taller than the screen
- * and would never enter (today-scene design D11).
+ * is large. The block enters its title first, then card by card, each with its buttons: whole, it is
+ * taller than the screen and would never enter (today-scene design D11).
  */
 export function ReadingBlock({ entries, total }: Props) {
   const theme = useTheme();
@@ -50,9 +52,15 @@ export function ReadingBlock({ entries, total }: Props) {
       collapsable={false}
       style={{ gap: theme.spacing.md }}
     >
-      <View style={[styles.header, { columnGap: theme.spacing.md }]}>
-        <View ref={endLine} accessible accessibilityRole="header" accessibilityLabel={TITLE}>
-          <Title size="subheading">{TITLE}</Title>
+      <Reveal testID="reading-head" style={[styles.header, { columnGap: theme.spacing.md }]}>
+        {/* As much above the title as its stroke takes under it: « Tout voir » stays level with it. */}
+        <View style={{ paddingTop: STROKE_ROOM }}>
+          <View ref={endLine} accessible accessibilityRole="header" accessibilityLabel={TITLE}>
+            <Title size="subheading" rises="part">
+              {TITLE}
+            </Title>
+          </View>
+          <InkStroke />
         </View>
         <Pressable
           accessibilityRole="button"
@@ -66,7 +74,7 @@ export function ReadingBlock({ entries, total }: Props) {
             {`Tout voir (${total})`}
           </ThemedText>
         </Pressable>
-      </View>
+      </Reveal>
       <RevealColumn testID="reading-cards" style={{ gap: theme.spacing.md }}>
         {entries.map((entry, index) => (
           // Keyed by id: the item that comes up never inherits a swipe (design D11).

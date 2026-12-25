@@ -80,6 +80,9 @@ describe('What is pressed goes down one level', () => {
       expect(levelOf(raised)).toBe(level);
       await holdPress(control);
       expect(levelOf(raised)).toBe(level === 'card' ? 'row' : null);
+      // What gives way is what casts the shadow, which stays around it; what is in it keeps its size.
+      expect(styleOf(raised).transform).toEqual([{ scale: 0.97 }]);
+      expect(around === null ? undefined : styleOf(control).transform).toBeUndefined();
       await takeByScroll(control);
       // React Native keeps a press for 130 ms at least.
       await wait(150);
@@ -102,10 +105,10 @@ describe('What is pressed goes down one level', () => {
       for (const move of [holdPress, takeByScroll]) {
         await move(control);
         await wait(150);
-        expect(new Set(movedOf(control))).toEqual(new Set(['transform']));
-        expect(givenAnimation(control)).toBeNull();
-        // The view around a card that swipes is not given to the engine at all.
-        expect(around === null ? null : [movedOf(around), givenAnimation(around)]).toEqual(
+        expect(new Set(movedOf(around ?? control))).toEqual(new Set(['transform']));
+        expect(givenAnimation(around ?? control)).toBeNull();
+        // The card in a view that swipes is not given to the engine at all.
+        expect(around === null ? null : [movedOf(control), givenAnimation(control)]).toEqual(
           around === null ? null : [[], null],
         );
       }

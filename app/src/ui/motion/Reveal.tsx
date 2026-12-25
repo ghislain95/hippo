@@ -71,7 +71,10 @@ type Followed = {
 
 /** What moves a part, on the UI thread. */
 type Part = {
-  /** How far from its top the screen is when the top of the part comes into view. */
+  /**
+   * How far from its top the screen is when the top of the part comes into view; not a number until it
+   * is laid out.
+   */
   showsAt: SharedValue<number>;
   waits: SharedValue<boolean>;
   /** From 0, hidden, to 1, at its place: the default. */
@@ -293,6 +296,17 @@ type Props = {
   onLayout?: (event: LayoutChangeEvent) => void;
 };
 
+/** What a part tells what is in it: how far it has entered, and when its top comes into view. */
+export type PartPlace = { [Name in 'showsAt' | 'entered']: Pick<SharedValue<number>, 'get'> };
+
+const PartContext = createContext<PartPlace | null>(null);
+
+/**
+ * The part that this is in, on the UI thread, for what follows it: its title (`Title`) and the stroke
+ * under it (`ui/art/InkStroke`). Null outside any, and where parts are simply there.
+ */
+export const usePart = () => useContext(PartContext);
+
 /**
  * A part that rises into place and fades in when the user first scrolls to it, once; outside a
  * `RevealScope`, it is simply there. Its parent is the column `VisibleArea.top` tells, or a
@@ -306,7 +320,8 @@ export function Reveal(props: Props) {
 function Revealed({ reveals, children, style, onLayout, ...props }: Props & { reveals: Reveals }) {
   const { position, stoppedAt } = reveals;
   const column = useContext(ColumnContext);
-  const showsAt = useSharedValue(0);
+  // Not a number until it is laid out: what is drawn by its place then knows that it has none.
+  const showsAt = useSharedValue(Number.NaN);
   const waits = useSharedValue(false);
   const entered = useSharedValue(1);
   const [part] = useState<Part>(() => ({ showsAt, waits, entered }));
@@ -349,7 +364,7 @@ function Revealed({ reveals, children, style, onLayout, ...props }: Props & { re
         onLayout?.(event);
       }}
     >
-      {children}
+      <PartContext.Provider value={part}>{children}</PartContext.Provider>
     </Animated.View>
   );
 }

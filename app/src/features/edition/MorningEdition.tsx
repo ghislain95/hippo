@@ -42,6 +42,8 @@ export function MorningEdition({
   const finishEdition = useFinishEdition();
   // Folded at once, before the copy tells it.
   const [finished, setFinished] = useState(false);
+  /** It was folded, then came back: it could not be kept as read. */
+  const [cameBack, setCameBack] = useState(false);
   const [reopened, setReopened] = useState(false);
   // It takes the place of the button, and says that the edition is read.
   const line = useFocusWhen(finished);
@@ -61,8 +63,11 @@ export function MorningEdition({
     const finish = () => {
       setFinished(true);
       onFinished();
-      // Not kept (storage full): still to read.
-      finishEdition(edition.date).catch(() => setFinished(false));
+      finishEdition(edition.date).catch(() => {
+        // Not kept (storage full): still to read, as it was.
+        setCameBack(true);
+        setFinished(false);
+      });
     };
     return (
       <RevealColumn testID="edition-morning" style={{ gap: theme.spacing.sm }}>
@@ -70,6 +75,7 @@ export function MorningEdition({
           edition={edition}
           states={states}
           title={texts.title}
+          wasShown={cameBack}
           end={texts.end}
           next={texts.next}
           proposes

@@ -8,6 +8,7 @@ import {
 } from 'react';
 import {
   Pressable as NativePressable,
+  type GestureResponderEvent,
   type PressableProps,
   type StyleProp,
   type ViewInstance,
@@ -20,7 +21,7 @@ import type { ShadowLevel } from '@/ui/theme/theme';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { dropPlaceOf, InkDrop, type DropPlace } from './InkDrop';
-import { transitionOf } from './movements';
+import { useGivingWay } from './useGivingWay';
 
 type State = { pressed: boolean };
 
@@ -29,8 +30,9 @@ type Props = Omit<PressableProps, 'style' | 'children'> & {
   style?: StyleProp<ViewStyle> | ((state: State) => StyleProp<ViewStyle>);
   children?: ReactNode | ((state: State) => ReactNode);
   /**
-   * Before a press shows (ms). By default, a scroll that starts on it takes the touch meanwhile;
-   * longer for what a finger takes sideways, which starts slower.
+   * Before a press shows (ms). By default, a scroll that starts on it takes the touch meanwhile, even
+   * when the thumb rests a moment first; longer for what a finger takes sideways, which starts slower.
+   * A shorter tap shows as the finger is lifted.
    */
   pressDelay?: number;
   /**
@@ -45,13 +47,11 @@ type Props = Omit<PressableProps, 'style' | 'children'> & {
    * finger.
    */
   raised?: Exclude<ShadowLevel, 'held'>;
+  /** False in what gives way for it, with its shadow (`SwipeRow`): it keeps its size in it. */
+  givesWay?: boolean;
 };
 
 const AnimatedPressable = Animated.createAnimatedComponent(NativePressable);
-
-const transition = transitionOf('press', 'transform');
-const atRest = { ...transition, transform: [{ scale: 1 }] };
-const givingWay = { ...transition, transform: [{ scale: 0.97 }] };
 
 /**
  * React Native's `Pressable`, that gives way under the finger (motion-foundation design D3): for a
@@ -64,11 +64,13 @@ export function Pressable({
   ref,
   style,
   children,
-  pressDelay = 50,
+  pressDelay = 130,
   drop,
   raised,
+  givesWay = true,
   onPressIn,
   onPressOut,
+  onTouchStart,
   ...props
 }: Props) {
   const reducedMotion = useReducedMotion();
@@ -81,7 +83,12 @@ export function Pressable({
   const view = useRef<ViewInstance>(null);
   useImperativeHandle<ViewInstance | null, ViewInstance | null>(ref, () => view.current, []);
   const shadow = useShadow(raised ?? null, pressed);
+  const size = useGivingWay(givesWay ? pressed : null);
   const own = typeof style === 'function' ? style({ pressed }) : style;
+  const letGo = (event: GestureResponderEvent) => {
+    setPressed(false);
+    onPressOut?.(event);
+  };
   return (
     <AnimatedPressable
       {...props}
@@ -93,11 +100,16 @@ export function Pressable({
         setDropped((before) => place && { place, touch: (before?.touch ?? 0) + 1 });
         onPressIn?.(event);
       }}
-      onPressOut={(event) => {
-        setPressed(false);
-        onPressOut?.(event);
+      onPressOut={letGo}
+      onTouchStart={(event) => {
+        // After a quick tap, React Native keeps the press a moment; a touch that follows meanwhile makes
+        // it forget to let go, for good if a scroll takes that touch. Not for a second finger.
+        if (pressed && event.nativeEvent.touches.length < 2) {
+          letGo(event);
+        }
+        onTouchStart?.(event);
       }}
-      style={[own, shadow, reducedMotion ? null : pressed ? givingWay : atRest]}
+      style={[own, shadow, size]}
     >
       {typeof children === 'function' ? children({ pressed }) : children}
       {drop !== null && dropped !== null ? (

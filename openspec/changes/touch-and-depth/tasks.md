@@ -32,27 +32,27 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided by 
 
 ## 4. Titles that rise
 
-- [ ] 4.1 Failing tests on the brick, with the real engine (`ui/Title.test.tsx`): « A title is one text, there before it has risen », « A title whose movement does not start is at its place », « A title that rises keeps its accents and its place ».
-- [ ] 4.2 `titleRiseOf` and the share of the part in `ui/motion/movements.ts`, the context of `Reveal`, `rises` of `Title` (D4). As they are: the tests of `Reveal`.
-- [ ] 4.3 Failing tests on Aujourd'hui: « The title of a part rises as the part enters », « The title of the edition rises when it is first shown », « « À lire » enters when the scroll reaches it » (its title too); « The return to the top hides nothing » as it is.
-- [ ] 4.4 The heads of « Ce matin » and « À lire » as parts; `rises` in `EditionView`, `EditionSection`, `FollowedSection`, `ReadingBlock`, `ForgottenBlock`.
-- [ ] 4.5 Failing tests on the fiche: « The titles of a fiche rise at its first reading », « The titles of a fiche already read are simply there », « The « Sommaire » finds titles at their place ». As they are: those of « What a fiche opens on arrives once » and « A scroll does not redraw the fiche ».
-- [ ] 4.6 `rises` in `ItemTitle` and `SectionTitle`.
-- [ ] 4.7 Documentation: `docs/dev/conventions-app.md` (« Mouvement »: a title that rises), `docs/dev/testing.md` (reading one), `docs/spec-v1.md` (Aujourd'hui, the fiche).
+- [x] 4.1 Failing tests on the brick, with the real engine (`ui/Title.test.tsx`): « A title is one text, there before it has risen », « A title whose movement does not start is at its place », « A title that rises keeps its accents and its place ».
+- [x] 4.2 `titleRiseOf` and the share of the part in `ui/motion/movements.ts`, the context of `Reveal`, `rises` of `Title` (D4). As they are: the tests of `Reveal`.
+- [x] 4.3 Failing tests on Aujourd'hui: « The title of a part rises as the part enters », « The title of the edition rises when it is first shown », « « À lire » enters when the scroll reaches it » (its title too); « The return to the top hides nothing » as it is.
+- [x] 4.4 The heads of « L'édition du matin » and « À lire » as parts; `rises` in `EditionView`, `EditionSection`, `FollowedSection`, `ReadingBlock`, `ForgottenBlock`.
+- [x] 4.5 Failing tests on the fiche: « The titles of a fiche rise at its first reading », « The titles of a fiche already read are simply there », « The « Sommaire » finds titles at their place ». As they are: those of « What a fiche opens on arrives once » and « A scroll does not redraw the fiche ».
+- [x] 4.6 `rises` in `ItemTitle` and `SectionTitle`.
+- [x] 4.7 Documentation: `docs/dev/conventions-app.md` (« Mouvement »: a title that rises), `docs/dev/testing.md` (reading one), `docs/spec-v1.md` (Aujourd'hui, the fiche).
 
 ## 5. The stroke under a title
 
-- [ ] 5.1 Failing tests: on `strokeTipOf`, « Every stroke is whole at the end of the page »; `app/art/stroke.test.js`, the size of the drawing against the one of the app.
-- [ ] 5.2 `app/art/ink-stroke.svg`, `make art` (a Mac), `ui/motion/stroke.ts`, `InkStroke` and `StrokeScope` in `ui/art/InkStroke.tsx` (D5).
-- [ ] 5.3 Failing tests on the screens: « The stroke is drawn as its title goes up the screen », « Where nothing enters, the stroke is whole and still », « VoiceOver does not meet the stroke », « The scroll draws no stroke again », « With reduced motion no ink spreads, rises nor is drawn ». As they are: « A drawing follows the scroll by its share », « Under a native bar, a drawing is at rest at the top of the screen », « A drawing that follows the scroll stays still with reduced motion ».
-- [ ] 5.4 The strokes of Aujourd'hui (`usePageScroll`, the three heads) and of the fiche (`FicheScreen`, `SectionTitle`).
-- [ ] 5.5 « Nothing that lived has left Aujourd'hui », with the answer, the glitter, the thread and its swimmer; « Nothing more moves by itself », against the lists of `living.test.tsx`, which do not change.
-- [ ] 5.6 Documentation: `docs/glossary.md` (« Trait d'encre »; « Fil d'encre » made precise), `app/art/README.md`, `docs/dev/conventions-app.md` (« Interface »: drawings), `docs/spec-v1.md` (Aujourd'hui, the fiche), `docs/backlog.md` (E10-13, E10-17, and `cards-that-open` next).
+- [x] 5.1 Failing tests: on `strokeTipOf`, « Every stroke is whole at the end of the page »; `app/art/stroke.test.js`, the size of the drawing against the one of the app.
+- [x] 5.2 `app/art/ink-stroke.svg`, `make art` (a Mac), `ui/motion/stroke.ts`, `InkStroke` and `StrokeScope` in `ui/art/InkStroke.tsx` (D5).
+- [x] 5.3 Failing tests on the screens: « The stroke is drawn as its title goes up the screen », « Where nothing enters, the stroke is whole and still », « VoiceOver does not meet the stroke », « The scroll draws no stroke again », « With reduced motion no ink spreads, rises nor is drawn ». As they are: « A drawing follows the scroll by its share », « Under a native bar, a drawing is at rest at the top of the screen », « A drawing that follows the scroll stays still with reduced motion ».
+- [x] 5.4 The strokes of Aujourd'hui (`usePageScroll`, the three heads) and of the fiche (`FicheScreen`, `SectionTitle`).
+- [x] 5.5 « Nothing that lived has left Aujourd'hui », with the answer, the glitter, the thread and its swimmer; « Nothing more moves by itself », against the lists of `living.test.tsx`, which do not change.
+- [x] 5.6 Documentation: `docs/glossary.md` (« Trait d'encre »; « Fil d'encre » made precise), `app/art/README.md`, `docs/dev/conventions-app.md` (« Interface »: drawings), `docs/spec-v1.md` (Aujourd'hui, the fiche), `docs/backlog.md` (E10-13, E10-17, and `cards-that-open` next).
 
 ## 6. Integration checks
 
-- [ ] 6.1 `make check` is green.
-- [ ] 6.2 `code-reviewer` on the uncommitted diff, `/web-design-guidelines` and `/review-animations`, findings settled.
-- [ ] 6.3 One pass on the simulator, iPhone 18 Pro, over the five points of `design.md` (« To look at on the simulator »); then it is shut down.
-- [ ] 6.4 `/opsx:verify`: every scenario of the deltas named by a test.
+- [x] 6.1 `make check` is green.
+- [x] 6.2 `code-reviewer` on the uncommitted diff, `/web-design-guidelines` and `/review-animations`, findings settled.
+- [x] 6.3 One pass on the simulator, iPhone 18 Pro, over the five points of `design.md` (« To look at on the simulator »); then it is shut down.
+- [x] 6.4 `/opsx:verify`: every scenario of the deltas named by a test.
 - [ ] 6.5 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)

@@ -1,6 +1,6 @@
 // The press that gives way (motion-foundation design D3). Under the mock of Reanimated, a style
 // keeps the CSS transition it hands to it.
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
 
 import { holdPress, liftPress, takeByScroll, touchDown, wait } from '@/testing/press';
@@ -54,7 +54,7 @@ describe('What is pressed gives way under the finger', () => {
     );
 
     await touchDown(screen.getByRole('button'));
-    await wait(40);
+    await wait(110);
     await takeByScroll(screen.getByRole('button'));
     await wait(1000);
 
@@ -77,6 +77,54 @@ describe('What is pressed gives way under the finger', () => {
     expect(styleOf('Lire').transform).toEqual([{ scale: 0.97 }]);
     await wait(20);
     expect(styleOf('Lire').transform).toEqual([{ scale: 1 }]);
+  });
+
+  test('The press shows 130 ms after the touch', async () => {
+    await render(<Button label="Lire" onPress={() => undefined} />);
+
+    await touchDown(screen.getByRole('button'));
+    await wait(129);
+    expect(styleOf('Lire').transform).toEqual([{ scale: 1 }]);
+    await wait(1);
+    expect(styleOf('Lire').transform).toEqual([{ scale: 0.97 }]);
+  });
+
+  test('A scroll right after a quick tap leaves nothing pressed', async () => {
+    const told: string[] = [];
+    await render(
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Ouvrir"
+        onPressIn={() => told.push('in')}
+        onPressOut={() => told.push('out')}
+      />,
+    );
+
+    await touchDown(screen.getByRole('button'));
+    await wait(70);
+    await liftPress(screen.getByRole('button'));
+    expect(styleOf('Ouvrir').transform).toEqual([{ scale: 0.97 }]);
+    await wait(60);
+    await touchDown(screen.getByRole('button'));
+    expect(styleOf('Ouvrir').transform).toEqual([{ scale: 1 }]);
+    await wait(110);
+    await takeByScroll(screen.getByRole('button'));
+    await wait(1000);
+
+    expect(styleOf('Ouvrir').transform).toEqual([{ scale: 1 }]);
+    // Told to the caller too, which may keep a pressed colour of its own.
+    expect(told).toEqual(['in', 'out']);
+  });
+
+  test('a second finger on a held control leaves it pressed', async () => {
+    await render(<Button label="Lire" onPress={() => undefined} />);
+
+    await holdPress(screen.getByRole('button'));
+    await fireEvent(screen.getByRole('button'), 'touchStart', {
+      nativeEvent: { touches: [{}, {}] },
+    });
+
+    expect(styleOf('Lire').transform).toEqual([{ scale: 0.97 }]);
   });
 
   test('A disabled button does not move', async () => {

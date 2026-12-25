@@ -10,8 +10,8 @@ import { hide, preventAutoHideAsync, setOptions } from 'expo-splash-screen';
  */
 export const LAUNCH_LIMIT_MS = 4_000;
 
-/** The same with reduced motion: nothing moves. */
-const EXIT = { fade: true, duration: 200 };
+/** How it leaves (ms), the same with reduced motion: nothing moves. */
+export const EXIT = { fade: true, duration: 200 };
 
 /** What shows the app whatever happens; null unless the launch screen is held. */
 let limit: ReturnType<typeof setTimeout> | null = null;

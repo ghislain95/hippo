@@ -12,7 +12,7 @@ Today a control shrinks by 3 % under the finger and says nothing of where it was
 
 ## What Changes
 
-- **A drop of ink spreads from the finger** in what opens something: bounded to what is touched, under half a second, there at the touch only. The shrink at 97 % stays.
+- **A drop of ink spreads from the finger** in what opens something: bounded to what is touched, under half a second, there at the touch only. The shrink at 97 % stays; it shows 130 ms after the touch instead of 50, with the colour and the drop, so that a scroll that takes the touch before then no longer darkens the card it starts on.
 - **Three levels of shadow, in ink**: a row, a card, what is held. In the theme, light and dark. What is pressed goes down one level.
 - **On Aujourd'hui the shadows follow the sun of the scene**: away from it, longer when it is low, told anew each minute, never animated.
 - **Titles rise from behind their line**, once: those of the blocks of Aujourd'hui, and those of a fiche at its first reading.
@@ -40,7 +40,7 @@ What was checked for it is kept in `design.md`, « The next change ».
 
 ### Modified Capabilities
 
-- `app-motion`: a drop from the finger; a title that rises; both still with reduced motion.
+- `app-motion`: a drop from the finger; the press, shown 130 ms after the touch; a title that rises; the drop and the title still with reduced motion.
 - `ink-drawings`: the stroke under the title of a block.
 - `today-scene`: the head of « À lire » enters with its block; what lived there is held with the thread, and nothing more moves at rest.
 - `item-fiche`: the titles of a first reading.
