@@ -1,5 +1,4 @@
-// Every text of « Ranger » and of the choice of the type (item-fiche, secondary-categories design
-// D8, filing-sheet). Pure.
+// Every text of « Ranger » (filing-sheet), and « Aussi dans » wherever an item is shown. Pure.
 import { oneLine } from './names';
 import type { AlertText } from './problems';
 
@@ -9,7 +8,6 @@ const NO_BREAK_SPACE = '\u00a0';
 export const filingTexts = {
   title: 'Ranger',
   type: 'Type',
-  close: 'OK',
   cancel: 'Annuler',
   main: 'Principale',
   makeMain: 'En principale',
@@ -19,7 +17,8 @@ export const filingTexts = {
   noCategory: 'Aucune catégorie.',
   /** An item with a fiche given another type (RG-63). */
   keepsLayout: 'La fiche garde sa mise en forme.',
-  newType: 'Nouveau type',
+  /** Under the categories and the types (RG-61). */
+  correctionKept: "Une correction n'est jamais défaite par une réanalyse.",
   proposedType: 'Proposé',
   /** « Annuler », once a category it would bring back is gone. */
   notUndone: "Une de ces catégories n'existe plus. L'élément reste où il est.",

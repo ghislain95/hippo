@@ -194,7 +194,10 @@ export const choosePlace = (name: string) =>
 
 /** The button at the bottom, by what it says. */
 export const button = (name: string | RegExp) => screen.getByRole('button', { name });
-export async function save(name: string | RegExp): Promise<void> {
+/** By default, whatever it says: at the accessibility sizes, « Ranger » in the bar. */
+export async function save(
+  name: string | RegExp = /^(Ranger|Mettre|Garder)( dans .+)?$/,
+): Promise<void> {
   await press(button(name));
   await settle();
 }

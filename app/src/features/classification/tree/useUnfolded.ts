@@ -16,17 +16,14 @@ export const unfoldedCategories = (unfolded: ReadonlySet<FoldKey>): number[] =>
     .map((key) => Number(key.slice(CATEGORY.length)));
 
 /**
- * What is unfolded in a tree of the categories, from those of `opened`, none by default. That of the
- * shelves (library-shelves design D8) is held by the first screen of the tab, mounted at launch and
- * never unmounted: it lasts as long as the app, and nothing is stored. That of « Ranger » and of
- * « Corriger » is their own, gone with them.
+ * What is unfolded in a tree of the categories, none at first. That of the shelves (library-shelves
+ * design D8) is held by the first screen of the tab, mounted at launch and never unmounted: it lasts
+ * as long as the app, and nothing is stored. That of « Ranger » is its own, gone with it.
  * A category folded keeps what was unfolded in it. One moved by « Déplacer vers… » does not vanish:
  * those it went into are unfolded (category-order design D11).
  */
-export function useUnfolded(opened: () => readonly number[] = () => []) {
-  const [unfolded, setUnfolded] = useState<ReadonlySet<FoldKey>>(
-    () => new Set(opened().map(categoryKey)),
-  );
+export function useUnfolded() {
+  const [unfolded, setUnfolded] = useState<ReadonlySet<FoldKey>>(new Set());
 
   const toggle = useCallback((key: FoldKey) => {
     setUnfolded((current) => {

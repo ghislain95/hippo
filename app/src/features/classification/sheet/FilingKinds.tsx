@@ -9,8 +9,8 @@ import { filingTexts } from '../filingTexts';
 import { rowLabel } from '../tree/labels';
 
 /** What an item is given in « Ranger », in the order shown. */
-const KINDS = ['category', 'type', 'tags'] as const;
-export type FilingKind = (typeof KINDS)[number];
+export const FILING_KINDS = ['category', 'type', 'tags'] as const;
+export type FilingKind = (typeof FILING_KINDS)[number];
 
 /** The share of the line each one takes: a category has the longest names. */
 const shares: Record<FilingKind, number> = { category: 1.25, type: 1, tags: 0.8 };
@@ -39,7 +39,7 @@ export function FilingKinds({ values, open, onOpen, disabled }: Props) {
       testID="filing-kinds"
       style={{ flexDirection: large ? 'column' : 'row', gap: theme.spacing.sm }}
     >
-      {KINDS.map((kind) => {
+      {FILING_KINDS.map((kind) => {
         const selected = kind === open;
         return (
           <Pressable

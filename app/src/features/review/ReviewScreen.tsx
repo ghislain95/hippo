@@ -10,7 +10,7 @@ import {
 import { AccessibilityInfo, ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
-import { correctionHref } from '@/features/classification';
+import { filingHref } from '@/features/classification';
 import { onMerged } from '@/features/classification/mergeEvents';
 import { WritePending } from '@/features/classification/WritePending';
 import { useSeen } from '@/features/navigation/useSeen';
@@ -242,7 +242,7 @@ export function ReviewScreen() {
         untreated={proposals.filter(({ ref }) => !treated.has(proposalKey(ref))).length}
         onPass={deck.pass}
         onBack={deck.back}
-        onCorrect={(id) => router.navigate(correctionHref(id))}
+        onCorrect={(id) => router.navigate(filingHref(id))}
         onShowList={() => setListShown(true)}
       />
     );

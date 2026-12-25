@@ -25,7 +25,7 @@ Versions: React Native 0.88.2, react-native-screens 4.31.0, expo-router 58.1.2, 
 
 ### D1 — One route, `/filing/<id>`, and gestures that keep their names
 
-`filingHref(id, 'type')` opens it on the type. `/correct/<id>` and `/item-type/<id>` go: no notification, widget nor share extension holds them. « Corriger » stays the name of the gesture (Réglages stores `correct`), « Ranger » is the title of the sheet, as both are in the glossary. Every caller opens it with `router.navigate`: `ReviewItemRow` and `useItemActions` still `push`, which would stack two sheets on a double touch.
+`filingHref(id, 'type')` opens it on the type. `/correct/<id>` and `/item-type/<id>` go: no notification, widget nor share extension holds them. « Corriger » stays the name of the gesture (Réglages stores `correct`), « Ranger » is the title of the sheet, as both are in the glossary. Every caller opens it with `router.navigate`: `ReviewItemRow` and `useItemActions` still `push`, which would stack two sheets on a double touch. « Annoter » goes through the same function of `useItemActions` and is opened the same way; its sheet does not change.
 
 *Rejected*: keep `/correct` for the review with a parameter; two names for one screen.
 
@@ -150,7 +150,7 @@ One test holds the list with the real engine: « What was alive in the review st
 
 ## What is deleted
 
-`CorrectSheet.tsx`, `FilingSheet.tsx`, `TagsSheet.tsx`, `ContentTypeList.tsx`, `FilingTree.tsx`, `tree/FilingRow.tsx`, `useItemFiling.ts`, `useChoice.ts`, `correctTexts.ts`, `app/correct/[id].tsx`, `app/item-type/[id].tsx`, `correctionHref`, `itemTypeHref`, and `readAt` of `useOpenedItem` (nobody else reads it). Their tests move to the new sheet when what they say still holds. `CategoryForm`, `TypeForm` and « Modifier… » stay.
+`CorrectSheet.tsx`, `FilingSheet.tsx`, `TagsSheet.tsx`, `ContentTypeList.tsx` (its list of types stays, as `sheet/TypeChoices.tsx`, without its title nor « Nouveau type »), `FilingTree.tsx`, `tree/FilingRow.tsx`, `useItemFiling.ts`, `useChoice.ts`, `correctTexts.ts`, `app/correct/[id].tsx`, `app/item-type/[id].tsx`, `correctionHref`, `itemTypeHref`, and `readAt` of `useOpenedItem` (nobody else reads it). Their tests move to the new sheet when what they say still holds. `CategoryForm`, `TypeForm` and « Modifier… » stay.
 
 ## What jest proves, what only the simulator shows
 

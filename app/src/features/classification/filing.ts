@@ -1,5 +1,5 @@
-// The categories of an item as « Ranger » and « Corriger » change them (RG-50, secondary-categories
-// design D8): which one is the main one, and in which order the others come. Pure.
+// The categories of an item as « Ranger » changes them (RG-50, secondary-categories design D8): which
+// one is the main one, and in which order the others come. Pure.
 import { flattenTree, type CategoryNode } from '@/features/offline/categoryTree';
 import type { Filing } from '@/features/offline/itemCategories';
 import type { FicheEntry } from '@/features/offline/queries';

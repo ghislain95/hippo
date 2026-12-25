@@ -1,6 +1,7 @@
 // Helpers of the review scenarios: the review screen shown on a copy, its parts, what the server got.
 import { screen, within } from 'expo-router/testing-library';
 
+import { move, save } from '@/features/classification/sheet/__fixtures__/filingSheet';
 import { anItem, type Item, type PageContent } from '@/features/offline/__fixtures__/builders';
 import { writeAnswers, type SeenWrite, type WriteAnswer } from '@/testing/fakeWrites';
 import {
@@ -8,7 +9,6 @@ import {
   inTab,
   press,
   renderApp,
-  settle,
   textOf,
   type App,
   type AppOptions,
@@ -137,20 +137,10 @@ export async function pressCard(label: string): Promise<void> {
   await press(today().getByRole('button', { name: label }));
 }
 
-const sheet = () => within(screen.getByTestId('correct-sheet'));
-
-/** A row of the sheet « Corriger », by what it corrects. */
-export const sheetRow = (label: string) =>
-  sheet().getByRole('button', { name: new RegExp(`^${label}, `) });
-
-/** Presses the boxes of these categories in the sheet « Corriger », then « OK ». */
-export async function chooseCategory(...names: string[]): Promise<void> {
-  await press(sheetRow('Catégorie'));
-  for (const name of names) {
-    await press(sheet().getByRole('checkbox', { name: new RegExp(`^${name}(, |$)`) }));
-  }
-  await press(screen.getByRole('button', { name: 'OK' }));
-  await settle();
+/** Files the item in this category instead of its own, in « Ranger ». */
+export async function fileIn(category: string): Promise<void> {
+  await move(category);
+  await save();
 }
 
 /** Passes every card, whatever it is; gives what each one was, with its place. */

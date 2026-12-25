@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 
-import { correctionHref } from '@/features/classification';
+import { filingHref } from '@/features/classification';
 import { tell } from '@/features/classification/dialogs';
 import { annotationsHref } from '@/features/fiche/AnnotationsSheet';
 import { followTexts } from '@/features/follow/texts';
@@ -98,10 +98,10 @@ export function useItemActions(entry: LibraryEntry): ItemActions {
           return true;
         }
         case 'annotate':
-          router.push(annotationsHref(id));
+          router.navigate(annotationsHref(id));
           return true;
         case 'correct':
-          router.push(correctionHref(id));
+          router.navigate(filingHref(id));
           return true;
       }
     },

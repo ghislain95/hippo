@@ -70,7 +70,10 @@ export function CategoryChoices({
   const paths = new Map(found?.map(({ category, parents }) => [category.id, pathAbove(parents)]));
   return (
     <View style={{ gap: theme.spacing.sm }}>
-      <FormSection title={found === null ? filingTexts.touches : undefined}>
+      <FormSection
+        title={found === null ? filingTexts.touches : undefined}
+        footnote={found === null ? filingTexts.correctionKept : undefined}
+      >
         <CategoryTree rows={rows} reducedMotion={reducedMotion}>
           {(row, { id, display_color: colour }, place) => (
             <ItemCategoryRow

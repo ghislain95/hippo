@@ -28,7 +28,7 @@ import tokens from '@/ui/theme/tokens.json';
 import {
   at,
   cardShown,
-  chooseCategory,
+  fileIn,
   copyWithBlock,
   itemCard,
   pressCard,
@@ -152,7 +152,7 @@ describe('A card passed goes to its category', () => {
     app.server.fallback = () => answers.noAnswer();
     await pressCard('Corriger');
     await settle();
-    await chooseCategory('Kubernetes', 'Cuisine');
+    await fileIn('Cuisine');
 
     await pressCard('Bien rangé');
 

@@ -283,7 +283,11 @@ describe('A type is chosen', () => {
       type('Tutoriel'),
     ]);
     expect(within(type('Guide vidéo')).getByText('Proposé')).toBeVisible();
+    expect(list().getAllByText('Proposé')).toHaveLength(1);
     expect(list().getByText('La fiche garde sa mise en forme.')).toBeVisible();
+    expect(
+      list().getByText("Une correction n'est jamais défaite par une réanalyse."),
+    ).toBeVisible();
   });
 
   test('one is found by its name, and given', async () => {

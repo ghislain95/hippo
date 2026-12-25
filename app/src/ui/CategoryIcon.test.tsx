@@ -1,15 +1,19 @@
 // How a category is shown, the same on every screen (app-shell; category-icons design D8), on the
 // app's real routes.
-import { act, fireEvent, screen } from 'expo-router/testing-library';
+import { act, screen } from 'expo-router/testing-library';
 import { router } from 'expo-router';
 import { Dimensions } from 'react-native';
 
+import {
+  category,
+  typeText,
+  unfold,
+} from '@/features/classification/sheet/__fixtures__/filingSheet';
 import { aCategory, anItem, type Category } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
 import {
   categoryIconIn,
-  chooseAction,
   inLibraryList,
   inTab,
   inTop,
@@ -129,30 +133,14 @@ describe('The icon of a category is shown wherever the category is', () => {
     expect(listed()).toEqual(expected);
     await act(async () => router.back());
 
-    await act(async () => router.push(`/correct/${item.id}`));
-    await settle();
-    await press(screen.getByRole('button', { name: 'Catégorie, Photo' }));
-    const iconsOf = (testID: string) => {
-      const tree = within(screen.getByTestId(testID));
-      // The icon is in the row of a category that unfolds, its box beside.
-      const row = (name: string) => tree.getByRole('button', { name: new RegExp(`^${name}, `) });
-      return { row, icons: () => ['Tech', 'Dev'].map((name) => categoryIconIn(row(name))) };
-    };
-    const correcting = iconsOf('correct-sheet');
-    await press(correcting.row('Tech'));
-    expect(correcting.icons()).toEqual(expected);
-    await act(async () => router.back());
-
     await act(async () => router.push(`/filing/${item.id}`));
     await settle();
-    const filing = iconsOf('filing-sheet');
-    await chooseAction(filing.row('Tech'), 'Déplier');
-    expect(filing.icons()).toEqual(expected);
+    await unfold('Tech');
+    expect(['Tech', 'Dev'].map((name) => categoryIconIn(category(name)))).toEqual(expected);
     // Out of the tree, what the field finds has the same ones.
     for (const [index, name] of ['Tech', 'Dev'].entries()) {
-      await fireEvent.changeText(screen.getByLabelText('Chercher ou créer'), name);
-      await settle();
-      expect(categoryIconIn(filing.row(name))).toEqual(expected[index]);
+      await typeText(name);
+      expect(categoryIconIn(category(name))).toEqual(expected[index]);
     }
   });
 

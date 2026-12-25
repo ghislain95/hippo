@@ -5,6 +5,7 @@ import { impactAsync, notificationAsync } from 'expo-haptics';
 import { act, fireEvent, screen, within } from 'expo-router/testing-library';
 import { AccessibilityInfo, Dimensions, type ViewProps, type ViewStyle } from 'react-native';
 
+import { giveType, save } from '@/features/classification/sheet/__fixtures__/filingSheet';
 import { hidden, pictureIn } from '@/features/covers/__fixtures__/picture';
 import {
   genericExample,
@@ -47,9 +48,9 @@ import {
   at,
   bottomDone,
   cardShown,
-  chooseCategory,
   copyWithBlock,
   drawnBefore,
+  fileIn,
   headerDone,
   inReview,
   itemCard,
@@ -61,7 +62,6 @@ import {
   requested,
   rowTitles,
   sentWrites,
-  sheetRow,
   showAll,
   showCards,
   showReview,
@@ -249,7 +249,7 @@ describe('The review opens card by card, what asks for a look first', () => {
 
     await pressCard('Corriger');
     await settle();
-    await chooseCategory('Cuisine');
+    await fileIn('Cuisine');
 
     expect([cardShown(), place()]).toEqual(['Note', '1 sur 3']);
     expect(card().getByText('Cuisine')).toBeVisible();
@@ -266,18 +266,6 @@ describe('The review opens card by card, what asks for a look first', () => {
     expect(inReview().getByText('Tout est vu')).toBeVisible();
   });
 });
-
-/** Gives the item the type « Article technique » in the sheet « Corriger ». */
-async function chooseArticle() {
-  await press(sheetRow('Type'));
-  await press(
-    within(screen.getByTestId('type-choices')).getByRole('button', {
-      name: /^Article technique, /,
-    }),
-  );
-  await press(screen.getByRole('button', { name: 'OK' }));
-  await settle();
-}
 
 describe('The card of an item shows its filing, the essential of its fiche and its number of sections', () => {
   test('A card shows the filing and the essential of the fiche', async () => {
@@ -452,8 +440,8 @@ describe('Bien rangé goes to the next card and records nothing', () => {
 
     await pressCard('Corriger');
     await settle();
-    expect(app.pathname()).toMatch(/^\/correct\//);
-    await chooseCategory('Kubernetes', 'Cuisine');
+    expect(app.pathname()).toMatch(/^\/filing\//);
+    await fileIn('Cuisine');
 
     expect(app.pathname()).toBe('/review');
     expect([cardShown(), place()]).toEqual(['Helm', '2 sur 2']);
@@ -467,7 +455,8 @@ describe('Bien rangé goes to the next card and records nothing', () => {
 
     await pressCard('Corriger');
     await settle();
-    await chooseArticle();
+    await giveType('Article technique');
+    await save();
     expect(card().getByText('helm.sh · Article technique')).toBeVisible();
     await pressCard('Bien rangé');
 
@@ -753,7 +742,7 @@ describe('The cards are usable with large texts, VoiceOver and reduced motion', 
 
     await chooseAction(itemCard()!, 'Corriger…');
     await settle();
-    expect(app.pathname()).toMatch(/^\/correct\//);
+    expect(app.pathname()).toMatch(/^\/filing\//);
     await press(screen.getByRole('button', { name: 'Annuler' }));
     await settle();
     expect(cardShown()).toBe('B');

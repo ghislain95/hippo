@@ -115,6 +115,7 @@ describe('One button writes what changed, and nothing before', () => {
     const app = await showSheet(anItemIn(IA, [INFRA]));
     await move('Infra');
     await move('IA');
+    await check('Infra', 'Cuisine', 'Infra', 'Cuisine');
     await giveType('Tuto');
     await giveType('Astuce');
 
@@ -164,6 +165,28 @@ describe('One button writes what changed, and nothing before', () => {
     await save('Ranger dans Cuisine');
 
     expect(patches(app)).toEqual([filed(CUISINE), { content_type: 'tutorial' }]);
+  });
+
+  test('every kind that changed is kept at once, before the copy shows any', async () => {
+    const item = anItemIn(IA);
+    const app = await showSheet(item, { tags: [aTag(2, 'rust')] });
+    app.writes.networkOff = true;
+    await check('Cuisine');
+    await giveType('Tuto');
+    await openKind('Tags');
+    await typeText('rust');
+    await pressReturn();
+    const free = busyCopy(app);
+
+    await press(button('Ranger dans IA'));
+
+    expect((await app.queue.pending()).map(({ body }) => body)).toEqual([
+      filed(IA, CUISINE),
+      { content_type: 'tutorial' },
+      { tags: ['rust'] },
+    ]);
+    await free();
+    expect(app.pathname()).toBe(`/item/${item.id}`);
   });
 
   test('the button pressed again while the copy is slow writes nothing more', async () => {
@@ -362,10 +385,14 @@ describe('The draft follows what leaves the copy', () => {
     await move('Cuisine');
     await check('Infra', 'Dev');
 
-    await app.syncs({ deletedCategories: [CUISINE] }, 'T3');
-    await save('Ranger dans Infra');
+    await app.syncs({ deletedCategories: [INFRA] }, 'T3');
+    expect(kindValues()[0]).toBe('Catégorie, Cuisine, Dev');
+    // Its main one now: the first of the others takes its place.
+    await app.syncs({ deletedCategories: [CUISINE] }, 'T4');
+    expect(kindValues()[0]).toBe('Catégorie, Dev');
+    await save('Ranger dans Dev');
 
-    expect(patches(app)).toEqual([filed(INFRA, DEV)]);
+    expect(patches(app)).toEqual([filed(DEV)]);
   });
 
   test('A draft left without any category goes back to those of the item', async () => {

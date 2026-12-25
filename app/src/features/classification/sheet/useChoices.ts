@@ -23,7 +23,9 @@ type Item = Pick<
 > &
   Pick<Writing, 'isWriting'>;
 
-type List = {
+type Options = {
+  /** The kind the sheet comes with. */
+  opensOn: FilingKind;
   /** Brings a category in sight in the tree. */
   show: (id: number) => void;
   toTop: () => void;
@@ -38,10 +40,10 @@ const NO_CATEGORY: Filing = { main: null, others: [] };
  * What « Ranger » offers and what each choice does to its draft (filing-sheet design D3 to D5): the open
  * kind, the text of the field, what it finds, and what is unfolded in the tree.
  */
-export function useChoices(item: Item, { show, toTop }: List) {
+export function useChoices(item: Item, { opensOn, show, toTop }: Options) {
   const { draft, tree, types, change, isWriting } = item;
   const tags = useCopyQuery(['filing', 'tags'], listTags).value ?? [];
-  const [kind, setKind] = useState<FilingKind>('category');
+  const [kind, setKind] = useState(opensOn);
   const [turned, setTurned] = useState(false);
   const [typed, setTyped] = useState('');
   const { unfolded, toggle: fold, unfold } = useUnfolded();

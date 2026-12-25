@@ -167,6 +167,19 @@ describe('The categories are those of the library, unfolded where the item is', 
     expect(await app.queue.pending()).toEqual([]);
   });
 
+  test('an item in À trier is filed level after level', async () => {
+    const app = await showSheet(anItemIn(null), { categories: DEEP });
+    expect(labels().map((label) => label.split(', ')[0])).toEqual(['Cuisine', 'Maison', 'Tech']);
+
+    await unfold('Tech');
+    expect([isShown('Dev'), isShown('Java & Spring')]).toEqual([true, false]);
+    await unfold('Dev');
+    await move('Java & Spring');
+    await save('Ranger dans Java & Spring');
+
+    expect(patches(app)).toEqual([filed(JAVA)]);
+  });
+
   test('what is unfolded stays so while another kind is open', async () => {
     await showSheet(anItemIn(CUISINE), { categories: DEEP });
     await unfold('Maison');
@@ -201,6 +214,9 @@ describe('The categories are those of the library, unfolded where the item is', 
     });
     expect(within(category('Kubernetes')).getByText('Proposée')).toBeVisible();
     expect(category('Kubernetes').props.accessibilityLabel).toBe('Kubernetes, proposée, 0 élément');
+    expect(
+      list().getByText("Une correction n'est jamais défaite par une réanalyse."),
+    ).toBeVisible();
     expect(styleOf(within(category('Cuisine')).getByTestId('check-circle'))).toMatchObject({
       // Its shade in the light theme.
       backgroundColor: '#96562A',

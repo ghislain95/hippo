@@ -32,7 +32,7 @@ type Props = RowContentProps & {
   arrow?: boolean;
   /**
    * What does not fit beside the name goes under it, as at the accessibility sizes: a row with more
-   * than a name and a number, measured by its container at the width of its texts.
+   * than a name and a number.
    */
   wraps?: boolean;
 };
@@ -94,7 +94,7 @@ export function RowContent({
           testID="shelf-texts"
           style={[
             styles.texts,
-            wraps ? styles.natural : styles.filling,
+            styles.filling,
             { columnGap: theme.spacing.sm, rowGap: theme.spacing.xs },
           ]}
         >
@@ -126,11 +126,6 @@ const styles = StyleSheet.create({
   },
   filling: {
     flex: 1,
-  },
-  // Measured at the width of its texts, not at none: what follows the row knows its room.
-  natural: {
-    flexGrow: 1,
-    flexShrink: 1,
   },
   underName: {
     alignItems: 'flex-start',

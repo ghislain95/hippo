@@ -1108,14 +1108,10 @@ describe.each(SHOWN)('Every list of categories has the same order, %s', (shown, 
     /** Those of the order shown by a screen, in its order. */
     const listed = () => {
       const top = screen.root?.queryAll((node) => node.type === 'RNSScreen').at(-1);
-      return (
-        within(top!)
-          .getAllByLabelText(/./)
-          .map((choice) => String(choice.props.accessibilityLabel).split(', ')[0])
-          .filter((name) => ORDER.includes(name ?? ''))
-          // The box of a category to check and its row are two controls.
-          .filter((name, index, all) => name !== all[index - 1])
-      );
+      return within(top!)
+        .getAllByLabelText(/./)
+        .map((choice) => String(choice.props.accessibilityLabel).split(', ')[0])
+        .filter((name) => ORDER.includes(name ?? ''));
     };
     const open = async (url: Parameters<typeof router.push>[0]) => {
       await act(async () => router.push(url));
@@ -1139,12 +1135,6 @@ describe.each(SHOWN)('Every list of categories has the same order, %s', (shown, 
 
     await open('/filter?of=search');
     await press(button('Catégorie, Toutes'));
-    expect(listed()).toEqual(ORDER);
-    await back();
-
-    await open(`/correct/${item.id}`);
-    await press(button('Catégorie, À trier'));
-    await press(button(/^Tech, /));
     expect(listed()).toEqual(ORDER);
     await back();
 

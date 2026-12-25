@@ -32,10 +32,10 @@ The new sheet takes the route `/filing/<id>` at once, in new files. `/correct/<i
 
 ## 4. One sheet everywhere
 
-- [ ] 4.1 Failing tests on the fiche: « Each way in opens the sheet on its kind », « An item in À trier is filed without network », « A type is chosen from the header », « An item without a type is given one », « A message stands above what floats over a fiche ».
-- [ ] 4.2 The kind as a parameter of the route; `filingHref` in `FicheHeader`, `FicheScreen`, `ReviewScreen`, `ReviewItemRow`, `useItemActions`, by `navigate` (D1).
-- [ ] 4.3 The deletions of `design.md`; the tests that still hold follow the sheet. Every scenario of the requirements that name it still passes, adapted: `item-fiche` (« A fiche opened from a card of the review can be settled there »), `review-screen` (« An item of the review can be corrected from its context menu », « A card follows the finger and a gesture never writes »), `item-gestures` (« A swipe opens the correction sheet »), `app-shell` (« Every list of categories shows the same icons »), `category-arrangement` (« Every list follows the order of the user »).
-- [ ] 4.4 Documentation: `docs/glossary.md` (« Ranger » as the one sheet, « Corriger » as the gesture), `docs/dev/conventions-app.md` (the table of the routes, « Écritures »), `docs/spec-v1.md` (the fiche, the sheets, the writes).
+- [x] 4.1 Failing tests on the fiche: « Each way in opens the sheet on its kind », « An item in À trier is filed without network », « A type is chosen from the header », « An item without a type is given one », « A message stands above what floats over a fiche ».
+- [x] 4.2 The kind as a parameter of the route; `filingHref` in `FicheHeader`, `FicheScreen`, `ReviewScreen`, `ReviewItemRow`, `useItemActions`, by `navigate` (D1).
+- [x] 4.3 The deletions of `design.md`; the tests that still hold follow the sheet. Every scenario of the requirements that name it still passes, adapted: `item-fiche` (« A fiche opened from a card of the review can be settled there »), `review-screen` (« An item of the review can be corrected from its context menu », « A card follows the finger and a gesture never writes »), `item-gestures` (« A swipe opens the correction sheet »), `app-shell` (« Every list of categories shows the same icons »), `category-arrangement` (« Every list follows the order of the user »).
+- [x] 4.4 Documentation: `docs/glossary.md` (« Ranger » as the one sheet, « Corriger » as the gesture), `docs/dev/conventions-app.md` (the table of the routes, « Écritures »), `docs/spec-v1.md` (the fiche, the sheets, the writes).
 
 ## 5. In the review, the card leaves by itself
 

@@ -26,7 +26,7 @@ The sheet « Ranger » SHALL show three kinds, « Catégorie », « Type » and 
 - **THEN** « Cet élément n'est plus dans ta bibliothèque. » is shown, without a field nor a button that writes
 
 ### Requirement: The categories are those of the library, unfolded where the item is
-With nothing typed, « Catégorie » SHALL show the tree of the library, in the order of the user, each category with its icon, its number, « Proposée » when it is, and a box, checked when the item is in it. The branches that hold a checked category SHALL be unfolded when the sheet opens, the others folded. The arrow of a category that has subcategories SHALL unfold or fold it, and do nothing else. What is unfolded in the sheet MUST NOT change the shelves (RG-50, RG-51, RG-59, RG-73, RG-130, RG-131, RG-132).
+With nothing typed, « Catégorie » SHALL show the tree of the library, in the order of the user, each category with its icon, its number, « Proposée » when it is, and a box, checked when the item is in it. The branches that hold a checked category SHALL be unfolded when the sheet opens, the others folded. The arrow of a category that has subcategories SHALL unfold or fold it, and do nothing else. Under the tree SHALL stand « Une correction n'est jamais défaite par une réanalyse. ». What is unfolded in the sheet MUST NOT change the shelves (RG-50, RG-51, RG-59, RG-61, RG-73, RG-130, RG-131, RG-132).
 
 #### Scenario: The branches of the item are unfolded, the others folded
 - **GIVEN** Tech holding Dev, which holds Java & Spring, Maison holding Jardin, and an item in Java & Spring
@@ -41,7 +41,7 @@ With nothing typed, « Catégorie » SHALL show the tree of the library, in the 
 #### Scenario: A proposed category is marked and can be chosen
 - **GIVEN** a proposed category Kubernetes in the copy
 - **WHEN** it is touched, and « Ranger dans Kubernetes » pressed
-- **THEN** it carried « Proposée », the server received it as the category of the item, and it is still proposed
+- **THEN** it carried « Proposée », « Une correction n'est jamais défaite par une réanalyse. » was visible, the server received it as the category of the item, and it is still proposed
 
 ### Requirement: One touch moves an item, the box adds a category
 Touching the name of a category SHALL make it the main one of the draft: the former main one leaves, and the others stay. When the item was already in it as another category, the two SHALL be exchanged and none leaves. Touching the main one again SHALL change nothing. The box SHALL add a category after the others, or take it out, as many as wanted; only one beyond the 50 others the server takes SHALL be refused, in words. The main one SHALL carry « Principale ». Once taken out, it SHALL give its place to the first of the others: those the item had, in the order of the tree, then those added since. Without any left, the sheet SHALL say « Sans catégorie, l'élément est dans À trier. » (RG-13, RG-50, RG-60).
@@ -147,12 +147,12 @@ When no category has the name typed, or one has it but elsewhere, the sheet SHAL
 - **THEN** « 50 caractères au plus. » is shown, « Créer » is disabled, and nothing was sent
 
 ### Requirement: A type is chosen or created
-« Type » SHALL list the types, the current one marked, the proposed ones with « Proposé »; a touch SHALL give it to the draft. For a name no type has, « Créer « … » » SHALL create it, active at once, saying « Ses fiches seront génériques. L'IA lira ce nom pour le reconnaître. », and give it to the draft. Neither SHALL ask for an analysis. A name of more than 40 characters SHALL be refused before it is sent (RG-52, RG-54, RG-57, RG-60, RG-63, RG-73).
+« Type » SHALL list the types, the current one marked, the proposed ones with « Proposé », and under them « Une correction n'est jamais défaite par une réanalyse. »; a touch SHALL give it to the draft. For a name no type has, « Créer « … » » SHALL create it, active at once, saying « Ses fiches seront génériques. L'IA lira ce nom pour le reconnaître. », and give it to the draft. Neither SHALL ask for an analysis. A name of more than 40 characters SHALL be refused before it is sent (RG-52, RG-54, RG-57, RG-60, RG-61, RG-63, RG-73).
 
 #### Scenario: The types are listed with their proposals
 - **GIVEN** a copy holding the 7 starting types and a proposed type Guide vidéo
 - **WHEN** « Type » is opened
-- **THEN** the 8 types are listed, the one of the item marked, Guide vidéo with « Proposé »
+- **THEN** the 8 types are listed, the one of the item marked, Guide vidéo with « Proposé », and « Une correction n'est jamais défaite par une réanalyse. » is visible
 
 #### Scenario: A type is created and given
 - **GIVEN** the sheet of an item of type Astuce, and no type named Podcast

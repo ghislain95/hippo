@@ -123,14 +123,6 @@ function RootStack() {
                       name="filing/[id]"
                       options={{ ...sheet, sheetAllowedDetents: [1] }}
                     />
-                    <Stack.Screen name="item-type/[id]" options={sheet} />
-                    <Stack.Screen
-                      name="correct/[id]"
-                      options={{
-                        ...sheet,
-                        contentStyle: { backgroundColor: theme.colors.surface },
-                      }}
-                    />
                     <Stack.Screen
                       name="news-topic"
                       options={{ ...sheet, sheetAllowedDetents: [1] }}

@@ -20,7 +20,6 @@ import { useKeyboardHeight } from '@/ui/useKeyboardHeight';
 import { useRevealFocused } from '@/ui/useRevealFocused';
 
 import { findInTree } from '../categoryChanges';
-import { ContentTypeList } from '../ContentTypeList';
 import { categoriesOf } from '../filing';
 import { filingTexts, notFound, saveLabel } from '../filingTexts';
 import { oneLine } from '../names';
@@ -31,13 +30,18 @@ import { FilingHead, useHeadHeight } from './FilingHead';
 import { FilingKinds, type FilingKind } from './FilingKinds';
 import { PlaceView } from './PlaceView';
 import { TagChoices } from './TagChoices';
+import { TypeChoices } from './TypeChoices';
 import { useChoices } from './useChoices';
 import { useCreation } from './useCreation';
 import { useFilingDraft, type Draft } from './useFilingDraft';
 import { useShownRow } from './useShownRow';
 import { useWriting } from './useWriting';
 
-type Props = { itemId: string };
+type Props = {
+  itemId: string;
+  /** What was touched to come here: the kind shown first. */
+  opensOn: FilingKind;
+};
 
 /**
  * « Ranger » (filing-sheet): the one sheet that files an item, its categories, its type and its tags,
@@ -46,7 +50,7 @@ type Props = { itemId: string };
  * The kinds and the field stay over the list, and the button at the bottom; at the accessibility sizes
  * all of it scrolls and the button is in the bar of the sheet (design D6).
  */
-export function FilingSheet({ itemId }: Props) {
+export function FilingSheet({ itemId, opensOn }: Props) {
   const theme = useTheme();
   const router = useRouter();
   const large = useAccessibilityTextSize();
@@ -65,7 +69,7 @@ export function FilingSheet({ itemId }: Props) {
   const row = useRef<ViewInstance>(null);
   const { shown, ...list } = useShownRow({ scroll, content, row, ...covered, keyboardHeight });
   const reveal = useRevealFocused(scroll, content);
-  const choices = useChoices({ ...item, isWriting: writing.isWriting }, list);
+  const choices = useChoices({ ...item, isWriting: writing.isWriting }, { opensOn, ...list });
   const { kind, search } = choices;
   const creation = useCreation({
     kind,
@@ -190,7 +194,7 @@ export function FilingSheet({ itemId }: Props) {
                     {notFound.type}
                   </ThemedText>
                 ) : (
-                  <ContentTypeList
+                  <TypeChoices
                     types={search.types}
                     selected={draft.contentType}
                     onChoose={choices.giveType}

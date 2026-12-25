@@ -27,8 +27,8 @@ type Props = {
 
 /**
  * The categories of the copy in the order of the user (RG-132), those that have subcategories
- * unfolding in place (RG-131, library-shelves design D8). One tree for the shelves, « Ranger » and
- * « Corriger », each with the gestures of its own rows (secondary-categories design D8).
+ * unfolding in place (RG-131, library-shelves design D8). One tree for the shelves and « Ranger », each
+ * with the gestures of its own rows (secondary-categories design D8).
  */
 export function CategoryTree({ rows, reducedMotion, children }: Props) {
   return rows.map(({ category, parents, depth, unfolded }, index) => (
