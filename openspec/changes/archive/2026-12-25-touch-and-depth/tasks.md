@@ -55,4 +55,4 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided by 
 - [x] 6.2 `code-reviewer` on the uncommitted diff, `/web-design-guidelines` and `/review-animations`, findings settled.
 - [x] 6.3 One pass on the simulator, iPhone 18 Pro, over the five points of `design.md` (« To look at on the simulator »); then it is shut down.
 - [x] 6.4 `/opsx:verify`: every scenario of the deltas named by a test.
-- [ ] 6.5 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 6.5 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
