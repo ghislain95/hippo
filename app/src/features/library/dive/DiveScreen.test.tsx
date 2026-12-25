@@ -15,8 +15,10 @@ import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import {
   chooseFromMenu,
+  endOpening,
   goBack,
   inLibraryList,
+  inTab,
   inTop,
   layOutFiche,
   listedTitles,
@@ -365,11 +367,18 @@ describe('A card shows the item and opens its fiche', () => {
     });
     const titles = () => drawnStops()[0]?.cards.map((label) => label.split(',')[0]);
     expect(titles()).toEqual(['Élément 1', 'Élément 2', 'Élément 3']);
+    const covered = () => inTab('library').getByRole('button', { name: /^Élément 2, /, ...hidden });
+    const before = writtenOn(covered());
 
     // What the server answers once the reading was sent to it.
     app.server.fallback = () =>
       answers.page(lastPage({ items: [{ ...items[1]!, ...read }] }, 'T2'));
     await press(cardNamed('Élément 2'));
+    await settle();
+    // Its card says what it has become only once the fiche covers it.
+    expect(writtenOn(covered())).toBe(before);
+    await endOpening();
+    expect(writtenOn(covered())).not.toBe(before);
     await layOutFiche({ templateBottom: 3_000 });
     await scrollFiche(2_200);
     await settle();

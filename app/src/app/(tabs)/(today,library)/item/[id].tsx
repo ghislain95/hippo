@@ -9,8 +9,8 @@ export default function Item() {
     from?: string;
     opened?: string;
   }>();
-  // `from` is set by a card of the review alone, whose gestures the fiche then has; `opened` by a
-  // large cover of Aujourd'hui, from which the fiche grows.
+  // `from` is set by a card of the review alone, whose gestures the fiche then has; `opened` by any
+  // card from which the fiche grows (`ui/zoom`).
   return (
     <FicheScreen
       id={id}

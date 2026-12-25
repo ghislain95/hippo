@@ -113,7 +113,7 @@ type Props = {
   id: string;
   /** At the bottom of the fiche of an item the copy holds. */
   bar?: ComponentType<FicheBarProps>;
-  /** Opened by the native zoom (`ui/ZoomLink`) without `bar`: pulling the fiche down closes it. */
+  /** It grew from a card (`ui/zoom`): pulling the fiche down closes it. */
   zoomed?: boolean;
 };
 
@@ -356,7 +356,7 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
               {/* None in a fiche already read: its sections listen to no scroll. */}
               <RevealScope value={plays === true ? reveals : null}>
                 <StrokeScope page={plays === true ? page : null}>
-                  {/* From the review or a large cover, the zoom of iOS brings the first screen. */}
+                  {/* From a card, the zoom of iOS brings the first screen. */}
                   <EntranceScope
                     plays={plays === true && Bar === undefined && !zoomed}
                     entrance="firstReading"
@@ -436,7 +436,7 @@ type ContentProps = {
   cover: Cover | null;
   /** How far the fiche is from its top. */
   scrolled: ScrollDistance;
-  /** Not in a fiche opened by a zoom, from the review or a large cover: pulling it down closes it. */
+  /** Not in a fiche that grew from a card: pulling it down closes it. */
   coverStretches: boolean;
   offline: boolean;
   actions: FicheActions;

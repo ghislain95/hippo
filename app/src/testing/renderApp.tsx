@@ -70,6 +70,7 @@ import {
 import { FakeNews } from './fakeNews';
 import { FakeStats, type StatsAnswer } from './fakeStats';
 import { FakeWrites } from './fakeWrites';
+import { resetZoom } from './fakeZoom';
 import type { NativeHeaderItem, NativeMenuLine } from './nativeHeader';
 import { requestSignal } from './requestSignal';
 import {
@@ -146,41 +147,42 @@ jest.mock('@/features/library/openLibrary', () => {
 // The native context menu renders nothing in jest, its row included (explore design, Context): the
 // row alone is drawn, and its gestures are reached through its accessibility actions. The props of
 // the row are kept: the menu's link needs them in a given form (`menuChildStyles`). A row without
-// `role` fails here: on iOS the link would give it its own, and VoiceOver would say « lien ».
-jest.mock('@/ui/ContextMenu', () => ({
-  ContextMenu: ({
-    actions,
-    title,
-    children,
-  }: {
-    actions: { title: string; disabled?: boolean; onPress: () => void }[];
-    title?: string;
-    children: ReactElement<Record<string, unknown>>;
-  }) => {
-    if (children.props.role === undefined) {
-      throw new Error('The row of a context menu needs `role`: its link passes `role="link"`');
-    }
-    mockApp.menuChildren.push(children.props);
-    mockApp.menuTitles.push({
-      testID: children.props.testID,
-      label: children.props.accessibilityLabel,
-      titles: actions.map((action) => action.title),
-      heading: title,
-      actions,
-    });
-    return children;
-  },
-}));
-// The native zoom of a link draws nothing in jest, its child included (review-deck design D6): the
-// link alone is drawn, with the ordinary push it may become.
-jest.mock('@/ui/ZoomLink', () => {
+// `role` fails here: on iOS the link would give it its own, and VoiceOver would say « lien ». A row that
+// `opens` a screen is drawn with the link that opens it (`fakeZoom`).
+jest.mock('@/ui/ContextMenu', () => {
   const { createElement: h } = jest.requireActual<typeof import('react')>('react');
-  const { Link } = jest.requireActual<typeof import('expo-router')>('expo-router');
+  const { GrowingLink } = jest.requireActual<typeof import('./fakeZoom')>('./fakeZoom');
   return {
-    ZoomLink: ({ href, children }: { href: import('expo-router').Href; children: ReactElement }) =>
-      h(Link, { href, asChild: true }, children),
+    ContextMenu: ({
+      actions,
+      title,
+      opens,
+      children,
+    }: {
+      actions: { title: string; disabled?: boolean; onPress: () => void }[];
+      title?: string;
+      opens?: import('@/ui/zoom').Opening;
+      children: ReactElement<Record<string, unknown>>;
+    }) => {
+      if (children.props.role === undefined) {
+        throw new Error('The row of a context menu needs `role`: its link passes `role="link"`');
+      }
+      mockApp.menuChildren.push(children.props);
+      mockApp.menuTitles.push({
+        testID: children.props.testID,
+        label: children.props.accessibilityLabel,
+        titles: actions.map((action) => action.title),
+        heading: title,
+        actions,
+      });
+      return opens === undefined ? children : h(GrowingLink, { ...opens, children });
+    },
   };
 });
+// The native zoom of a link draws nothing in jest either (review-deck design D6): see `fakeZoom`.
+jest.mock('@/ui/ZoomLink', () => ({
+  ZoomLink: jest.requireActual<typeof import('./fakeZoom')>('./fakeZoom').GrowingLink,
+}));
 // The build's configuration, as the fake servers know it (`TEST_SERVER_URL`, `TEST_TOKEN`):
 // written out, the factory runs before the fixtures' module can be read.
 jest.mock('@/config', () => ({
@@ -272,6 +274,7 @@ jest.mock('@/features/fiche/FicheMenu', () => {
 });
 
 export { within };
+export { closesInto, grownScreens } from './fakeZoom';
 
 type Content = Parameters<typeof lastPage>[0];
 
@@ -527,6 +530,7 @@ export async function renderApp({
   mockApp.clipboard = '';
   mockApp.clipboardReads = 0;
   mockApp.openLibrary = null;
+  resetZoom();
 
   const themeStore = keepThemeChoice
     ? themeChoiceMemory.store
@@ -1170,6 +1174,43 @@ export async function goBack(): Promise<void> {
 export async function endTransition(): Promise<void> {
   const shown = hosts((node) => node.type === 'RNSScreen' && node.props['aria-hidden'] !== true);
   await act(async () => shown.forEach(({ props }) => props.onAppear?.({ nativeEvent: {} })));
+  await settle(50);
+}
+
+/** The screen on top of the stack of the tab shown, and the one it covers. */
+export function coveredScreen(): { top: Host; below: Host } {
+  const tab = tabHosts().find((node) => String(node.props.nativeID).includes(`(${shownTab()})`));
+  const [below, top] = hosts((node) => node.type === 'RNSScreen', tab).slice(-2);
+  if (below === undefined || top === undefined) {
+    throw new Error('The screen shown covers no other');
+  }
+  return { top, below };
+}
+
+/** The screen just opened covers the one below it, as iOS tells it to both. */
+export async function endOpening(): Promise<void> {
+  const { top, below } = coveredScreen();
+  await act(async () => {
+    below.props.onDisappear({ nativeEvent: {} });
+    top.props.onAppear({ nativeEvent: {} });
+  });
+  await settle(50);
+}
+
+/** iOS starts to close the screen on top: its back button, or a finger that may still let go. */
+export async function startReturn(): Promise<void> {
+  const { below } = coveredScreen();
+  await act(async () => below.props.onWillAppear({ nativeEvent: {} }));
+  await settle(50);
+}
+
+/** The screen on top is closed, as iOS tells the app; with `goBack`, the app closes it itself. */
+export async function endReturn(): Promise<void> {
+  const { top, below } = coveredScreen();
+  await act(async () => {
+    top.props.onDismissed({ nativeEvent: { dismissCount: 1 } });
+    below.props.onAppear({ nativeEvent: {} });
+  });
   await settle(50);
 }
 

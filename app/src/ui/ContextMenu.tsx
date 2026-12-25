@@ -2,6 +2,8 @@ import { Link } from 'expo-router';
 import type { ReactElement } from 'react';
 
 import type { IconName } from './Icon';
+import { useZoom, type Opening } from './zoom';
+import { ZoomLink } from './ZoomLink';
 
 export type MenuAction = {
   key: string;
@@ -16,6 +18,8 @@ type Props = {
   actions: MenuAction[];
   /** Above the actions: the AI's reason on a proposal. */
   title?: string;
+  /** What a touch opens by growing from the row (`ZoomLink`), which then has no `onPress`. */
+  opens?: Opening;
   /**
    * The row: a single `Pressable`, which keeps its own `onPress`. Its `style` must be one plain
    * object (`StyleSheet.flatten`), never an array nor a function of `pressed`: the link passes the
@@ -27,30 +31,55 @@ type Props = {
 
 /**
  * The native iOS context menu of a row, opened by a long press (explore design D4): the only use
- * of `Link.Menu`. The link is there for its menu only: its own navigation is always prevented, and
- * a touch does what the row's `onPress` does (the row's handler runs first, then this one). Holds
- * no decision: jest cannot draw it, the route tests replace it by its child.
+ * of `Link.Menu`. Without `opens`, the link is there for its menu only: its own navigation is always
+ * prevented, and a touch does what the row's `onPress` does (the row's handler runs first, then this
+ * one). With it, the link opens the screen (cards-that-open design D2). Holds no decision: jest cannot
+ * draw it, the route tests replace it by its child.
  */
-export function ContextMenu({ actions, title, children }: Props) {
+export function ContextMenu({ actions, title, opens, children }: Props) {
   if (actions.length === 0) {
-    return children;
+    return opens === undefined ? children : <ZoomLink {...opens}>{children}</ZoomLink>;
   }
-  return (
+  const menu = menuOf(actions, title);
+  return opens === undefined ? (
     <Link href="/library" asChild onPress={(event) => event.preventDefault()}>
       <Link.Trigger>{children}</Link.Trigger>
-      <Link.Menu title={title}>
-        {actions.map((action) => (
-          <Link.MenuAction
-            key={action.key}
-            icon={action.icon}
-            destructive={action.destructive}
-            disabled={action.disabled}
-            onPress={action.onPress}
-          >
-            {action.title}
-          </Link.MenuAction>
-        ))}
-      </Link.Menu>
+      {menu}
     </Link>
+  ) : (
+    <OpeningLink opens={opens} menu={menu}>
+      {children}
+    </OpeningLink>
+  );
+}
+
+type OpeningProps = { opens: Opening; menu: ReactElement; children: ReactElement };
+
+function OpeningLink({ opens, menu, children }: OpeningProps) {
+  const { grows, href, onPress } = useZoom(opens);
+  return (
+    <Link href={href} asChild onPress={onPress}>
+      <Link.Trigger withAppleZoom={grows}>{children}</Link.Trigger>
+      {menu}
+    </Link>
+  );
+}
+
+/** Not a component: the link looks for `Link.Menu` itself among its children. */
+function menuOf(actions: MenuAction[], title: string | undefined) {
+  return (
+    <Link.Menu title={title}>
+      {actions.map((action) => (
+        <Link.MenuAction
+          key={action.key}
+          icon={action.icon}
+          destructive={action.destructive}
+          disabled={action.disabled}
+          onPress={action.onPress}
+        >
+          {action.title}
+        </Link.MenuAction>
+      ))}
+    </Link.Menu>
   );
 }

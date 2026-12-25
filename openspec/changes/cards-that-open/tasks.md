@@ -10,12 +10,12 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided by 
 
 ## 2. The cards of Aujourd'hui grow
 
-- [ ] 2.1 `renderApp`: the doubles of `ZoomLink` and `ContextMenu` on the real `useZoom`, noting how a screen was opened; `startReturn()` and `endReturn()` (D9). Every existing test stays as it is.
-- [ ] 2.2 Failing tests: « A card that grows keeps its gestures », « With reduced motion a card opens by a push », « The card of an item read further takes its fiche back », « A fiche never goes back into the card of another item », « Aujourd'hui is up to date before the fiche closes », « The page keeps still while a card grows », « The cover still stretches in a fiche opened by a push ».
-- [ ] 2.3 `ui/zoom.ts`, `ZoomLink` on it, `opens` of `ContextMenu` (D2). As they are: the tests of the six other rows with a menu.
-- [ ] 2.4 `ItemCard` and `ForgottenBlock` open by growing; `ResumeCard` and `ForgottenBlock` keyed by item; the comments that say « push » corrected (D1, D3).
-- [ ] 2.5 `ui/useStillWhileOpening.ts` around `useToday` in `TodayScreen` (D3).
-- [ ] 2.6 Documentation: `docs/dev/conventions-app.md` (« Ouvrir avec le zoom natif », « Menu contextuel »), `app/CLAUDE.md` if its line on `ContextMenu` changes, `docs/dev/testing.md` (the return of a screen), `docs/spec-v1.md` (Aujourd'hui).
+- [x] 2.1 `renderApp`: the doubles of `ZoomLink` and `ContextMenu` on the real `useZoom`, noting how a screen was opened; `startReturn()` and `endReturn()` (D9). Every existing test stays as it is.
+- [x] 2.2 Failing tests: « A card that grows keeps its gestures », « With reduced motion a card opens by a push », « The card of an item read further takes its fiche back », « A fiche never goes back into the card of another item », « Aujourd'hui is up to date before the fiche closes », « The page keeps still while a card grows », « The cover still stretches in a fiche opened by a push ».
+- [x] 2.3 `ui/zoom.ts`, `ZoomLink` on it, `opens` of `ContextMenu` (D2). As they are: the tests of the six other rows with a menu.
+- [x] 2.4 `ItemCard` and `ForgottenBlock` open by growing; `ResumeCard` and `ForgottenBlock` keyed by item; the comments that say « push » corrected (D1, D3).
+- [x] 2.5 `ui/useStillWhileOpening.ts` around `useToday` in `TodayScreen` and `useStops` in `DiveScreen` (D3).
+- [x] 2.6 Documentation: `docs/dev/conventions-app.md` (« Ouvrir avec le zoom natif », « Menu contextuel »), `app/CLAUDE.md` if its line on `ContextMenu` changes, `docs/dev/testing.md` (the return of a screen), `docs/spec-v1.md` (Aujourd'hui).
 
 ## 3. A touch right after a return
 

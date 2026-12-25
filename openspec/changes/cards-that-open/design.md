@@ -79,7 +79,7 @@ Opening an item to read makes it « En cours » (RG-75). It leaves « À lire »
 
 **Recommended: the second.** It is the only one that gives the opening without a rule or a jump. The last is written here for the day he misses the return; it is not to be built without him.
 
-**The page keeps still while a card grows** (Q3). `ui/useStillWhileOpening.ts`: from `blur`, the screen below goes on showing the value it showed; it takes the new one at `transitionEnd` or `focus`, whichever comes first, and after 1.5 s in any case (a tab changed, a sheet: iOS then tells no end). `TodayScreen` passes the result of `useToday` through it. Nothing is written nor delayed in the copy: only the drawing waits, under a screen that is covering it.
+**The page keeps still while a card grows** (Q3). `ui/useStillWhileOpening.ts`: as soon as another screen is above it in its own stack, the screen below goes on showing the value it showed; it takes the new one at the `transitionEnd` that covers it (`closing`: the end of a return may come late, once the next card is touched), when it is on top again, and after 1.5 s in any case, since iOS may tell nothing. Another tab or a sheet holds nothing (the trial held at every `blur`): no card grows from the page then, and « Rien à lire » would show for a second while the copy is being read. `TodayScreen` passes the result of `useToday` through it, and `DiveScreen` that of `useStops`, whose card would say « en cours » as it grows. Nothing is written nor delayed in the copy: only the drawing waits, under a screen that is covering it.
 
 ### D4. The tile and its page
 

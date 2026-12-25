@@ -36,9 +36,10 @@ type Props = {
 };
 
 /**
- * One item of « À lire », as one button that opens it. It swipes, and a long press or VoiceOver
- * gives every action (RG-137, reading-gestures design D8); the two buttons under it do what its
- * swipes do (today-scene design D11). The first of the block is large; the same card otherwise.
+ * One item of « À lire », as one button from which its fiche grows (cards-that-open design D1). It
+ * swipes, and a long press or VoiceOver gives every action (RG-137, reading-gestures design D8); the two
+ * buttons under it do what its swipes do (today-scene design D11). The first of the block is large; the
+ * same card otherwise.
  */
 export const ItemCard = memo(function ItemCard({
   entry,
@@ -69,9 +70,14 @@ export const ItemCard = memo(function ItemCard({
     },
     [onLeft, run],
   );
-  const open = () => router.navigate({ pathname: '/item/[id]', params: { id: summary.id } });
   const menu: MenuAction[] = [
-    { key: 'open', title: itemActionTexts.open, icon: 'arrow.up.right.square', onPress: open },
+    {
+      key: 'open',
+      title: itemActionTexts.open,
+      icon: 'arrow.up.right.square',
+      // By a push: no card is under the finger.
+      onPress: () => router.navigate({ pathname: '/item/[id]', params: { id: summary.id } }),
+    },
     ...actions.map((action): MenuAction => ({
       key: action.key,
       title: action.title,
@@ -97,7 +103,10 @@ export const ItemCard = memo(function ItemCard({
         actions={sides}
         onSwiped={done}
       >
-        <ContextMenu actions={menu}>
+        <ContextMenu
+          actions={menu}
+          opens={{ href: { pathname: '/item/[id]', params: { id: summary.id } } }}
+        >
           <Pressable
             ref={ref}
             testID="reading-card"
@@ -106,7 +115,6 @@ export const ItemCard = memo(function ItemCard({
             role="button"
             accessibilityLabel={cardLabel(entry)}
             {...accessibility}
-            onPress={open}
             onPressIn={() => setPressed(true)}
             onPressOut={() => setPressed(false)}
             style={{

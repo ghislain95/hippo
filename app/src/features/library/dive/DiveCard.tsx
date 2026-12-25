@@ -45,7 +45,7 @@ export function DiveCard({ entry, place }: Props) {
   const [pressed, setPressed] = useState(false);
 
   return (
-    <ZoomLink href={{ pathname: '/item/[id]', params: { id: summary.id, opened: 'zoom' } }}>
+    <ZoomLink href={{ pathname: '/item/[id]', params: { id: summary.id } }}>
       <Pressable
         // `role`, not `accessibilityRole`: the link passes `role="link"`, which would win over it.
         role="button"

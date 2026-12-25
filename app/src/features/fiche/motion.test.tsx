@@ -17,11 +17,14 @@ import { setFontScale } from '@/features/library/__fixtures__/entries';
 import { copyWithBlock, itemCard, showReview } from '@/features/review/__fixtures__/review';
 import { writeAnswers } from '@/testing/fakeWrites';
 import {
+  chooseInMenu,
   goBack,
+  grownScreens,
   inLibraryList,
   inTab,
   layOutFiche,
   layOutSections,
+  openList,
   press,
   renderApp,
   scrollCommands,
@@ -221,6 +224,31 @@ describe('The cover of a fiche fills the width and follows the scroll', () => {
     // The bar of the review is the review's alone.
     expect(screen.queryByTestId('fiche-review-bar')).toBeNull();
   });
+
+  test('The cover still stretches in a fiche opened by a push', async () => {
+    mockPulled = 50;
+    const cut = () => styleOf(screen.getByTestId('cover-frame', hidden));
+    const [touched, chosen, listed] = ['Un', 'Deux', 'Trois'].map((title) =>
+      aFiche(genericExample(), { title, cover: aCover('C1') }),
+    );
+    const app = await renderApp({ ...accepted, content: { items: [touched!, chosen!, listed!] } });
+
+    await press(inTab('today').getByRole('button', { name: /^Un, / }));
+    expect(app.pathname()).toBe(`/item/${touched!.id}`);
+    expect(cut()).not.toHaveProperty('transform');
+    await goBack();
+
+    await chooseInMenu('Deux', 'Ouvrir');
+    expect(app.pathname()).toBe(`/item/${chosen!.id}`);
+    expect(cut()).toHaveProperty('transform');
+    await goBack();
+
+    await openList({ kind: 'all' });
+    await press(inLibraryList().getByRole('button', { name: /^Trois, / }));
+    expect(app.pathname()).toBe(`/item/${listed!.id}`);
+    expect(cut()).toHaveProperty('transform');
+    expect(grownScreens()).toEqual([`/item/${touched!.id}`]);
+  });
 });
 
 describe('What a fiche opens on arrives once', () => {
@@ -342,11 +370,10 @@ describe('What a fiche opens on arrives once', () => {
     await goBack();
     mockParts.clear();
 
-    // By an ordinary push: its card is gone when it closes, there is nothing to shrink into.
     await press(inTab('today').getByTestId('forgotten-card'));
     await settle();
     expect(screen.getByRole('header', { name: 'Le vocabulaire des nuages' })).toBeVisible();
-    expect(ARRIVING.map(arrivalOf)).toEqual([0, 0, 60]);
+    expect(ARRIVING.map(arrivalOf)).toEqual([null, null, null]);
   });
 
   test.each(['opened=autre', 'opened=', 'opened=zoom&opened=zoom', 'from=autre'])(
