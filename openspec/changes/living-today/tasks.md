@@ -37,6 +37,7 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided by 
 - [x] 5.4 `InkThread` (`ThreadScope`, `ThreadGap`), `TodayScreen`, `usePageScroll`, `EditionView` (D6).
 - [x] 5.5 Failing tests: « The mascot is on the thread », « The mascot of the thread waits for the one of the scene », « The mascot of the thread rests with the page », « Aujourd'hui never shows two mascots at once », « Thrown, the page has no mascot on its thread », « A page that grows under its end takes the tip back gently »; « Aujourd'hui has one mascot » as it is.
 - [x] 5.6 The swimmer (D8).
+- [x] 5.7 Less to go through at each image, nothing changed on screen: a room out of the page off the screen, a block that keeps its content to itself (D9).
 
 ## 6. Documentation
 
@@ -44,8 +45,8 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided by 
 
 ## 7. Integration checks
 
-- [ ] 7.1 `make check` is green.
+- [x] 7.1 `make check` is green.
 - [x] 7.2 `code-reviewer` on the uncommitted diff, `/web-design-guidelines` and `/review-animations`, findings settled.
-- [ ] 7.3 The check of `design.md` (« To measure and to look at on a device »), once, its figures written in D9.
-- [ ] 7.4 `/opsx:verify`: every scenario of the deltas named by a test.
-- [ ] 7.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 7.3 The check of `design.md` (« To measure and to look at on a device »), once, its figures written in D9.
+- [x] 7.4 `/opsx:verify`: every scenario of the deltas named by a test.
+- [x] 7.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

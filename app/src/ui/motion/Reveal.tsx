@@ -250,6 +250,9 @@ export function RevealColumn({ onLayout, ...props }: ViewProps) {
   return (
     <ColumnContext.Provider value={column}>
       <View
+        // At each image that something moves in, React Native compares what the page holds, down to the
+        // first view that keeps its content to itself: not every block with it.
+        collapsable={false}
         {...props}
         onLayout={(event) => {
           column.moved(event.nativeEvent.layout.y);

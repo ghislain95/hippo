@@ -33,6 +33,7 @@ import {
   tellContent,
   tipIn,
   wholeEdition,
+  type Host,
 } from './__fixtures__/thread';
 
 import { act, within } from 'expo-router/testing-library';
@@ -183,6 +184,19 @@ describe("An ink thread links the blocks of Aujourd'hui", () => {
           { color: processColor(background), position: null },
         ]);
       }
+    }
+  });
+
+  // That iOS does take it out is seen on a device only (living-today design D9).
+  test('a room holds one view, to be taken out of the page off the screen', async () => {
+    await showWhole();
+    expect(roomHosts()).toHaveLength(6);
+    for (const room of roomHosts()) {
+      expect(room.props.removeClippedSubviews).toBe(true);
+      expect(room.children).toHaveLength(1);
+      const [held] = room.children as Host[];
+      expect(held!.props.collapsable).toBe(false);
+      expect(styleOf(held!)).toMatchObject({ position: 'absolute', top: 0, bottom: 0 });
     }
   });
 

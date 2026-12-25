@@ -68,6 +68,9 @@ function Room({ thread, gap }: GapProps & { thread: Thread }) {
     <Animated.View
       {...DECORATION}
       testID="thread-gap"
+      // At each image that something moves in, React Native goes through every view of a page that
+      // scrolls. Off the screen, what the room holds is taken out of it (living-today design D9).
+      removeClippedSubviews
       onLayout={onLayout}
       style={[
         styles.room,
@@ -76,24 +79,26 @@ function Room({ thread, gap }: GapProps & { thread: Thread }) {
         side,
       ]}
     >
-      {reducedMotion ? (
-        <Crossing />
-      ) : (
-        <>
-          <Drawn tip={thread.tip} top={top} />
-          <ThreadMascot thread={thread} top={top} />
-        </>
-      )}
-      {/* The blocks are written on the page: what goes behind them fades into it, it is not cut there. */}
-      <View
-        testID="thread-ends"
-        style={[
-          styles.whole,
-          {
-            backgroundImage: `linear-gradient(to bottom, ${page}, ${page}00 ${FADE}px, ${page}00 ${THREAD.height - FADE}px, ${page})`,
-          },
-        ]}
-      />
+      <View testID="thread-room" collapsable={false} style={styles.whole}>
+        {reducedMotion ? (
+          <Crossing />
+        ) : (
+          <>
+            <Drawn tip={thread.tip} top={top} />
+            <ThreadMascot thread={thread} top={top} />
+          </>
+        )}
+        {/* The blocks are written on the page: what goes behind them fades into it, it is not cut there. */}
+        <View
+          testID="thread-ends"
+          style={[
+            styles.whole,
+            {
+              backgroundImage: `linear-gradient(to bottom, ${page}, ${page}00 ${FADE}px, ${page}00 ${THREAD.height - FADE}px, ${page})`,
+            },
+          ]}
+        />
+      </View>
     </Animated.View>
   );
 }

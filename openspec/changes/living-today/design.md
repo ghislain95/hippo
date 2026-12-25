@@ -170,9 +170,27 @@ The pose measured was `reading`, between 14:04 and 14:18: a head and ten strips 
 
 So, before any step down: the pieces are images (D1), and the opacity of the whole path of light, and of the shade, goes to what they are made of. React Native still sets `clipsToBounds` on the view of each image (`RCTImageComponentView.mm`), which has nothing else in it: iOS should not need a pass for that, unproved. That the passes come from the strips is deduced from their number, not proved either.
 
-To measure again, once, with the thread, in the pose `reading`: the scene of before scrolled, which is missing above; this one still, where the thread moves nothing, so that the passes tell what the cut has brought; this one scrolled.
+**Measured again** the same day, with the thread, between 16:22 and 16:50, same iPhone, same pose. Every process was recorded this time, as attaching to one failed: some 100 images a second at rest instead of 115, so the first line, the scene of the table above, is what the others compare with. The recorder tells each hitch twice, for the app and for iOS: they are counted once here.
 
-**If it is over, in this order**:
+| | Main thread by image | Graphics chip by image | Hitches |
+| --- | --- | --- | --- |
+| The scene before the thread, still, 7 s | 1.90 ms | not read | 1, of 12.5 ms |
+| With the thread, still, 10 s | 2.55 ms | 1.53 ms | none |
+| Its rooms taken out of the page off the screen, still, 7 s | 2.30 ms | not read | none |
+| The blocks kept to themselves too, scrolled, thrown and touched by hand, 31 s | 3.12 ms | 1.60 ms | 3, 37.5 ms in all: 1.2 ms a second |
+
+The cut pieces did what was hoped: 25 passes off the screen an image instead of 38. The thread moves nothing at rest, and still cost 0.6 ms an image, for what it adds to the page. After each commit React Native goes through every native view of the page (`RCTScrollViewComponentView.mm`, `_remountChildren`), and compares the content of every block that does not keep it to itself (`sliceChildShadowNodeViewPairs.cpp`). Hence, with nothing changed on screen:
+
+- a room has `removeClippedSubviews` and holds one view: off the screen, one view is gone through for it. For a drawing only: VoiceOver does not find what is out of the page;
+- a `RevealColumn` is never flattened (`collapsable={false}`): a block that did not change is not looked into.
+
+**Not known**: what the second brings at rest, its recording failed; how the scene of before scrolled, as it never was for a measure.
+
+**The budget is not met**: 2.30 ms at rest instead of 2, three hitches in the scroll instead of none, one or two images each. No step below is taken. Each takes away something that moves; Ghislain, with it in hand, found nothing heavy, and asked that nothing that lives leaves. 1.2 ms a second is what Apple calls good (under 5).
+
+Read and not taken: `IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS` of Reanimated, which writes on the views without a commit. Its documentation says that a `Pressable` in a view that moves may lose its `onPress`.
+
+**If it has to be lighter, in this order**:
 
 1. glitter, bands and stars drawn still (`LIVELY`);
 2. ten strips to six (`STRIPS`, then `make art`: 4.4° between two, hardly seen at 268 points);
