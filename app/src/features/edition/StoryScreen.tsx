@@ -8,9 +8,9 @@ import {
   type LayoutChangeEvent,
   type ScrollViewInstance,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FollowRow } from '@/features/follow/FollowRow';
+import { useSeen } from '@/features/navigation/useSeen';
 import { CopyGate } from '@/features/offline/CopyGate';
 import { useCopyGate } from '@/features/offline/useCopyGate';
 import {
@@ -22,6 +22,8 @@ import {
 } from '@/features/offline/useEditions';
 import { useKeptPages } from '@/features/offline/useKept';
 import { firstEditionDay } from '@/ui/dates';
+import { useBarHeight } from '@/ui/glass/measures';
+import { PageFade } from '@/ui/glass/PageFade';
 import { headerIcon } from '@/ui/headerIcon';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/motion/Pressable';
@@ -29,6 +31,7 @@ import { Screen } from '@/ui/Screen';
 import { ScrollToTop } from '@/ui/ScrollToTop';
 import { stateIcons } from '@/ui/stateIcons';
 import { StateMessage } from '@/ui/StateMessage';
+import { useBottomInset, useWithoutTabs } from '@/ui/tabBar';
 import { ThemedText } from '@/ui/ThemedText';
 import type { Theme } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -40,7 +43,7 @@ import { useReducedMotion } from '@/ui/useReducedMotion';
 import { keptOf } from './keep';
 import { KeepRow } from './KeepRow';
 import { MediaList } from './MediaList';
-import { storyKey, storyOfKey, walkOf } from './navigation';
+import { hasPager, storyKey, storyOfKey, walkOf } from './navigation';
 import { StoryBody } from './StoryBody';
 import { StoryHeader } from './StoryHeader';
 import { StoryPager } from './StoryPager';
@@ -68,6 +71,8 @@ const NO_ITEM = () => [];
  * change the event in the route in place: going back always shows the edition.
  */
 export function StoryScreen({ date, storyKey: key }: Props) {
+  // One reads here, whatever it then shows.
+  useWithoutTabs(useSeen());
   const now = useNow();
   const router = useRouter();
   const screen = useRef<ScrollViewInstance>(null);
@@ -77,7 +82,7 @@ export function StoryScreen({ date, storyKey: key }: Props) {
   const story = shown === null ? null : storyOfKey(shown.edition, key);
   // How many times « Précédente » or « Suivante » was touched: the screen goes back to its top.
   const [turns, setTurns] = useState(0);
-  const [pagerHeight, setPagerHeight] = useState(0);
+  const [pagerHeight, setPagerHeight] = useBarHeight();
   const sizes = useScreenSizes();
 
   const go = (target: EditionStory) => {
@@ -89,6 +94,15 @@ export function StoryScreen({ date, storyKey: key }: Props) {
   };
 
   const content = gate === 'content' && answered && shown !== null && story !== null;
+  const walk = content ? walkOf(shown.edition, shown.states, story) : null;
+  const says = walk !== null && hasPager(walk);
+  // Once there, the bar keeps its room and goes down when it has nothing more to say: « Pas pour moi »
+  // on the last event would otherwise move the page just before it closes.
+  const [hadPager, setHadPager] = useState(false);
+  if (says && !hadPager) {
+    setHadPager(true);
+  }
+  const pager = says || hadPager ? walk : null;
   return (
     <>
       {content ? null : <Stack.Screen options={{ unstable_headerRightItems: NO_ITEM }} />}
@@ -111,18 +125,17 @@ export function StoryScreen({ date, storyKey: key }: Props) {
             turned={turns > 0}
             screen={screen}
             sizes={sizes.current}
-            bottom={pagerHeight}
+            bottom={pager === null ? 0 : pagerHeight}
           />
         )}
       </Screen>
       {/* After the scroll view, which the native screen looks for first; over what scrolls. */}
-      {content ? (
-        <StoryPager
-          walk={walkOf(shown.edition, shown.states, story)}
-          onGo={go}
-          onLayout={(event) => setPagerHeight(event.nativeEvent.layout.height)}
-        />
-      ) : null}
+      {pager === null ? null : (
+        <>
+          <PageFade height={pagerHeight} gone={!says} />
+          <StoryPager walk={pager} onGo={go} height={pagerHeight} onHeight={setPagerHeight} />
+        </>
+      )}
       <ScrollToTop screen={screen} when={turns} animated={false} />
     </>
   );
@@ -268,7 +281,7 @@ function StoryContent({ shown, story, settled, turned, screen, sizes, bottom }: 
         </Pressable>
       )}
       {/* The bar at the bottom covers as much. */}
-      <View style={{ height: bottom }} />
+      {bottom === 0 ? null : <View style={{ height: bottom }} />}
     </>
   );
 }
@@ -299,8 +312,7 @@ function readItem(
 function useReveal(screen: RefObject<ScrollViewInstance | null>, sizes: RefObject<Sizes>) {
   const theme = useTheme();
   const headerHeight = useHeaderHeight();
-  // In a tab, the inset counts the tab bar.
-  const { bottom } = useSafeAreaInsets();
+  const bottom = useBottomInset();
   const reducedMotion = useReducedMotion();
   const top = useRef<number | null>(null);
   // A tag asked while the list was folded: its rows are not laid out yet.

@@ -1,8 +1,7 @@
 // Where the row is and where a card goes in it (review-deck design D10). An iPhone 390 points wide and
-// 844 high, whose tab bar takes 83 points and whose header 98.
+// 844 high, which keeps 83 points at its bottom and whose header takes 98.
 import { act, renderHook } from '@testing-library/react-native';
 import { Dimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { CategoryNode } from '@/features/offline/categoryTree';
 import type { ReviewEntry } from '@/features/offline/queries';
@@ -10,9 +9,7 @@ import type { ReviewEntry } from '@/features/offline/queries';
 import type { DeckCard } from './deck';
 import { useDock } from './useDock';
 
-jest.mock('react-native-safe-area-context', () => ({
-  useSafeAreaInsets: jest.fn(() => ({ top: 47, bottom: 83, left: 0, right: 0 })),
-}));
+jest.mock('@/ui/tabBar', () => ({ useBottomInset: () => 83 }));
 
 const window = Dimensions.get('window');
 const setWindow = (size: object) =>
@@ -21,7 +18,6 @@ const setWindow = (size: object) =>
   );
 
 beforeEach(async () => {
-  jest.mocked(useSafeAreaInsets).mockClear();
   await setWindow({});
 });
 
@@ -47,7 +43,9 @@ const entries = new Map([
 ]);
 
 const HEADER = 98;
-const BAR = 70;
+/** The buttons, and the gap the row keeps above them. */
+const BUTTONS = 62;
+const BAR = BUTTONS + 8;
 const TILE = 56;
 /** What the native bars leave: 844 - 98 - 83. */
 const VISIBLE = 663;
@@ -57,7 +55,7 @@ async function dockAt(front: number, layout: Partial<Parameters<typeof useDock>[
   const { result } = await renderHook(() =>
     useDock(
       { cards, front, entries, roots },
-      { box: BOX, headerHeight: HEADER, visibleHeight: VISIBLE, barHeight: BAR, ...layout },
+      { box: BOX, headerHeight: HEADER, visibleHeight: VISIBLE, barHeight: BUTTONS, ...layout },
     ),
   );
   return result.current;
@@ -72,6 +70,7 @@ test('a card ends in the middle of its tile, above the buttons', async () => {
   const goal = dock.goalOf(cards[0]!)!;
 
   expect([dock.size, dock.bottom, dock.lowered]).toEqual([TILE, 83 + BAR, 0]);
+  expect(dock.height).toBe(BAR + TILE);
   expect(goal.x).toBe(-TILE / 2);
   expect(middleOf(goal)).toBeCloseTo(844 - 83 - BAR - TILE / 2);
   expect(dock.goalOf(cards[1]!)).toBeNull();
@@ -82,7 +81,7 @@ test('the last card ends lower: the row goes down with it, where the buttons wer
   expect(goal.x).toBe(TILE / 2);
   expect(middleOf(goal)).toBeCloseTo(844 - 83 - TILE / 2);
 
-  expect(await dockAt(3)).toMatchObject({ bottom: 83 + BAR, lowered: BAR });
+  expect(await dockAt(3)).toMatchObject({ bottom: 83 + BAR, lowered: BAR, height: TILE });
 });
 
 test('the row goes when it would leave less than 320 points to the card', async () => {
@@ -96,7 +95,6 @@ test('the row goes when it would leave less than 320 points to the card', async 
 });
 
 test('nothing is said of the row before the screen is measured', async () => {
-  expect((await dockAt(0, { barHeight: 0 })).tiles).toHaveLength(0);
   expect((await dockAt(0, { box: { y: 0, width: 0, height: 0 } })).tiles).toHaveLength(0);
 });
 

@@ -1,7 +1,7 @@
 // The row of the categories the cards go to (review-deck design D10), on the app's real routes. The
 // flight itself is proven on the brick (`ui/motion/CardDeck.test.tsx`).
 import { act, fireEvent, screen, within } from 'expo-router/testing-library';
-import { Dimensions } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 
 import { toastBottom, toastText } from '@/features/edition/__fixtures__/edition';
 import { aCategory, anItem, type Item } from '@/features/offline/__fixtures__/builders';
@@ -12,6 +12,8 @@ import {
   allTexts,
   endTransition,
   press,
+  setHeaderHeight,
+  setSafeArea,
   settle,
   styleOf,
   textOf,
@@ -70,8 +72,10 @@ async function show(items: Item[], size: Partial<typeof window> = {}): Promise<A
   const app = await showReview(aReview({ items }), {
     content: copyWithBlock({ categories, items }),
   });
+  await setSafeArea({ bottom: 34, height: window.height });
   if (screen.queryByTestId('review-bar') !== null) {
-    await layOut('review-bar', { y: 1_000, height: 70 });
+    // 70 with the gap the row keeps above it.
+    await layOut('review-bar', { y: 1_000, height: 62 });
   }
   await layOut('card-deck', { y: 100, height: 800 });
   return app;
@@ -197,8 +201,8 @@ describe('A card passed goes to its category', () => {
     await settle();
     await endTransition();
 
-    // The tab bar and the usual gap, then the buttons and the row.
-    const usual = tokens.sizes.tabBar + tokens.spacing.sm;
+    // The home indicator and the usual gap, without room for the tabs, then the buttons and the row.
+    const usual = 34 + tokens.spacing.sm;
     expect([cardShown(), tiles().length]).toEqual(['Tarte tatin', 2]);
     expect(toastText()).toMatch(/^Rangé dans /);
     expect(toastBottom()).toBe(usual + 70 + tokens.sizes.dockTile);
@@ -270,13 +274,48 @@ describe('A card passed goes to its category', () => {
     await pressCard('Bien rangé');
     await pressCard('Bien rangé');
     expect(place()).toEqual([bottom, [{ translateY: 70 }]]);
-    expect(styleOf(dock()!)).toMatchObject({
+    const pace = (node: Parameters<typeof styleOf>[0]) => {
+      const { transitionProperty, transitionDuration, transitionTimingFunction } = styleOf(node);
+      return { transitionProperty, transitionDuration, transitionTimingFunction };
+    };
+    expect(pace(dock()!)).toMatchObject({
       transitionProperty: 'transform',
       transitionDuration: 280,
     });
+    // The buttons go further at the same pace: they are under the row all the way, down and up.
+    const buttons = screen.getByTestId('review-bar-way', hidden);
+    expect(pace(buttons)).toEqual(pace(dock()!));
+    expect(styleOf(buttons).transform).toEqual([{ translateY: 34 + 62 + tokens.spacing.lg }]);
 
     await pressCard('Précédente');
     expect(place()).toEqual([bottom, [{ translateY: 0 }]]);
+  });
+
+  test('the row is at its place before the buttons are laid out', async () => {
+    await setWindow({});
+    const items = [helm(), tatin()];
+    await showReview(aReview({ items }), { content: copyWithBlock({ categories, items }) });
+    // iOS still counts the tabs, which are not there.
+    await setSafeArea({ bottom: 34, inTabs: 83, height: window.height });
+    await setHeaderHeight(116);
+    await layOut('card-deck', { y: 100, height: 800 });
+    const places = () => [
+      styleOf(dock()!).bottom,
+      styleOf(screen.getByTestId('page-fade', hidden)).height,
+      // What the native bars leave of the screen: the card fills it.
+      StyleSheet.flatten(screen.getByTestId('review-screen').props.contentContainerStyle).minHeight,
+    ];
+    const { sizes, spacing } = tokens;
+
+    const drawn = places();
+    const bottom = 34 + 52 + spacing.sm;
+    expect(drawn).toEqual([
+      bottom,
+      bottom + sizes.dockTile + spacing.xxl,
+      window.height - 116 - 34,
+    ]);
+    await layOut('review-bar', { y: 1_000, height: 52 });
+    expect(places()).toEqual(drawn);
   });
 
   test('A write that waits moves nothing', async () => {
@@ -308,6 +347,36 @@ describe('A card passed goes to its category', () => {
     expect(count()).toHaveProp('accessibilityElementsHidden', true);
     await act(async () => held.release(writeAnswers.ok({ ...proposed, status: 'active' })));
     await settle();
+  });
+
+  test('The row of categories stays over the fade', async () => {
+    await show([helm(), tatin()]);
+    const { background } = colors.light;
+    /** What is drawn at the bottom of the screen, in order, then how high the fade is. */
+    const drawn = () => {
+      const found = screen.getAllByTestId(/^(review-screen|page-fade|category-dock)$/, hidden);
+      const fade = styleOf(screen.getByTestId('page-fade', hidden));
+      expect(fade.backgroundImage).toBe(
+        `linear-gradient(to top, ${background} 34px, ${background}00)`,
+      );
+      return [found.map((node) => node.props.testID), fade.height];
+    };
+    const row = tokens.sizes.dockTile;
+    const over = ['review-screen', 'page-fade', 'category-dock'];
+
+    expect(drawn()).toEqual([over, 34 + 70 + row + tokens.spacing.xxl]);
+    await pressCard('Bien rangé');
+    expect(drawn()).toEqual([over, 34 + 70 + row + tokens.spacing.xxl]);
+    await pressCard('Bien rangé');
+
+    // On the last page, behind the row alone.
+    expect(screen.getByText('Tout est vu')).toBeVisible();
+    expect(drawn()).toEqual([over, 34 + row + tokens.spacing.xxl]);
+    // It has no ground from side to side: each tile has its own.
+    const { backgroundColor, borderTopWidth } = styleOf(dock()!);
+    expect([backgroundColor, borderTopWidth]).toEqual([undefined, undefined]);
+    const plates = screen.getAllByTestId('dock-plate', hidden);
+    expect(plates.map((plate) => styleOf(plate).backgroundColor)).toEqual([background, background]);
   });
 
   test('is a picture: silent for VoiceOver, without touch, over nothing of the last lines', async () => {

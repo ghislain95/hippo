@@ -62,3 +62,4 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0054](0054-couverture-d-un-element.md) | La couverture d'un élément : une petite copie de l'image de sa page | Accepté | Données, backend, appli |
 | [0055](0055-complement-web-a-part.md) | Compléter une fiche par une recherche sur internet, à part | Accepté, amende 0021 | IA, données |
 | [0056](0056-dessins-en-images-preparees.md) | Les dessins de l'appli sont des images préparées à l'avance | Accepté | Appli |
+| [0057](0057-barres-flottantes-en-verre.md) | Une seule barre en bas, en verre, et les onglets s'effacent pour lire ou trier | Accepté | Appli |

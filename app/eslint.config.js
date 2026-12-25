@@ -2,10 +2,11 @@
 const { defineConfig } = require('eslint/config');
 const expoConfig = require('eslint-config-expo/flat');
 
-// In node_modules through expo-router only, not a dependency of the app (library design D11): an
-// import would break with a later version of expo-router.
-const transitivePackages = ['expo-glass-effect'];
-const transitiveMessage = 'Only there through expo-router: not a dependency of the app.';
+// One component knows the glass of iOS and what stands for it without (glass-bars design D2).
+const glass = {
+  group: ['expo-glass-effect', 'expo-glass-effect/*'],
+  message: 'Only @/ui/glass/Glass draws the glass of iOS (glass-bars design D2).',
+};
 // Reduced motion has one source (motion-foundation design D6): Reanimated's hook never changes after
 // the launch, and its component overrides the setting of iOS.
 const reducedMotion = {
@@ -22,13 +23,9 @@ const launchDoors = [
 ];
 /** What no file may import, whatever its block. */
 const everywhere = {
-  paths: [
-    ...transitivePackages.map((name) => ({ name, message: transitiveMessage })),
-    reducedMotion,
-    ...launchDoors,
-  ],
+  paths: [reducedMotion, ...launchDoors],
   patterns: [
-    { group: transitivePackages.map((name) => `${name}/*`), message: transitiveMessage },
+    glass,
     // Its inner files are another door to the same hook.
     {
       group: ['react-native-reanimated/*'],
@@ -230,6 +227,29 @@ module.exports = defineConfig([
           paths: everywhere.paths.filter((path) => !launchDoors.includes(path)),
           patterns: [
             ...everywhere.patterns,
+            appleTargets,
+            symbols,
+            prism,
+            sqlite,
+            fileSystem,
+            notifications,
+            backgroundTasks,
+            ...testOnly,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The only importer of the glass, and its test.
+    files: ['src/ui/glass/Glass.tsx', 'src/ui/glass/Glass.test.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: everywhere.paths,
+          patterns: [
+            ...everywhere.patterns.filter((pattern) => pattern !== glass),
             appleTargets,
             symbols,
             prism,

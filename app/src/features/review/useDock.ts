@@ -1,9 +1,10 @@
 import { useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { CategoryNode } from '@/features/offline/categoryTree';
 import type { ReviewEntry } from '@/features/offline/queries';
+import { useFloatingBottom } from '@/ui/glass/measures';
 import type { CardGoal, DeckBox } from '@/ui/motion/CardDeck';
+import { useBottomInset } from '@/ui/tabBar';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -26,7 +27,7 @@ type Layout = {
   headerHeight: number;
   /** What the native bars leave of the screen. */
   visibleHeight: number;
-  /** The one of the fixed buttons; 0 until they are measured. */
+  /** The one of the floating buttons (`useBarHeight`). */
   barHeight: number;
 };
 
@@ -37,7 +38,9 @@ export type Dock = {
   size: number;
   /** From the bottom of the screen, above the buttons. */
   bottom: number;
-  /** How much lower it is on the last page, which has no fixed buttons. */
+  /** How high the row and what is under it are, over what iOS keeps at the bottom of the screen. */
+  height: number;
+  /** How much lower it is on the last page, where the floating buttons are gone. */
   lowered: number;
   /** Where this card ends once passed; null: it has no tile. */
   goalOf: (card: DeckCard) => CardGoal | null;
@@ -56,11 +59,14 @@ export function useDock(
 ): Dock {
   const { sizes, spacing } = useTheme();
   const { width, height, fontScale } = useWindowDimensions();
-  const { bottom } = useSafeAreaInsets();
+  const inset = useBottomInset();
+  /** Alone, it floats where the buttons did; with them, right above them. */
+  const alone = useFloatingBottom();
+  const above = inset + barHeight + spacing.sm;
   const accessibilitySize = useAccessibilityTextSize();
   const size = sizes.dockTile * fontScale;
-  const room = visibleHeight - box.y - spacing.lg - barHeight - size;
-  const absent = accessibilitySize || barHeight === 0 || box.width === 0 || room < LEAST_CARD;
+  const room = visibleHeight - box.y - spacing.lg - (above - inset) - size;
+  const absent = accessibilitySize || box.width === 0 || room < LEAST_CARD;
   const most = Math.min(MOST_TILES, Math.floor((width - 2 * spacing.lg) / size));
   const tiles = absent ? [] : dockOf(cards, front, entries, roots, most);
 
@@ -75,15 +81,17 @@ export function useDock(
       return null;
     }
     // The last card ends where the row will be then.
-    const under = card === cards.at(-1) ? 0 : barHeight;
-    const row = { count: tiles.length, size, rowTop: height - bottom - under - size };
+    const under = card === cards.at(-1) ? alone : above;
+    const row = { count: tiles.length, size, rowTop: height - under - size };
     return goalIn(index, row, box, headerHeight + box.y);
   };
+  const ended = front === cards.length;
   return {
     tiles,
     size,
-    bottom: bottom + barHeight,
-    lowered: front === cards.length ? barHeight : 0,
+    bottom: above,
+    height: (ended ? alone : above) - inset + size,
+    lowered: ended ? above - alone : 0,
     goalOf,
     tileOf: (key) =>
       key === null ? null : (tiles[indexOf(cards.find((card) => card.key === key))]?.id ?? null),

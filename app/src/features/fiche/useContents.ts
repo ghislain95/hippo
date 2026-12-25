@@ -1,26 +1,33 @@
 import { useFocusEffect, type Href } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { FicheEntry } from '@/features/offline/queries';
 import { useTheme } from '@/ui/theme/useTheme';
 import { focusLater } from '@/ui/useFocusWhen';
 
 import type { Anchors } from './Anchor';
-import { BACK, hereOf, MIN_SECTIONS, offsetOf, TOP, yOf } from './contents';
+import { BACK, hereOf, offsetOf, TOP, yOf, type Contents } from './contents';
 import { onChoice, type ContentsChoice } from './contentsChoice';
 import { contentsHref } from './ContentsSheet';
-import { useContentsOf } from './useContentsOf';
+import { createLive, type Live } from './live';
 import type { ReadingPosition } from './useReadingPosition';
 
 export type FicheContents = {
-  /** How many sections the « Sommaire » lists; null for a fiche that has none (RG-149). */
-  count: number | null;
+  /** The key of the last title that reached the top, null before the first. */
+  here: Live<string | null>;
   open: () => void;
+  /**
+   * After a scroll, or a layout: the part reached is told if it changed. Not on the way where the app
+   * takes the fiche: a jump over ten sections would tell them all.
+   */
+  track: () => void;
   /** After a layout: a part chosen before it was laid out is gone to now. */
   serve: () => void;
   /** The user scrolls: a part still waited for is forgotten. */
   forget: () => void;
 };
+
+/** What the « Sommaire » of the fiche shown lists, and the analysis it is of. */
+type Listed = { contents: Contents | null; on: string | null };
 
 const NOTHING = { sections: [], below: [] };
 
@@ -31,23 +38,32 @@ const NOTHING = { sections: [], below: [] };
  */
 export function useContents(
   itemId: string,
-  entry: FicheEntry | null,
-  position: Pick<ReadingPosition, 'frame' | 'jump' | 'comeBack' | 'placeLeft'>,
+  { contents, on }: Listed,
+  position: Pick<ReadingPosition, 'frame' | 'jump' | 'comeBack' | 'placeLeft' | 'onItsWay'>,
   anchors: Anchors,
   openSheet: (href: Href) => void,
 ): FicheContents {
   const theme = useTheme();
-  /** What stays above a title gone to: the progress bar and a little air. */
-  const above = theme.sizes.thinBar + theme.spacing.sm;
-  const item = entry?.item ?? null;
-  const { sections, below } = useContentsOf(entry) ?? NOTHING;
+  /** What stays above a title gone to: a little air. */
+  const above = theme.spacing.sm;
+  const { sections, below } = contents ?? NOTHING;
   const keys = useMemo(() => [...sections, ...below].map(({ key }) => key), [sections, below]);
-  const on = item?.analyzed_at ?? null;
+  const { frame, jump, comeBack, placeLeft, onItsWay } = position;
   const latest = useRef({ keys, on });
+  const [here] = useState(() => createLive<string | null>(null));
+  const reached = useCallback(
+    () => hereOf(latest.current.keys, anchors.places(), frame(), above),
+    [anchors, frame, above],
+  );
+  const track = useCallback(() => {
+    if (!onItsWay()) {
+      here.set(reached());
+    }
+  }, [onItsWay, here, reached]);
   useEffect(() => {
     latest.current = { keys, on };
-  }, [keys, on]);
-  const { frame, jump, comeBack, placeLeft } = position;
+    track();
+  }, [keys, on, track]);
 
   /** This fiche opened the sheet: the same item may be open in the other tab. */
   const asked = useRef(false);
@@ -57,6 +73,7 @@ export function useContents(
   const focusing = useRef<() => void>(() => undefined);
 
   const serve = useCallback(() => {
+    track();
     const key = waiting.current;
     if (key === null) {
       return;
@@ -70,7 +87,7 @@ export function useContents(
     jump(offsetOf(y, now, above));
     focusing.current();
     focusing.current = focusLater(() => anchors.titleOf(key));
-  }, [frame, jump, anchors, above]);
+  }, [track, frame, jump, anchors, above]);
 
   useEffect(() => anchors.onPlaced(serve), [anchors, serve]);
   // Analysed again (RG-62): the section waited for was one of the fiche before.
@@ -110,17 +127,11 @@ export function useContents(
 
   const open = () => {
     asked.current = true;
-    openSheet(
-      contentsHref(itemId, {
-        on,
-        at: hereOf(keys, anchors.places(), frame(), above),
-        back: placeLeft(),
-      }),
-    );
+    openSheet(contentsHref(itemId, { on, at: reached(), back: placeLeft() }));
   };
   const forget = useCallback(() => {
     waiting.current = null;
   }, []);
 
-  return { count: sections.length >= MIN_SECTIONS ? sections.length : null, open, serve, forget };
+  return { here, open, track, serve, forget };
 }

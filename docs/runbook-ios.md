@@ -196,6 +196,7 @@ Une appli expirée ne fait rien perdre : les données sont sur le NAS, sauf les 
 | SideStore : « Failed to sign in », erreur `-80045` | voir ci-dessous |
 | L'appli ne s'ouvre plus | elle a expiré : rafraîchir (section 6) |
 | La notification du matin n'arrive pas | Réglages d'iOS › Notifications › Hippo : autoriser ; puis Réglages de Hippo › « Notification du matin » : interrupteur allumé, heure voulue. Elle n'arrive pas non plus le matin où l'édition est déjà terminée, ni après 7 jours sans que l'appli soit ouverte ou réveillée par iOS (RG-135) |
+| La notification montre encore l'ancienne icône après une mise à jour | iOS la garde en mémoire, alors que l'écran d'accueil montre la nouvelle : éteindre puis rallumer l'iPhone (reproduit au simulateur sous iOS 27, le 25 décembre 2026) |
 | La notification dit « L'édition du matin · Ouvre Hippo pour la recevoir. », sans les nombres | l'iPhone n'a pas pu chercher l'édition en arrière-plan avant l'heure : Actualisation en arrière-plan coupée pour Hippo (Réglages d'iOS › Général), Tailscale coupé, mode économie d'énergie, ou iOS qui ne l'a pas lancée. Rien à réparer : le texte ne promet alors rien, et l'édition arrive à l'ouverture |
 
 ### Erreur `-80045` à la connexion de SideStore

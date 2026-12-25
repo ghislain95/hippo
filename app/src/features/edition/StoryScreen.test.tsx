@@ -9,11 +9,13 @@ import { anEdition, type EditionStory } from '@/features/offline/__fixtures__/bu
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { captureConsole } from '@/testing/captureConsole';
 import { writeAnswers } from '@/testing/fakeWrites';
+import { holdPress, liftPress } from '@/testing/press';
 import {
+  followLink,
   goBack,
   press,
-  pressTab,
   scrollCommands,
+  setSafeArea,
   settle,
   styleOf,
   textOf,
@@ -77,14 +79,24 @@ const shownTitle = () =>
   );
 /** « 3 sur 9 » at the bottom; null without it. */
 const placeShown = () => {
-  const bar = top().getByTestId('story-pager');
-  const place = within(bar).queryByText(/ sur /);
+  const bar = top().queryByTestId('story-pager');
+  const place = bar === null ? null : within(bar).queryByText(/ sur /);
   return place === null ? null : textOf(place);
 };
 const pager = (name: 'Précédente' | 'Suivante') =>
   within(top().getByTestId('story-pager')).queryByRole('button', {
     name: new RegExp(`^${name}, `),
   });
+/** Whether what slides is under the edge of the screen. */
+const isDown = (testID: string) => {
+  const { transform } = styleOf(top().getByTestId(testID, { includeHiddenElements: true }));
+  return (transform as [{ translateY: number }])[0].translateY > 0;
+};
+/** How many views of the page keep free the height of a bar, `height` points. */
+const roomsOf = (height: number) =>
+  top()
+    .getByTestId('story-screen')
+    .queryAll((node) => styleOf(node).height === height).length;
 /** The texts of the tags of the sentences, in order. */
 const tags = () =>
   top()
@@ -381,6 +393,55 @@ describe('« Précédente » and « Suivante » follow the edition without the d
     expect(today().getByTestId('today-screen')).toBeVisible();
   });
 
+  test('An event without neighbour nor place has no bar', async () => {
+    await showEdition({
+      general: [aStory('Arvenel')],
+      story_states: [{ id: 1, read: true, dismissed: true }],
+    });
+
+    await followLink(`/editions/${DAY}/1`);
+    await settle();
+
+    expect(shownTitle()).toBe('Arvenel');
+    expect(top().queryByTestId('story-pager', { includeHiddenElements: true })).toBeNull();
+    expect(top().queryByTestId('page-fade', { includeHiddenElements: true })).toBeNull();
+    expect(roomsOf(52)).toBe(0);
+  });
+
+  test('The bar of an event that loses its last neighbour goes down, and nothing moves', async () => {
+    await setFontScale(1);
+    const general = [aStory('Arvenel'), aStory('Corval')];
+    const app = await showEdition({ general });
+    await setSafeArea({ bottom: 34, height: 874 });
+    // The other one is dismissed, and its message is still shown.
+    await press(story('Corval'));
+    await press(top().getByRole('button', { name: 'Pas pour moi, Corval' }));
+    await settle();
+    await press(story('Arvenel'));
+    await settle();
+    /** Whether the bar and its fade are down, and the room at the end of the text. */
+    const bar = () => [isDown('story-pager-way'), isDown('page-fade'), roomsOf(52)];
+    const underToast = () => toastBottom() - 34 - tokens.spacing.sm;
+    expect([placeShown(), ...bar(), underToast()]).toEqual(['1 sur 1', false, false, 1, 52]);
+
+    // Dismissed meanwhile on the other iPhone.
+    const story_states = [1, 2].map((id) => ({ id, read: true, dismissed: true }));
+    app.server.editions.kept = [anEdition(DAY, { general, story_states })];
+    await app.syncs({});
+
+    expect(shownTitle()).toBe('Arvenel');
+    // It goes down as it was, and VoiceOver no longer meets it.
+    expect([...bar(), underToast()]).toEqual([true, true, 1, 0]);
+    expect(top().queryByText('1 sur 1')).toBeNull();
+    expect(top().getByText('1 sur 1', { includeHiddenElements: true })).toBeTruthy();
+
+    await pressUndo();
+    await settle();
+
+    expect(bar()).toEqual([false, false, 1]);
+    expect(pager('Suivante')).toBeVisible();
+  });
+
   test('Suivante crosses the folded events', async () => {
     const app = await showEdition({ general: stories(8), tech: stories(1, 'Outil') });
     expect(today().getByRole('button', { name: 'Voir les 2 autres' })).toBeVisible();
@@ -402,12 +463,13 @@ describe('« Précédente » and « Suivante » follow the edition without the d
 });
 
 describe('The screen gives « Garder », « Suivre » and « Pas pour moi »', () => {
-  test('a message still shown when an event is opened stands above « Précédente » and « Suivante »', async () => {
+  test('A message still shown when an event is opened is above its bar', async () => {
     await showEdition({ general: stories(3) });
+    await setSafeArea({ bottom: 34, height: 874 });
     await press(story('Actualité 2'));
     await press(top().getByRole('button', { name: 'Pas pour moi, Actualité 2' }));
     await settle();
-    const usual = tokens.sizes.tabBar + tokens.spacing.sm;
+    const usual = 34 + tokens.sizes.tabBar + tokens.spacing.sm;
     expect(toastBottom()).toBe(usual);
 
     await press(story('Actualité 3'));
@@ -416,7 +478,8 @@ describe('The screen gives « Garder », « Suivre » and « Pas pour moi »', (
       nativeEvent: { layout: { x: 0, y: 700, width: 402, height: 54 } },
     });
     expect(toastText()).toBe('Écartée.');
-    expect(toastBottom()).toBe(usual + 54);
+    // Right above the bar, without room for the tabs, which are not there.
+    expect(toastBottom()).toBe(34 + 54 + tokens.spacing.sm);
     // The end of the text is not under the bar either.
     const free = (height: number) =>
       top()
@@ -424,8 +487,51 @@ describe('The screen gives « Garder », « Suivre » and « Pas pour moi »', (
         .queryAll((node) => styleOf(node).height === height);
     expect(free(54)).toHaveLength(1);
 
-    await pressTab('library');
+    await followLink('/library');
     expect(toastBottom()).toBe(usual);
+  });
+
+  test('what its bar covers does not count the tabs, which are not there', async () => {
+    await showEdition({ general: stories(3) });
+    await press(story('Actualité 2'));
+    // iOS still counts them for the screens they were over.
+    await setSafeArea({ bottom: 34, inTabs: 83, height: 874 });
+    /** Where the bar is, how high the fade goes, what is left free under the text. */
+    const places = () => [
+      styleOf(top().getByTestId('story-pager')).bottom,
+      styleOf(top().getByTestId('page-fade', { includeHiddenElements: true })).height,
+      top()
+        .getByTestId('story-screen')
+        .queryAll((node) => styleOf(node).height === 52).length,
+    ];
+    const drawn = places();
+    expect(drawn).toEqual([34, 34 + 52 + tokens.spacing.xxl, 1]);
+
+    await fireEvent(top().getByTestId('story-pager'), 'layout', {
+      nativeEvent: { layout: { x: 16, y: 788, width: 370, height: 52 } },
+    });
+    expect(places()).toEqual(drawn);
+  });
+
+  test('the media unfolded stop at the end of the screen, the tabs not counted', async () => {
+    const media = [accepts('La Croix'), accepts('Octet')];
+    await showEdition({ general: [aStory('Arvenel', { articles: media }), aStory('Corval')] });
+    await press(story('Arvenel'));
+    await setSafeArea({ bottom: 34, inTabs: 83, height: 874 });
+    const page = top().getByTestId('story-screen');
+    await fireEvent(page, 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 402, height: 874 } },
+    });
+    await fireEvent(page, 'contentSizeChange', 402, 1_200);
+    scrollCommands();
+
+    await press(top().getAllByTestId('source-tag')[0]!);
+    await fireEvent(top().getByTestId('media-list'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 900, width: 402, height: 200 } },
+    });
+    await settle();
+
+    expect(scrollCommands()).toEqual([{ y: 1_200 + 34 - 874, animated: true }]);
   });
 
   test('An event is dismissed from its screen', async () => {
@@ -563,6 +669,77 @@ describe('The screen is usable with VoiceOver and at any text size', () => {
       }),
     ]);
     expect(top().getByText(long).props.numberOfLines).toBeUndefined();
+  });
+
+  test('The bar of an event stays low with a large text', async () => {
+    await setFontScale(3.118);
+    await showEdition({ general: stories(3) });
+    await press(story('Actualité 2'));
+
+    const bar = within(top().getByTestId('story-pager'));
+    expect(bar.getAllByText(/./).map(textOf)).toEqual(['2 sur 3']);
+    // The colour of the texts: the muted one is not read well enough on dark glass.
+    expect(styleOf(bar.getByText('2 sur 3')).color).toBe(light.text);
+    const [previous, next] = [pager('Précédente')!, pager('Suivante')!];
+    expect([previous, next].map((button) => button.props.accessibilityLabel)).toEqual([
+      'Précédente, Actualité 1',
+      'Suivante, Actualité 3',
+    ]);
+    const symbol = (button: Host) =>
+      button.queryAll(({ props }) => 'symbolName' in props || 'name' in props)[0]?.props.name;
+    expect([previous, next].map(symbol)).toEqual(['chevron.left', 'chevron.right']);
+
+    await setFontScale(1);
+    expect(bar.getAllByText(/./).map(textOf)).toEqual(['Précédente', '2 sur 3', 'Suivante']);
+  });
+
+  test('at the largest standard size, its names hold on one line', async () => {
+    await setFontScale(1.353);
+    await showEdition({ general: stories(3) });
+    await press(story('Actualité 2'));
+
+    const pill = styleOf(within(top().getByTestId('story-pager')).getByTestId('glass'));
+    const { gap, paddingHorizontal } = styleOf(pager('Précédente')!);
+    /** What the longest place leaves to each side, on a screen of 402 points (San Francisco). */
+    const place = 76;
+    const side =
+      (402 -
+        2 * tokens.spacing.lg -
+        2 * Number(pill.paddingHorizontal) -
+        2 * Number(pill.gap) -
+        place) /
+      2;
+    const [chevron, name] = [15 * 1.353, 102];
+    expect(chevron + Number(gap) + name + 2 * Number(paddingHorizontal)).toBeLessThan(side);
+  });
+
+  test.each([
+    ['shrinks', false, { transform: [{ scale: 0.97 }], opacity: 1 }],
+    ['is paler with reduced motion', true, { transform: undefined, opacity: 0.6 }],
+  ])('the button pressed in the bar %s, alone', async (_name, reduced, pressed) => {
+    jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(reduced);
+    await showEdition({ general: stories(3) });
+    await press(story('Actualité 2'));
+    await settle();
+    const looks = (name: 'Précédente' | 'Suivante') => {
+      const { transform, opacity } = styleOf(pager(name)!);
+      return { transform, opacity };
+    };
+    const atRest = looks('Précédente');
+    expect(atRest.opacity).toBe(1);
+    const pill = () => within(top().getByTestId('story-pager')).getByTestId('glass');
+    const ground = styleOf(pill());
+
+    await holdPress(pager('Suivante')!);
+
+    expect(looks('Suivante')).toEqual(pressed);
+    expect(looks('Précédente')).toEqual(atRest);
+    // The pill is not a button.
+    expect(styleOf(pill())).toEqual(ground);
+    expect(pill().props.isInteractive).not.toBe(true);
+    await liftPress(pager('Suivante')!);
+    await settle();
+    expect(shownTitle()).toBe('Actualité 3');
   });
 
   test('The focus follows Suivante', async () => {

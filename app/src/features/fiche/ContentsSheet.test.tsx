@@ -1,7 +1,7 @@
 // The « Sommaire » of a fiche (RG-149, fiche-redesign design D1, D5): its button, its sheet, and the
 // way to a section. On the app's real routes; the reading it must leave alone is in `jumps.test.tsx`.
 import { router } from 'expo-router';
-import { act, screen, within } from 'expo-router/testing-library';
+import { act, fireEvent, screen, within } from 'expo-router/testing-library';
 import { AccessibilityInfo, Dimensions } from 'react-native';
 
 import {
@@ -24,6 +24,7 @@ import {
   allTexts,
   chooseAction,
   chooseFromMenu,
+  followLink,
   layOutFiche,
   layOutSections,
   press,
@@ -32,7 +33,9 @@ import {
   screenText,
   scrollCommands,
   scrollFiche,
+  setSafeArea,
   settle,
+  shownTab,
   styleOf,
   textOf,
   type AppOptions,
@@ -44,9 +47,9 @@ import { announceChoice, type ContentsChoice } from './contentsChoice';
 import { outlineOf } from './templates/outline';
 import { templateFor } from './templates/templateFor';
 
-/** The iPhone 18 Pro: 675 points show between its bars, the progress bar and its air take 11. */
+/** An iPhone where 675 points show between what the bars cover; a title gone to keeps 8 of air. */
 const IPHONE = { height: 874, headerHeight: 116, tabBarHeight: 83 };
-const ABOVE = 116 + 11;
+const ABOVE = 116 + 8;
 
 const accepted: Pick<AppOptions, 'writes'> = {
   writes: (writes) => {
@@ -107,6 +110,12 @@ const standardWindow = Dimensions.get('window');
 const setFontScale = (fontScale: number) =>
   act(async () => Dimensions.set({ window: { ...standardWindow, fontScale } }));
 
+/** Tells the height of the reading bar, as iOS does. */
+const layOutReadingBar = () =>
+  fireEvent(screen.getByTestId('fiche-reading-bar'), 'layout', {
+    nativeEvent: { layout: { x: 16, y: 700, width: 370, height: 52 } },
+  });
+
 beforeEach(() => {
   jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(false);
 });
@@ -164,17 +173,27 @@ describe('A fiche of three sections or more offers its table of contents', () =>
     expect(actionsOf(screen.getByRole('header', { name: 'Conférence Go' }))).toEqual([]);
   });
 
-  test.each([
-    [1, 'row'],
-    [3.118, undefined],
-  ])('the offer is beside the button, above it with large texts (%d)', async (scale, direction) => {
-    await setFontScale(scale);
-    const inProgress = { read_status: 'in_progress', read_progress: 0.4 } as const;
+  const inProgress = { read_status: 'in_progress', read_progress: 0.4 } as const;
+
+  test('the offer is above the reading bar, which it does not cover', async () => {
+    await setFontScale(1);
+    await openFiche([anArticle(ficheOf(...SIX), inProgress)], accepted);
+    await setSafeArea({ bottom: 34, height: IPHONE.height });
+    await layOutReadingBar();
+
+    const footer = screen.getByTestId('fiche-footer');
+    expect(within(footer).getByRole('button', { name: 'Reprendre à 40 %' })).toBeVisible();
+    expect(within(footer).queryByRole('button', { name: /^Sommaire, / })).toBeNull();
+    const bar = styleOf(screen.getByTestId('fiche-reading-bar'));
+    expect(styleOf(footer).bottom).toBe(Number(bar.bottom) + 52 + 8);
+  });
+
+  test('the offer is above the button with large texts', async () => {
+    await setFontScale(3.118);
     await openFiche([anArticle(ficheOf(...SIX), inProgress)], accepted);
 
     const footer = screen.getByTestId('fiche-footer');
-    expect(styleOf(footer).flexDirection).toBe(direction);
-    // In this order either way: « Reprendre », then the button.
+    expect(styleOf(footer).flexDirection).toBeUndefined();
     const [offer, button] = footer.children as (typeof footer)[];
     expect(within(offer!).getByRole('button', { name: 'Reprendre à 40 %' })).toBeVisible();
     expect(within(button!).getByRole('button', { name: /^Sommaire, / })).toBeVisible();
@@ -228,18 +247,24 @@ describe('A fiche of three sections or more offers its table of contents', () =>
       const item = anArticle(ficheOf(...SIX), { analysis_cost_micro_usd: 1_400 });
       await openFiche([item]);
       await layOutFiche({ templateBottom: 3_000, ...IPHONE });
+      // The reading bar at the standard sizes, the round button in the corner at the largest ones.
+      const inBar = fontScale === 1;
+      if (inBar) {
+        await layOutReadingBar();
+      }
 
       const scroll = screen.getByTestId('fiche-scroll');
       expect(screenText(scroll).split('\n').at(-1)).toMatch(/^Coût de l'analyse/);
       const { paddingBottom } = styleOf({
         props: { style: scroll.props.contentContainerStyle },
       } as never) as { paddingBottom: number };
-      // Scrolled to its end, the content stops at the tab bar: the button is above it, over the
-      // room left free under the last line.
-      const button = styleOf(contentsButton()!) as { height: number };
-      const footer = styleOf(screen.getByTestId('fiche-footer')) as { bottom: number };
-      expect(button.height).toBeGreaterThanOrEqual(44);
-      expect(paddingBottom).toBeGreaterThanOrEqual(button.height + footer.bottom - 83);
+      // Scrolled to its end, the content stops at what iOS keeps at the bottom: the button is above
+      // it, over the room left free under the last line.
+      const { height, minHeight } = styleOf(contentsButton()!);
+      const button = Number(inBar ? minHeight : height);
+      const holder = screen.getByTestId(inBar ? 'fiche-reading-bar' : 'fiche-footer');
+      expect(button).toBeGreaterThanOrEqual(44);
+      expect(paddingBottom).toBeGreaterThanOrEqual(button + Number(styleOf(holder).bottom) - 83);
       expect(within(scroll).queryByRole('button', { name: /^Sommaire, / })).toBeNull();
     },
   );
@@ -617,7 +642,7 @@ describe('Choosing a section takes the fiche there', () => {
     await press(screen.getByRole('button', { name: 'OK' }));
 
     // The other tab opens the same item, and goes to one of its sections.
-    await pressTab('today');
+    await followLink('/');
     await choose({ itemId: item.id, on: item.analyzed_at!, key: 'section:3' });
     await pressTab('library');
     await settle();
@@ -628,15 +653,15 @@ describe('Choosing a section takes the fiche there', () => {
   test('the same item open in the other tab does not move', async () => {
     const { item } = await openSix();
     const inLibrary = contentsButton()!;
-    await pressTab('today');
-    await act(async () =>
-      router.push({ pathname: '/(tabs)/(today)/item/[id]', params: { id: item.id } }),
-    );
-    await settle();
+    const fiche = (tab: '(today)' | '(library)') =>
+      ({ pathname: `/(tabs)/${tab}/item/[id]`, params: { id: item.id } }) as const;
+    await followLink('/');
+    await followLink(fiche('(today)'));
     expect(screen.getAllByTestId('fiche-scroll')).toHaveLength(2);
     await layOutFiche({ templateBottom: 5_000, templateTop: 600, ...IPHONE });
     await layOutSections(SIX_TOPS, { contentHeight: 6_000 });
-    await pressTab('library');
+    await followLink(fiche('(library)'));
+    expect([shownTab(), screen.getAllByTestId('fiche-scroll').length]).toEqual(['library', 2]);
     scrollCommands();
 
     await press(inLibrary);
@@ -644,8 +669,8 @@ describe('Choosing a section takes the fiche there', () => {
     expect(scrollCommands()).toEqual([{ y: 2_400 - ABOVE, animated: true }]);
 
     // The other fiche heard the choice too, and is now the one shown.
-    await pressTab('today');
-    await settle();
+    await followLink(fiche('(today)'));
+    expect([shownTab(), screen.getAllByTestId('fiche-scroll').length]).toEqual(['today', 2]);
     expect(scrollCommands()).toEqual([]);
   });
 });

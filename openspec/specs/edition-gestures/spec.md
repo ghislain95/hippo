@@ -96,7 +96,7 @@ In the list of an edition, a line swiped to the right or to the left SHALL show,
 - **THEN** « Pas pour moi » was shown in grey, the line left the list, and the event is read and dismissed
 
 ### Requirement: Each action says what it did, with « Annuler »
-After an action, a message SHALL say what it did, above the tab bar, with « Annuler », for 5 seconds, or 10 while VoiceOver runs, and SHALL be announced: « Lue. », « Non lue. », « Gardée : <média>, fiche la nuit prochaine. », « Gardée : <média>, sans fiche. », « Gardée sur cet iPhone : partira au retour du réseau. », « Plus gardée. », « Suivie. », « Plus suivie. », « Écartée. Les prochaines éditions en tiendront compte. » for an event that can weigh, « Écartée. » for one that is followed or whose articles all refuse the AI. « Annuler » SHALL bring the event back to what it was before the action (RG-123, RG-125, RG-128, RG-133, RG-134).
+After an action, a message SHALL say what it did, above the tab bar or, on the screen of an event, above its floating bar (`floating-bars`), with « Annuler », for 5 seconds, or 10 while VoiceOver runs, and SHALL be announced: « Lue. », « Non lue. », « Gardée : <média>, fiche la nuit prochaine. », « Gardée : <média>, sans fiche. », « Gardée sur cet iPhone : partira au retour du réseau. », « Plus gardée. », « Suivie. », « Plus suivie. », « Écartée. Les prochaines éditions en tiendront compte. » for an event that can weigh, « Écartée. » for one that is followed or whose articles all refuse the AI. « Annuler » SHALL bring the event back to what it was before the action (RG-123, RG-125, RG-128, RG-133, RG-134).
 
 #### Scenario: A dismissal is undone
 - **GIVEN** an unread event

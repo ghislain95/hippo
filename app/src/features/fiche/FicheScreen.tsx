@@ -25,12 +25,16 @@ import { correctionHref } from '@/features/classification';
 import { WritePending } from '@/features/classification/WritePending';
 import type { Cover } from '@/features/covers/coverOf';
 import { FicheCover } from '@/features/covers/FicheCover';
+import { useSeen } from '@/features/navigation/useSeen';
 import { CopyGate } from '@/features/offline/CopyGate';
 import type { FicheEntry } from '@/features/offline/queries';
 import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useItemWrites } from '@/features/offline/useItemWrites';
 import { Button } from '@/ui/Button';
 import { categoryColour } from '@/ui/colour';
+import { FloatingBar } from '@/ui/glass/FloatingBar';
+import { useBarControlSize, useBarHeight } from '@/ui/glass/measures';
+import { PageFade } from '@/ui/glass/PageFade';
 import { isOpenable } from '@/ui/links';
 import { EntranceScope } from '@/ui/motion/EntranceScope';
 import { RevealScope, useReveals } from '@/ui/motion/Reveal';
@@ -39,6 +43,7 @@ import { useAccessibilityTextSize } from '@/ui/textScale';
 import type { SpokenAction } from '@/ui/menuAccessibility';
 import { stateIcons } from '@/ui/stateIcons';
 import { StateMessage } from '@/ui/StateMessage';
+import { useWithoutTabs } from '@/ui/tabBar';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -47,7 +52,7 @@ import { AnchorsContext, useAnchors } from './Anchor';
 import { Annotations } from './Annotations';
 import { annotationsHref } from './AnnotationsSheet';
 import { BarTitle } from './BarTitle';
-import { ContentsButton, useContentsButtonSize } from './ContentsButton';
+import { countOf } from './contents';
 import { FicheFooter } from './FicheFooter';
 import { FicheMenu, type FicheMenuProps } from './FicheMenu';
 import { FicheHeader } from './FicheHeader';
@@ -61,6 +66,7 @@ import { analysisStateOf, noticesOf } from './notices';
 import { markOpened, wasOpened } from './openedFiches';
 import { OpenOriginal } from './OpenOriginal';
 import { OriginLine } from './OriginLine';
+import { ReadingBar } from './ReadingBar';
 import { ReadingProgress } from './ReadingProgress';
 import { RelatedFiches } from './RelatedFiches';
 import { ResumeOffer } from './ResumeOffer';
@@ -81,6 +87,7 @@ import {
 } from './texts';
 import { transcriptHref } from './TranscriptSheet';
 import { useContents } from './useContents';
+import { useContentsOf } from './useContentsOf';
 import { useFicheActions, type FicheActions } from './useFicheActions';
 import { useFicheEntry } from '@/features/offline/useFicheEntry';
 import { useReadingPosition, type Reading } from './useReadingPosition';
@@ -92,12 +99,12 @@ export type FicheBarProps = {
   itemId: string;
   /** Opens the sheet « Corriger », which is not leaving the fiche. */
   onCorrect: () => void;
-  /** Laid over the bottom of the screen; at the accessibility text sizes, it ends the fiche. */
+  /** Floating over the bottom of the screen; at the accessibility text sizes, it ends the fiche. */
   fixed: boolean;
-  /** Fixed, what stands at its right: the button « Sommaire »; null without one. */
+  /** Fixed, what stands at its right: the reading bar, round; null without one. */
   aside: ReactNode;
-  /** Fixed, its height is left free under the fiche, and does not count as seen. */
-  onLayout: (event: LayoutChangeEvent) => void;
+  /** Fixed, its height, as `FloatingBar` tells it: left free under the fiche, it is not seen. */
+  onHeight: (height: number) => void;
 };
 
 type Props = {
@@ -112,11 +119,14 @@ type Props = {
  * The fiche of an item (E1 to G6, design D9): one scroll view, with its image, its cover or its ink
  * pattern, the header, where the fiche comes from, the notices, the template (or why there is none),
  * « Lu ✓ », what was found on the web, the user's other fiches, what they noted, the original, the
- * transcript and the sources of a reel, and the cost. Laid over it: the reading progress, under the
- * native bar; at its bottom the button « Sommaire », the offer to resume and `bar`, which ends the
- * fiche instead with large texts.
+ * transcript and the sources of a reel, and the cost. Floating at its bottom: the reading bar, or `bar`
+ * with it, round, beside its buttons, and above them the offer to resume. With large texts `bar` ends
+ * the fiche instead, and the reading bar is round in a corner. A fiche without a reading bar has its
+ * progress under the native bar.
  */
 export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
+  // One reads here, whatever it then shows.
+  useWithoutTabs(useSeen());
   const theme = useTheme();
   const fiche = useFicheEntry(id);
   const gate = useCopyGate(fiche.unavailable);
@@ -132,9 +142,14 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
   );
   const cover = useSteadyCover(item, reading !== null && fiche.settled);
   const scrollRef = useRef<ScrollViewInstance | null>(null);
-  const [bottomBarHeight, setBottomBarHeight] = useState(0);
+  const [bottomBarHeight, setBottomBarHeight] = useBarHeight();
+  const contents = useContentsOf(entry);
+  const count = countOf(contents);
   const barFixed = !useAccessibilityTextSize();
-  const covered = Bar === undefined || item === null || !barFixed ? 0 : bottomBarHeight;
+  const hasBar = Bar !== undefined && item !== null;
+  /** Something floats from side to side over the bottom of the fiche: what is under it is not seen. */
+  const floats = barFixed && (hasBar || count !== null);
+  const covered = floats ? bottomBarHeight : 0;
   const barHeight = useHeaderHeight();
   const { ref: followedRef, position: scrolled, take } = useFollowedScroll(scrollRef, -barHeight);
   // Decided once, when the item comes: a fiche already read, even in part, or already opened since the
@@ -166,6 +181,7 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
     const { contentOffset } = event.nativeEvent;
     const bottom = titleBottom.current;
     titlePassed.set(bottom !== null && contentOffset.y + barHeight > bottom);
+    track();
   };
   /** Where a finger lets the fiche go, then where it stops: once each a gesture, not at each frame. */
   const onStopped = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) =>
@@ -186,26 +202,36 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
   );
 
   const anchors = useAnchors();
-  const contents = useContents(id, entry, position, anchors, openSheet);
-  const buttonSize = useContentsButtonSize();
-  const contentsButton =
-    contents.count === null ? null : (
-      <ContentsButton count={contents.count} percent={position.percent} onPress={contents.open} />
+  const { here, open, track, serve, forget } = useContents(
+    id,
+    { contents, on: analyzedAt },
+    position,
+    anchors,
+    openSheet,
+  );
+  const colour = categoryColour(entry?.category?.color, theme.scheme, theme.colors.accent);
+  const buttonSize = useBarControlSize();
+  const readingBar =
+    contents === null || count === null ? null : (
+      <ReadingBar
+        contents={contents}
+        here={here}
+        percent={position.percent}
+        colour={colour}
+        compact={hasBar || !barFixed}
+        onPress={open}
+      />
     );
   // The two are drawn after the whole fiche: VoiceOver finds them at its title too.
   const titleActions: SpokenAction[] = [
     ...(position.offer === null
       ? []
       : [{ key: 'resume', title: resumeLabel(position.offer), onPress: position.acceptOffer }]),
-    ...(contents.count === null
-      ? []
-      : [{ key: 'contents', title: contentsTexts.title, onPress: contents.open }]),
+    ...(count === null ? [] : [{ key: 'contents', title: contentsTexts.title, onPress: open }]),
   ];
-  const hasBar = Bar !== undefined && item !== null;
   // A corner, not a band: its height is left free under the content, and still counts as seen.
-  const buttonInCorner = contentsButton !== null && !(hasBar && barFixed);
+  const inCorner = barFixed ? null : readingBar;
   const { onTemplateLayout: measureTemplate, frame } = position;
-  const { serve } = contents;
   const { measure, settle } = reveals;
   /** What shows of the fiche, for its sections to know which are below it. */
   const measureArea = useCallback(() => {
@@ -233,13 +259,11 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
       <Bar
         itemId={id}
         fixed={barFixed}
-        aside={barFixed ? contentsButton : null}
+        aside={barFixed ? readingBar : null}
         onCorrect={() => openSheet(correctionHref(id))}
-        onLayout={(event) => setBottomBarHeight(event.nativeEvent.layout.height)}
+        onHeight={setBottomBarHeight}
       />
     );
-
-  const colour = categoryColour(entry?.category?.color, theme.scheme, theme.colors.accent);
 
   let menu: FicheMenuProps | null = null;
   if (item !== null) {
@@ -288,11 +312,16 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
         onScrollBeginDrag={() => {
           take();
           reveals.touch();
-          contents.forget();
+          forget();
           position.onScrollBeginDrag();
+          track();
         }}
         onScrollEndDrag={onStopped}
-        onMomentumScrollEnd={onStopped}
+        onMomentumScrollEnd={(event) => {
+          onStopped(event);
+          position.onMomentumScrollEnd();
+          track();
+        }}
         onLayout={(event) => {
           position.onLayout(event);
           measureArea();
@@ -305,7 +334,7 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
             paddingHorizontal: theme.spacing.lg,
             paddingTop: theme.spacing.lg,
             paddingBottom:
-              theme.spacing.xxl + covered + (buttonInCorner ? buttonSize + theme.spacing.sm : 0),
+              theme.spacing.xxl + covered + (inCorner === null ? 0 : buttonSize + theme.spacing.sm),
           },
         ]}
       >
@@ -347,12 +376,15 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
         {barFixed ? null : bottomBar}
       </Animated.ScrollView>
       {/* After the scroll view, which the native screen looks for first. */}
-      <ReadingProgress
-        percent={position.percent}
-        shown={reading !== null}
-        colour={colour}
-        top={barHeight}
-      />
+      {floats ? <PageFade height={covered} /> : null}
+      {count === null ? (
+        <ReadingProgress
+          percent={position.percent}
+          shown={reading !== null}
+          colour={colour}
+          top={barHeight}
+        />
+      ) : null}
       <FicheFooter
         over={covered}
         offer={
@@ -364,9 +396,15 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
             />
           )
         }
-        button={buttonInCorner ? contentsButton : null}
+        button={inCorner}
       />
-      {barFixed ? bottomBar : null}
+      {!barFixed ? null : hasBar ? (
+        bottomBar
+      ) : readingBar === null ? null : (
+        <FloatingBar testID="fiche-reading-bar" onHeight={setBottomBarHeight}>
+          {readingBar}
+        </FloatingBar>
+      )}
     </>
   );
 }

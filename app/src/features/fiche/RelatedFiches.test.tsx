@@ -300,7 +300,7 @@ describe('The table of contents lists what the fiche really shows', () => {
     await press(contentsRows().at(-2)!);
     await settle(1_000);
 
-    expect(scrollCommands()).toEqual([expect.objectContaining({ y: 3_200 - 11 })]);
+    expect(scrollCommands()).toEqual([expect.objectContaining({ y: 3_200 - 8 })]);
     expect(focused()).toEqual([HEADING]);
   });
 

@@ -33,6 +33,7 @@ import {
   press,
   scrollCommands,
   setHeaderHeight,
+  setSafeArea,
   settle,
   styleOf,
   textOf,
@@ -888,13 +889,15 @@ describe('The buttons under the card', () => {
   test('are fixed over the scroll at the standard sizes, and follow the card at the largest', async () => {
     await setFontScale(1);
     await showItems([helm(), tatin()]);
+    await setSafeArea({ bottom: 34, height: 874 });
     expect(inReview().queryByRole('button', { name: 'Bien rangé' })).toBeNull();
     expect(styleOf(screen.getByTestId('review-bar'))).toMatchObject({ position: 'absolute' });
     const freeUnder = () => {
       const { contentContainerStyle } = screen.getByTestId('review-screen').props;
       return Number(styleOf({ props: { style: contentContainerStyle } } as never).paddingBottom);
     };
-    const alone = freeUnder();
+    // Until they are laid out, the buttons count for the 52 points they are known to have.
+    const alone = freeUnder() - 52;
     await fireEvent(screen.getByTestId('review-bar'), 'layout', {
       nativeEvent: { layout: { x: 0, y: 720, width: 390, height: 80 } },
     });

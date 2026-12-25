@@ -2,7 +2,7 @@
 // fiche, where a part is gone to, and which one the reader is at.
 import { anAnalysedItem, genericExample } from '@/features/fiche/__fixtures__/fiche';
 
-import { belowOf, hereOf, offsetOf, yOf, type Frame } from './contents';
+import { belowOf, countOf, hereOf, offsetOf, reachedOf, yOf, type Frame } from './contents';
 
 /** The iPhone 18 Pro, a fiche whose template starts 300 points down a content of 5 000. */
 const frame: Frame = {
@@ -13,8 +13,8 @@ const frame: Frame = {
   templateY: 300,
   contentHeight: 5_000,
 };
-/** The progress bar and a little air. */
-const ABOVE = 11;
+/** A little air. */
+const ABOVE = 8;
 
 describe('belowOf, what is under the fiche', () => {
   const item = (overrides: Parameters<typeof anAnalysedItem>[1]) =>
@@ -52,6 +52,30 @@ describe('belowOf, what is under the fiche', () => {
       'related',
       'annotations',
     ]);
+  });
+});
+
+describe('reachedOf, what the reading bar says', () => {
+  const part = (key: string) => ({ key, title: `Titre ${key}` });
+  const contents = { sections: ['a', 'b', 'c'].map(part), below: [part('note')] };
+
+  test.each([
+    [null, { rank: 0, title: 'Début de la fiche', place: 'Sommaire', value: 'Début de la fiche' }],
+    ['b', { rank: 2, title: 'Titre b', place: 'Sommaire · 2 sur 3', value: 'Titre b, 2 sur 3' }],
+    ['note', { rank: 4, title: 'Titre note', place: 'Sommaire', value: 'Titre note' }],
+    // Of the fiche before another analysis (RG-62).
+    [
+      'gone',
+      { rank: 0, title: 'Début de la fiche', place: 'Sommaire', value: 'Début de la fiche' },
+    ],
+  ])('%s', (key, expected) => {
+    expect(reachedOf(contents, key)).toEqual(expected);
+  });
+
+  test('a fiche has a bar from three sections, what is below it not counted', () => {
+    expect(countOf(contents)).toBe(3);
+    expect(countOf({ ...contents, sections: contents.sections.slice(1) })).toBeNull();
+    expect(countOf(null)).toBeNull();
   });
 });
 

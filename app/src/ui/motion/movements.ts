@@ -113,6 +113,46 @@ export function entranceOf(
   };
 }
 
+/**
+ * What comes over the page from under the edge of the screen, `from` points below its place: by its
+ * place alone, never by its opacity (`Rise`). Never with reduced motion: the caller leaves it out.
+ */
+export function riseOf(from: number): CSSAnimationProperties {
+  const { duration, curve } = movement('enter');
+  return {
+    animationName: {
+      from: { transform: [{ translateY: from }] },
+      to: { transform: [{ translateY: 0 }] },
+    },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...curve),
+    animationFillMode: 'backwards',
+  };
+}
+
+/** How far a line slides when it gives its place to another, in points. */
+const RELAY = 12;
+
+/**
+ * A line that takes the place of another, or gives it (`Relay`): both slide the same `way`, up when the
+ * one that comes is further. What has left stays unseen until it is taken away. Never with reduced
+ * motion: the caller leaves it out.
+ */
+export function relayOf(part: 'comes' | 'leaves', way: 1 | -1 | 0): CSSAnimationProperties {
+  const { duration, curve } = movement('enter');
+  const there = { opacity: 1, transform: [{ translateY: 0 }] };
+  const away = (translateY: number) => ({ opacity: 0, transform: [{ translateY }] });
+  return {
+    animationName:
+      part === 'comes'
+        ? { from: away(RELAY * way), to: there }
+        : { from: there, to: away(-RELAY * way) },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...curve),
+    animationFillMode: 'both',
+  };
+}
+
 /** How long a decoration moves at most before it rests (ms, art-direction design D6). */
 export const AMBIENT_MS = 60_000;
 
