@@ -5,6 +5,7 @@ import { Dimensions, processColor } from 'react-native';
 import * as ReactNative from 'react-native';
 
 import { DAY } from '@/features/edition/__fixtures__/edition';
+import { tabItems } from '@/features/navigation/tabItems';
 import {
   aCategory,
   aContentType,
@@ -33,14 +34,29 @@ import {
   type AppOptions,
 } from '@/testing/renderApp';
 import { mascotPoses } from '@/ui/art/mascotPoses';
+import { contrast } from '@/ui/colour';
+import { Screen } from '@/ui/Screen';
 import tokens from '@/ui/theme/tokens.json';
 
-import { lookOf, ON_WATER, type Moment } from './moments';
+import { lookAt, lookOf, momentAt, ON_WATER, type Moment } from './moments';
 
 /** React Native's own reading of a gradient: one it does not understand is dropped, with no error. */
 const { default: readGradient } = jest.requireActual<{
   default: (value: string) => { colorStops: { color: unknown }[] }[];
 }>('react-native/Libraries/StyleSheet/processBackgroundImage');
+
+// Drawn again each time the page is.
+jest.mock('@/ui/Screen', () => {
+  const actual = jest.requireActual<typeof import('@/ui/Screen')>('@/ui/Screen');
+  return { ...actual, Screen: jest.fn(actual.Screen) };
+});
+// Asked again each time the native bar is built.
+jest.mock('@/features/navigation/tabItems', () => {
+  const { tabItems: actual } = jest.requireActual<typeof import('@/features/navigation/tabItems')>(
+    '@/features/navigation/tabItems',
+  );
+  return { tabItems: jest.fn(actual) };
+});
 
 type Node = NonNullable<typeof screen.root>;
 
@@ -72,18 +88,29 @@ const PARIS = '+01:00';
 const showAt = (time: string, options: AppOptions = {}) =>
   renderApp({ content: {}, now: `2026-12-07T${time}:00${PARIS}`, ...options });
 
-/** The moment and the theme whose colours the whole scene has. */
+/** The colours of the scene, all of them. */
+const coloursShown = () => ({
+  sky: style('scene-sky').backgroundColor,
+  horizon: style('scene-drawing').backgroundColor,
+  sun: style('scene-sun-disc').backgroundColor,
+  far: style('wave-far-water').tintColor,
+  middle: style('wave-middle-water').tintColor,
+  near: style('wave-near-water').tintColor,
+});
+const coloursOf = ({ sky, sea, sun }: ReturnType<typeof lookAt>) => ({
+  sky: sky.top,
+  horizon: sky.horizon,
+  sun,
+  ...sea,
+});
+
+/** The moment of the first minute of the day that has the colours of the whole scene, in this theme. */
 function lookShown(): [Moment, 'light' | 'dark'] | null {
-  const colours = {
-    sky: style('scene-sky').backgroundColor,
-    far: style('wave-far-water').tintColor,
-    middle: style('wave-middle-water').tintColor,
-    near: style('wave-near-water').tintColor,
-  };
-  for (const moment of ['night', 'dawn', 'morning', 'afternoon', 'evening', 'dusk'] as const) {
-    const { sky, sea } = lookOf(moment, mockScheme);
-    if (JSON.stringify(colours) === JSON.stringify({ sky: sky.top, ...sea })) {
-      return [moment, mockScheme];
+  const shown = JSON.stringify(coloursShown());
+  for (let minute = 0; minute < 24 * 60; minute += 1) {
+    const now = new Date(2026, 11, 7, 0, minute).getTime();
+    if (JSON.stringify(coloursOf(lookAt(now, mockScheme))) === shown) {
+      return [momentAt(now), mockScheme];
     }
   }
   return null;
@@ -104,6 +131,9 @@ const sixToReview = (): PageContent => ({
   lastReviewAt: at('02:00'),
 });
 
+/** How light a colour is, by its contrast with black. */
+const luminance = (colour: unknown) => contrast(String(colour), '#000000');
+
 /** What VoiceOver stops on under a view, in order: its label, or its text. */
 function readAloud(node: Node): Node[] {
   if (node.props.accessibilityElementsHidden === true) {
@@ -117,13 +147,36 @@ function readAloud(node: Node): Node[] {
 }
 
 describe("A scene that follows the hour heads Aujourd'hui", () => {
+  test('The scene has the look of the hour', async () => {
+    for (const [time, moment] of [
+      ['05:00', 'night'],
+      ['06:40', 'dawn'],
+      ['08:40', 'morning'],
+      ['14:00', 'afternoon'],
+      ['18:30', 'evening'],
+      ['20:35', 'dusk'],
+      ['22:00', 'night'],
+    ] as const) {
+      await showAt(time);
+
+      expect(coloursShown()).toEqual(coloursOf(lookOf(moment, 'light')));
+    }
+  });
+
   test('Night falls while the scene is shown', async () => {
+    /** How light the sky is, from its top to its horizon. */
+    const light = () => luminance(coloursShown().horizon) + luminance(coloursShown().sky);
     await showAt('21:29');
     expect([lookShown(), poseShown()]).toEqual([['dusk', 'light'], 'awake']);
+    const before = light();
 
     await settle(60_000);
 
-    expect([lookShown(), poseShown()]).toEqual([['night', 'light'], 'asleep']);
+    expect(light()).toBeLessThan(before);
+    expect(poseShown()).toBe('asleep');
+    expect(coloursShown()).toEqual(
+      coloursOf(lookAt(new Date('2026-12-07T21:30:00+01:00').getTime(), 'light')),
+    );
   });
 
   test('The dark theme keeps a dark sky in the morning', async () => {
@@ -147,6 +200,9 @@ describe("A scene that follows the hour heads Aujourd'hui", () => {
       now: '2026-12-17T08:00:00+09:00',
     });
 
+    // It is midnight in Paris.
+    const eight = new Date('2026-12-17T08:00:00+09:00').getTime();
+    expect(coloursShown()).toEqual(coloursOf(lookAt(eight, 'light')));
     expect(lookShown()).toEqual(['morning', 'light']);
     expect(today().getByText('Jeudi 17 décembre')).toBeVisible();
     expect(today().getByText("L'édition d'hier")).toBeVisible();
@@ -204,7 +260,7 @@ describe("A scene that follows the hour heads Aujourd'hui", () => {
 
 describe('What is written on the scene is readable at every hour', () => {
   test('the sky is of one colour behind the date, and goes to its horizon below it', async () => {
-    await showAt('20:30', { content: sixToReview() });
+    await showAt('20:35', { content: sixToReview() });
     const { top, horizon } = lookOf('dusk', 'light').sky;
 
     // The drawing begins under the date, and the gradient with it.
@@ -241,6 +297,46 @@ describe('What is written on the scene is readable at every hour', () => {
     ]);
     // The glass under them too, which iOS would keep white in the light theme.
     expect(topBar('today')).toMatchObject({ userInterfaceStyle: 'dark' });
+  });
+
+  test('the bar is not built again by a minute that changes neither its ground nor its ink', async () => {
+    await showAt('09:00');
+    const built = () => jest.mocked(tabItems).mock.calls.length;
+    const [before, colours] = [built(), coloursShown()];
+
+    for (let minute = 0; minute < 5; minute += 1) {
+      await settle(60_000);
+    }
+
+    expect(coloursShown()).not.toEqual(colours);
+    expect(built()).toBe(before);
+
+    // The minute the sky turns, it is.
+    await showAt('07:09');
+    expect(statusBar()).toBe('light');
+    const shown = built();
+    await settle(60_000);
+    // React Native tells iOS a moment after React has drawn it.
+    await settle(1);
+    expect(statusBar()).toBe('dark');
+    expect(built()).toBeGreaterThan(shown);
+  });
+
+  test('a minute draws the scene and its strip again, and nothing of the page between them', async () => {
+    await showAt('06:50', { content: sixToReview() });
+    const pages = () =>
+      jest.mocked(Screen).mock.calls.filter(([{ testID }]) => testID === 'today-screen').length;
+    const [before, colours, strip] = [pages(), coloursShown(), style('scene-strip-sky')];
+    expect(before).toBeGreaterThan(0);
+
+    for (let minute = 0; minute < 5; minute += 1) {
+      await settle(60_000);
+    }
+
+    expect(coloursShown()).not.toEqual(colours);
+    expect(style('scene-strip-sky').backgroundColor).not.toBe(strip.backgroundColor);
+    expect(style('scene-strip-sky').backgroundColor).toBe(coloursShown().sky);
+    expect(pages()).toBe(before);
   });
 
   test('Another screen takes the status bar back', async () => {
@@ -323,15 +419,16 @@ describe('The sea stays at the top once the scene is passed', () => {
 describe('The scene leaves room for what follows, at any text size', () => {
   test('The drawing is measured on each iPhone', async () => {
     for (const [width, height, points] of [
-      [375, 667, 173],
-      [393, 852, 212],
-      [440, 956, 212],
+      [375, 667, 180],
+      [393, 852, 219],
+      [440, 956, 219],
     ] as const) {
       await setWindow({ width, height, fontScale: 1 });
       await showAt('09:00');
 
       expect(style('scene-sky').minHeight).toBe(points);
-      expect(style('mascot').height).toBe(points + 56);
+      // Its tail is 56 points under the water, and there are 7 over its place.
+      expect(style('mascot').height).toBe(points - 7 + 56);
     }
   });
 
@@ -340,8 +437,8 @@ describe('The scene leaves room for what follows, at any text size', () => {
     await showAt('09:00', { content: sixToReview() });
 
     // Under the date, which has the whole width: beside the mascot, its words would be broken.
-    expect(style('scene-sky').minHeight).toBe(120);
-    expect(style('scene-drawing').minHeight).toBe(120);
+    expect(style('scene-sky').minHeight).toBe(127);
+    expect(style('scene-drawing').minHeight).toBe(127);
     expect(style('mascot').height).toBe(176);
     expect(style('scene-date').paddingRight).toBe(tokens.spacing.lg);
     const texts = within(drawn('scene-water')).getAllByText(/./);

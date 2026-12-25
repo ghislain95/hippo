@@ -1,8 +1,10 @@
-import { useEffect, useState, type ComponentProps } from 'react';
+import { memo, useEffect, useState, type ComponentProps } from 'react';
 import { Image, StyleSheet, View, type ImageRequireSource } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { swayOf } from '@/ui/motion/movements';
 import type { ScrollDistance } from '@/ui/motion/scroll';
+import { AT_REST, leanOf } from '@/ui/motion/sway';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { DECORATION } from './decoration';
@@ -16,7 +18,7 @@ const BLINK = { every: 5_400, closed: 130 };
 
 type DrawingProps = {
   pose: Pose;
-  /** In points; its width follows. Sharp up to the size of `app/art/build.mjs`. */
+  /** In points; its width follows. Sharp up to the size of its images (`mascotCut.ts`). */
   height: number;
   /** What is behind it, when that is not the page: a night sky is dark in the light theme too. */
   ground?: 'light' | 'dark';
@@ -60,37 +62,91 @@ function DrawnMascot({
   onLayout,
 }: DrawingProps & { moves: boolean } & Pick<ComponentProps<typeof View>, 'ref' | 'onLayout'>) {
   const { scheme } = useTheme();
-  const { images, box, eye, movement } = mascotPoses[pose];
-  const closed = useBlink(moves && eye !== null);
-  /** Points for a unit of the drawing. */
-  const unit = height / box.height;
+  const { box, eye, movement } = mascotPoses[pose];
   return (
     <View
       {...DECORATION}
       ref={ref}
       onLayout={onLayout}
       testID="mascot"
-      style={{ width: box.width * unit, height }}
+      style={{ width: (box.width * height) / box.height, height }}
     >
       <Animated.View testID="mascot-body" style={[styles.body, moves && movement]}>
-        <Image testID="mascot-drawing" source={images[ground ?? scheme]} style={styles.drawing} />
-        {eye === null ? null : (
-          <Image
-            testID="mascot-eyelid"
-            source={eyelid}
-            style={{
-              position: 'absolute',
-              left: (eye.x - EYELID / 2) * unit,
-              top: (eye.y - EYELID / 2) * unit,
-              width: EYELID * unit,
-              height: EYELID * unit,
-              // Always there: an image that has to load would miss its blink.
-              opacity: closed ? 1 : 0,
-            }}
-          />
-        )}
+        <Drawing pose={pose} height={height} ground={ground ?? scheme} moves={moves} />
+        {eye === null ? null : <Eyelid eye={eye} unit={height / box.height} moves={moves} />}
       </Animated.View>
     </View>
+  );
+}
+
+/**
+ * The drawing: whole, or, when the pose has a body, its head and the strips that undulate. Each is an
+ * image of its own, which nothing clips: a view that clips and leans costs the iPhone a pass apart.
+ * Drawn again only when one of its props changes, not each minute with its scene: Reanimated reads each
+ * of its movements again each time.
+ */
+const Drawing = memo(function Drawing({
+  pose,
+  height,
+  ground,
+  moves,
+}: Required<DrawingProps> & { moves: boolean }) {
+  const { images, body } = mascotPoses[pose];
+  if (body === null) {
+    return <Image testID="mascot-drawing" source={images[ground]} style={styles.drawing} />;
+  }
+  return (
+    // At the size of its images, then brought to its own at once: piece by piece, each would be laid out
+    // on a pixel, a little beside the one next to it.
+    <View
+      testID="mascot-pieces"
+      style={[styles.pieces, body.size, { transform: [{ scale: height / body.size.height }] }]}
+    >
+      <View testID="mascot-head" style={[styles.piece, body.head]}>
+        <Image testID="mascot-drawing" source={images[ground]} style={styles.drawing} />
+      </View>
+      {body.strips.map((strip, index) => (
+        <Animated.View
+          key={index}
+          testID="mascot-strip"
+          style={[
+            styles.piece,
+            strip.box,
+            { transform: leanOf(strip, AT_REST) },
+            moves && swayOf(strip),
+          ]}
+        >
+          <Image source={body.images[ground][index]} style={styles.drawing} />
+        </Animated.View>
+      ))}
+    </View>
+  );
+});
+
+type EyelidProps = {
+  /** Its middle, in the unit of the drawing; `unit`, how many points for one. */
+  eye: { x: number; y: number };
+  unit: number;
+  moves: boolean;
+};
+
+/** Over the eye, on the head: seen for the time of a blink. */
+function Eyelid({ eye, unit, moves }: EyelidProps) {
+  const closed = useBlink(moves);
+  return (
+    <Image
+      testID="mascot-eyelid"
+      source={eyelid}
+      style={{
+        position: 'absolute',
+        left: (eye.x - EYELID / 2) * unit,
+        top: (eye.y - EYELID / 2) * unit,
+        width: EYELID * unit,
+        height: EYELID * unit,
+        // Always there: an image that has to load would miss its blink.
+        opacity: closed ? 1 : 0,
+      }}
+    />
   );
 }
 
@@ -126,5 +182,16 @@ const styles = StyleSheet.create({
   drawing: {
     width: '100%',
     height: '100%',
+    // Its frame has its own proportions: nothing of it goes past, for iOS to cut.
+    resizeMode: 'stretch',
+  },
+  pieces: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    transformOrigin: 'top left',
+  },
+  piece: {
+    position: 'absolute',
   },
 });

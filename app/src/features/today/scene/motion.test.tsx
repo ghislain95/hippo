@@ -1,182 +1,55 @@
-// What moves in the scene of Aujourd'hui, and when it stops (today-scene design D3, D5): on the real
-// engine of Reanimated and on the app's real routes. jest lays nothing out: the places are told here,
-// those of an iPhone of 402 × 874 points.
+// What the scroll of Aujourd'hui moves (today-scene design D3, D5): its scene, the strip that stays at the
+// top, the blocks that enter, and the mascot that hops once the page is back.
+import { AccessibilityInfo, processColor } from 'react-native';
+
 import {
-  AccessibilityInfo,
-  AppState,
-  Dimensions,
-  processColor,
-  type AppStateStatus,
-} from 'react-native';
-import * as ReactNative from 'react-native';
+  DONE,
+  END,
+  INK,
+  INK_LINE,
+  IVORY,
+  PAST_BAR,
+  PHONE,
+  WATER,
+  advance,
+  aroundEachTest,
+  bar,
+  drag,
+  drawn,
+  hidden,
+  inTheme,
+  layOut,
+  layOutScene,
+  moved,
+  moving,
+  restAt,
+  scrollTo,
+  showAt,
+  shown,
+  stopAt,
+  strip,
+  today,
+} from './__fixtures__/scene';
 
-// What moves here, before the app, whose test library puts the mock of Reanimated back for what is
-// loaded after it. Not the whole screen: the app's own fakes must come before the rest of it.
-import '@/features/today/usePageScroll';
-import '@/ui/Screen';
-import './SceneStrip';
-import './TodayScene';
-import { drawnStyle, givenAnimation } from '@/testing/motion';
-import { contrast } from '@/ui/colour';
-import * as movements from '@/ui/motion/movements';
-
-import { act, fireEvent, within } from 'expo-router/testing-library';
+import { fireEvent, within } from 'expo-router/testing-library';
 import { showEdition, stories } from '@/features/edition/__fixtures__/edition';
-import { anEdition, anItem } from '@/features/offline/__fixtures__/builders';
-import { tearDown } from '@/features/offline/__fixtures__/harness';
-import {
-  goBack,
-  inTab,
-  press,
-  renderApp,
-  scrollCommands,
-  setHeaderHeight,
-  setTabBarHeight,
-  settle,
-  statusBar,
-  styleOf,
-  topBar,
-  topBarItems,
-} from '@/testing/renderApp';
-import tokens from '@/ui/theme/tokens.json';
+import { anItem } from '@/features/offline/__fixtures__/builders';
+import { drawnStyle, givenAnimation } from '@/testing/motion';
+import { press, renderApp, scrollCommands, styleOf, topBar } from '@/testing/renderApp';
+import * as movements from '@/ui/motion/movements';
 
 import * as moments from './moments';
 
-jest.unmock('react-native-reanimated');
-
 jest.mock('./moments', () => {
   const actual = jest.requireActual<typeof moments>('./moments');
-  return { ...actual, lookOf: jest.fn(actual.lookOf), sunAt: jest.fn(actual.sunAt) };
+  return { ...actual, lookAt: jest.fn(actual.lookAt), sunAt: jest.fn(actual.sunAt) };
 });
 jest.mock('@/ui/motion/movements', () => {
   const actual = jest.requireActual<typeof movements>('@/ui/motion/movements');
   return { ...actual, driftOf: jest.fn(actual.driftOf) };
 });
 
-const [INK, IVORY] = [tokens.colors.light.text, tokens.colors.dark.text];
-const DONE = "J'ai terminé";
-const hidden = { includeHiddenElements: true };
-const window = Dimensions.get('window');
-
-/** An iPhone: its window, its native bar, and what the tab bar covers. */
-const PHONE = { width: 402, height: 874, bar: 116, tabs: 83 };
-/** The one the test holds. */
-let phone = PHONE;
-/** Where the water begins in the scene, and where the scene ends, with a review that waits. */
-const WATER = 212;
-const END = 432;
-/** How far the strip goes under the native bar: the ink line, but its first points. */
-const INK_LINE = (402 * 52) / 440;
-const PAST_BAR = INK_LINE - 8;
-
-const seas = ['far', 'middle', 'near'] as const;
-const today = () => inTab('today');
-const drawn = (testID: string) => today().getByTestId(testID, hidden);
-const moved = (testID: string) => drawnStyle(drawn(testID)).transform;
-const shown = (testID: string) => drawnStyle(drawn(testID)).opacity;
-const advance = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
-
-const layOut = (testID: string, y: number, height: number) =>
-  fireEvent(drawn(testID), 'layout', {
-    nativeEvent: { layout: { x: 0, y, width: phone.width, height } },
-  });
-
-/** What iOS lays out: the bars, the screen, then the water of the scene. */
-async function layOutScene({ water = WATER, end = END } = {}): Promise<void> {
-  await setTabBarHeight(phone.tabs, phone.height);
-  await setHeaderHeight(phone.bar);
-  await layOut('today-screen', 0, phone.height);
-  await layOut('scene-water', water, end - water);
-  await advance(50);
-}
-
-/** Scrolls the page `distance` points from its top, as iOS tells it, under a native bar. */
-async function scrollTo(distance: number): Promise<void> {
-  await fireEvent.scroll(drawn('today-screen'), {
-    nativeEvent: { contentOffset: { x: 0, y: distance - phone.bar } },
-  });
-  await advance(50);
-  // React Native tells the status bar a moment after React has drawn it.
-  await advance(1);
-}
-
-/** Scrolls there and stays: what moves by itself has ended. */
-async function restAt(distance: number): Promise<void> {
-  await scrollTo(distance);
-  await advance(250);
-}
-
-/** A finger takes the page, brings it there slowly, then lets it go. */
-async function drag(...distances: number[]): Promise<void> {
-  await fireEvent(drawn('today-screen'), 'touchStart', {});
-  await fireEvent(drawn('today-screen'), 'scrollBeginDrag', {});
-  for (const distance of distances) {
-    await scrollTo(distance);
-  }
-}
-
-/** The page stops there: iOS tells JavaScript, apart from the scroll itself. */
-const stopAt = (distance: number, event = 'momentumScrollEnd') =>
-  fireEvent(drawn('today-screen'), event, {
-    nativeEvent: { contentOffset: { x: 0, y: distance - phone.bar } },
-  });
-
-const appBecomes = async (state: AppStateStatus) => {
-  await act(async () => {
-    jest.replaceProperty(AppState, 'currentState', state);
-    jest
-      .mocked(AppState.addEventListener)
-      .mock.calls.forEach(([type, listener]) => type === 'change' && listener(state));
-  });
-  await settle();
-};
-
-/** Aujourd'hui at an hour of a phone in Paris, laid out. */
-async function showAt(
-  time: string,
-  options: Parameters<typeof renderApp>[0] = {},
-  places?: Parameters<typeof layOutScene>[0],
-) {
-  const app = await renderApp({
-    content: { items: [anItem({ title: 'Tarte tatin' })] },
-    now: `2026-12-07T${time}:00+01:00`,
-    ...options,
-  });
-  await layOutScene(places);
-  return app;
-}
-
-/** The waves that drift, then whether the mascot moves in its place. */
-const moving = () => [
-  ...seas.filter(
-    (sea) => givenAnimation(drawn(`wave-${sea}-drift`))?.animationPlayState === 'running',
-  ),
-  ...(givenAnimation(drawn('mascot-body')) === null ? [] : ['mascot']),
-];
-const ALL = [...seas, 'mascot'];
-
-let mockScheme: 'light' | 'dark' = 'light';
-
-const hold = async (held: typeof PHONE) => {
-  phone = held;
-  const { width, height } = held;
-  await act(async () => Dimensions.set({ window: { ...window, width, height, fontScale: 1 } }));
-};
-
-beforeEach(async () => {
-  mockScheme = 'light';
-  jest.spyOn(ReactNative, 'useColorScheme').mockImplementation(() => mockScheme);
-  jest.spyOn(AppState, 'addEventListener');
-  jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(false);
-  jest.mocked(AccessibilityInfo.isScreenReaderEnabled).mockResolvedValue(false);
-  await hold(PHONE);
-});
-
-afterEach(async () => {
-  await act(async () => Dimensions.set({ window }));
-  jest.restoreAllMocks();
-  await tearDown();
-});
+aroundEachTest();
 
 describe('The mascot dives as the page is scrolled', () => {
   test('The mascot dives', async () => {
@@ -232,8 +105,8 @@ describe('The mascot dives as the page is scrolled', () => {
   test('a pull below the top moves nothing, and shows the sky', async () => {
     // Where the top of the sky is not the colour of its horizon.
     for (const [time, moment] of [
-      ['06:30', 'dawn'],
-      ['20:30', 'dusk'],
+      ['06:40', 'dawn'],
+      ['20:35', 'dusk'],
     ] as const) {
       await showAt(time);
 
@@ -273,17 +146,19 @@ describe('The mascot dives as the page is scrolled', () => {
   });
 
   test('The scroll draws nothing again', async () => {
-    const { lookOf, sunAt } = jest.mocked(moments);
+    const { lookAt, sunAt } = jest.mocked(moments);
     const { driftOf } = jest.mocked(movements);
-    /** How many times the scene, the sky and the waves were drawn since the last call. */
+    /** How many times the scene and its strip, the scene alone, then the waves were drawn since the last call. */
     const drawings = () =>
-      [lookOf, sunAt, driftOf].map((given) => {
+      [lookAt, sunAt, driftOf].map((given) => {
         const { length } = given.mock.calls;
         given.mockClear();
         return length;
       });
     await showAt('09:00');
-    drawings();
+    // The strip too is counted.
+    const [both, scene] = drawings();
+    expect(both).toBeGreaterThan(scene!);
 
     const inView: number[][] = [];
     for (let step = 1; step <= 20; step += 1) {
@@ -318,14 +193,6 @@ describe('The mascot dives as the page is scrolled', () => {
 });
 
 describe('The sea stays at the top once the scene is passed', () => {
-  /** How much of its water is there, by itself, then whether its line may be. */
-  const strip = () => [shown('scene-strip-turn')!, shown('scene-strip-edge')!];
-  const bar = () => ({
-    title: topBar('today').titleColor,
-    glass: topBar('today').userInterfaceStyle,
-    status: statusBar(),
-    icons: [...new Set(topBarItems('today').map(({ tintColor }) => tintColor))],
-  });
   const onTheSky = {
     title: 'transparent',
     glass: 'light',
@@ -376,7 +243,7 @@ describe('The sea stays at the top once the scene is passed', () => {
   });
 
   test('The strip turns with the hour while the page stays scrolled', async () => {
-    await showAt('21:29');
+    await showAt('20:35');
     await restAt(END + 200);
     const colours = () => [
       styleOf(drawn('scene-strip-sky')).backgroundColor,
@@ -389,13 +256,16 @@ describe('The sea stays at the top once the scene is passed', () => {
     };
     expect(colours()).toEqual(of('dusk'));
 
-    await advance(60_000);
+    // Minute by minute, until ten.
+    for (let minute = 0; minute < 85; minute += 1) {
+      await advance(60_000);
+    }
 
     expect(colours()).toEqual(of('night'));
   });
 
   test('at rest the strip is the sky it is laid over, and hides nothing of the scene', async () => {
-    await showAt('06:30');
+    await showAt('06:40');
 
     const { top } = moments.lookOf('dawn', 'light').sky;
     expect(styleOf(drawn('scene-strip-sky')).backgroundColor).toBe(top);
@@ -408,69 +278,6 @@ describe('The sea stays at the top once the scene is passed', () => {
     );
     expect(heights[0]! + heights[1]!).toBe(PHONE.bar);
   });
-
-  /** The lowest point of an icon of the bar, from the bottom of the bar: 20 points high, in 44. */
-  const ICONS_END = 12;
-
-  /** What the clock and the icons are on, wherever the page rests: the strip, whole, in one colour. */
-  const underTheBar = () => {
-    const [water] = strip();
-    // Nobody can stop between the two.
-    expect([0, 1]).toContain(water);
-    const under = drawn(water === 1 ? 'scene-strip-water' : 'scene-strip-sky');
-    const { height, backgroundColor, opacity = 1 } = styleOf(under);
-    expect(opacity).toBe(1);
-    expect(Number(height)).toBeGreaterThanOrEqual(phone.bar - ICONS_END);
-    return String(backgroundColor);
-  };
-  const colours = new Map<unknown, string>([
-    [processColor(INK), INK],
-    [processColor(IVORY), IVORY],
-  ]);
-
-  describe.each([
-    ['an iPhone of 402 points', PHONE, { water: WATER, end: END }],
-    ['the date alone', PHONE, { water: WATER, end: 333 }],
-    [
-      'the smallest iPhone',
-      { width: 375, height: 667, bar: 74, tabs: 49 },
-      { water: 173, end: 390 },
-    ],
-  ])(
-    'The clock and the buttons are readable wherever the page rests: %s',
-    (_name, held, places) => {
-      test.each(['light', 'dark'] as const)('in the %s theme', async (scheme) => {
-        mockScheme = scheme;
-        await hold(held);
-        const turns = places.water + 12;
-        const stops = [
-          ...Array.from({ length: Math.ceil((places.end + 60) / 12) }, (_, step) => step * 12),
-          // Where it turns, and where its edge comes.
-          ...[turns - 9, turns - 1, turns, turns + 1].flatMap((at) => [at, at]),
-          ...[places.end - PAST_BAR - 1, places.end - PAST_BAR + 1, 4_000],
-        ].toSorted((a, b) => a - b);
-        for (const time of ['06:30', '09:00', '15:00', '18:30', '20:30', '23:00']) {
-          await showAt(time, {}, places);
-          const seen = new Set<string>();
-          for (const distance of [-120, ...stops, ...stops.toReversed()]) {
-            await restAt(distance);
-
-            const under = underTheBar();
-            seen.add(under);
-            const { icons, status } = bar();
-            const written = [
-              status === 'light' ? IVORY : INK,
-              ...icons.map((icon) => colours.get(icon)),
-            ];
-            for (const colour of written) {
-              expect(contrast(colour!, under)).toBeGreaterThanOrEqual(4.5);
-            }
-          }
-          expect(seen.size).toBe(2);
-        }
-      });
-    },
-  );
 
   test('it turns by itself, in a moment, once the last of the waves has passed', async () => {
     await showAt('09:00');
@@ -507,7 +314,7 @@ describe('The sea stays at the top once the scene is passed', () => {
   test('its edge comes where the one of the scene is, in the same drawing', async () => {
     const times = ['06:30', '09:00', '15:00', '18:30', '20:30', '23:00'];
     for (const scheme of ['light', 'dark'] as const) {
-      mockScheme = scheme;
+      inTheme(scheme);
       for (const time of times) {
         await showAt(time);
         const tints = (testID: string) =>
@@ -594,44 +401,6 @@ describe('The sea stays at the top once the scene is passed', () => {
 
     expect(strip()).toEqual([0, 0]);
     expect(bar()).toEqual(onTheSky);
-  });
-});
-
-describe('The scene moves only while it is seen', () => {
-  test('The waves rest when they are not seen', async () => {
-    await showAt('09:00', { editions: [anEdition('2026-12-07')] });
-    expect(moving()).toEqual(ALL);
-
-    await press(today().getByRole('button', { name: 'Régler ta veille' }));
-    await settle();
-    expect(moving()).toEqual([]);
-    await goBack();
-    await settle();
-    expect(moving()).toEqual(ALL);
-
-    await appBecomes('background');
-    expect(moving()).toEqual([]);
-    await appBecomes('active');
-    expect(moving()).toEqual(ALL);
-
-    await scrollTo(END);
-    expect(moving()).toEqual([]);
-    await scrollTo(100);
-    expect(moving()).toEqual(ALL);
-  });
-
-  test('The waves rest after a minute', async () => {
-    await showAt('09:00');
-    await advance(50_000);
-    expect(moving()).toEqual(ALL);
-
-    await advance(10_000);
-    expect(moving()).toEqual([]);
-
-    // Shown again, they move again.
-    await scrollTo(END);
-    await scrollTo(0);
-    expect(moving()).toEqual(ALL);
   });
 });
 

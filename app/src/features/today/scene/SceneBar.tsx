@@ -9,8 +9,8 @@ import { useTheme } from '@/ui/theme/useTheme';
 
 import { ON_WATER, type Look } from './moments';
 
-type Props = {
-  look: Look;
+/** Of the look, what the bar takes: its colours change each minute, these twice a day. */
+type Props = Pick<Look, 'ground' | 'written'> & {
   /** The strip under the bar has turned to water. */
   onWater: boolean;
 };
@@ -18,15 +18,15 @@ type Props = {
 /**
  * The native bar and the status bar over the scene (today-scene design D5), in the colours of its sky,
  * then of the water that stays under them. Over the sky the title is there, unseen: VoiceOver reads
- * it, and the next screen has it on its way back. Drawn again only when one of the two changes, not
- * each minute: iOS builds its items again each time.
+ * it, and the next screen has it on its way back. Drawn again only when one of these changes, not each
+ * minute: iOS builds its items again each time.
  */
-export const SceneBar = memo(function SceneBar({ look, onWater }: Props) {
+export const SceneBar = memo(function SceneBar({ ground: sky, written, onWater }: Props) {
   const theme = useTheme();
   const router = useRouter();
   const { headerTitleStyle } = useBarTitles();
   const seen = useSeen();
-  const ground = onWater ? 'dark' : look.ground;
+  const ground = onWater ? 'dark' : sky;
   return (
     <>
       <Stack.Screen
@@ -34,8 +34,7 @@ export const SceneBar = memo(function SceneBar({ look, onWater }: Props) {
           headerTitleStyle: { ...headerTitleStyle, color: onWater ? ON_WATER : 'transparent' },
           // The glass of the items follows it: white under ivory icons, it would hide them.
           headerUserInterfaceStyle: ground,
-          unstable_headerRightItems: () =>
-            tabItems(theme, router, onWater ? ON_WATER : look.written),
+          unstable_headerRightItems: () => tabItems(theme, router, onWater ? ON_WATER : written),
         }}
       />
       {/* Mounted after the one of the root, it wins; gone, that one is back. */}

@@ -4,25 +4,29 @@ import Animated from 'react-native-reanimated';
 
 import { NO_BREAK_SPACE } from '@/features/library/itemText';
 import { DECORATION } from '@/ui/art/decoration';
+import { Bubbles } from '@/ui/art/Bubbles';
 import { INK_LINE, InkLine } from '@/ui/art/InkLine';
 import { Mascot } from '@/ui/art/Mascot';
 import { mascotPoses } from '@/ui/art/mascotPoses';
 import { useAmbient } from '@/ui/art/useAmbient';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
-import { useDive } from '@/ui/motion/useDive';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { Title } from '@/ui/Title';
-import { useNow } from '@/ui/useNow';
 
 import { Layer } from './Layer';
-import { lookOf, momentAt, ON_WATER, poses } from './moments';
+import { Glitter } from './Glitter';
+import { lookAt, momentAt, ON_WATER, poses, starsAt, sunAt } from './moments';
 import { SceneBar } from './SceneBar';
+import { useSceneNow } from './SceneClock';
+import { ScenePress } from './ScenePress';
 import { LEAST_AIR, sceneSizes, TAIL, UNDER } from './sceneSizes';
 import { UNKNOWN_TEXT, type SceneText } from './sceneText';
+import { Shade } from './Shade';
 import { Sky } from './Sky';
+import { useSceneMascot } from './useSceneMascot';
 import { useSceneCovered, type SceneScroll } from './useSceneScroll';
 import { Wave, WAVE, waveUnit } from './Wave';
 
@@ -56,27 +60,31 @@ export function TodayScene({ date, text, scroll }: Props) {
   const { scheme, spacing } = useTheme();
   const window = useWindowDimensions();
   const large = useAccessibilityTextSize();
-  const now = useNow('minute');
+  const now = useSceneNow();
   const covered = useSceneCovered(scroll);
   // One answer for the whole scene.
   const { moves } = useAmbient({ covered });
   const { depth } = scroll;
-  const dive = useDive(depth, scroll.greets);
-  const moment = momentAt(now);
-  const look = lookOf(moment, scheme);
-  const pose = poses[moment];
+  const look = lookAt(now, scheme);
+  const sun = sunAt(now);
+  const pose = poses[momentAt(now)];
   const { air, mascot, unit, underDate } = sceneSizes(window, large, pose);
 
   /** Of the front wave, which grows with a wide window. */
   const swell = waveUnit(window);
 
-  const right = MASCOT_RIGHT[pose];
   const { box } = mascotPoses[pose];
-  const dateRight = underDate ? spacing.lg : right + (box.width / box.height) * mascot + spacing.sm;
+  const width = (box.width / box.height) * mascot;
+  /** The middle of the mascot, from the right: all that goes with it takes its place from there. */
+  const across = MASCOT_RIGHT[pose] + width / 2;
+  const right = across - width / 2;
+  const dateRight = underDate ? spacing.lg : right + width + spacing.sm;
+  const above = mascot - TAIL;
+  const { dive, answering, seen, onPress } = useSceneMascot(scroll, above);
 
   return (
     <>
-      <SceneBar look={look} onWater={covered} />
+      <SceneBar ground={look.ground} written={look.written} onWater={covered} />
       {/* What a pull uncovers. */}
       <View
         {...DECORATION}
@@ -109,7 +117,15 @@ export function TodayScene({ date, text, scroll }: Props) {
             // Its horizon goes on behind the far sea, which goes down.
             style={[styles.drawing, { minHeight: LEAST_AIR, backgroundColor: look.sky.horizon }]}
           >
-            <Sky look={look} now={now} unit={unit} horizon={SEAS.far * unit} depth={depth} />
+            <Sky
+              look={look}
+              sun={sun}
+              stars={starsAt(now)}
+              unit={unit}
+              horizon={SEAS.far * unit}
+              depth={depth}
+              moves={moves}
+            />
             {(['far', 'middle'] as const).map((sea) => (
               <Layer
                 key={sea}
@@ -121,8 +137,18 @@ export function TodayScene({ date, text, scroll }: Props) {
                 <Wave sea={sea} look={look} moves={moves} />
               </Layer>
             ))}
+            <Glitter
+              sun={sun}
+              colour={look.sun}
+              unit={unit}
+              horizon={SEAS.far * unit}
+              depth={depth}
+              moves={moves}
+            />
             <Animated.View testID="scene-mascot" style={[styles.mascot, { right }, dive]}>
-              <Mascot pose={pose} height={mascot} ground={look.ground} moves={moves} />
+              <Animated.View testID="scene-answer" style={answering}>
+                <Mascot pose={pose} height={mascot} ground={look.ground} moves={moves} />
+              </Animated.View>
             </Animated.View>
           </View>
           {text === null ? null : (
@@ -155,6 +181,9 @@ export function TodayScene({ date, text, scroll }: Props) {
           <View testID="scene-front" style={[styles.front, { top: -WAVE.line * swell }]}>
             <Wave sea="near" look={look} moves={moves} />
           </View>
+          <Shade sun={sun} moves={moves} />
+          <Bubbles seen={seen} across={across} colour={ON_WATER} />
+          <ScenePress across={across} width={width} height={above} onPress={onPress} />
           {text === null ? (
             <Title
               size={large ? 'subheading' : 'heading'}

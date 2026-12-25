@@ -4,6 +4,7 @@ import { storiesOf } from '@/features/offline/editions';
 import { stateOf, type StoryStates } from '@/features/offline/useEditions';
 import { DEFAULT_GESTURES, useGestures } from '@/features/offline/useGestures';
 import { useKeptPages } from '@/features/offline/useKept';
+import { ThreadGap } from '@/ui/art/InkThread';
 import { tint } from '@/ui/colour';
 import { Icon } from '@/ui/Icon';
 import { Reveal, RevealColumn } from '@/ui/motion/Reveal';
@@ -14,7 +15,7 @@ import { useTheme } from '@/ui/theme/useTheme';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { EditionSection } from './EditionSection';
-import { FollowedSection } from './FollowedSection';
+import { FollowedSection, hasFollowed } from './FollowedSection';
 import { LessProposal } from './LessProposal';
 import type { Edition } from './stories';
 import { summaryOf } from './texts';
@@ -35,7 +36,8 @@ type Props = {
 
 /**
  * An edition, whole (RG-122): how much there is to read, « Tu suis » (RG-129), its two sections, then
- * its end. Shared by Aujourd'hui and the previous mornings, whose lines swipe alike (RG-134).
+ * its end. Shared by Aujourd'hui and the previous mornings, whose lines swipe alike (RG-134); the ink
+ * thread between the sections is of Aujourd'hui alone (living-today design D6).
  */
 export function EditionView({ edition, states, title, end, next, proposes = false }: Props) {
   const theme = useTheme();
@@ -61,9 +63,11 @@ export function EditionView({ edition, states, title, end, next, proposes = fals
         </ThemedText>
       </View>
       <FollowedSection {...shared} />
+      {hasFollowed(edition) ? <ThreadGap gap="xl" /> : null}
       <Reveal testID="edition-general">
         <EditionSection of="general" stories={edition.general} {...shared} />
       </Reveal>
+      <ThreadGap gap="xl" />
       <Reveal testID="edition-tech">
         <EditionSection of="tech" stories={edition.tech} {...shared} />
       </Reveal>

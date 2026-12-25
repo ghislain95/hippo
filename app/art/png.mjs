@@ -62,10 +62,15 @@ function chunk(type, data) {
   return Buffer.concat([size, body, check]);
 }
 
-/** The PNG of a drawing, from its rows of premultiplied RGBA. */
-export function pngOf(pixels, width, height) {
+/**
+ * The PNG of a drawing, from its rows of premultiplied RGBA; of a part of a `whole` one, in the very
+ * colours that it has there.
+ */
+export function pngOf(pixels, width, height, whole = pixels) {
+  const used = coloursOf(pixels);
   // The colours that are not opaque first: the PNG tells the alpha of those only.
-  const palette = groupsOf(coloursOf(pixels), width * height)
+  const palette = groupsOf(coloursOf(whole), whole.length / 4)
+    .filter(({ colours }) => colours.some((colour) => used.has(colour)))
     .map(({ colours, mean }) => ({ colours, entry: straight(mean) }))
     .sort((a, b) => a.entry[3] - b.entry[3] || a.colours[0] - b.colours[0]);
   const places = new Map(

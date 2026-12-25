@@ -433,6 +433,13 @@ describe('A part in a block of the screen is where it is in the page', () => {
     expect(hiddenOnes()).toEqual([]);
   });
 
+  test('a column keeps its content to itself: what moves elsewhere on the page does not look into it', async () => {
+    await open({ a: 0, b: 400 }, { inBlock: true });
+    for (const column of ['block', 'column']) {
+      expect(screen.getByTestId(column).props.collapsable).toBe(false);
+    }
+  });
+
   test('outside a screen that reveals, a column is a simple view', async () => {
     await open({ a: 0, b: 900 }, { plays: false, inBlock: true });
     await layOut('column', 60);

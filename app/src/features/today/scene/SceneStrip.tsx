@@ -5,9 +5,9 @@ import { DECORATION } from '@/ui/art/decoration';
 import { InkLine } from '@/ui/art/InkLine';
 import { useTurn } from '@/ui/motion/useTurn';
 import { useTheme } from '@/ui/theme/useTheme';
-import { useNow } from '@/ui/useNow';
 
-import { lookOf, momentAt } from './moments';
+import { lookAt } from './moments';
+import { useSceneNow } from './SceneClock';
 import { passageOf, stripSizes } from './sceneSizes';
 import type { SceneScroll } from './useSceneScroll';
 
@@ -27,7 +27,7 @@ const FADE = 12;
 export function SceneStrip({ scroll: { bar, depth, onWater, water } }: { scroll: SceneScroll }) {
   const { scheme } = useTheme();
   const window = useWindowDimensions();
-  const { sky, sea } = lookOf(momentAt(useNow('minute')), scheme);
+  const { sky, sea } = lookAt(useSceneNow(), scheme);
   const sizes = stripSizes(window, bar);
 
   const turn = useTurn(onWater);
