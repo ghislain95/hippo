@@ -34,6 +34,7 @@ export function ResumeOffer({ percent, onResume, onDismiss }: Props) {
         accessibilityRole="button"
         accessibilityLabel={resumeLabel(percent)}
         onPress={onResume}
+        drop={null}
         style={({ pressed }) => [
           styles.resume,
           {
@@ -52,6 +53,7 @@ export function ResumeOffer({ percent, onResume, onDismiss }: Props) {
         accessibilityRole="button"
         accessibilityLabel={readingTexts.dismissResume}
         onPress={onDismiss}
+        drop={null}
         style={({ pressed }) => ({
           alignItems: 'center',
           justifyContent: 'center',

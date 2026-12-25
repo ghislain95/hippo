@@ -105,6 +105,7 @@ function PagerButton({ label, target, icon, after = false, onPress }: ButtonProp
       accessibilityRole="button"
       accessibilityLabel={controlLabel(label, target)}
       onPress={onPress}
+      drop={null}
       style={({ pressed }) => [
         styles.button,
         {

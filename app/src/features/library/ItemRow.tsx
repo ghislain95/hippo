@@ -45,6 +45,8 @@ export const ItemRow = memo(function ItemRow({ entry, q, first = false, last = f
       accessibilityRole="button"
       accessibilityLabel={rowLabel(entry)}
       onPress={() => router.navigate({ pathname: '/item/[id]', params: { id: summary.id } })}
+      // One shadow for its band, whose last row it is: a list may hold the whole library.
+      raised={last ? 'row' : undefined}
       style={({ pressed }) => [
         styles.row,
         {

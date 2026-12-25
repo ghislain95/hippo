@@ -101,6 +101,7 @@ export function RemoveFoot({ label, offline, busy, pending, onPress }: RemovePro
         accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={onPress}
+        drop={null}
         style={({ pressed }) => [
           styles.remove,
           {

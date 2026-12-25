@@ -56,6 +56,7 @@ export function ArticleLink({ named: { article, name }, withTitle = false, onOpe
       accessibilityRole="link"
       accessibilityLabel={label}
       onPress={() => onOpen(article.url)}
+      drop={null}
       style={({ pressed }) => [styles.box, box, { opacity: pressed ? 0.6 : 1 }]}
     >
       {content}

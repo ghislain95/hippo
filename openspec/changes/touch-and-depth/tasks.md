@@ -4,31 +4,31 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided by 
 
 ## 1. The drop of ink
 
-- [ ] 1.1 Failing tests on the brick, with the real engine (`ui/motion/InkDrop.test.tsx`; a touch that has a target and a place in `src/testing/press.ts`): « A drop spreads from the finger », « Without a place, the drop starts from the middle », « A drop stays in what is touched », « A scroll that starts on a control leaves no drop », « Nothing of a drop is left at rest », « A second touch takes the place of the first drop », « VoiceOver does not meet the drop ». As they are: those of « What is pressed gives way under the finger », « An action does not wait for the movement », « A pressed control keeps its size with reduced motion », « The setting is followed while the app runs », « Content fades in without moving with reduced motion ».
-- [ ] 1.2 `dropOf` in `ui/motion/movements.ts`, `InkDrop`, the `drop` of `Pressable` (D1).
-- [ ] 1.3 Failing tests on the callers: « What has no surface has no drop », over the whole list of D1; « A drop leaves what is under it readable », computed over the tokens and the palette, pressed colours and opacities included.
-- [ ] 1.4 `drop={null}` and the colours of their own, at the callers of D1.
-- [ ] 1.5 Documentation: `docs/glossary.md` (« Goutte d'encre »), `docs/dev/conventions-app.md` (« Mouvement »: which control has a drop, which none), `docs/dev/testing.md` (« Doigt posé »: the place of a touch).
+- [x] 1.1 Failing tests on the brick, with the real engine (`ui/motion/InkDrop.test.tsx`; a touch that has a target and a place in `src/testing/press.ts`): « A drop spreads from the finger », « Without a place, the drop starts from the middle », « A drop stays in what is touched », « A scroll that starts on a control leaves no drop », « Nothing of a drop is left at rest », « A second touch takes the place of the first drop », « VoiceOver does not meet the drop ». As they are: those of « What is pressed gives way under the finger », « An action does not wait for the movement », « A pressed control keeps its size with reduced motion », « The setting is followed while the app runs », « Content fades in without moving with reduced motion ».
+- [x] 1.2 `dropOf` in `ui/motion/movements.ts`, `InkDrop`, the `drop` of `Pressable` (D1).
+- [x] 1.3 Failing tests on the callers: « What has no surface has no drop », over the whole list of D1; « A drop leaves what is under it readable », computed over the tokens and the palette, pressed colours and opacities included.
+- [x] 1.4 `drop={null}` and the colours of their own, at the callers of D1.
+- [x] 1.5 Documentation: `docs/glossary.md` (« Goutte d'encre »), `docs/dev/conventions-app.md` (« Mouvement »: which control has a drop, which none), `docs/dev/testing.md` (« Doigt posé »: the place of a touch).
 
 ## 2. Three levels of relief
 
-- [ ] 2.1 Failing tests, pure: « The three levels are told apart in both themes »; `tokens.test.ts` as it is (the extension and the widget get no shadow).
-- [ ] 2.2 `shadows` in `tokens.json` and `theme.ts`, `ui/relief.ts` without its light, `raised` of `Pressable`, the level of a card in `SwipeRow` (D2).
-- [ ] 2.3 Failing tests on the brick: « A held card goes down one level », « A shadow is never animated », « A swiped card keeps its shadow ». As they are: the tests of `SwipeRow`.
-- [ ] 2.4 Failing tests on the screens: « What opens on a page is raised at its level », « What is flat stays flat », « Each surface casts one shadow », « A long list casts one shadow a band ».
-- [ ] 2.5 The surfaces of Aujourd'hui: `ItemCard`, `ResumeCard`, `ForgottenBlock`, the line of a read edition, `ToSendBlock`, `BudgetAlert` (D6).
-- [ ] 2.6 The surfaces of the Bibliothèque: `CategoryTile`, `Shortcuts`, `ShelfSection`, the last row of a band in `ItemRow`; the groups of `FollowsScreen` and `PastEditionsScreen` (D6).
-- [ ] 2.7 « The copy that is dragged is held », failing, then `DragCopy` on the level of the theme, its own shadow removed.
-- [ ] 2.8 « The thread passes under the shadows », failing, then the rooms behind their neighbours (D8). As they are: the tests of `today-thread`.
-- [ ] 2.9 « What is written under a card is readable », computed over the tokens.
-- [ ] 2.10 Documentation: `docs/glossary.md` (« Relief »), `docs/dev/conventions-app.md` (« Interface »: the levels, one layer, what clips, the limit in a list), `docs/spec-v1.md` (Aujourd'hui, Bibliothèque).
+- [x] 2.1 Failing tests, pure: « The three levels are told apart in both themes »; `tokens.test.ts` as it is (the extension and the widget get no shadow).
+- [x] 2.2 `shadows` in `tokens.json` and `theme.ts`, `ui/relief.ts` without its light, `raised` of `Pressable`, the level of a card in `SwipeRow` (D2).
+- [x] 2.3 Failing tests on the brick: « A held card goes down one level », « A shadow is never animated », « A swiped card keeps its shadow ». As they are: the tests of `SwipeRow`.
+- [x] 2.4 Failing tests on the screens: « What opens on a page is raised at its level », « What is flat stays flat », « Each surface casts one shadow », « A long list casts one shadow a band ».
+- [x] 2.5 The surfaces of Aujourd'hui: `ItemCard`, `ResumeCard`, `ForgottenBlock`, the line of a read edition, `ToSendBlock`, `BudgetAlert` (D6).
+- [x] 2.6 The surfaces of the Bibliothèque: `CategoryTile`, `Shortcuts`, `ShelfSection`, the last row of a band in `ItemRow`; the groups of `FollowsScreen` and `PastEditionsScreen` (D6).
+- [x] 2.7 « The copy that is dragged is held », failing, then `DragCopy` on the level of the theme, its own shadow removed.
+- [x] 2.8 « The thread passes under the shadows », failing, then the rooms behind their neighbours (D8). As they are: the tests of `today-thread`.
+- [x] 2.9 « What is written under a card is readable », computed over the tokens.
+- [x] 2.10 Documentation: `docs/glossary.md` (« Relief »), `docs/dev/conventions-app.md` (« Interface »: the levels, one layer, what clips, the limit in a list), `docs/spec-v1.md` (Aujourd'hui, Bibliothèque).
 
 ## 3. The sun on the page
 
-- [ ] 3.1 Failing tests, pure: « The shadows point away from the sun », « The shadows change from one minute to the next without a jump », over 1,440 minutes.
-- [ ] 3.2 `castBy` and `LightScope` in `ui/relief.ts`, given by `SceneClock` (D3).
-- [ ] 3.3 Failing tests on the screen: « A minute draws only the shadows again », « Other screens do not follow the sun ».
-- [ ] 3.4 Documentation: `docs/dev/conventions-app.md` (« La scène d'Aujourd'hui »: its light goes to the page), `docs/spec-v1.md` (Aujourd'hui).
+- [x] 3.1 Failing tests, pure: « The shadows point away from the sun », « The shadows change from one minute to the next without a jump », over 1,440 minutes.
+- [x] 3.2 `castBy` and `LightScope` in `ui/relief.ts`, given by `SceneClock` (D3).
+- [x] 3.3 Failing tests on the screen: « A minute draws only the shadows again », « Other screens do not follow the sun ».
+- [x] 3.4 Documentation: `docs/dev/conventions-app.md` (« La scène d'Aujourd'hui »: its light goes to the page), `docs/spec-v1.md` (Aujourd'hui).
 
 ## 4. Titles that rise
 

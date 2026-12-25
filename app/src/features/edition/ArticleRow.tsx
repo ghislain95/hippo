@@ -113,6 +113,7 @@ export function ArticleRow({ article, marked, onOpen }: Props) {
       accessibilityLabel={articleLabel(article)}
       accessibilityState={{ selected: marked }}
       onPress={() => onOpen(article.url)}
+      drop={null}
       style={({ pressed }) => [styles.row, box, pressed ? { opacity: 0.6 } : null]}
     >
       {content}

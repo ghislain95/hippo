@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useCapturesToSend } from '@/features/offline/useCaptures';
 import { Icon } from '@/ui/Icon';
+import { RaisedGroup } from '@/ui/RaisedGroup';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -19,17 +20,7 @@ export function ToSendBlock() {
     return null;
   }
   return (
-    <View
-      testID="to-send"
-      style={[
-        styles.block,
-        {
-          borderRadius: theme.radius.card,
-          borderColor: theme.colors.border,
-          backgroundColor: theme.colors.surface,
-        },
-      ]}
-    >
+    <RaisedGroup testID="to-send">
       <View
         style={[
           styles.header,
@@ -54,15 +45,11 @@ export function ToSendBlock() {
       {captures.map((capture, index) => (
         <ToSendLine key={capture.clientId} capture={capture} first={index === 0} />
       ))}
-    </View>
+    </RaisedGroup>
   );
 }
 
 const styles = StyleSheet.create({
-  block: {
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
   header: {
     alignItems: 'center',
     flexDirection: 'row',

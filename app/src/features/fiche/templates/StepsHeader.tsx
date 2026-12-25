@@ -27,6 +27,7 @@ export function StepsHeader({ label, openLabel, onOpen }: Props) {
         accessibilityRole="button"
         accessibilityLabel={label === stepModeTexts.open ? openLabel : label}
         onPress={onOpen}
+        drop={null}
         style={[styles.button, { minHeight: theme.sizes.target }]}
       >
         {({ pressed }) => (

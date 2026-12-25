@@ -48,6 +48,7 @@ export function Button({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
+      drop={primary ? onAction : colors.text}
       style={({ pressed }) => [
         styles.button,
         {

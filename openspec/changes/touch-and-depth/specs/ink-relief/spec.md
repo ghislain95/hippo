@@ -6,15 +6,15 @@ Says which surfaces of the app stand above the page, by how much, and where the 
 ## ADDED Requirements
 
 ### Requirement: Three levels of ink raise what opens on a page
-A surface that opens something on a page SHALL cast a shadow of one of three levels: a **row** (a group of rows, an access, the last row of a band), a **card** (an item of Aujourd'hui, the tile of a category), and what is **held** (the copy dragged in « Organiser »). Each level SHALL reach further below and be softer than the one before, in both themes, in the ink of the text in light and in black in dark; its edge or its lighter surface SHALL still tell the surface apart. A line written on the page, a form, a sheet, a control on glass, a card of the review and a card of « Plonger » MUST stay flat (ADR-0051, ADR-0057).
+A surface that opens something on a page, or that holds rows together on it, SHALL cast a shadow of one of three levels: a **row** (a group of rows, those of « Courses » included, an access, the last row of a band), a **card** (an item of Aujourd'hui, the tile of a category), and what is **held** (the copy dragged in « Organiser »). Each level SHALL reach further below and be softer than the one before, in both themes, in the ink of the text in light and in black in dark; its edge or its lighter surface SHALL still tell the surface apart. A line written on the page, a form (Réglages and the pages of « Ta veille » included), a sheet, a control on glass, a card of the review and a card of « Plonger » MUST stay flat (ADR-0051, ADR-0057).
 
 #### Scenario: The three levels are told apart in both themes
 - **WHEN** the three levels are compared, in light then in dark
 - **THEN** each one goes further below its surface and is softer than the one before, and none is the colour of the page
 
 #### Scenario: What opens on a page is raised at its level
-- **GIVEN** an item in progress, items to read, an item that comes back up, and a library of nine categories
-- **WHEN** Aujourd'hui, then the shelves are shown
+- **GIVEN** an item in progress, items to read, an item that comes back up, a library of nine categories, followed news, past mornings and a shopping list
+- **WHEN** Aujourd'hui, the shelves, « Nouvelles suivies », « Matins précédents », then « Courses » are shown
 - **THEN** the cards and the tiles are at the level of a card, and the accesses and the groups of rows at the level of a row
 
 #### Scenario: The copy that is dragged is held
@@ -73,10 +73,10 @@ On Aujourd'hui, the shadows SHALL fall away from the sun of the scene, or from i
 - **THEN** their shadows are the same, straight down
 
 ### Requirement: A shadow takes nothing from what is written
-What is written on the page under a raised surface SHALL keep a contrast of 4.5:1 at the darkest of the shadow, at any minute, and an icon 3:1. On Aujourd'hui the ink thread SHALL pass under the shadow of the blocks as it passes behind them (RG-137).
+What is written on the page under a raised surface SHALL keep a contrast of 4.5:1 over the darkest of the shadow that reaches it, at any minute, and an icon 3:1. On Aujourd'hui the ink thread SHALL pass under the shadow of the blocks as it passes behind them (RG-137).
 
 #### Scenario: What is written under a card is readable
-- **WHEN** the colours of the two buttons under a card of « À lire », and of the texts that follow a raised surface, are laid over the darkest shadow, in both themes
+- **WHEN** the colours of the two buttons under a card of « À lire », and of the texts that follow a raised surface, are laid over the darkest shadow that reaches them, at the distance the screen gives them, in both themes
 - **THEN** every text keeps 4.5:1 and every icon 3:1
 
 #### Scenario: The thread passes under the shadows

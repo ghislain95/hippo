@@ -39,9 +39,10 @@ drop?: string | null;
 - **Two views**: a layer (absolute, `overflow: 'hidden'`, the corner radii read from the flattened style of the control, `pointerEvents="none"`, `DECORATION`), and in it a circle. An absolute child is out of the flow and takes no `gap` (`react-native/ReactCommon/yoga/yoga/algorithm/FlexLine.cpp:47`): nothing moves in the control. In a group that clips (a row of the shelves), the group cuts it too.
 - **Over what the control holds, not behind it**: behind, a cover would hide it, and a grey text would lose more (5.04 instead of 5.64:1 on a card at rest).
 - **Its movement**: a CSS animation of Reanimated, `dropOf()` in `movements.ts`, `transform` and `opacity` alone, filled at both ends. In 480 ms, `OUT` on each part: the scale from 0.05 to 1 at 60 %, the opacity from 0.28 to 0.12 meanwhile, then to 0. It is dark where the finger is and light once spread, as on the mock-up, which takes 680: too long for what is touched all day.
-- **Its place.** `locationX/Y` count from the deepest view under the finger, `pageX/Y` from the root (`react-native/React/Fabric/RCTSurfaceTouchHandler.mm:60-68`); neither counts from the control. The place is `location + (rect of the target − rect of the control)`, both by `getBoundingClientRect()`, synchronous (`react-native/src/private/webapis/dom/nodes/ReadOnlyElement.js:190`): one difference in one frame of reference, that a native header or a scroll does not shift. No target, no rect: the middle. Radius: to the furthest corner.
+- **Its place.** `locationX/Y` count from the deepest view under the finger, `pageX/Y` from the root (`react-native/React/Fabric/RCTSurfaceTouchHandler.mm:60-68`); neither counts from the control. The place is `location + (rect of the target − rect of the control)`, both by `getBoundingClientRect()`, synchronous (`react-native/src/private/webapis/dom/nodes/ReadOnlyElement.js:190`): one difference in one frame of reference, that a native header or a scroll does not shift. No target, no rect: the middle. Radius: to the furthest corner. **A text inside another** (« Source : orane.example », a title with a word in bold) is the target iOS names, but it has no place of its own: its rect is empty, and iOS counts `locationX/Y` from the paragraph around it. So the place is counted from the closest view around the target that has a rect (`parentElement`). A control without a rect has no drop.
 - **Its strength**: 0.28 under the finger, 0.12 once spread, whatever its colour. Darker than 0.12, it is still smaller than the control and weakens no text for more than a tenth of a second. Computed once spread, over what a control already does when pressed: a title on a card 8.8:1 in light and 7.3 in dark; a grey text there 3.96 and 3.48 (4.42 and 4.37 today); the main button 5.6; the weakest tile 3.17 (3.80 today). Half a second is why a small text may go under 4.5; none goes under 3.
-- **With reduced motion** it is not mounted.
+- **Unseen until it is played**: the circle has an opacity of 0 of its own, which the animation is laid over. The engine starts it a moment after React has drawn the view, which would otherwise show a full disc.
+- **With reduced motion** nothing is measured nor mounted.
 
 **What answers by fading has no drop.** Some controls have no pressed colour and go to an opacity of 0.6: a text alone, an icon alone, or a row whose caption would not stand a darker ground. A drop over that would take their text under 3:1. They keep their answer, with `drop={null}`: `StoryPager`, `AddedBlock`, `ArticleLink`, `ArticleRow`, `WebSupplement`, `StepMode`, `StepsHeader`, `ResumeOffer`, `FailureRow`, `RecipeShopping`, `FollowRow`, the rows of `FollowsScreen`, « Coller » of `LinkForm`. So does `BarControl`, on glass as on ink: a bar is one material of iOS (ADR-0057), nothing of ours spreads in it, and its controls answer alike.
 
@@ -57,13 +58,15 @@ A colour of its own: the main `Button` (`onAction`), `CategoryTile` (`on`), `Ite
 | `card` | 8 | 22 | −2 | 12 % | 40 % |
 | `held` | 16 | 40 | −4 | 22 % | 55 % |
 
+**What is written under a surface, in `accent`.** Right under a surface, at its darkest, `text` and `textMuted` keep 4.5:1 (4.53 under a card in light, 4.70 under a row) and an icon in `accent` 3:1, but a text in `accent` does not: 4.12 and 4.28. Five follow a surface, none right under it: « Nouvelles suivies · n », 8 points at least under the line of a read edition; « Tout voir (n) », 16 under « Reprendre la lecture »; « Organiser » and « Tout replier », 16 under the group above « Catégories »; « Retirer les cochés », 16 under the last aisle of « Courses ». The test reads that distance on each screen (the gap of the column that holds both) and takes the ink left there at the darkest minute of the day: all keep 4.5, and a gap of 2 fails it. A new text in `accent` that follows a surface goes in that list.
+
 In dark a shadow hardly shows: the hairline and the lighter surface, there today, tell the surface apart, and stay.
 
 **One layer, not three.** The mock-up lays two or three shadows at each level. In React Native each entry of a `boxShadow` is a `CALayer` **with a mask** that cuts the box out of it (`react-native/React/Fabric/Utils/RCTBoxShadow.mm:67-100`, one per entry in `RCTViewComponentView.mm:1351-1367`): deduced from that, one pass off the screen for each, at each image that is composed. The hairline does what the closest shadow of the mock-up did.
 
 **A view that clips keeps its own shadow.** With `overflow: 'hidden'` and a `boxShadow`, React Native clips the content in an inner view and leaves the outer one free (`RCTViewComponentView.mm:955-963`, `:739`, `:1022`). What cuts a shadow is a **parent** that clips. So:
 
-- `ResumeCard`, `ForgottenBlock`, `CategoryTile`, `ShelfSection`, `ToSendBlock` carry theirs themselves, though they clip.
+- `ResumeCard`, `ForgottenBlock`, `CategoryTile`, `ShelfSection`, `ToSendBlock` carry theirs themselves, though they clip. The three groups that were the same view (`ToSendBlock`, `FollowsScreen`, `PastEditionsScreen`) are now one, `ui/RaisedGroup`. So does what a tile unfolds (`Panel` of `CategoryTiles`), a group of rows too: `row`. « Courses » is made of `ShelfSection`s: its groups are raised with those of the shelves.
 - `ItemCard` is inside `SwipeRow`, which clips the colour of the swipe: the shadow is on `swipe-row`, which has the radius of the card. It stays there while the card slides, around the colour.
 - **A view that clips never goes from a shadow to none**: its content would change parents under the finger (`RCTViewComponentView.mm:1022-1040`). What clips is at the level of a card, or is not pressed itself.
 
@@ -89,7 +92,7 @@ export function useShadow(level: ShadowLevel | null, pressed?: boolean): Pick<Vi
 - `x = side × y₀ × (0.6 + 1.2 × low)`, `y = y₀ × (1 + 0.8 × low)`, `blur = blur₀ × (1 + 0.5 × low)`; spread and colour do not change.
 - **`min(1, 1 + up)` is not on the mock-up.** The sun goes under on the right at 20:05 and the moon comes up on the left in the same minute: without it the shadow would jump from one side to the other. With it, a shadow is straight down whenever nothing is in the sky.
 - Computed over the 1,440 minutes: a card goes from 8 to 14.4 points down and from −6.7 to +8.4 aside; 0.28 point at most from one minute to the next, 0.20 for the blur.
-- **A minute draws the raised surfaces only.** They read the context; their children are the same elements, which React leaves alone. The texts, the covers and the thread are not drawn again.
+- **A minute draws the raised surfaces only.** They read the context; their children are the same elements, which React leaves alone. The light is kept while neither `across` nor `up` changes: from 21:35 to 03:00 the moon does not move, and a minute draws nothing of them. The line of a read edition is a component of its own for that (`ReadLine`), as `MorningEdition` draws the edition under it. The texts, the covers and the thread are not drawn again.
 - One light for a page, as on the mock-up: not one angle for each card.
 - Both themes. The mock-up has no shadow in dark; here the same function serves both.
 - With reduced motion too: a third of a point a minute is not a movement, and the colours of the scene do the same.
@@ -143,7 +146,8 @@ function strokeTipOf(distance: number, visible: number, end: number): number;
 | A fiche | what opens | flat: a page to read | at its first reading: the item, then each section | each section | — |
 | An event, followed news, past mornings | what has a pressed colour | groups `row` | « Ce matin » of a past morning, at its opening; the others with E10-15 | whole and still | push |
 | Review | card (after its 200 ms), rows | flat until `living-review` | no | no | zoom, there today |
-| Sheets, Réglages, capture | rows, buttons | flat: forms | no | no | sheet of iOS |
+| « Courses » | the buttons of its messages; none on what is ticked | groups `row`, as on the shelves: the same component | no | no | — |
+| Sheets, Réglages, « Ta veille », capture | rows, buttons | flat: forms | no | no | sheet of iOS |
 | Bars on glass | no | no: the glass has its own | — | — | — |
 
 ### D7 — What it costs, and what holds it
@@ -156,7 +160,7 @@ Nothing is measured on the iPhone. What is known is from `living-today` D9: the 
 | A drop | two views, 480 ms, one a control | « Nothing of a drop is left at rest » |
 | A shadow | one layer a surface | « Each surface casts one shadow » |
 | Aujourd'hui | 7 cards and 3 rows at most on the whole page (`READING_LIMIT` is 5) | the same |
-| Shelves | 9 tiles, 5 accesses, the groups: some 17 on the page, about 12 in sight | the same |
+| Shelves | 9 tiles, 4 accesses, the groups (3, and one for each tile unfolded): some 16 on the page, about 12 in sight | the same |
 | A list | one a band, whatever its length | « A long list casts one shadow a band » |
 | Titles and strokes | four views for each, that move only while they are drawn | « The scroll draws no stroke again » |
 

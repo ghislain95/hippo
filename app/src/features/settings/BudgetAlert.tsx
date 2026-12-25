@@ -61,6 +61,7 @@ export function BudgetAlert({ onPress }: Props) {
       accessibilityLabel={label}
       accessibilityHint="Ouvre Réglages"
       onPress={onPress}
+      raised="row"
       style={({ pressed }) => [
         styles.alert,
         box,

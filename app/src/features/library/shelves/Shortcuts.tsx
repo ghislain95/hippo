@@ -53,6 +53,7 @@ export function Shortcuts({ counts, onOpen }: Props) {
             accessibilityRole="button"
             accessibilityLabel={rowLabel([name, itemCount(counts[kind])])}
             onPress={() => onOpen(kind)}
+            raised="row"
             style={({ pressed }) => [
               large ? null : twoByTwo ? styles.half : styles.fourth,
               styles.shortcut,

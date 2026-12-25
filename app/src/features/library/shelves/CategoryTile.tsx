@@ -70,6 +70,8 @@ export function CategoryTile({
         onPress={onPress}
         onPressIn={() => setPressed(true)}
         onPressOut={() => setPressed(false)}
+        raised="card"
+        drop={on}
         // Flattened: the menu's link (a Radix `Slot`) drops a style array (seen on the simulator).
         style={StyleSheet.flatten([
           styles.tile,

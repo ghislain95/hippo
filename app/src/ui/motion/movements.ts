@@ -22,6 +22,8 @@ export const OUT: Curve = [0.23, 1, 0.32, 1];
 export const movements = {
   /** A control that gives way under the finger. */
   press: { duration: 140, curve: OUT },
+  /** The ink that spreads from the finger: seen all day, so under half a second. */
+  drop: { duration: 480, curve: OUT },
   /** What comes in. */
   enter: { duration: 240, curve: OUT },
   /**
@@ -149,6 +151,22 @@ export function relayOf(part: 'comes' | 'leaves', way: 1 | -1 | 0): CSSAnimation
       part === 'comes'
         ? { from: away(RELAY * way), to: there }
         : { from: there, to: away(-RELAY * way) },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...curve),
+    animationFillMode: 'both',
+  };
+}
+
+/**
+ * A drop of ink (`InkDrop`, touch-and-depth design D1): from a point under the finger, where it is dark,
+ * to the whole of its circle, light, then gone. Its strength is the one that leaves what is under it
+ * readable, whatever its colour. Never with reduced motion: the caller leaves it out.
+ */
+export function dropOf(): CSSAnimationProperties {
+  const { duration, curve } = movement('drop');
+  const at = (scale: number, opacity: number) => ({ opacity, transform: [{ scale }] });
+  return {
+    animationName: { from: at(0.05, 0.28), '60%': at(1, 0.12), to: at(1, 0) },
     animationDuration: duration,
     animationTimingFunction: cubicBezier(...curve),
     animationFillMode: 'both',

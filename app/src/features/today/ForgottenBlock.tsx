@@ -41,6 +41,7 @@ export function ForgottenBlock({ entry, now }: Props) {
         accessibilityRole="button"
         accessibilityLabel={`${cardLabel(entry)}, capturé ${waited}`}
         onPress={() => router.navigate({ pathname: '/item/[id]', params: { id: summary.id } })}
+        raised="card"
         style={({ pressed }) => [
           styles.card,
           {

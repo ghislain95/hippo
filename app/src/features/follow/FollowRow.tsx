@@ -129,6 +129,7 @@ function FollowOffer({ story, full, focused, onShown, onFollow }: OfferProps) {
         accessibilityRole="button"
         accessibilityLabel={controlLabel(followTexts.follow, story)}
         onPress={() => void press()}
+        drop={null}
         style={({ pressed }) => [
           styles.button,
           {

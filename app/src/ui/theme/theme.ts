@@ -12,10 +12,18 @@ export type TextColorName = Exclude<ColorName, 'soft' | 'action' | 'signal'>;
 export type TextSize = keyof typeof tokens.textSizes;
 export type TitleSize = keyof typeof tokens.titleSizes;
 
+/** How high a surface stands above the page, from the lowest (`ui/relief`). */
+export const SHADOW_LEVELS = ['row', 'card', 'held'] as const;
+export type ShadowLevel = (typeof SHADOW_LEVELS)[number];
+/** What a surface casts under a light straight above it, in points. */
+export type Shadow = { y: number; blur: number; spread: number; color: string };
+
 /** The app's theme: one token file shared with the share extension (design D10). */
 export type Theme = {
   scheme: 'light' | 'dark';
   colors: ThemeColors;
+  /** Beside `colors`, which the share extension and the widget take whole: they draw none. */
+  shadows: Record<ShadowLevel, Shadow>;
   /** The colour of a text drawn on the accent: the lightest token in light, the darkest in dark. */
   onAccent: string;
   /** The colour of a text drawn on `action`: the page's. */
@@ -40,6 +48,7 @@ function buildTheme(scheme: 'light' | 'dark'): Theme {
   return {
     scheme,
     colors: tokens.colors[scheme],
+    shadows: tokens.shadows[scheme],
     onAccent: scheme === 'dark' ? tokens.colors.dark.background : tokens.colors.light.surface,
     onAction: tokens.colors[scheme].background,
     spacing: tokens.spacing,
