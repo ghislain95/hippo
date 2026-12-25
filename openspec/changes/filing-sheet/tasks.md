@@ -25,10 +25,10 @@ The new sheet takes the route `/filing/<id>` at once, in new files. `/correct/<i
 
 ## 3. The sheet creates
 
-- [ ] 3.1 Failing tests, then the block « Où la mettre ? » and `POST /api/categories` through `useClassificationWrites` (D5): « A near name is shown before a creation », « A category is created under the one of the item », « A category of the first level gets a colour », « A category is created at any level », « A name taken in one place can be created in another », « A category created for a private item sends its name only », « A name too long is refused before it is sent », « A category just created stays in the draft until the copy holds it ».
-- [ ] 3.2 Failing test, then the type: « A type is created and given ».
-- [ ] 3.3 Failing tests, then what fails (D2): « Without network an item is filed, and a creation says why not », « A name taken meanwhile is said, then found », « Nothing is written while a creation waits », « A category created then left stays and is said », « A filing not kept after a creation does not create again », « The network lost after a creation leaves the filing waiting ». As it is: « Managing logs no name », run over the sheet too.
-- [ ] 3.4 Documentation: `docs/dev/conventions-app.md` (« Écritures de gestion »: a creation inside a sheet that files), `docs/dev/testing.md` if a brick of test is added.
+- [x] 3.1 Failing tests, then the block « Où la mettre ? » and `POST /api/categories` through `useClassificationWrites` (D5): « A near name is shown before a creation », « A category is created under the one of the item », « A category of the first level gets a colour », « A category is created at any level », « A name taken in one place can be created in another », « A category created for a private item sends its name only », « A name too long is refused before it is sent », « A category just created stays in the draft until the copy holds it ».
+- [x] 3.2 Failing test, then the type: « A type is created and given ».
+- [x] 3.3 Failing tests, then what fails (D2): « Without network an item is filed, and a creation says why not », « A name taken meanwhile is said, then found », « Nothing is written while a creation waits », « A category created then left stays and is said », « A filing not kept after a creation does not create again », « The network lost after a creation leaves the filing waiting ». As it is: « Managing logs no name », run over the sheet too.
+- [x] 3.4 Documentation: `docs/dev/conventions-app.md` (« Écritures de gestion »: a creation inside a sheet that files), `docs/dev/testing.md` if a brick of test is added.
 
 ## 4. One sheet everywhere
 
@@ -38,8 +38,6 @@ The new sheet takes the route `/filing/<id>` at once, in new files. `/correct/<i
 - [ ] 4.4 Documentation: `docs/glossary.md` (« Ranger » as the one sheet, « Corriger » as the gesture), `docs/dev/conventions-app.md` (the table of the routes, « Écritures »), `docs/spec-v1.md` (the fiche, the sheets, the writes).
 
 ## 5. In the review, the card leaves by itself
-
-Before it: the answer of Ghislain on RG-148 (`proposal.md`, « To confirm »), and the sentence in `docs/metier.md`.
 
 - [ ] 5.1 Failing tests: « A card filed in the sheet goes to its new category by itself », « The sheet closed without its button keeps the card », « An item filed from its fiche keeps its card », « Corriger works without network »; the two waits, 420 and 800 ms, with a fake clock.
 - [ ] 5.2 `filed` in `passedEvents.ts`, the card remembered by `ReviewScreen`, the wait in `useDeck.ts` (D7).

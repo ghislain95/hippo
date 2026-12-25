@@ -23,13 +23,15 @@ type Props = {
   values: Record<FilingKind, string>;
   open: FilingKind;
   onOpen: (kind: FilingKind) => void;
+  /** Another kind would empty the field, whose text a creation may still need. */
+  disabled: boolean;
 };
 
 /**
  * The three kinds with their value (filing-sheet design D6), the open one with an edge of ink: side by
  * side, each on one line; one under the other at the accessibility sizes, nothing being cut.
  */
-export function FilingKinds({ values, open, onOpen }: Props) {
+export function FilingKinds({ values, open, onOpen, disabled }: Props) {
   const theme = useTheme();
   const large = useAccessibilityTextSize();
   return (
@@ -44,7 +46,8 @@ export function FilingKinds({ values, open, onOpen }: Props) {
             key={kind}
             accessibilityRole="button"
             accessibilityLabel={rowLabel([filingTexts[kind], values[kind]])}
-            accessibilityState={{ selected }}
+            accessibilityState={{ selected, disabled }}
+            disabled={disabled}
             onPress={() => onOpen(kind)}
             style={({ pressed }) => [
               styles.kind,

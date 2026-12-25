@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 
 import type { Filing } from '@/features/offline/itemCategories';
 import type { FicheEntry } from '@/features/offline/queries';
@@ -11,6 +11,8 @@ import { NOT_KEPT } from '../filingTexts';
 import { sameTags } from '../tagChoice';
 import { useCloseSheet } from '../useCloseSheet';
 import { useFiledMessage } from './useFiledMessage';
+import { useLibrary } from './useLibrary';
+import type { Writing } from './useWriting';
 
 /** What the sheet shows until its button is pressed: the categories, the type, the tags by name. */
 export type Draft = { filing: Filing; contentType: string | null; tags: readonly string[] };
@@ -23,33 +25,25 @@ function draftOf(entry: FicheEntry): Draft {
   };
 }
 
-/**
- * How long the button writes before the sheet shows it. The usual write is over sooner: shown at once,
- * each filing would end on a sheet that turns grey.
- */
-const SHOWN_AFTER_MS = 300;
-
 const isKept = ({ status }: PromiseSettledResult<unknown>) => status === 'fulfilled';
 
 /**
  * The draft of « Ranger » (filing-sheet design D2). The item is followed until something is changed; a
  * sync then does not reset the draft, only a category that left the copy leaves it. `save` writes each
  * kind that changed, alone, through the queue, with or without network (RG-102), then closes the sheet;
- * it stays open for what the iPhone could not keep, and pressed again writes that alone. While it
- * writes, nothing is chosen: that would be neither written nor said.
+ * it stays open for what the iPhone could not keep, and pressed again writes that alone.
  */
-export function useFilingDraft(itemId: string) {
+export function useFilingDraft(itemId: string, { hold }: Pick<Writing, 'hold'>) {
   const writes = useItemWrites();
   const close = useCloseSheet();
-  const written = useFiledMessage(itemId);
   const { value: read, unavailable } = useOpenedItem(itemId);
+  // A category just created stays in the draft: the tree holds it before the copy does.
+  const library = useLibrary(read);
+  const message = useFiledMessage(itemId, library);
   const [changed, setChanged] = useState<{ opened: Draft; draft: Draft } | null>(null);
-  const writing = useRef(false);
-  const [inactive, setInactive] = useState(false);
 
   const entry = read?.entry ?? null;
-  const tree = read?.tree ?? [];
-  const types = read?.types ?? [];
+  const { tree } = library;
   const now = entry === null ? null : draftOf(entry);
   const kept = (values: Draft): Draft | null =>
     changed === null || now === null
@@ -71,36 +65,31 @@ export function useFilingDraft(itemId: string) {
     }
   };
 
-  const save = async () => {
-    if (opened === null || draft === null || writing.current) {
-      return;
-    }
-    writing.current = true;
-    const showing = setTimeout(() => setInactive(true), SHOWN_AFTER_MS);
+  /** Writes `values` over `before`; whether the sheet leaves, everything being kept. */
+  const write = async (before: Draft, values: Draft): Promise<boolean> => {
+    message.begins();
     // Asked together: each is in the queue even if the copy is slow to show the one before.
     const [filing, contentType, tags] = await Promise.allSettled([
-      sameFiling(draft.filing, opened.filing) ? null : writes.setFiling(itemId, draft.filing),
-      draft.contentType === null || draft.contentType === opened.contentType
+      sameFiling(values.filing, before.filing) ? null : writes.setFiling(itemId, values.filing),
+      values.contentType === null || values.contentType === before.contentType
         ? null
-        : writes.setContentType(itemId, draft.contentType),
-      sameTags(draft.tags, opened.tags) ? null : writes.setTags(itemId, [...draft.tags]),
+        : writes.setContentType(itemId, values.contentType),
+      sameTags(values.tags, before.tags) ? null : writes.setTags(itemId, [...values.tags]),
     ]);
-    clearTimeout(showing);
     // What is in the queue is what the item is now.
     const after: Draft = {
-      filing: isKept(filing) ? draft.filing : opened.filing,
-      contentType: isKept(contentType) ? draft.contentType : opened.contentType,
-      tags: isKept(tags) ? draft.tags : opened.tags,
+      filing: isKept(filing) ? values.filing : before.filing,
+      contentType: isKept(contentType) ? values.contentType : before.contentType,
+      tags: isKept(tags) ? values.tags : before.tags,
     };
-    written({ before: opened, after, tree, types });
+    message.ends({ before, after });
     if ([filing, contentType, tags].every(isKept)) {
       close();
-      return;
+      return true;
     }
-    setChanged({ opened: after, draft });
-    writing.current = false;
-    setInactive(false);
+    setChanged({ opened: after, draft: values });
     tell(NOT_KEPT);
+    return false;
   };
 
   return {
@@ -108,17 +97,17 @@ export function useFilingDraft(itemId: string) {
     opened,
     /** Null until the item is read, or when the copy does not hold it. */
     draft,
-    tree,
-    types,
+    /** The library of the copy with what was created here (`useLibrary`). */
+    ...library,
     /** It has a fiche, which keeps its form whatever its type (RG-63). */
     hasFiche: entry?.item.fiche !== undefined && entry.item.fiche !== null,
     gone: read !== undefined && entry === null,
     unavailable,
-    /** While the button writes, from its touch until the sheet has left. */
-    isWriting: () => writing.current,
-    /** The same, once it lasts: what chooses and what writes is shown inactive. */
-    inactive,
     change,
-    save,
+    save: () => {
+      if (opened !== null && draft !== null) {
+        void hold(() => write(opened, draft));
+      }
+    },
   };
 }

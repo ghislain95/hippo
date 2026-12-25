@@ -8,6 +8,7 @@ import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
+import type { Created } from '../creation';
 import { categoriesOf } from '../filing';
 import { filingTexts, notFound } from '../filingTexts';
 import { pathAbove } from '../names';
@@ -29,7 +30,9 @@ type Props = {
   onFold: (key: FoldKey) => void;
   /** The one to bring in sight, and where its row is told. */
   shown: { id: number | null; ref: Ref<ViewInstance> };
-  /** Nothing is chosen while the button writes; a branch still unfolds. */
+  /** Those created in the sheet. */
+  created: Created['categories'];
+  /** Nothing is chosen while the sheet writes; a branch still unfolds. */
   disabled: boolean;
 };
 
@@ -47,6 +50,7 @@ export function CategoryChoices({
   onMakeMain,
   onFold,
   shown,
+  created,
   disabled,
 }: Props) {
   const theme = useTheme();
@@ -81,6 +85,7 @@ export function CategoryChoices({
               onCheck={() => onCheck(id)}
               onMakeMain={() => onMakeMain(id)}
               onFold={() => onFold(categoryKey(id))}
+              isNew={created.some((each) => each.id === id)}
               disabled={disabled}
             />
           )}

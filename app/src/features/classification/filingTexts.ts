@@ -37,6 +37,17 @@ export const filingTexts = {
   fold: 'Replier',
   tagsHelp: '5 tags au plus. Écrits en minuscules, avec des tirets.',
   existingTags: 'Tags existants',
+  where: 'Où la mettre ?',
+  firstLevel: 'Premier niveau',
+  /** Every category, for one that is not offered. */
+  elsewhere: 'Ailleurs…',
+  placeTitle: 'Emplacement',
+  /** The name goes to the AI, whatever is in it (RG-12, RG-52). */
+  categoryRead: "L'IA lira ce nom pour ranger tes éléments.",
+  typeRead: "Ses fiches seront génériques. L'IA lira ce nom pour le reconnaître.",
+  offline: `Pas de réseau${NO_BREAK_SPACE}: tu peux ranger dans ce qui existe. Créer demande le serveur.`,
+  /** A category created in the sheet, as VoiceOver reads it. */
+  isNew: 'nouvelle',
 } as const;
 
 /** What the field says when nothing has what is typed. */
@@ -57,6 +68,21 @@ export function saveLabel(main: string | null, wasToSort: boolean): string {
 /** « Créer « spring-boot » ». */
 export function createLabel(name: string): string {
   return `Créer «${NO_BREAK_SPACE}${name}${NO_BREAK_SPACE}»`;
+}
+
+/** Where a new category goes: « Dans Tech › Dev », by the path of the one above it. */
+export function placeText(path: string | null): string {
+  return path === null ? filingTexts.firstLevel : `Dans ${path}`;
+}
+
+/** What was created and the item is not given. */
+export function existsNow(name: string): string {
+  return `«${NO_BREAK_SPACE}${name}${NO_BREAK_SPACE}» existe maintenant, sans élément.`;
+}
+
+/** A type just created and given, as VoiceOver is told. */
+export function typeCreated(name: string): string {
+  return `Type ${name} créé`;
 }
 
 /** The ✕ of a chosen tag, as VoiceOver reads it. */

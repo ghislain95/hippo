@@ -25,13 +25,17 @@ import { categoriesOf } from '../filing';
 import { filingTexts, notFound, saveLabel } from '../filingTexts';
 import { oneLine } from '../names';
 import { CategoryChoices } from './CategoryChoices';
+import { CreationBlock } from './CreationBlock';
 import { FilingField } from './FilingField';
 import { FilingHead, useHeadHeight } from './FilingHead';
 import { FilingKinds, type FilingKind } from './FilingKinds';
+import { PlaceView } from './PlaceView';
 import { TagChoices } from './TagChoices';
 import { useChoices } from './useChoices';
+import { useCreation } from './useCreation';
 import { useFilingDraft, type Draft } from './useFilingDraft';
 import { useShownRow } from './useShownRow';
+import { useWriting } from './useWriting';
 
 type Props = { itemId: string };
 
@@ -46,8 +50,10 @@ export function FilingSheet({ itemId }: Props) {
   const theme = useTheme();
   const router = useRouter();
   const large = useAccessibilityTextSize();
-  const item = useFilingDraft(itemId);
-  const { opened, draft, tree, inactive } = item;
+  const writing = useWriting();
+  const { inactive } = writing;
+  const item = useFilingDraft(itemId, writing);
+  const { opened, draft, tree } = item;
 
   const keyboardHeight = useKeyboardHeight();
   const [headHeight, setHeadHeight] = useHeadHeight();
@@ -59,18 +65,44 @@ export function FilingSheet({ itemId }: Props) {
   const row = useRef<ViewInstance>(null);
   const { shown, ...list } = useShownRow({ scroll, content, row, ...covered, keyboardHeight });
   const reveal = useRevealFocused(scroll, content);
-  const choices = useChoices(item, list);
+  const choices = useChoices({ ...item, isWriting: writing.isWriting }, list);
   const { kind, search } = choices;
+  const creation = useCreation({
+    kind,
+    typed: choices.typed,
+    hasNoCategory: search.categories?.length === 0,
+    main: draft?.filing.main ?? null,
+    library: item,
+    writing,
+    onAsk: list.toEnd,
+    onArrived: list.toTop,
+    onCategory: choices.onCategoryCreated,
+    onType: choices.onTypeCreated,
+  });
+
+  if (creation.elsewhere) {
+    return <PlaceView creation={creation} />;
+  }
 
   const head =
     draft === null ? null : (
       <>
-        <FilingKinds values={valuesOf(draft, tree, item.types)} open={kind} onOpen={choices.open} />
+        <FilingKinds
+          values={valuesOf(draft, tree, item.types)}
+          open={kind}
+          onOpen={choices.open}
+          disabled={creation.sending}
+        />
         <FilingField
           kind={kind}
           value={choices.typed}
-          onChange={choices.type}
+          onChange={(text) => {
+            creation.forgetTaken();
+            choices.type(text);
+          }}
           onReturn={choices.onReturn}
+          error={creation.error}
+          editable={!creation.sending}
         />
       </>
     );
@@ -89,7 +121,7 @@ export function FilingSheet({ itemId }: Props) {
                   label={filingTexts.title}
                   bold
                   disabled={draft === null || inactive}
-                  onPress={() => void item.save()}
+                  onPress={item.save}
                 />
               )
             : undefined,
@@ -105,7 +137,11 @@ export function FilingSheet({ itemId }: Props) {
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
         onLayout={list.onLayout}
-        onContentSizeChange={reveal}
+        onContentSizeChange={(_, height) => {
+          if (!list.onContentSizeChange(height)) {
+            reveal();
+          }
+        }}
         scrollIndicatorInsets={{ top: covered.headHeight, bottom: covered.bottom }}
       >
         <View
@@ -136,6 +172,7 @@ export function FilingSheet({ itemId }: Props) {
                     onMakeMain={choices.makeMain}
                     onFold={choices.fold}
                     shown={{ id: shown, ref: row }}
+                    created={item.created.categories}
                     disabled={inactive}
                   />
                 ) : kind === 'tags' ? (
@@ -164,6 +201,7 @@ export function FilingSheet({ itemId }: Props) {
               </Entrance>
             </EntranceScope>
           )}
+          {draft === null ? null : <CreationBlock creation={creation} />}
         </View>
       </ScrollView>
       {floats && opened !== null ? (
@@ -176,7 +214,7 @@ export function FilingSheet({ itemId }: Props) {
               icon="checkmark"
               label={saveLabel(nameOf(tree, draft.filing.main), opened.filing.main === null)}
               disabled={inactive}
-              onPress={() => void item.save()}
+              onPress={item.save}
             />
           </FloatingBar>
         </>

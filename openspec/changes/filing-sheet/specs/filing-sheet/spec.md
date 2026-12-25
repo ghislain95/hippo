@@ -178,7 +178,7 @@ When no category has the name typed, or one has it but elsewhere, the sheet SHAL
 - **THEN** `kubernetes` is listed with 3 and `kotlin` with 1, not `java`
 
 ### Requirement: Creating needs the server, and the sheet says it
-Without network, the sheet SHALL say where a category or a type is created « Pas de réseau : tu peux ranger dans ce qui existe. Créer demande le serveur. », and everything else in it SHALL work. A creation without an answer within 15 seconds SHALL show « Pas de réseau » and MUST NOT be kept to be sent later. Whatever its failure, the sheet SHALL keep the draft and what is typed. A name the server says taken SHALL be said under the field. While a creation waits, « Envoi au serveur… » SHALL be shown, nothing else SHALL be created nor written, and « Annuler » SHALL close the sheet (RG-54, RG-74, RG-97, RG-102).
+Without network, the sheet SHALL say where a category or a type is created « Pas de réseau : tu peux ranger dans ce qui existe. Créer demande le serveur. », and everything else in it SHALL work. A creation without an answer within 15 seconds SHALL show « Pas de réseau » and MUST NOT be kept to be sent later. Whatever its failure, the sheet SHALL keep the draft and what is typed. Once a creation was tried, the sheet MUST NOT choose another place for that name: when it is taken there since, « Créer » SHALL stay disabled until a place is touched, and the category that arrived SHALL be shown among what is found, without being chosen. A name the server says taken SHALL be said under the field. While a creation waits, « Envoi au serveur… » SHALL be shown, nothing else SHALL be created nor written, and « Annuler » SHALL close the sheet (RG-54, RG-74, RG-97, RG-102).
 
 #### Scenario: Without network an item is filed, and a creation says why not
 - **GIVEN** the sheet of an item in IA, and a server that does not answer
@@ -189,6 +189,11 @@ Without network, the sheet SHALL say where a category or a type is created « Pa
 - **GIVEN** the sheet of an item, and Jardinage created from elsewhere, which the copy lacks
 - **WHEN** « Créer « Jardinage » » is pressed, the server answers `409` `urn:hippo:problem:name-taken`, and the copy is synced
 - **THEN** « « Jardinage » existe déjà à la racine. » was shown under the field, and Jardinage is then the first choice
+
+#### Scenario: A creation whose answer is lost is not made again elsewhere
+- **GIVEN** the sheet of an item in Travaux, under Maison, where « Tests » was created in Java & Spring, and an answer that never came
+- **WHEN** a sync brings Tests under Java & Spring, then « Créer « Tests » » is touched
+- **THEN** Tests was shown first, not chosen; no place is chosen and « Créer » is disabled until one is touched, and the server received one creation
 
 #### Scenario: Nothing is written while a creation waits
 - **GIVEN** the sheet of an item, and a creation the server has not answered

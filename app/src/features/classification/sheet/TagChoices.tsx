@@ -22,7 +22,7 @@ type Props = {
   missing: boolean;
   onAdd: (name: string) => void;
   onTakeOut: (name: string) => void;
-  /** Nothing is chosen while the button writes. */
+  /** Nothing is chosen while the sheet writes. */
   disabled: boolean;
 };
 

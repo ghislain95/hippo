@@ -16,12 +16,14 @@ type Props = {
   icon?: IconName;
   /** A press removes it: a cross after its label. */
   removable?: boolean;
+  /** Muted, and does nothing. */
+  disabled?: boolean;
   /** The surface that bears it, when it is not the page: it has its two colours only. */
   over?: Pick<CategoryFill, 'fill' | 'on'>;
   testID?: string;
 };
 
-/** A chip above a list: its target is 44 points high, its pill less. */
+/** One choice of a line, or a filter above a list: its target is 44 points high, its pill less. */
 export function Chip({
   label,
   onPress,
@@ -30,6 +32,7 @@ export function Chip({
   hint,
   icon,
   removable = false,
+  disabled = false,
   over,
   testID,
 }: Props) {
@@ -40,13 +43,14 @@ export function Chip({
     : { fill: over ? 'transparent' : surface, on: over?.on ?? text, border: over?.on ?? border };
   /** What fills it under the finger; null when it has no other colour to take, as a primary button. */
   const held = selected || over ? null : border;
-  const color = look.on;
+  const color = disabled && !selected ? theme.colors.textMuted : look.on;
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
       accessibilityHint={hint}
       onPress={onPress}
       style={[styles.target, { minWidth: theme.sizes.target, minHeight: theme.sizes.target }]}

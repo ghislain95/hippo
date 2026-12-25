@@ -46,7 +46,7 @@ The draft of `CorrectSheet` is kept: `{ filing, contentType, tags }`, `carriedOv
 - *The network leaves after the creation*: the filing waits in the queue. Until the next sync the copy may lack the category, and the item then shows « À trier » (`offline/overlay.ts:43`). Rare: a sync follows each creation. Not worked around.
 - *The category is removed elsewhere before the filing leaves the queue*: the server refuses, the filing is dropped and said once, as today (RG-102).
 
-**When the first has no answer**: « Pas de réseau », the draft and the text kept. The category may exist: the sync shows it, and trying again answers `409 name-taken`, said under the field. No identical request is ever sent by itself.
+**When the first has no answer**: « Pas de réseau », the draft and the text kept. The category may exist: the sync that follows brings it, and the sheet then shows it first among what is found, to be touched; it is not chosen by itself. **Once a name was tried in a place, no place is chosen for the user any more** (`placesShown`, `tried`): the name being taken there, the first place left would be another one, and « Créer » pressed again, as the alert invites to, would make a second category elsewhere. « Créer » waits for a place to be touched. The same after a `409`. While the name is still free there, the place tried stays the one chosen; if the category exists and the copy lacks it, trying again answers `409 name-taken`, said under the field. No identical request is ever sent by itself.
 
 *Rejected*: creating at the final button (two writes in one gesture, whose failure in the middle cannot be told in words); creating offline with a temporary identifier (an identifier to replace in every waiting write, against RG-102).
 
@@ -85,12 +85,15 @@ With a text, the tree gives way to flat rows with their path. Choosing one empti
 
 Under what is found comes the row « Créer « … » », which opens the block « Où la mettre ? ». When nothing is found, the block is there at once. The mock-up puts it above the results as soon as no name is the same: it would come and go at each letter, and offer a duplicate before what exists.
 
-- **Places**: one line of chips that scrolls sideways, the chosen one first; one under the other at the accessibility sizes. « Premier niveau », the item's category and the root of its branch, the other roots, « Ailleurs… » which shows `PlacePicker`, a view of the same sheet, with every category (RG-51). Places where the name is taken are left out (`categoryNameKey` among siblings).
+- **Places**: one line of chips that scrolls sideways, the first one chosen until another is; one under the other at the accessibility sizes. « Premier niveau », the item's category and the root of its branch, the other roots, « Ailleurs… » which shows `PlacePicker`, a view of the same sheet, with every category (RG-51). Places where the name is taken are left out (`categoryNameKey` among siblings).
 - **Body**: `creationBody` as it is. At the first level, a colour is sent, the first of `CATEGORY_PALETTE` that no root has, else the least used: without it, the server gives « Bleu » to each (`backend/internal/store/sync.go:90`). Under another, nothing: it inherits (RG-59, RG-130).
 - **The new one is in the tree before the copy holds it**: `withCreated(tree, created)`, pure, puts the answered category under its parent by `bySiblingOrder`, with what it inherits. Forgotten once the copy has held it, so that a later deletion is followed. The same for a type.
+- **What VoiceOver hears**: the focus goes to the new row, read in its place with « nouvelle »; nothing is announced on top of it. A type has no row that takes the focus: « Type Podcast créé » is announced.
+- **The place**: a chosen one is kept while the name is typed, until the name is taken there or the field is emptied. The last one brought from « Ailleurs… » is first on the line and stays there, even if the line had it already and whatever is touched next: nothing slides under the finger.
+- **The look**: the block is flat, as every group of a sheet (`touch-and-depth`), where the mock-up gives it a shadow.
 - **A type** is created with its name alone. **A tag** has no creation: `PATCH` makes the unknown ones.
 - **The return key** chooses what has the very name typed, adds a valid tag, and otherwise closes the keyboard. It never creates: a category lasts, and the key is hit without looking.
-- **While it waits** (15 s at most): « Envoi au serveur… », the button and « Créer » off, « Annuler » on. A sheet closed meanwhile says the answer by an alert when it is a refusal, and by « … existe maintenant, sans élément. » when it is done.
+- **While it waits** (15 s at most): « Envoi au serveur… », the button and « Créer » off, « Annuler » on. While the item is written instead, « Créer » and the places are off too once it lasts, without that text: no server is waited for. For 400 ms after what was created arrives, nothing is chosen: the second of a double touch would land on the list that came back. A sheet closed meanwhile says the answer by an alert when it is a refusal, and by « … existe maintenant, sans élément. » when it is done.
 - **Offline**: the state of the last sync (`useSyncSelector`) shows the sentence in the block; « Créer » still tries, since that state may be old.
 
 ### D6 — The head and the button over the list
@@ -132,7 +135,7 @@ A tile is placed by `goalIn`, the function that sends the cards, and slides ther
 | The category that grows as it receives (`Swell`) | the same; the first time, it arrives |
 | The next card that rises under the finger, the words on the sides, the vibration of the threshold | the same |
 | The mascot of « Tout est vu » and « Rien de neuf », its entrance | the same |
-| The drop of ink under the finger | on the kinds, the chips and « Créer »; none on what is ticked nor on glass, as today |
+| The drop of ink under the finger | on the kinds and « Créer »; none on the chips, on what is ticked nor on glass, as today |
 
 One test holds the list with the real engine: « What was alive in the review still is ».
 
@@ -167,6 +170,6 @@ One test holds the list with the real engine: « What was alive in the review st
 - **A touch on a name used to unfold** in « Ranger » → a line says what it does; nothing is written before the button.
 - **An item filed elsewhere while its sheet is open** → nothing touched yet, the sheet follows it. After a first touch, the draft keeps what the item was then: « Annuler » in the message writes that category back, not the one given elsewhere since; and when the draft started in IA and the item is now in Maison, « Ranger dans IA » writes no category, and it stays in Maison. Rare with one user; accepted.
 - **A tag merged elsewhere while the sheet is open** → the draft keeps tags by their names. When the tags are changed here, the old name is sent with the others, and the server makes this tag again. As before this change (`CorrectSheet`); accepted.
-- **A card that leaves by itself may surprise** → « Annuler » in the message, « Précédente » above the card. RG-148 does not say it yet: option A of the proposal, to confirm.
+- **A card that leaves by itself may surprise** → « Annuler » in the message, « Précédente » above the card. Confirmed by Ghislain on 26 December 2026 (RG-148).
 - **`FicheScreen.tsx` is changed by `cards-that-open` too** → two lines here; the second to merge takes the other in.
 - **The largest test files of the app move** (`FilingSheet.test.tsx`, `correct.test.tsx`) → groups 2 and 3 add the sheet in new files, group 4 moves the callers and deletes: the build is green between.

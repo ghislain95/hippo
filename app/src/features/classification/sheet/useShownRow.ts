@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { LayoutChangeEvent, ScrollViewInstance, ViewInstance } from 'react-native';
 
 import { focusLater } from '@/ui/useFocusWhen';
+import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { offsetToShow } from './showRow';
 
@@ -29,6 +30,9 @@ export function useShownRow({ scroll, content, row, headHeight, bottom, keyboard
   /** A new one each time: the same category may be asked again. */
   const [asked, setAsked] = useState<{ id: number } | null>(null);
   const done = useRef(asked);
+  const reducedMotion = useReducedMotion();
+  /** Asked for its end, until its content has the size of what was just added there. */
+  const ending = useRef(false);
 
   useEffect(() => {
     // The keyboard leaves first, and the room under the list with it.
@@ -67,6 +71,24 @@ export function useShownRow({ scroll, content, row, headHeight, bottom, keyboard
         scroll.current?.scrollTo({ y: -barHeight, animated: false });
       }
     }, [barHeight, headHeight, scroll]),
+    /** Its end, where something has just been added, over the keyboard as much as over the button. */
+    toEnd: useCallback(() => {
+      ending.current = true;
+    }, []),
+    /** To be called when its content changes size; whether it went to its end. */
+    onContentSizeChange: useCallback(
+      (contentHeight: number): boolean => {
+        const goes = ending.current;
+        ending.current = false;
+        if (goes) {
+          // Not `scrollToEnd`: with `scrollToOverflowEnabled`, a short list would go under the bar.
+          const y = Math.max(-barHeight, contentHeight - height.current);
+          scroll.current?.scrollTo({ y, animated: !reducedMotion });
+        }
+        return goes;
+      },
+      [barHeight, reducedMotion, scroll],
+    ),
     onLayout: useCallback((event: LayoutChangeEvent) => {
       height.current = event.nativeEvent.layout.height;
     }, []),

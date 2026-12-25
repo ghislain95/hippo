@@ -40,6 +40,8 @@ type Props = CategoryRowProps & {
   onFold: () => void;
   /** VoiceOver's alone: a finger touches the name. */
   onMakeMain: () => void;
+  /** Created in the sheet: VoiceOver says it. */
+  isNew: boolean;
   /** Muted, and chooses nothing; its arrow still answers. */
   disabled: boolean;
 };
@@ -62,6 +64,7 @@ export function ItemCategoryRow({
   onCheck,
   onFold,
   onMakeMain,
+  isNew,
   disabled,
   ...content
 }: Props) {
@@ -96,6 +99,7 @@ export function ItemCategoryRow({
       accessibilityLabel={rowLabel([
         name,
         place,
+        isNew ? filingTexts.isNew : null,
         main ? filingTexts.mainLabel : null,
         badge?.toLowerCase(),
         itemCount(count),

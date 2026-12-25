@@ -47,3 +47,14 @@ test('over a surface of colour, a press shows in its two colours only', async ()
     pressed: { backgroundColor: over.on, opacity: 0.8 },
   });
 });
+
+test('a disabled chip is muted and does nothing', async () => {
+  const onPress = jest.fn();
+  await render(<Chip label="Dans Tech" disabled onPress={onPress} />);
+
+  await fireEvent.press(screen.getByRole('button'));
+
+  expect(onPress).not.toHaveBeenCalled();
+  expect(screen.getByRole('button')).toBeDisabled();
+  expect(styleOf(screen.getByText('Dans Tech')).color).toBe(tokens.colors.light.textMuted);
+});
