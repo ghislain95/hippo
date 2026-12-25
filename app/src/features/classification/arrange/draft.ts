@@ -10,7 +10,7 @@ import {
   type StoredCategory,
 } from '@/features/offline/categoryTree';
 
-import { categoryKey } from './categoryKey';
+import { categoryNameKey } from './categoryKey';
 
 type CategoryArrangement = components['schemas']['CategoryArrangement'];
 
@@ -185,7 +185,7 @@ export function nameTaken(
       (row) =>
         row.id !== id &&
         row.parent_id === parentId &&
-        categoryKey(row.name) === categoryKey(moved.name),
+        categoryNameKey(row.name) === categoryNameKey(moved.name),
     )
   );
 }

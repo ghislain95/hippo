@@ -73,8 +73,8 @@ Today moving an item takes three touches (check, « En principale », uncheck). 
 
 `fileSearch.ts`, tested alone:
 
-- `categoryNameKey(name)`: the twin of `naming.CategoryKey` (`backend/internal/naming/naming.go:32`), for categories and types. Both suites read the same cases, in a new `backend/internal/naming/testdata/category_keys.json`, as they do for `instagram.json`. It only orders and offers: the server alone refuses a name (RG-54).
-- `found(query, choices)`: the name holds the text, or the text holds the name (4 letters at least: « Recettes » finds Recette). Same name first, then those that start with it, then the rest in their order.
+- `categoryNameKey(name)`, in `arrange/categoryKey.ts` already: the twin of `naming.CategoryKey` (`backend/internal/naming/naming.go:32`), for categories and types. Both suites read the same cases, in a new `backend/internal/naming/testdata/category_keys.json`, as they do for `instagram.json`. It only orders and offers: the server alone refuses a name (RG-54).
+- `found(query, choices, nameOf)`: the name holds the text, or the text holds the name (4 letters at least: « Recettes » finds Recette). Same name first, then those that start with it, then the rest in their order. A search takes « ’ » for « ' », « œ » for « oe » and « æ » for « ae »: the keyboard of the iPhone types them otherwise than the names do. The server tells them apart, and still decides whether a name is taken. `isSameName` compares the same way, for the return key.
 - Tags: `normaliseTag` and `tagToAdd`, there already.
 
 No distance between words: « Recette » and « Recettes », « cuisine » and « Cuisine du monde » are what happens; a false neighbour would only be noise.

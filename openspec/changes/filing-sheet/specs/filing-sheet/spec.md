@@ -82,12 +82,17 @@ Touching the name of a category SHALL make it the main one of the draft: the for
 - **THEN** « 51 catégories au plus » is said, and Dev is not checked
 
 ### Requirement: The field finds what exists
-What is typed SHALL be compared without case, accents nor extra spaces. The field SHALL find, at any level and folded or not, each category, type or tag whose name holds what is typed, and each one whose name of four letters at least is held in it. The same name SHALL come first, then those that start with it, then the others in their order. A category found SHALL show where it is. Choosing one SHALL empty the field, close the keyboard, and show it in its place, its branch unfolded. Another kind opened SHALL empty the field (RG-51, RG-54, RG-58, RG-73).
+What is typed SHALL be compared without case, accents, extra spaces, the kind of apostrophe nor joined letters (« œ » is « oe »). The field SHALL find, at any level and folded or not, each category, type or tag whose name holds what is typed, and each one whose name of four letters at least is held in it. The same name SHALL come first, then those that start with it, then the others in their order. A category found SHALL show where it is. Choosing one SHALL empty the field, close the keyboard, and show it in its place, its branch unfolded. Another kind opened SHALL empty the field (RG-51, RG-54, RG-58, RG-73).
 
 #### Scenario: A category is found whatever its accents and its depth
 - **GIVEN** the sheet of an item, and Ménage under Maison, folded
 - **WHEN** « menage » is typed, then the row found touched
 - **THEN** « Ménage » was shown with « Maison »; the field is then empty, the keyboard closed, Maison unfolded, and Ménage « Principale »
+
+#### Scenario: A category is found however the iPhone types its name
+- **GIVEN** the categories Pâte d'amande, with a straight apostrophe, and Œufs
+- **WHEN** « pâte d’amande » is typed with a curved one, then « oeufs »
+- **THEN** each is found first, and the return key chooses it
 
 #### Scenario: Two categories of the same name are told apart
 - **GIVEN** Outils under Dev, under Tech, and Outils under Maison

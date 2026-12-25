@@ -47,6 +47,13 @@ export function makeMain(filing: Filing, id: number): Filing {
     : filing;
 }
 
+/** The item goes there: in place of the main one, or exchanged with it when it was already in. */
+export function moveTo(filing: Filing, id: number): Filing {
+  return categoriesOf(filing).includes(id)
+    ? makeMain(filing, id)
+    : filingOf([id, ...filing.others]);
+}
+
 /** Whether the server would refuse one more category. */
 export function isFull({ others }: Filing): boolean {
   return others.length >= MAX_OTHERS;

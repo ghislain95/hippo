@@ -1,6 +1,8 @@
 package naming_test
 
 import (
+	"encoding/json"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -100,25 +102,24 @@ func TestIsTag(t *testing.T) {
 	}
 }
 
+// TestCategoryKey reads the cases of testdata/category_keys.json, which the app's own normalised
+// name passes too (filing-sheet design D4).
 func TestCategoryKey(t *testing.T) {
-	tests := []struct {
-		name, in, want string
-	}{
-		{"edges are trimmed and accents removed", "  ménage ", "menage"},
-		{"capital accents are folded", "Ménage", "menage"},
-		{"inner spaces are collapsed", "Java  &  Spring", "java & spring"},
-		{"different words stay different", "Java et Spring", "java et spring"},
-		{"capitals are lower-cased", "KUBERNETES", "kubernetes"},
-		{"tabs and newlines collapse into one space", "Infra\t&\n DevOps", "infra & devops"},
-		{"punctuation is kept", "CI/CD", "ci/cd"},
-		{"underscores and dashes are kept", "Auto-hébergement_x", "auto-hebergement_x"},
-		{"a ligature without decomposition is kept", "Œuvre", "œuvre"},
-		{"a name of spaces only is empty", "   ", ""},
+	raw, err := os.ReadFile("testdata/category_keys.json")
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := naming.CategoryKey(tt.in); got != tt.want {
-				t.Errorf("CategoryKey(%q) = %q, want %q", tt.in, got, tt.want)
+	var cases []struct{ Name, In, Want string }
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		t.Fatal(err)
+	}
+	if len(cases) < 23 {
+		t.Fatalf("%d cases read, want at least 23", len(cases))
+	}
+	for _, tc := range cases {
+		t.Run(tc.Name, func(t *testing.T) {
+			if got := naming.CategoryKey(tc.In); got != tc.Want {
+				t.Errorf("CategoryKey(%q) = %q, want %q", tc.In, got, tc.Want)
 			}
 		})
 	}

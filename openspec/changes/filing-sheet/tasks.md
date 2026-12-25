@@ -4,11 +4,11 @@ No contract, no migration, nothing to generate: `createCategory`, `createContent
 
 ## 1. Finding, moving, adding, without any screen
 
-- [ ] 1.1 The cases of a normalised name in `backend/internal/naming/testdata/category_keys.json`, read by the Go suite; failing on the app side, then `categoryNameKey` (design D4).
-- [ ] 1.2 Failing tests, pure, then `found` in `fileSearch.ts`: the order (same name, starts, holds), a name held in the text from 4 letters, any level, an empty text.
-- [ ] 1.3 Failing tests, pure, then `moveTo` in `filing.ts` (D3): in place of the main one, exchanged, the same one touched again. `toggle`, `isFull`, `carriedOver` as they are.
-- [ ] 1.4 Failing tests, pure, then `withCreated`, the places offered (a taken one left out, the first one chosen) and the colour of a root (D5): inheritance, order beside the arranged and the others, forgotten once held by the copy.
-- [ ] 1.5 Documentation: `docs/dev/conventions-app.md` (the twin of the normalised name), `docs/glossary.md` (« Nom normalisé »: the app has it too).
+- [x] 1.1 The cases of a normalised name in `backend/internal/naming/testdata/category_keys.json`, read by the Go suite; failing on the app side, then `categoryNameKey` (design D4).
+- [x] 1.2 Failing tests, pure, then `found` in `fileSearch.ts`: the order (same name, starts, holds), a name held in the text from 4 letters, any level, an empty text.
+- [x] 1.3 Failing tests, pure, then `moveTo` in `filing.ts` (D3): in place of the main one, exchanged, the same one touched again. `toggle`, `isFull`, `carriedOver` as they are.
+- [x] 1.4 Failing tests, pure, then `withCreated`, the places offered (a taken one left out, the first one chosen) and the colour of a root (D5): inheritance, order beside the arranged and the others, forgotten once held by the copy.
+- [x] 1.5 Documentation: `docs/dev/conventions-app.md` (the twin of the normalised name), `docs/glossary.md` (« Nom normalisé »: the app has it too).
 
 ## 2. The sheet files in what exists
 
@@ -17,7 +17,7 @@ The new sheet takes the route `/filing/<id>` at once, in new files. `/correct/<i
 - [ ] 2.1 Failing tests, then the row with its three targets, beside `FilingRow` (D3): « A category that has subcategories is chosen by its name », « VoiceOver has every gesture on one element ».
 - [ ] 2.2 Failing tests, then the draft and its writes (`useFilingDraft`, from `CorrectSheet`): « Only what changed is written », « Annuler and an unchanged draft write nothing », « What could not be kept leaves the sheet open with its draft », « A category of the draft deleted meanwhile leaves the others », « A draft left without any category goes back to those of the item », « A category merged meanwhile gives its place in the draft », « Ranger opened again at once starts from the last filing ».
 - [ ] 2.3 Failing tests, then the sheet on its route, one height, its three kinds and its head (D6): « The sheet shows the three values of the item », « An item gone from the copy is said », « The branches of the item are unfolded, the others folded », « The shelves stay as they were », « A proposed category is marked and can be chosen », « A touch on a name moves the item », « A touch on another category of the item exchanges the two », « The box adds and takes out », « Taking out the main category makes the first of the others the main one », « An item taken out of everything goes to À trier », « One category more than the server takes is refused in words ».
-- [ ] 2.4 Failing tests, then the field and what it finds: « A category is found whatever its accents and its depth », « Two categories of the same name are told apart », « The return key chooses only what has this very name ».
+- [ ] 2.4 Failing tests, then the field and what it finds: « A category is found whatever its accents and its depth », « A category is found however the iPhone types its name », « Two categories of the same name are told apart », « The return key chooses only what has this very name ».
 - [ ] 2.5 Failing tests, then the types and the tags: « The types are listed with their proposals », « A typed tag is normalised », « An invalid, duplicate or sixth tag is not added », « Existing tags are filtered while typing ».
 - [ ] 2.6 Failing tests, then the layout: « Nothing is hidden by the keyboard nor by the button », « At the largest text sizes everything scrolls », « With reduced motion the sheet does not move ».
 - [ ] 2.7 Failing tests, then the message: « Annuler brings back the categories, the type and the tags », « A first type is said without Annuler », « Annuler brings back the categories and leaves a first type », « A category deleted meanwhile is not brought back ».
