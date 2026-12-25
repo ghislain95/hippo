@@ -595,6 +595,17 @@ Cadrée avec Ghislain le 17 décembre 2026, en deux moitiés :
 - ✅ Changer le nombre de portions recalcule les quantités, dans la fiche, dans « Pas à pas » et dans les étapes, sans IA (RG-108) : terminé le 17 décembre 2026 par le change `recipe-portions` ([archive](../openspec/changes/archive/2026-12-17-recipe-portions/proposal.md)). L'appli est à réinstaller.
 - ✅ Les ingrédients s'ajoutent à une liste de courses, ouverte depuis la Bibliothèque, rangée par rayon du magasin, lisible et modifiable sans réseau (RG-109) : terminé le 17 décembre 2026 par le change `shopping-list` ([archive](../openspec/changes/archive/2026-12-17-shopping-list/proposal.md)). L'appli est à réinstaller, après la mise à jour de nuit du NAS.
 
+### E7-06 — La note de capture guide l'analyse · M
+
+RG-03 · RG-37 · RG-39 · RG-41 · ADR-0043
+
+À faire. Demandé et cadré par Ghislain le 25 décembre 2026 : la note écrite au partage est une consigne pour l'IA. Elle peut écarter un sujet, insister sur un autre, ajouter ce que Ghislain sait déjà.
+
+- Ce qui est écarté tient en une ligne dans la fiche et reste dans la transcription ; la seconde passe ne le ramène pas.
+- Ce que Ghislain ajoute est marqué « Noté par toi ».
+- Seule sa note commande, jamais un texte trouvé dans le contenu.
+- Jeu de test d'abord ; essais payants plafonnés à 1 $.
+
 ## E8 — Veille (V2)
 
 Cadré avec Ghislain les 15 et 16 décembre 2026 : sept changes, dans l'ordre (huit avec E8-07). E8-02 en compte deux. `news-today` donne la première version utilisable. E8-07 ajoutée le 18 décembre 2026, au retour d'usage de l'édition par Ghislain ; E8-08 le 19 décembre 2026, tirée du « Plus tard » (widget iOS) ; E8-09 le même jour.
@@ -653,6 +664,17 @@ Validée par Ghislain sur maquette le 22 décembre 2026. La direction artistique
 | E10-10 | Refaire « Pas à pas », après E10-05 : un tutoriel aussi, les quantités des ingrédients que l'étape nomme, la reprise à l'étape quittée tant que la fiche est ouverte (RG-150) | `fiche-step-by-step` | ✅ 23 décembre 2026 ([archive](../openspec/changes/archive/2026-12-23-fiche-step-by-step/proposal.md)) |
 | E10-11 | Montrer une image capturée dans les listes : une petite copie d'elle, sa couverture, à la place du motif d'encre, sur une ligne, une carte et une carte de la revue ; les images déjà là la reçoivent peu à peu, la nuit, sans IA (RG-147) | `image-covers` | ✅ 24 décembre 2026 ([archive](../openspec/changes/archive/2026-12-24-image-covers/proposal.md)) |
 
+**Cartes et relief**, demandés par Ghislain le 25 décembre 2026 après l'usage, et choisis sur une maquette interactive :
+
+| ID | Story | Change | Statut |
+| --- | --- | --- | --- |
+| E10-12 | Une seule barre en bas : les onglets s'effacent quand on lit ou trie, les actions flottent en verre sur un fondu, et la fiche a une barre de lecture qui dit la section où l'on est ([ADR-0057](adr/0057-barres-flottantes-en-verre.md)) | `glass-bars` | 🚧 |
+| E10-13 | Du relief : trois niveaux d'ombre à l'encre (ligne, carte, carte tenue), et l'ouverture qui grandit depuis chaque carte, si elle est assez rapide sur l'iPhone | — | À faire |
+| E10-14 | « Corriger » et « Ranger » en une seule feuille : un champ qui cherche ou crée une catégorie, un type, un tag ; dans la revue, seules les catégories qui viennent de recevoir une carte se montrent (RG-50, RG-60, RG-148) | — | À faire |
+| E10-15 | Les nouvelles en cartes : la liste reste, la nouvelle touchée grandit en carte, balayer mène à la suivante, Garder, Suivre et Pas pour moi restent des boutons, et l'édition a une fin (RG-122) | — | À faire |
+| E10-16 | Le reste de l'audit : « À lire » en paquet, « Nouvelles suivies » et « Ta veille » refaites, les liens sous l'édition en tuiles, la carte d'une proposition, « À jour » seulement quand un envoi attend ou échoue | — | À faire |
+| E10-17 | Plus vivant : la mascotte plus présente et qui réagit, des effets au défilement, de la lumière et de la matière, choisis après une recherche et une maquette ; rien de ce qui vit aujourd'hui ne part | — | À faire |
+
 ---
 
 ## Après la V1
@@ -673,7 +695,8 @@ Sans détail pour l'instant ; chaque ligne deviendra un epic le moment venu. La 
 | V3 | Questions de révision |
 | V3 | Badge « peut-être obsolète » |
 | V3 | Serveur MCP sur la base |
-| Plus tard | Questions posées à la base, suggestions de sujets, radar techno (le widget iOS est devenu E8-08) |
+| Plus tard | Une IA dans l'appli, à qui l'on demande ce que l'on a gardé (« j'avais entendu parler de tel truc ») : elle cherche dans toute la base et répond en citant les fiches. À cadrer : le coût par question, les éléments privés (RG-12), le hors ligne, et sa place face à la recherche sémantique (V1.5). Demandé par Ghislain le 25 décembre 2026 |
+| Plus tard | Suggestions de sujets, radar techno (le widget iOS est devenu E8-08) |
 | Plus tard | « Creuser » une nouvelle, à la demande : un dossier de faits publiés, ce qui va dans son sens, ce qui la contredit, les sources de chaque point, sans conclusion ni conseil. Idée du 16 décembre 2026 avec Ghislain, née des prévisions de cours ; coût à mesurer avant |
 | Plus tard | Faire remonter dans le bloc « À lire » d'Aujourd'hui (RG-100) les éléments proches des thèmes à Plus (RG-141) : demande de relier les catégories des éléments aux thèmes de la veille. Idée du 19 décembre 2026 avec Ghislain, laissée hors d'E8-09 |
 | Plus tard | Revoir le rangement de toute la bibliothèque en une passe : l'IA lit les catégories et leurs éléments publics, puis propose de fusionner, de renommer ou de déplacer. À cadrer : le coût, et ce qui est montré avant d'appliquer. Idée du 22 décembre 2026 avec Ghislain, laissée hors d'E9-10 |

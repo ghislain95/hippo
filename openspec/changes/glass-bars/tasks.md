@@ -1,0 +1,40 @@
+# Tasks
+
+Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided by Ghislain »).
+
+## 1. Decision and dependency
+
+- [x] 1.1 `docs/adr/0057-barres-flottantes-en-verre.md` and the index; stories E10-12 to E10-17 in `docs/backlog.md`.
+- [ ] 1.2 `npx expo install expo-glass-effect`: declared at the version already compiled, the lock file unchanged but for it; ESLint allows it in `ui/glass/Glass.tsx` alone, in each `no-restricted-imports` block.
+
+## 2. The tabs leave
+
+- [ ] 2.1 Failing tests: the six scenarios of « The tabs leave where one reads or sorts » (« stayed hidden all along »: every value given to `hidden` is recorded, not the last one), « A tab keeps its place », « The message on an event is above its bar », « The bar is at its place before the tabs are gone ».
+- [ ] 2.2 `ui/tabBar.tsx`, `TabsLayout`, the three screens, `useBottomInset` in all that measures their bottom, `Toast` (D1, D6). The tests that count the tabs under a message follow the new spec: `StoryScreen`, `CategoryDock`, `review/fiche`; `FilingSheet` if its screen is a fiche.
+
+## 3. What floats
+
+- [ ] 3.1 Failing tests: « Glass where iOS has it », « A plain surface without the glass », « A press is seen with reduced motion », « No opaque band at the bottom », « The row of categories stays over the fade », « Large texts end the page with the buttons ».
+- [ ] 3.2 `Glass`, `FloatingBar`, `PageFade`, `BarButton` (D2, D3).
+
+## 4. The review and the event
+
+- [ ] 4.1 Failing test: « The end of the page is above the bar »; the texts, roles and actions of the review and of the event unchanged, and all that is alive on them (cards, flights, mascot): their tests kept as they are.
+- [ ] 4.2 `ItemButtons`, `ProposalButton`, `ReviewDeck`, `ReviewBar`, `CategoryDock`, `StoryPager`; `BottomBar` deleted (D5).
+
+## 5. The reading bar
+
+- [ ] 5.1 Failing tests: « The reading bar names the section reached », « What the reading bar covers is not read yet », « A short fiche whose end is under the reading bar is not read », « Below the last section the bar says where one is », « The ring alone leaves its room to a large text », « One progress at a time ». `ficheProgress()` of `renderApp` reads the ring, or the thin bar without one.
+- [ ] 5.2 `ProgressRing`, `ReadingBar`, the live section in `useContents`; `ContentsButton` deleted (D4).
+
+## 6. Documentation
+
+- [ ] 6.1 `docs/spec-v1.md` (navigation, revue, événement and its message, fiche, « Sommaire »), `docs/dev/conventions-app.md` (« Interface »: a bar at the bottom of a screen; the insets, the bar of progress; « Dépendances »), `app/CLAUDE.md`, `docs/glossary.md` if a word is new.
+
+## 7. Integration checks
+
+- [ ] 7.1 `make check` is green.
+- [ ] 7.2 `code-reviewer` on the uncommitted diff and `/web-design-guidelines`, findings settled.
+- [ ] 7.3 The grouped check of `design.md` (« To check on a device »), once.
+- [ ] 7.4 `/opsx:verify`: every scenario of the deltas named by a test.
+- [ ] 7.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
