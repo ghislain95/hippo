@@ -96,6 +96,7 @@ function TileLine({ tiles, above, gestures, reducedMotion }: LineProps) {
               wide={tiles.length === 1}
               glide={glide}
               {...categoryControl(row, category, place, gestures)}
+              opens={row.expanded === undefined ? gestures.openingOf(category) : undefined}
             />
           </View>
         )}

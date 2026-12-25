@@ -1,7 +1,7 @@
 // The cards of Aujourd'hui that open by growing from their place (card-opening, cards-that-open design D1
-// to D3), on the app's real routes, a real copy and a real queue. The zoom is iOS's: what is proven here is
-// what it is asked, which screen grows from which card and what that card is when the screen closes. Every
-// title is fictitious.
+// to D3, D7), on the app's real routes, a real copy and a real queue. The zoom is iOS's: what is proven
+// here is what it is asked, which screen grows from which card, what that card is when the screen closes,
+// and what becomes of a touch made before iOS has told that it is closed. Every title is fictitious.
 import { act } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 
@@ -10,16 +10,19 @@ import type { Item } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { resetReducedMotion } from '@/testing/motion';
 import {
+  callOffReturn,
   chooseInMenu,
   closesInto,
   coveredScreen,
   endOpening,
   endReturn,
+  followLink,
   goBack,
   grownScreens,
   inTab,
   layOutFiche,
   press,
+  pressTab,
   renderApp,
   screenText,
   scrollFiche,
@@ -259,5 +262,118 @@ describe('A screen goes back into its own card or into none', () => {
 
       expectUpToDate();
     });
+  });
+});
+
+describe('A touch right after a return is not lost', () => {
+  /** « Élément 1 » is closing: its page is back under the finger, and iOS has not told it yet. */
+  const comeBack = async () => {
+    const items = toRead(4);
+    const app = await show(items);
+    await open(cardOf('Élément 1'));
+    await startReturn();
+    return { app, items };
+  };
+  /** Steps back from the fiche shown: Aujourd'hui is there, and stays. */
+  const expectOneStepBack = async (app: App) => {
+    await goBack();
+    await settle(2_000);
+    expect(app.pathname()).toBe('/');
+  };
+
+  test('A card touched at the end of a return opens', async () => {
+    const { app, items } = await comeBack();
+
+    await press(cardOf('Élément 2'));
+    await press(cardOf('Élément 3'));
+    expect(app.pathname()).toBe(pathOf(items[0]));
+    await endReturn();
+
+    expect(app.pathname()).toBe(pathOf(items[2]));
+    // By a push: only the press of a link grows.
+    expect(grownScreens()).toEqual([pathOf(items[0])]);
+    await expectOneStepBack(app);
+  });
+
+  test('the page keeps still under a card whose touch was kept', async () => {
+    const { app, items } = await comeBack();
+    const { top, below } = coveredScreen();
+    await press(cardOf('Élément 2'));
+
+    await act(async () => top.props.onDismissed({ nativeEvent: { dismissCount: 1 } }));
+    await settle(50);
+    expect(app.pathname()).toBe(pathOf(items[1]));
+    // The end of the return, told late: the fiche opened since does not cover the page yet.
+    await act(async () => below.props.onAppear({ nativeEvent: {} }));
+    await settle(1_000);
+
+    expect(await queued(app)).toHaveLength(2);
+    expect(readingTitles()).toEqual(['Élément 2', 'Élément 3', 'Élément 4']);
+    await endOpening();
+    expect(readingTitles()).toEqual(['Élément 3', 'Élément 4']);
+  });
+
+  test('A return called off keeps no touch', async () => {
+    const { app, items } = await comeBack();
+    // By another finger, while the first one pulls.
+    await press(cardOf('Élément 2'));
+
+    await callOffReturn();
+    expect(app.pathname()).toBe(pathOf(items[0]));
+    await close();
+
+    expect(app.pathname()).toBe('/');
+    expect(grownScreens()).toEqual([pathOf(items[0])]);
+  });
+
+  test('A touch is forgotten after a while, whatever brings the page back', async () => {
+    const { app, items } = await comeBack();
+    await press(cardOf('Élément 2'));
+    // A link shows something else first, over the fiche that was closing.
+    await followLink(pathOf(items[2]));
+    await settle(60_000);
+    await goBack();
+    expect(app.pathname()).toBe(pathOf(items[0]));
+
+    await expectOneStepBack(app);
+  });
+
+  test('a return called off keeps no touch for a fiche that the app closes itself', async () => {
+    const { app } = await comeBack();
+    await press(cardOf('Élément 2'));
+    await callOffReturn();
+    await settle(5_000);
+
+    await expectOneStepBack(app);
+  });
+
+  test('a touch is forgotten once another tab is shown', async () => {
+    const { app } = await comeBack();
+    const { top, below } = coveredScreen();
+    await press(cardOf('Élément 2'));
+
+    await followLink('/library');
+    await act(async () => {
+      top.props.onDismissed({ nativeEvent: { dismissCount: 1 } });
+      below.props.onAppear({ nativeEvent: {} });
+    });
+    await settle();
+    expect(app.pathname()).toBe('/library');
+    await pressTab('today');
+    await settle();
+
+    expect(app.pathname()).toBe('/');
+  });
+
+  test('a card touched while another one opens is not kept for later', async () => {
+    const { app, items } = await comeBack();
+    await endReturn();
+
+    await press(cardOf('Élément 2'));
+    await press(cardOf('Élément 3'));
+    expect(app.pathname()).toBe(pathOf(items[1]));
+
+    await expectOneStepBack(app);
+    expect(grownScreens()).toEqual([pathOf(items[0]), pathOf(items[1])]);
   });
 });

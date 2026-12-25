@@ -1,6 +1,8 @@
-import { useNavigation, useRoute, type NativeStackNavigationProp } from 'expo-router';
+import { useRoute } from 'expo-router';
 import { useNavigationState } from 'expo-router/react-navigation';
 import { useEffect, useState } from 'react';
+
+import { useStackNavigation } from './stackNavigation';
 
 /** The longest a page keeps still (ms): iOS may never tell that it is covered. */
 const LONGEST_MS = 1_500;
@@ -13,7 +15,7 @@ const LONGEST_MS = 1_500;
  * screen grows from the page, and it would say what is no longer true.
  */
 export function useStillWhileOpening<T>(value: T): T {
-  const navigation = useNavigation<NativeStackNavigationProp<Record<string, undefined>>>();
+  const navigation = useStackNavigation();
   const { key } = useRoute();
   const onTop = useNavigationState((state) => state.routes[state.index]?.key === key);
   const [wasOnTop, setWasOnTop] = useState(onTop);

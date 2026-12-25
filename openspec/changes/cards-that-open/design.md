@@ -54,7 +54,7 @@ Done on 25 December 2026, iPhone 18 Pro simulator, iOS 27.2, on a patch thrown a
 | | « Ouvrir » of a menu, « Reprendre » of the scene, links, the notification | No card under the finger |
 | | An event of the edition | `StoryRow` is a row until E10-15 |
 
-With reduced motion, everything is a push. Decided by the app, since what UIKit does with a zoom then is unverified.
+With reduced motion, and before iOS 18, everything is a push: expo-router 58.1.2 does not look at the version, and would take the gesture from the left edge away on a page that no zoom opened. Decided by the app, since what UIKit does with a zoom then is unverified.
 
 ### D2. One brick
 
@@ -84,7 +84,7 @@ Opening an item to read makes it « En cours » (RG-75). It leaves « À lire »
 ### D4. The tile and its page
 
 - `CategoryTile` gives `opens` when the category does not unfold: `href: '/list'`, and `ready` puts the scope (`useListPage().open`), as `useOpenLibrary` does first. That hook also empties the stack; from the shelves there is nothing above them to empty. The function lives in `openLibrary.ts`, which stays the only way to a list.
-- The page of a list calls `usePreventZoomTransitionDismissal` with `unstable_dismissalBoundsRect: { maxX: 32 }`, through `<ClosesFromEdge />` in `ui/zoom.ts`. The hook gives up at the first drawing (`hasEnabler` is false then, and missing from what runs its effect again, `usePreventZoomTransitionDismissal.ios.js:45`, `:84`): the bounds are given one drawing later. A closing then starts from the left edge only, and a pull is left to the refresh (ADR-0018, `library`). Opened by a push, the hook does nothing.
+- The page of a list calls `usePreventZoomTransitionDismissal` with `unstable_dismissalBoundsRect: { maxX: 32 }`, through `<ClosesFromEdge />` in `ui/zoom.ts`. The hook gives up at the first drawing (`hasEnabler` is false then, and missing from what runs its effect again, `usePreventZoomTransitionDismissal.ios.js:45`, `:84`): the bounds are given one frame later. A closing then starts from the left edge only, and a pull is left to the refresh (ADR-0018, `library`). Opened by a push, the hook does nothing.
 - **A leaf, not a hook of the screen.** This hook and `useTransitionProgress` read a context that is another object at each drawing: a screen that also gives options to its native bar (`Stack.Screen`, `Stack.SearchBar`) would draw itself without end. The same holds for D5 and D10.
 - The tabs stay on that page, as today: `useWithoutTabs` is for where one reads.
 
@@ -97,7 +97,7 @@ Rejected: refreshing by the button only on that page, which would take a gesture
   - the progress passes 0.999, having been under 0.5 since that start: the card has landed;
   - but if it was still under 0.9 less than 120 ms before, a finger has just let go and the card still flies: the settling waits 240 ms;
   - `transitionEnd {closing: false}` plays it if nothing did before.
-- The progress is read in one place, `ui/motion/useTransitionValue.ts`, null outside a native stack: a test puts its own value there.
+- The progress is read in one place, `ui/motion/useTransitionValues.ts`, null outside a native stack: a test puts its own values there.
 - The ring is one bordered view, mounted while it plays only, under `DECORATION`, without touches. `transform` and `opacity` only; its scale comes from the size laid out.
 - Used by `ResumeCard`, `DiveCard`, `CategoryTile`. Not by `ItemCard` nor `ForgottenBlock`, whose card has gone, nor by `ReviewCard`, which flies away (`useDeck`, `usePassedInFiche`).
 - **VoiceOver**: at `transitionEnd`, `focusLater` on the card that opened. When that card has gone, today's behaviour is kept (`useLineFocus`). Where iOS puts the focus by itself is unverified, and the simulator does not tell.
@@ -119,7 +119,7 @@ In `useZoom`, for a card and a tile alike. At a press:
 2. It has not, and the last it heard is `transitionStart {closing: false}`: it is coming back. The navigation is prevented, and the opening is kept in one slot for the whole app, which the next touch replaces. At `focus`, it is made by `router.navigate`: a push, since only a press of the link can grow.
 3. It has not, otherwise: a second press while the screen opens. Prevented, as `useOpenLibrary` does with `over`.
 
-The slot is emptied when it is used and when the screen loses the focus; a `blur` also ends « coming back ». Rows keep today's behaviour: a push has no such delay, but a row touched after a zoom closes would be lost too; from Aujourd'hui and the shelves, what is touched next is mostly a card.
+The slot is emptied when it is used, when another tab or a sheet is shown first (the `blur` of the navigators around: the page itself has no focus to lose then), when a new return starts, and after 1.5 s: a return called off, or something opened over it, would otherwise leave a card to open by itself much later. A `blur` of the page ends « coming back ». Rows keep today's behaviour: a push has no such delay, but a row touched after a zoom closes would be lost too; from Aujourd'hui and the shelves, what is touched next is mostly a card.
 
 Rejected: patching react-native-screens with the open pull request (a patch of a native library to carry at each version). When it is merged, step 2 no longer happens by itself.
 
@@ -136,11 +136,11 @@ Rejected: patching react-native-screens with the open pull request (a patch of a
 | Settling, ring and neighbours given to the engine, once, and their nets by `transitionEnd` and timers | That the times read in the trial are those of iOS |
 | Reduced motion, labels, the focus asked for | Where VoiceOver really is: neither (daily use) |
 
-`renderApp` replaces the two bricks, which draw nothing natively. Its doubles call the real `useZoom` and note how each screen was opened; `startReturn()` fires `onWillAppear` on the screen below, `endReturn()` `onDismissed` then `onAppear`. The progress of a real transition cannot be fired: a native `Animated.event` never writes its values in jest. Tests of D5 and D10 put an `Animated.Value` in its place (`useTransitionValue`) and set it.
+`renderApp` replaces the two bricks, which draw nothing natively. Its doubles call the real `useZoom` and note how each screen was opened; `startReturn()` fires `onWillAppear` on the screen below, `endReturn()` `onDismissed` then `onAppear`. The progress of a real transition cannot be fired: a native `Animated.event` never writes its values in jest. Tests of D5 and D10 put an `Animated.Value` in their place (`useTransitionValues`) and set them.
 
 ### D10. The tabs come back with the closing
 
-The tabs come back when the screen below has the focus, which iOS tells late after a zoom (Q9). In `FicheScreen`, a leaf watches the closing: once `transitionStart {closing: true}` is heard and the progress passes 0.9, the fiche no longer asks for the place of the tabs (`useWithoutTabs(useSeen() && !closing)`); `gestureCancel` and `transitionStart {closing: false}` take it back.
+The tabs come back when the screen below has the focus, which iOS tells late after a zoom (Q9). In `FicheScreen`, a leaf watches the closing: once `transitionStart {closing: true}` is heard, its movement does not go forward (`goingForward`: a fiche covered by another one, or by the `Modal` of « Pas à pas » or of an image, makes the same movement without closing, and a `Modal` is no route, so the focus does not tell) and the progress passes 0.9, the fiche no longer asks for the place of the tabs (`useWithoutTabs(useSeen() && !closing)`); `gestureCancel` and `transitionStart {closing: false}` take it back.
 
 Only in a fiche that grew from a card and has not the bar of the review: under any other, a push tells its end at once, or the screen below is without tabs too, and they would show between the two.
 

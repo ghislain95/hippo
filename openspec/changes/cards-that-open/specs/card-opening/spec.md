@@ -53,7 +53,7 @@ Closed by the back button, from the left edge or by a pull, a screen SHALL go ba
 - **THEN** Aujourd'hui still shows the three cards at their places, without « Reprendre la lecture »; it is up to date once the fiche covers it, and 1.5 s after the touch even if iOS tells nothing
 
 ### Requirement: A touch right after a return is not lost
-A card, or a tile that opens its page, touched while iOS has not yet told that the screen before has gone SHALL open as soon as it has, by a push. The last touch alone SHALL count, and none SHALL be kept once another screen is open (RG-75, RG-131).
+A card, or a tile that opens its page, touched while iOS has not yet told that the screen before has gone SHALL open as soon as it has, by a push. The last touch alone SHALL count, and none SHALL be kept once another screen is open, nor more than 1.5 s (RG-75, RG-131).
 
 #### Scenario: A card touched at the end of a return opens
 - **GIVEN** a fiche closed with the finger, whose end iOS has not told
@@ -64,6 +64,11 @@ A card, or a tile that opens its page, touched while iOS has not yet told that t
 - **GIVEN** a fiche pulled half way, then let go
 - **WHEN** it is closed for good, and nothing is touched
 - **THEN** Aujourd'hui is shown, and nothing opens
+
+#### Scenario: A touch is forgotten after a while, whatever brings the page back
+- **GIVEN** a card touched while a fiche closes, then another fiche opened by a link over it
+- **WHEN** both are left a minute later
+- **THEN** Aujourd'hui is there, and no fiche opens by itself
 
 ### Requirement: A card settles when its screen is back in it
 « Reprendre la lecture », a card of « Plonger » and a tile SHALL settle once the screen they opened is back in them: down to 98 % of their size and back in 300 ms, while one outline of ink leaves their edge and fades in 620 ms. It SHALL hold nothing. A card that has gone, one of the review and any card with reduced motion MUST NOT settle. VoiceOver SHALL be on the card again, and never meet the outline (RG-101, RG-131, RG-152, ADR-0051).

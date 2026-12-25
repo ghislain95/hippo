@@ -251,7 +251,7 @@ describe('The cover of a fiche fills the width and follows the scroll', () => {
   });
 });
 
-describe('What a fiche opens on arrives once', () => {
+describe('The first screen of a fiche arrives once', () => {
   test('The first screen arrives in turn', async () => {
     await openFiche([aFiche(placeExample())], accepted);
 
@@ -325,34 +325,10 @@ describe('What a fiche opens on arrives once', () => {
     expectStillSections();
   });
 
-  test('opened from a card of the review, it is there with the zoom', async () => {
-    await openFromTheReview(aFiche(sixSections()));
-
-    expect(ARRIVING.map(arrivalOf)).toEqual([null, null, null]);
-  });
-
-  test('opened from « Reprendre la lecture » at 0 %, it is there with the zoom', async () => {
-    const item = aFiche(sixSections(), inProgress(0));
-    await openFiche([item], accepted);
-    // By an ordinary push, it arrives: nothing of it was read.
-    expect(ARRIVING.map(arrivalOf)).toEqual([0, 0, 60]);
-    await tearDown();
-    mockParts.clear();
-
-    await renderApp({ ...accepted, content: { items: [item] } });
-    await press(inTab('today').getByRole('button', { name: /^Reprendre la lecture/ }));
-    await settle();
-    await layOutSix();
-
-    expect(ARRIVING.map(arrivalOf)).toEqual([null, null, null]);
-    // What is below the fold still enters when the scroll reaches it.
-    expect(waiting()).toEqual([600, 1_200, 1_800, 2_400, 3_000]);
-  });
-
-  test('A fiche opened by the zoom does not arrive', async () => {
+  test('A fiche never read arrives as its card grows', async () => {
     const started = aFiche(sixSections(), inProgress(0));
-    const recent = [1, 2, 3, 4, 5].map((day) =>
-      anItem({ created_at: `2026-12-0${day}T07:00:00Z` }),
+    const [newest, ...recent] = [5, 4, 3, 2, 1].map((day) =>
+      aFiche(sixSections(), { title: `Élément ${day}`, created_at: `2026-12-0${day}T07:00:00Z` }),
     );
     const forgotten = aFiche(sixSections(), {
       title: 'Le vocabulaire des nuages',
@@ -361,18 +337,32 @@ describe('What a fiche opens on arrives once', () => {
     await renderApp({
       ...accepted,
       now: '2026-12-07T09:00:00+01:00',
-      content: { items: [started, ...recent, forgotten] },
+      content: { items: [started, newest!, ...recent, forgotten] },
     });
+    const today = () => inTab('today');
+    const opened = [
+      [TITLE, () => today().getByRole('button', { name: /^Reprendre la lecture/ })],
+      ['Le vocabulaire des nuages', () => today().getByTestId('forgotten-card')],
+      ['Élément 5', () => today().getByRole('button', { name: /^Élément 5, / })],
+    ] as const;
 
-    await press(inTab('today').getByRole('button', { name: /^Reprendre la lecture/ }));
-    await settle();
-    expect(ARRIVING.map(arrivalOf)).toEqual([null, null, null]);
-    await goBack();
-    mockParts.clear();
+    for (const [title, card] of opened) {
+      mockParts.clear();
+      await press(card());
+      await settle();
+      await layOutSix();
 
-    await press(inTab('today').getByTestId('forgotten-card'));
-    await settle();
-    expect(screen.getByRole('header', { name: 'Le vocabulaire des nuages' })).toBeVisible();
+      expect(screen.getByRole('header', { name: title })).toBeVisible();
+      expect(ARRIVING.map(arrivalOf)).toEqual([0, 0, 60]);
+      // What is below the fold still enters when the scroll reaches it.
+      expect(waiting()).toEqual([600, 1_200, 1_800, 2_400, 3_000]);
+      await goBack();
+    }
+    expect(grownScreens()).toHaveLength(3);
+    await tearDown();
+
+    await openFromTheReview(aFiche(sixSections()));
+
     expect(ARRIVING.map(arrivalOf)).toEqual([null, null, null]);
   });
 

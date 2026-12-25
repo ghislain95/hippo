@@ -16,6 +16,7 @@ import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
+import type { Opening } from '@/ui/zoom';
 
 type Props = Pick<CategoryRowProps, 'name' | 'count' | 'badge' | 'expanded' | 'reducedMotion'> & {
   category: Pick<CategoryNode, 'id' | 'display_icon' | 'display_color'>;
@@ -26,6 +27,8 @@ type Props = Pick<CategoryRowProps, 'name' | 'count' | 'badge' | 'expanded' | 'r
   testID?: string;
   label: string;
   onPress: () => void;
+  /** Its page, which grows from it, in place of `onPress`: not for what a touch unfolds. */
+  opens?: Opening;
   /** Its long press and its accessibility actions, as those of a row (`ShelfRow`). */
   actions: MenuAction[];
   /** The AI's reason, above the menu of a proposal. */
@@ -49,6 +52,7 @@ export function CategoryTile({
   testID,
   label,
   onPress,
+  opens,
   actions,
   menuTitle,
 }: Props) {
@@ -59,7 +63,7 @@ export function CategoryTile({
   const [pressed, setPressed] = useState(false);
 
   return (
-    <ContextMenu actions={actions} title={menuTitle}>
+    <ContextMenu actions={actions} title={menuTitle} opens={opens}>
       <Pressable
         testID={testID}
         // `role`, as on the rows (ShelfRow): it wins over the link's `role="link"`.
@@ -67,7 +71,7 @@ export function CategoryTile({
         accessibilityLabel={label}
         accessibilityState={expanded === undefined ? undefined : { expanded }}
         {...menuAccessibility(actions)}
-        onPress={onPress}
+        onPress={opens === undefined ? onPress : undefined}
         onPressIn={() => setPressed(true)}
         onPressOut={() => setPressed(false)}
         raised="card"

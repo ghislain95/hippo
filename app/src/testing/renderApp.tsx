@@ -1199,8 +1199,18 @@ export async function endOpening(): Promise<void> {
 
 /** iOS starts to close the screen on top: its back button, or a finger that may still let go. */
 export async function startReturn(): Promise<void> {
-  const { below } = coveredScreen();
-  await act(async () => below.props.onWillAppear({ nativeEvent: {} }));
+  const { top, below } = coveredScreen();
+  await act(async () => {
+    top.props.onWillDisappear({ nativeEvent: {} });
+    below.props.onWillAppear({ nativeEvent: {} });
+  });
+  await settle(50);
+}
+
+/** The finger that pulled the screen on top lets it go too soon: iOS tells that screen alone. */
+export async function callOffReturn(): Promise<void> {
+  const { top } = coveredScreen();
+  await act(async () => top.props.onGestureCancel({ nativeEvent: {} }));
   await settle(50);
 }
 

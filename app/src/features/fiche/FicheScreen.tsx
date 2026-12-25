@@ -53,6 +53,7 @@ import { AnchorsContext, useAnchors } from './Anchor';
 import { Annotations } from './Annotations';
 import { annotationsHref } from './AnnotationsSheet';
 import { BarTitle } from './BarTitle';
+import { ClosingWatch } from './ClosingWatch';
 import { countOf } from './contents';
 import { FicheFooter } from './FicheFooter';
 import { FicheMenu, type FicheMenuProps } from './FicheMenu';
@@ -127,8 +128,10 @@ type Props = {
  * progress under the native bar.
  */
 export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
+  /** It goes back into its card: what is under it has its tabs. */
+  const [closing, setClosing] = useState(false);
   // One reads here, whatever it then shows.
-  useWithoutTabs(useSeen());
+  useWithoutTabs(useSeen() && !closing);
   const theme = useTheme();
   const fiche = useFicheEntry(id);
   const gate = useCopyGate(fiche.unavailable);
@@ -356,9 +359,9 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
               {/* None in a fiche already read: its sections listen to no scroll. */}
               <RevealScope value={plays === true ? reveals : null}>
                 <StrokeScope page={plays === true ? page : null}>
-                  {/* From a card, the zoom of iOS brings the first screen. */}
+                  {/* From the review, the zoom of iOS brings the first screen. */}
                   <EntranceScope
-                    plays={plays === true && Bar === undefined && !zoomed}
+                    plays={plays === true && Bar === undefined}
                     entrance="firstReading"
                   >
                     <FicheContent
@@ -417,6 +420,8 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
           {readingBar}
         </FloatingBar>
       )}
+      {/* Under one from the review, the tabs are away too. */}
+      {zoomed && Bar === undefined ? <ClosingWatch onChange={setClosing} /> : null}
     </>
   );
 }

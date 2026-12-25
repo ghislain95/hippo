@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: The tabs leave where one reads or sorts
-The tab bar SHALL be hidden on a fiche, on the review and on the screen of an event of the edition, whichever tab they are in and whatever they show, and SHALL be there on every other screen of the tabs. It SHALL stay hidden behind a sheet opened from one of them, and come back when the screen is left. When a fiche that grew from a card (`card-opening`) closes, they SHALL come back as it goes into its place, without waiting for iOS to tell its end, and MUST NOT show over a fiche whose closing is only tried. With reduced motion, it SHALL go without sliding (RG-122, RG-148, ADR-0057).
+The tab bar SHALL be hidden on a fiche, on the review and on the screen of an event of the edition, whichever tab they are in and whatever they show, and SHALL be there on every other screen of the tabs. It SHALL stay hidden behind a sheet opened from one of them, and come back when the screen is left. When a fiche that grew from a card (`card-opening`) closes, they SHALL come back as it goes into its place, without waiting for iOS to tell its end, and MUST NOT show over a fiche whose closing is only tried, nor over one that something covers whole, « Pas à pas » or an image. With reduced motion, it SHALL go without sliding (RG-122, RG-148, ADR-0057).
 
 #### Scenario: The tabs leave on a fiche and come back
 - **GIVEN** the Bibliothèque, with its tabs
@@ -44,3 +44,8 @@ The tab bar SHALL be hidden on a fiche, on the review and on the screen of an ev
 - **GIVEN** a fiche opened from a card of the review
 - **WHEN** it is closed
 - **THEN** the tabs stayed hidden all along
+
+#### Scenario: What covers a whole fiche does not bring the tabs back
+- **GIVEN** a fiche opened from a card of Aujourd'hui
+- **WHEN** « Pas à pas » is opened over it, then left
+- **THEN** the tabs stayed hidden all along, and closing the fiche brings them back

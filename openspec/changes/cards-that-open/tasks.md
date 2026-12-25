@@ -19,18 +19,18 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided by 
 
 ## 3. A touch right after a return
 
-- [ ] 3.1 Failing tests: « A card touched at the end of a return opens », « A return called off keeps no touch ».
-- [ ] 3.2 The three cases of a press in `useZoom`, and its one slot (D7).
-- [ ] 3.3 Documentation: `docs/dev/conventions-app.md`, with the pull request of react-native-screens that would make it useless.
+- [x] 3.1 Failing tests: « A card touched at the end of a return opens », « A return called off keeps no touch ».
+- [x] 3.2 The three cases of a press in `useZoom`, and its one slot (D7).
+- [x] 3.3 Documentation: `docs/dev/conventions-app.md`, with the pull request of react-native-screens that would make it useless.
 
 ## 4. The tile and the fiche
 
-- [ ] 4.1 Failing tests: « Each card opens its screen by growing from itself », « What is not a card opens by a push », « Two touches open one screen », « A page opened from its tile is pulled to sync ». As they are: the tests of `useOpenLibrary` and of `CategoryTile`.
-- [ ] 4.2 `opens` of `CategoryTile`, its function in `openLibrary.ts`, `ClosesFromEdge` on the page of a list (D4).
-- [ ] 4.3 Failing test: « A fiche never read arrives as its card grows », in place of « A fiche opened by the zoom does not arrive »; « The titles of a fiche already read are simply there » on the review.
-- [ ] 4.4 `plays` without `!zoomed` (D8).
-- [ ] 4.5 `ui/motion/useTransitionValue.ts`; failing tests: « The tabs come back as a fiche goes into its card », « A fiche closed over a screen without tabs does not bring them back »; then the watch of the closing in `FicheScreen` (D10). As they are: the other scenarios of the tabs.
-- [ ] 4.6 Documentation: `docs/dev/conventions-app.md` (`openLibrary`, the pull and the edge, the tabs at a return), `docs/spec-v1.md` (Bibliothèque, Fiche).
+- [x] 4.1 Failing tests: « Each card opens its screen by growing from itself », « What is not a card opens by a push », « Two touches open one screen », « A page opened from its tile is pulled to sync ». As they are: the tests of `useOpenLibrary` and of `CategoryTile`.
+- [x] 4.2 `opens` of `CategoryTile`, its function in `openLibrary.ts`, `ClosesFromEdge` on the page of a list (D4).
+- [x] 4.3 Failing test: « A fiche never read arrives as its card grows », in place of « A fiche opened by the zoom does not arrive »; « The titles of a fiche already read are simply there » on the review.
+- [x] 4.4 `plays` without `!zoomed` (D8).
+- [x] 4.5 `ui/motion/useTransitionValues.ts`; failing tests: « The tabs come back as a fiche goes into its card », « A fiche closed over a screen without tabs does not bring them back », « What covers a whole fiche does not bring the tabs back »; then the watch of the closing in `FicheScreen` (D10). As they are: the other scenarios of the tabs.
+- [x] 4.6 Documentation: `docs/dev/conventions-app.md` (`openLibrary`, the pull and the edge, the tabs at a return), `docs/spec-v1.md` (Bibliothèque, Fiche).
 
 ## 5. The neighbours make room
 

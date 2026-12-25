@@ -15,10 +15,11 @@ type Props = Opening & {
 /**
  * Opens a screen that grows out of what is touched and goes back into it: the native zoom of iOS 18,
  * an ordinary push before it and with reduced motion (review-deck design D6, cards-that-open design D2).
- * With `ContextMenu`, the only uses of the zoom of expo-router, an alpha API its documentation advises
- * against between two screens with a header: nothing may depend on it, and `useZoom` can turn it off for
- * all. The screen goes back into the link that opened it, whatever it shows then: a card whose item may
- * change is keyed by its item. Jest replaces it by a plain link (`testing/fakeZoom`).
+ * With `ContextMenu` and `ClosesFromEdge`, the only uses of the zoom of expo-router, an alpha API its
+ * documentation advises against between two screens with a header: nothing may depend on it, and
+ * `useZoom` can turn it off for all. The screen goes back into the link that opened it, whatever it shows
+ * then: a card whose item may change is keyed by its item. Jest replaces it by a plain link
+ * (`testing/fakeZoom`).
  */
 export function ZoomLink({ children, ...opening }: Props) {
   const { grows, href, onPress } = useZoom(opening);

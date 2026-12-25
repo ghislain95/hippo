@@ -1,7 +1,7 @@
 // What a card asks of its link (cards-that-open design D2), on real routes. The zoom itself is iOS's.
 import { Link, useLocalSearchParams } from 'expo-router';
 import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 
 import { resetReducedMotion } from '@/testing/motion';
 
@@ -31,10 +31,15 @@ beforeEach(() => {
   happened.length = 0;
 });
 
+afterEach(() => jest.restoreAllMocks());
+
 test.each([
-  ['a screen that grows is told so', false, { from: 'review', opened: 'zoom' }],
-  ['with reduced motion, it opens by a push', true, { from: 'review' }],
-])('%s, once what comes before is done', async (_what, reduced, told) => {
+  ['a screen that grows is told so', '18.0', false, { from: 'review', opened: 'zoom' }],
+  ['with reduced motion, it opens by a push', '27.2', true, { from: 'review' }],
+  // expo-router asks for the zoom whatever the version, and takes the gesture from the edge away.
+  ['before iOS 18, which has no zoom, it opens by a push', '17.7.2', false, { from: 'review' }],
+])('%s, once what comes before is done', async (_what, version, reduced, told) => {
+  jest.spyOn(Platform, 'Version', 'get').mockReturnValue(version);
   jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(reduced);
   await renderRouter({ index: Card, list: Next });
 
