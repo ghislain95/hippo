@@ -16,10 +16,12 @@ Today three cards do the first part: « Reprendre la lecture », a card of « Pl
 - **A screen goes back into its own card, or into none.** A card of « À lire » has gone once its item is « En cours » (RG-75): its fiche closes to the middle of the screen, over a page already up to date. It never shrinks into the card of another item, which « Reprendre la lecture » can do today.
 - **A card that gets its screen back settles**: a slight bounce, an outline of ink that leaves its edge. « Reprendre la lecture », « Plonger », the tiles.
 - **The neighbours of a tile make room** as it opens, and come back with the shelves.
+- **The page keeps still while a card grows.** What the touch changes on it (« À lire » loses the item, « Reprendre la lecture » takes it) is drawn once the fiche covers it, not under the card.
+- **The tabs come back with the fiche that closes**, not a second later.
 - **A touch right after a return is not lost.** iOS tells the app late that a zoomed screen has gone; a card touched meanwhile does nothing today.
 - **A fiche never read arrives as its card grows**, as on the mock-up: its first screen comes in turn whatever card opened it, but one of the review.
 
-Everything hangs on a trial of ten minutes on the simulator, task 1: nine closed questions, each with what it decides (`design.md`, « The trial »).
+A trial on the simulator answered nine closed questions first (`design.md`, « The trial »): every part is kept.
 
 **What stays alive, unchanged**: the scene of Aujourd'hui, the ink thread and its swimmer, the strokes, the titles that rise, the blocks that enter once, the drop of ink, the three shadows and their sun, the swipe, the menu and the two buttons of a card, the curves that glide on the tiles, « Plonger », the deck of the review.
 
@@ -35,6 +37,7 @@ Everything hangs on a trial of ten minutes on the simulator, task 1: nine closed
 
 - `library-shelves`: the neighbours of a tile make room.
 - `library`: a page opened from its tile is still pulled to sync.
+- `floating-bars`: the tabs come back as a fiche that grew closes.
 - `item-fiche`: the first screen of a fiche opened by a card, its titles, its cover.
 
 ## Non-goals
@@ -50,7 +53,7 @@ Everything hangs on a trial of ten minutes on the simulator, task 1: nine closed
 
 - **AI cost, private items, persisted data, API contract, migration, prompt and fiche schemas**: none. Nothing new is read, sent nor kept.
 - **Dependencies**: none, npm or native. The app is not rebuilt natively.
-- **Speed**: the opening starts as soon as that of a push (some 120 ms, measured by Expo). After a closing, iOS tells the app some 0.6 s after the last movement, against 0.1 s for a push: hence the touch that is kept, and the tabs looked at in the trial.
+- **Speed**: the opening starts as soon as that of a push (some 120 ms, measured by Expo). After a closing, iOS tells the app some 0.6 s after the last movement, against 0.1 s for a push: hence the touch that is kept, and the tabs asked back before.
 - **Battery**: nothing moves by itself. Each movement is under half a second but the outline (620 ms), after a touch or a return only.
 - **What is lost**: the stretch of the cover in the fiches above; on the page of a category opened from its tile, the swipe back from anywhere: from the left edge only, so that a pull still syncs.
 - **Way back**: one line in `ui/zoom.ts` makes every opening a push again.

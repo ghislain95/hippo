@@ -4,17 +4,18 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided by 
 
 ## 1. The trial
 
-- [ ] 1.1 The throwaway patch of `design.md` (« The trial »), in the working tree only, never committed.
-- [ ] 1.2 One pass on the simulator, iPhone 18 Pro, over Q1 to Q9; then it is shut down.
-- [ ] 1.3 The nine answers in the table of `design.md`; what a « no » drops is removed from the deltas and from the groups below; `openspec validate cards-that-open --strict`; the patch is thrown away.
+- [x] 1.1 The throwaway patch of `design.md` (« The trial »), in the working tree only, never committed.
+- [x] 1.2 One pass on the simulator, iPhone 18 Pro, over Q1 to Q9; then it is shut down.
+- [x] 1.3 The nine answers in the table of `design.md`; what a « no » drops is removed from the deltas and from the groups below; `openspec validate cards-that-open --strict`; the patch is thrown away.
 
 ## 2. The cards of Aujourd'hui grow
 
 - [ ] 2.1 `renderApp`: the doubles of `ZoomLink` and `ContextMenu` on the real `useZoom`, noting how a screen was opened; `startReturn()` and `endReturn()` (D9). Every existing test stays as it is.
-- [ ] 2.2 Failing tests: « A card that grows keeps its gestures », « With reduced motion a card opens by a push », « The card of an item read further takes its fiche back », « A fiche never goes back into the card of another item », « Aujourd'hui is up to date before the fiche closes », « The cover still stretches in a fiche opened by a push ».
+- [ ] 2.2 Failing tests: « A card that grows keeps its gestures », « With reduced motion a card opens by a push », « The card of an item read further takes its fiche back », « A fiche never goes back into the card of another item », « Aujourd'hui is up to date before the fiche closes », « The page keeps still while a card grows », « The cover still stretches in a fiche opened by a push ».
 - [ ] 2.3 `ui/zoom.ts`, `ZoomLink` on it, `opens` of `ContextMenu` (D2). As they are: the tests of the six other rows with a menu.
 - [ ] 2.4 `ItemCard` and `ForgottenBlock` open by growing; `ResumeCard` and `ForgottenBlock` keyed by item; the comments that say « push » corrected (D1, D3).
-- [ ] 2.5 Documentation: `docs/dev/conventions-app.md` (« Ouvrir avec le zoom natif », « Menu contextuel »), `app/CLAUDE.md` if its line on `ContextMenu` changes, `docs/dev/testing.md` (the return of a screen), `docs/spec-v1.md` (Aujourd'hui).
+- [ ] 2.5 `ui/useStillWhileOpening.ts` around `useToday` in `TodayScreen` (D3).
+- [ ] 2.6 Documentation: `docs/dev/conventions-app.md` (« Ouvrir avec le zoom natif », « Menu contextuel »), `app/CLAUDE.md` if its line on `ContextMenu` changes, `docs/dev/testing.md` (the return of a screen), `docs/spec-v1.md` (Aujourd'hui).
 
 ## 3. A touch right after a return
 
@@ -25,10 +26,11 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided by 
 ## 4. The tile and the fiche
 
 - [ ] 4.1 Failing tests: « Each card opens its screen by growing from itself », « What is not a card opens by a push », « Two touches open one screen », « A page opened from its tile is pulled to sync ». As they are: the tests of `useOpenLibrary` and of `CategoryTile`.
-- [ ] 4.2 `opens` of `CategoryTile`, its function in `openLibrary.ts`, `useClosesFromEdge` on the page of a list (D4).
+- [ ] 4.2 `opens` of `CategoryTile`, its function in `openLibrary.ts`, `ClosesFromEdge` on the page of a list (D4).
 - [ ] 4.3 Failing test: « A fiche never read arrives as its card grows », in place of « A fiche opened by the zoom does not arrive »; « The titles of a fiche already read are simply there » on the review.
 - [ ] 4.4 `plays` without `!zoomed` (D8).
-- [ ] 4.5 Documentation: `docs/dev/conventions-app.md` (`openLibrary`, the pull and the edge), `docs/spec-v1.md` (Bibliothèque, Fiche).
+- [ ] 4.5 `ui/motion/useTransitionValue.ts`; failing tests: « The tabs come back as a fiche goes into its card », « A fiche closed over a screen without tabs does not bring them back »; then the watch of the closing in `FicheScreen` (D10). As they are: the other scenarios of the tabs.
+- [ ] 4.6 Documentation: `docs/dev/conventions-app.md` (`openLibrary`, the pull and the edge, the tabs at a return), `docs/spec-v1.md` (Bibliothèque, Fiche).
 
 ## 5. The neighbours make room
 
@@ -39,7 +41,7 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided by 
 
 ## 6. The card settles
 
-- [ ] 6.1 Failing tests on the brick, with the real engine (`ui/motion/Landing.test.tsx`), then on the screens: « A card settles once », « A card that settles can be touched », « What did not come back settles nothing ».
+- [ ] 6.1 Failing tests on the brick, with the real engine (`ui/motion/Landing.test.tsx`), then on the screens: « A card settles once », « A card settles when it lands, not when the finger lets go », « A card that settles can be touched », « What did not come back settles nothing ».
 - [ ] 6.2 `settle` and `ring` in `movements.ts`, `Landing` and its signal (D5).
 - [ ] 6.3 `Landing` around `ResumeCard`, `DiveCard` and `CategoryTile`. As they are: the tests of the thread and of the places of « Plonger ».
 - [ ] 6.4 « VoiceOver is on the card again », failing, then the focus at `transitionEnd`.

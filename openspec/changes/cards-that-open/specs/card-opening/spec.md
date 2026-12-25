@@ -30,7 +30,7 @@ A card of « À lire », « Remonté à la surface », « Reprendre la lecture �
 - **THEN** its fiche opens by a push
 
 ### Requirement: A screen goes back into its own card or into none
-Closed by the back button, from the left edge or by a pull, a screen SHALL go back into the card it was opened from while that card shows the same thing, and MUST NOT go into the card of another. When its card has gone, as that of an item to read once opened, it SHALL close to the middle of the screen, over a page already up to date (RG-75, RG-100, RG-101, RG-151).
+Closed by the back button, from the left edge or by a pull, a screen SHALL go back into the card it was opened from while that card shows the same thing, and MUST NOT go into the card of another. When its card has gone, as that of an item to read once opened, it SHALL close to the middle of the screen, over a page already up to date. While a card grows, the page it is on SHALL keep what it shows, and take what changed once the screen covers it, or 1.5 s later at the latest (RG-75, RG-100, RG-101, RG-151).
 
 #### Scenario: The card of an item read further takes its fiche back
 - **GIVEN** « Reprendre la lecture » on an item at 20 %
@@ -44,8 +44,13 @@ Closed by the back button, from the left edge or by a pull, a screen SHALL go ba
 
 #### Scenario: Aujourd'hui is up to date before the fiche closes
 - **GIVEN** three items to read
-- **WHEN** the first card of « À lire » is touched
-- **THEN** under its fiche, « À lire » shows the two others and « Reprendre la lecture » shows it, and closing the fiche moves nothing on the page
+- **WHEN** the first card of « À lire » is touched, and its fiche covers the page
+- **THEN** under it, « À lire » shows the two others and « Reprendre la lecture » shows it, and closing the fiche moves nothing on the page
+
+#### Scenario: The page keeps still while a card grows
+- **GIVEN** three items to read and none in progress
+- **WHEN** the first card of « À lire » is touched, and its fiche is not over the page yet
+- **THEN** Aujourd'hui still shows the three cards at their places, without « Reprendre la lecture »; it is up to date once the fiche covers it, and 1.5 s after the touch even if iOS tells nothing
 
 ### Requirement: A touch right after a return is not lost
 A card, or a tile that opens its page, touched while iOS has not yet told that the screen before has gone SHALL open as soon as it has, by a push. The last touch alone SHALL count, and none SHALL be kept once another screen is open (RG-75, RG-131).
@@ -67,6 +72,11 @@ A card, or a tile that opens its page, touched while iOS has not yet told that t
 - **GIVEN** « Reprendre la lecture », a card of « Plonger » and the tile of Cuisine, each opened
 - **WHEN** each screen is back in its card
 - **THEN** the card settles once with its outline, a second later nothing of either is left, and neither was there before
+
+#### Scenario: A card settles when it lands, not when the finger lets go
+- **GIVEN** the page of Cuisine, opened from its tile
+- **WHEN** it is closed by its button, then again with the finger from the left edge
+- **THEN** the tile settles as the transition ends the first time, a quarter of a second after the finger let go the second time, and once each time
 
 #### Scenario: A card that settles can be touched
 - **WHEN** a card is touched while it settles
