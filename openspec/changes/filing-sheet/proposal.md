@@ -2,7 +2,7 @@
 
 Backlog: E10-14 (epic « Refonte visuelle »).
 
-Rules: RG-12, RG-13, RG-50, RG-51, RG-52, RG-54, RG-57, RG-58, RG-59, RG-60, RG-63, RG-71, RG-73, RG-74, RG-90, RG-97, RG-102, RG-130, RG-131, RG-132, RG-148. One sentence to add to RG-148 (below) · ADRs: ADR-0017, ADR-0018, ADR-0035, ADR-0042, ADR-0051, ADR-0052, ADR-0057. No new ADR.
+Rules: RG-12, RG-13, RG-50, RG-51, RG-52, RG-54, RG-57, RG-58, RG-59, RG-60, RG-63, RG-71, RG-73, RG-74, RG-90, RG-97, RG-102, RG-130, RG-131, RG-132, RG-148. RG-148 completed (below) · ADRs: ADR-0017, ADR-0018, ADR-0035, ADR-0042, ADR-0051, ADR-0052, ADR-0057. No new ADR.
 
 ## Why
 
@@ -61,14 +61,7 @@ On 25 December 2026, with the mock-up of the cards that he accepted:
 1. **« Corriger » and « Ranger » are one sheet**, validated by a button.
 2. **Without network one files in what exists**; creating a category needs the server, and the app says it.
 3. **In the review, only the categories that just received a card are shown.**
-4. **A card filed from the sheet leaves by itself, and « Annuler » brings it back**: shown on the mock-up, not in RG-148 yet (« To confirm », below).
+4. **A card filed from the sheet leaves by itself, and « Annuler » brings it back**: shown on the mock-up, confirmed on 26 December 2026, and written in RG-148. The card that stays until « Bien rangé » was the other choice.
 5. **Nothing alive leaves.** Still true from 22 December: the tree unfolds as in the library, and an item goes in as many categories as wanted.
 
 What differs from the mock-up is in `design.md`.
-
-## To confirm by Ghislain
-
-**The sentence for RG-148.** The rule says what « Bien rangé » does, not what happens after « Corriger ». Proposed, to add to `docs/metier.md` before group 5: « Ranger un élément depuis sa carte la fait passer aussi, une fois la feuille fermée ; « Annuler » la ramène. Sous les cartes, seules les catégories qui ont reçu une carte se montrent. »
-
-- **A (recommended, coded unless he says otherwise)**: the card leaves by itself, as on the mock-up. One touch less for each item.
-- B: the card stays, with its new filing, and « Bien rangé » passes it, as today.
