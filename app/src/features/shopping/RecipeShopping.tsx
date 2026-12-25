@@ -42,6 +42,7 @@ export function RecipeShopping({ servings, chosen, listed, onOpen }: Props) {
       <Pressable
         accessibilityRole="button"
         onPress={onOpen}
+        drop={null}
         style={({ pressed }) => [
           styles.button,
           {
@@ -72,6 +73,7 @@ export function RecipeShopping({ servings, chosen, listed, onOpen }: Props) {
           <Pressable
             accessibilityRole="button"
             onPress={() => router.navigate('/shopping')}
+            drop={null}
             style={({ pressed }) => [
               styles.seeList,
               { minHeight: theme.sizes.target, opacity: pressed ? 0.6 : 1 },

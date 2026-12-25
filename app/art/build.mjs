@@ -85,6 +85,8 @@ const wave = read('wave.svg');
 const dive = { crossing: read('dive-line.svg'), end: read('dive-line-end.svg') };
 /** The ink thread of Aujourd'hui, between two of its blocks. */
 const thread = read('ink-thread.svg');
+/** The stroke under the title of a block. */
+const stroke = read('ink-stroke.svg');
 const patterns = SEEDS.map((seed, index) => {
   const svg = patternOf(seed);
   return { name: `art/pattern-${index + 1}.png`, svg, ...sized(svg, PATTERN.height, SOFT) };
@@ -115,6 +117,7 @@ const drawings = [
   { name: 'art/dive-line-crossing.png', svg: dive.crossing, ...sized(dive.crossing, 208) },
   { name: 'art/dive-line-end.png', svg: dive.end, ...sized(dive.end, 280) },
   { name: 'art/ink-thread.png', svg: thread, ...sized(thread, 72) },
+  { name: 'art/ink-stroke.png', svg: stroke, ...sized(stroke, 9) },
   ...patterns,
   ...icons,
   ...launch,

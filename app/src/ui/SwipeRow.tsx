@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
+import Reanimated from 'react-native-reanimated';
 
 import { Icon, type IconName } from './Icon';
+import { useGivingWay } from './motion/useGivingWay';
+import { useShadow } from './relief';
 import { ThemedText } from './ThemedText';
 import { useTheme } from './theme/useTheme';
 import { useSwipe, type SwipeSide } from './useSwipe';
@@ -21,8 +24,12 @@ export type SwipeAction = {
   leaves: boolean;
 };
 
-/** `line`: a line on the page, hairline above unless `first`; `card`: a rounded card. */
-export type SwipeShape = { kind: 'line'; first: boolean } | { kind: 'card' };
+/**
+ * `line`: a line on the page, hairline above unless `first`; `card`: a rounded card, raised above the page
+ * at its place. While what it holds is `pressed`, it gives way for it (`givesWay` of `Pressable`), one level
+ * lower: its shadow stays around it.
+ */
+export type SwipeShape = { kind: 'line'; first: boolean } | { kind: 'card'; pressed?: boolean };
 
 type Props<A extends SwipeAction> = {
   /** The action of each side; null where the side does nothing. */
@@ -62,16 +69,24 @@ export function SwipeRow<A extends SwipeAction>({
       return action === null ? Promise.resolve(false) : onSwiped(action);
     },
   });
+  // Here, not on the card: this view clips, and would cut its shadow.
+  const shadow = useShadow(
+    shape.kind === 'card' ? 'card' : null,
+    shape.kind === 'card' && shape.pressed,
+  );
+  const size = useGivingWay(shape.kind === 'card' ? (shape.pressed ?? false) : null);
   const shown = swipe.side === null ? null : actions[swipe.side];
   const third = swipe.width / 3;
 
   return (
-    <View
+    <Reanimated.View
       testID="swipe-row"
       collapsable={false}
       {...swipe.handlers}
       style={[
         styles.row,
+        shadow,
+        size,
         shape.kind === 'card'
           ? { borderRadius: theme.radius.card }
           : {
@@ -131,7 +146,7 @@ export function SwipeRow<A extends SwipeAction>({
       >
         {children}
       </Animated.View>
-    </View>
+    </Reanimated.View>
   );
 }
 

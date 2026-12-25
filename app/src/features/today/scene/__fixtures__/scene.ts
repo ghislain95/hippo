@@ -8,6 +8,7 @@ import * as Haptics from 'expo-haptics';
 // What moves here, before the app, whose test library puts the mock of Reanimated back for what is
 // loaded after it. Not the whole screen: the app's own fakes must come before the rest of it.
 import '@/features/today/usePageScroll';
+import '@/ui/art/InkStroke';
 import '@/ui/art/InkThread';
 import '@/ui/Screen';
 import '../SceneStrip';
@@ -133,12 +134,17 @@ export async function showAt(
   return app;
 }
 
-/** What moves by itself in the page, once for each view the iPhone moves at each image: the scene. */
+/**
+ * What moves by itself in the page, once for each view the iPhone moves at each image. Not the title of an
+ * edition, that rises once at the opening (`Title`): read by `titleOpening`.
+ */
 export const moving = () =>
   drawn('today-screen')
     .queryAll((view) => {
       const given = givenAnimation(view);
-      return given !== null && given.animationPlayState !== 'paused';
+      const opens =
+        view.props.testID === 'title-opening' && given?.animationIterationCount === undefined;
+      return given !== null && given.animationPlayState !== 'paused' && !opens;
     })
     .map(({ props }) => String(props.testID));
 export const times = (count: number, testID: string) => Array<string>(count).fill(testID);

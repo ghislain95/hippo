@@ -22,6 +22,8 @@ export const OUT: Curve = [0.23, 1, 0.32, 1];
 export const movements = {
   /** A control that gives way under the finger. */
   press: { duration: 140, curve: OUT },
+  /** The ink that spreads from the finger: seen all day, so under half a second. */
+  drop: { duration: 480, curve: OUT },
   /** What comes in. */
   enter: { duration: 240, curve: OUT },
   /**
@@ -30,6 +32,11 @@ export const movements = {
    * 100 ms.
    */
   firstReading: { duration: 400, curve: OUT },
+  /**
+   * A title that rises from behind its line at an opening: as long as it is seen to come, and it holds
+   * nothing.
+   */
+  titleRise: { duration: 520, curve: OUT },
   /** What goes from a place on screen to another. */
   move: { duration: 280, curve: [0.77, 0, 0.175, 1] },
   /** What a control sends away: gone at once, where `move` would hesitate. */
@@ -132,6 +139,36 @@ export function riseOf(from: number): CSSAnimationProperties {
   };
 }
 
+/**
+ * A title that rises from behind the lower edge of its line when it is first shown (`Title`,
+ * touch-and-depth design D4), by its own height, `wait` ms later: until then it is behind it. The two
+ * ends are in the same unit, or Reanimated would need the height, which it may not have yet. Never with
+ * reduced motion: the caller leaves it out.
+ */
+export function titleRiseOf(wait = 0): CSSAnimationProperties {
+  const { duration, curve } = movement('titleRise');
+  return {
+    animationName: {
+      from: { transform: [{ translateY: '100%' }] },
+      to: { transform: [{ translateY: '0%' }] },
+    },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...curve),
+    animationDelay: wait,
+    animationFillMode: 'backwards',
+  };
+}
+
+/**
+ * How far below its place the title of a part is, in parts of its height, when its part has `entered`
+ * from 0 to 1: it goes and ends with it, a little after it all along. With the curve of the part itself
+ * the title would be there before it is seen to move.
+ */
+export function titleBelowOf(entered: number): number {
+  'worklet';
+  return Math.sqrt(Math.max(1 - entered, 0));
+}
+
 /** How far a line slides when it gives its place to another, in points. */
 const RELAY = 12;
 
@@ -149,6 +186,22 @@ export function relayOf(part: 'comes' | 'leaves', way: 1 | -1 | 0): CSSAnimation
       part === 'comes'
         ? { from: away(RELAY * way), to: there }
         : { from: there, to: away(-RELAY * way) },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...curve),
+    animationFillMode: 'both',
+  };
+}
+
+/**
+ * A drop of ink (`InkDrop`, touch-and-depth design D1): from a point under the finger, where it is dark,
+ * to the whole of its circle, light, then gone. Its strength is the one that leaves what is under it
+ * readable, whatever its colour. Never with reduced motion: the caller leaves it out.
+ */
+export function dropOf(): CSSAnimationProperties {
+  const { duration, curve } = movement('drop');
+  const at = (scale: number, opacity: number) => ({ opacity, transform: [{ scale }] });
+  return {
+    animationName: { from: at(0.05, 0.28), '60%': at(1, 0.12), to: at(1, 0) },
     animationDuration: duration,
     animationTimingFunction: cubicBezier(...curve),
     animationFillMode: 'both',

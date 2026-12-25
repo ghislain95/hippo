@@ -52,6 +52,7 @@ export function BarControl({
       accessibilityLabel={accessibilityLabel}
       accessibilityValue={accessibilityValue}
       onPress={onPress}
+      drop={null}
       style={[{ minHeight }, style]}
     >
       {({ pressed }) => {

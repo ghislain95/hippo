@@ -15,6 +15,7 @@ module.exports = {
     '<rootDir>/src/testing/appState.ts',
     '<rootDir>/src/testing/deviceMocks.ts',
     '<rootDir>/src/testing/motionMocks.ts',
+    '<rootDir>/src/testing/viewPlaces.ts',
   ],
   // The routes of the app are loaded before the first test (`renderApp`), out of this time. What is
   // left is a slow runner, with coverage and parallel workers, that passed jest's 5 s default

@@ -28,11 +28,21 @@ import {
   times,
   today,
 } from './__fixtures__/scene';
+import {
+  comeTo,
+  isSeen,
+  page,
+  roomHosts,
+  rooms,
+  showWhole,
+  tellContent,
+} from '../__fixtures__/thread';
 
-import { within } from 'expo-router/testing-library';
+import { fireEvent, within } from 'expo-router/testing-library';
 import { showEdition, stories } from '@/features/edition/__fixtures__/edition';
 import { anEdition, anItem } from '@/features/offline/__fixtures__/builders';
-import { givenAnimation } from '@/testing/motion';
+import { drawnStyle, givenAnimation } from '@/testing/motion';
+import { liftPress, touchDown } from '@/testing/press';
 import { goBack, press, settle, styleOf } from '@/testing/renderApp';
 import { mascotPoses } from '@/ui/art/mascotPoses';
 
@@ -252,6 +262,13 @@ describe("What lived in Aujourd'hui is still there", () => {
       ] as const) {
         await layOut(testID, y, height);
       }
+      // The rooms of the thread: over the edition, between its two sections, then over « À lire ».
+      for (const [index, y] of [428, 700, 2_000].entries()) {
+        await fireEvent(roomHosts()[index]!, 'layout', {
+          nativeEvent: { layout: { x: 0, y, width: PHONE.width, height: 72 } },
+        });
+      }
+      await tellContent(2_600);
       await advance(50);
 
       // The pose of the hour, in its place, and its blink with its eyes open.
@@ -275,6 +292,23 @@ describe("What lived in Aujourd'hui is still there", () => {
         moments.lookAt(new Date(now).getTime(), 'light').sun,
       );
       expect(today().queryAllByTestId('scene-star', hidden)).toHaveLength(stars);
+      // The light on the water.
+      expect(moving().filter((testID) => testID === 'scene-glitter')).toHaveLength(3);
+      expect(today().getAllByTestId('scene-dash', hidden)).toHaveLength(7);
+
+      // A finger on the mascot: it answers in its place, and leaves bubbles.
+      const atRest = JSON.stringify(moved('scene-answer'));
+      await touchDown(drawn('scene-press'));
+      await liftPress(drawn('scene-press'));
+      const answers = await film(2_200, () => ({
+        moves: JSON.stringify(moved('scene-answer')) !== atRest,
+        bubbles: today()
+          .getAllByTestId(/^bubbles-(ring|group)$/, hidden)
+          .some((bubble) => drawnStyle(bubble).opacity! > 0),
+      }));
+      expect(answers.some(({ moves }) => moves)).toBe(true);
+      expect(answers.some(({ bubbles }) => bubbles)).toBe(true);
+      expect(answers.at(-1)).toEqual({ moves: false, bubbles: false });
 
       // Down: the mascot dives and leans, the strip comes with its line, a block enters.
       expect(shown('edition-tech')).toBe(0);
@@ -292,6 +326,14 @@ describe("What lived in Aujourd'hui is still there", () => {
       expect([shown('scene-strip-turn'), shown('scene-strip-edge')]).toEqual([1, 1]);
       expect(within(drawn('scene-strip-edge')).getByTestId('ink-line-stroke', hidden)).toBeTruthy();
 
+      // On, in the room between the two sections: the thread is drawn to its middle, the mascot at its tip.
+      await comeTo(500 + 700 + 36 - 0.6 * 675);
+      const room = rooms()[1]!;
+      expect(room.drawn).toBeCloseTo(0.5, 1);
+      expect(isSeen(room)).toBe(true);
+      await comeTo(2_600 - 675);
+      expect(rooms().map(({ drawn }) => drawn)).toEqual([1, 1, 1]);
+
       // Then « J'ai terminé »: back to the top, where the mascot hops.
       await press(today().getByRole('button', { name: DONE }));
       await scrollTo(0);
@@ -299,6 +341,50 @@ describe("What lived in Aujourd'hui is still there", () => {
       expect(Math.max(...hop)).toBeCloseTo(6, 0);
       expect(moved('scene-mascot')).toEqual([{ translateY: 0 }, { rotate: '0deg' }]);
       expect([shown('scene-strip-turn'), shown('scene-strip-edge')]).toEqual([0, 0]);
+    }
+  });
+
+  test('Nothing more moves by itself', async () => {
+    /**
+     * Where everything of the page that Reanimated can move is now, but the scene. Not its shadows, which
+     * follow the sun from one minute to the next.
+     */
+    const restOfPage = () =>
+      drawn('today-screen')
+        .queryAll(
+          ({ props }) =>
+            props.jestAnimatedStyle !== undefined &&
+            !/^(scene|wave|mascot|bubbles)/.test(String(props.testID)),
+        )
+        .map((view) => {
+          const { opacity, transform } = drawnStyle(view);
+          return JSON.stringify([view.props.testID, opacity, transform]);
+        });
+    for (const [time, living] of [
+      ['09:00', ALL],
+      ['21:15', AT_DUSK],
+      ['23:00', BY_NIGHT],
+    ] as const) {
+      await showWhole({ now: `2026-12-16T${time}:00+01:00` });
+      await layOut('edition-head', 0, 90);
+      await layOut('reading-head', 0, 57);
+      await advance(50);
+      // Every block has entered, every stroke was drawn, and the page is back at its top.
+      await drag(400);
+      await comeTo(page.end);
+      await comeTo(0);
+      await advance(600);
+      const before = restOfPage();
+      expect(before.length).toBeGreaterThan(20);
+
+      for (let second = 2; second < 59; second += 1) {
+        await advance(1_000);
+        expect(moving()).toEqual(living);
+        expect(restOfPage()).toEqual(before);
+      }
+      await advance(3_000);
+      expect(moving()).toEqual([]);
+      expect(restOfPage()).toEqual(before);
     }
   });
 });

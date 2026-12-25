@@ -3,14 +3,51 @@
 // timers: without them the wait of a press never ends, and « does not move » passes for nothing.
 // Imported by tests only.
 import { act, type screen } from '@testing-library/react-native';
+import { View } from 'react-native';
 
 type Host = ReturnType<typeof screen.getByRole>;
 
-const touch = {
-  nativeEvent: { pageX: 10, pageY: 10, locationX: 10, locationY: 10, touches: [], timestamp: 0 },
+/** Where a view is on the screen, in points; a text inside another has a size of 0. */
+type Box = { x: number; y: number; width: number; height: number };
+
+/** What React Native gives of a view: where it is, and the one it is in. */
+export type FakeView = { getBoundingClientRect: () => Box; parentElement: FakeView | null };
+
+/** A view that is there on the screen. */
+export const viewAt = (box: Box, parentElement: FakeView | null = null): FakeView => ({
+  getBoundingClientRect: () => box,
+  parentElement,
+});
+
+type Touch = {
+  /** Where the control is on the screen: jest lays nothing out. */
+  control?: Box;
+  /** The deepest view under the finger, the control by default; null for what tells no place. */
+  target?: FakeView | null;
+  /** Where the finger is, from the corner of that view. */
+  at?: { x: number; y: number };
+};
+
+const CONTROL: Box = { x: 16, y: 200, width: 300, height: 80 };
+const MIDDLE = { x: 150, y: 40 };
+
+const eventOf = (
+  { target = viewAt(CONTROL), at = MIDDLE }: Touch,
+  { x, y }: Box = CONTROL,
+): object => ({
+  nativeEvent: {
+    // From the root, which a control never counts from.
+    pageX: x + at.x,
+    pageY: y + at.y,
+    locationX: at.x,
+    locationY: at.y,
+    touches: [],
+    timestamp: 0,
+  },
   persist: () => undefined,
   currentTarget: { measure: () => undefined },
-};
+  target,
+});
 
 /** The view of a control that takes the touch: itself, or the closest one around it. */
 function pressedHost(element: Host): Host | null {
@@ -24,30 +61,40 @@ function pressedHost(element: Host): Host | null {
 /** Lets this time go by, in ms. */
 export const wait = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
 
+/** The touch of the finger that is down. */
+let finger: object = {};
+
 /** Puts a finger on this control, if it takes the touch: nothing shows yet. */
-export async function touchDown(element: Host): Promise<void> {
+export async function touchDown(element: Host, touch: Touch = {}): Promise<void> {
   const host = pressedHost(element);
+  const { control = CONTROL } = touch;
+  finger = eventOf({ target: viewAt(control), ...touch }, control);
+  jest
+    .spyOn((View as unknown as { prototype: FakeView }).prototype, 'getBoundingClientRect')
+    .mockReturnValue(control);
   await act(async () => {
     if (host?.props.onStartShouldSetResponder?.() === true) {
-      host.props.onResponderGrant(touch);
+      host.props.onResponderGrant(finger);
+      // Told after the responder, in the same event (`dispatchNativeEvent.js` of React Native).
+      host.props.onTouchStart?.(finger);
     }
   });
 }
 
 /** Puts a finger on this control and leaves it there, long enough for the press to show. */
-export async function holdPress(element: Host): Promise<void> {
-  await touchDown(element);
-  await wait(100);
+export async function holdPress(element: Host, touch?: Touch): Promise<void> {
+  await touchDown(element, touch);
+  await wait(180);
 }
 
 /** Lifts the finger. */
 export async function liftPress(element: Host): Promise<void> {
   const host = pressedHost(element);
-  await act(async () => host?.props.onResponderRelease(touch));
+  await act(async () => host?.props.onResponderRelease(finger));
 }
 
 /** A scroll takes the touch from the control, as iOS does when the finger moves. */
 export async function takeByScroll(element: Host): Promise<void> {
   const host = pressedHost(element);
-  await act(async () => host?.props.onResponderTerminate(touch));
+  await act(async () => host?.props.onResponderTerminate(finger));
 }

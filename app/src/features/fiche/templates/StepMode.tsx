@@ -173,6 +173,7 @@ function Pages({ pages, at, onPage, onClose, onDone }: Content) {
           <Pressable
             accessibilityRole="button"
             onPress={() => onClose(page)}
+            drop={null}
             style={({ pressed }) => [
               styles.close,
               { minHeight: theme.sizes.target, opacity: pressed ? 0.6 : 1 },

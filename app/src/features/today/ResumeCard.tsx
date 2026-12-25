@@ -71,6 +71,7 @@ export function ResumeCard({ entry }: Props) {
           .replaceAll(NO_BREAK_SPACE, ' ')}
         onPressIn={() => setPressed(true)}
         onPressOut={() => setPressed(false)}
+        raised="card"
         style={StyleSheet.flatten([
           styles.card,
           {

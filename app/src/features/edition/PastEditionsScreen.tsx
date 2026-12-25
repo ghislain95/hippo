@@ -7,6 +7,7 @@ import { useMornings } from '@/features/offline/useEditions';
 import { formatDateAlone, parisTime } from '@/ui/dates';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/motion/Pressable';
+import { RaisedGroup } from '@/ui/RaisedGroup';
 import { Screen } from '@/ui/Screen';
 import { StateMessage } from '@/ui/StateMessage';
 import { ThemedText } from '@/ui/ThemedText';
@@ -32,16 +33,7 @@ export function PastEditionsScreen() {
       ) : mornings === null ? null : mornings.length === 0 ? (
         <StateMessage icon="newspaper" title={editionTexts.noPastMorning} />
       ) : (
-        <View
-          style={[
-            styles.group,
-            {
-              borderRadius: theme.radius.card,
-              borderColor: theme.colors.border,
-              backgroundColor: theme.colors.surface,
-            },
-          ]}
-        >
+        <RaisedGroup>
           {mornings.map(({ date, events }, index) => {
             const day = formatDateAlone(date) ?? date;
             return (
@@ -74,17 +66,13 @@ export function PastEditionsScreen() {
               </Pressable>
             );
           })}
-        </View>
+        </RaisedGroup>
       )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  group: {
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
   row: {
     alignItems: 'center',
     flexDirection: 'row',

@@ -2,11 +2,9 @@ import { memo } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 
 import { CategoryIcon } from '@/ui/CategoryIcon';
+import { useShadow } from '@/ui/relief';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
-
-/** A quarter, as the two last digits of `#RRGGBBAA`. */
-const SHADOW_ALPHA = '40';
 
 type Props = {
   /** Where it ends, from the top of the view around the list. */
@@ -23,8 +21,7 @@ type Props = {
  */
 export const DragCopy = memo(function DragCopy({ bottom, name, icon, colour }: Props) {
   const theme = useTheme();
-  // The darkest token of each theme.
-  const shade = theme.scheme === 'dark' ? theme.colors.background : theme.colors.text;
+  const shadow = useShadow('held');
   return (
     <Animated.View
       pointerEvents="none"
@@ -49,15 +46,8 @@ export const DragCopy = memo(function DragCopy({ bottom, name, icon, colour }: P
               backgroundColor: theme.colors.surface,
               // In the dark theme, where a shadow hardly shows, the border tells it apart.
               borderColor: theme.colors.border,
-              boxShadow: [
-                {
-                  offsetX: 0,
-                  offsetY: theme.spacing.sm,
-                  blurRadius: theme.spacing.xl,
-                  color: `${shade}${SHADOW_ALPHA}`,
-                },
-              ],
             },
+            shadow,
           ]}
         >
           <CategoryIcon icon={icon} colour={colour} depth={0} />

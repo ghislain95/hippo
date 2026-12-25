@@ -116,6 +116,8 @@ describe('A line that swipes', () => {
     expect(styleOf('swipe-row').borderRadius).toBeUndefined();
     expect(styleOf('swipe-moving')).toMatchObject({ backgroundColor: light.background });
     expect(styleOf('swipe-moving').borderRadius).toBeUndefined();
+    // What is in it gives way by itself.
+    expect(styleOf('swipe-row').transform).toBeUndefined();
   });
 
   test('the first has none', async () => {

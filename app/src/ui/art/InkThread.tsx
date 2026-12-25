@@ -138,6 +138,9 @@ const styles = StyleSheet.create({
     height: THREAD.height,
     // The mascot goes behind the blocks: it is cut where they are.
     overflow: 'hidden',
+    // Behind its neighbours, in their own parent: drawn after the block above, the room would cover its
+    // shadow (touch-and-depth design D8).
+    zIndex: -1,
   },
   whole: {
     ...StyleSheet.absoluteFill,

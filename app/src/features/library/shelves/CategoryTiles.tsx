@@ -7,6 +7,7 @@ import { tileLines, type TilePanel } from '@/features/classification/tree/tileLi
 import { useListAround } from '@/features/library/followedList';
 import { categoryColour } from '@/ui/colour';
 import { useGlide, useLaidOut, type LaidOut } from '@/ui/motion/scroll';
+import { useShadow } from '@/ui/relief';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { categoryControl, type CategoryGestures } from './categoryControl';
@@ -112,11 +113,13 @@ type PanelProps = {
 /** What a tile unfolds, as wide as the shelves and edged with its colour: which of two is told. */
 function Panel({ panel: { root, rows }, gestures, reducedMotion }: PanelProps) {
   const theme = useTheme();
+  const shadow = useShadow('row');
   return (
     <View
       testID="tile-panel"
       style={[
         styles.panel,
+        shadow,
         {
           borderColor: categoryColour(
             root.category.display_color,

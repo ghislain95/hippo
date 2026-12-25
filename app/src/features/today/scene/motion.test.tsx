@@ -486,6 +486,7 @@ describe('The blocks under the scene enter once', () => {
     await layOutScene();
     // Card by card, each with its buttons: whole, it is taller than the screen and would never enter.
     await layOut('today-reading', 2_020, 1_130);
+    await layOut('reading-head', 0, 44);
     await layOut('reading-cards', 56, 1_074);
     const parts = () => today().getAllByTestId('reading-part', hidden);
     const places = [
@@ -505,6 +506,17 @@ describe('The blocks under the scene enter once', () => {
       expect(within(part).getByTestId('card-buttons', hidden)).toBeTruthy();
     }
 
+    // Its title first, with « Tout voir ».
+    const head = within(drawn('reading-head'));
+    expect(head.getByRole('header', { name: 'À lire' })).toBeVisible();
+    expect(head.getByRole('button', { name: /^Tout voir/ })).toBeVisible();
+    expect(shown('reading-head')).toBe(0);
+    await drag(comesAt(2_020) - 20);
+    expect(shown('reading-head')).toBe(0);
+    await scrollTo(comesAt(2_020) + 10);
+    await advance(400);
+    expect([shown('reading-head'), ...opacities()]).toEqual([1, 0, 0]);
+
     const at = comesAt(2_020 + 56);
     await drag(at - 60, at - 20);
     expect(opacities()).toEqual([0, 0]);
@@ -521,6 +533,7 @@ describe('The blocks under the scene enter once', () => {
     // Once: away, then back, they are there.
     await scrollTo(0);
     await scrollTo(at - 20);
+    expect(shown('reading-head')).toBe(1);
     expect(opacities()).toEqual([1, 1]);
     await scrollTo(at + 10);
     expect(opacities()).toEqual([1, 1]);

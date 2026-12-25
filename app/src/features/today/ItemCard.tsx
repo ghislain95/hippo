@@ -92,7 +92,7 @@ export const ItemCard = memo(function ItemCard({
       <SwipeRow
         // « Annuler » of an action that took it out: drawn again at rest (design D8).
         key={round}
-        shape={{ kind: 'card' }}
+        shape={{ kind: 'card', pressed }}
         reducedMotion={reducedMotion}
         actions={sides}
         onSwiped={done}
@@ -101,6 +101,7 @@ export const ItemCard = memo(function ItemCard({
           <Pressable
             ref={ref}
             testID="reading-card"
+            givesWay={false}
             // `role`, as on the rows (ShelfRow): it wins over the link's `role="link"`.
             role="button"
             accessibilityLabel={cardLabel(entry)}

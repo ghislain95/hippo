@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { Pressable, StyleSheet, type ViewInstance } from 'react-native';
 
 import { useFinishEdition, type ShownEdition } from '@/features/offline/useEditions';
 import { Button } from '@/ui/Button';
 import { FoldArrow } from '@/ui/FoldArrow';
 import { Icon } from '@/ui/Icon';
 import { RevealColumn } from '@/ui/motion/Reveal';
+import { useShadow } from '@/ui/relief';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useFocusWhen } from '@/ui/useFocusWhen';
@@ -41,6 +42,8 @@ export function MorningEdition({
   const finishEdition = useFinishEdition();
   // Folded at once, before the copy tells it.
   const [finished, setFinished] = useState(false);
+  /** It was folded, then came back: it could not be kept as read. */
+  const [cameBack, setCameBack] = useState(false);
   const [reopened, setReopened] = useState(false);
   // It takes the place of the button, and says that the edition is read.
   const line = useFocusWhen(finished);
@@ -60,8 +63,11 @@ export function MorningEdition({
     const finish = () => {
       setFinished(true);
       onFinished();
-      // Not kept (storage full): still to read.
-      finishEdition(edition.date).catch(() => setFinished(false));
+      finishEdition(edition.date).catch(() => {
+        // Not kept (storage full): still to read, as it was.
+        setCameBack(true);
+        setFinished(false);
+      });
     };
     return (
       <RevealColumn testID="edition-morning" style={{ gap: theme.spacing.sm }}>
@@ -69,6 +75,7 @@ export function MorningEdition({
           edition={edition}
           states={states}
           title={texts.title}
+          wasShown={cameBack}
           end={texts.end}
           next={texts.next}
           proposes
@@ -79,31 +86,18 @@ export function MorningEdition({
   }
   return (
     <RevealColumn style={{ gap: theme.spacing.lg }}>
-      <Pressable
+      <ReadLine
         ref={line}
-        accessibilityRole="button"
-        accessibilityLabel={texts.read}
-        accessibilityState={{ expanded: reopened }}
+        label={texts.read}
+        expanded={reopened}
         onPress={() => setReopened((before) => !before)}
-        style={({ pressed }) => [
-          styles.line,
-          {
-            gap: theme.spacing.md,
-            minHeight: theme.sizes.target,
-            paddingHorizontal: theme.spacing.lg,
-            paddingVertical: theme.spacing.md,
-            borderRadius: theme.radius.card,
-            borderColor: theme.colors.border,
-            backgroundColor: pressed ? theme.colors.border : theme.colors.surface,
-          },
-        ]}
       >
         <Icon name="checkmark" size="body" color="success" />
         <ThemedText weight="semibold" style={styles.text}>
           {texts.read}
         </ThemedText>
         <FoldArrow expanded={reopened} reducedMotion={reducedMotion} />
-      </Pressable>
+      </ReadLine>
       {reopened ? (
         <EditionView
           edition={edition}
@@ -115,6 +109,47 @@ export function MorningEdition({
         />
       ) : null}
     </RevealColumn>
+  );
+}
+
+type ReadLineProps = {
+  ref: Ref<ViewInstance>;
+  label: string;
+  expanded: boolean;
+  onPress: () => void;
+  children: ReactNode;
+};
+
+/**
+ * The line of an edition that is read, raised as a row; pressed, flat. It unfolds: neither shrink nor
+ * drop. Apart, so that the light of the page draws it again without the edition under it.
+ */
+function ReadLine({ ref, label, expanded, onPress, children }: ReadLineProps) {
+  const theme = useTheme();
+  const shadow = useShadow('row');
+  return (
+    <Pressable
+      ref={ref}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ expanded }}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.line,
+        pressed ? null : shadow,
+        {
+          gap: theme.spacing.md,
+          minHeight: theme.sizes.target,
+          paddingHorizontal: theme.spacing.lg,
+          paddingVertical: theme.spacing.md,
+          borderRadius: theme.radius.card,
+          borderColor: theme.colors.border,
+          backgroundColor: pressed ? theme.colors.border : theme.colors.surface,
+        },
+      ]}
+    >
+      {children}
+    </Pressable>
   );
 }
 

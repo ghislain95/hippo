@@ -43,6 +43,7 @@ import {
   within,
   type App,
 } from '@/testing/renderApp';
+import { layersOf, levelOf, raisedIn } from '@/testing/relief';
 import tokens from '@/ui/theme/tokens.json';
 
 import { sent } from '../__fixtures__/shelves';
@@ -556,6 +557,27 @@ describe('A category is dragged by its handle', () => {
     expect(screen.queryByTestId('arrange-copy', hidden)).toBeNull();
     expect(screen.queryByTestId('arrange-line', hidden)).toBeNull();
     expect([0, 1, 2, 3].map(opacity)).toEqual([1, 1, 1, 1]);
+  });
+});
+
+describe('Three levels of ink raise what opens on a page', () => {
+  test('The copy that is dragged is held', async () => {
+    await showArrange({ categories: [CUISINE, MAISON, TECH, DEV] }, 'Tech');
+    // The shelves are under it.
+    const before = raisedIn(screen.root!);
+
+    expect(await putFinger('Tech')).toBe(true);
+    await moveFinger({ on: 'Cuisine' });
+
+    const copy = screen.getByTestId('arrange-copy', { includeHiddenElements: true });
+    const added = () => raisedIn(screen.root!).filter((host) => !before.includes(host));
+    expect(added().map(({ props }) => props.testID)).toEqual(['arrange-copy']);
+    expect(levelOf(copy)).toBe('held');
+    expect(layersOf(copy)).toHaveLength(1);
+
+    await liftFinger();
+    expect(added()).toHaveLength(0);
+    expect(raisedIn(screen.root!)).toHaveLength(before.length);
   });
 });
 

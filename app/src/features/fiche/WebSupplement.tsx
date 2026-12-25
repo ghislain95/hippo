@@ -128,6 +128,7 @@ function Site({ page: { url, text, label }, lead, onOpen }: SiteProps) {
       accessibilityRole="link"
       accessibilityLabel={label}
       onPress={() => onOpen(url)}
+      drop={null}
       style={({ pressed }) => [size, { opacity: pressed ? 0.6 : 1 }]}
     >
       {name}

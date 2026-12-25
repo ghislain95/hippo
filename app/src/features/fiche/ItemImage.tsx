@@ -5,6 +5,7 @@ import type { components } from '@/api/schema.gen';
 import { useFailedImage } from '@/features/offline/useFailedImage';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/motion/Pressable';
+import { ON_PICTURE } from '@/ui/onPicture';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -58,7 +59,9 @@ export function ItemImage({ asset, label }: { asset: Asset; label: string }) {
         accessibilityRole="button"
         accessibilityLabel={imageTexts.enlarge}
         onPress={() => setFull(true)}
-        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+        drop={ON_PICTURE}
+        // Round as the image: its drop is cut like it.
+        style={({ pressed }) => ({ borderRadius: theme.radius.card, opacity: pressed ? 0.6 : 1 })}
       >
         <Image
           testID="item-image"

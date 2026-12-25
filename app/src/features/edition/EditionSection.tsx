@@ -61,7 +61,7 @@ export function EditionSection({
   return (
     <View style={{ gap: theme.spacing.sm }}>
       <View style={{ gap: theme.spacing.xxs }}>
-        <Title size="subheading" accessibilityRole="header">
+        <Title size="subheading" accessibilityRole="header" rises="part">
           {texts.title}
         </Title>
         {titlesOnly ? (

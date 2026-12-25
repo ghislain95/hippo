@@ -6,6 +6,7 @@ import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useFollows } from '@/features/offline/useFollows';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/motion/Pressable';
+import { RaisedGroup } from '@/ui/RaisedGroup';
 import { Screen } from '@/ui/Screen';
 import { StateMessage } from '@/ui/StateMessage';
 import { ThemedText } from '@/ui/ThemedText';
@@ -64,16 +65,7 @@ function Part({ title, rows }: { title: string; rows: ListRow[] }) {
       >
         {title}
       </ThemedText>
-      <View
-        style={[
-          styles.group,
-          {
-            borderRadius: theme.radius.card,
-            borderColor: theme.colors.border,
-            backgroundColor: theme.colors.surface,
-          },
-        ]}
-      >
+      <RaisedGroup>
         {rows.map(({ follow, caption, fresh }, index) => (
           <Pressable
             key={follow.id}
@@ -83,6 +75,7 @@ function Part({ title, rows }: { title: string; rows: ListRow[] }) {
             onPress={() =>
               router.navigate({ pathname: '/follows/[id]', params: { id: follow.id } })
             }
+            drop={null}
             style={({ pressed }) => [
               styles.row,
               {
@@ -110,16 +103,12 @@ function Part({ title, rows }: { title: string; rows: ListRow[] }) {
             <Icon name="chevron.right" />
           </Pressable>
         ))}
-      </View>
+      </RaisedGroup>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  group: {
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
   row: {
     alignItems: 'center',
     flexDirection: 'row',

@@ -61,6 +61,7 @@ export function FailureRow({ entry, offline }: Props) {
         onPress={() =>
           router.dismissTo({ pathname: '/(tabs)/(today)/item/[id]', params: { id: entry.id } })
         }
+        drop={null}
         style={({ pressed }) => [
           stacked ? styles.itemStacked : styles.item,
           {
@@ -123,6 +124,7 @@ function RetryButton({ label, sending, disabled, onPress }: RetryProps) {
       disabled={disabled}
       onPress={onPress}
       hitSlop={theme.spacing.sm}
+      drop={null}
       style={({ pressed }) => ({
         justifyContent: 'center',
         minHeight: theme.sizes.target,

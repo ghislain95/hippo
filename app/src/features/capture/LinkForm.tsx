@@ -79,6 +79,7 @@ export function LinkForm({
           accessibilityState={{ disabled }}
           disabled={disabled}
           onPress={paste}
+          drop={null}
           style={({ pressed }) => [
             styles.paste,
             {
