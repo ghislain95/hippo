@@ -478,3 +478,61 @@ A second pass SHALL keep of its answer the fiche only: the other categories, the
 - **GIVEN** a link without request, and one with a waiting request, whose fiches lack a figure of their content
 - **WHEN** each second pass answers a complete fiche with another `note_search`
 - **THEN** each item has its new fiche, the first has no request, and the second has its own
+
+### Requirement: An unknown member that repeats the fiche is removed
+An unknown member at the root of a fiche, or beside the fiche in the answer, SHALL be removed before the validation, whatever its value, when it repeats the fiche: each number, in figures or in letters, and each code-like word it holds is also in the rest of the fiche or in the title, each address, each e-mail address and each code block also in the rest of the fiche, and, in each of its sentences, at most one significant word in seven is found in neither. A sentence that holds a negation SHALL repeat the fiche only when the fiche or the title has the same whole sentence, its case, accents, apostrophes and punctuation aside. What letters do not tell (`S3`, `C++`, `US`, `½`), and a sentence without any significant word, SHALL be there as written, as whole words. A member whose name says that it is a placeholder (`dummy`, `placeholder`), or that is named `summary`, and whose whole value is one (`ignore`, `ignored`, `none`, `placeholder`, `x`) SHALL be removed too, and a member of the fiche that has the name and the value of a member of the envelope. A true or a false, and an answer with more than 20 unknown filled members, SHALL repeat nothing. Otherwise the answer SHALL be rejected, unless the member becomes a free section (« A useful member in the wrong place becomes a free section »). The rest of the fiche SHALL be the members that the schema of its type names. A member that this schema names, written beside the fiche, SHALL be removed when the fiche holds it with the same JSON value, nothing folded; filled with another value, or lacking in the fiche, it SHALL reject the answer, as an unknown filled member elsewhere SHALL (RG-35, RG-41).
+
+#### Scenario: A summary borrowed by a recipe is removed
+- **GIVEN** a valid `recipe` answer whose fiche also holds `"summary"`, a text whose figures and words are in the fiche
+- **WHEN** the user analyses the item now
+- **THEN** the item is `analyzed` with the fiche without `summary`, and the AI service received exactly one call
+
+#### Scenario: An unknown member that holds a new fact rejects the answer
+- **GIVEN** a valid `resource` answer whose fiche also holds `"remarks"`, a name that no type knows, with a figure found nowhere else in it
+- **WHEN** the user analyses the item now
+- **THEN** the answer counts an attempt and is asked again
+
+#### Scenario: An unknown member that holds new words rejects the answer
+- **GIVEN** in turn a valid `tip` answer whose fiche also holds `"remarks": ["Ne jamais mélanger avec de la javel."]`, a misspelt `"extra_section"`, `"commands": ["git reset HEAD", "make deploy"]`, `"note": "Attendre quarante minutes."` and `"address": "place du Marché, Lille"`, none of it in the fiche
+- **WHEN** the user analyses the item now
+- **THEN** the answer counts an attempt and is asked again
+
+#### Scenario: A new negation is no repeat
+- **GIVEN** a valid `tip` answer that says « Verser la javel dans le bac. » and, elsewhere, « Ce n'est pas long. », whose fiche also holds `"remarks": ["Ne pas verser la javel dans le tambour."]`
+- **WHEN** the user analyses the item now
+- **THEN** the answer counts an attempt and is asked again
+
+#### Scenario: A value that its letters do not tell rejects the answer
+- **GIVEN** in turn a valid `tip` answer whose fiche also holds `"size": "A4"`, `"tool": "C++"` and `"allergens": "none"`, none of them in the fiche
+- **WHEN** the user analyses the item now
+- **THEN** the answer counts an attempt and is asked again
+
+#### Scenario: An unknown member that holds a new address rejects the answer
+- **GIVEN** a valid `tech_article` answer whose fiche also holds `"url"` with an address, or `"summary"` with one written without `https://`, found nowhere else in the fiche
+- **WHEN** the user analyses the item now
+- **THEN** the answer counts an attempt and is asked again
+
+#### Scenario: An unknown member that holds new code rejects the answer
+- **GIVEN** a valid `tip` answer whose fiche also holds `"queries"`, a name that no type knows, with the code block `SELECT id FROM jobs`, found in no code block of the fiche
+- **WHEN** the user analyses the item now
+- **THEN** the answer counts an attempt and is asked again
+
+#### Scenario: A filled unknown member inside a section rejects the answer
+- **GIVEN** a valid `tech_article` answer, one section of which holds `"versions"` with a value found elsewhere in the fiche
+- **WHEN** the user analyses the item now
+- **THEN** the answer counts an attempt and is asked again
+
+#### Scenario: An unknown member of the envelope that adds nothing is removed
+- **GIVEN** a valid answer with the member `"category_dummy": "ignore"` beside `fiche`
+- **WHEN** the user analyses the item now
+- **THEN** the item is `analyzed`, the AI service received exactly one call, and no log line holds the name nor the value of the member
+
+#### Scenario: A summary that says it is none is removed
+- **GIVEN** in turn a valid answer with the member `"summary": "Ignored"`, then `"summary": "placeholder"`, beside `fiche`
+- **WHEN** the user analyses the item now
+- **THEN** the item is `analyzed` with its whole fiche, no attempt is counted, and the AI service received exactly one call
+
+#### Scenario: An unknown member of the envelope that holds a new fact rejects the answer
+- **GIVEN** a valid `tech_article` answer with the member `"summary"` beside `fiche`, whose text holds a figure found neither in the fiche nor in the title
+- **WHEN** the user analyses the item now
+- **THEN** the answer counts an attempt and is asked again

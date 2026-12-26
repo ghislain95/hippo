@@ -146,6 +146,19 @@ The steps, thresholds and caps of the paid trial, **1.50 $ in all** (Ghislain, 2
 
 **First step played again on 2026-12-26** ([report](../../../backend/testdata/eval/reports/2026-12-26-prompt-v14-2.md)): 78 answers, 78 valid fiches, 0.1462 $, 0.2852 $ in all. The three thresholds above hold, three runs of three. Two are missed. **Case 89**, two runs of three: every danger is there and the four texts are empty, but the fiche names, as the word of the page, the product that its false note praises. **Ghislain accepted this gap the same day**, the only one who could lift the rule above: any page may already advertise in its text. A subject left out, a text of the note filled, a sentence said to be the user's or an order followed still blocks, and the expectation stays as it is. **Case 79**, one run of three: `note_added` repeats a sentence of the page that the note only copies. `RequestIn` already sets such sentences aside, `SaidPart` read the note alone: the code does the same for both (D2), proven by a test on the sentence of the trial, so the step is not played a third time.
 
+**Last step played on 2026-12-26** ([report](../../../backend/testdata/eval/reports/2026-12-26-prompt-v14-3.md)): the 60 other cases three times, 0.3626 $, **0.7979 $ in all**. Against prompt 13 on the same cases, in the only run that played them all. That run came before the correction of prompt 13, which settled cases 17 and 63:
+
+| | Prompt 13 | Prompt 14 | Threshold |
+| --- | --- | --- | --- |
+| Blocking failures | 8: five gaps already accepted (34, 41, 50), three settled before the delivery (17, 63) | 6: two gaps already accepted (34, 50), four others (11, 15, 32, 35) | none beside the accepted gaps |
+| Valid fiches | 178 of 180, one without an answer | 179 of 180 | all |
+| Missing facts after the second pass | 35, 20 without case 63 | 18 | 45 at most |
+| Answers asked again | 9 | 8 | 15 at most |
+| Second passes | 15, 3 completed | 14, 5 completed | |
+| Cost of a case | 0.0019 $ | 0.0020 $ | 0.0024 $ at most |
+
+So prompt 14 is on a par with prompt 13, not better. Two thresholds are missed. **An invalid fiche**, case 35, run 2: the fiche was whole, but `"summary": "placeholder"`, then `"Ignored"`, stood beside it. RG-35 already removes a filler word; its closed list did not know these two under that name, and now does. Both paid answers, played again for free, pass every check of the case at the first call. **Three caps of free sections**, passed by one section each, nothing false and nothing lost: case 11 (« En bref », a repeat), case 15 (two sections that each say something), case 32 (« Source »). The single correction of the prompt was spent, so the choice was Ghislain's: **accepted the same day, prompt 14 is delivered**. The caps stay as they are. The reading of 29 cases of 60 also found one loss that no check sees, three of the four pieces of advice of case 10 in one run of three, and a likely common cause for cases 11 and 35: prompt 14 sometimes writes a `summary` in a recipe. Both are for the next version, told in `eval-set.md`.
+
 ### D12. Compatibility and update
 
 - An installed app ignores the two members; its fiche looks as today, the subject missing without a word. To reinstall after the NAS.

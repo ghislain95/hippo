@@ -317,6 +317,7 @@ func TestRepairRepeated(t *testing.T) {
 	}{
 		{"a word", `"category_dummy":"ignore"`, "", 1},
 		{"a word, beside an empty member of the fiche", `"category_fix_placeholder":"none"`, `,"key_points":[]`, 2},
+		{"a summary that says it is none", `"summary":"Ignored"`, "", 1},
 		{"a summary whose figures the fiche and the title hold", `"summary":"Vannelle 0.9.2 : refus HTTP 429."`, "", 1},
 		{"one beside the fiche, one in it", `"summary":"HTTP 429."`, `,"key_points":["HTTP 429."]`, 2},
 		{"a new figure", `"remark":"HTTP 503."`, "", 0},

@@ -23,9 +23,10 @@ const newWordsShare = 7
 
 // placeholders are the values by which the model filled a member it made up, under a name that says so:
 // category_dummy, category_fix_placeholder. The list is closed: those seen in the gate runs. Elsewhere
-// they may mean something: « allergens: none ».
+// they may mean something: « allergens: none ». A summary, which the model borrows from another type, is
+// never one of these words alone.
 var (
-	placeholders     = wordSet("ignore none x")
+	placeholders     = wordSet("ignore ignored none placeholder x")
 	placeholderNames = wordSet("dummy placeholder")
 )
 
@@ -127,7 +128,8 @@ func (r repeated) repeats(borrowed json.RawMessage) bool {
 func isPlaceholder(members map[string]any) bool {
 	for name, value := range members {
 		text, ok := value.(string)
-		named := slices.ContainsFunc(strings.Split(strings.ToLower(name), "_"), func(part string) bool { return placeholderNames[part] })
+		named := name == "summary" ||
+			slices.ContainsFunc(strings.Split(strings.ToLower(name), "_"), func(part string) bool { return placeholderNames[part] })
 		if !ok || !named || !placeholders[strings.ToLower(strings.TrimSpace(text))] {
 			return false
 		}

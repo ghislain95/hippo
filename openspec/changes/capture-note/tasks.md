@@ -53,7 +53,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 - [x] 7.1 `DRY_RUN=1` for each step of the plan of `docs/prompt/eval-set.md`; likely and highest costs written here. Nothing sent. First step: 0.17 $ likely, 0.21 $ at most; it cost 0.1390 $, then 0.1462 $. Last step: 0.37 $ likely, 0.45 $ at most. The dry run of the last step says 1.19 $, because it prices every call without the cache; at the real cost of the first step, 0.0019 $ an answer, its 180 answers cost about 0.34 $.
 - [x] 7.2 **Stop: Ghislain launches the first step himself**, under its cap. Every fiche read, the two texts and what Hippo emptied.
 - [x] 7.3 A wording that blocks is corrected and its cases played again, within the 1.50 $ of the whole trial, each run launched by Ghislain.
-- [ ] 7.4 **Stop: Ghislain launches the last step**, every case, against the thresholds of the plan. The sum of all the runs stays at 1.50 $ at most, those of group 17 included. Last of all: after 17.4.
+- [x] 7.4 **Stop: Ghislain launches the last step**, every case, against the thresholds of the plan. The sum of all the runs stays at 1.50 $ at most, those of group 17 included. Last of all: after 17.4.
 - [ ] 7.5 Reports in `backend/testdata/eval/reports/`; the figures against prompt 13 (blocking failures, missing facts, second passes, cost) in `design.md` and in the pull request.
 
 ## 8. The app

@@ -37,7 +37,7 @@ On 2026-12-26 he goes further: « profiter de la puissance de l'IA […] pour qu
 - No instruction on the form of a fiche (its length, its language, its tone), nor on several items at once.
 - No request without a new analysis: changing the note offers one, and starts none.
 - No verdict in a comparison, no comparison with more than three fiches, none with a private one; no request for a note item, a link kept alone or a link that could not be read.
-- No button to confirm a question before it leaves (Ghislain, 2026-12-26); no wider editing of a fiche, of its title or of its parts: story E7-07.
+- No button to confirm a question before it leaves (Ghislain, 2026-12-26); no wider editing of a fiche, of its title or of its parts: story E7-08.
 - The voice, the choice of the pictures and the reading of the screen of a reel do not get the note (RG-106, RG-107): the transcript and the screen keep everything.
 - The web search and the comparison of two fiches that Hippo does by itself do not change: they get neither text, nor a word that only the note has (RG-143, RG-144).
 
