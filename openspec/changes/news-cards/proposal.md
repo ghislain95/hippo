@@ -49,6 +49,7 @@ None.
 
 - `story-screen`: the cards side by side, what makes an event read, the place and its menu, the bar of actions, keeping and its undoing from the bar, « Pas pour moi » and « Annuler », the head of a card, the last card, the movements, VoiceOver.
 - `follow-screens`: « Suivre » and « Suivie » in the bar, what the card says of them.
+- `edition-gestures`: without network too, the message of a keeping names its medium and says whether there will be a fiche.
 - `card-opening`: a line of the edition grows, goes back into itself or into none, and settles.
 - `edition-screen`: the list follows the card in front, « J'ai terminé » on the last card, the sea at the end.
 - `floating-bars`: the tabs come back as an event closes; its bar holds four actions in one glass, goes down on the last card, and is not there at the accessibility sizes.

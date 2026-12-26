@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useSeen } from '@/features/navigation/useSeen';
@@ -13,12 +12,11 @@ import { useTheme } from '@/ui/theme/useTheme';
 import { useToastRoom } from '@/ui/Toast';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
-import { hasPager, type Walk } from './navigation';
+import type { Walk } from './cards';
 import type { EditionStory } from './stories';
 import { controlLabel, placeText, storyTexts } from './texts';
 
 type Props = {
-  /** With nothing to say (`hasPager`), the bar goes down as it was. */
   walk: Walk;
   onGo: (story: EditionStory) => void;
   /** Its height (`useBarHeight`): the screen leaves as much free under its content. */
@@ -28,22 +26,17 @@ type Props = {
 
 /**
  * The bar at the bottom of the screen of an event (RG-122, RG-133, edition-redesign design D11):
- * « Précédente », its place among the events not dismissed, « Suivante », in one pill of glass over
+ * « Précédente », the place of the card in front among the others, « Suivante », in one pill of glass over
  * what scrolls; the first has no « Précédente », the last no « Suivante ». At the accessibility text
  * sizes the arrows are alone, where their names would go to many lines (glass-bars design D5).
  */
 export function StoryPager({ walk, onGo, height, onHeight }: Props) {
   const theme = useTheme();
   const control = useBarControlSize();
-  const says = hasPager(walk);
-  const [said, setSaid] = useState(walk);
-  if (says && said !== walk) {
-    setSaid(walk);
-  }
-  const { previous, next, place, count } = says ? walk : said;
-  useToastRoom(useSeen() && says ? height : 0);
+  const { previous, next, place, count } = walk;
+  useToastRoom(useSeen() ? height : 0);
   return (
-    <FloatingBar testID="story-pager" onHeight={onHeight} gone={!says}>
+    <FloatingBar testID="story-pager" onHeight={onHeight}>
       <Glass
         radius={control / 2}
         // As close as it takes for the names to hold on one line at the largest standard text size.
@@ -62,12 +55,10 @@ export function StoryPager({ walk, onGo, height, onHeight }: Props) {
             />
           )}
         </View>
-        {place === null ? null : (
-          // Not `textMuted`: it is under 4.5:1 on dark glass.
-          <ThemedText size="caption" style={styles.place}>
-            {placeText(place, count)}
-          </ThemedText>
-        )}
+        {/* Not `textMuted`: it is under 4.5:1 on dark glass. */}
+        <ThemedText size="caption" style={styles.place}>
+          {placeText(place, count)}
+        </ThemedText>
         <View style={[styles.side, styles.end]}>
           {next === null ? null : (
             <PagerButton

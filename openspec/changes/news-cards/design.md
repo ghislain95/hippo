@@ -48,7 +48,7 @@ The route stays `editions/[date]/[story]`, so the widget, the links and « Ouvri
 | `EndCard.tsx` | The last card (D8) |
 | `cardInFront.ts` | What the list under the cards has to know (D10) |
 
-**The route names the event in front**, by `router.setParams`, as today, at each stop (D5). An event the route names without the cards having told it (a link touched while they are open) is brought in front without animation, and marks no card between. The last card changes nothing in the route.
+**The route names the event in front**, at each stop (D5), by `setParams` of its own navigation: `router.setParams` writes in the route that has the focus, which may be a screen above. One screen for an edition (`dangerouslySingular`, on the date): a link to another of its events brings its card, and adds no screen. An event the route names without the cards having told it (a link touched while they are open) is brought in front without animation, and marks no card between. The last card changes nothing in the route.
 
 ### D2. Gestures: three scroll views, no gesture of ours
 
@@ -209,9 +209,9 @@ How:
 
 Today `useStoryActions` undoes with the latest state of its line (`undoBy`, a ref), and « Ne plus garder » asked while the capture is on its way waits in an effect. Both suppose that the line is still there, and still the same event. In the cards, the event in front changes under the message, and the screen may be left before it goes.
 
-So each « Annuler » is given what it undoes when the action is done: the address for a keeping, the identifier for a follow (`engine.follow` gives it back; `useFollow` hands it on), the event and its state for a mark, as today. Undoing a keeping reads the page again at the touch (`useKeeping().pageOf`, over `keptPages`), and waits for an answer on its way through the subscription of the engine. The ref and the effect go: one hook for the card in front, and the lines gain the same.
+So each « Annuler » is given what it undoes when the action is done: the address for a keeping, the event for a follow, the event and its state for a mark, as today. A follow is found again at the touch, by the place of its event, never by the identifier it was made with: when the other iPhone had followed first, the server answers with its follow and ours is dropped. Undoing a keeping reads the page again at the touch (`useKeeping().pageOf`, over `keptPages`), and waits for an answer on its way through the subscription of the engine. The ref and the effect go: one hook for the card in front, and the lines gain the same.
 
-`ActionBar` tells the cards when « Annuler » is touched, and they bring that event in front: otherwise nothing on the screen would show it. Once the screen is left, only the undoing is done.
+`useStoryActions`, which makes the message, tells the cards which event « Annuler » was touched for, and they bring it in front: otherwise nothing on the screen would show it. Once the screen is left, only the undoing is done.
 
 Rejected: a hidden component for each event acted on (it dies with the screen); taking the message away with the screen (keeping, then leaving, then changing one's mind is what « Annuler » is for).
 
@@ -282,7 +282,7 @@ In `docs/metier.md`, in French, at the start of group 2, each followed by *(Reto
 
 **Not changed**: RG-134 (« l'écran de l'événement aussi » gives every action, still true), RG-129 and RG-136 (a title opens the screen of the event, which marks it read), RG-124, RG-137. ADR-0057 holds: one bar, one glass, at most one main action.
 
-Other texts that name the place of these buttons, corrected by the group that moves them: `docs/spec-v1.md` (« L'écran de l'événement », « Garder », « Suivre », « L'écran d'une suite », « Message »), `docs/glossary.md` (« Écran de l'événement », « Carte d'un événement », « Devant », « Garder »), `docs/dev/conventions-app.md` (« Garder une nouvelle », « Suivre une nouvelle », the route of an event, « Une seule liste d'actions »), `docs/backlog.md` (E10-15). The « Purpose » of `openspec/specs/follow-screens` says « under « Garder » »: a delta cannot change it, so it is corrected when the change is archived. `edition-gestures`, `news-keeping` and `news-following` need no delta: they name the messages, the lines and the server, not the place of a button.
+Other texts that name the place of these buttons, corrected by the group that moves them: `docs/spec-v1.md` (« L'écran de l'événement », « Garder », « Suivre », « L'écran d'une suite », « Message »), `docs/glossary.md` (« Écran de l'événement », « Carte d'un événement », « Devant », « Garder »), `docs/dev/conventions-app.md` (« Garder une nouvelle », « Suivre une nouvelle », the route of an event, « Une seule liste d'actions »), `docs/backlog.md` (E10-15). The « Purpose » of `openspec/specs/follow-screens` says « under « Garder » »: a delta cannot change it, so it is corrected when the change is archived. `news-keeping` and `news-following` need no delta: they name the lines and the server, not the place of a button. `edition-gestures` has one for a message only: without network it named neither the medium nor the fiche, which RG-125 asks « dans tous les cas ».
 
 ## Vocabulary
 

@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useSyncSelector } from '@/features/offline/useSyncState';
@@ -31,9 +32,23 @@ export function KeptLine({ story, kept, focused, onShown, onUndo }: Props) {
   const theme = useTheme();
   const router = useRouter();
   const offline = useSyncSelector((state) => state.kind === 'offline');
-  const { undo, undoing } = useUndoKeep(kept.page, onUndo);
+  const { undo, undoing } = useUndoKeep();
+  // Not a state: a second press may come before the next drawing.
+  const pressed = useRef(false);
   const text = useFocusOnShown(focused, onShown);
   const { title, detail, itemId, canUndo } = keptView(kept, { offline });
+
+  const press = async () => {
+    if (pressed.current) {
+      return;
+    }
+    pressed.current = true;
+    onUndo(true);
+    if (!(await undo(kept.page.url))) {
+      onUndo(false);
+    }
+    pressed.current = false;
+  };
 
   return (
     <KeepBox>
@@ -59,7 +74,7 @@ export function KeptLine({ story, kept, focused, onShown, onUndo }: Props) {
           label={keepTexts.undo}
           accessibilityLabel={controlLabel(keepTexts.undo, story)}
           disabled={undoing}
-          onPress={undo}
+          onPress={() => void press()}
         />
       ) : null}
       {itemId === null ? null : (

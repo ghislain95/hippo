@@ -6,9 +6,10 @@ import { act } from 'expo-router/testing-library';
 
 import { AccessibilityInfo } from 'react-native';
 
-import { anEdition } from '@/features/offline/__fixtures__/builders';
+import { anEdition, followHeadOf } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import { alertsShown, goBack, press } from '@/testing/renderApp';
+import { writeAnswers } from '@/testing/fakeWrites';
+import { alertsShown, goBack, press, settle } from '@/testing/renderApp';
 
 import {
   DAY,
@@ -215,6 +216,29 @@ describe('« Ne plus suivre » stops at once, and the follow can be taken up aga
     expect(
       top().getByRole('button', { name: /^Suivie 1 du 2026-12-16, Arrêtée le 16 décembre/ }),
     ).toBeVisible();
+  });
+
+  test('stopped while it is sent, the follow of the other iPhone is too', async () => {
+    const server = new FollowServer();
+    const app = await showFollowing(server);
+    await press(story('Corval'));
+    const held = app.writes.hold();
+    app.writes.answer(held.answer);
+    await pressAndWait(control('Suivre'));
+    await pressAndWait(control('Ne plus suivre'));
+    // At once, without waiting for the answer.
+    expect(offers('Suivre')).toBe(true);
+
+    const other = followOf(DAY, 2);
+    server.follows.push(other);
+    held.release(writeAnswers.ok(followHeadOf(other)));
+    await settle();
+    await settle();
+
+    expect(followsSent(app).slice(1)).toEqual([
+      { method: 'PATCH', path: `/api/follows/${other.id}`, body: { stopped: true } },
+    ]);
+    expect(offers('Suivre')).toBe(true);
   });
 
   test('a next step whose followed event the copy does not hold: « Ne plus suivre », then « Suivre »', async () => {

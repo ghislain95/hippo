@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { listCategories } from '@/features/offline/queries';
 import { useItemWrites } from '@/features/offline/useItemWrites';
 import { useOfflineDatabase } from '@/features/offline/useSyncState';
-import { useToast } from '@/ui/Toast';
+import { UNDO_AFTER_MS, useToast } from '@/ui/Toast';
 
 import { findInTree } from '../categoryChanges';
 import { leftEmpty, type Created, type Library } from '../creation';
@@ -22,9 +22,6 @@ import {
 import { oneLine } from '../names';
 import { sameTags } from '../tagChoice';
 import type { Draft } from './useFilingDraft';
-
-/** As under the cards of « À lire »: the second of a double touch on the button would undo it. */
-const UNDO_AFTER_MS = 400;
 
 /** What the item was when the sheet opened, and what it is, with what was kept. */
 type Written = { before: Draft; after: Draft };

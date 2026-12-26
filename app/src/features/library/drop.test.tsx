@@ -43,6 +43,7 @@ import { holdPress, liftPress, takeByScroll, wait } from '@/testing/press';
 import { Button } from '@/ui/Button';
 import { CATEGORY_PALETTE } from '@/ui/categoryPalette';
 import { categoryFill, contrast } from '@/ui/colour';
+import { BarAction } from '@/ui/glass/BarAction';
 import { BarButton } from '@/ui/glass/BarButton';
 import { dropOf } from '@/ui/motion/movements';
 import { INK, ON_PICTURE } from '@/ui/onPicture';
@@ -129,6 +130,18 @@ const FADES: Record<string, ReactElement> = {
     />
   ),
   'a bar on glass': <BarButton kind="glass" icon="book" label="Lu" onPress={nothing} />,
+  'an action of a bar': (
+    <BarAction
+      icon="bookmark"
+      word="Garder"
+      colour="text"
+      done={false}
+      label="Garder, Lorme"
+      hint="Octet, avec sa fiche la nuit prochaine."
+      count={0}
+      onPress={nothing}
+    />
+  ),
   'its main action': <BarButton kind="ink" icon="book" label="Terminer" onPress={nothing} />,
 };
 

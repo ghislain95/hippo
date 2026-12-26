@@ -139,6 +139,11 @@ On the card of an event, one floating bar SHALL give its four actions, « Garder
 - **WHEN** a swipe brings the second, then « Annuler » is touched; and again with « Suivre », then with « Pas pour moi »
 - **THEN** each time the first event alone was put back as it was, its card came back in front, and nothing was done to the second
 
+#### Scenario: « Annuler » stops a follow the other iPhone had made
+- **GIVEN** an event followed on the other iPhone, which this one does not know yet
+- **WHEN** « Suivre » is touched, the server answers with the follow of the other iPhone, then « Annuler » is touched
+- **THEN** the follow the server holds is stopped, and the event is no longer followed
+
 #### Scenario: « Annuler » works once the cards are closed
 - **GIVEN** an event just kept from its card, its capture being sent
 - **WHEN** the screen is left, « Annuler » touched, then the server answers

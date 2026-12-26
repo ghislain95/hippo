@@ -322,6 +322,8 @@ export const storyTexts = {
   next: 'Suivante',
   dismiss: 'Pas pour moi',
   dismissHint: "L'écarte de l'édition.",
+  /** Above the title of a dismissed event, while its card is there (RG-133). */
+  dismissed: 'Écartée',
   titlesOnly: `Titres des médias, sans texte de l'IA.`,
   readByAi: "Lu par l'IA",
   titleOnly: `Titre seul${NO_BREAK_SPACE}: son site refuse l'IA`,

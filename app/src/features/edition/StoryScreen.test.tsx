@@ -1,14 +1,15 @@
 // The screen of an event (story-screen, edition-redesign design D11): how it opens and marks the
 // event read, who wrote its text, the tags of its sentences, its media, « Pas pour moi », the way to
-// its neighbours, and how VoiceOver and the text sizes read it. On the app's real routes, a real
-// copy and a real queue; every title and medium is fictitious.
+// its neighbours by the bar, and how VoiceOver and the text sizes read it. The cards themselves are in
+// `StoryCards.test.tsx`. On the app's real routes, a real copy and a real queue; every title and medium
+// is fictitious.
 import { fireEvent, within } from 'expo-router/testing-library';
 import { AccessibilityInfo, Linking } from 'react-native';
 
 import { anEdition, type EditionStory } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { captureConsole } from '@/testing/captureConsole';
-import { writeAnswers } from '@/testing/fakeWrites';
+import { turnBy, turnWith } from '@/testing/cards';
 import { holdPress, liftPress } from '@/testing/press';
 import {
   followLink,
@@ -20,8 +21,6 @@ import {
   styleOf,
   textOf,
   topBarItems,
-  type App,
-  type AppOptions,
 } from '@/testing/renderApp';
 import tokens from '@/ui/theme/tokens.json';
 
@@ -44,59 +43,23 @@ import {
   top,
 } from './__fixtures__/edition';
 import { accepts, refuses } from './__fixtures__/keep';
+import {
+  barText,
+  GONE,
+  pager,
+  placeShown,
+  queued,
+  readOf,
+  shownTitle,
+  silent,
+} from './__fixtures__/story';
 
 const nb = '\u00a0';
 const { light } = tokens.colors;
-const GONE = "Cette édition n'est plus disponible.";
 const openURL = () => jest.mocked(Linking.openURL);
 const plain = (text: string) => text.replaceAll(nb, ' ');
-
-/** A server that does not answer the writes either. */
-const silent: AppOptions['writes'] = (writes) => {
-  writes.fallback = () => writeAnswers.noAnswer();
-};
-/** The marks waiting in the queue. */
-const queued = async (app: App) =>
-  (await app.marks.all()).map(({ storyId, field, value }) => ({ storyId, field, value }));
-/**
- * The item at the right of the bar: what VoiceOver says it does, without the event it names, and
- * its symbol, the bar drawing the icon alone.
- */
-const barText = () =>
-  topBarItems('today').map(
-    ({ accessibilityLabel, sfSymbolName }) =>
-      `${accessibilityLabel?.split(',')[0]} (${sfSymbolName})`,
-  );
 const MARK_UNREAD = 'Marquer non lue (envelope.badge)';
 const MARK_READ = 'Marquer lue (envelope.open)';
-/** The title of the event shown. */
-const shownTitle = () =>
-  String(
-    top()
-      .getAllByRole('header')
-      .map((node) => node.props.accessibilityLabel)
-      .find((label) => label !== undefined),
-  );
-/** « 3 sur 9 » at the bottom; null without it. */
-const placeShown = () => {
-  const bar = top().queryByTestId('story-pager');
-  const place = bar === null ? null : within(bar).queryByText(/ sur /);
-  return place === null ? null : textOf(place);
-};
-const pager = (name: 'Précédente' | 'Suivante') =>
-  within(top().getByTestId('story-pager')).queryByRole('button', {
-    name: new RegExp(`^${name}, `),
-  });
-/** Whether what slides is under the edge of the screen. */
-const isDown = (testID: string) => {
-  const { transform } = styleOf(top().getByTestId(testID, { includeHiddenElements: true }));
-  return (transform as [{ translateY: number }])[0].translateY > 0;
-};
-/** How many views of the page keep free the height of a bar, `height` points. */
-const roomsOf = (height: number) =>
-  top()
-    .getByTestId('story-screen')
-    .queryAll((node) => styleOf(node).height === height).length;
 /** The texts of the tags of the sentences, in order. */
 const tags = () =>
   top()
@@ -378,9 +341,9 @@ describe('« Précédente » and « Suivante » follow the edition without the d
 
     await press(story('Port de Lorme'));
     const seen = [[shownTitle(), placeShown(), pager('Précédente') === null]];
-    await press(pager('Suivante')!);
+    await turnBy(pager('Suivante')!);
     seen.push([shownTitle(), placeShown(), pager('Précédente') === null]);
-    await press(pager('Suivante')!);
+    await turnBy(pager('Suivante')!);
     seen.push([shownTitle(), placeShown(), pager('Suivante') === null]);
     await goBack();
 
@@ -393,55 +356,6 @@ describe('« Précédente » and « Suivante » follow the edition without the d
     expect(today().getByTestId('today-screen')).toBeVisible();
   });
 
-  test('An event without neighbour nor place has no bar', async () => {
-    await showEdition({
-      general: [aStory('Arvenel')],
-      story_states: [{ id: 1, read: true, dismissed: true }],
-    });
-
-    await followLink(`/editions/${DAY}/1`);
-    await settle();
-
-    expect(shownTitle()).toBe('Arvenel');
-    expect(top().queryByTestId('story-pager', { includeHiddenElements: true })).toBeNull();
-    expect(top().queryByTestId('page-fade', { includeHiddenElements: true })).toBeNull();
-    expect(roomsOf(52)).toBe(0);
-  });
-
-  test('The bar of an event that loses its last neighbour goes down, and nothing moves', async () => {
-    await setFontScale(1);
-    const general = [aStory('Arvenel'), aStory('Corval')];
-    const app = await showEdition({ general });
-    await setSafeArea({ bottom: 34, height: 874 });
-    // The other one is dismissed, and its message is still shown.
-    await press(story('Corval'));
-    await press(top().getByRole('button', { name: 'Pas pour moi, Corval' }));
-    await settle();
-    await press(story('Arvenel'));
-    await settle();
-    /** Whether the bar and its fade are down, and the room at the end of the text. */
-    const bar = () => [isDown('story-pager-way'), isDown('page-fade'), roomsOf(52)];
-    const underToast = () => toastBottom() - 34 - tokens.spacing.sm;
-    expect([placeShown(), ...bar(), underToast()]).toEqual(['1 sur 1', false, false, 1, 52]);
-
-    // Dismissed meanwhile on the other iPhone.
-    const story_states = [1, 2].map((id) => ({ id, read: true, dismissed: true }));
-    app.server.editions.kept = [anEdition(DAY, { general, story_states })];
-    await app.syncs({});
-
-    expect(shownTitle()).toBe('Arvenel');
-    // It goes down as it was, and VoiceOver no longer meets it.
-    expect([...bar(), underToast()]).toEqual([true, true, 1, 0]);
-    expect(top().queryByText('1 sur 1')).toBeNull();
-    expect(top().getByText('1 sur 1', { includeHiddenElements: true })).toBeTruthy();
-
-    await pressUndo();
-    await settle();
-
-    expect(bar()).toEqual([false, false, 1]);
-    expect(pager('Suivante')).toBeVisible();
-  });
-
   test('Suivante crosses the folded events', async () => {
     const app = await showEdition({ general: stories(8), tech: stories(1, 'Outil') });
     expect(today().getByRole('button', { name: 'Voir les 2 autres' })).toBeVisible();
@@ -449,16 +363,14 @@ describe('« Précédente » and « Suivante » follow the edition without the d
     await press(story('Actualité 6'));
     const seen = [];
     for (let i = 0; i < 3; i += 1) {
-      await press(pager('Suivante')!);
-      await settle();
+      await turnBy(pager('Suivante')!);
       seen.push(shownTitle());
     }
 
     expect(seen).toEqual(['Actualité 7', 'Actualité 8', 'Outil 1']);
     expect(app.pathname()).toBe(`/editions/${DAY}/9`);
-    expect(await queued(app)).toEqual(
-      [6, 7, 8, 9].map((storyId) => ({ storyId, field: 'read', value: true })),
-    );
+    await settle();
+    expect(await queued(app)).toEqual(readOf(6, 7, 8, 9));
   });
 });
 
@@ -532,6 +444,12 @@ describe('The screen gives « Garder », « Suivre » and « Pas pour moi »', (
     await settle();
 
     expect(scrollCommands()).toEqual([{ y: 1_200 + 34 - 874, animated: true }]);
+
+    // Where the text is longer, they come to the top of the card.
+    await fireEvent(page, 'contentSizeChange', 402, 2_400);
+    await press(top().getAllByTestId('source-tag')[0]!);
+    await settle();
+    expect(scrollCommands()).toEqual([{ y: 900 - tokens.spacing.sm, animated: true }]);
   });
 
   test('An event is dismissed from its screen', async () => {
@@ -737,8 +655,7 @@ describe('The screen is usable with VoiceOver and at any text size', () => {
     // The pill is not a button.
     expect(styleOf(pill())).toEqual(ground);
     expect(pill().props.isInteractive).not.toBe(true);
-    await liftPress(pager('Suivante')!);
-    await settle();
+    await turnWith(() => liftPress(pager('Suivante')!));
     expect(shownTitle()).toBe('Actualité 3');
   });
 
@@ -748,8 +665,7 @@ describe('The screen is usable with VoiceOver and at any text size', () => {
     await settle(50);
     focused();
 
-    await press(pager('Suivante')!);
-    await settle(50);
+    await turnBy(pager('Suivante')!);
 
     expect(focused()).toEqual(['Actualité 2']);
   });
