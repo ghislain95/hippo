@@ -29,5 +29,5 @@ Before starting: read RG-154, RG-12, RG-38, RG-147, ADR-0058, proposal.md and de
 ## 5. Integration
 
 - [ ] 5.1 `code-reviewer`, `/opsx:verify`, the targets of `make check` one by one, `make build-ios-sim`.
-- [ ] 5.2 The paid trial on fictional pictures, $0.05 at most, once `capture-note` is merged (agreed by Ghislain on 26 December 2026).
+- [ ] 5.2 The paid trial on fictional pictures (cases 90 to 93 of the eval set, `make eval-prompt CASES="90,91,92,93" MAX_USD=0.05`, likely $0.01), $0.05 at most, once `capture-note` is merged (agreed by Ghislain on 26 December 2026).
 - [ ] 5.3 `/dod-check`; the pull request without auto-merge, seen on the simulator before the merge.

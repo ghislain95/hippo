@@ -82,7 +82,7 @@ func TestCommittedCases(t *testing.T) {
 					}
 				}
 			}
-			if c.Input.Kind != "image" {
+			if c.Input.Image == "" { // what an image shows cannot be read here
 				source := strings.Join([]string{c.Input.URL, c.Input.SiteName, c.Input.Title, c.Input.Content, c.Input.Transcript, c.Input.ScreenText, c.Input.ScreenShown, c.Input.UserNote}, "\n")
 				for _, text := range c.Expected.MustContain {
 					if slices.Contains(askedByThePrompt, text) {

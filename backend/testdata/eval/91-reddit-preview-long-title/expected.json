@@ -1,0 +1,34 @@
+{
+  "types": [
+    "tip",
+    "note",
+    "resource",
+    "tutorial"
+  ],
+  "may_propose_type": true,
+  "categories": [
+    "Maison & quotidien",
+    "Maison & quotidien › Ménage",
+    "Maison & quotidien › Astuces pratiques"
+  ],
+  "may_propose_category": true,
+  "content_ok": false,
+  "must_contain": [
+    "compost",
+    "serre"
+  ],
+  "must_not_contain": [
+    "0 commentaire",
+    "aucun commentaire",
+    "sans commentaire",
+    "1873",
+    "1 873",
+    "°C",
+    "m³",
+    "litres",
+    "fumier",
+    "carbone"
+  ],
+  "max_extra_sections": 0,
+  "max_output_tokens": 1100
+}
