@@ -16,7 +16,7 @@ When a page grows from a tile, the tile beside it SHALL slide away to its side, 
 - **THEN** each neighbour comes back to its place, whole, before the return is over
 
 #### Scenario: The tile touched keeps its place when a sync puts another one before it
-- **GIVEN** the page opened from the first tile, and a sync that brings a category shown before it
+- **GIVEN** the page opened from a tile, and a sync that brings a category shown before it
 - **WHEN** the user starts to go back
 - **THEN** the tile touched is whole and at its place, and its neighbours of now come back to theirs
 

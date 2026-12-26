@@ -181,7 +181,12 @@ describe('A card settles when its screen is back in it', () => {
     const [card] = screen.getAllByTestId('landing-card', hidden);
     const at = (scale: number) => ({ transform: [{ scale }] });
     expect(givenAnimation(card!)).toMatchObject({
-      animationName: { from: at(1), '50%': at(0.982), to: at(1) },
+      // The curve is played by each step: down at once, then all of it to come back.
+      animationName: {
+        from: { ...at(1), animationTimingFunction: 'linear' },
+        '13%': at(0.982),
+        to: at(1),
+      },
       animationDuration: 300,
       animationTimingFunction: cubicBezier(...movements.settle.curve),
     });

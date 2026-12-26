@@ -63,6 +63,9 @@ export function partingOf(
   return { x: 0, y: Math.sign(lines) * share * ASIDE.line };
 }
 
+/** The very same at each frame: Reanimated writes a style again when it is another object. */
+const AT_HOME = { opacity: 1, transform: [{ translateX: 0 }, { translateY: 0 }] };
+
 /**
  * The style of a part of the shelves, `apart` from 0, whole and at its place, to 1. Without the tile
  * `touched`, everything is at its place.
@@ -70,10 +73,12 @@ export function partingOf(
 export function partedStyle(part: Part, touched: Place | null, apart: number) {
   'worklet';
   const way = touched === null ? null : partingOf(part, touched);
-  const gone = way === null ? 0 : apart;
+  if (way === null) {
+    return AT_HOME;
+  }
   return {
-    opacity: 1 - (1 - SEEN) * gone,
-    transform: [{ translateX: (way?.x ?? 0) * gone }, { translateY: (way?.y ?? 0) * gone }],
+    opacity: 1 - (1 - SEEN) * apart,
+    transform: [{ translateX: way.x * apart }, { translateY: way.y * apart }],
   };
 }
 

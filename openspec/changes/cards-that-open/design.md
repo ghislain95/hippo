@@ -93,7 +93,7 @@ Rejected: refreshing by the button only on that page, which would take a gesture
 
 ### D5. The card that settles
 
-- `ui/motion/Landing`, a view around the link and outside its source, with an optional `style` for the place it takes over (`DiveCard`, the tile). `movements.ts` gets `settle` (300 ms: 1 → 0.982 → 1, the OUT curve) and `ring` (620 ms: opacity 0.55 → 0, 22 points wider and higher).
+- `ui/motion/Landing`, a view around the link and outside its source, with an optional `style` for the place it takes over (`DiveCard`, the tile). `movements.ts` gets `settle` (300 ms: 1 → 0.982 → 1, a small shock then a soft return, as on the mock-up. It plays the OUT curve once over the 300 ms, while Reanimated plays it at each step: the bend is at 13 %, where OUT is halfway, with a straight line before it) and `ring` (620 ms: opacity 0.55 → 0, 22 points wider and higher).
 - It is armed when its card opens something by growing, and plays once at the landing, told by the progress of the transition (`useTransitionProgress`, native side `RNSScreen.mm:1935-1990`) after a `transitionStart {closing: false}`:
   - the progress passes 0.999, having been under 0.5 since that start: the card has landed;
   - but if it was still under 0.9 less than 120 ms before, a finger has just let go and the card still flies: the settling waits 240 ms;

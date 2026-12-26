@@ -215,14 +215,20 @@ export function dropOf(): CSSAnimationProperties {
 }
 
 /**
- * A card whose screen is back in it (`Landing`, cards-that-open design D5): down to 98 % of its size, and
- * back. Never with reduced motion: nothing grows from a card then.
+ * A card whose screen is back in it (`Landing`, cards-that-open design D5): a small shock down to 98 % of
+ * its size, then softly back. Reanimated plays the curve at each step, and not once over them all: the
+ * bend is where the curve is halfway, so that both steps make one movement. Never with reduced motion:
+ * nothing grows from a card then.
  */
 export function settleOf(): CSSAnimationProperties {
   const { duration, curve } = movement('settle');
   const at = (scale: number) => ({ transform: [{ scale }] });
   return {
-    animationName: { from: at(1), '50%': at(0.982), to: at(1) },
+    animationName: {
+      from: { ...at(1), animationTimingFunction: 'linear' },
+      '13%': at(0.982),
+      to: at(1),
+    },
     animationDuration: duration,
     animationTimingFunction: cubicBezier(...curve),
   };

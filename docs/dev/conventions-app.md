@@ -405,7 +405,7 @@ Comportement : [spec, « Fiche »](../spec-v1.md#fiche).
   | `firstReading` | 400 ms | ce qu'apporte la première lecture d'une fiche, et rien d'autre : 24 points et l'opacité, 60 ms entre deux |
   | `move` | 280 ms | un déplacement à l'écran |
   | `aside` | 460 ms | les voisines d'une tuile dont la page grandit : elles s'écartent, puis reviennent (`useParting`) |
-  | `settle` | 300 ms | une carte où son écran est revenu : 98,2 % de sa taille, puis entière (`settleOf`) |
+  | `settle` | 300 ms | une carte où son écran est revenu : 98,2 % de sa taille à 13 % du temps, puis entière (`settleOf`) : Reanimated joue la courbe à **chaque étape**, pas une fois sur le tout |
   | `ring` | 620 ms | le contour d'encre qui part alors de son bord (`ringOf`) ; long, mais léger, rare, et il ne retient rien |
   | `leave` | 280 ms | ce qu'un bouton envoie ailleurs : le départ se voit |
   | `sheet` | 420 ms | une grande surface |
