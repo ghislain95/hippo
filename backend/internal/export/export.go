@@ -1,8 +1,9 @@
 // Package export writes the Markdown export of GET /api/export (E4-10, RG-91, RG-92, ADR-0007):
 // a zip archive of every live item of a user, private ones included, one Markdown file per item
-// in the folder of its category, with its front matter, capture note, fiche, web supplement, links,
-// annotations and images, readable in Obsidian. The archive is written as a stream to the writer it is given:
-// items read by short pages, one image file copied at a time, nothing written to disk.
+// in the folder of its category, with its front matter, capture note and what the fiche made of it,
+// fiche, web supplement, links, annotations and images, readable in Obsidian. The archive is written
+// as a stream to the writer it is given: items read by short pages, one image file copied at a time,
+// nothing written to disk.
 //
 // It works in two phases (markdown-export design D1), so that a failure before the first byte
 // can still answer an error: Prepare reads the category tree and the first page; Run.Write
@@ -26,6 +27,7 @@ import (
 	"path"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/store"
@@ -314,7 +316,8 @@ func (r *Run) otherPaths(ctx context.Context, ids []int64) ([]string, error) {
 }
 
 // markdown writes the item's file (design D5): front matter, title, images, capture note or text,
-// fiche, what was found on the web, links with other fiches, annotations.
+// what the note adds, fiche, what the note left out, what was found on the web, links with other fiches,
+// annotations.
 func (r *Run) markdown(item store.ExportItem, categoryPath, otherPaths []string, depth int, images []openImage) string {
 	m := meta{
 		Title: item.Title, URL: item.URL, Type: item.TypeName, TypeKey: item.TypeKey, Category: categoryPath,
@@ -344,6 +347,9 @@ func (r *Run) markdown(item store.ExportItem, categoryPath, otherPaths []string,
 		}
 		parts = append(parts, label, userText(*item.UserNote))
 	}
+	if item.NoteAdded != nil {
+		parts = append(parts, "Noté par toi : "+aiInline(*item.NoteAdded))
+	}
 	if len(item.FicheJSON) > 0 && string(item.FicheJSON) != "null" {
 		fiche, ok := renderFiche(item.FicheJSON)
 		if !ok {
@@ -351,12 +357,24 @@ func (r *Run) markdown(item store.ExportItem, categoryPath, otherPaths []string,
 		}
 		parts = append(parts, fiche...)
 	}
+	if item.NoteLeftOut != nil {
+		parts = append(parts, "Laissé de côté à ta demande : "+closed(aiInline(*item.NoteLeftOut)))
+	}
 	parts = append(parts, r.webParts(item.WebSupplement)...)
 	parts = append(parts, linkParts(item.Links)...)
 	if item.Annotations != nil && strings.TrimSpace(*item.Annotations) != "" {
 		parts = append(parts, "## Annotations", userText(*item.Annotations))
 	}
 	return joinParts(parts)
+}
+
+// closed is the line s with its final stop, but after a sign that ends it already, that of a line that was
+// cut included.
+func closed(s string) string {
+	if last, _ := utf8.DecodeLastRuneInString(s); strings.ContainsRune("…?!", last) {
+		return s
+	}
+	return s + "."
 }
 
 // webParts writes what the AI found on the web about an item (RG-143, web-supplement design D14), nothing

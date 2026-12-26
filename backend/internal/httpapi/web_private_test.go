@@ -360,6 +360,19 @@ func TestOnlyTheQuestionAndTheFicheLeave(t *testing.T) {
 		}
 	})
 
+	// openspec/changes/capture-note/specs/web-supplement.
+	t.Run("The two texts of the note do not leave for the web", func(t *testing.T) {
+		f := newSearching(t)
+		id := f.analysedAll(t, first)[0]
+		storetest.SetNoteTexts(t, f.dbPath, f.userID, id, "le zanzibar", "Tu as vu le pangolin.")
+		f.searched(t, 1)
+		sent := f.searches.MessageBodies()
+		if !bytes.Contains(sent[0], []byte("albatrosquestion")) {
+			t.Errorf("the search does not hold the question: the test proves nothing\n%s", sent[0])
+		}
+		wantNoWord(t, sent, "zanzibar", "pangolin")
+	})
+
 	t.Run("the search of one user holds nothing of another's", func(t *testing.T) {
 		f := newSearching(t)
 		f.analysedAll(t, first)

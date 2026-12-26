@@ -241,9 +241,9 @@ function countText(count: number, word: string): string {
   return count === 0 ? '' : `${count}${NO_BREAK_SPACE}${word}${count < 2 ? '' : 's'}`;
 }
 
-/** Ended by one point: « 4 pers. » has its own. */
+/** Ended by one sign: « 4 pers. » has its own point, and a text that was cut its « … ». */
 function sentence(text: string): string {
-  return text.endsWith('.') ? text : `${text}.`;
+  return /[.…?!]$/.test(text) ? text : `${text}.`;
 }
 
 /** An optional text of a fiche worth showing: neither absent, null, empty nor blank (as the export). */
@@ -485,6 +485,22 @@ export const originalTexts = {
 
 /** Above the annotations and the note: what the user wrote (RG-145). */
 export const NOTED_BY_YOU = 'Noté par toi';
+
+/** What starts the block of what the capture note adds (RG-155), at the top of the fiche. */
+export const NOTE_ADDS = `${NOTED_BY_YOU}${NO_BREAK_SPACE}:`;
+
+/** What of an item still holds what its fiche leaves out (RG-155, `keeperOf`). */
+const keeperTexts = {
+  transcript: 'La transcription garde tout.',
+  image: 'Ton image garde tout.',
+  original: "L'original garde tout.",
+} as const;
+export type Keeper = keyof typeof keeperTexts;
+
+/** « Laissé de côté à ta demande : le bootcamp. La transcription garde tout. » (RG-155). */
+export function leftOutText(subject: string, keeper: Keeper): string {
+  return `Laissé de côté à ta demande${NO_BREAK_SPACE}: ${sentence(subject)} ${keeperTexts[keeper]}`;
+}
 
 /** What the fiche of a reel was written from (RG-106, RG-107, reel-voice design D15). */
 export const sourceTexts = {

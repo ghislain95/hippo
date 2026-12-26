@@ -9,13 +9,13 @@ import (
 )
 
 func TestLoad(t *testing.T) {
-	t.Run("gives the prompt version 13 and the envelope version 2", func(t *testing.T) {
+	t.Run("gives the prompt version 14 and the envelope version 3", func(t *testing.T) {
 		p, err := Load()
 		if err != nil {
 			t.Fatalf("Load: %v", err)
 		}
-		if p.Version != 13 || p.EnvelopeVersion != 2 {
-			t.Errorf("versions = prompt %d, envelope %d; want 13 and 2", p.Version, p.EnvelopeVersion)
+		if p.Version != 14 || p.EnvelopeVersion != 3 {
+			t.Errorf("versions = prompt %d, envelope %d; want 14 and 3", p.Version, p.EnvelopeVersion)
 		}
 	})
 

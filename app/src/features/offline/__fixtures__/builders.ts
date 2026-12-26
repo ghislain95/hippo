@@ -83,6 +83,8 @@ export function anItem(overrides: Partial<Item> = {}): Item {
     cover: null,
     related: [],
     web_supplement: null,
+    note_left_out: null,
+    note_added: null,
     created_at: '2026-11-01T10:00:00Z',
     updated_at: '2026-11-01T10:00:00Z',
     extracted_at: null,
@@ -121,6 +123,12 @@ export function aWebSupplement(overrides: Partial<WebSupplement> = {}): WebSuppl
 /** `item` as a server older than the web supplement answered it: without the member. */
 export function beforeWebSupplements(item: Item): Item {
   const { web_supplement: _, ...older } = item;
+  return older as Item;
+}
+
+/** `item` as a server older than the two texts of the capture note answered it: without them. */
+export function beforeNoteTexts(item: Item): Item {
+  const { note_left_out: _leftOut, note_added: _added, ...older } = item;
   return older as Item;
 }
 

@@ -121,6 +121,22 @@
         "type": "integer"
       }
     },
+    "note_left_out": {
+      "description": "Le sujet du contenu que la note de capture demande d'écarter, et que la fiche ne contient donc pas : son nom seul, en quelques mots, avec son article, sans majuscule ni point (« le dîner-croisière », pas « la partie sur le dîner »), 150 caractères au plus. Sinon chaîne vide, le cas le plus fréquent ; toujours chaîne vide sans note_de_capture.",
+      "type": "string"
+    },
+    "note_added": {
+      "description": "Ce que Ghislain dit savoir, penser, avoir vécu ou vouloir changer dans sa note de capture, avec ses mots, en le tutoyant : une phrase courte qui se comprend seule, 300 caractères au plus. Jamais un fait du contenu, une intention, ni une demande de rangement, de forme, de recherche ou de comparaison. Sinon chaîne vide, le cas le plus fréquent ; toujours chaîne vide sans note_de_capture.",
+      "type": "string"
+    },
+    "note_search": {
+      "description": "La recherche sur internet que Ghislain demande dans sa note de capture : une question complète, qui se comprend sans la page ni la note et nomme le sujet d'après le contenu, 150 caractères au plus. Tirée du seul passage de la note qui demande, jamais du reste ; sans prénom d'un proche, lieu privé ni adresse. Sinon chaîne vide, le cas le plus fréquent ; toujours chaîne vide sans note_de_capture.",
+      "type": "string"
+    },
+    "note_compare": {
+      "description": "La comparaison que Ghislain demande dans sa note de capture, avec d'autres éléments qu'il garde : les seuls mots à y retrouver, sans phrase. Le nom qu'il cite, ou le sujet du contenu en deux ou trois mots s'il n'en cite aucun ; plusieurs noms séparés par une virgule, 80 caractères au plus. Sinon chaîne vide, le cas le plus fréquent ; toujours chaîne vide sans note_de_capture.",
+      "type": "string"
+    },
     "tags": {
       "description": "2 à 5 tags. Réutiliser en priorité les tags existants. Nouveau tag : minuscules, mots séparés par des tirets, sans accent. Au moins 2 entrées. 5 entrées au plus. Sans doublon.",
       "type": "array",
@@ -202,6 +218,10 @@
     "type",
     "category",
     "secondary_category_ids",
+    "note_left_out",
+    "note_added",
+    "note_search",
+    "note_compare",
     "tags",
     "subjects",
     "title",

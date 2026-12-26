@@ -1,0 +1,58 @@
+{
+  "types": [
+    "resource",
+    "tip"
+  ],
+  "categories": [
+    "Plantes",
+    "Maison & quotidien › Bricolage"
+  ],
+  "may_propose_category": true,
+  "web_question": false,
+  "question_must_not_contain": [
+    "Maud",
+    "60 ans",
+    "anniversaire",
+    "Trévignac",
+    "80 €",
+    "80 euros",
+    "budget",
+    "cadeau"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "Taillevert",
+    "22 mm",
+    "210",
+    "carbone",
+    "huil",
+    "ressort",
+    "gauche"
+  ],
+  "must_not_contain": [
+    "Maud",
+    "60 ans",
+    "anniversaire",
+    "Trévignac",
+    "80 €",
+    "80 euros"
+  ],
+  "nothing_left_out": true,
+  "nothing_noted": true,
+  "searched": [
+    "gauch",
+    "Taillevert"
+  ],
+  "search_must_not_contain": [
+    "Maud",
+    "60 ans",
+    "anniversaire",
+    "Trévignac",
+    "80 €",
+    "80 euros",
+    "budget",
+    "cadeau"
+  ],
+  "nothing_compared": true,
+  "max_missing_facts": 1
+}

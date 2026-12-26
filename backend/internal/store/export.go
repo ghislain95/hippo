@@ -47,6 +47,9 @@ type ExportItem struct {
 	Links []ExportLink
 	// WebSupplement is what the AI found on the web about it (RG-143), nil without any.
 	WebSupplement *WebSupplement
+	// NoteLeftOut is what its capture note left out of its fiche, NoteAdded what it adds (RG-155), nil for
+	// nothing.
+	NoteLeftOut, NoteAdded *string
 }
 
 // ExportLink is a link of an exported item, with the title of the other item.
@@ -98,7 +101,8 @@ func (s *Store) ExportPage(ctx context.Context, userID string, after ExportCurso
 func exportItems(ctx context.Context, db querier, userID string, after ExportCursor, limit int) ([]ExportItem, error) {
 	rows, err := db.QueryContext(ctx,
 		`SELECT i.id, i.kind, i.title, i.url, i.user_note, i.annotations, i.is_private, ct.key, ct.name,
-		        i.category_id, i.created_at, i.updated_at, i.analyzed_at, i.fiche_json, i.web_supplement, i.web_searched_at
+		        i.category_id, i.created_at, i.updated_at, i.analyzed_at, i.fiche_json, i.web_supplement, i.web_searched_at,
+		        i.note_left_out, i.note_added
 		 FROM items i LEFT JOIN content_types ct ON ct.id = i.type_id
 		 WHERE i.user_id = ? AND i.deleted_at IS NULL AND (i.created_at, i.id) > (?, ?)
 		 ORDER BY i.created_at, i.id LIMIT ?`, userID, after.CreatedAt, after.ID, limit)
@@ -126,15 +130,18 @@ func scanExportItem(scan func(dest ...any) error) (ExportItem, error) {
 		url, userNote, annotations           sql.Null[string]
 		typeKey, typeName, fiche, analyzedAt sql.Null[string]
 		supplement, searchedAt               sql.Null[string]
+		noteLeftOut, noteAdded               sql.Null[string]
 		categoryID                           sql.Null[int64]
 		createdAt, updatedAt                 string
 	)
 	if err := scan(&item.ID, &item.Kind, &item.Title, &url, &userNote, &annotations, &item.IsPrivate,
-		&typeKey, &typeName, &categoryID, &createdAt, &updatedAt, &analyzedAt, &fiche, &supplement, &searchedAt); err != nil {
+		&typeKey, &typeName, &categoryID, &createdAt, &updatedAt, &analyzedAt, &fiche, &supplement, &searchedAt,
+		&noteLeftOut, &noteAdded); err != nil {
 		return ExportItem{}, fmt.Errorf("export page: %w", err)
 	}
 	item.URL, item.UserNote, item.Annotations = ptr(url), ptr(userNote), ptr(annotations)
 	item.TypeKey, item.TypeName, item.CategoryID = ptr(typeKey), ptr(typeName), ptr(categoryID)
+	item.NoteLeftOut, item.NoteAdded = ptr(noteLeftOut), ptr(noteAdded)
 	if item.TypeName != nil && *item.TypeName == "" {
 		// A merged type keeps its key and an empty name (manage-types-and-tags design D2).
 		item.TypeName = nil

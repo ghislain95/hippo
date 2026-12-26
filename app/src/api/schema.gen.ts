@@ -1877,6 +1877,10 @@ export interface components {
             related: components["schemas"]["RelatedItem"][];
             /** @description What was found on the web about it (RG-143); null for an item without any, whether it was never searched, nothing was found or the user removed it. */
             web_supplement: components["schemas"]["WebSupplement"] | null;
+            /** @description What its capture note made its last analysis leave out of the fiche, on one line without a final full stop (RG-155); null when nothing was. */
+            note_left_out: string | null;
+            /** @description What its capture note adds to its content, worded by the AI from this note only (RG-155); null when it adds nothing. */
+            note_added: string | null;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */

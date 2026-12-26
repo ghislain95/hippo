@@ -207,6 +207,8 @@ func itemFromStore(item store.Item) (Item, error) {
 		Url:                  nullableOf(item.URL),
 		SiteName:             nullableOf(item.SiteName),
 		UserNote:             nullableOf(item.UserNote),
+		NoteLeftOut:          nullableOf(item.NoteLeftOut),
+		NoteAdded:            nullableOf(item.NoteAdded),
 		IsPrivate:            item.IsPrivate,
 		LinkOnly:             item.LinkOnly,
 		Status:               ProcessingStatus(item.Status),

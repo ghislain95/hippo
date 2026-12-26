@@ -581,7 +581,8 @@ func TestItemMessageEncoding(t *testing.T) {
 		valid := strings.ToValidUTF8
 		want := "<element>\nforme: link\nurl: https://example.com/p?q=\"x\"\nsite: Site \"A\"\n" +
 			"titre_original: " + valid(title, "\uFFFD") + "\nextraction: complète\ncontenu_tronqué: non\n" +
-			"note_de_capture: " + valid(note, "\uFFFD") + "\n</element>\n<contenu>\n" + valid(content, "\uFFFD") + "\n</contenu>"
+			"note_de_capture: " + valid(note, "\uFFFD") + "\n</element>\n<contenu>\n" + // the page cannot open a block
+			strings.Replace(valid(content, "\uFFFD"), "<contenu>", "‹contenu>", 1) + "\n</contenu>"
 		if got := parsed.of(t, id).text(t); got != want {
 			t.Errorf("message =\n%q\nwant\n%q", got, want)
 		}

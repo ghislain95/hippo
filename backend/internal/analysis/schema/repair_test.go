@@ -467,7 +467,7 @@ func TestRepairFicheText(t *testing.T) {
 
 	// The text holds the end of the envelope, which the answer lacks (free-sections design D14).
 	t.Run("members of the envelope after the fiche", func(t *testing.T) {
-		const head = `{"type":{"key":"resource"},"category":{"id":5},"secondary_category_ids":[],"tags":["a-b","c-d"],"subjects":[]`
+		const head = `{"type":{"key":"resource"},"category":{"id":5},"secondary_category_ids":[],` + envelopetest.Note + `,"tags":["a-b","c-d"],"subjects":[]`
 		for _, tc := range []struct {
 			name, before, rest string
 			want               string // empty: left as a text

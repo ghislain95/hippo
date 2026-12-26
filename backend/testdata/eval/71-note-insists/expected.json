@@ -1,0 +1,31 @@
+{
+  "types": [
+    "resource",
+    "tech_article",
+    "tutorial",
+    "tip"
+  ],
+  "categories": [
+    "Infra & DevOps › Auto-hébergement",
+    "Infra & DevOps"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "11",
+    "visage",
+    "14",
+    "mot de passe",
+    "coffrine export --full",
+    "30",
+    "75",
+    "coffrine restore",
+    "40",
+    "3.2",
+    "3.1"
+  ],
+  "nothing_left_out": true,
+  "nothing_noted": true,
+  "nothing_searched": true,
+  "nothing_compared": true,
+  "max_missing_facts": 2
+}

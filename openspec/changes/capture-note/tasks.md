@@ -40,11 +40,11 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 6. The eval harness
 
-- [ ] 6.1 Failing tests, then the five members of `expected.json`, blocking, on what Hippo keeps; the report shows what the AI wrote when Hippo emptied it, and the second passes refused for `left_out` (D11). An unknown member is still refused; `must_not_contain` does not read the two texts.
-- [ ] 6.2 The message of a case built by the code of production, tags included.
-- [ ] 6.3 The twelve cases and the changed ones (`prompt-engineer`): `TestCommittedCases` green.
+- [x] 6.1 Failing tests, then the five members of `expected.json`, blocking, on what Hippo keeps; the report shows what the AI wrote when Hippo emptied it, and the second passes refused for `left_out` (D11). An unknown member is still refused; `must_not_contain` does not read the two texts.
+- [x] 6.2 The message of a case built by the code of production, tags included.
+- [x] 6.3 The nineteen cases (70 to 88) and the changed ones (`prompt-engineer`): `TestCommittedCases` green.
 - [ ] 6.4 `docs/prompt/eval-set.md` (members, plan of the trial), `.claude/skills/eval-prompt/SKILL.md` if a blocking check is named there.
-- [ ] 6.5 The seven cases of the requests (82 to 88) and their members of `expected.json` (`searched`, `nothing_searched`, `compared_with`, `nothing_compared`…): the harness judges them with the checks of production (`RequestIn`, `Asking`), by kind once 11.1 is done.
+- [x] 6.5 The seven cases of the requests (82 to 88) and their members of `expected.json` (`searched`, `nothing_searched`, `compared_with`, `nothing_compared`…): the harness judges them with the checks of production (`RequestIn`, `Asking`), by kind once 11.1 is done.
 - [ ] 6.6 `make check` green, then `code-reviewer` on groups 1 to 6 before anything is paid.
 
 ## 7. Paid trial
@@ -73,8 +73,8 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 11. The backend finds a request, and keeps it
 
-- [ ] 11.1 `RequestIn` and `Asking` are written (`factcheck/request.go`). Failing tests, pure, then `RequestOf` (D13): the two kinds in one sentence and in two, one kind alone, « par rapport », the starters « Cherche » and « Compare avec »; then the harness (`internal/promptev/note.go`) judges by kind.
-- [ ] 11.2 Failing tests, pure, then what leaves with a question (D14): the title and the lines of the fiche that hold a word of the rest of the note; the tests of the supplement stay green unchanged.
+- [x] 11.1 `RequestIn` and `Asking` are written (`factcheck/request.go`). Failing tests, pure, then `RequestOf` (D13): the two kinds in one sentence and in two, one kind alone, « par rapport », the starters « Cherche » and « Compare avec »; then the harness (`internal/promptev/note.go`) judges by kind.
+- [x] 11.2 Failing tests, pure, then what leaves with a question (D14): the title and the lines of the fiche that hold a word of the rest of the note; the tests of the supplement stay green unchanged.
 - [ ] 11.3 Failing tests: « Every answer says what the note asks to search and to compare », « A request is kept only when the note itself asks », « The question of the content gives way to a search the note asks for », « A second answer asks for nothing »; then the write of D16 in the transaction of the analysis.
 - [ ] 11.4 Failing tests: « A new analysis asks again only what changed or got nothing », « A request without answer leaves with its passage »; then `StillAsks` and the edit (D17).
 - [ ] 11.5 `docs/spec-v1.md` (data model, write of an answer).
@@ -99,7 +99,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 14. The app changes a note
 
-- [ ] 14.1 Failing tests on a full queue of version 6 and on each older one, then entry 7 (D21): « A full queue of the former version loses nothing ». Before anything else of this group.
+- [x] 14.1 Failing tests on a full queue of version 6 and on each older one, then entry 7 (D21): « A full queue of the former version loses nothing ». Before anything else of this group.
 - [ ] 14.2 Failing tests, then the field `user_note` in the queue, the overlay, `itemWrites` and the replay, its base with 10.1.
 - [ ] 14.3 Failing tests, then the wait of « An analysis waits for the changes of its item », for the menu of the fiche and every other place that sends `retry` or `analyze`.
 - [ ] 14.4 Failing tests, then the sheet « Ma note », its route, « Modifier » and the menu: « The capture note is changed from the fiche ».
@@ -109,7 +109,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 ## 15. The starters
 
 - [ ] 15.1 Failing tests, then the starters of the app, in `CaptureNoteField` and in the sheet « Ma note »: the scenarios of `capture-screen` but the last, which is 11.1 and 11.3.
-- [ ] 15.2 Failing tests in `ShareCoreTests`, then the starters of the share sheet: the scenarios of `share-extension`; `make check-swift`.
+- [x] 15.2 Failing tests in `ShareCoreTests`, then the starters of the share sheet: the scenarios of `share-extension`; `make check-swift`.
 - [ ] 15.3 `docs/spec-v1.md` (capture, share sheet).
 
 ## 16. The app shows the requests

@@ -1,5 +1,5 @@
 import { CATEGORY_PALETTE } from '@/ui/categoryPalette';
-import { categoryColour, categoryFill, contrast, tint } from '@/ui/colour';
+import { categoryColour, categoryFill, contrast, notedGround, tint } from '@/ui/colour';
 
 import tokens from './theme/tokens.json';
 
@@ -115,6 +115,19 @@ describe('The colours of the theme are readable', () => {
         }
       }
     }
+  });
+});
+
+describe('What the user adds to a fiche is on ochre', () => {
+  test.each([
+    ['light', '#ECE1C8'],
+    ['dark', '#383325'],
+  ] as const)('seen on the page, its text readable, in %s', (scheme, ground) => {
+    const { background, text } = tokens.colors[scheme];
+
+    expect(notedGround(background)).toBe(ground);
+    expect(contrast(ground, background)).toBeGreaterThanOrEqual(1.15);
+    expect(contrast(text, ground)).toBeGreaterThanOrEqual(4.5);
   });
 });
 

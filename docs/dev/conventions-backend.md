@@ -64,8 +64,9 @@ backend/
 │   │   ├── anthropic/      client de l'API Anthropic derrière analysis.Analyzer (seul importeur du SDK)
 │   │   ├── mistral/        client de la transcription derrière analysis.Transcriber (RG-106)
 │   │   ├── analysistest/   fausse Analyzer des tests (envois, états de batch, fichiers de résultats)
-│   │   ├── factcheck/      contrôle de la fiche sans IA (RG-39) : faits et passages manquants, comparaison
-│   │   │                   de deux fiches ; pur, sans E/S ni log
+│   │   ├── factcheck/      contrôles sans IA : la note de capture (RG-155) et ses demandes (RG-158) ; la fiche
+│   │   │                   (RG-39), faits et passages manquants, comparaison de deux fiches ; pur, sans
+│   │   │                   E/S ni log
 │   │   ├── prompt/         partie fixe du prompt (prompt.gen.json), consignes de l'écran d'un reel
 │   │   │                   (screen.gen.json), de la comparaison de deux fiches (related.gen.json)
 │   │   │                   et de la recherche sur internet (web.gen.json), générées, embarquées

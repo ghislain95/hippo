@@ -37,6 +37,8 @@ describe('The fiche logs nothing', () => {
       title: 'Tarte tatin',
       annotations: 'secret',
       user_note: 'Note de capture confidentielle',
+      note_added: 'Une remarque confidentielle.',
+      note_left_out: 'une partie confidentielle',
       read_status: 'in_progress',
       read_progress: 0.1,
     });

@@ -1,0 +1,10 @@
+{
+  "kind": "link",
+  "url": "https://serveur-du-placard.example/coffrine",
+  "site_name": "Le serveur du placard",
+  "title": "Coffrine : trois mois de photos de famille sur mon propre serveur",
+  "extraction": "full",
+  "truncated": false,
+  "content": "Coffrine : trois mois de photos de famille sur mon propre serveur\n\nCoffrine range les photos de la famille sur une machine à soi, avec une appli pour chaque téléphone. Voici ce que j'en retiens.\n\nInstallation. Un seul conteneur Docker. Il faut 2 Go de mémoire, 6 avec la reconnaissance des visages. La première importation de mes photos a pris 11 heures.\n\nRecherche. Elle marche par lieu, par date et par visage. Les visages se trompent souvent sur les enfants.\n\nPartage. Un album se partage par un lien qui expire au bout de 14 jours. Aucun mot de passe sur ces liens : à éviter pour des papiers d'identité.\n\nSauvegardes. La commande coffrine export --full copie la base et les originaux dans un dossier. Sans --full, seuls les 30 derniers jours partent. Arrêtez l'importation avant, sinon l'export échoue avec le code 75. Pour revenir en arrière, coffrine restore demande un dossier vide, et m'a pris 40 minutes.\n\nMises à jour. Une version par mois. La 3.2 a changé le format des albums : impossible de revenir à la 3.1 ensuite.",
+  "user_note": "surtout la partie sur les sauvegardes"
+}

@@ -38,16 +38,18 @@ const noExtraction = "aucune"
 // The choices of the user are type_choisi, the key of the type, and catégorie_choisie, the id of
 // the main category, each only when they corrected it by hand (RG-60).
 //
-// The site and the title are written on one line, so that a page cannot write a line of its own; the
-// note de capture stays as written, last of the block. Nothing is escaped: the prompt treats the block as data.
+// The site and the title are written on one line, so that a page cannot write a line of its own. Every
+// value and every block is neutralised, so that it cannot write a tag of the message either (capture-note
+// design D5), but the note de capture: it commands, so it stays as written, last of the block.
 func elementText(item store.AnalysisQueueItem, src store.ItemSources) (string, error) {
 	var b strings.Builder
-	line := func(key, value string) {
+	asWritten := func(key, value string) {
 		b.WriteString(key)
 		b.WriteString(": ")
 		b.WriteString(value)
 		b.WriteByte('\n')
 	}
+	line := func(key, value string) { asWritten(key, neutralised(value)) }
 	chosen := func() {
 		if item.ChosenType != nil {
 			line("type_choisi", *item.ChosenType)
@@ -58,7 +60,7 @@ func elementText(item store.AnalysisQueueItem, src store.ItemSources) (string, e
 	}
 	captureNote := func() {
 		if item.UserNote != nil && *item.UserNote != "" {
-			line("note_de_capture", *item.UserNote)
+			asWritten("note_de_capture", *item.UserNote)
 		}
 	}
 	var body, spoken, written, shown *string
@@ -106,7 +108,7 @@ func elementText(item store.AnalysisQueueItem, src store.ItemSources) (string, e
 		text *string
 	}{{"contenu", body}, {"transcription", spoken}, {"ecran_ecrit", written}, {"ecran_montre", shown}} {
 		if block.text != nil && *block.text != "" {
-			b.WriteString("\n<" + block.tag + ">\n" + *block.text + "\n</" + block.tag + ">")
+			b.WriteString("\n<" + block.tag + ">\n" + neutralised(*block.text) + "\n</" + block.tag + ">")
 		}
 	}
 	return b.String(), nil
@@ -114,8 +116,9 @@ func elementText(item store.AnalysisQueueItem, src store.ItemSources) (string, e
 
 // completionText returns the text of the message of a second pass on item (docs/prompt/
 // system-prompt.md, « Message utilisateur : la seconde passe »): the blocks of elementText,
-// then <fiche_actuelle>, the stored values of the item, and <passages_manquants>, one line per
-// passage. Like the content, the fiche and the passages are data: nothing is escaped.
+// then <fiche_actuelle>, the stored values of the item, with what its capture note left out when there is
+// some (RG-155), and <passages_manquants>, one line per passage. Like the content, the title, the fiche
+// and the passages are neutralised: the stored fiche holds the tags of its source.
 func completionText(item store.CompletionItem, passages []string) (string, error) {
 	if source, ok := sourceOf(item.AnalysisQueueItem, item.Sources()); !ok || !source.HasText() || len(passages) == 0 {
 		return "", errors.New("item message: a second pass needs a link or a note, its text and a missing passage")
@@ -133,11 +136,14 @@ func completionText(item store.CompletionItem, passages []string) (string, error
 	if len(item.Tags) >= minTags { // the schema asks for as many
 		b.WriteString("tags: " + strings.Join(item.Tags, ", ") + "\n")
 	}
-	b.WriteString("titre: " + oneLine.Replace(item.Title) + "\nfiche: ")
-	b.Write(item.FicheJSON)
+	b.WriteString("titre: " + neutralised(oneLine.Replace(item.Title)) + "\n")
+	if item.NoteLeftOut != nil {
+		b.WriteString("laissé_de_côté: " + neutralised(oneLine.Replace(*item.NoteLeftOut)) + "\n")
+	}
+	b.WriteString("fiche: " + neutralised(string(item.FicheJSON)))
 	b.WriteString("\n</fiche_actuelle>\n<passages_manquants>\n")
 	for _, passage := range passages {
-		b.WriteString("- " + strings.TrimSpace(oneLine.Replace(passage)) + "\n")
+		b.WriteString("- " + strings.TrimSpace(neutralised(oneLine.Replace(passage))) + "\n")
 	}
 	b.WriteString("</passages_manquants>")
 	return b.String(), nil

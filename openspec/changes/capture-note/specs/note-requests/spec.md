@@ -5,7 +5,7 @@ Terms used below: **a request** is what the capture note of an item asks Hippo t
 ## ADDED Requirements
 
 ### Requirement: A request is kept only when the note itself asks
-After an analysis, the backend SHALL keep a request only when the AI gave one and when, without AI, it finds an asking passage in the capture note of the item: from a word that asks to the end of its sentence, or a whole sentence that ends with a question mark. A sentence that the content or the title of the item also holds SHALL NOT ask, nor a word that a negation turns over. A request to compare SHALL take the passages that name a comparison, a request to search the others, and each all of them when it has none of its own. A capture note changed since the request to the AI SHALL give no request. At most one request of each kind SHALL be kept (RG-01, RG-155, RG-158).
+After an analysis, the backend SHALL keep a request only when the AI gave one and when, without AI, it finds an asking passage in the capture note of the item: from a word that asks, at the head of its clause, to the end of its sentence or to the semicolon, parenthesis or dash before, or a whole sentence that ends with a question mark. A sentence that the content or the title of the item also holds SHALL NOT ask, nor a word that a negation turns over. A request to compare SHALL take the passages that name a comparison, or the others when there is none; a request to search SHALL take the others only, and a passage that names both a comparison and a search. A capture note changed since the request to the AI SHALL give no request. At most one request of each kind SHALL be kept (RG-01, RG-155, RG-158).
 
 #### Scenario: A note that asks gives its requests
 - **GIVEN** a link on Fictor with the capture note « Cherche s'il y a mieux en 2026. Compare avec Parlotte. »
@@ -31,6 +31,11 @@ After an analysis, the backend SHALL keep a request only when the AI gave one an
 - **GIVEN** a link with the capture note « ne cherche pas le prix »
 - **WHEN** a valid response asks to search
 - **THEN** the item answers no request
+
+#### Scenario: A note that only tells asks nothing
+- **GIVEN** links whose capture notes are in turn « Je trouve que Tom est malade », « À regarder avec Jeanne ce week-end », « Maud va mieux » and « pas besoin de chercher le prix »
+- **WHEN** a valid response asks to search
+- **THEN** none of the items answers a request
 
 #### Scenario: The text of a note item asks nothing
 - **GIVEN** a note item whose text says « chercher un plombier »
@@ -59,6 +64,16 @@ A requested search SHALL hold the question, the title of the item, the plain tex
 - **GIVEN** a link with the capture note « Compare avec Parlotte. Cherche le prix. »
 - **WHEN** its analysis asks to search « Quel est le prix de Fictor face à Parlotte ? »
 - **THEN** the request to search is `not_sent`, and the AI service receives no search
+
+#### Scenario: A note that only compares sends nothing to the web
+- **GIVEN** a link with the capture note « Compare avec Parlotte »
+- **WHEN** its analysis asks to search « Quel est le prix de Parlotte ? » and the analyses are followed
+- **THEN** the item answers no request to search, and the AI service receives no search
+
+#### Scenario: What follows the request in its sentence stays home
+- **GIVEN** a link with the capture note « Cherche le prix ; Tom est malade »
+- **WHEN** its analysis asks « Quel est le prix de Fictor pour Tom ? » and the analyses are followed
+- **THEN** the request is `not_sent`, and the AI service receives no search
 
 #### Scenario: A question out of its form is not sent
 - **WHEN** an analysis asks in turn a question of 201 characters, one that holds `https://fictor.example`, and one that gives a year that neither the note nor the content holds

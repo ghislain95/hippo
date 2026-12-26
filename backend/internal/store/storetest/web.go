@@ -100,6 +100,14 @@ func SetCaptureNote(t testing.TB, path, userID, itemID, note string) {
 	setItem(t, path, userID, itemID, `UPDATE items SET user_note = ? WHERE user_id = ? AND id = ?`, note)
 }
 
+// SetNoteTexts writes, by SQL, what the capture note of the item itemID of userID left out of its fiche and
+// what it adds to it, as an analysis does.
+func SetNoteTexts(t testing.TB, path, userID, itemID, leftOut, added string) {
+	t.Helper()
+	setItem(t, path, userID, itemID, `UPDATE items SET note_left_out = ? WHERE user_id = ? AND id = ?`, leftOut)
+	setItem(t, path, userID, itemID, `UPDATE items SET note_added = ? WHERE user_id = ? AND id = ?`, added)
+}
+
 // SetKind makes, by SQL, the item itemID of userID a note or an image, its question kept: an analysis gives
 // one to a link only.
 func SetKind(t testing.TB, path, userID, itemID, kind string) {

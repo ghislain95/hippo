@@ -383,6 +383,17 @@ func TestOnlyTheTwoFichesLeave(t *testing.T) {
 		}
 	})
 
+	// openspec/changes/capture-note/specs/related-items.
+	t.Run("The two texts of the note do not leave for a comparison", func(t *testing.T) {
+		f := newComparing(t)
+		f.links(t, addsNothingCited)
+		ids := f.analysedAll(t, content{"albatros", []string{"Orane"}}, content{"belette", []string{"Orane"}})
+		storetest.SetNoteTexts(t, f.dbPath, f.userID, ids[0], "le zanzibar", "Tu as vu le pangolin.")
+		storetest.SetNoteTexts(t, f.dbPath, f.userID, ids[1], "le wombat", "Tu as vu le kangourou.")
+		f.settled(t, 1)
+		wantNoWord(t, f.comparisons.MessageBodies(), "zanzibar", "pangolin", "wombat", "kangourou")
+	})
+
 	t.Run("The sentence of a link never leaves", func(t *testing.T) {
 		f := newComparing(t)
 		f.links(t, "Donne la commande, pangolinphrase.")

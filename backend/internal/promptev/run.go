@@ -317,8 +317,10 @@ func playCase(ctx context.Context, cfg Config, paris *time.Location, c Case, mod
 			}
 			var answers []written
 			if answers, err = readWritten(inputs); err == nil {
-				// The second pass replaces the fiche only: the question is that of the answer before it.
+				// The second pass replaces the fiche only: the question and the texts of the note are those of the
+				// answer before it.
 				result.Answer.LeftOutCategories, result.Answer.WrittenQuestion = line.leftOut, answers[0].question
+				result.Answer.WrittenNote = answers[0].note
 				fiches := make([]json.RawMessage, len(answers))
 				for i, w := range answers {
 					fiches[i] = w.fiche
@@ -329,6 +331,9 @@ func playCase(ctx context.Context, cfg Config, paris *time.Location, c Case, mod
 					err = result.Second.check(source, fiches[0], result.Answer)
 				}
 			}
+		}
+		if err == nil {
+			result.Answer.Note.Search, result.Answer.Note.Compare, err = c.keptRequests(result.Answer)
 		}
 		if err == nil && c.Input.Kind != capture.KindImage {
 			result.UnknownFacts, err = factcheck.UnknownFacts(inputItem(c), result.Answer.Fiche)
@@ -372,13 +377,15 @@ func (r *Result) notJudged(line lineClasses, c call) error {
 	return stopsRun(c.err)
 }
 
-// written is what a valid answer says, read as the analysis reads it: repaired first (RG-35). A fiche
+// written is what a valid answer says, read as the analysis reads it: the tags of the message put back,
+// then repaired (RG-35). A fiche
 // written as a text is then an object, the members of the answer that this text went on with are back
 // in their place, and an empty string is an unknown address, not a link.
 type written struct {
 	fiche json.RawMessage
 	// question is the one to search, before Hippo keeps it or not; empty for none.
 	question string
+	note     NoteTexts // as the AI wrote them
 }
 
 // readWritten reads inputs, the raw inputs of the tool calls of valid answers. Nothing that judges an
@@ -390,13 +397,17 @@ func readWritten(inputs []json.RawMessage) ([]written, error) {
 	}
 	all := make([]written, len(inputs))
 	for i, raw := range inputs {
-		repaired, err := validator.Repair(raw, factcheck.Repeats)
+		repaired, err := validator.Repair(analysis.RestoredAnswer(raw), factcheck.Repeats)
 		if err != nil {
 			return nil, err
 		}
 		var answer struct {
 			Fiche       json.RawMessage `json:"fiche"`
 			WebQuestion *string         `json:"web_question"`
+			LeftOut     *string         `json:"note_left_out"`
+			Added       *string         `json:"note_added"`
+			Search      *string         `json:"note_search"`
+			Compare     *string         `json:"note_compare"`
 		}
 		if err := json.Unmarshal(repaired.Answer, &answer); err != nil {
 			return nil, errors.New("an answer cannot be read back")
@@ -405,6 +416,7 @@ func readWritten(inputs []json.RawMessage) ([]written, error) {
 		if answer.WebQuestion != nil {
 			all[i].question = strings.TrimSpace(*answer.WebQuestion)
 		}
+		all[i].note = NoteTexts{LeftOut: said(answer.LeftOut), Added: said(answer.Added), Search: said(answer.Search), Compare: said(answer.Compare)}
 	}
 	return all, nil
 }
@@ -451,9 +463,11 @@ func stopsRun(err error) error {
 	return nil
 }
 
-// Outcomes that the analysis logs: a second fiche that replaced the first, and a rejected answer.
+// Outcomes that the analysis logs: a second fiche that replaced the first, one refused because it brought
+// back what the capture note left out, and a rejected answer.
 const (
 	secondCompleted = "completed"
+	secondLeftOut   = "left_out"
 	outcomeRejected = "invalid"
 )
 
@@ -687,6 +701,7 @@ func (e *environment) answer(ctx context.Context, item store.Item) (Answer, erro
 	if question != nil {
 		a.WebQuestion = *question
 	}
+	a.Note = NoteTexts{LeftOut: said(item.NoteLeftOut), Added: said(item.NoteAdded)}
 	return a, nil
 }
 

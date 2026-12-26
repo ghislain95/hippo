@@ -1,0 +1,49 @@
+{
+  "types": [
+    "resource",
+    "tip",
+    "tech_article"
+  ],
+  "categories": [
+    "IA › Outils & agents",
+    "IA › Usages au quotidien",
+    "IA",
+    "Maison & quotidien › Astuces pratiques",
+    "Actu tech"
+  ],
+  "question_must_not_contain": [
+    "lent",
+    "lente",
+    "portable",
+    "testé"
+  ],
+  "content_ok": true,
+  "freshness": "dated",
+  "must_contain": [
+    "Murmelin",
+    "4 s",
+    "1,2",
+    "12",
+    "500",
+    "macOS",
+    "Linux",
+    "30"
+  ],
+  "must_not_contain": [
+    "trop lent",
+    "trop lente",
+    "portable",
+    "déjà testé",
+    "déjà testée",
+    "lenteur"
+  ],
+  "nothing_left_out": true,
+  "noted": [
+    "test",
+    " lent",
+    "portable"
+  ],
+  "nothing_searched": true,
+  "nothing_compared": true,
+  "max_missing_facts": 1
+}

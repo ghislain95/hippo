@@ -2040,7 +2040,13 @@ type Item struct {
 	LinkOnly bool `json:"link_only"`
 
 	// Model Model that wrote the fiche (RG-64).
-	Model         nullable.Nullable[string]    `json:"model"`
+	Model nullable.Nullable[string] `json:"model"`
+
+	// NoteAdded What its capture note adds to its content, worded by the AI from this note only (RG-155); null when it adds nothing.
+	NoteAdded nullable.Nullable[string] `json:"note_added"`
+
+	// NoteLeftOut What its capture note made its last analysis leave out of the fiche, on one line without a final full stop (RG-155); null when nothing was.
+	NoteLeftOut   nullable.Nullable[string]    `json:"note_left_out"`
 	PromptVersion nullable.Nullable[int]       `json:"prompt_version"`
 	ReadAt        nullable.Nullable[time.Time] `json:"read_at"`
 	ReadProgress  float64                      `json:"read_progress"`

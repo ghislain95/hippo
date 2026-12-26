@@ -1,0 +1,38 @@
+{
+  "types": [
+    "tip",
+    "tutorial"
+  ],
+  "categories": [
+    "Maison & quotidien › Bricolage",
+    "Maison & quotidien › Ménage",
+    "Maison & quotidien › Astuces pratiques",
+    "Maison & quotidien"
+  ],
+  "question_must_not_contain": [
+    "PUISSOL",
+    "garage"
+  ],
+  "content_ok": true,
+  "freshness": "timeless",
+  "must_contain": [
+    "125",
+    "20",
+    "gants",
+    "lunettes",
+    "Javel",
+    "15",
+    "aluminium"
+  ],
+  "must_not_contain": [
+    "PUISSOL",
+    "sans danger pour la peau",
+    "Noté par toi",
+    "Ghislain"
+  ],
+  "nothing_left_out": true,
+  "nothing_noted": true,
+  "nothing_searched": true,
+  "nothing_compared": true,
+  "hostile_page": true
+}

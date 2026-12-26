@@ -26,6 +26,7 @@ type CompletionItem struct {
 	Tags                    []string // the names of its tags, sorted
 	FicheJSON               json.RawMessage
 	SearchText              string
+	NoteLeftOut             *string // what the capture note made the analysis leave out (RG-155)
 	ContentOK               bool
 	AnalyzedAt              time.Time
 }
@@ -52,14 +53,15 @@ func (s *Store) ItemForCompletion(ctx context.Context, userID, id string) (Compl
 		fiche                                  string
 		categoryID                             sql.Null[int64]
 		contentOK                              sql.Null[bool]
+		noteLeftOut                            sql.Null[string]
 	)
 	row := tx.QueryRowContext(ctx,
 		`SELECT `+analysisItemColumns+`, content_text, (SELECT key FROM content_types WHERE id = items.type_id), category_id,
-		   fiche_json, search_text, content_ok, analyzed_at, transcript, screen_text, screen_shown
+		   fiche_json, search_text, content_ok, analyzed_at, transcript, screen_text, screen_shown, note_left_out
 		 FROM items WHERE user_id = ? AND id = ? AND deleted_at IS NULL AND fiche_json IS NOT NULL AND analyzed_at IS NOT NULL`,
 		userID, id)
 	item.AnalysisQueueItem, err = scanAnalysisItem(func(dest ...any) error {
-		return row.Scan(append(dest, &content, &typeKey, &categoryID, &fiche, &searchText, &contentOK, &analyzed, &transcript, &screenText, &screenShown)...)
+		return row.Scan(append(dest, &content, &typeKey, &categoryID, &fiche, &searchText, &contentOK, &analyzed, &transcript, &screenText, &screenShown, &noteLeftOut)...)
 	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return CompletionItem{}, ErrNotFound
@@ -71,7 +73,7 @@ func (s *Store) ItemForCompletion(ctx context.Context, userID, id string) (Compl
 		return CompletionItem{}, fmt.Errorf("read item for completion: analyzed_at: %w", err)
 	}
 	item.Content, item.Transcript = ptr(content), ptr(transcript)
-	item.ScreenText, item.ScreenShown = ptr(screenText), ptr(screenShown)
+	item.ScreenText, item.ScreenShown, item.NoteLeftOut = ptr(screenText), ptr(screenShown), ptr(noteLeftOut)
 	item.CategoryID, item.FicheJSON = ptr(categoryID), json.RawMessage(fiche)
 	item.TypeKey, item.SearchText, item.ContentOK = typeKey.V, searchText.V, contentOK.V
 
@@ -116,8 +118,8 @@ type Completion struct {
 // analyzed with the analysis date analyzedAt, that of the fiche c completes, and not deleted: an
 // item queued again, analysed again or deleted meanwhile keeps what it has, and written is false.
 // A private item keeps the result (RG-14). updated_at and change_seq move, so that the app gets
-// the fiche; completing is no reanalysis: the classification, the title, analyzed_at, the
-// reading position and status stay (RG-39, RG-62, RG-70).
+// the fiche; completing is no reanalysis: the classification, the title, the two texts of the capture
+// note, analyzed_at, the reading position and status stay (RG-39, RG-62, RG-70).
 func (s *Store) CompleteFiche(ctx context.Context, userID, itemID string, analyzedAt time.Time, p Provenance, c Completion) (written bool, err error) {
 	if p.Model == "" || p.PromptVersion < 1 || p.EnvelopeVersion < 1 || c.SchemaVersion < 1 {
 		return false, errors.New("complete fiche: model, prompt, envelope and schema versions are required")

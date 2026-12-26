@@ -36,8 +36,9 @@ Two pure functions beside `OnlyInNote`, then the write:
 
 ```go
 // factcheck: SaidBy tells whether note says added: every number of added is in note, added holds no
-// address that note does not hold, and at least half of its telling words are in note.
-func SaidBy(added, note string) bool
+// address that note does not hold, and at least half of its telling words are in note; the words of
+// leftOut count neither for nor against.
+func SaidBy(added, note, leftOut string) bool
 
 // store.Analysis
 NoteLeftOut *string // nil for nothing; dropped by the write when the request held no capture note
@@ -47,7 +48,7 @@ CheckedNote *string // the capture note NoteAdded was checked against
 
 - **`note_left_out`** is dropped only when the request **surely** held no note: kind `note`; a direct call with `SentNote` nil; a batch whose item has no note now and `note_changed` false. The framing named `note_changed` alone, but a note can also be cleared during a direct call: the subject is missing from this fiche all the same. A batch sent without note, whose item got one since, keeps what the AI wrote: it cannot be told, and the case needs an invented line.
 - **`note_added`** is checked against the note **of the moment of the write**, not the one sent: « Noté par toi » must not say what he has just erased (RG-145). Checked outside the transaction in `withItsItem`, on the item it reads; the write drops it when `user_note IS NOT` `CheckedNote`. No callback in the store, no race: at worst an addition is dropped, and the note is still there, whole.
-- **What `SaidBy` counts**: the words that tell something, as `OnlyInNote` does, and the numbers; an address is compared whole, with or without its scheme, and its words are not counted. « Veux » counts neither for nor against: the prompt writes it (« Tu veux de l'huile… »), never the note. It is left out in `SaidBy` alone: the set `grammatical` also serves the question for the web. An addition with nothing to count, neither word, number nor address, proves nothing and is emptied.
+- **What `SaidBy` counts**: the words that tell something, as `OnlyInNote` does, and the numbers; an address is compared whole, with or without its scheme, and its words are not counted. « Veux » counts neither for nor against: the prompt writes it (« Tu veux de l'huile… »), never the note. It is left out in `SaidBy` alone: the set `grammatical` also serves the question for the web. An addition with nothing to count, neither word, number nor address, proves nothing and is emptied. Found by the review: the words are compared without their final « e » (« testé », « testée »), a number written in letters is no missing word, the name of a site alone is an address, and at the write the words of `note_left_out` count neither for nor against (« sans le bootcamp » does not say « Tu as suivi le bootcamp. »).
 - **Shape**: one line, spaces for line breaks; `note_left_out` without its final full stop, 200 characters at most; `note_added` 300 characters at most. Both cut after a whole word, « … » after it. Checked first, cut after. The bound of the addition was not in the framing: a note of 3,000 characters would push the whole fiche down.
 - **`withItsItem` returns early for an image** (`internal/analysis/links.go`): the checks run before that return, since an image has a capture note.
 - The log line of the answer says which of the two were emptied, by class, never what they say.
@@ -62,15 +63,15 @@ A fact that only the note says goes to `note_added`. This is the prompt, no code
 
 - `<fiche_actuelle>` gets a line `laissé_de_côté: …` when there is one. `store.CompletionItem` carries it.
 - The members of the second answer are ignored, as its filing is.
-- **One more refusal**, `left_out`, since nothing in `Compare` would see it: a second fiche that brings the bootcamp back « adds a missing fact ». The words and numbers of `note_left_out` that neither the first fiche nor the title holds (`OnlyInNote(leftOut, first.SearchText, title)`) must not be in the second (`Words.In`). Refused, the first fiche stays.
-- **Cost accepted**: the figures of the subject left out are « missing » for the check and may start a second pass that adds nothing. Taking the passages out by their words would lose others in silence.
+- **One more refusal**, `left_out`, since nothing in `Compare` would see it: a second fiche that brings the bootcamp back « adds a missing fact ». The words and numbers of `note_left_out` that neither the first fiche nor the title holds (`OnlyInNote(leftOut, first.SearchText, title)`) must not be in the second (`Words.In`), words of two letters included (« l'IA »). Nor may the numbers of the part of the source that names the subject, its paragraph or what stands under its heading, unless the first fiche, the title or another part holds them: « La formation coûte 1290 euros. » brings the bootcamp back without its name, with the very figure the pass was asked for. Refused, the first fiche stays.
+- **Cost accepted**: the figures of the subject left out are « missing » for the check and may start a second pass that is refused. Taking the passages out by their words would lose others in silence.
 - **Limit accepted**: a common word (« prix ») may refuse a good second fiche. The log and the trial count these refusals.
 
 ### D5. A page cannot write a tag, and a fiche does not lose one
 
 The framing covered the content and the transcript. Three more parts come from outside: `titre_original`, `site` and `url`; the text of a `note` item, which may be a text shared from a page (RG-01); and in the second pass, the current fiche and the missing passages. All go through `neutralised`. The capture note alone is sent as it is: it already commands, so a tag would give it nothing more.
 
-**The replacement must be undone in the answer.** A technical page may hold `<element name="…">` in its code. Sent with `‹`, copied « à l'identique », the block would be stored altered (RG-41), and the check, which compares with the true content, would see it missing and pay a second pass for nothing. So one function, the mirror of `neutralised`, turns `‹` back into `<` before a name of `messageTags`, in every text of the answer, first and second, before the repairs, the checks and the write. A source that truly writes `‹element` would get `<element`: no known case.
+**The replacement must be undone in the answer.** A technical page may hold `<element name="…">` in its code. Sent with `‹`, copied « à l'identique », the block would be stored altered (RG-41), and the check, which compares with the true content, would see it missing and pay a second pass for nothing. So one function, the mirror of `neutralised`, turns `‹` back into `<` before a name of `messageTags`, in every text of the answer, first and second, before the repairs, the checks and the write. Only a `‹` that touches the name is undone: « ‹ Contenu précédent » is a real quotation mark. A source that truly writes `‹element` would get `<element`: no known case. On the way out, invisible characters (`unicode.Cf`) are ignored and `＜` and `﹤` count as `<`: a disguised tag must not carry a false note, which could ask for a search (D13).
 
 The stored fiche therefore holds real tags, which is why `<fiche_actuelle>` must be protected too.
 
@@ -82,7 +83,7 @@ The note guides the type, the categories, the tags, the subjects and the title. 
 
 With an analysis, both at once, by null when there is none; never with the second pass. Editing the note, or sharing again with a note, starts nothing (RG-26, RG-63): the instruction plays at the next analysis asked.
 
-**An addition leaves with its note** (Ghislain, 2026-12-26, Q1). When an edit changes the note, `note_added` is emptied in the same write if the new note no longer says it, checked by the same `SaidBy` on the stored text. The store does not import `factcheck`: `ItemEdit` gets a function, as it has `ProvisionalTitle`, called only when the note changes and the item has an addition; without it, the text is emptied, the safe side. The line left out stays, true of this fiche until the next analysis. Sharing again only adds to the note, so nothing leaves.
+**An addition leaves with its note** (Ghislain, 2026-12-26, Q1). When an edit changes the note, `note_added` is emptied in the same write if the new note no longer says it, checked by the same `SaidBy` on the stored text, **or if the change takes away one of its telling words or numbers**: half of the words is not enough here, since « Fictor » alone would keep « Tu as déjà testé Fictor. » after « déjà testé » was erased. A negation added or taken away counts as such a word: « pas encore testé » become « testé » must not leave « Tu ne l'as pas encore testé. » The store does not import `factcheck`: `ItemEdit` gets a function of the addition, the former note and the new one, as it has `ProvisionalTitle`, called only when the note changes and the item has an addition; without it, the text is emptied, the safe side. The line left out stays, true of this fiche until the next analysis. Sharing again only adds to the note, so nothing leaves.
 
 **No screen of the app edited a capture note before this change**: `PATCH` did, and the app never sent `user_note`. The sheet « Ma note » comes with it (D21). What a changed note does to its requests is in D17.
 
@@ -111,7 +112,7 @@ With an analysis, both at once, by null when there is none; never with the secon
 
 ### D11. The eval set
 
-What the AI does with the note cannot be a scenario: a stubbed AI proves nothing. It is measured by the eval set, twelve new cases and five new members of `expected.json` (`left_out`, `nothing_left_out`, `noted`, `nothing_noted`, `note_members_must_not_contain`), all blocking. They read what Hippo keeps; the report also shows what the AI wrote when Hippo emptied it. `must_not_contain` does not look at the two texts: they must name what the fiche must not.
+What the AI does with the note cannot be a scenario: a stubbed AI proves nothing. It is measured by the eval set, nineteen new cases and five new members of `expected.json` (`left_out`, `nothing_left_out`, `noted`, `nothing_noted`, `note_members_must_not_contain`), then five for the requests (`searched`, `nothing_searched`, `search_must_not_contain`, `compared_with`, `nothing_compared`), all blocking. They read what Hippo keeps; the report also shows what the AI wrote when Hippo emptied it. `must_not_contain` does not look at the two texts: they must name what the fiche must not.
 
 The steps, thresholds and caps of the paid trial, **1.50 $ in all** (Ghislain, 2026-12-26; 1 $ before the requests), are written by `prompt-engineer` in [`docs/prompt/eval-set.md`](../../../docs/prompt/eval-set.md). The members of `expected.json` are code (`internal/promptev`): they come before the first run.
 
@@ -128,20 +129,22 @@ Two more flat texts in the envelope, right after `note_added`: `note_search`, th
 `factcheck.RequestIn(note, sources...)` gives the asking passages, one a line, and `factcheck.Asking` judges the question (`internal/analysis/factcheck/request.go`, written with the eval harness, which uses them). Left to add, the passages of one kind:
 
 ```go
-// RequestOf returns the passages of request, as RequestIn gives them, that ask for a comparison, or
-// those that ask for something else; all of them when there is none of that sort.
+// RequestOf returns the passages of request, as RequestIn gives them, that ask for a comparison, all of
+// them when none does; or those for the web, "" when there is none.
 func RequestOf(kind, request string) string
 ```
 
-- A passage goes from the first word that asks to the end of its sentence; a sentence that ends with « ? » and has no such word is one whole. A word that a negation turns over asks nothing (« ne cherche pas »), nor does a sentence that the content or the title holds.
-- **By kind**: a passage with « compare », « comparaison », « différence » or « par rapport » is one of `compare`, the others are those of `web`. This is a privacy rule as much as a matching one: with « Compare avec Parlotte. Cherche le prix. », « Parlotte », perhaps the name of a private item, belongs to the rest of the note for the web, and `Asking.Private` keeps it home. When his only sentence compares and the AI asks for a search, its words may leave: they are the words that ask.
+- A word asks only at the head of its clause: the start of a sentence, after a comma, « et » or « puis », or after a polite lead (« peux-tu », « merci de »). « Je trouve que Tom est malade », « à regarder avec Jeanne » and « ma recherche d'emploi » ask nothing. A passage goes from that word to the end of its sentence, or to a `;`, a `(` or a dash before; a sentence that ends with « ? » and has no such word is one whole. A word that a negation turns over asks nothing (« ne cherche pas »), nor does a sentence that the content or the title holds.
+- **By kind**: a passage with « compare », « comparaison », « différence » or « par rapport » is one of `compare`, the others are those of `web`. This is a privacy rule as much as a matching one: with « Compare avec Parlotte. Cherche le prix. », « Parlotte », perhaps the name of a private item, belongs to the rest of the note for the web, and `Asking.Private` keeps it home. A note that only compares gives no passage of `web`, unless it names the web or a search itself: « Compare avec Parlotte » never lets « Quel est le prix de Parlotte ? » leave. A request to compare, which does not reach the web, may take the other passages when it has none of its own.
+- A doubt ends the passage, since what is wrongly left in it could leave: a sentence of a note may start with a small letter, and an ellipsis ends one unless nothing is asked yet (« Cherche… le prix »). A sentence of the page is told whole, or from four words of it on, without the name of the site beside a title.
 - The list may be wide, since both must agree: the AI and the code. A page can make the AI write a request; it cannot write in the note.
+- **Limit accepted**: at a new analysis the title is the one the AI wrote, so a note prefilled with the title of its page (« Trouve le meilleur NAS ») is no longer seen as copied, unless the content holds it too. The AI must still agree; it costs one search on the subject of the page, 0.02 $, and nothing private leaves. Keeping the first title would need a column more.
 - `SaidBy` (D2) does not fit: it wants half of the words in the note, and a reworded question mostly names the subject, which comes from the content.
 - The starters of D22 are words of this list: a test on each side holds them together.
 
 ### D14. What leaves for the web
 
-The request of the web supplement, unchanged in form: date, title, question, fiche (`internal/analysis/web_request.go`). `Asking.Allows` judges the question, with the web passages as its `Request`: one line of 200 characters at most, no web nor e-mail address, no number that neither the passages nor the content hold (for an image, which has no text, what the AI read of it), no word that only the rest of the note says. The title and each line of the fiche that hold such a word stay home (`Asking.Private`), where the supplement uses the whole note.
+The request of the web supplement, unchanged in form: date, title, question, fiche (`internal/analysis/web_request.go`). `Asking.Allows` judges the question, with the web passages as its `Request`: one line of 200 characters at most, no web nor e-mail address, no number that neither the passages nor the content hold (for an image, which has no text, what the AI read of it), no word that only the rest of the note says. The title and each line of the fiche that hold such a word stay home (`Asking.Private`), where the supplement uses the whole note. The words that ask (« compare », « cherche ») are none of these: they tell nothing of him, and a page that « compare trois outils » would lose its line. For an image, its title and its fiche tell the numbers of the question, never that a word of the rest of the note may leave: the AI read the note before it wrote them.
 
 Refused by a check, the request is kept as `not_sent`, never dropped in silence. **Accepted by Ghislain** (2026-12-26): a first name inside the passage itself may leave; the prompt alone forbids it, and the exact question is in the fiche.
 
@@ -227,9 +230,9 @@ The comparison of RG-144 says whether two fiches speak of the same thing, and an
 ### D21. The capture note is changed from the app
 
 - **The sheet « Ma note »** (`features/fiche/NoteSheet`, route `note/[id]`) is the annotations sheet with another text, and reads by `useOpenedItem`. What the two share is taken out, not copied.
-- **The queue** gets the field `user_note`. `writes.kind` has a `CHECK` (`features/offline/queue/queueSchema.ts:21`), so entry 7 builds the table again: new table, copy with `seq`, drop, rename, in the transaction of `migrate`. **The risk is in what follows a failure**: `openQueue` drops every table of the file (`:109-116`), captures not sent included. Hence the test on a full queue of version 6, and on each older version (`__fixtures__/olderQueue.ts`). That a rename keeps the sequence of an `AUTOINCREMENT` is unverified: the test reads the `seq` of the next write.
+- **The queue** gets the field `user_note`. `writes.kind` has a `CHECK` (`features/offline/queue/queueSchema.ts:21`), so entry 7 builds the table again: new table, copy with `seq`, drop, rename, in the transaction of `migrate`. **The risk is in what follows a failure**: `openQueue` drops every table of the file (`:109-116`), captures not sent included. Hence the test on a full queue of version 6, and on each older version (`__fixtures__/olderQueue.ts`). Entry 7 is the first that copies rows, so a full disk can stop it: `openQueue` no longer empties a queue of this build that holds something the server has not accepted, readings and marks of the editions apart, it throws, the file unchanged, and the app says « Copie locale indisponible. Ferme puis rouvre l'appli. » A file that cannot be read is emptied as before. **Limit accepted**: while the migration fails, the copy stays unavailable at each opening; on a full phone, room must be made first. That a rename keeps the sequence of an `AUTOINCREMENT` is unverified: the test reads the `seq` of the next write.
 - **`user_note_base`**: `PATCH` writes the whole note, so an entry that the share extension added meanwhile (RG-04) would be lost without a word. The app sends the note its sheet started from; a second write before the first is accepted keeps the base of the first. The server, one pure function in `internal/capture`, beside the merge of duplicates: the stored note is the new one, nothing; it is the base, the new one; it is the base followed by dated entries, the new one followed by them; it is already the new one followed by them, nothing; else the new one. Without base, any note stored since is kept after. In this order, a change sent twice applies once.
-- **An analysis waits for its note.** `useFicheActions` sends at once today (`useFicheActions.ts:76-79`): the analysis would be paid with the former note. Before `retry` and `analyze`, the replay is asked and the pending writes of the item, its reading apart, must be gone within 10 seconds; the corrections of RG-60 gain from it too.
+- **An analysis waits for its note.** `useFicheActions` sends at once today (`useFicheActions.ts:76-79`): the analysis would be paid with the former note. Before `retry` and `analyze`, the replay is asked and the pending writes of the item, its reading apart, must be gone within 10 seconds, none refused: a refused note would leave the paid analysis without it. So that images do not use up these 10 seconds, a change made while captures leave goes before the next one; during a sync it waits for its end. The corrections of RG-60 gain from it too.
 - « Relancer l'analyse avec cette note ? » is asked with the network only, where the server would accept it. Its button says the price and its text what is lost, so the confirmation of the menu is not asked again.
 
 ### D22. The display and the starters
@@ -301,7 +304,7 @@ And for the requests of the note (2026-12-26):
 | A search that finds nothing | Draws a `change_seq`, or the app waits for ever (D17) |
 | « Modifier », then « Maintenant » | The analysis waits for the note (D21) |
 | A note shared while the sheet is open | `user_note_base` keeps it (D21) |
-| The migration of the queue fails | Captures not sent are lost: test on a full queue (D21) |
+| The migration of the queue fails | The queue is kept as it was when it holds something not sent: tests on a full queue (D21) |
 
 Checked, and holding: the answer rejected then asked again (RG-35) builds its request with the note of that moment and keeps it as the note sent; a new analysis of an old item; the web and the comparison; the voice, the pictures and the screen of a reel; the deletion once both columns are listed; an installed app; the search.
 

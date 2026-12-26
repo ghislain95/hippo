@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
 	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/naming"
 	"github.com/ghislain95/hippo/backend/internal/store"
@@ -69,7 +70,8 @@ func (p Patch) members() []string {
 // them (RG-09, RG-78). The store refuses an unknown item (store.ErrNotFound), content type
 // (store.ErrUnknownContentType) or category (store.ErrUnknownCategory), other categories without a
 // main one (store.ErrNoMainCategory) and a note emptied (ErrEmptyNote), and records the corrections
-// (RG-60). Until the item is first analysed, a new note recomputes its provisional title (RG-26).
+// (RG-60). Until the item is first analysed, a new note recomputes its provisional title (RG-26). A new
+// note that no longer says what the former one added, or that loses a word of it, takes it away (RG-155).
 // Nothing is queued for analysis (RG-63).
 func (s *Service) Edit(ctx context.Context, userID, itemID string, p Patch) (store.Item, error) {
 	members := p.members()
@@ -99,6 +101,7 @@ func (s *Service) Edit(ctx context.Context, userID, itemID string, p Patch) (sto
 		ProvisionalTitle: func(kind string, note *string, createdAt time.Time) (string, bool) {
 			return ProvisionalTitle(kind, note, createdAt, s.paris)
 		},
+		SaysAddition: factcheck.StillSays,
 	}
 	if p.Tags != nil {
 		tags, err := NormalizeTags(*p.Tags)

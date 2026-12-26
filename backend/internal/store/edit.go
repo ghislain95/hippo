@@ -58,6 +58,16 @@ type ItemEdit struct {
 	// note and its creation date (RG-26); false keeps the current title. Called only when the
 	// note changes and analyzed_at is NULL; nil keeps the title.
 	ProvisionalTitle func(kind string, note *string, createdAt time.Time) (string, bool)
+	// SaysAddition tells whether note, the new one, still says added, what former, the one it replaces, added
+	// to the content (Item.NoteAdded): else the edit empties it (RG-155, capture-note design D7). Called only
+	// when the note changes, is not cleared and the item has an addition; nil empties it.
+	SaysAddition func(added, former, note string) bool
+}
+
+// keepsAddition tells whether the new capture note of e still says added, which former added. An addition
+// without a former note is not theirs.
+func (e ItemEdit) keepsAddition(added string, former *string) bool {
+	return former != nil && e.UserNote.Value != nil && e.SaysAddition != nil && e.SaysAddition(added, *former, *e.UserNote.Value)
 }
 
 // Fields of user_edited this edit may add, in the order they are added (RG-60).
@@ -72,7 +82,8 @@ var editedOrder = []string{editedContentType, editedCategory, editedTags}
 // category and the others are one value, category (ADR-0052, filing.after). Missing tags are
 // created, each with its own change_seq, only when the set changes. A body that changes nothing writes nothing;
 // otherwise the item gets one new change_seq and updated_at. When the note changes and the item
-// was never analysed, its title is recomputed by edit.ProvisionalTitle (RG-26). Checking Privé
+// was never analysed, its title is recomputed by edit.ProvisionalTitle (RG-26); when it no longer says
+// what it added, by edit.SaysAddition, that text is emptied with it (RG-155). Checking Privé
 // cancels a queued reanalysis, as SetPrivate does (RG-14, design D6 of analyze-and-retry). Nothing
 // is ever queued for analysis (RG-63).
 func (s *Store) EditItem(ctx context.Context, userID, itemID string, edit ItemEdit) (Item, error) {
@@ -111,10 +122,10 @@ func (s *Store) EditItem(ctx context.Context, userID, itemID string, edit ItemEd
 	// written with its final value, unchanged ones with the value read above.
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE items SET type_id = ?, category_id = ?, is_pinned = ?, annotations = ?, title = ?,
-		   `+replaceNote+`is_private = ?, user_edited = ?, updated_at = ?, change_seq = ?
+		   `+replaceNote+`note_added = ?, is_private = ?, user_edited = ?, updated_at = ?, change_seq = ?
 		 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`,
 		plan.typeID, plan.filing.main, boolInt(plan.isPinned), plan.annotations, plan.title,
-		plan.userNote, plan.userNote, plan.userNote,
+		plan.userNote, plan.userNote, plan.userNote, plan.noteAdded,
 		boolInt(plan.isPrivate), plan.userEdited, date, seq, userID, itemID); err != nil {
 		return Item{}, fmt.Errorf("edit item: %w", err)
 	}
@@ -160,6 +171,7 @@ type editPlan struct {
 	isPinned       bool
 	annotations    *string
 	userNote       *string
+	noteAdded      *string
 	title          string
 	isPrivate      bool
 	userEdited     string // JSON array
@@ -180,7 +192,7 @@ func planEdit(ctx context.Context, tx *sql.Tx, item Item, edit ItemEdit) (editPl
 	}
 	plan := editPlan{
 		typeID: typeID, filing: filingOf(item), isPinned: item.IsPinned, annotations: item.Annotations,
-		userNote: item.UserNote, title: item.Title, isPrivate: item.IsPrivate,
+		userNote: item.UserNote, noteAdded: item.NoteAdded, title: item.Title, isPrivate: item.IsPrivate,
 	}
 	edited := map[string]bool{}
 
@@ -225,6 +237,9 @@ func planEdit(ctx context.Context, tx *sql.Tx, item Item, edit ItemEdit) (editPl
 		}
 		if !equalPtr(item.UserNote, edit.UserNote.Value) {
 			plan.userNote, plan.changed = edit.UserNote.Value, true
+			if item.NoteAdded != nil && !edit.keepsAddition(*item.NoteAdded, item.UserNote) {
+				plan.noteAdded = nil
+			}
 			if item.AnalyzedAt == nil && edit.ProvisionalTitle != nil {
 				if title, ok := edit.ProvisionalTitle(item.Kind, edit.UserNote.Value, item.CreatedAt); ok {
 					plan.title = title

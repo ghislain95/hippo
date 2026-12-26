@@ -6,6 +6,10 @@
     "id": 5
   },
   "secondary_category_ids": [],
+  "note_left_out": null,
+  "note_added": null,
+  "note_search": null,
+  "note_compare": null,
   "tags": [
     "java",
     "virtual-threads",

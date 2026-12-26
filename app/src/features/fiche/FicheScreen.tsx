@@ -66,6 +66,7 @@ import { createLive, type Live } from './live';
 import { ficheActions, type FicheActionKey } from './menu';
 import { analysisStateOf, noticesOf } from './notices';
 import { markOpened, wasOpened } from './openedFiches';
+import { NoteAdded, NoteLeftOut } from './NoteTexts';
 import { OpenOriginal } from './OpenOriginal';
 import { OriginLine } from './OriginLine';
 import { ReadingBar } from './ReadingBar';
@@ -120,12 +121,12 @@ type Props = {
 
 /**
  * The fiche of an item (E1 to G6, design D9): one scroll view, with its image, its cover or its ink
- * pattern, the header, where the fiche comes from, the notices, the template (or why there is none),
- * « Lu ✓ », what was found on the web, the user's other fiches, what they noted, the original, the
- * transcript and the sources of a reel, and the cost. Floating at its bottom: the reading bar, or `bar`
- * with it, round, beside its buttons, and above them the offer to resume. With large texts `bar` ends
- * the fiche instead, and the reading bar is round in a corner. A fiche without a reading bar has its
- * progress under the native bar.
+ * pattern, the header, where the fiche comes from, what the capture note adds, the notices, the template
+ * (or why there is none), what the note left out, « Lu ✓ », what was found on the web, the user's other
+ * fiches, what they noted, the original, the transcript and the sources of a reel, and the cost. Floating
+ * at its bottom: the reading bar, or `bar` with it, round, beside its buttons, and above them the offer
+ * to resume. With large texts `bar` ends the fiche instead, and the reading bar is round in a corner. A
+ * fiche without a reading bar has its progress under the native bar.
  */
 export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
   /** It goes back into its card: what is under it has its tabs. */
@@ -501,6 +502,7 @@ const FicheContent = memo(function FicheContent({
         onLayout={onHeaderLayout}
       />
       <OriginLine item={item} />
+      {withFiche ? <NoteAdded text={item.note_added} /> : null}
       <WritePending
         pending={actions.pending !== null}
         text={analyzing ? actionTexts.analyzing : undefined}
@@ -529,6 +531,8 @@ const FicheContent = memo(function FicheContent({
           onLayout={onTemplateLayout}
         />
       ) : null}
+      {/* Not in the template: its layout gives the end of the reading (RG-75, RG-76). */}
+      {withFiche ? <NoteLeftOut item={item} /> : null}
       {item.read_status === 'read' ? <ReadMark /> : null}
       <WebSupplement entry={entry} offline={offline} />
       <RelatedFiches entry={entry} offline={offline} />

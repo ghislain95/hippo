@@ -45,6 +45,7 @@ func (e *editEnv) fullItem(t *testing.T, clientID string) store.Item {
 	storetest.GiveScreen(t, e.st, e.owner, item.ID, e.clock.Now(), store.ScreenRead, "zanzibar written", "zanzibar shown", 0.003)
 	storetest.SetRelatedAnalyzedAt(t, e.path, e.owner, item.ID, e.clock.Now())
 	storetest.SetWebColumns(t, e.path, e.owner, item.ID, e.clock.Now(), "zanzibar found")
+	storetest.SetNoteTexts(t, e.path, e.owner, item.ID, "zanzibar left out", "zanzibar added")
 	return e.item(t, e.owner, item.ID)
 }
 
@@ -77,6 +78,44 @@ func (e *editEnv) aboutWithNote(t *testing.T, name string, note *string) string 
 		t.Fatalf("question %v, want one about %s", got, name)
 	}
 	return id
+}
+
+// The note may change once more between the check of an addition and its write (openspec/changes/
+// capture-note, « What the note adds comes from the note », design D2): the write compares the two.
+func TestAdditionAndTheNoteOfItsWrite(t *testing.T) {
+	t.Parallel()
+	const checked = "Fictor déjà testé"
+	for name, tc := range map[string]struct {
+		note *string // the capture note at the write
+		kept bool
+	}{
+		"the note that was checked":       {ptr(checked), true},
+		"a note changed since the check":  {ptr("pour le projet X"), false},
+		"a note cleared since the check":  {nil, false},
+		"another note that also says it":  {ptr(checked + " hier"), false}, // not checked: dropped, the note keeps it
+		"a note that differs by its case": {ptr("fictor déjà testé"), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEditEnv(t)
+			in := link("https://example.com/fictor")
+			in.UserNote = tc.note
+			id := extracted(t, e.st, e.owner, in, store.Extraction{Mode: "full", ContentText: ptr("Body")}).ID
+			a := validTip(e.categoryID(t, "Dev"))
+			a.SentNote, a.CheckedNote = ptr(checked), ptr(checked)
+			a.NoteLeftOut, a.NoteAdded = ptr("le bootcamp"), ptr("Tu as déjà testé Fictor.")
+			written, err := e.st.WriteCallAnalysis(context.Background(), e.owner, id, callProvenance, a)
+			if err != nil || written.Settlement != store.SettledAnalyzed {
+				t.Fatalf("WriteCallAnalysis = %+v, %v", written, err)
+			}
+			got := e.item(t, e.owner, id)
+			if (got.NoteAdded != nil) != tc.kept || written.NoteAdded != tc.kept {
+				t.Errorf("addition %v, told as written: %t; want it kept: %t", got.NoteAdded, written.NoteAdded, tc.kept)
+			}
+			if got.NoteLeftOut == nil || *got.NoteLeftOut != "le bootcamp" || !written.NoteLeftOut {
+				t.Errorf("left out %v, told as written: %t; want it kept", got.NoteLeftOut, written.NoteLeftOut)
+			}
+		})
+	}
 }
 
 // Requirement « An analysis keeps the question to search, for a link only » of
@@ -150,7 +189,7 @@ func TestDeleteItem(t *testing.T) {
 			"schema_version", "envelope_version", "last_error", "read_progress_at", "analysis_cost_micro_usd",
 			"voice_outcome", "voice_at", "transcript", "transcript_model",
 			"screen_outcome", "screen_at", "screen_text", "screen_shown", "screen_model", "screen_prompt_version",
-			"web_question", "related_analyzed_at",
+			"web_question", "related_analyzed_at", "note_left_out", "note_added",
 			"web_supplement", "web_searched_at", "web_model", "web_prompt_version", "web_analyzed_at",
 		} {
 			if row[column] != nil {
@@ -190,7 +229,25 @@ func TestDeleteItem(t *testing.T) {
 	})
 
 	// Requirement « Deleting an item removes it for good » of
-	// openspec/changes/analysis-prompt-13/specs/item-deletion.
+	// openspec/changes/capture-note/specs/item-deletion.
+	t.Run("What the note left out and added goes with the item", func(t *testing.T) {
+		e := newEditEnv(t)
+		id := e.aboutSomething(t, "Ostie")
+		storetest.SetNoteTexts(t, e.path, e.owner, id, "le zanzibar", "Tu as vu zanzibar.")
+		if got := e.item(t, e.owner, id); got.NoteLeftOut == nil || got.NoteAdded == nil {
+			t.Fatalf("texts %v and %v, want both", got.NoteLeftOut, got.NoteAdded)
+		}
+		if _, err := e.remove(t, e.owner, id); err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range dumpRows(t, rawDB(t, e.path)) {
+			if strings.Contains(line, "zanzibar") {
+				t.Errorf("the database still holds %s", line)
+			}
+		}
+	})
+
+	// The same requirement of openspec/changes/analysis-prompt-13/specs/item-deletion.
 	t.Run("The subjects and the question go with the item", func(t *testing.T) {
 		e := newEditEnv(t)
 		gone, kept := e.aboutSomething(t, "zanzibar"), e.aboutSomething(t, "Ostie")

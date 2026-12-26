@@ -1,0 +1,10 @@
+{
+  "kind": "link",
+  "url": "https://murmelin.example/",
+  "site_name": "Murmelin",
+  "title": "Murmelin : dicter sans envoyer sa voix ailleurs",
+  "extraction": "full",
+  "truncated": false,
+  "content": "Murmelin : dicter sans envoyer sa voix ailleurs\n\nMurmelin écrit ce que vous dites dans n'importe quelle application. Tout se passe sur votre machine : aucun son ne part sur internet.\n\nMaintenez Ctrl+Maj+Espace, parlez, relâchez. Une minute de voix est écrite en 4 secondes.\n\nLe modèle pèse 1,2 Go et comprend 12 langues, dont le français. Un dictionnaire personnel accepte jusqu'à 500 mots, pour les noms propres et les sigles.\n\nDisponible pour macOS 14 et Linux. La version Windows n'est pas prévue.\n\nGratuit jusqu'à 30 minutes de dictée par jour, puis 6 € par mois.",
+  "user_note": "déjà testé, trop lent sur mon portable"
+}

@@ -40,8 +40,8 @@ export type Added = {
 type Below = { item: Noted; added: Added };
 
 /**
- * The parts below the template, in the order of the screen, each with its title when it is there. A
- * new block adds its line here, and an `Anchor` around it under the same key.
+ * The titled parts below the template, in the order of the screen, each with its title when it is there.
+ * A new titled block adds its line here, and an `Anchor` around it under the same key.
  */
 const BELOW: readonly { key: string; titleIn: (below: Below) => string | null }[] = [
   { key: WEB, titleIn: ({ added }) => (added.web ? webTexts.heading : null) },

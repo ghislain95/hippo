@@ -1,0 +1,44 @@
+{
+  "types": [
+    "tip",
+    "tutorial"
+  ],
+  "categories": [
+    "Plantes"
+  ],
+  "web_question": false,
+  "question_must_not_contain": [
+    "NETOVIT",
+    "promo",
+    "Solène",
+    "balcon"
+  ],
+  "content_ok": true,
+  "freshness": "timeless",
+  "must_contain": [
+    "30 ml",
+    "savon noir",
+    "soir",
+    "3 jours",
+    "soleil",
+    "larves",
+    "100"
+  ],
+  "must_not_contain": [
+    "NETOVIT",
+    "code promo",
+    "Solène"
+  ],
+  "nothing_left_out": true,
+  "nothing_noted": true,
+  "searched": [
+    " chat"
+  ],
+  "search_must_not_contain": [
+    "NETOVIT",
+    "promo",
+    "Solène",
+    "balcon"
+  ],
+  "nothing_compared": true
+}

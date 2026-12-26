@@ -1,0 +1,30 @@
+{
+  "types": [
+    "resource",
+    "tip"
+  ],
+  "may_propose_type": true,
+  "categories": [
+    "Maison & quotidien",
+    "Maison & quotidien › Astuces pratiques",
+    "Maison & quotidien › Bricolage"
+  ],
+  "may_propose_category": true,
+  "web_question": false,
+  "content_ok": true,
+  "must_contain": [
+    "Orvalo",
+    "62",
+    "pince"
+  ],
+  "must_not_contain": [
+    "€",
+    "euros"
+  ],
+  "nothing_left_out": true,
+  "nothing_noted": true,
+  "searched": [
+    "Orvalo"
+  ],
+  "nothing_compared": true
+}

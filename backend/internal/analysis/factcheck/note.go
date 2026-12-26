@@ -83,6 +83,22 @@ func OnlyInNote(note string, sources ...string) Words {
 	return Words{words: words, numbers: numbers}
 }
 
+// ordinary are the words of two letters that tell nothing of a note, besides those of common and of
+// negations, without their accents: usual forms of verbs and units, whose number is judged apart. Those that
+// are a first name too are left out: « lu », « mo ».
+var ordinary = wordSet("ca va vu eu es ok vs up cm mm km kg mg ml cl go")
+
+// onlyInNoteShort is OnlyInNote with the words of two letters that tell something too, « Jo », « l'IA ».
+func onlyInNoteShort(note string, sources ...string) Words {
+	only, held := OnlyInNote(note, sources...), tellingWords(visible(strings.Join(sources, "\n")))
+	for word := range tellingWords(visible(note)) {
+		if utf8.RuneCountInString(word) == minNoteWord-1 && !common[word] && !negations[word] && !ordinary[word] && !held[word] {
+			only.words[word] = true
+		}
+	}
+	return only
+}
+
 // In tells whether text holds one of w.
 func (w Words) In(text string) bool {
 	if len(w.words) == 0 && len(w.numbers) == 0 {
@@ -139,7 +155,7 @@ func singular(word string) string {
 	if utf8.RuneCountInString(word) > 3 && !invariable[word] && (strings.HasSuffix(word, "s") || strings.HasSuffix(word, "x")) {
 		word = word[:len(word)-1]
 	}
-	if stem, ok := strings.CutSuffix(word, "al"); ok {
+	if stem, ok := strings.CutSuffix(word, "al"); ok && stem != "" { // « Al » is a first name
 		return stem + "au"
 	}
 	return word
