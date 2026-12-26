@@ -49,11 +49,12 @@ describe('The roots are tiles in their colour', () => {
       const curves = styleOf(screen.getByTestId('ink-pattern-image', hidden));
       const curve = blend(String(curves.tintColor), fill, Number(curves.opacity));
 
-      const written = texts().map((text) => String(styleOf(text).color));
-      expect(written).toHaveLength(2);
+      // Its name and its number, whose digits are texts too.
+      const written = [...new Set(texts().map((text) => String(styleOf(text).color)))];
+      expect(written).toHaveLength(1);
       const symbols = tile().queryAll((node) => /SymbolModule/.test(node.type));
       // The icon and the arrow, in the same colour as the texts.
-      expect(symbols.map((symbol) => symbol.props.tintColor)).toEqual(written);
+      expect(symbols.map((symbol) => symbol.props.tintColor)).toEqual([written[0], written[0]]);
       for (const under of [fill, curve]) {
         for (const over of written) {
           expect(contrast(over, under)).toBeGreaterThanOrEqual(4.5);

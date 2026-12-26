@@ -296,7 +296,7 @@ describe('The page of a category says what the category is', () => {
     );
 
     expect(title()).toBe('Dev');
-    expect(list().getByText('Tech · 3 éléments')).toBeVisible();
+    expect(list().getByLabelText('Tech · 3 éléments')).toBeVisible();
     expect(categoryIconIn(summary())?.symbol).toBe('chevron.left.forwardslash.chevron.right');
   });
 
@@ -319,7 +319,7 @@ describe('The page of a category says what the category is', () => {
 
     copy.release();
     await settle();
-    expect(list().getByText('1 élément')).toBeVisible();
+    expect(list().getByLabelText('1 élément')).toBeVisible();
     expect(isHiddenFromAccessibility(summary())).toBe(false);
   });
 
@@ -329,8 +329,8 @@ describe('The page of a category says what the category is', () => {
       CUISINE_PAGE,
     );
 
-    expect(list().getByText('1 élément')).toBeVisible();
-    expect(list().queryByText(/ · 1 élément/)).toBeNull();
+    expect(list().getByLabelText('1 élément')).toBeVisible();
+    expect(list().queryByLabelText(/ · 1 élément/)).toBeNull();
   });
 
   test('The page follows its category', async () => {
@@ -373,7 +373,7 @@ test('On the page of another category a row keeps its main one', async () => {
     { kind: 'category', id: 8, name: 'Infra', colour: '#3A5BC7' },
   );
 
-  expect(within(list().getByTestId('page-summary')).getByText('1 élément')).toBeVisible();
+  expect(within(list().getByTestId('page-summary')).getByLabelText('1 élément')).toBeVisible();
   const row = list().getByRole('button', { name: /^Un agent pour son infra, IA, / });
   expect(categoryIconIn(row)?.symbol).toBe('chevron.left.forwardslash.chevron.right');
   expect(within(row).getByText('IA · spring.io')).toBeVisible();
@@ -406,13 +406,13 @@ describe('The page of a category narrows to one of its subcategories', () => {
 
     await press(list().getByRole('button', { name: 'Java & Spring, 3 éléments' }));
     expect(listedTitles()).toEqual(['Records', 'Streams', 'Starter']);
-    expect(list().getByText('3 éléments')).toBeVisible();
+    expect(list().getByLabelText('3 éléments')).toBeVisible();
     expect(selected()).toEqual(['Java & Spring 3']);
     expect(title()).toBe('Dev');
 
     await press(list().getByRole('button', { name: 'Tout, 4 éléments' }));
     expect(listedTitles()).toEqual(['Go', 'Records', 'Streams', 'Starter']);
-    expect(list().getByText('4 éléments')).toBeVisible();
+    expect(list().getByLabelText('4 éléments')).toBeVisible();
     expect(texts()).toEqual(['Tout', 'Java & Spring 3']);
     expect(title()).toBe('Dev');
 
@@ -466,7 +466,7 @@ describe('The page of a category narrows to one of its subcategories', () => {
 
     expect(selected()).toEqual(['Tout']);
     expect(listedTitles()).toEqual(['Go']);
-    expect(list().getByText('1 élément')).toBeVisible();
+    expect(list().getByLabelText('1 élément')).toBeVisible();
   });
 });
 
@@ -1184,7 +1184,7 @@ describe('What is active is written above the list and removed from there', () =
     expect(title()).toBe('Cuisine');
     expect(listedTitles()).toEqual(['Tarte', 'Soupe']);
     expect(activeFilters()).toEqual([]);
-    expect(list().getByText('2 éléments')).toBeVisible();
+    expect(list().getByLabelText('2 éléments')).toBeVisible();
   });
 });
 
@@ -1410,12 +1410,12 @@ describe('The results are counted', () => {
     expect(list().getByText('2 résultats')).toBeVisible();
 
     await openList(DEV_PAGE);
-    expect(list().getByText('3 éléments')).toBeVisible();
+    expect(list().getByLabelText('3 éléments')).toBeVisible();
     expect(list().queryByText(/résultat/)).toBeNull();
 
     await toggle('Épinglés');
-    expect(list().getByText('2 résultats')).toBeVisible();
-    expect(list().queryByText('3 éléments')).toBeNull();
+    expect(list().getByLabelText('2 résultats')).toBeVisible();
+    expect(list().queryByLabelText('3 éléments')).toBeNull();
   });
 });
 

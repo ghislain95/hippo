@@ -163,7 +163,7 @@ describe('A card settles when its screen is back in it', () => {
     await expectSettled(resumeCard, `/item/${ITEMS[0]!.id}`);
     await pressTab('library');
     await expectSettled(() => tile('Cuisine'), '/list');
-    await press(inPage('library', /^Plonger dans ta mémoire/));
+    await press(inPage('library', /^Plonger dans ta mémoire, /));
     await settle();
     // Its outline is seen on the water.
     await expectSettled(() => inPage('library', /^Élément 1, /), `/item/${ITEMS[2]!.id}`, ON_DIVE);

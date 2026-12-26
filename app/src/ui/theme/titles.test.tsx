@@ -7,7 +7,16 @@ import { anAnalysedItem, openFiche, techArticleFiche } from '@/features/fiche/__
 import { aCategory, anItem } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { showReview } from '@/features/review/__fixtures__/review';
-import { allTexts, inTab, press, pressTab, renderApp, styleOf, textOf } from '@/testing/renderApp';
+import {
+  allTexts,
+  inTab,
+  press,
+  pressTab,
+  readTexts,
+  renderApp,
+  styleOf,
+  textOf,
+} from '@/testing/renderApp';
 import { aReview } from '@/testing/review';
 
 const FONT = 'Instrument Serif';
@@ -26,13 +35,22 @@ afterEach(async () => {
 
 /** The texts drawn in the title font on a screen, in order; every other one is in the iPhone's. */
 function titlesOf(testID: string): string[] {
-  const texts = allTexts(screen.getByTestId(testID));
-  const isTitle = (text: (typeof texts)[number]) => styleOf(text).fontFamily === FONT;
+  const texts = readTexts(screen.getByTestId(testID));
+  type Read = (typeof texts)[number];
+  // A sentence whose number turns is a row of words, all written alike.
+  const fontOf = (text: Read): unknown => {
+    const [font, ...others] = new Set(
+      (text.type === 'Text' ? [text] : allTexts(text)).map((word) => styleOf(word).fontFamily),
+    );
+    expect(others).toEqual([]);
+    return font;
+  };
+  const isTitle = (text: Read) => fontOf(text) === FONT;
   const others = texts.filter((text) => !isTitle(text));
   expect(others.length).toBeGreaterThan(0);
   for (const text of others) {
     // Code alone has a family of its own.
-    expect([undefined, 'Menlo']).toContain(styleOf(text).fontFamily);
+    expect([undefined, 'Menlo']).toContain(fontOf(text));
   }
   return texts.filter(isTitle).map(textOf);
 }
@@ -80,8 +98,8 @@ describe('Titles are in the title font', () => {
       content: { categories: [aCategory(1, 'Dev')], items: [anItem({ category_id: 1 })] },
     });
     await pressTab('library');
-    // The name of a category on its tile, not its number.
-    expect(titlesOf('library-list')).toEqual(['Catégories', 'Dev']);
+    // The name of a category on its tile, not its number; the sentence of the sea, its number too.
+    expect(titlesOf('library-list')).toEqual(['Catégories', 'Dev', '1 chose dort là-dessous.']);
 
     await openFiche([anAnalysedItem(techArticleFiche(), { title: 'Un article fictif' })]);
     expect(titlesOf('fiche-scroll')).toEqual([

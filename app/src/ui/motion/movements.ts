@@ -61,10 +61,17 @@ export const movements = {
   yawn: { duration: 1_100, curve: SWELL },
   /** The neighbours of a tile that make room as its page grows from it, and that come back with it. */
   aside: { duration: 460, curve: OUT },
+  /** The blocks of a list that a fast scroll spread, back at their place once it stops. */
+  slack: { duration: 380, curve: OUT },
   /** A card that gives way by a hair as its screen lands in it, and comes back: both ways together. */
   settle: { duration: 300, curve: OUT },
   /** The outline of ink that leaves its edge then: over half a second, but light, rare, and it holds nothing. */
   ring: { duration: 620, curve: OUT },
+  /**
+   * A digit that turns to its number: seen to turn, and 90 % there after 300 ms. It holds nothing, and
+   * VoiceOver reads the number from the start.
+   */
+  odometer: { duration: 800, curve: OUT },
   /** All that is left of an entrance with reduced motion: opacity only. */
   fade: { duration: 160, curve: OUT },
 } satisfies Record<string, { duration: number; curve: Curve }>;
@@ -109,6 +116,9 @@ export type EntranceName = keyof typeof entrances;
 
 /** How many of these waits at most, however many elements come. */
 const MOST_WAITS = 5;
+
+/** How long after the digit at its left a digit starts to roll (ms). */
+export const ODOMETER_STEP = 80;
 
 /**
  * For `withTiming`, on a shared value. With motion reduced at launch, Reanimated goes straight to the
@@ -264,13 +274,20 @@ export function relayOf(part: 'comes' | 'leaves', way: 1 | -1 | 0): CSSAnimation
 /**
  * A drop of ink (`InkDrop`, touch-and-depth design D1): from a point under the finger, where it is dark,
  * to the whole of its circle, light, then gone. Its strength is the one that leaves what is under it
- * readable, whatever its colour. Never with reduced motion: the caller leaves it out.
+ * readable, whatever its colour. Reanimated plays the curve at each step, and not once over them all:
+ * it spreads at an even pace in a quarter of the time, where one curve over the whole would have it,
+ * and only fades after that (living-library design D6). Never with reduced motion: the caller leaves it
+ * out.
  */
 export function dropOf(): CSSAnimationProperties {
   const { duration, curve } = movement('drop');
   const at = (scale: number, opacity: number) => ({ opacity, transform: [{ scale }] });
   return {
-    animationName: { from: at(0.05, 0.28), '60%': at(1, 0.12), to: at(1, 0) },
+    animationName: {
+      from: { ...at(0.05, 0.28), animationTimingFunction: 'linear' },
+      '25%': at(1, 0.12),
+      to: at(1, 0),
+    },
     animationDuration: duration,
     animationTimingFunction: cubicBezier(...curve),
     animationFillMode: 'both',

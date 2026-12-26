@@ -8,6 +8,7 @@ import * as ReactNative from 'react-native';
 // loaded after it.
 import '@/features/today/usePageScroll';
 import '@/features/today/scene/SceneStrip';
+import '../shelves/Shore';
 import './HeaderStrip';
 import './useStrip';
 import { drawnStyle } from '@/testing/motion';
@@ -18,14 +19,16 @@ import { CATEGORY_PALETTE } from '@/ui/categoryPalette';
 import { categoryFill, contrast } from '@/ui/colour';
 import * as headerIcons from '@/ui/headerIcon';
 import * as largeTitle from '@/ui/largeTitle';
+import '@/ui/motion/Odometer';
 
-import { act, fireEvent, within } from 'expo-router/testing-library';
+import { act, fireEvent, screen, within } from 'expo-router/testing-library';
 import { aCategory, anItem } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import {
   allTexts,
   categoryIconIn,
+  endOpening,
   goBack,
   inLibraryList,
   inTop,
@@ -33,6 +36,7 @@ import {
   openList,
   press,
   pressTab,
+  readTexts,
   renderApp,
   searchBarProps,
   setHeaderHeight,
@@ -40,6 +44,7 @@ import {
   settle,
   statusBar,
   styleOf,
+  textOf,
   topBar,
   topBarItems,
   topScrollEdge,
@@ -212,7 +217,7 @@ describe('The page of a category opens on a header in its colour', () => {
       expect(topBar('library')).toMatchObject({ translucent: true, hideShadow: true });
       expect(topScrollEdge('library')).toBe('hidden');
       expect(categoryIconIn(header())?.colour).toBe(on);
-      expect(within(header()).getByText('1 élément')).toBeVisible();
+      expect(within(header()).getByLabelText('1 élément')).toBeVisible();
       expect(new Set(writtenIn(header()))).toEqual(new Set([on]));
       // Ended by the ink line, over the page.
       expect(within(header()).getByTestId('ink-line', hidden)).toBe(line);
@@ -252,7 +257,7 @@ describe('The page of a category opens on a header in its colour', () => {
 
     copy.release();
     await settle();
-    expect(within(header()).getByText('1 élément')).toBeVisible();
+    expect(within(header()).getByLabelText('1 élément')).toBeVisible();
     expect(ground()).toBe(fill);
     expect(bar()).toEqual(onHeader(WHITE));
   });
@@ -330,7 +335,7 @@ describe('The page of a category opens on a header in its colour', () => {
       'T10',
     );
     await openList(pageOf(aRoot(GREEN, 'Recettes')));
-    expect(page().getByText('Maison · 1 élément')).toBeVisible();
+    expect(page().getByLabelText('Maison · 1 élément')).toBeVisible();
     expect(onPage()).toEqual(first);
   });
 
@@ -367,7 +372,7 @@ describe('The page of a category opens on a header in its colour', () => {
     expect(line).toBeVisible();
     expect(styleOf(line).color).toBe(tokens.colors.light.textMuted);
     expect(within(header()).queryByText('À jour')).toBeNull();
-    const texts = allTexts(drawn('library-list')).map((text) => text.props.children);
+    const texts = readTexts(drawn('library-list')).map(textOf);
     expect(texts.indexOf('À jour')).toBe(texts.indexOf('1 élément') + 1);
 
     await openList({ kind: 'all' });
@@ -414,6 +419,114 @@ describe('The page of a category opens on a header in its colour', () => {
   });
 });
 
+describe("The header of a category's page moves with the scroll", () => {
+  const curves = () => within(header()).getByTestId('ink-pattern-glide', hidden);
+  /** How far the curves are below their place. */
+  const glide = () => Number(drawnStyle(curves()).transform?.[0]?.translateY);
+  /** From the top of the page, as iOS counts it: from under the bar. */
+  const scrollBy = (distance: number) => scrollNative(distance - phone.unfolded);
+  /** What each digit of the number shows, between two while it turns. */
+  const digits = () =>
+    within(header())
+      .getAllByTestId('odometer-strip', hidden)
+      .map((strip) => {
+        const [step] = drawnStyle(strip).transform as unknown as [{ translateY: string }];
+        return Math.abs(parseFloat(step.translateY)) / 10;
+      });
+  const pass = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
+
+  test('The curves of the header leave slower than it', async () => {
+    await showPage();
+    expect(glide()).toBe(0);
+
+    await scrollBy(100);
+    expect(glide()).toBeCloseTo(30);
+    // Out of sight, under the bar and above the window: they stop.
+    await scrollBy(phone.unfolded + HEAD);
+    const out = glide();
+    expect(out).toBeCloseTo(0.3 * (phone.unfolded + HEAD));
+    await scrollBy(2_000);
+    expect(glide()).toBe(out);
+
+    await scrollBy(-80);
+    expect(glide()).toBe(0);
+  });
+
+  // Eight categories, whose drawings hang at other heights, on the smallest and the largest iPhone. One
+  // test each, as each starts the app: a loop of them may run out of time on a slow runner.
+  const PHONES = [
+    [320, 568, 180],
+    [440, 956, 200],
+  ] as const;
+  test.each(
+    PHONES.flatMap((size) => Array.from({ length: 8 }, (_, id) => [id + 1, ...size] as const)),
+  )(
+    'The curves cover the header all along: category %d, %d × %d points',
+    async (id, width, height, unfolded) => {
+      // The highest header: a long path, then its subcategories.
+      const highest = 300;
+      phone = { ...PHONE, width, height, unfolded };
+      await act(async () =>
+        Dimensions.set({ window: { ...jestWindow, width, height, fontScale: 1 } }),
+      );
+      await showPage(aRoot(ORANGE, 'Cuisine', id));
+      await layOutPage(highest);
+      const image = styleOf(within(curves()).getByTestId('ink-pattern-image', hidden));
+      const frame = styleOf(drawn('category-curves'));
+      // In the header, from its top: the drawing hangs from the middle of its box.
+      const from = Number(frame.top) + 540 / 2 + Number(image.marginTop);
+      for (let distance = 0; distance <= unfolded + highest; distance += 60) {
+        await scrollBy(distance);
+        // What is seen of the header begins at the top of the window.
+        const seen = distance - unfolded;
+        expect(Math.max(from, Number(frame.top)) + glide()).toBeLessThanOrEqual(
+          Math.max(seen, Number(frame.top)),
+        );
+        expect(from + Number(image.height) + glide()).toBeGreaterThanOrEqual(highest);
+      }
+    },
+  );
+
+  test('The number of a page rolls', async () => {
+    const [TECH, SUB] = [aCategory(9, 'Tech'), aCategory(1, 'Dev', { parent_id: 9 })];
+    await renderApp({
+      content: {
+        categories: [TECH, SUB],
+        items: Array.from({ length: 12 }, (_, i) => anItem({ category_id: i < 3 ? 1 : 9 })),
+      },
+    });
+    await pressTab('library');
+
+    await press(list().getByRole('button', { name: /^Tech, / }));
+    await press(list().getByRole('button', { name: /^Tout Tech, / }));
+    expect(topTitle('library')).toBe('Tech');
+    expect(within(header()).getByLabelText('12 éléments')).toBeVisible();
+    const started = digits();
+    expect(started[0]).toBeLessThan(1);
+    expect(started[1]).toBeLessThan(2);
+    await pass(1_500);
+    expect(digits()).toEqual([1, 2]);
+
+    await press(within(header()).getByRole('button', { name: /^Dev, / }));
+    expect(within(header()).getByLabelText('3 éléments')).toBeVisible();
+    await pass(60);
+    const [units] = digits();
+    expect(units).toBeGreaterThan(2);
+    expect(units).toBeLessThan(3);
+    await pass(1_000);
+    expect(digits()).toEqual([3]);
+  });
+
+  test('The header is still with reduced motion', async () => {
+    jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(true);
+    await showPage();
+    expect(digits()).toEqual([1]);
+
+    await scrollBy(100);
+    expect(glide()).toBe(0);
+  });
+});
+
 describe('The bar is readable on the header and past it', () => {
   test('The buttons of the bar are readable on the header and past it', async () => {
     await showPage();
@@ -424,6 +537,62 @@ describe('The bar is readable on the header and past it', () => {
 
     await toTop();
     expect(bar()).toEqual(onHeader(WHITE));
+  });
+
+  /**
+   * All that iOS is told of the bars of the library, that of the shelves too: the name of the back button is
+   * theirs. A single change, and `react-native-screens` writes the whole of one again (living-library
+   * design D7).
+   */
+  const toldOfTheBars = () => {
+    type Told = { type: string; props: unknown; children: Told[] };
+    const told = (node: ReturnType<typeof header>): Told => {
+      const { children: _, ...props } = node.props;
+      return {
+        type: node.type,
+        // As React Native compares them: a function is as good as another.
+        props: JSON.parse(
+          JSON.stringify(props, (_key, value: unknown) =>
+            typeof value === 'function' ? 'function' : value,
+          ),
+        ),
+        children: node.children.flatMap((child) =>
+          typeof child === 'string' ? [] : [told(child)],
+        ),
+      };
+    };
+    return screen
+      .root!.queryAll((node) => node.type === 'RNSScreenStackHeaderConfig')
+      .filter(({ props }) => ['Bibliothèque', 'Cuisine'].includes(String(props.title)))
+      .map(told);
+  };
+
+  test('nothing is told to the bars between the opening of the page and its end', async () => {
+    const copy = heldCopy();
+    scrollNative = followNativeScroll();
+    await renderApp({
+      content: { categories: [aRoot(ORANGE)], items: [anItem({ category_id: 3 })] },
+      openDb: copy.openDb,
+    });
+    await pressTab('library');
+    // Known since the app started.
+    await setSafeArea({ top: phone.top, bottom: 83, height: phone.height });
+    copy.hold();
+    await press(list().getByRole('button', { name: /^Cuisine, / }));
+    expect(topTitle('library')).toBe('Cuisine');
+    const opened = toldOfTheBars();
+    expect(opened).toHaveLength(2);
+
+    await layOutPage();
+    expect(toldOfTheBars()).toEqual(opened);
+    copy.release();
+    await settle();
+    expect(within(header()).getByLabelText('1 élément')).toBeVisible();
+    expect(toldOfTheBars()).toEqual(opened);
+    await endOpening();
+    expect(toldOfTheBars()).toEqual(opened);
+    await scrollNative(-phone.unfolded + 20);
+    expect(toldOfTheBars()).toEqual(opened);
   });
 
   /** The lowest point of an icon of the bar, from the bottom of the bar: 20 points high, in 44. */
@@ -638,22 +807,20 @@ describe('The subcategories are in the header', () => {
         };
       });
 
-  test('The subcategories are readable on the header', async () => {
-    for (const colour of COLOURS) {
-      await showPage(DEV(colour), content(colour));
-      await press(page().getByRole('button', { name: /^Sous-catégorie 1, / }));
-      expect(listedTitles()).toEqual(['Records']);
+  test.each(COLOURS)('The subcategories are readable on the header: %s', async (colour) => {
+    await showPage(DEV(colour), content(colour));
+    await press(page().getByRole('button', { name: /^Sous-catégorie 1, / }));
+    expect(listedTitles()).toEqual(['Records']);
 
-      const { fill, on } = categoryFill(colour);
-      expect(within(header()).getAllByTestId('subcategory')).toHaveLength(3);
-      const outlined = { chosen: false, fill: 'transparent', border: on, text: on };
-      expect(chips()).toEqual([
-        outlined,
-        { chosen: true, fill: on, border: on, text: fill },
-        outlined,
-      ]);
-      expect(contrast(fill, on)).toBeGreaterThanOrEqual(4.5);
-    }
+    const { fill, on } = categoryFill(colour);
+    expect(within(header()).getAllByTestId('subcategory')).toHaveLength(3);
+    const outlined = { chosen: false, fill: 'transparent', border: on, text: on };
+    expect(chips()).toEqual([
+      outlined,
+      { chosen: true, fill: on, border: on, text: fill },
+      outlined,
+    ]);
+    expect(contrast(fill, on)).toBeGreaterThanOrEqual(4.5);
   });
 
   test('At the accessibility sizes the subcategories are under the header', async () => {
@@ -661,7 +828,7 @@ describe('The subcategories are in the header', () => {
     await showPage(DEV(ORANGE), content(ORANGE, 12));
 
     expect(within(header()).queryByTestId('ink-pattern', hidden)).toBeNull();
-    expect(within(header()).getByText('2 éléments')).toBeVisible();
+    expect(within(header()).getByLabelText('2 éléments')).toBeVisible();
     expect(within(header()).queryAllByTestId('subcategory')).toEqual([]);
     expect(within(header()).getByTestId('ink-line', hidden)).toBeTruthy();
     const order = page()

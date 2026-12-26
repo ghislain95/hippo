@@ -1,7 +1,7 @@
 # app-motion Specification
 
 ## Purpose
-Says what moves in the app and what does not: a control that gives way under the finger and answers with a drop of ink, content that enters once, at the opening or when it first comes into view, a title that rises from behind its line, a drawing that follows the scroll, a number that rolls to its new value, and how each behaves when iOS is set to reduce motion. No information is carried by a movement alone. Every scenario runs in jest; what only a device can show is listed in the design of the change.
+Says what moves in the app and what does not: a control that gives way under the finger and answers with a drop of ink, content that enters once, at the opening or when it first comes into view, a title that rises from behind its line, a drawing that follows the scroll, a number that rolls to its new value, one whose digits all turn as it comes with its screen, and how each behaves when iOS is set to reduce motion. No information is carried by a movement alone. Every scenario runs in jest; what only a device can show is listed in the design of the change.
 
 ## Requirements
 
@@ -46,7 +46,7 @@ A button, a card or a row that opens something SHALL be drawn at 97 % of its siz
 - **THEN** the card is not drawn at 97 % of its size nor turned grey: it leans, and a drop of ink spreads in it
 
 ### Requirement: Nothing moves with reduced motion
-When iOS is set to reduce motion, a control SHALL keep its size under the finger, its pressed colour alone answering, without a drop of ink; what enters SHALL only fade in; what comes in a row that is already there, as a category under the cards of the review, SHALL be there at once; a title SHALL be at its place, and a stroke of ink whole, at once; and what follows the scroll SHALL stay still. The setting SHALL be followed while the app runs (ADR-0051).
+When iOS is set to reduce motion, a control SHALL keep its size under the finger, its pressed colour alone answering, without a drop of ink; what enters SHALL only fade in; what comes in a row that is already there, as a category under the cards of the review, SHALL be there at once; a title SHALL be at its place, and a stroke of ink whole, at once; a number SHALL be there without rolling; and what follows the scroll SHALL stay still. The setting SHALL be followed while the app runs (ADR-0051).
 
 #### Scenario: A pressed control keeps its size with reduced motion
 - **GIVEN** iOS set to reduce motion
@@ -99,7 +99,7 @@ What enters together SHALL rise by 8 points and fade in, in 240 ms, one element 
 - **THEN** each starts 24 points below its place, takes 400 ms, and comes 60 ms after the one before
 
 ### Requirement: What follows the scroll moves with it
-A drawing that follows the scroll of a screen SHALL move by a fixed share of the distance scrolled, and be at its place when the screen is at its top; or, where the page has a line drawn for it, keep to that line at one height of the screen, as the mascot of « Plonger » does; or be drawn as the page goes, as the ink thread of Aujourd'hui and the stroke under the title of a block are. It SHALL stop with the finger, and go back the same way (ADR-0051).
+A drawing that follows the scroll of a screen SHALL move by a fixed share of the distance scrolled, and be at its place when the screen is at its top; or, where the page has a line drawn for it, keep to that line at one height of the screen, as the mascot of « Plonger » does; or be drawn as the page goes, as the ink thread of Aujourd'hui and the stroke under the title of a block are. It SHALL stop with the finger, and go back the same way. What follows the speed of a scroll instead, as the blocks of the shelves do, SHALL be back at its place within half a second once the scroll stops (ADR-0051).
 
 #### Scenario: A drawing follows the scroll by its share
 - **GIVEN** a drawing that follows a screen by a quarter
@@ -112,7 +112,7 @@ A drawing that follows the scroll of a screen SHALL move by a fixed share of the
 - **THEN** the drawing is at its place, then moved by 50 points
 
 ### Requirement: A movement never holds an action nor an information
-An action SHALL run as soon as the finger lets go, whatever moves, and what enters SHALL be on the screen, readable by VoiceOver, before it has finished entering. No information SHALL be carried by a movement alone (ADR-0051).
+An action SHALL run as soon as the finger lets go, whatever moves, and what enters SHALL be on the screen, readable by VoiceOver, before it has finished entering. No information SHALL be carried by a movement alone: a number that rolls is told whole to VoiceOver from its first image, and is there for the eye in less than two seconds, or at once with reduced motion (ADR-0051).
 
 #### Scenario: An action does not wait for the movement
 - **WHEN** a button is pressed and let go
@@ -160,7 +160,7 @@ In a screen that asks for it, a part laid out below the visible area at the open
 - **THEN** every part whose top is above the lower edge of the visible area is at its place, fully visible
 
 ### Requirement: What opens something answers with a drop of ink
-When a finger holds a control that gives way and has a surface, or is a row, or the card of the review, which leans, a drop of ink SHALL spread from where it is touched to the furthest corner, darkest under the finger and lighter as it spreads, then fade, all in less than half a second. It SHALL stay within the control and its corners, be of the ink of the theme, or of the colour written on a filled surface, and wait for nothing nor hold anything. It SHALL be there from the touch only: nothing of it is mounted before, nor after. A control that answers by fading (a text alone, an icon alone, a row without a pressed colour) and one of a bar on glass MUST NOT have one (ADR-0051, ADR-0057).
+When a finger holds a control that gives way and has a surface, or is a row, or the card of the review, which leans, a drop of ink SHALL spread from where it is touched to the furthest corner, darkest under the finger and lighter as it spreads, whole in 120 ms, then only fade, all in less than half a second. It SHALL stay within the control and its corners, be of the ink of the theme, or of the colour written on a filled surface, and wait for nothing nor hold anything. It SHALL be there from the touch only: nothing of it is mounted before, nor after. A control that answers by fading (a text alone, an icon alone, a row without a pressed colour) and one of a bar on glass MUST NOT have one (ADR-0051, ADR-0057).
 
 #### Scenario: A drop spreads from the finger
 - **WHEN** a finger is held near a corner of a card, then of a button
@@ -198,6 +198,10 @@ When a finger holds a control that gives way and has a surface, or is a row, or 
 #### Scenario: VoiceOver does not meet the drop
 - **WHEN** a control is held
 - **THEN** VoiceOver reads the same elements as before, and the drop takes no touch
+
+#### Scenario: A drop is dark for a moment only
+- **WHEN** a control is tapped
+- **THEN** its drop has its whole circle after 120 ms, and has lost three quarters of its strength 100 ms later
 
 ### Requirement: The title of a block rises from behind its line
 Where a part enters as the scroll reaches it, its title SHALL rise from behind the lower edge of its own line, by its height, with its part and a little after it, once. The title of the edition SHALL do so when the edition is first shown. A title that was simply there at the opening SHALL stay so. It MUST stay one text: read as one by VoiceOver, before it has risen, whole at every text size, its accents included, and at its place if the movement does not start (ADR-0051).
@@ -244,3 +248,33 @@ Where the app asks for it, a number that changes under the eye SHALL roll: only 
 - **GIVEN** iOS set to reduce motion
 - **WHEN** a number changes
 - **THEN** no digit moves
+
+### Requirement: A number that lives rolls
+Where a screen asks for it, a number SHALL roll to its value, each digit in its own column, in 800 ms, the one to its right 80 ms later: from 0 when it is first drawn with its screen, from its last value when it changes. It SHALL have at rest the shape its text has anywhere else, at every text size. VoiceOver MUST read the sentence it is in as one text, with its true value, whatever moves (ADR-0051).
+
+#### Scenario: Each digit rolls in its column
+- **GIVEN** « 12 éléments », first drawn with its screen
+- **WHEN** 800 ms go by, then 80 more
+- **THEN** its tens went from 0 to 1, then its units from 0 to 2, and nothing around moved
+
+#### Scenario: Only the digits that change roll
+- **WHEN** a number goes from 129 to 131
+- **THEN** its hundreds stay, its tens and its units roll from 2 to 3 and from 9 to 1
+
+#### Scenario: A number gains and loses a digit
+- **WHEN** a number goes from 9 to 10, then back to 9
+- **THEN** it has two columns, the tens rolling from 0, then one
+
+#### Scenario: A number that changes on its way goes on from there
+- **GIVEN** a number halfway from 0 to 8
+- **WHEN** it becomes 2
+- **THEN** it goes to 2 from where it is, without a jump
+
+#### Scenario: VoiceOver reads one text
+- **WHEN** « Tech · 12 éléments » is drawn and rolls
+- **THEN** VoiceOver meets one element, « Tech · 12 éléments », from the first image
+
+#### Scenario: A number does not roll with reduced motion
+- **GIVEN** iOS set to reduce motion
+- **WHEN** a number is drawn, then changes
+- **THEN** each value is there at once

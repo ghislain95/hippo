@@ -32,6 +32,7 @@ import {
   pressAlertButton,
   pressTab,
   pullLibrary,
+  readTexts,
   renderApp,
   scrollCommands,
   scrollDown,
@@ -72,6 +73,8 @@ const button = (name: string | RegExp) => shelves().getByRole('button', { name }
 const row = (name: string) => button(new RegExp(`^${name}, `));
 const SHORTCUTS = ['À lire', 'En cours', 'Épinglés', 'À trier', 'Tous les éléments'];
 const HELP = 'Appui long sur une catégorie, un type ou un tag pour le gérer.';
+/** The sea a library with one item, which has its fiche, ends in. */
+const SEA = ['1 chose dort là-dessous.', 'Plonger dans ta mémoire'];
 
 async function showShelves(options: AppOptions): Promise<App> {
   const app = await renderApp(options);
@@ -88,7 +91,7 @@ async function unfold(...names: string[]): Promise<void> {
 
 /** Every text seen on the shelves, in order. */
 const texts = () =>
-  allTexts(inTop('library').getByTestId('library-list'))
+  readTexts(inTop('library').getByTestId('library-list'))
     .filter((text) => !isHiddenFromAccessibility(text))
     .map(textOf);
 
@@ -141,6 +144,7 @@ describe('The library opens on its shelves', () => {
       ...['Cuisine', '0', 'Tech', '1', 'Nouvelle catégorie'],
       ...['Types', '1', 'Tags', '1'],
       HELP,
+      ...SEA,
     ]);
   });
 
@@ -1302,7 +1306,7 @@ describe.each(SHOWN)(
       });
       await unfoldAll();
       expect(texts()).toEqual(expect.arrayContaining(['Cuisine', 'Recette', 'pain']));
-      expect(texts().at(-1)).toBe(HELP);
+      expect(texts().slice(-3)).toEqual([HELP, ...SEA]);
 
       await showShelves({ content: {} });
       expect(button('Nouvelle catégorie')).toBeVisible();

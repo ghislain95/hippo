@@ -14,27 +14,31 @@ import { itemCount } from '@/ui/itemCount';
 import { menuAccessibility } from '@/ui/menuAccessibility';
 import { Landing } from '@/ui/motion/Landing';
 import { Pressable } from '@/ui/motion/Pressable';
+import type { Rolls } from '@/ui/motion/Odometer';
+import { OdometerText } from '@/ui/motion/OdometerText';
 import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
 import type { Opening } from '@/ui/zoom';
 
-type Props = Pick<CategoryRowProps, 'name' | 'count' | 'badge' | 'expanded' | 'reducedMotion'> & {
-  category: Pick<CategoryNode, 'id' | 'display_icon' | 'display_color'>;
-  /** Alone on its line, as wide as the shelves: it needs less height. */
-  wide: boolean;
-  /** Moves its curves with the scroll, the same as those of its line (`useGlide`). */
-  glide?: ComponentProps<typeof InkPattern>['glide'];
-  testID?: string;
-  label: string;
-  onPress: () => void;
-  /** Its page, which grows from it, in place of `onPress`: not for what a touch unfolds. */
-  opens?: Opening;
-  /** Its long press and its accessibility actions, as those of a row (`ShelfRow`). */
-  actions: MenuAction[];
-  /** The AI's reason, above the menu of a proposal. */
-  menuTitle?: string;
-};
+type Props = Pick<CategoryRowProps, 'name' | 'count' | 'badge' | 'expanded' | 'reducedMotion'> &
+  // How long its number waits when it first rolls.
+  Pick<Rolls, 'wait'> & {
+    category: Pick<CategoryNode, 'id' | 'display_icon' | 'display_color'>;
+    /** Alone on its line, as wide as the shelves: it needs less height. */
+    wide: boolean;
+    /** Moves its curves with the scroll, the same as those of its line (`useGlide`). */
+    glide?: ComponentProps<typeof InkPattern>['glide'];
+    testID?: string;
+    label: string;
+    onPress: () => void;
+    /** Its page, which grows from it, in place of `onPress`: not for what a touch unfolds. */
+    opens?: Opening;
+    /** Its long press and its accessibility actions, as those of a row (`ShelfRow`). */
+    actions: MenuAction[];
+    /** The AI's reason, above the menu of a proposal. */
+    menuTitle?: string;
+  };
 
 /**
  * A root category on the shelves, in its colour (library-tiles design D1): a touch unfolds it or opens
@@ -51,6 +55,7 @@ export function CategoryTile({
   reducedMotion = false,
   wide,
   glide,
+  wait,
   testID,
   label,
   onPress,
@@ -116,9 +121,18 @@ export function CategoryTile({
               {name}
             </Title>
             <View style={[styles.bottom, { gap: theme.spacing.sm }]}>
-              <ThemedText size="callout" style={[styles.count, { color: on }]}>
-                {itemCount(count)}
-              </ThemedText>
+              <OdometerText
+                silent
+                text={itemCount(count)}
+                number={count}
+                wait={wait}
+                write={(text, style) => (
+                  <ThemedText size="callout" style={[style, { color: on }]}>
+                    {text}
+                  </ThemedText>
+                )}
+                style={styles.count}
+              />
               {expanded === undefined ? null : (
                 <FoldArrow expanded={expanded} reducedMotion={reducedMotion} tintColor={on} />
               )}
