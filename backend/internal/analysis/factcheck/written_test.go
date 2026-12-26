@@ -124,6 +124,29 @@ func TestInventsVersionOfTheRequest(t *testing.T) {
 	})
 }
 
+func TestSameSubject(t *testing.T) {
+	t.Parallel()
+	const page = "Tyl is an open source tool. On Tyl, depuis 2026. Le Vesta."
+	for _, tc := range []struct {
+		name, sentence, other string
+		want                  bool
+	}{
+		{"the same name", "Tyl garde ses copies", "Tyl est libre.", true},
+		{"in another case", "TYL garde ses copies", "Tyl est libre.", true},
+		{"another name", "Dorvik garde ses copies", "Tyl est libre.", false},
+		{"a name that the page does not hold", "Dorvik garde ses copies", "Dorvik est libre.", false},
+		{"the same article", "Le Vesta garde ses copies", "Le Vesta est libre.", false},
+		{"a pronoun", "On garde ses copies", "On paie 12 €.", false},
+		{"a word of time", "Depuis 2026, Tyl est payant", "Depuis 2026, il coûte 12 €.", false},
+		{"in brackets", "Tyl garde ses copies", "(Tyl est libre.)", false},
+		{"nothing", "", "", false},
+	} {
+		if got := factcheck.SameSubject(tc.sentence, tc.other, page); got != tc.want {
+			t.Errorf("%s: SameSubject = %t, want %t", tc.name, got, tc.want)
+		}
+	}
+}
+
 func TestShares(t *testing.T) {
 	t.Parallel()
 	differs := func(text string, others ...string) bool {

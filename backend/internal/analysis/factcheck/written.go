@@ -194,6 +194,13 @@ func holdsName(words []nameWord, other string) bool {
 	})
 }
 
+// SameSubject tells whether two sentences start by the same name, of three letters or more, that page holds.
+func SameSubject(sentence, other, page string) bool {
+	first, second := nameWords(sentence), nameWords(other)
+	return len(first) > 0 && len(second) > 0 && first[0].key == second[0].key && second[0].before == "" &&
+		utf8.RuneCountInString(first[0].key) > 2 && holdsName(second[:1], page)
+}
+
 // sharedLetters is how many first letters two words share when they tell that two texts speak of the same
 // thing: destructifs and destructive.
 const sharedLetters = 5
