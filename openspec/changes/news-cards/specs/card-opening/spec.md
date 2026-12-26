@@ -67,7 +67,7 @@ Closed by the back button, from the left edge or by a pull, a screen SHALL go ba
 
 #### Scenario: A dismissed event takes its card back into no line
 - **GIVEN** the card of an event, opened from its line
-- **WHEN** « Pas pour moi » is touched
+- **WHEN** « Pas pour moi » is touched, its card brought back in front, and the screen closed
 - **THEN** the screen went back into no line, and the list is shown without that event
 
 #### Scenario: The edition keeps still while a line grows
@@ -131,5 +131,5 @@ What opens by growing, touched while iOS has not yet told that the screen before
 
 #### Scenario: The cards closed on no event settle nothing
 - **GIVEN** the cards of an edition
-- **WHEN** they are closed on the last card, then, opened again, by « Pas pour moi », then, opened by « Ouvrir » of a menu, on another event
+- **WHEN** they are closed on the last card, then, opened again, on an event dismissed there, then, opened by « Ouvrir » of a menu, on another event
 - **THEN** no line settles, and no outline is drawn
