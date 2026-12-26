@@ -38,7 +38,7 @@ import {
 } from '@/features/review/__fixtures__/review';
 import { blend } from '@/testing/blend';
 import { statsAnswers } from '@/testing/fakeStats';
-import { layersOf, levelOf, raisedIn, surfaceAbove } from '@/testing/relief';
+import { layersOf, levelOf, normal, raisedIn, surfaceAbove } from '@/testing/relief';
 import {
   allTexts,
   drawAll,
@@ -73,14 +73,6 @@ jest.mock('@/features/covers/CoverImage', () => {
 type Host = ReturnType<typeof screen.getByRole>;
 
 aroundEachTest();
-
-/** The part of a normal curve before `x` deviations (Abramowitz and Stegun 7.1.27, to 0.0005). */
-function normal(x: number): number {
-  const z = Math.abs(x) / Math.SQRT2;
-  const tail =
-    0.5 / (1 + 0.278393 * z + 0.230389 * z ** 2 + 0.000972 * z ** 3 + 0.078108 * z ** 4) ** 4;
-  return x < 0 ? tail : 1 - tail;
-}
 
 /** The name of a view that casts a shadow: its testID, else what VoiceOver says first. */
 const nameOf = (host: Host) =>
@@ -206,11 +198,12 @@ describe('Three levels of ink raise what opens on a page', () => {
       await goBack();
     }
 
-    await showReview(aReview({ items: analysed('02:00', '03:00') }));
-    expect(relief(screen.getByTestId('review-screen'))).toEqual([]);
+    // The cards of the review are raised (`features/review/held.test.tsx`), neither its list nor the
+    // row of its categories (`features/review/CategoryDock.test.tsx`).
+    await showReview(aReview({ items: analysed('02:00', '03:00', '04:00') }));
     expect(itemCard()).not.toBeNull();
     await showAll();
-    expect(rowTitles()).toHaveLength(2);
+    expect(rowTitles()).toHaveLength(3);
     expect(relief(screen.getByTestId('review-screen'))).toEqual([]);
 
     await showDive({ content: { items: several(6, '2026-12-16T09:00:00') } });

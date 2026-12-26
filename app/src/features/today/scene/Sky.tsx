@@ -1,13 +1,11 @@
 import { StyleSheet, View } from 'react-native';
-import Animated from 'react-native-reanimated';
 
-import { shimmerOf } from '@/ui/motion/movements';
 import type { ScrollDistance } from '@/ui/motion/scroll';
 
 import { Layer } from './Layer';
-import { LIVELY } from './light';
-import { ON_WATER, type Look, type Sun } from './moments';
+import type { Look, Sun } from './moments';
 import { UNDER } from './sceneSizes';
+import { Stars } from './Stars';
 
 /** Radii at the full size of the scene; the moon is smaller. */
 const SUN = { disc: 34, halo: 59 };
@@ -17,7 +15,7 @@ const RINGS = [
 ];
 const MOON = 0.72;
 
-/** Parts of the sky, from its left and its top; each star twinkles with one in three. */
+/** Parts of the sky, from its left and its top. */
 const STARS = [
   [0.05, 0.62],
   [0.13, 0.2],
@@ -29,13 +27,6 @@ const STARS = [
   [0.84, 0.74],
   [0.95, 0.12],
 ] as const;
-/** Out of step; the least of a star is still seen. */
-const TWINKLES = [
-  { duration: 1_900, phase: 0 },
-  { duration: 2_300, phase: 0.4 },
-  { duration: 2_700, phase: 0.8 },
-];
-const [BRIGHT, FAINT] = [{ opacity: 1 }, { opacity: 0.35 }];
 
 type Props = {
   look: Look;
@@ -73,29 +64,7 @@ export function Sky({ look, sun, stars, unit, horizon, depth, moves }: Props) {
       />
       {stars > 0 ? (
         <View style={[styles.sky, { bottom: horizon, opacity: stars }]}>
-          {TWINKLES.map((twinkle, group) => (
-            <Animated.View
-              key={twinkle.duration}
-              testID="scene-stars"
-              style={[
-                StyleSheet.absoluteFill,
-                shimmerOf({
-                  from: BRIGHT,
-                  to: FAINT,
-                  ...twinkle,
-                  plays: moves && LIVELY.stars,
-                }),
-              ]}
-            >
-              {STARS.filter((_, star) => star % TWINKLES.length === group).map(([x, y]) => (
-                <View
-                  key={x}
-                  testID="scene-star"
-                  style={[styles.star, { left: `${x * 100}%`, top: `${y * 100}%` }]}
-                />
-              ))}
-            </Animated.View>
-          ))}
+          <Stars places={STARS} moves={moves} />
         </View>
       ) : null}
       <Layer
@@ -149,13 +118,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     top: 0,
-  },
-  star: {
-    position: 'absolute',
-    width: 3,
-    height: 3,
-    borderRadius: 1.5,
-    backgroundColor: ON_WATER,
   },
   middle: {
     position: 'absolute',

@@ -66,6 +66,7 @@ type response struct {
 	Video       *tempFile // of modeVideo
 	TooLarge    bool
 	URL         *url.URL // the final URL, after redirects; the last one asked when none answered
+	Location    *url.URL // where a redirect that was not followed leads; nil without any
 	// ETag and LastModified are the validators the site gave, "" when absent.
 	ETag, LastModified string
 }
@@ -100,7 +101,7 @@ type outcome struct {
 
 // link is what an extraction keeps of a link whose page gives nothing better: its current
 // title, the provisional one (RG-26), and its host name in the same form (lower case, no
-// port), "" when the URL has none.
+// port), "" when the URL has none. The host of a post of Reddit names its community (redditLink).
 type link struct {
 	title, host string
 }

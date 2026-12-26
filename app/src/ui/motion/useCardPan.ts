@@ -1,11 +1,20 @@
 import { useMemo } from 'react';
 import { usePanGesture } from 'react-native-gesture-handler';
-import { useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
+import {
+  useSharedValue,
+  withDelay,
+  withSpring,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { CARD_PAN, heldAt, outcomeOf, takenAt } from './cardPan';
-import { settleSpring } from './movements';
+import type { Hold } from './held';
+import { settleSpring, timingOf } from './movements';
 import type { ScrollPosition } from './scroll';
+
+const entering = timingOf('enter');
 
 type Options = {
   /** The card in front alone is taken. */
@@ -16,8 +25,10 @@ type Options = {
   goesLeft: boolean;
   /** It goes straight back to its place. */
   reducedMotion: boolean;
-  /** How far the card is from its place: this writes it while the finger holds it. */
-  x: SharedValue<number>;
+  /** What the finger does to the card, which this writes while it holds it. */
+  hold: Hold;
+  /** The size of the card, in points. */
+  size: SharedValue<{ width: number; height: number }>;
   /** How far the finger took it, for the words of its sides. */
   pull: SharedValue<number>;
   /** How much of its way to its place the next card has done, from 0 to 1: whole at the third. */
@@ -51,7 +62,8 @@ export function useCardPan({
   width,
   goesLeft,
   reducedMotion,
-  x,
+  hold,
+  size,
   pull,
   lift,
   grip,
@@ -69,6 +81,7 @@ export function useCardPan({
   /** The side it would go to, let go now: 1 on the right, -1 on the left, 0 for neither. */
   const beyond = useSharedValue(0);
 
+  const { held, from, x, y: went } = hold;
   const config = useMemo(() => {
     const { slop } = CARD_PAN;
     const third = width * CARD_PAN.share;
@@ -83,12 +96,26 @@ export function useCardPan({
         ? { activeOffsetX: [-slop, slop] as [number, number] }
         : { activeOffsetX: slop, failOffsetX: -slop }),
       // iOS tells it as the finger touches, before it is known to go sideways.
-      onBegin: () => {
+      onBegin: (event: { x: number; y: number }) => {
         'worklet';
         scheduleOnRN(onTouch);
+        if (reducedMotion) {
+          return;
+        }
+        const { width: wide, height: high } = size.get();
+        const laid = {
+          x: wide === 0 ? 0 : event.x / wide - 0.5,
+          y: high === 0 ? 0 : event.y / high - 0.5,
+        };
+        // Still on its way back to flat, it goes on from there: no jump.
+        from.set(held.get() === 0 ? laid : withTiming(laid, entering));
+        held.set(withDelay(CARD_PAN.rest, withTiming(1, entering)));
       },
       onActivate: (event: { x: number; y: number }) => {
         'worklet';
+        if (!reducedMotion) {
+          held.set(withTiming(1, entering));
+        }
         start.set(takenAt(x.get(), width));
         // Setting it stops the way back.
         x.set(x.get());
@@ -97,11 +124,12 @@ export function useCardPan({
           grip.set({ x: event.x, y: event.y });
         }
       },
-      onUpdate: (event: { translationX: number }) => {
+      onUpdate: (event: { translationX: number; translationY: number }) => {
         'worklet';
         if (leftAt.get() !== null) {
           return;
         }
+        went.set(event.translationY);
         const dx = heldAt(start.get() + event.translationX, width, goesLeft);
         x.set(dx);
         pull.set(dx);
@@ -138,12 +166,20 @@ export function useCardPan({
         }
         scheduleOnRN(outcome === 'left' ? onLeft : onBack);
       },
+      // Lifted, taken by the scroll or by iOS, before the card was taken or after.
+      onFinalize: () => {
+        'worklet';
+        held.set(withTiming(0, entering));
+        went.set(withTiming(0, entering));
+      },
     };
   }, [
     beyond,
     enabled,
+    from,
     goesLeft,
     grip,
+    held,
     leave,
     leftAt,
     lift,
@@ -155,7 +191,9 @@ export function useCardPan({
     position,
     pull,
     reducedMotion,
+    size,
     start,
+    went,
     width,
     x,
   ]);

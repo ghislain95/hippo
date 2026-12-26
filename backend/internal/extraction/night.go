@@ -56,7 +56,10 @@ type coverNight struct {
 
 // count counts look among the failures of the NAS in a row.
 func (n *coverNight) count(look coverLook) {
-	if n.faults++; !look.nasFault {
+	switch {
+	case look.nasFault:
+		n.faults++
+	case look.reason != reasonRedditPost: // which asks nothing, and says nothing of the NAS
 		n.faults = 0
 	}
 }
@@ -265,7 +268,8 @@ type pageLook struct {
 }
 
 // lookAgain asks the page of target, the address of a link already extracted, for its image: the embed page
-// alone of a reel or a post, the canonical page alone of a video, HTML only. A PDF is not downloaded.
+// alone of a reel or a post, the canonical page alone of a video, HTML only. A PDF is not downloaded, and
+// nothing is asked for a post of Reddit, which has no cover (RG-154).
 func (w *Worker) lookAgain(ctx context.Context, target *url.URL) pageLook {
 	look := pageLook{instagram: capture.IsInstagram(target.Hostname())}
 	ended := func(l coverLook) pageLook {
@@ -274,6 +278,9 @@ func (w *Worker) lookAgain(ctx context.Context, target *url.URL) pageLook {
 	}
 	if target.Hostname() == "" {
 		return ended(noCover(reasonUnreachable, 0))
+	}
+	if _, isReddit := redditPostAt(target); isReddit {
+		return ended(noCover(reasonRedditPost, 0))
 	}
 	page := target
 	id, isVideo := videoID(target)
