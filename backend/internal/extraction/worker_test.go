@@ -83,7 +83,7 @@ func newWeb(t *testing.T) *web {
 		w.dispatch(w.oembeds, page.Query().Get("v"), rw, r)
 	})
 	cert, roots := pagestest.Certificate(t, "example.com", "*.example.com", "youtube.com", "*.youtube.com", "youtu.be",
-		"instagram.com", "*.instagram.com", "www.instagram.com.example.com")
+		"instagram.com", "*.instagram.com", "www.instagram.com.example.com", "*.reddit.com")
 	w.roots = roots
 	w.server = httptest.NewUnstartedServer(http.HandlerFunc(w.serve))
 	w.server.TLS = &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
@@ -219,7 +219,7 @@ func (w *web) Resolve(_ context.Context, host string, _ uint16) ([]netip.AddrPor
 	if moved {
 		return []netip.AddrPort{elsewhere}, nil
 	}
-	for _, domain := range []string{"example.com", "youtube.com", "instagram.com"} {
+	for _, domain := range []string{"example.com", "youtube.com", "instagram.com", "reddit.com"} {
 		if host == domain || strings.HasSuffix(host, "."+domain) {
 			return []netip.AddrPort{w.addr}, nil
 		}
@@ -550,6 +550,14 @@ func assertFallback(t *testing.T, h *harness, item store.Item, wantTitle string)
 	}
 	if item.ReadingMinutes != nil || item.ContentTruncated {
 		t.Errorf("reading %v truncated %v, want none on a fallback", item.ReadingMinutes, item.ContentTruncated)
+	}
+}
+
+// assertVerification checks that the log says that the page read was a verification page.
+func assertVerification(t *testing.T, h *harness) {
+	t.Helper()
+	if !strings.Contains(h.logs.String(), `"reason":"verification"`) {
+		t.Errorf("logs do not tell the verification:\n%s", h.logs.String())
 	}
 }
 
@@ -1107,6 +1115,68 @@ func TestExtractionWorker(t *testing.T) {
 		const link = "https://app.example.com/"
 		h.web.page(link, "text/html", fixture(t, "javascript-only.html"))
 		assertFallback(t, h, h.extractLink(link), "App")
+	})
+
+	t.Run("Verification page with a text of its own", func(t *testing.T) {
+		h := newHarness(t)
+		const link = "https://blog.example.com/post"
+		h.web.page(link, "text/html; charset=utf-8", fixture(t, "verification-anubis.html"))
+		item := h.extractLink(link)
+		assertFallback(t, h, item, "blog.example.com")
+		if content := h.content(item.ID); content != nil {
+			t.Errorf("content = %q, want none", *content)
+		}
+		assertVerification(t, h)
+	})
+
+	t.Run("Verification page without text", func(t *testing.T) {
+		h := newHarness(t)
+		const link = "https://www.reddit.com/r/example/comments/abc123/a_post/"
+		h.web.page(link, "text/html", fixture(t, "verification-reddit.html"))
+		item := h.extractLink(link)
+		assertFallback(t, h, item, "www.reddit.com")
+		assertVerification(t, h)
+		if content := h.content(item.ID); content != nil {
+			t.Errorf("content = %q, want none", *content)
+		}
+	})
+
+	t.Run("Verification page that passes on the description of the page", func(t *testing.T) {
+		h := newHarness(t)
+		const link = "https://blog.example.com/passed-on"
+		passedOn := []byte(`<meta property="og:title" content="A real post"><meta property="og:description" content="What the post says"></head>`)
+		h.web.page(link, "text/html", bytes.Replace(fixture(t, "verification-anubis.html"), []byte("</head>"), passedOn, 1))
+		item := h.extractLink(link)
+		assertFallback(t, h, item, "A real post")
+		assertVerification(t, h)
+		if content := h.content(item.ID); content == nil || *content != "What the post says" {
+			t.Errorf("content = %v, want What the post says", deref(content))
+		}
+	})
+
+	t.Run("Article that quotes a verification page", func(t *testing.T) {
+		h := newHarness(t)
+		const link = "https://blog.example.com/about-verification"
+		h.web.page(link, "text/html", pagestest.Article("How sites check their visitors",
+			`The page holds <script id="anubis_version"> or <input name="jsc_token">. `+strings.Repeat("A sentence of the article. ", 20)))
+		item := h.extractLink(link)
+		assertExtracted(t, item, "full")
+		if content := h.content(item.ID); content == nil || !strings.Contains(*content, `<script id="anubis_version">`) {
+			t.Errorf("content = %v, want the text of the article", deref(content))
+		}
+	})
+
+	t.Run("Article whose form has a field against robots", func(t *testing.T) {
+		h := newHarness(t)
+		const link = "https://blog.example.com/questions"
+		form := []byte(`</article><form method="POST" action="/ask"><input type="text" id="js_challenge" name="js_challenge"></form>`)
+		page := pagestest.Article("Questions of the readers", strings.Repeat("A sentence of the article. ", 20))
+		h.web.page(link, "text/html", bytes.Replace(page, []byte("</article>"), form, 1))
+		item := h.extractLink(link)
+		assertExtracted(t, item, "full")
+		if content := h.content(item.ID); content == nil || !strings.Contains(*content, "A sentence of the article.") {
+			t.Errorf("content = %v, want the text of the article", deref(content))
+		}
 	})
 
 	t.Run("Fallback keeps the description as content", func(t *testing.T) {
