@@ -26,10 +26,10 @@ The library SHALL open on its shelves, its search in sight until they scroll, in
 - **THEN** the row was absent, then there without any number, and « Plonger » is shown over the shelves
 
 ### Requirement: A shortcut counts what its list holds
-Each shortcut SHALL show the number of items its list holds, private and pending ones included, and open that list: « À lire » every item never opened, with or without a fiche; « À trier » every item without category. Their names MUST NOT be cut in the middle of a word: the four SHALL stand on one line where each name has its room, two by two otherwise (RG-11, RG-13, RG-75, RG-96, RG-131).
+Each shortcut SHALL show the number of items its list holds, private and pending ones included, and open that list: « À lire » every item never opened, with or without a fiche; « En cours » every item read whose place is kept; « À trier » every item without category. Their names MUST NOT be cut in the middle of a word: the four SHALL stand on one line where each name has its room, two by two otherwise (RG-11, RG-13, RG-75, RG-96, RG-131).
 
 #### Scenario: Each number is that of its list
-- **GIVEN** items to read with and without fiche, in progress, read, pinned, private, failed, pending and without category
+- **GIVEN** items to read with and without fiche, in progress at 45 % and at 0 %, read, pinned, private, failed, pending and without category
 - **WHEN** each shortcut is read, then opened
 - **THEN** its number is that of the items listed once its list is scrolled to its end
 

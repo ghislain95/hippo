@@ -164,7 +164,7 @@ ResumeBlock (always there)     ThreadGap, Reveal « today-resume », the focus o
 
 Jest proves every scenario. To look at in one pass, iPhone 18 Pro:
 
-1. « Reprendre » swiped to each side, slowly, called off, then for good: corners, shadow, word whole.
+1. « Reprendre » swiped to each side, slowly, called off, then for good: corners, shadow, word whole (« Ne plus reprendre » under the card too, at the largest accessibility sizes).
 2. The long press on it: the preview of the menu, then « Annuler » after « Ne plus reprendre ».
 3. The fiche opened from it and closed by the button, the edge, a pull: it goes back into the card, which settles, outline whole.
 4. A first reading from « À lire », scrolled, closed: the page does not move.

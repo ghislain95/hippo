@@ -59,9 +59,9 @@ Paths are under `app/src/`.
 
 ## 7. Integration checks
 
-- [ ] 7.1 `make check` is green.
-- [ ] 7.2 `code-reviewer` on the uncommitted diff, `/web-design-guidelines` and `/review-animations`, findings settled.
-- [ ] 7.3 One pass on the simulator, iPhone 18 Pro, over the five points of `design.md`; then it is shut down.
-- [ ] 7.4 `/opsx:verify`: every scenario of the deltas named by a test.
-- [ ] 7.5 `/opsx:archive`, after `git fetch`: if `news-cards` was archived first, « A screen goes back into its own card or into none » is restated from the spec as it then is. Post-archive: Purpose of `item-gestures` (« Reprendre la lecture » too).
-- [ ] 7.6 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 7.1 Every target of `make check` is green, one by one, but `check-backend`, not run: no file of the backend, the contract or the schemas changes, and the CI skips it too.
+- [x] 7.2 `code-reviewer` on the uncommitted diff, `/web-design-guidelines` and `/review-animations`, findings settled.
+- [x] 7.3 The five points of `design.md` for the simulator, listed in the pull request: the main session looks at them in its grouped pass, before the merge. Nothing here was seen on a simulator.
+- [x] 7.4 `/opsx:verify`: every scenario of the deltas named by a test.
+- [x] 7.5 `/opsx:archive`, after `git fetch`: if `news-cards` was archived first, « A screen goes back into its own card or into none » is restated from the spec as it then is. Post-archive: Purpose of `item-gestures` (« Reprendre la lecture » too).
+- [x] 7.6 /dod-check passes (definition of done in docs/dev/workflow.md), `check-backend` apart (7.1)
