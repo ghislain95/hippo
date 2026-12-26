@@ -51,7 +51,7 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided by 
 ## 7. Integration checks
 
 - [ ] 7.1 `make check` is green.
-- [ ] 7.2 `code-reviewer` on the uncommitted diff, `/web-design-guidelines` and `/review-animations`, findings settled.
-- [ ] 7.3 One pass on the simulator, iPhone 18 Pro, over « To look at on the simulator, at the end » of `design.md`; then it is shut down.
+- [x] 7.2 `code-reviewer` on the uncommitted diff, `/web-design-guidelines` and `/review-animations`, findings settled.
+- [x] 7.3 One pass on the simulator, iPhone 18 Pro, over what `design.md` lists under « Seen on the simulator, at the end »; then it is shut down.
 - [ ] 7.4 `/opsx:verify`: every scenario of the deltas named by a test.
 - [ ] 7.5 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)

@@ -15,7 +15,7 @@ import { DECORATION } from '@/ui/art/decoration';
 import { Icon } from '@/ui/Icon';
 import { Landing } from '@/ui/motion/Landing';
 import { Pressable } from '@/ui/motion/Pressable';
-import { ON_PICTURE } from '@/ui/onPicture';
+import { INK_GROUND, ON_PICTURE } from '@/ui/onPicture';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -69,7 +69,9 @@ export function DiveCard({ entry, place }: Props) {
             styles.card,
             {
               borderRadius: theme.radius.card,
-              backgroundColor: theme.colors.surface,
+              // Under its picture, and beyond it while its fiche goes back into it: iOS draws there the
+              // background of the card, a white band on the water otherwise.
+              backgroundColor: accessibilitySize ? theme.colors.surface : INK_GROUND,
               paddingBottom: accessibilitySize ? theme.spacing.lg : 0,
               opacity: pressed ? 0.8 : 1,
             },

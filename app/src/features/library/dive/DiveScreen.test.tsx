@@ -39,6 +39,7 @@ import {
   within,
 } from '@/testing/renderApp';
 import { writeAnswers } from '@/testing/fakeWrites';
+import { INK } from '@/ui/onPicture';
 import tokens from '@/ui/theme/tokens.json';
 
 import {
@@ -301,6 +302,27 @@ describe('A card shows the item and opens its fiche', () => {
       'Go, Tech › Dev, à lire',
       'Sans place, À trier, à lire',
     ]);
+  });
+
+  // iOS draws the background of the card where the screen still covers more than it. The light theme
+  // shows the band; in the dark one the surface is that same ink, and has to stay so.
+  test.each(['light', 'dark'] as const)(
+    'A fiche goes back into a card without a white band, %s theme',
+    async (scheme) => {
+      jest.mocked(useColorScheme).mockReturnValue(scheme);
+      await showDive({ content: { items: [captured('2026-12-16T09:00:00', { title: 'Go' })] } });
+
+      expect(styleOf(cardNamed('Go')).backgroundColor).toBe(INK.slice(0, 7));
+    },
+  );
+
+  test('at the accessibility sizes, the words are on the card itself, without a picture', async () => {
+    await showDive(
+      { content: { items: [captured('2026-12-16T09:00:00', { title: 'Go' })] } },
+      { fontScale: 2 },
+    );
+
+    expect(styleOf(cardNamed('Go')).backgroundColor).toBe(tokens.colors.light.surface);
   });
 
   test('a long category gives way before the state', async () => {

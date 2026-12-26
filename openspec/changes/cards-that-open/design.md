@@ -174,6 +174,15 @@ No term of `docs/glossary.md` changes. Two to add: « Atterrissage (d'une carte)
 
 None. Order: after PR 142. Groups 2 to 6 are each a commit; 3 to 6 can be dropped or reverted alone.
 
-## To look at on the simulator, at the end
+## Seen on the simulator, at the end
 
-One pass, on the real code: the nine questions again, then a card touched while it settles, a second tile touched during the return of the first, both themes, the largest standard text size, and reduced motion.
+One pass on the real code, iPhone 18 Pro, 26 December 2026, on a demo library.
+
+- **As decided**: Q1 to Q9 on the tiles, « À lire », « Reprendre la lecture » and « Plonger »; fiches closed by the button, the left edge or a pull, the page of a category by its button (D4); the neighbours that part and come back; the settle and its outline, not clipped, on the page and on the water; a closing called off, which leaves the bar and the colour of a category whole; a pull from the middle of that page, which does not close it (that it syncs is held by a test, not seen here).
+- **Touches kept**: a second tile, then « Plonger », touched during the return of a tile, each opened once.
+- **Both themes, the largest standard text size** (one tile per line), **reduced motion** (a push, nothing settles).
+- **Corrected**: a fiche that went back into a card of « Plonger » showed a white band under it, on dark water, in the light theme. iOS draws the background of the card wherever the screen still covers more than it: that of a tile is its colour, that of the card was the surface of the theme. It is now the ink its picture ends on (`INK_GROUND`), and stays the surface at the accessibility sizes, where the card has no picture.
+- **Accepted**: in a fiche that grew from a card, a code block pulled to the right scrolls back first; already at its start, the same gesture closes the fiche, as anywhere in iOS.
+- **Not looked at**: a card touched again while it settles, and a text selected at the very top of a fiche. The first is held by a test, the second is for daily use to tell.
+
+Two flaws seen in passing, older than this change and out of its scope: the clock keeps the colour of the theme over a dark scene, since iOS asks the native screen and not `StatusBar`; the name of the back button blinks once at the end of the opening of a category's page, because `react-native-screens` writes the whole bar again.
