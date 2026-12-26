@@ -1,7 +1,11 @@
 import type { Pose } from '@/ui/art/mascotPoses';
+import { ON_WATER, type Look } from '@/ui/art/water';
 import { mix } from '@/ui/colour';
 import tokens from '@/ui/theme/tokens.json';
 import type { Theme } from '@/ui/theme/theme';
+
+/** For the scene, which has all its colours from here. */
+export { ON_WATER, WATER, type Look } from '@/ui/art/water';
 
 /**
  * A part of the day (today-scene design D1): what the mascot of Aujourd'hui does then, and a look its
@@ -40,24 +44,8 @@ export const poses: Record<Moment, Pose> = {
   dusk: 'awake',
 };
 
-/** Ink on a light sky, ivory on a dark one; ivory on the water at every hour. */
-const WRITTEN = { light: tokens.colors.light.text, dark: tokens.colors.dark.text };
-export const ON_WATER = WRITTEN.dark;
-
-/** How opaque the near sea is: the mascot shows a little through it. */
-export const WATER = 0.95;
-
-export type Look = {
-  /** What the sky is: for the mascot, the edge of the waves and the status bar. */
-  ground: 'light' | 'dark';
-  /** The colour of what is written on the sky, readable on `sky.top` only. */
-  written: string;
-  /** `top` is held down to under the date; the gradient starts below it. */
-  sky: { top: string; horizon: string };
-  sea: { far: string; middle: string; near: string };
-  /** The sun, or the moon. */
-  sun: string;
-};
+/** Ink on a light sky; on a dark one, the ivory of what is written on the water. */
+const WRITTEN = { light: tokens.colors.light.text, dark: ON_WATER };
 
 function look(
   ground: Look['ground'],

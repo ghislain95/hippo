@@ -9,6 +9,7 @@ import { INK_LINE, InkLine } from '@/ui/art/InkLine';
 import { Mascot } from '@/ui/art/Mascot';
 import { mascotPoses } from '@/ui/art/mascotPoses';
 import { useAmbient } from '@/ui/art/useAmbient';
+import { Wave, WAVE, waveUnit } from '@/ui/art/Wave';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { useAccessibilityTextSize } from '@/ui/textScale';
@@ -28,7 +29,6 @@ import { Shade } from './Shade';
 import { Sky } from './Sky';
 import { useSceneMascot } from './useSceneMascot';
 import { useSceneCovered, type SceneScroll } from './useSceneScroll';
-import { Wave, WAVE, waveUnit } from './Wave';
 
 /** How high the seas behind begin over the front one, at the full size of the scene. */
 const SEAS = { far: 88, middle: 50 };

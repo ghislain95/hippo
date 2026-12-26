@@ -7,14 +7,14 @@ import {
 } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { DECORATION } from '@/ui/art/decoration';
 import { driftOf } from '@/ui/motion/movements';
 
-import { ON_WATER, WATER, type Look } from './moments';
+import { DECORATION } from './decoration';
+import { ON_WATER, WATER, type Look } from './water';
 
-const water: ImageRequireSource = require('../../../../assets/art/wave-water.png');
-const edge: ImageRequireSource = require('../../../../assets/art/wave-edge.png');
-const lines: ImageRequireSource = require('../../../../assets/art/wave-lines.png');
+const water: ImageRequireSource = require('../../../assets/art/wave-water.png');
+const edge: ImageRequireSource = require('../../../assets/art/wave-edge.png');
+const lines: ImageRequireSource = require('../../../assets/art/wave-lines.png');
 
 /**
  * The drawing of a wave (`app/art/wave.svg`), in points: it comes back to itself every `period`, and

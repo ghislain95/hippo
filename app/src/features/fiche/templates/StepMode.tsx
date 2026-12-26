@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
+import { centreOf, placeOf } from '@/ui/motion/drawnPages';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ProgressBar } from '@/ui/ProgressBar';
 import { ModalStatusBar } from '@/ui/statusBar';
@@ -25,7 +26,6 @@ import { focusLater } from '@/ui/useFocusWhen';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { stepModeTexts } from '../texts';
-import { centreOf, placeOf } from './drawnPages';
 
 /** The tag of the screen kept awake: only this mode holds it (design D2). */
 const KEEP_AWAKE_TAG = 'hippo-cooking';

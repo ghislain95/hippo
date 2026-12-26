@@ -159,13 +159,13 @@ Depuis le change `library-shelves` (16 décembre 2026), pour la Bibliothèque :
 - **Une valeur partagée du mock donnée à une brique du vrai moteur** tombe avec `sv.addListener is not a function`. La brique et la valeur se chargent donc du même côté : créer la valeur dans le module qui s'en sert (`useMeasuredPage`), ou importer les deux avant `expo-router/testing-library`. Le mock rend aussi une valeur neuve à chaque dessin : la garder dans un `useState` si un test compte les dessins.
 - **Un corps en bandes** (change `living-today`) : la tête est `mascot-head`, les dix bandes `mascot-strip`, du cou à la queue, toutes cachées (`includeHiddenElements`). Sur l'écran, on lit la boucle de chaque bande avec `givenAnimation`, puis `loopAt` à soixante moments (`Mascot.test.tsx`). Que les bandes se touchent, couvrent le dessin et partent sans saut se calcule sans écran (`ui/art/mascotBody.test.ts`) ; que les images sont bien ces bandes, sur les pixels (`app/art/mascot.test.js`).
 - **Un écran entier avec le vrai moteur** (change `today-scene`, 24 décembre 2026) : même règle avec `renderApp`. Le test importe d'abord les fichiers qui bougent, et eux seuls (`features/today/scene/__fixtures__/scene.ts`, commun aux fichiers de la scène qui bougent et à ceux du fil d'encre, à importer avant tout le reste) : importer l'écran entier chargerait des frontières natives avant les remplaçants de `renderApp`. Les places se disent par l'évènement `layout`, `setHeaderHeight` et `setTabBarHeight` ; un défilement, par `fireEvent.scroll`, qui arrive bien au fil de l'interface d'un `Screen` à `position`. Compter les dessins : remplacer par un `jest.fn` qui l'appelle une fonction lue à chaque dessin. Un style donné à deux vues n'est écrit par jest que sur la dernière montée : lire celle-là (`features/library/dive/scene.test.tsx`).
-- **Les tests de la scène** (change `living-today`), par question, dans `features/today/scene/` sauf les deux derniers :
+- **Les tests de la scène** (change `living-today`), par question, dans `features/today/scene/` sauf la vague et les deux derniers :
 
   | Fichier | Ce qu'il prouve | Moteur |
   | --- | --- | --- |
   | `moments`, `light`, `sceneSizes`, `sceneText` (`.test.ts`) | les couleurs et les contrastes de chaque minute, le soleil, la lumière, les hauteurs, la phrase | aucun |
   | `TodayScene.test.tsx`, `words.test.tsx` | l'allure, la place, la barre et VoiceOver ; ce que dit la scène | mock |
-  | `Wave.test.tsx` | une vague seule, avec la mascotte : son dessin, sa dérive, son repos | vrai |
+  | `ui/art/Wave.test.tsx` | une vague seule, avec la mascotte : son dessin, sa dérive, son repos | vrai |
   | `motion.test.tsx` | ce que le défilement bouge : la scène, la bande, les blocs qui entrent, le saut | vrai |
   | `living.test.tsx` | ce qui bouge de soi-même et quand il se repose ; rien de vivant n'a disparu | vrai |
   | `finger.test.tsx` | les réponses au doigt et les bulles | vrai |
