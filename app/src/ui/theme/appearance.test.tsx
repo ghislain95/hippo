@@ -16,6 +16,7 @@ import {
   press,
   pressTab,
   renderApp,
+  statusBar,
   styleOf,
   tabBarTint,
   unfoldAll,
@@ -79,6 +80,25 @@ describe('The theme follows the iOS appearance', () => {
     await renderApp({ content: {}, themeChoice: 'dark' });
 
     expectTheme(tokens.colors.dark);
+  });
+
+  test.each<[theme: 'light' | 'dark', clock: string]>([
+    ['light', 'dark'],
+    ['dark', 'light'],
+  ])('the clock is readable on a page of the %s theme, forced over iOS', async (theme, clock) => {
+    mockColorScheme = theme === 'dark' ? 'light' : 'dark';
+    await renderApp({ content: {}, themeChoice: theme });
+    await pressTab('library');
+    expect(statusBar()).toBe(clock);
+  });
+
+  test('the clock is that of a screen over the tabs, not of the night under it', async () => {
+    const now = '2026-12-16T22:30:00+01:00';
+    await renderApp({ content: {}, now });
+    expect(statusBar()).toBe('light');
+
+    await renderApp({ content: {}, now, initialUrl: '/arrange' });
+    expect(statusBar()).toBe('dark');
   });
 });
 
