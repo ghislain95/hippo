@@ -2,6 +2,12 @@
 // in any console output, on any action of the fiche, even when every write fails.
 import { fireEvent, screen } from 'expo-router/testing-library';
 
+import {
+  openKind,
+  pressReturn,
+  save,
+  typeText,
+} from '@/features/classification/sheet/__fixtures__/filingSheet';
 import { anAnalysedItem, genericExample, openFiche } from '@/features/fiche/__fixtures__/fiche';
 import { TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
 import { anItem } from '@/features/offline/__fixtures__/builders';
@@ -56,11 +62,10 @@ describe('The fiche logs nothing', () => {
     await press(screen.getByRole('button', { name: 'Enregistrer' }));
     await chooseFromMenu('Épingler');
     await chooseFromMenu('Corriger…');
-    await press(screen.getByRole('button', { name: /^Tags, / }));
-    await fireEvent.changeText(screen.getByLabelText('Ajouter un tag'), 'Tagsecret Typé');
-    await press(screen.getByRole('button', { name: 'Ajouter' }));
-    await press(screen.getByRole('button', { name: 'OK' }));
-    await settle();
+    await openKind('Tags');
+    await typeText('Tagsecret Typé');
+    await pressReturn();
+    await save();
     expect(fiche.getByText('tagsecret-type')).toBeVisible();
     await goBack();
     await settle();

@@ -11,21 +11,16 @@ import {
 import { useCopyQuery, type CopyQuery } from '@/features/offline/useCopyQuery';
 import { SyncContext } from '@/features/offline/useSyncState';
 
-let instants = 0;
+let openings = 0;
 
-/** Orders the reads of an item and the writes made on it: later is greater. */
-export function nextInstant(): number {
-  instants += 1;
-  return instants;
-}
+/** What tells one opening of a sheet from another. */
+const nextOpening = () => (openings += 1);
 
 export type OpenedItem = {
   /** Null for an id the copy lacks. */
   entry: FicheEntry | null;
   tree: CategoryNode[];
   types: components['schemas']['ContentType'][];
-  /** When this read began (`nextInstant`): it shows every write kept before. */
-  readAt: number;
 };
 
 /**
@@ -36,9 +31,8 @@ export type OpenedItem = {
  */
 export function useOpenedItem(itemId: string): CopyQuery<OpenedItem> {
   const engine = useContext(SyncContext);
-  const [opening] = useState(nextInstant);
+  const [opening] = useState(nextOpening);
   return useCopyQuery(['opened', itemId, opening], async (db) => {
-    const readAt = nextInstant();
     const stores = await engine?.stores();
     // The queue first: a write that leaves it is in the copy already.
     const writes = stores ? await stores.queue.pendingAfterWrites(itemId) : [];
@@ -46,7 +40,6 @@ export function useOpenedItem(itemId: string): CopyQuery<OpenedItem> {
       entry: await getFicheEntry(db, writes, itemId),
       tree: await listCategories(db),
       types: await listContentTypes(db),
-      readAt,
     };
   });
 }

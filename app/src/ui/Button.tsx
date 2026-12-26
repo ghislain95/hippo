@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native';
 
+import { Icon, type IconName } from './Icon';
 import { Pressable } from './motion/Pressable';
 import { useAccessibilityTextSize } from './textScale';
 import { ThemedText } from './ThemedText';
@@ -9,6 +10,8 @@ import { useTheme } from './theme/useTheme';
 type Props = {
   label: string;
   onPress: () => void;
+  /** Before its text. */
+  icon?: IconName;
   /** Filled with ink, ivory in the dark theme; or a plain surface. */
   kind?: 'primary' | 'secondary';
   /** What VoiceOver says when the label alone is ambiguous (« Accepter Kubernetes »). */
@@ -31,6 +34,7 @@ type Props = {
 export function Button({
   label,
   onPress,
+  icon,
   kind = 'primary',
   accessibilityLabel,
   disabled = false,
@@ -41,6 +45,7 @@ export function Button({
   const { colors, onAction } = ground === undefined ? theme : themeFor(ground);
   const thinSides = useAccessibilityTextSize() || fill !== undefined;
   const primary = kind === 'primary' && !disabled;
+  const colour = disabled ? colors.textMuted : primary ? onAction : colors.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -51,7 +56,9 @@ export function Button({
       drop={primary ? onAction : colors.text}
       style={({ pressed }) => [
         styles.button,
+        icon === undefined ? null : styles.withIcon,
         {
+          gap: theme.spacing.sm,
           minHeight: theme.sizes.target,
           marginTop: theme.spacing.sm,
           paddingHorizontal: thinSides ? theme.spacing.sm : theme.spacing.lg,
@@ -65,15 +72,13 @@ export function Button({
         },
       ]}
     >
+      {icon === undefined ? null : (
+        <Icon name={icon} size="body" weight="semibold" tintColor={colour} />
+      )}
       <ThemedText
         size={fill === undefined ? 'body' : 'callout'}
         weight="semibold"
-        style={[
-          styles.label,
-          {
-            color: disabled ? colors.textMuted : primary ? onAction : colors.text,
-          },
-        ]}
+        style={[styles.label, icon === undefined ? null : styles.beside, { color: colour }]}
       >
         {label}
       </ThemedText>
@@ -87,7 +92,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
   },
+  withIcon: {
+    flexDirection: 'row',
+  },
   label: {
     textAlign: 'center',
+  },
+  // Beside its icon, a long text goes on another line.
+  beside: {
+    flexShrink: 1,
   },
 });

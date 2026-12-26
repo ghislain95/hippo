@@ -1,3 +1,5 @@
+import { FILING_KINDS, type FilingKind } from './sheet/FilingKinds';
+
 /** A category or tag id of a route, null unless a positive integer. */
 export function idOf(param: string | string[] | undefined): number | null {
   if (typeof param !== 'string' || !/^[1-9][0-9]{0,15}$/.test(param)) {
@@ -17,6 +19,11 @@ const TYPE_KEY = /^[a-z][a-z0-9_]{1,30}$/;
 /** A type key of a route, null unless it has the contract's form. */
 export function typeKeyOf(param: string | string[] | undefined): string | null {
   return typeof param === 'string' && TYPE_KEY.test(param) ? param : null;
+}
+
+/** What « Ranger » opens on (`filingHref`): the categories, unless its route names another kind. */
+export function filingKindOf(param: string | string[] | undefined): FilingKind {
+  return FILING_KINDS.find((kind) => kind === param) ?? 'category';
 }
 
 /** The source of a merge sheet: a category or tag id, or a type key (contract's pattern). */

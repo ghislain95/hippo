@@ -15,7 +15,9 @@ type Props = {
   places: CategoryRowOfTree[];
   /** It has subcategories: they follow it. */
   follows: boolean;
-  parentId: number | null;
+  parentId: number | null | undefined;
+  /** The first level, as it is called there; null when it cannot go there. */
+  root?: string | null;
   onChoose: (parentId: number | null) => void;
 };
 
@@ -23,7 +25,14 @@ type Props = {
 export const SUBCATEGORIES_FOLLOW = 'Ses sous-catégories la suivent.';
 
 /** The emplacement of a category, a second view of its sheet (F3): a root, or under another one. */
-export function PlacePicker({ name, places, follows, parentId, onChoose }: Props) {
+export function PlacePicker({
+  name,
+  places,
+  follows,
+  parentId,
+  root = 'Catégorie racine',
+  onChoose,
+}: Props) {
   const theme = useTheme();
   const shown = name.trim();
   return (
@@ -40,17 +49,20 @@ export function PlacePicker({ name, places, follows, parentId, onChoose }: Props
       ) : null}
       <View style={{ gap: theme.spacing.xs }}>
         <FormSection title={shown === '' ? undefined : `Placer « ${shown} »`}>
-          <OptionRow
-            label="Catégorie racine"
-            selected={parentId === null}
-            first
-            onPress={() => onChoose(null)}
-          />
-          {places.map(({ category, parents, depth }) => (
+          {root === null ? null : (
+            <OptionRow
+              label={root}
+              selected={parentId === null}
+              first
+              onPress={() => onChoose(null)}
+            />
+          )}
+          {places.map(({ category, parents, depth }, index) => (
             <OptionRow
               key={category.id}
               label={oneLine(category.name)}
               selected={parentId === category.id}
+              first={root === null && index === 0}
               depth={depth}
               place={placeLabel(parents)}
               onPress={() => onChoose(category.id)}

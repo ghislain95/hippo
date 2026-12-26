@@ -2,12 +2,11 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { oneLine } from '@/features/classification/names';
 import type { CategoryNode } from '@/features/offline/categoryTree';
+import { Chip } from '@/ui/Chip';
 import type { CategoryFill } from '@/ui/colour';
 import { itemCount } from '@/ui/itemCount';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
-
-import { Chip } from './Chip';
 
 type Props = {
   category: CategoryNode;

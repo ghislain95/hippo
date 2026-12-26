@@ -1,5 +1,5 @@
-// The categories of an item as « Ranger » and « Corriger » change them (RG-50, secondary-categories
-// design D8): which one is the main one, and in which order the others come. Pure.
+// The categories of an item as « Ranger » changes them (RG-50, secondary-categories design D8): which
+// one is the main one, and in which order the others come. Pure.
 import { flattenTree, type CategoryNode } from '@/features/offline/categoryTree';
 import type { Filing } from '@/features/offline/itemCategories';
 import type { FicheEntry } from '@/features/offline/queries';
@@ -47,9 +47,24 @@ export function makeMain(filing: Filing, id: number): Filing {
     : filing;
 }
 
+/** The item goes there: in place of the main one, or exchanged with it when it was already in. */
+export function moveTo(filing: Filing, id: number): Filing {
+  return categoriesOf(filing).includes(id)
+    ? makeMain(filing, id)
+    : filingOf([id, ...filing.others]);
+}
+
 /** Whether the server would refuse one more category. */
 export function isFull({ others }: Filing): boolean {
   return others.length >= MAX_OTHERS;
+}
+
+/** The categories above each one of a filing: what is unfolded when its sheet opens. */
+export function aboveChecked(tree: readonly CategoryNode[], filing: Filing): number[] {
+  const checked = new Set(categoriesOf(filing));
+  return flattenTree(tree)
+    .filter(({ category }) => checked.has(category.id))
+    .flatMap(({ parents }) => parents.map(({ id }) => id));
 }
 
 /** Whether two filings are the same for the server, which keeps no order of the others. */

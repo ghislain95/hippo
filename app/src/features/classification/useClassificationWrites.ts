@@ -157,7 +157,8 @@ const sendMergeTag: Send<{ id: number; body: Schemas['TagMerge'] }, Schemas['Tag
 
 /**
  * The management writes of the app (explore design D6), each answering its outcome. The app never
- * writes the copy: what is shown comes back by the sync after the write.
+ * writes the copy: what is shown comes back by the sync after the write. « Ranger » alone shows what it
+ * has just created before that (`useLibrary`).
  */
 export function useClassificationWrites() {
   return {

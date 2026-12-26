@@ -1,5 +1,4 @@
 import { useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 
 import { Button } from '@/ui/Button';
@@ -15,8 +14,6 @@ export function NotFoundScreen() {
   // Back to the tabs below: `replace` would stack a second set of tabs over them.
   return (
     <Screen testID="not-found-screen">
-      {/* Over the tabs: Aujourd'hui, below, would keep the status bar of its sky. */}
-      <StatusBar style="auto" />
       {/* The screen has its own sides: with those of the message at the largest text size too, the
           button would break « Aujourd'hui » on a narrow iPhone. */}
       <View testID="not-found-message" style={{ marginHorizontal: -theme.spacing.sm }}>

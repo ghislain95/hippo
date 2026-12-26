@@ -14,15 +14,19 @@ type Props = {
   depth?: number;
   /** The only row of its surface, without a line above it. */
   first?: boolean;
+  /** Muted, and does nothing. */
+  disabled?: boolean;
 };
 
 /** The last row of a list, which creates one more. */
-export function CreationRow({ label, onPress, depth = 0, first = false }: Props) {
+export function CreationRow({ label, onPress, depth = 0, first = false, disabled }: Props) {
   const theme = useTheme();
+  const colour = disabled === true ? 'textMuted' : 'accent';
   const paddingLeft = useIndentation(depth);
   return (
     <Pressable
       accessibilityRole="button"
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
@@ -38,8 +42,8 @@ export function CreationRow({ label, onPress, depth = 0, first = false }: Props)
         },
       ]}
     >
-      <Icon name="plus" size="body" color="accent" />
-      <ThemedText color="accent" style={styles.label}>
+      <Icon name="plus" size="body" color={colour} />
+      <ThemedText color={colour} style={styles.label}>
         {label}
       </ThemedText>
     </Pressable>

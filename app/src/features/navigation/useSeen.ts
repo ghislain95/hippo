@@ -5,9 +5,9 @@ import { useContext } from 'react';
 import { TabFocusContext } from '@/features/offline/tabFocus';
 
 /**
- * Whether this screen is the one its tab shows, itself shown, even behind a sheet: for a screen with a
- * `StatusBar` of its own, which it mounts only then (the last one mounted wins), or with something that
- * floats at its bottom (`useToastRoom`).
+ * Whether this screen is the one its tab shows, itself shown, even behind a sheet: for a screen that
+ * takes the place of the tabs (`useWithoutTabs`), or with something that floats at its bottom
+ * (`useToastRoom`).
  */
 export function useSeen(): boolean {
   const route = useRoute();

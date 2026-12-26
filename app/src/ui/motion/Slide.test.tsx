@@ -28,15 +28,26 @@ const slid = (
     <Text>Tech</Text>
   </Slide>
 );
+const across = (
+  <Slide testID="it" across={-28}>
+    <Text>Tech</Text>
+  </Slide>
+);
 const dimmed = (
   <Dimmed testID="it" dimmed>
     <Text>Tech</Text>
   </Dimmed>
 );
 
-test('what changes height slides there, and what fades back does it little by little', async () => {
+test('what changes place slides there, and what fades back does it little by little', async () => {
   expect(await drawn(slid)).toMatchObject({
     transform: [{ translateY: 70 }],
+    transitionProperty: 'transform',
+    transitionDuration: 280,
+  });
+  // As a card that goes to the row where it makes room.
+  expect(await drawn(across)).toMatchObject({
+    transform: [{ translateX: -28 }],
     transitionProperty: 'transform',
     transitionDuration: 280,
   });
@@ -47,9 +58,10 @@ test('what changes height slides there, and what fades back does it little by li
   });
 });
 
-test('with reduced motion, both are there at once', async () => {
+test('with reduced motion, all are there at once', async () => {
   reduceMotion(true);
 
   expect(await drawn(slid)).toEqual({ transform: [{ translateY: 70 }] });
+  expect(await drawn(across)).toEqual({ transform: [{ translateX: -28 }] });
   expect(await drawn(dimmed)).toEqual({ opacity: 0.5 });
 });

@@ -2,10 +2,10 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { oneLine } from '@/features/classification/names';
+import { Chip } from '@/ui/Chip';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import { Chip } from './Chip';
 import { READ_STATUSES, type LibraryFilterState } from './filters';
 import { useLibraryFilters, type FiltersOf } from './LibraryFilters';
 

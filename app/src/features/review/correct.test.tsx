@@ -1,9 +1,21 @@
-// « Corriger… » from the review (review-correct design D1 to D3): an item's card offers « Ouvrir »
-// and « Corriger… » by its context menu and to VoiceOver; the Corriger sheet opens above the review
+// « Corriger… » from the list of the review (review-correct design D1 to D3): an item's card offers
+// « Ouvrir » and « Corriger… » by its context menu and to VoiceOver; « Ranger » opens above the review
 // and writes through the queue, with or without network (RG-60, RG-71, RG-73, RG-102). The native
 // menu is replaced by its card in jest: its gestures are reached through the card's actions.
-import { fireEvent, screen, within } from 'expo-router/testing-library';
+import { screen, within } from 'expo-router/testing-library';
 
+import {
+  cancel,
+  check,
+  giveType,
+  kindValues,
+  move,
+  openKind,
+  pressReturn,
+  save,
+  typeText,
+} from '@/features/classification/sheet/__fixtures__/filingSheet';
+import { setFontScale } from '@/features/library/__fixtures__/entries';
 import {
   aCategory,
   aContentType,
@@ -22,7 +34,6 @@ import {
   goBack,
   menuChildStylesOf,
   menuTitlesOf,
-  press,
   settle,
   shownTab,
   type App,
@@ -41,6 +52,7 @@ import {
 
 afterEach(async () => {
   jest.restoreAllMocks();
+  await setFontScale();
   await tearDown();
 });
 
@@ -89,15 +101,6 @@ function acceptsWrites(app: App, item: Item): void {
     answers.page(lastPage({ items: [item], lastReviewAt: LAST_REVIEW_AT }, 'T5'));
 }
 
-const sheet = () => within(screen.getByTestId('correct-sheet'));
-const row = (label: string) => sheet().getByRole('button', { name: new RegExp(`^${label}, `) });
-const typeChoice = (name: string) =>
-  within(screen.getByTestId('type-choices')).getByRole('button', {
-    name: new RegExp(`^${name}, `),
-  });
-/** The box of a category, or its whole row when it has no subcategory. */
-const box = (name: string) => sheet().getByRole('checkbox', { name: new RegExp(`^${name}(, |$)`) });
-const ok = () => press(screen.getByRole('button', { name: 'OK' }));
 const reviewReads = (app: App) => requested(app).filter(([method]) => method === 'GET');
 
 describe('An item of the review can be corrected from its context menu', () => {
@@ -128,27 +131,32 @@ describe('An item of the review can be corrected from its context menu', () => {
     await chooseAction(itemRow('Helm'), 'Corriger…');
     await settle();
 
-    expect(app.pathname()).toBe(`/correct/${helm.id}`);
+    expect(app.pathname()).toBe(`/filing/${helm.id}`);
     // Above the review, which stays mounted under the sheet (hidden from the queries meanwhile).
     expect(screen.getByTestId('review-screen', { includeHiddenElements: true })).toBeOnTheScreen();
-    expect(sheet().getByText('Kubernetes')).toBeVisible();
-    expect(sheet().getByText('Tuto')).toBeVisible();
-    // The tags share one line, « kubernetes, helm ».
-    expect(sheet().getByText(/\bkubernetes\b/)).toBeVisible();
-    expect(sheet().getByText(/\bhelm\b/)).toBeVisible();
+    expect(kindValues()).toEqual(['Catégorie, Kubernetes', 'Type, Tuto', 'Tags, helm, kubernetes']);
+  });
+
+  test('Corriger touched twice opens one sheet', async () => {
+    const app = await showItem();
+    const card = itemRow('Helm');
+
+    await chooseAction(card, 'Corriger…');
+    await chooseAction(card, 'Corriger…');
+    await settle();
+    expect(app.pathname()).toBe(`/filing/${helm.id}`);
+    await goBack();
+
+    expect(app.pathname()).toBe('/review');
   });
 
   test('Annuler comes back to the review without writing', async () => {
     const app = await showItem();
     await chooseAction(itemRow('Helm'), 'Corriger…');
     await settle();
-    await press(row('Catégorie'));
-    await press(box('Kubernetes'));
-    await press(box('Cuisine'));
-    await press(screen.getByRole('button', { name: 'Corriger' }));
+    await move('Cuisine');
 
-    await press(screen.getByRole('button', { name: 'Annuler' }));
-    await settle();
+    await cancel();
 
     expect(app.pathname()).toBe('/review');
     expect(within(itemRow('Helm')).getByText('Infra & DevOps › Kubernetes')).toBeVisible();
@@ -158,17 +166,16 @@ describe('An item of the review can be corrected from its context menu', () => {
   });
 
   test('A correction is sent and shown on the card', async () => {
+    // Below the accessibility sizes, the button says where the item goes.
+    await setFontScale(1);
     const app = await showItem();
     acceptsWrites(app, { ...helm, category_id: CUISINE });
     expect(within(itemRow('Helm')).getByText('Proposée')).toBeVisible();
     await chooseAction(itemRow('Helm'), 'Corriger…');
     await settle();
 
-    await press(row('Catégorie'));
-    await press(box('Kubernetes'));
-    await press(box('Cuisine'));
-    await ok();
-    await settle();
+    await move('Cuisine');
+    await save('Ranger dans Cuisine');
 
     expect(app.pathname()).toBe('/review');
     expect(within(itemRow('Helm')).getByText('Cuisine')).toBeVisible();
@@ -189,11 +196,9 @@ describe('An item of the review can be corrected from its context menu', () => {
     await chooseAction(itemRow('Helm'), 'Corriger…');
     await settle();
 
-    await press(row('Catégorie'));
-    await press(box('Cuisine'));
-    await press(sheet().getByRole('button', { name: 'En principale, Cuisine' }));
-    await ok();
-    await settle();
+    await check('Cuisine');
+    await move('Cuisine');
+    await save();
 
     expect(within(itemRow('Helm')).getByText('Cuisine')).toBeVisible();
     expect(within(itemRow('Helm')).getByText('Aussi dans Kubernetes')).toBeVisible();
@@ -214,10 +219,8 @@ describe('An item of the review can be corrected from its context menu', () => {
 
     await chooseAction(itemRow('Helm'), 'Corriger…');
     await settle();
-    await press(row('Type'));
-    await press(typeChoice('Article technique'));
-    await ok();
-    await settle();
+    await giveType('Article technique');
+    await save();
 
     expect(app.pathname()).toBe('/review');
     expect(within(itemRow('Helm')).getByText(/Article technique/)).toBeVisible();
@@ -251,11 +254,10 @@ describe('An item of the review can be corrected from its context menu', () => {
 
     await chooseAction(itemRow('Journal'), 'Corriger…');
     await settle();
-    await press(row('Tags'));
-    await fireEvent.changeText(screen.getByLabelText('Ajouter un tag'), 'kubernetes');
-    await press(screen.getByRole('button', { name: 'Ajouter' }));
-    await ok();
-    await settle();
+    await openKind('Tags');
+    await typeText('kubernetes');
+    await pressReturn();
+    await save();
 
     expect(requested(app)).toEqual([
       ['GET', '/api/review'],

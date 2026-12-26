@@ -1,8 +1,7 @@
 import { Stack, useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { memo } from 'react';
 
-import { useSeen } from '@/features/navigation/useSeen';
+import { ScreenStatusBar } from '@/features/navigation/ScreenStatusBar';
 import { categoryFill, groundOf } from '@/ui/colour';
 import { headerIcon } from '@/ui/headerIcon';
 import { useBarTitles } from '@/ui/largeTitle';
@@ -34,7 +33,6 @@ export const ListBar = memo(function ListBar({
   const router = useRouter();
   const barTitles = useBarTitles();
   const { change, searchBar } = useLibraryFilters('page');
-  const seen = useSeen();
   const over = header === undefined ? null : categoryFill(header);
   /** Null on the page: the colours of the theme. */
   const onHeader = past ? null : over;
@@ -93,10 +91,7 @@ export const ListBar = memo(function ListBar({
         tintColor={over ? (onHeader?.on ?? accent) : undefined}
         onChangeText={(event) => change({ q: event.nativeEvent.text })}
       />
-      {/* Mounted after the one of the root, it wins; gone, that one is back. */}
-      {seen && ground !== undefined ? (
-        <StatusBar style={ground === 'dark' ? 'light' : 'dark'} />
-      ) : null}
+      {ground === undefined ? null : <ScreenStatusBar ground={ground} />}
     </>
   );
 });

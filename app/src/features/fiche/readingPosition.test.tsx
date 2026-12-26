@@ -346,6 +346,12 @@ describe('The position is recorded while reading and when leaving', () => {
 
     await chooseFromMenu('Corriger…');
     await press(screen.getByRole('button', { name: 'Annuler' }));
+    // From its header: its categories, then its type.
+    for (const name of [/^Ranger, /, /^Type, /]) {
+      await press(within(screen.getByTestId('fiche-header')).getByRole('button', { name }));
+      expect(app.pathname()).toBe(`/filing/${item.id}`);
+      await press(screen.getByRole('button', { name: 'Annuler' }));
+    }
     await chooseFromMenu('Annoter');
     await press(screen.getByRole('button', { name: 'Annuler' }));
     await settle();

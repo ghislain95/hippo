@@ -84,8 +84,6 @@ export async function scrollTo(distance: number): Promise<void> {
     nativeEvent: { contentOffset: { x: 0, y: distance - phone.bar } },
   });
   await advance(50);
-  // React Native tells the status bar a moment after React has drawn it.
-  await advance(1);
 }
 
 /** Scrolls there and stays: what moves by itself has ended. */

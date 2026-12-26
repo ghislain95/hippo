@@ -695,10 +695,10 @@ describe('The screens log nothing', () => {
 describe('A sheet of the fiche opens once', () => {
   test.each([
     ['Ranger', /^Ranger, /, '/filing/'],
-    ['the type', /^Type, /, '/item-type/'],
+    ['the type', /^Type, /, '/filing/'],
     ['the annotations', 'Ajouter une annotation', '/annotations/'],
     ['Annoter in the menu', 'Annoter', '/annotations/'],
-    ['Corriger in the menu', 'Corriger…', '/correct/'],
+    ['Corriger in the menu', 'Corriger…', '/filing/'],
   ])('two presses in a row on %s open one sheet', async (_sheet, name, path) => {
     const item = anAnalysedItem(genericExample(), { category_id: 1, content_type: 'note' });
     const app = await openFiche([item], {

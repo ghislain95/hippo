@@ -84,9 +84,9 @@ function firstStep(filters: LibraryFilterState, offered: Offered): SheetRow[] {
 }
 
 /**
- * « Filtrer », the filters of a list in steps inside one sheet, as « Corriger » (library-shelves
- * design D5): what can be checked, then the category, the type and the tags, each opening its
- * choices. A choice applies at once. What the list already names is not offered.
+ * « Filtrer », the filters of a list in steps inside one sheet (library-shelves design D5): what can be
+ * checked, then the category, the type and the tags, each opening its choices. A choice applies at
+ * once. What the list already names is not offered.
  */
 export function FilterSheet({ of }: Props) {
   const theme = useTheme();

@@ -1,8 +1,15 @@
-import { useFocusEffect, useNavigation, type NativeStackNavigationProp } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useFocusEffect,
+  useIsFocused,
+  useNavigation,
+  type NativeStackNavigationProp,
+} from 'expo-router';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 
+import { onFiled, type FiledEvent } from '@/features/classification/filedEvents';
 import type { ReviewEntry } from '@/features/offline/queries';
 import { usePassedCards, type PassedCard } from '@/features/offline/usePassedCards';
+import { movements } from '@/ui/motion/movements';
 
 import { deckOf, itemCardKey, type DeckCard } from './deck';
 import { cardToKeep, cardToMatch, startOf, type Start } from './passedCards';
@@ -25,6 +32,18 @@ export type ShownDeck = {
   pass: (key?: string) => void;
   /** Brings the card before back, no longer passed. */
   back: () => void;
+  /** To call as « Corriger » opens « Ranger » from a card: filed there, it passes by itself. */
+  correcting: (itemId: string) => void;
+  /** To call as a finger is laid on the card in front: it does not pass by itself any more. */
+  touched: () => void;
+};
+
+/** What decides when a card filed in its sheet leaves. */
+type Showing = {
+  /** `entries` is what the copy holds now: nothing of it is being read. */
+  isRead: boolean;
+  /** The cards are what the screen shows, not the list. */
+  onCards: boolean;
 };
 
 /**
@@ -37,6 +56,7 @@ export function useDeck(
   review: Review | undefined,
   kept: readonly PassedCard[],
   entries: ReadonlyMap<string, ReviewEntry> | null,
+  showing: Showing,
 ): ShownDeck | null {
   const [deck, setDeck] = useState<Deck | null>(null);
   if (review !== undefined && entries !== null && deck?.review !== review) {
@@ -60,7 +80,18 @@ export function useDeck(
       }),
     [entries],
   );
+  /** Brings the last card passed back. */
+  const back = useCallback(
+    () =>
+      setDeck((current) =>
+        current === null || current.passed.length === 0
+          ? current
+          : { ...current, passed: current.passed.slice(0, -1) },
+      ),
+    [],
+  );
   usePassedInFiche(passFront);
+  const { correcting, touched } = usePassedOnceFiled(deck, showing, passFront, back);
 
   return useMemo(
     () =>
@@ -70,14 +101,11 @@ export function useDeck(
             cards: deck.cards,
             front: deck.passed.length,
             pass: passFront,
-            back: () =>
-              setDeck((current) =>
-                current === null || current.passed.length === 0
-                  ? current
-                  : { ...current, passed: current.passed.slice(0, -1) },
-              ),
+            back,
+            correcting,
+            touched,
           },
-    [deck, passFront, review],
+    [back, correcting, deck, passFront, review, touched],
   );
 }
 
@@ -127,13 +155,13 @@ function useKeptPassed(deck: Deck | null): void {
   }, [deck, drop, keep]);
 }
 
-/** The longest a card waits for the end of the closing of its fiche (ms): iOS may never tell it. */
+/** The longest a card waits for the closing of the screen it was settled in (ms). */
 const CLOSING_TIMEOUT_MS = 800;
 
 /**
  * « Bien rangé » pressed in the fiche of a card (review-deck design D7): the card is passed once the
  * fiche is closed. The review has the focus as soon as it starts to close: the card would leave under
- * it, and take away the view the fiche shrinks into.
+ * it, and take away the view the fiche shrinks into. iOS may never tell the end of the closing.
  */
 function usePassedInFiche(pass: (key: string) => void): void {
   const navigation = useNavigation<NativeStackNavigationProp<Record<string, undefined>>>();
@@ -170,4 +198,95 @@ function usePassedInFiche(pass: (key: string) => void): void {
       return stop;
     }, [navigation, pass]),
   );
+}
+
+/**
+ * A card filed by its own « Corriger » passes by itself (RG-148, filing-sheet design D7), and comes back
+ * if that very filing is undone while it is the last one passed. It waits for its sheet to be gone, by
+ * the clock, since iOS does not tell a screen that the one over it is, and for the copy to be read again:
+ * it leaves for its new category. Whatever else is done meanwhile, by a finger or by another screen, ends
+ * the wait, and the card stays.
+ */
+function usePassedOnceFiled(
+  deck: Deck | null,
+  { isRead, onCards }: Showing,
+  pass: (key: string) => void,
+  back: () => void,
+): Pick<ShownDeck, 'correcting' | 'touched'> {
+  const isShown = useIsFocused() && onCards;
+  /** The card whose « Corriger » was the last thing done here: another object each time. */
+  const corrected = useRef<{ itemId: string } | null>(null);
+  /** The key of the card to pass. */
+  const [filed, setFiled] = useState<string | null>(null);
+  /** The key of the card whose own filing « Annuler » undoes: the last filing said, whoever made it. */
+  const undoes = useRef<string | null>(null);
+
+  const keyAt = (index: number) => deck?.cards[index]?.key;
+  const front = deck?.passed.length ?? 0;
+  const waits = filed !== null && isShown && keyAt(front) === filed;
+
+  const told = useEffectEvent((event: FiledEvent) => {
+    const key = itemCardKey(event.itemId);
+    if (event.kind === 'filed') {
+      const own = corrected.current?.itemId === event.itemId;
+      undoes.current = own ? key : null;
+      // Late under a sheet opened since, that one decides: it may be closed without its button.
+      if (own && keyAt(front) === key && (isShown || !event.late)) {
+        setFiled(key);
+      }
+      return;
+    }
+    setFiled((now) => (now === key ? null : now));
+    if (undoes.current === key && keyAt(front - 1) === key) {
+      back();
+    }
+    undoes.current = null;
+  });
+  useEffect(() => onFiled((event) => told(event)), []);
+
+  useEffect(() => {
+    if (!isShown) {
+      return;
+    }
+    const before = corrected.current;
+    return () => {
+      // Left by another way than « Corriger »: an item filed from there keeps its card.
+      if (corrected.current === before) {
+        corrected.current = null;
+      }
+    };
+  }, [isShown]);
+
+  const leave = useEffectEvent(() => {
+    if (filed !== null) {
+      pass(filed);
+    }
+  });
+  const since = useRef(0);
+  useEffect(() => {
+    if (!waits) {
+      return;
+    }
+    since.current = Date.now();
+    return () => setFiled(null);
+  }, [waits]);
+  useEffect(() => {
+    if (!waits) {
+      return;
+    }
+    // A change of the copy starts to be read within `INVALIDATION_GROUP_MS`, before the sheet is gone.
+    const lasts = isRead ? movements.sheet.duration : CLOSING_TIMEOUT_MS;
+    const timer = setTimeout(() => leave(), since.current + lasts - Date.now());
+    return () => clearTimeout(timer);
+  }, [isRead, waits]);
+
+  return {
+    correcting: useCallback((itemId) => {
+      corrected.current = { itemId };
+    }, []),
+    touched: useCallback(() => {
+      corrected.current = null;
+      setFiled(null);
+    }, []),
+  };
 }

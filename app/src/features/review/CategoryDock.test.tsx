@@ -1,15 +1,18 @@
-// The row of the categories the cards go to (review-deck design D10), on the app's real routes. The
-// flight itself is proven on the brick (`ui/motion/CardDeck.test.tsx`).
+// The row of the categories that received a card (review-deck design D10, filing-sheet design D8), on
+// the app's real routes. The flight itself is proven on the brick (`ui/motion/CardDeck.test.tsx`), what
+// moves in the row on the real engine (`alive.test.tsx`).
 import { act, fireEvent, screen, within } from 'expo-router/testing-library';
 import { Dimensions, StyleSheet } from 'react-native';
 
-import { toastBottom, toastText } from '@/features/edition/__fixtures__/edition';
+import { check, move, save } from '@/features/classification/sheet/__fixtures__/filingSheet';
+import { pressUndo, toastBottom, toastText } from '@/features/edition/__fixtures__/edition';
 import { aCategory, anItem, type Item } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { letGo, moveCard, takeCard } from '@/testing/pan';
 import {
   allTexts,
+  chooseAction,
   endTransition,
   press,
   setHeaderHeight,
@@ -22,15 +25,19 @@ import {
 import { writeAnswers } from '@/testing/fakeWrites';
 import { aReview } from '@/testing/review';
 import { contrast } from '@/ui/colour';
+import { LANDS_MS } from '@/ui/motion/movements';
 import tokens from '@/ui/theme/tokens.json';
 
 import {
   at,
   cardShown,
-  chooseCategory,
+  fileIn,
   copyWithBlock,
   itemCard,
+  itemRow,
   pressCard,
+  showAll,
+  showCards,
   showReview,
 } from './__fixtures__/review';
 
@@ -85,7 +92,7 @@ const dock = () => screen.queryByTestId('category-dock', hidden);
 /** The count of each tile, by its category, in the order shown. */
 const tiles = () =>
   within(screen.getByTestId('category-dock', hidden))
-    .getAllByTestId(/^dock-tile:/, hidden)
+    .queryAllByTestId(/^dock-tile:/, hidden)
     .map((tile) => [
       Number(String(tile.props.testID).split(':')[1]),
       allTexts(tile)
@@ -93,55 +100,148 @@ const tiles = () =>
         .join(''),
     ]);
 
-describe('A card passed goes to its category', () => {
-  test('The row counts the cards passed by root category', async () => {
+/** How long this category waits before it comes, in ms. */
+const waits = (id: number) => {
+  const tile = within(screen.getByTestId(`dock-tile:${id}`, hidden));
+  return styleOf(tile.getByTestId('dock-arrival', hidden)).animationDelay;
+};
+
+/** What the page leaves to the card, and where what floats under it is. */
+const places = () => {
+  const { contentContainerStyle } = screen.getByTestId('review-screen').props;
+  const { minHeight, paddingBottom } = StyleSheet.flatten(contentContainerStyle);
+  const { bottom, height } = styleOf(dock()!);
+  return {
+    minHeight,
+    paddingBottom,
+    row: [bottom, height],
+    fade: styleOf(screen.getByTestId('page-fade', hidden)).height,
+    buttons: styleOf(screen.getByTestId('review-bar', hidden)).bottom,
+  };
+};
+
+describe('A card passed goes to its category, shown once it received one', () => {
+  test('Only the categories that received a card are shown', async () => {
     await show([note(), helm(), tatin()]);
-    expect(tiles()).toEqual([
-      [TECH, '0'],
-      [CUISINE, '0'],
-    ]);
+    expect(tiles()).toEqual([]);
 
     await pressCard('Bien rangé');
+    expect([cardShown(), tiles()]).toEqual(['Helm', []]);
     await pressCard('Bien rangé');
 
-    expect(cardShown()).toBe('Tarte tatin');
-    expect(tiles()).toEqual([
-      [TECH, '1'],
-      [CUISINE, '0'],
-    ]);
+    expect([cardShown(), tiles()]).toEqual(['Tarte tatin', [[TECH, '1']]]);
+  });
+
+  test('A category arrives without moving a card', async () => {
+    await show([helm(), tatin()]);
+    const empty = places();
+    // The room of a row, and what is under it.
+    expect(empty.row[1]).toBe(tokens.sizes.dockTile);
+    expect(empty.paddingBottom).toBe(16 + 70 + tokens.sizes.dockTile);
+
+    await pressCard('Bien rangé');
+    expect([tiles(), places()]).toEqual([[[TECH, '1']], empty]);
+    await pressCard('Précédente');
+    expect([tiles(), places()]).toEqual([[], empty]);
+  });
+
+  test('The last ones that received a card are kept when there is no room', async () => {
+    const roots = Array.from({ length: 7 }, (_, index) =>
+      aCategory(index + 20, `Rayon ${index + 1}`, { position: index }),
+    );
+    // The first ones of the library are passed last.
+    const items = roots.toReversed().map(({ id, name }) => filed(`Dans ${name}`, id));
+    await setWindow({});
+    await showReview(aReview({ items }), { content: copyWithBlock({ categories: roots, items }) });
+    await layOut('card-deck', { y: 100, height: 800 });
+
+    for (let card = 0; card < 7; card += 1) {
+      await pressCard('Bien rangé');
+    }
+
+    expect(tiles()).toEqual([20, 21, 22, 23, 24, 25].map((id) => [id, '1']));
+  });
+
+  test('a category waits for the card that flies to it, and for nothing else', async () => {
+    const roots = Array.from({ length: 7 }, (_, index) =>
+      aCategory(index + 20, `Rayon ${index + 1}`, { position: index }),
+    );
+    const items = roots.map(({ id, name }) => filed(`Dans ${name}`, id));
+    // The first one is not in the row any more when a finger aims at it again.
+    items.push(filed('Encore dans Rayon 1', 20));
+    await setWindow({});
+    await showReview(aReview({ items }), { content: copyWithBlock({ categories: roots, items }) });
+    await layOut('card-deck', { y: 100, height: 800 });
+    for (let card = 0; card < 7; card += 1) {
+      await pressCard('Bien rangé');
+    }
+    expect(tiles().map(([id]) => id)).toEqual([21, 22, 23, 24, 25, 26]);
+    expect(waits(26)).toBe(LANDS_MS);
+
+    await takeCard(0.4);
+    expect(tiles()[0]).toEqual([20, '1']);
+    expect(waits(20)).toBe(0);
+    await letGo(-900);
+    await settle();
+    expect(tiles()[0]).toEqual([21, '1']);
+    expect(waits(21)).toBe(0);
+
+    // The seventh gives its place back.
+    await pressCard('Précédente');
+    expect(tiles()[0]).toEqual([20, '1']);
+    expect(waits(20)).toBe(0);
+  });
+
+  test('a category given back to a card passed comes at once: nothing flies to it', async () => {
+    await show([helm(), tatin()]);
+    await pressCard('Bien rangé');
+    await showAll();
+    await chooseAction(itemRow('Helm'), 'Corriger…');
+    await settle();
+    await check('Kubernetes');
+    await save();
+    await settle();
+    await showCards();
+    await layOut('card-deck', { y: 100, height: 800 });
+    expect([cardShown(), tiles()]).toEqual(['Tarte tatin', []]);
+
+    await pressUndo();
+    await settle();
+
+    expect([cardShown(), tiles()]).toEqual(['Tarte tatin', [[TECH, '1']]]);
+    expect(waits(TECH)).toBe(0);
   });
 
   test('Précédente takes the card back from its category', async () => {
     await show([helm(), tatin()]);
     await pressCard('Bien rangé');
-    expect(tiles()[0]).toEqual([TECH, '1']);
+    expect(tiles()).toEqual([[TECH, '1']]);
 
-    await pressCard('Précédente');
+    await fireEvent.press(screen.getByRole('button', { name: 'Précédente' }));
 
+    // From the middle of the row, where Tech was alone.
+    expect(comesFrom()).toBe(0);
+    await settle();
     expect(cardShown()).toBe('Helm');
-    expect(tiles()[0]).toEqual([TECH, '0']);
+    expect(tiles()).toEqual([]);
   });
 
   test('a card goes to the tile of its item and back, by the right from À trier', async () => {
     await show([note(), helm(), tatin()]);
-    /** Where the card shown starts from, sideways, when « Précédente » brings it back. */
-    const comesFrom = async () => {
+    const back = async () => {
       await fireEvent.press(screen.getByRole('button', { name: 'Précédente' }));
-      const [slot] = screen
-        .getAllByTestId(/^card:/, hidden)
-        .filter((node) => node.props.pointerEvents === 'auto');
-      const steps = styleOf(slot!).transform as { translateX?: number }[];
+      const from = comesFrom();
       await settle();
-      return steps.find(({ translateX }) => translateX !== undefined)?.translateX;
+      return [cardShown(), from];
     };
     for (let card = 0; card < 3; card += 1) {
       await pressCard('Bien rangé');
     }
 
-    // Two tiles of 56 points, in the middle of the width: Tech, then Cuisine.
-    expect([cardShown(), await comesFrom()]).toEqual([null, 28]);
-    expect([cardShown(), await comesFrom()]).toEqual(['Tarte tatin', -28]);
-    expect([cardShown(), await comesFrom()]).toEqual(['Helm', window.width * 1.15]);
+    // Two tiles of 56 points, in the middle of the width: Tech, then Cuisine; then Tech alone.
+    expect(await back()).toEqual(['Tarte tatin', 28]);
+    expect(await back()).toEqual(['Helm', 0]);
+    expect(await back()).toEqual(['Note', window.width * 1.15]);
   });
 
   test('A corrected item goes to its new category', async () => {
@@ -151,10 +251,12 @@ describe('A card passed goes to its category', () => {
     app.server.fallback = () => answers.noAnswer();
     await pressCard('Corriger');
     await settle();
-    await chooseCategory('Kubernetes', 'Cuisine');
+    expect(tiles()).toEqual([]);
 
-    await pressCard('Bien rangé');
+    await fileIn('Cuisine');
+    await settle();
 
+    expect(cardShown()).toBe('Tarte tatin');
     expect(tiles()).toEqual([[CUISINE, '1']]);
   });
 
@@ -192,9 +294,8 @@ describe('A card passed goes to its category', () => {
     await settle();
     await press(screen.getByRole('button', { name: /^Ranger, / }));
     await settle();
-    await press(screen.getByRole('checkbox', { name: /^Jardin/ }));
-    await settle();
-    await press(screen.getByRole('button', { name: 'OK' }));
+    await check('Jardin');
+    await save(/^Ranger dans /);
     await press(
       within(screen.getByTestId('fiche-review-bar')).getByRole('button', { name: 'Bien rangé' }),
     );
@@ -203,7 +304,7 @@ describe('A card passed goes to its category', () => {
 
     // The home indicator and the usual gap, without room for the tabs, then the buttons and the row.
     const usual = 34 + tokens.spacing.sm;
-    expect([cardShown(), tiles().length]).toEqual(['Tarte tatin', 2]);
+    expect([cardShown(), tiles().length]).toEqual(['Tarte tatin', 1]);
     expect(toastText()).toMatch(/^Rangé dans /);
     expect(toastBottom()).toBe(usual + 70 + tokens.sizes.dockTile);
 
@@ -212,47 +313,59 @@ describe('A card passed goes to its category', () => {
     expect(toastBottom()).toBe(usual + tokens.sizes.dockTile);
   });
 
-  test('The tile a card would go to stands out', async () => {
-    await show([note(), helm(), tatin()]);
-    /** Each tile: the colour of its edge, how much its icon is seen, the colour of its number. */
+  test('The category a card would go to appears and stands out', async () => {
+    await show([note(), tatin(), helm(), helm()]);
+    /** Each tile: its count, the colour of its edge, how much its icon is seen, the one of its number. */
     const looks = () =>
-      [TECH, CUISINE].map((id) => {
+      tiles().map(([id, count]) => {
         const tile = within(screen.getByTestId(`dock-tile:${id}`, hidden));
         return [
+          id,
+          count,
           styleOf(tile.getByTestId('dock-plate', hidden)).borderColor,
           styleOf(tile.getByTestId('dock-icon', hidden)).opacity,
           styleOf(tile.getByText(/^\d+$/, hidden)).color,
         ];
       });
     const { accent, background, text, textMuted } = colors.light;
-    const usual = [background, 1, textMuted];
-    // An item of À trier has no tile.
+    const cuisine = [CUISINE, '1', background, 1, text];
+    // An item of À trier goes to none.
     await takeCard(0.4);
-    expect(looks()).toEqual([usual, usual]);
+    expect(looks()).toEqual([]);
     await letGo();
     await settle();
+    await pressCard('Bien rangé');
+    expect(looks()).toEqual([cuisine]);
 
     await takeCard(0.3);
-    expect(looks()).toEqual([usual, usual]);
+    expect(looks()).toEqual([cuisine]);
     await moveCard(0.34);
-    expect(looks()).toEqual([
-      [accent, 1, text],
-      [background, 0.5, textMuted],
-    ]);
+    const faded = [CUISINE, '1', background, 0.5, textMuted];
+    expect(looks()).toEqual([[TECH, '0', accent, 1, text], faded]);
     // Let go on its way back: `CardDeck.test.tsx` proves that crossing the third again is enough.
     await letGo(-900);
-    expect(looks()).toEqual([usual, usual]);
+    expect(looks()).toEqual([cuisine]);
 
     // On the way to its tile, then no more.
     await takeCard(0.4);
     await letGo();
-    expect(looks()[0]).toEqual([accent, 1, text]);
+    expect(looks()).toEqual([[TECH, '1', accent, 1, text], faded]);
     await settle();
-    expect(looks()).toEqual([[background, 1, text], usual]);
+    expect(looks()).toEqual([[TECH, '1', background, 1, text], cuisine]);
 
     // « Corriger » sends the card nowhere.
     await takeCard(-0.4);
-    expect(looks()).toEqual([[background, 1, text], usual]);
+    expect(looks()).toEqual([[TECH, '1', background, 1, text], cuisine]);
+  });
+
+  test('a card thrown before the third goes to a category that comes for it', async () => {
+    await show([helm(), tatin()]);
+
+    await takeCard(0.1);
+    expect(tiles()).toEqual([]);
+    await letGo(900);
+
+    expect(tiles()).toEqual([[TECH, '1']]);
   });
 
   test('its numbers and its edge are seen in both themes, fading or not', () => {
@@ -394,9 +507,32 @@ describe('A card passed goes to its category', () => {
     expect(dock()).toBeNull();
   });
 
-  test('a review of proposals and of À trier has no row', async () => {
-    await show([note()]);
-
+  test('a review of proposals alone has no row, one of À trier keeps its room', async () => {
+    const proposed = aCategory(12, 'Balcon', { status: 'proposed', item_count: 1 });
+    await showReview(aReview({ proposed_categories: [proposed] }), {
+      content: copyWithBlock({ categories: [...categories, proposed] }),
+    });
+    await layOut('card-deck', { y: 100, height: 800 });
     expect(dock()).toBeNull();
+    await screen.unmount();
+
+    // A category may be given to it from its card, which must not move then.
+    await show([note()]);
+    expect([dock() === null, tiles()]).toEqual([false, []]);
+    const empty = places();
+    await pressCard('Corriger');
+    await settle();
+    await move('Cuisine');
+    await press(screen.getByRole('button', { name: 'Ranger dans Cuisine' }));
+    expect([cardShown(), places()]).toEqual(['Note', empty]);
   });
 });
+
+/** Where the card in front starts from, sideways, as « Précédente » brings it back. */
+function comesFrom(): number | undefined {
+  const [slot] = screen
+    .getAllByTestId(/^card:/, hidden)
+    .filter((node) => node.props.pointerEvents === 'auto');
+  const steps = styleOf(slot!).transform as { translateX?: number }[];
+  return steps.find(({ translateX }) => translateX !== undefined)?.translateX;
+}

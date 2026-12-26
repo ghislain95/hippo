@@ -5,6 +5,7 @@ import { impactAsync, notificationAsync } from 'expo-haptics';
 import { act, fireEvent, screen, within } from 'expo-router/testing-library';
 import { AccessibilityInfo, Dimensions, type ViewProps, type ViewStyle } from 'react-native';
 
+import { move } from '@/features/classification/sheet/__fixtures__/filingSheet';
 import { hidden, pictureIn } from '@/features/covers/__fixtures__/picture';
 import {
   genericExample,
@@ -47,7 +48,6 @@ import {
   at,
   bottomDone,
   cardShown,
-  chooseCategory,
   copyWithBlock,
   drawnBefore,
   headerDone,
@@ -61,7 +61,6 @@ import {
   requested,
   rowTitles,
   sentWrites,
-  sheetRow,
   showAll,
   showCards,
   showReview,
@@ -249,11 +248,17 @@ describe('The review opens card by card, what asks for a look first', () => {
 
     await pressCard('Corriger');
     await settle();
-    await chooseCategory('Cuisine');
+    await move('Cuisine');
+    await press(screen.getByRole('button', { name: 'Ranger' }));
 
     expect([cardShown(), place()]).toEqual(['Note', '1 sur 3']);
     expect(card().getByText('Cuisine')).toBeVisible();
     expect(card().queryByText('À trier')).toBeNull();
+    // It then passes by itself (`filed.test.tsx`), and is still the first one.
+    await settle();
+    expect([cardShown(), place()]).toEqual(['A', '2 sur 3']);
+    await pressCard('Précédente');
+    expect([cardShown(), place()]).toEqual(['Note', '1 sur 3']);
   });
 
   test('A review of a single item has one card then the last page', async () => {
@@ -266,18 +271,6 @@ describe('The review opens card by card, what asks for a look first', () => {
     expect(inReview().getByText('Tout est vu')).toBeVisible();
   });
 });
-
-/** Gives the item the type « Article technique » in the sheet « Corriger ». */
-async function chooseArticle() {
-  await press(sheetRow('Type'));
-  await press(
-    within(screen.getByTestId('type-choices')).getByRole('button', {
-      name: /^Article technique, /,
-    }),
-  );
-  await press(screen.getByRole('button', { name: 'OK' }));
-  await settle();
-}
 
 describe('The card of an item shows its filing, the essential of its fiche and its number of sections', () => {
   test('A card shows the filing and the essential of the fiche', async () => {
@@ -430,7 +423,7 @@ describe('The app shows the cover, or the pattern of the item, in one place', ()
   });
 });
 
-describe('Bien rangé goes to the next card and records nothing', () => {
+describe('Bien rangé or a filing goes to the next card and records nothing', () => {
   test('Bien rangé shows the next card and sends nothing', async () => {
     const app = await showItems([helm(), tatin()]);
     const syncs = app.server.requests.length;
@@ -442,37 +435,6 @@ describe('Bien rangé goes to the next card and records nothing', () => {
     expect(requested(app)).toEqual([['GET', '/api/review']]);
     expect(app.server.requests).toHaveLength(syncs);
     expect(await app.queue.pending()).toEqual([]);
-  });
-
-  test('Corriger keeps the card with its new filing', async () => {
-    const item = helm();
-    const app = await showItems([tatin(), item]);
-    accepts(app, { ...item, category_id: CUISINE });
-    await pressCard('Bien rangé');
-
-    await pressCard('Corriger');
-    await settle();
-    expect(app.pathname()).toMatch(/^\/correct\//);
-    await chooseCategory('Kubernetes', 'Cuisine');
-
-    expect(app.pathname()).toBe('/review');
-    expect([cardShown(), place()]).toEqual(['Helm', '2 sur 2']);
-    expect(card().getByText('Cuisine')).toBeVisible();
-  });
-
-  test('Corriger works without network', async () => {
-    const app = await showItems([helm(), tatin()]);
-    app.writes.networkOff = true;
-    app.server.fallback = () => answers.noAnswer();
-
-    await pressCard('Corriger');
-    await settle();
-    await chooseArticle();
-    expect(card().getByText('helm.sh · Article technique')).toBeVisible();
-    await pressCard('Bien rangé');
-
-    expect(cardShown()).toBe('Tarte tatin');
-    expect(await app.queue.pending()).toHaveLength(1);
   });
 
   test('Plus tard leaves the proposal untreated', async () => {
@@ -753,7 +715,7 @@ describe('The cards are usable with large texts, VoiceOver and reduced motion', 
 
     await chooseAction(itemCard()!, 'Corriger…');
     await settle();
-    expect(app.pathname()).toMatch(/^\/correct\//);
+    expect(app.pathname()).toMatch(/^\/filing\//);
     await press(screen.getByRole('button', { name: 'Annuler' }));
     await settle();
     expect(cardShown()).toBe('B');

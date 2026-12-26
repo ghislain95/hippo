@@ -7,7 +7,7 @@ import { AccessibilityInfo, Dimensions, StyleSheet, Text } from 'react-native';
 import { getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
 import { drawnStyle } from '@/testing/motion';
-import { letGo, moveCard, takeCard } from '@/testing/pan';
+import { letGo, moveCard, takeCard, touchCard } from '@/testing/pan';
 import { themeFor } from '@/ui/theme/theme';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
@@ -31,6 +31,7 @@ let scroll: ScrollPosition;
 const onRight = jest.fn();
 const onLeft = jest.fn();
 const onAim = jest.fn();
+const onTouch = jest.fn();
 
 type Props = {
   front: number;
@@ -65,6 +66,7 @@ function Deck({ front, cards = four, goal = null, goesLeft = true, right = onRig
       onRight={right}
       onLeft={onLeft}
       onAim={onAim}
+      onTouch={onTouch}
       renderCard={(card) => <Text>{card.key}</Text>}
       renderEnd={() => <Text>Fin</Text>}
     />
@@ -112,6 +114,7 @@ beforeEach(() => {
   onRight.mockClear();
   onLeft.mockClear();
   onAim.mockClear();
+  onTouch.mockClear();
   reduceMotion(false);
 });
 
@@ -268,6 +271,20 @@ describe('A card follows the finger', () => {
     expect(ticks).toHaveBeenCalledTimes(4);
     await takeCard(0.1);
     expect(ticks).toHaveBeenCalledTimes(4);
+  });
+
+  test('a finger on the card in front is told at once, before it moves', async () => {
+    const { to } = await show({ front: 0 });
+
+    await touchCard();
+    expect(onTouch.mock.calls).toEqual([[{ key: 'a' }]]);
+
+    await to({ front: 1 });
+    await advance(1_000);
+    await takeCard(0.1);
+    await moveCard(0.2);
+    await letGo();
+    expect(onTouch.mock.calls).toEqual([[{ key: 'a' }], [{ key: 'b' }]]);
   });
 
   test('a card taken past the third aims, until it comes back or is gone', async () => {

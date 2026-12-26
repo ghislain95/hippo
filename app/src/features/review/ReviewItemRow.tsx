@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
-import { correctionHref } from '@/features/classification';
+import { filingHref } from '@/features/classification';
 import { HighlightedTitle } from '@/features/library/HighlightedTitle';
 import type { ReviewEntry } from '@/features/offline/queries';
 import { ContextMenu, type MenuAction } from '@/ui/ContextMenu';
@@ -21,8 +21,8 @@ type Props = {
  * An item filed since the last review (mockup R2, review design D6): its categories, title,
  * site and type, tags as chips, a proposed category or type with its badge (warning, as on the shelves).
  * A touch opens the item in the tab; a long press opens its native menu, « Ouvrir » and
- * « Corriger… », offered to VoiceOver too (review-correct design D1, D2): « Corriger… » opens the
- * Corriger sheet above the review, never disabled (D3). Memoised: a first review may list the whole
+ * « Corriger… », offered to VoiceOver too (review-correct design D1, D2): « Corriger… » opens
+ * « Ranger » above the review, never disabled (D3). Memoised: a first review may list the whole
  * library.
  */
 export const ReviewItemRow = memo(function ReviewItemRow({ entry }: Props) {
@@ -44,7 +44,7 @@ export const ReviewItemRow = memo(function ReviewItemRow({ entry }: Props) {
         key: 'correct',
         title: CORRECT_ITEM,
         icon: 'slider.horizontal.3',
-        onPress: () => router.push(correctionHref(summary.id)),
+        onPress: () => router.navigate(filingHref(summary.id)),
       },
     ],
     [open, router, summary.id],

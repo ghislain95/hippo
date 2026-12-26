@@ -2,15 +2,18 @@
 // it left it. Imported by tests only.
 import { act } from 'expo-router/testing-library';
 
-import { lastPage, type Item } from '@/features/offline/__fixtures__/builders';
+import { lastPage, type Item, type Tag } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { writeAnswers, type FakeWrites, type SeenWrite } from '@/testing/fakeWrites';
 import { settle, type App, type AppOptions } from '@/testing/renderApp';
 
 type Answering = Required<Pick<AppOptions, 'server' | 'writes'>>;
 
-/** The answers of a server that holds `item`, and follows the `PATCH` it receives. */
-export function following(item: Item): Answering {
+/**
+ * The answers of a server that holds `item`, and follows the `PATCH` it receives. `tags` are those it
+ * knows: a `PATCH` names them, an item holds their ids.
+ */
+export function following(item: Item, tags: readonly Tag[] = []): Answering {
   let held = item;
   return {
     server: (server) => {
@@ -21,7 +24,12 @@ export function following(item: Item): Answering {
         if (method !== 'PATCH') {
           return writeAnswers.problem(599);
         }
-        held = { ...held, ...(body as Partial<Item>) };
+        const { tags: names, ...given } = body as Partial<Item> & { tags?: string[] };
+        const tagged =
+          names === undefined
+            ? {}
+            : { tag_ids: tags.filter(({ name }) => names.includes(name)).map(({ id }) => id) };
+        held = { ...held, ...given, ...tagged };
         return writeAnswers.ok(held);
       };
     },

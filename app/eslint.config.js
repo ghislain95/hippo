@@ -21,9 +21,13 @@ const launchDoors = [
   { name: 'expo-splash-screen', message: launchScreen },
   { name: 'expo-router', importNames: ['SplashScreen'], message: launchScreen },
 ];
+// With react-native-screens, iOS asks the screen on top of the root stack for the colour of the clock:
+// a `StatusBar`, that of Expo or of React Native, only counts inside a `Modal`.
+const statusBar =
+  'Use ScreenStatusBar of @/features/navigation in a tab, ModalStatusBar of @/ui/statusBar in a Modal: elsewhere, iOS never reads this one.';
 /** What no file may import, whatever its block. */
 const everywhere = {
-  paths: [reducedMotion, ...launchDoors],
+  paths: [reducedMotion, { name: 'expo-status-bar', message: statusBar }, ...launchDoors],
   patterns: [
     glass,
     // Its inner files are another door to the same hook.
@@ -458,6 +462,18 @@ module.exports = defineConfig([
             backgroundTasks,
           ],
         },
+      ],
+    },
+  },
+  {
+    // The same rule under another name, so that it adds to the lists above. A test may import all of
+    // React Native, to change what it answers.
+    files: appFiles.files,
+    ignores: [...appFiles.ignores, 'src/ui/statusBar.tsx'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { paths: [{ name: 'react-native', importNames: ['StatusBar'], message: statusBar }] },
       ],
     },
   },

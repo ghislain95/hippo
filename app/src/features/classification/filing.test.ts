@@ -2,7 +2,7 @@ import { aCategory } from '@/features/offline/__fixtures__/builders';
 import { categoryTree } from '@/features/offline/categoryTree';
 import type { Filing } from '@/features/offline/itemCategories';
 
-import { carriedOver, isFull, makeMain, openFiling, sameFiling, toggle } from './filing';
+import { carriedOver, isFull, makeMain, moveTo, openFiling, sameFiling, toggle } from './filing';
 
 const IA = 7;
 const DEV = 1;
@@ -74,6 +74,31 @@ describe('makeMain', () => {
   test('one that is not among the others changes nothing', () => {
     expect(makeMain(filed(IA, DEV), CUISINE)).toEqual(filed(IA, DEV));
     expect(makeMain(filed(IA, DEV), IA)).toEqual(filed(IA, DEV));
+  });
+});
+
+describe('moveTo', () => {
+  test('takes the place of the main one, which leaves; the others stay', () => {
+    expect(moveTo(filed(IA, DEV, MAISON), CUISINE)).toEqual(filed(CUISINE, DEV, MAISON));
+    expect(moveTo(filed(IA), CUISINE)).toEqual(filed(CUISINE));
+  });
+
+  test('exchanged with the main one when the item was already in it: none leaves', () => {
+    expect(moveTo(filed(IA, DEV, MAISON), MAISON)).toEqual(filed(MAISON, IA, DEV));
+  });
+
+  test('the main one touched again changes nothing', () => {
+    expect(moveTo(filed(IA, DEV), IA)).toEqual(filed(IA, DEV));
+  });
+
+  test('an item in À trier goes there', () => {
+    expect(moveTo(filed(null), CUISINE)).toEqual(filed(CUISINE));
+  });
+
+  test('an item in as many categories as the server takes still moves', () => {
+    const others = Array.from({ length: 50 }, (_, index) => 100 + index);
+
+    expect(moveTo(filed(IA, ...others), CUISINE)).toEqual(filed(CUISINE, ...others));
   });
 });
 

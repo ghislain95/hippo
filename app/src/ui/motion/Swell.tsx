@@ -10,13 +10,10 @@ import Animated, {
 
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
-import { movements, timingOf } from './movements';
+import { LANDS_MS, timingOf } from './movements';
 
-/**
- * How much it grows, and when: it is at its largest as what it receives, which goes with `leave`,
- * lands in it.
- */
-const [GROWTH, WAIT] = [0.12, movements.leave.duration - movements.press.duration];
+/** How much it grows: it is at its largest as what it receives lands in it. */
+const GROWTH = 0.12;
 
 type Props = {
   /** How much it received: it grows when this does. */
@@ -38,7 +35,7 @@ export function Swell({ count, children, style, testID }: Props) {
     if (grew && !reducedMotion) {
       swell.set(
         withDelay(
-          WAIT,
+          LANDS_MS,
           withSequence(withTiming(1, timingOf('press')), withTiming(0, timingOf('enter'))),
         ),
       );

@@ -74,6 +74,8 @@ type Props<Card extends { key: string }> = {
   /** The card was let go to a side. It is shown until `front` changes. */
   onRight: (card: Card) => void;
   onLeft: (card: Card) => void;
+  /** A finger is laid on the card in front, whatever it does next: scroll, press or take it. */
+  onTouch: (card: Card) => void;
   /**
    * The card would go to its goal, let go now, or is on its way there (true); it came back, or it is
    * gone (false).
@@ -115,6 +117,7 @@ export function CardDeck<Card extends { key: string }>({
   goalOf,
   onRight,
   onLeft,
+  onTouch,
   onAim,
   renderCard,
   renderEnd,
@@ -187,6 +190,7 @@ export function CardDeck<Card extends { key: string }>({
             lift={lift}
             onRight={() => onRight(card)}
             onLeft={() => onLeft(card)}
+            onTouch={() => onTouch(card)}
             onAim={(aims) => onAim(card, aims)}
           >
             {renderCard(card, role === 'front' && shown.changed)}
@@ -211,6 +215,7 @@ type SlotProps = {
   lift: SharedValue<number>;
   onRight: () => void;
   onLeft: () => void;
+  onTouch: () => void;
   onAim: (aims: boolean) => void;
   children: ReactNode;
 };
@@ -229,6 +234,7 @@ function DeckSlot({
   lift,
   onRight,
   onLeft,
+  onTouch,
   onAim,
   children,
 }: SlotProps) {
@@ -343,9 +349,9 @@ function DeckSlot({
 
   // The latest, by functions that never change: a screen drawn again under a finger does not
   // configure its pan anew.
-  const sideways = useRef({ onRight, onLeft, onAim });
+  const sideways = useRef({ onRight, onLeft, onTouch, onAim });
   useLayoutEffect(() => {
-    sideways.current = { onRight, onLeft, onAim };
+    sideways.current = { onRight, onLeft, onTouch, onAim };
   });
   const aim = useCallback((aims: boolean) => sideways.current.onAim(aims), []);
 
@@ -406,6 +412,7 @@ function DeckSlot({
     sideways.current.onLeft();
   }, [aim]);
   const comeBack = useCallback(() => aim(false), [aim]);
+  const touch = useCallback(() => sideways.current.onTouch(), []);
   const pan = useCardPan({
     enabled: role === 'front',
     width,
@@ -418,6 +425,7 @@ function DeckSlot({
     leave,
     position,
     leftAt,
+    onTouch: touch,
     onCross: cross,
     onRight: goRight,
     onLeft: goLeft,

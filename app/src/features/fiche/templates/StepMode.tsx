@@ -17,6 +17,7 @@ import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ProgressBar } from '@/ui/ProgressBar';
+import { ModalStatusBar } from '@/ui/statusBar';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -90,6 +91,7 @@ export function StepMode({ visible, onPage, ...content }: Props) {
       // Never asked by iOS of a full screen mode, which nothing pulls down.
       onRequestClose={() => content.onClose(content.at)}
     >
+      <ModalStatusBar />
       <Pages
         key={opening}
         {...content}

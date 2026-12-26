@@ -316,8 +316,6 @@ describe('What is written on the scene is readable at every hour', () => {
     expect(statusBar()).toBe('light');
     const shown = built();
     await settle(60_000);
-    // React Native tells iOS a moment after React has drawn it.
-    await settle(1);
     expect(statusBar()).toBe('dark');
     expect(built()).toBeGreaterThan(shown);
   });

@@ -19,11 +19,17 @@ export function lengthOf(text: string): number {
   return [...text].length;
 }
 
+/** The path of the categories above one: « Tech › Dev »; null for a root. */
+export function pathAbove(parents: readonly { name: string }[]): string | null {
+  const parent = parents.at(-1);
+  return parent === undefined ? null : oneLine(pathOf(parent, parents.slice(0, -1)));
+}
+
 /**
  * Where a category is, read by VoiceOver after its name in every list of categories: « dans Tech ›
- * Dev », the path of those above it; null for a root.
+ * Dev »; null for a root.
  */
 export function placeLabel(parents: readonly { name: string }[]): string | null {
-  const parent = parents.at(-1);
-  return parent === undefined ? null : `dans ${oneLine(pathOf(parent, parents.slice(0, -1)))}`;
+  const path = pathAbove(parents);
+  return path === null ? null : `dans ${path}`;
 }

@@ -6,6 +6,7 @@ import { TabFocusContext } from '@/features/offline/tabFocus';
 import { useBarTitles } from '@/ui/largeTitle';
 import { useTheme } from '@/ui/theme/useTheme';
 
+import { ComingScreen } from './ScreenStatusBar';
 import { tabItems } from './tabItems';
 
 /**
@@ -21,16 +22,21 @@ export function TabStack({ children }: { children: ReactNode }) {
 
   return (
     <TabFocusContext.Provider value={focused}>
-      <Stack
-        screenOptions={{
-          ...barTitles,
-          headerLargeTitleEnabled: true,
-          contentStyle: { backgroundColor: theme.colors.background },
-          unstable_headerRightItems: () => tabItems(theme, router),
-        }}
-      >
-        {children}
-      </Stack>
+      <ComingScreen>
+        {(listeners) => (
+          <Stack
+            screenListeners={listeners}
+            screenOptions={{
+              ...barTitles,
+              headerLargeTitleEnabled: true,
+              contentStyle: { backgroundColor: theme.colors.background },
+              unstable_headerRightItems: () => tabItems(theme, router),
+            }}
+          >
+            {children}
+          </Stack>
+        )}
+      </ComingScreen>
     </TabFocusContext.Provider>
   );
 }

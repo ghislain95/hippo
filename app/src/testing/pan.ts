@@ -23,6 +23,12 @@ let held: { finger: GestureController; dx: number } | null = null;
 
 const points = (share: number) => share * Dimensions.get('window').width;
 
+/** Lays a finger on the card in front, which it does not move yet. */
+export async function touchCard(): Promise<void> {
+  const finger = createGestureController('card-pan');
+  await tell(() => finger.begin({ x: 0, y: 0 }));
+}
+
 /** Takes the card in front, and moves it by `share` of the width of the screen: left when negative. */
 export async function takeCard(share: number): Promise<void> {
   // Resolved at each event: the pan of the card in front then.

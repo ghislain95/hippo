@@ -32,6 +32,8 @@ type Options = {
    * waits for React.
    */
   leave: (speed: number, at: number) => void;
+  /** A finger is laid on it, whatever it does next. */
+  onTouch: () => void;
   /** It crossed a third, either way: let go now, it would go to the right (`aims`) or not. */
   onCross: (aims: boolean) => void;
   onRight: () => void;
@@ -56,6 +58,7 @@ export function useCardPan({
   position,
   leftAt,
   leave,
+  onTouch,
   onCross,
   onRight,
   onLeft,
@@ -79,6 +82,11 @@ export function useCardPan({
       ...(goesLeft
         ? { activeOffsetX: [-slop, slop] as [number, number] }
         : { activeOffsetX: slop, failOffsetX: -slop }),
+      // iOS tells it as the finger touches, before it is known to go sideways.
+      onBegin: () => {
+        'worklet';
+        scheduleOnRN(onTouch);
+      },
       onActivate: (event: { x: number; y: number }) => {
         'worklet';
         start.set(takenAt(x.get(), width));
@@ -143,6 +151,7 @@ export function useCardPan({
     onCross,
     onLeft,
     onRight,
+    onTouch,
     position,
     pull,
     reducedMotion,
