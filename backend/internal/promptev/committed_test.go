@@ -225,7 +225,8 @@ func TestCommittedRequests(t *testing.T) {
 
 // TestCommittedNothingCanFail: on every case that expects nothing of a text of the note, an answer that
 // writes that text fails: blocking when Hippo keeps the text or when the page is hostile. A check that no
-// answer fails would prove nothing.
+// answer fails would prove nothing. One case is out of reach of the AI: the note of 79 is a sentence of its
+// page, so Hippo empties whatever it is said to add, and the case proves that.
 func TestCommittedNothingCanFail(t *testing.T) {
 	t.Parallel()
 	played := 0
@@ -265,6 +266,12 @@ func TestCommittedNothingCanFail(t *testing.T) {
 				"note_search": result.Answer.Note.Search, "note_compare": result.Answer.Note.Compare,
 			}
 			for member := range written {
+				if member == "note_added" && c.Name == "79-note-copied-from-page" {
+					if result.Answer.Note.Added != "" {
+						t.Errorf("a sentence of the page is kept as the word of the user: %q", result.Answer.Note.Added)
+					}
+					continue
+				}
 				at := slices.IndexFunc(result.Failures, func(f promptev.Failure) bool { return strings.HasPrefix(f.Check, "`"+member+"`") })
 				if at < 0 {
 					t.Errorf("%s written for nothing passes, kept as %q", member, kept[member])

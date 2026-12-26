@@ -600,3 +600,60 @@ func TestNoteChangedFromItsBase(t *testing.T) {
 		twice(t, f, key(item), members{"user_note": "Relire Fictor", "user_note_bases": []any{"Lire Fictor"}}, "Relire Fictor\n\n2026-10-20 — vu")
 	})
 }
+
+// « A request without answer leaves with its passage »: the change of a note cancels what it no longer asks.
+// What its follow-up sends then is in requests_life_test.go.
+func TestNoteThatNoLongerAsks(t *testing.T) {
+	t.Parallel()
+	const question = "Quel est le prix de Fictor ?"
+	// asking is an analysed link of note whose search of passage waits.
+	asking := func(t *testing.T, f fixture, note, passage string) string {
+		t.Helper()
+		_, item := capturedItem(t, f.capture(t, testToken, members{"url": addressFictor, "user_note": note}.json(t)), http.StatusCreated)
+		r := f.waiting(store.RequestWeb, question)
+		r.Passage = passage
+		f.request(t, key(item), r)
+		return key(item)
+	}
+	waits := map[string]any{"kind": "web", "state": "waiting", "state_at": fixtureStart.UTC().Format(time.RFC3339), "asked": question, "answer": nil}
+
+	t.Run("A waiting request erased from the note is cancelled", func(t *testing.T) {
+		f := newFixture(t)
+		id := asking(t, f, "sans le bootcamp. Cherche le prix.", "Cherche le prix.")
+		_, token := f.fullSync(t)
+		f.patchOK(t, id, `{"user_note": "sans le bootcamp."}`)
+		f.wantRequests(t, id)
+		f.wantBrought(t, token, id)
+	})
+
+	t.Run("A waiting request whose words change is cancelled", func(t *testing.T) {
+		f := newFixture(t)
+		id := asking(t, f, "sans le bootcamp. Cherche le prix.", "Cherche le prix.")
+		f.patchOK(t, id, `{"user_note": "sans le bootcamp. Cherche le prix en dollars."}`)
+		f.wantRequests(t, id)
+	})
+
+	t.Run("a note that still asks it in the same words leaves it", func(t *testing.T) {
+		f := newFixture(t)
+		id := asking(t, f, "sans le bootcamp. Cherche le prix.", "Cherche le prix.")
+		f.patchOK(t, id, `{"user_note": "avec le bootcamp. Cherche le prix. Compare avec Parlotte."}`)
+		f.wantRequests(t, id, waits)
+	})
+
+	t.Run("Sharing again leaves what waits", func(t *testing.T) {
+		f := newFixture(t)
+		id := asking(t, f, "sans le bootcamp. Cherche le prix.", "Cherche le prix.")
+		_, item := capturedItem(t, f.capture(t, testToken, members{"url": addressFictor, "user_note": "et compare avec Parlotte"}.json(t)), http.StatusOK)
+		assertMembers(t, item, map[string]any{"id": id})
+		f.wantRequests(t, id, waits)
+	})
+
+	t.Run("An answer stays when the note no longer asks", func(t *testing.T) {
+		f := newFixture(t)
+		id, at := f.analysedLink(t, "installer-fictor"), f.clock.Now()
+		f.patchOK(t, id, `{"user_note": "cherche le prix"}`)
+		f.request(t, id, f.searchOf(t, question, "Fictor coûte 5 €."))
+		f.patchOK(t, id, `{"user_note": "à lire ce soir"}`)
+		f.wantRequests(t, id, answeredRequest("web", "answered", at, nil, question, at, []any{citedBody("Fictor coûte 5 €.")}, []any{}))
+	})
+}

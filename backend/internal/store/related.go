@@ -198,26 +198,11 @@ func relationState(ctx context.Context, db querier, userID, olderID, newerID str
 func readPair(ctx context.Context, tx *sql.Tx, userID string, older, newer Compared) (state string, err error) {
 	var last string // the last of the two analyses
 	for _, c := range []Compared{older, newer} {
-		var (
-			private, linkOnly bool
-			analysed          sql.Null[string]
-		)
-		err := tx.QueryRowContext(ctx,
-			`SELECT is_private, link_only, analyzed_at FROM items
-			 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`, userID, c.ID).Scan(&private, &linkOnly, &analysed)
-		switch {
-		case errors.Is(err, sql.ErrNoRows):
-			return "", ErrNotFound
-		case err != nil:
-			return "", fmt.Errorf("read an item compared: %w", err)
-		case private:
-			return "", ErrPrivate
-		case linkOnly:
-			return "", ErrLinkOnly
-		case !analysed.Valid || analysed.V != c.AnalyzedAt.UTC().Format(TimeLayout):
-			return "", ErrAnalyzedAgain
+		analysed, err := readCompared(ctx, tx, userID, c)
+		if err != nil {
+			return "", err
 		}
-		last = max(last, analysed.V)
+		last = max(last, analysed)
 	}
 	state, decidedAt, err := relationState(ctx, tx, userID, older.ID, newer.ID)
 	switch {
@@ -229,6 +214,32 @@ func readPair(ctx context.Context, tx *sql.Tx, userID string, older, newer Compa
 		return "", ErrPairWaits
 	}
 	return state, nil
+}
+
+// readCompared reads the item c of userID again inside tx, and returns the date of its analysis as stored. Its
+// error says what keeps its fiche from leaving, or from giving anything to an answer: ErrNotFound,
+// ErrPrivate, ErrLinkOnly or ErrAnalyzedAgain, as readPair tells them.
+func readCompared(ctx context.Context, tx *sql.Tx, userID string, c Compared) (analysed string, err error) {
+	var (
+		private, linkOnly bool
+		at                sql.Null[string]
+	)
+	err = tx.QueryRowContext(ctx,
+		`SELECT is_private, link_only, analyzed_at FROM items
+		 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`, userID, c.ID).Scan(&private, &linkOnly, &at)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return "", ErrNotFound
+	case err != nil:
+		return "", fmt.Errorf("read an item compared: %w", err)
+	case private:
+		return "", ErrPrivate
+	case linkOnly:
+		return "", ErrLinkOnly
+	case !at.Valid || at.V != c.AnalyzedAt.UTC().Format(TimeLayout):
+		return "", ErrAnalyzedAgain
+	}
+	return at.V, nil
 }
 
 // PairWithdrawn tells whether err says that two items may not be compared any more, one of them having
@@ -266,7 +277,11 @@ func madePrivate(ctx context.Context, tx *sql.Tx, userID, itemID string, now tim
 	if err != nil {
 		return err
 	}
-	return advanceItems(ctx, tx, userID, slices.Concat(linked, compared), now)
+	again, err := askAgain(ctx, tx, userID, itemID, now)
+	if err != nil {
+		return err
+	}
+	return advanceItems(ctx, tx, userID, slices.Concat(linked, compared, again), now)
 }
 
 // dropRelations deletes every pair of the item itemID of userID, just deleted inside tx, and returns the

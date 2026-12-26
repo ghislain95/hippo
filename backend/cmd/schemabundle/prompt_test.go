@@ -163,7 +163,8 @@ func TestRunPromptCheck(t *testing.T) {
 			"-schemas", schemasDir, "-examples", examplesDir, "-out", bundleFile, "-openapi-out", openAPIFile,
 			"-prompt", promptFile, "-prompt-out", promptOut, "-edition", editionDir, "-edition-out", editionOutFile,
 			"-screen", screenDir, "-screen-out", screenOutFile,
-			"-related", relatedDir, "-related-out", relatedOutFile, "-web", webDir, "-web-out", webOutFile, "-check",
+			"-related", relatedDir, "-related-out", relatedOutFile, "-web", webDir, "-web-out", webOutFile,
+			"-asked", askedDir, "-asked-out", askedOutFile, "-compare", compareDir, "-compare-out", compareOutFile, "-check",
 		}
 	}
 
@@ -193,6 +194,7 @@ func TestRunPromptCheck(t *testing.T) {
 			"-prompt", promptFile, "-prompt-out", out, "-edition", editionDir, "-edition-out", filepath.Join(dir, "edition.json"),
 			"-screen", screenDir, "-screen-out", filepath.Join(dir, "screen.json"),
 			"-related", relatedDir, "-related-out", filepath.Join(dir, "related.json"), "-web", webDir, "-web-out", filepath.Join(dir, "web.json"),
+			"-asked", askedDir, "-asked-out", filepath.Join(dir, "asked.json"), "-compare", compareDir, "-compare-out", filepath.Join(dir, "compare.json"),
 		}, &bytes.Buffer{})
 		if err != nil {
 			t.Fatalf("run: %v", err)

@@ -276,18 +276,24 @@ func dropAnswer(ctx context.Context, tx *sql.Tx, userID, itemID, kind string, r 
 // the answer again, so that removing it lasts as long as the note says them. The revision of the item is its
 // caller's.
 func cancelWaitingRequests(ctx context.Context, tx *sql.Tx, userID, itemID string, now time.Time) error {
-	const waiting = ` WHERE user_id = ? AND item_id = ? AND state IN ('` + RequestWaiting + `', '` + RequestPostponed + `')`
-	if _, err := tx.ExecContext(ctx, `DELETE FROM item_requests`+waiting+` AND answered_at IS NULL`, userID, itemID); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM item_requests WHERE user_id = ? AND item_id = ? AND `+isWaiting+` AND answered_at IS NULL`,
+		userID, itemID); err != nil {
 		return fmt.Errorf("cancel the requests of item %s: %w", itemID, err)
 	}
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE item_requests SET passage = CASE WHEN passage = answered_passage THEN passage END,
-		        asked = CASE WHEN passage = answered_passage THEN answered_asked END, state = '`+RequestAnswered+`', state_at = ?`+waiting,
-		now.UTC().Format(TimeLayout), userID, itemID); err != nil {
+	if _, err := tx.ExecContext(ctx, backToAnswer, now.UTC().Format(TimeLayout), userID, itemID); err != nil {
 		return fmt.Errorf("cancel the requests of item %s: %w", itemID, err)
 	}
 	return nil
 }
+
+// isWaiting is the condition of a request that waits for its answer.
+const isWaiting = `state IN ('` + RequestWaiting + `', '` + RequestPostponed + `')`
+
+// backToAnswer makes the requests of an item that wait beside a former answer those of this answer again, or
+// of none when they ask otherwise: its arguments are the date, the user and the item.
+const backToAnswer = `UPDATE item_requests SET passage = CASE WHEN passage = answered_passage THEN passage END,
+	        asked = CASE WHEN passage = answered_passage THEN answered_asked END, state = '` + RequestAnswered + `', state_at = ?
+	 WHERE user_id = ? AND item_id = ? AND answered_at IS NOT NULL AND ` + isWaiting
 
 // leaveComparisons deletes inside tx what the item otherID of userID, just made private or deleted, gave to
 // the comparisons of other items (RG-12, RG-79), and returns these items, whose revision is its caller's. A

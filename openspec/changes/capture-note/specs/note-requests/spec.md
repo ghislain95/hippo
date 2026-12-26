@@ -103,7 +103,7 @@ A requested search SHALL hold the question, the title of the item, the plain tex
 - **THEN** the AI service receives nothing
 
 ### Requirement: The requests are answered by the follow-up, before what Hippo looks for by itself
-The regular follow-up of the analyses SHALL answer the waiting requests, the comparisons at the start of the step that compares fiches and the searches at the start of the step that searches the web, within the time each step already has. They SHALL be answered for a link whose content was read and for an image. A link whose content could not be read SHALL say that its requests were not sent. A request that got no answer after two calls SHALL say the same. An outage SHALL leave the others waiting (RG-27, RG-125, RG-158).
+The regular follow-up of the analyses SHALL answer the waiting requests, the comparisons at the start of the step that compares fiches and the searches at the start of the step that searches the web, within the time each step already has. A requested comparison SHALL start within that time or wait, and once started SHALL go on to its last pair, unless the service stops or fails or the money runs out: no answer paid is lost to the clock. The requests SHALL be answered for a link whose content was read and for an image. A link whose content could not be read SHALL say that its requests were not sent. A request that got no answer after two calls SHALL say the same. An outage SHALL leave the others waiting (RG-27, RG-125, RG-158).
 
 #### Scenario: The requests of a link and of an image are answered
 - **GIVEN** a link and an image, each with a capture note that asks for a search
@@ -119,6 +119,11 @@ The regular follow-up of the analyses SHALL answer the waiting requests, the com
 - **GIVEN** an item with a question of its content, then an older one whose note asks for a search, and time for one search only
 - **WHEN** the analyses are followed
 - **THEN** the AI service received the requested search
+
+#### Scenario: A comparison that has started is finished
+- **GIVEN** a link that asks to be compared with three fiches, a second link that asks the same, and a step whose time ends during the first call
+- **WHEN** the analyses are followed
+- **THEN** the first request is `answered` with its three fiches, and the second is still `waiting`
 
 #### Scenario: Two lost answers end a request
 - **GIVEN** a link that asks for a search, and an AI service that does not answer
@@ -172,12 +177,17 @@ The sentences of the answer SHALL be checked as those of a web supplement: at mo
 - **THEN** the request is `nothing`, and no price is kept
 
 ### Requirement: The fiches to compare are found without AI
-A requested comparison SHALL look among the user's other public items that have a fiche for each name of the request, in this order: the same subject by its normalised name, the name word for word in the title or the tags, then all its words in the fiche; the item captured last first. Each name SHALL get one fiche before any gets a second, three in all. Without any, the request SHALL say that no public fiche speaks of it, and nothing SHALL be sent (RG-54, RG-90, RG-158).
+A requested comparison SHALL look among the user's other public items that have a fiche for each name of the request, in this order: the same subject by its normalised name, the name word for word in the title or the tags, then all its words in the title, the tags and the fiche; the item captured last first. What the web says of an item SHALL NOT find it, since no comparison reads it. Each name SHALL get one fiche before any gets a second, three in all. Without any, the request SHALL say that no public fiche speaks of it, and nothing SHALL be sent (RG-54, RG-90, RG-158).
 
 #### Scenario: A fiche is found by its subject, its title or its text
 - **GIVEN** three public items that speak of « Parlotte », one in its subjects, one in its title, one in the text of its fiche only
 - **WHEN** a request to compare with « parlotte » is answered
 - **THEN** the answer holds the three, in this order
+
+#### Scenario: What the web says of an item does not find it
+- **GIVEN** two public items whose web supplement speaks of « Parlotte », of which one says it in its fiche too
+- **WHEN** a request to compare with « Parlotte » is answered
+- **THEN** the answer holds that one only
 
 #### Scenario: Each name gets its fiche
 - **GIVEN** three public items on « Parlotte » and one on « Trivio »
@@ -208,7 +218,7 @@ A requested comparison SHALL hold the titles and the plain texts of the two fich
 - **THEN** the AI service received nothing, and the request is `nothing`
 
 ### Requirement: A comparison is a table checked side by side
-For each fiche compared the answer SHALL keep one to five rows, in the order of the AI: an aspect, what the fiche of the item says of it, and what the other says, each on one line, the aspect of 40 characters at most, without a figure and once only, the others of 150. A side SHALL be empty when its fiche says nothing of it. A row SHALL be left out when both sides are empty, when a part is out of its form, or when a side holds a figure or a version that its own fiche does not hold, or has less than half of its telling words there. A pair that the AI does not find comparable, or without any row that has both sides, SHALL be left out, and a request without any pair SHALL say that nothing sure was found (RG-37, RG-158).
+For each fiche compared the answer SHALL keep one to five rows, in the order of the AI: an aspect, what the fiche of the item says of it, and what the other says, each on one line, the aspect of 40 characters at most, without a figure and once only, the others of 150. A side SHALL be empty when its fiche says nothing of it. A row SHALL be left out when both sides are empty, when a part is out of its form, or when a side is not from its own fiche: it holds a figure or a version that this fiche does not hold, has less than half of its telling words there, holds a telling word that this fiche does not say and the other does, or denies when this fiche denies nothing and the other does. A pair that the AI does not find comparable, or without any row that has both sides, SHALL be left out, and a request without any pair SHALL say that nothing sure was found (RG-37, RG-158).
 
 #### Scenario: The rows of a comparison are kept
 - **GIVEN** a fiche on Fictor that gives its price, 12 € a month, and its size, and one on Parlotte that gives its size only
@@ -223,6 +233,16 @@ For each fiche compared the answer SHALL keep one to five rows, in the order of 
 #### Scenario: Words given to the wrong fiche drop their row
 - **GIVEN** two fiches, of which the second alone says « licence libre »
 - **WHEN** the AI service answers a row that gives « licence libre » to the first, and a right one
+- **THEN** the answer holds the right row only
+
+#### Scenario: A value worded alike on both sides drops its row when it is swapped
+- **GIVEN** a fiche that says « Hébergement en Suisse » and « licence propriétaire », and another that says « Hébergement en Irlande » and « licence libre »
+- **WHEN** the AI service answers a row that gives the value of each to the other, and a right one
+- **THEN** the answer holds the right row only
+
+#### Scenario: A denial given to a fiche that denies nothing drops its row
+- **GIVEN** a fiche that says « ne chiffre pas les notes », and another that says « chiffre les notes » and denies nothing
+- **WHEN** the AI service answers a row that gives « ne chiffre pas les notes » to the second, and a right one
 - **THEN** the answer holds the right row only
 
 #### Scenario: Two fiches with nothing to compare

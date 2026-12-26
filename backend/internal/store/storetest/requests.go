@@ -178,3 +178,18 @@ func Requests(t testing.TB, path, userID, itemID string) []Request {
 	}
 	return requests
 }
+
+// MarkCallsAsked marks, by SQL, every web search and comparison that userID has had so far as asked by a
+// capture note: InsertWebCall and InsertComparisonCall record what Hippo looks for by itself.
+func MarkCallsAsked(t testing.TB, path, userID string) {
+	t.Helper()
+	db := openForWrite(t, path)
+	defer func() { _ = db.Close() }() // the statements below are committed when Exec returns
+	for _, statement := range []string{
+		`UPDATE web_calls SET asked = 1 WHERE user_id = ?`, `UPDATE comparison_calls SET asked = 1 WHERE user_id = ?`,
+	} {
+		if _, err := db.ExecContext(context.Background(), statement, userID); err != nil {
+			t.Fatalf("mark the calls asked: %v", err)
+		}
+	}
+}

@@ -109,6 +109,9 @@ type followCounts struct {
 	// EmptiedLeftOut and EmptiedAdded count the texts of the capture notes that the responses gave and
 	// that were not kept (RG-155, capture-note design D2); they are never logged.
 	EmptiedLeftOut, EmptiedAdded int
+	// EmptiedSearch and EmptiedCompare count the requests of the capture notes that the responses gave and
+	// that were not kept (RG-158); they are never logged either.
+	EmptiedSearch, EmptiedCompare int
 }
 
 // itemReport is the outcome of one line: the item id, the outcome class, and the reason class
@@ -118,7 +121,7 @@ type followCounts struct {
 // at most. RemovedMembers is the number of unknown members removed from the response, MovedMembers that of
 // those that became free sections, FicheAsText tells that its fiche was written as a text,
 // RemovedLinks that of the links removed from its fiche, LeftOutCategories that of its other
-// categories left out, Emptied which texts of the capture note were not kept. Rejected tells a response
+// categories left out, Emptied which texts and requests of the capture note were not kept. Rejected tells a response
 // to ask again at once (RG-35, haiku-5-5 design D11): rejected, not a refusal of the model, its item not
 // failed.
 type itemReport struct {
@@ -345,6 +348,12 @@ func (r *followReport) count(item appliedItem) {
 	}
 	if item.Emptied.added {
 		c.EmptiedAdded++
+	}
+	if item.Emptied.search {
+		c.EmptiedSearch++
+	}
+	if item.Emptied.compare {
+		c.EmptiedCompare++
 	}
 }
 
@@ -601,6 +610,8 @@ type answer struct {
 	WebQuestion          *string         `json:"web_question"`
 	NoteLeftOut          *string         `json:"note_left_out"`
 	NoteAdded            *string         `json:"note_added"`
+	NoteSearch           *string         `json:"note_search"`
+	NoteCompare          *string         `json:"note_compare"`
 	Title                string          `json:"title"`
 	Fiche                json.RawMessage `json:"fiche"`
 	Language             string          `json:"language"`
@@ -638,7 +649,7 @@ func (p *Pass) typed(input json.RawMessage, tags []string) (store.Analysis, bool
 		Template: head.Template, Tags: tags, Title: in.Title, FicheJSON: fiche.Bytes(), SearchText: text,
 		Language: in.Language, Freshness: in.Freshness, ContentOK: in.ContentOK, ContentIssue: in.ContentIssue,
 		SchemaVersion: version, Subjects: subjects(in.Subjects), WebQuestion: in.WebQuestion,
-		NoteLeftOut: written(in.NoteLeftOut), NoteAdded: written(in.NoteAdded),
+		NoteLeftOut: written(in.NoteLeftOut), NoteAdded: written(in.NoteAdded), Asks: asksOf(in.NoteSearch, in.NoteCompare),
 	}
 	for _, id := range in.SecondaryCategoryIDs {
 		n, err := id.Int64()

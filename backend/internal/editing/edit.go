@@ -119,6 +119,7 @@ func (s *Service) Edit(ctx context.Context, userID, itemID string, p Patch) (sto
 			return ProvisionalTitle(kind, note, createdAt, s.paris)
 		},
 		SaysAddition: factcheck.StillSays,
+		StillAsks:    factcheck.StillAsks,
 	}
 	if p.UserNoteBases != nil {
 		note, bases := edit.UserNote.Value, make([]*string, len(*p.UserNoteBases))

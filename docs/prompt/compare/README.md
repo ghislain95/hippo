@@ -51,7 +51,8 @@ Puis chaque ligne, dans l'ordre, jusqu'à en garder cinq. Une ligne refusée par
 1. `aspect` n'est pas vide, tient sur une ligne de 40 caractères, sans chiffre, et n'est pas déjà celui d'une ligne gardée.
 2. `here` et `other` tiennent chacun sur une ligne de 150 caractères au plus (la consigne en demande 100), sans signe invisible, sans adresse et sans mise en forme, comme pour les fiches liées. L'un des deux au moins est rempli.
 3. Chaque nombre, chaque version et chaque option de commande de `here` est dans le titre ou le texte de **sa** fiche, et de même pour `other` avec la sienne (`factcheck.Invented`).
-4. La moitié au moins des mots parlants de chaque valeur sont dans **sa** fiche, comparés comme pour `note_added` (`factcheck.SaidBy`) : la consigne demande de recopier. C'est ce qui arrête un « licence libre » mis du mauvais côté, sans aucun chiffre.
+4. La moitié au moins des mots parlants de chaque valeur sont dans **sa** fiche, comparés comme pour `note_added` (`factcheck.SaidBy`) : la consigne demande de recopier.
+5. Aucune valeur ne vient de la fiche **d'en face** (`factcheck.OfTheOther`) : ni un mot parlant que sa fiche ne dit pas et que l'autre dit, ni une négation quand sa fiche ne nie rien et que l'autre nie. La moitié des mots ne suffit pas : « licence libre » passe devant une « licence propriétaire », « Hébergement en Irlande » devant un « Hébergement en Suisse ».
 
 Enfin, si aucune ligne gardée n'a ses deux valeurs, il n'y a pas de comparaison : ce ne serait que deux fiches côte à côte.
 
@@ -62,8 +63,10 @@ Enfin, si aucune ligne gardée n'a ses deux valeurs, il n'y a pas de comparaison
 - deux valeurs vraies qui ne parlent pas du même point : un repos en face d'une cuisson, un prix par mois en face d'un achat ;
 - une colonne vide alors que la fiche le dit, en d'autres mots ;
 - une condition perdue : « 4 € » au lieu de « 4 € par mois » ;
-- une négation perdue ou ajoutée ;
+- une négation perdue (« chiffre » pour une fiche qui « ne chiffre pas ») quand rien d'autre ne distingue les deux valeurs, ou ajoutée à une fiche qui nie déjà autre chose ;
 - un verdict glissé dans une valeur.
+
+**Ce qu'ils refusent à tort** : une valeur juste mais **reformulée** avec un mot que seule l'autre fiche emploie. « prix de 12 € » quand sa fiche dit « coûte 12 € » et l'autre « prix : 8 € » ; « compatible avec Linux » quand la sienne dit « tourne sur Linux » et l'autre « compatible avec Windows » ; « chiffrement de bout en bout » quand la sienne dit « chiffrées de bout en bout » et l'autre « le chiffrement n'est pas fourni ». Une valeur recopiée de sa fiche n'est jamais refusée ainsi, et c'est ce que la consigne demande. La ligne manque alors au tableau : c'est voulu, une ligne en moins trompe moins qu'une valeur attribuée à la mauvaise fiche. L'essai compte ces refus.
 
 ## Versions
 

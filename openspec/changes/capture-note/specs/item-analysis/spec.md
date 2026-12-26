@@ -44,7 +44,7 @@ The tool SHALL ask, in every request, for two more texts: `note_search`, the que
 - **THEN** the item is `analyzed` with `attempts` 0 and no request, the log line tells that `note_search` was not kept, and no log line holds `zanzibar`
 
 ### Requirement: The question of the content gives way to a search the note asks for
-When an analysis keeps a request to search, sent or not, the question that the same answer drew from the content SHALL NOT be kept: one analysis brings one search at most. The web supplement the item already has SHALL stay (RG-34, RG-143, RG-158).
+When an analysis keeps a request to search, sent or not, but for one whose answer the user removed, the question that the same answer drew from the content SHALL NOT be kept: one analysis brings one search at most. The web supplement the item already has SHALL stay (RG-34, RG-143, RG-158).
 
 #### Scenario: A note that asks leaves no question
 - **GIVEN** a link with a web supplement and the capture note « cherche le prix », and a valid response with a request to search and a question
@@ -100,7 +100,7 @@ The backend SHALL keep `note_left_out` for a link or an image whose request held
 - **THEN** `note_left_out` is null
 
 ### Requirement: What the note adds comes from the note
-The backend SHALL keep `note_added` only when the capture note of the item, as it is when the answer is written, says it: each of its numbers is in the note, it holds no address that the note does not hold, and at least half of its words that tell something are in the note. A name of a site alone SHALL be an address. The gender of a word SHALL NOT matter, nor whether a number is written in figures or in letters. « Veux », the verb the AI writes for what the note asks, and the words of `note_left_out` SHALL count neither for nor against, and a text with nothing left to count, neither word, number nor address, SHALL NOT be kept. When one of its numbers is not in the note, the backend SHALL cut the shortest end that lets the rest pass, and keep the rest, closed by a full stop, only when it still holds a number of the note and when the end holds nothing of the note that the rest does not: no number, no word that tells something but for those of `note_left_out`, no negation when the note has one; an end SHALL start at a comma, a semicolon or a colon followed by a space, at a bracket, at a dash, or at a word that compares (« contre », « au lieu de », « là où »…), never inside a bracket that stays open, and the last eight SHALL be tried. An address that the note does not hold SHALL never be cut away. Otherwise `note_added` SHALL be null, and the rest of the answer SHALL be kept. It SHALL be kept on one line of 300 characters at most, cut after a whole word and followed by « … » when it is longer (RG-35, RG-37, RG-145, RG-155).
+The backend SHALL keep `note_added` only when the capture note of the item, as it is when the answer is written, says it: each of its numbers is in the note, it holds no address that the note does not hold, and at least half of its words that tell something are in the note. A name of a site alone SHALL be an address. A sentence of the note copied from the item SHALL NOT count as the note: the title of a link never analysed, or a part of it, with or without the name of its site, or six words or more, those of one sign aside, that its content, its transcript or what was read on its screen hold in a row. The gender of a word SHALL NOT matter, nor whether a number is written in figures or in letters. « Veux », the verb the AI writes for what the note asks, and the words of `note_left_out` SHALL count neither for nor against, and a text with nothing left to count, neither word, number nor address, SHALL NOT be kept. When one of its numbers is not in the note, the backend SHALL cut the shortest end that lets the rest pass, and keep the rest, closed by a full stop, only when it still holds a number of the note and when the end holds nothing of the note that the rest does not: no number, no word that tells something but for those of `note_left_out`, no negation when the note has one; an end SHALL start at a comma, a semicolon or a colon followed by a space, at a bracket, at a dash, or at a word that compares (« contre », « au lieu de », « là où »…), never inside a bracket that stays open, and the last eight SHALL be tried. An address that the note does not hold SHALL never be cut away. Otherwise `note_added` SHALL be null, and the rest of the answer SHALL be kept. It SHALL be kept on one line of 300 characters at most, cut after a whole word and followed by « … » when it is longer (RG-35, RG-37, RG-145, RG-155).
 
 #### Scenario: What the note adds is kept
 - **GIVEN** a link on Fictor with the capture note « déjà testé, trop lent sur mon portable », and a valid response whose `note_added` is « Fictor déjà testé, trop lent sur ton portable. »
@@ -131,6 +131,12 @@ The backend SHALL keep `note_added` only when the capture note of the item, as i
 - **GIVEN** the same link, and a valid response whose `note_added` is « Tu as payé 12,5 €, contre 18,9 € ici, le sac. »
 - **WHEN** the user analyses it now
 - **THEN** `note_added` is null, and never « Tu as payé 12,5 €. »
+
+#### Scenario: A sentence copied from the page adds nothing
+- **GIVEN** a link whose content holds « Oubliez le savon noir : l'eau tiède suffit pour la plupart des taches. », with this sentence as its capture note, and a valid response whose `note_added` is « Tu sais déjà que l'eau tiède suffit pour la plupart des taches, sans savon noir. »
+- **WHEN** the user analyses it now
+- **THEN** `note_added` is null; and with « Déjà testé sur le fauteuil. » after this sentence in the note, « Tu l'as déjà testé sur le fauteuil. » is kept
+- **AND** with « je l'ai testé » as the note of a reel whose voice says « Franchement je l'ai testé pendant trois mois », « Tu l'as testé. » is kept
 
 #### Scenario: An address that the note does not hold empties the addition
 - **GIVEN** the same link, and a valid response whose `note_added` ends with `https://fictor.example/avis`

@@ -13,6 +13,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/analysis/analysistest"
 	"github.com/ghislain95/hippo/backend/internal/capture/imagetest"
 	"github.com/ghislain95/hippo/backend/internal/store"
+	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
 // The tests of this file follow what a capture note leaves out of a fiche and adds to it (RG-155,
@@ -361,6 +362,45 @@ func TestNoteAdded(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("A sentence copied from the page adds nothing", func(t *testing.T) {
+		const (
+			copied = "Oubliez le savon noir : l'eau tiède suffit pour la plupart des taches."
+			told   = "Tu sais déjà que l'eau tiède suffit pour la plupart des taches, sans savon noir."
+			tested = "Tu l'as déjà testé sur le fauteuil."
+			title  = "Nettoyer un canapé en velours sans l'abîmer"
+		)
+		page := store.Extraction{Mode: "full", Title: ptr(title), ContentText: ptr("Le velours marque vite. " + copied + " Tamponnez sans frotter.")}
+		for _, tc := range []struct{ name, note, answered, want string }{
+			{"alone", copied, told, ""},
+			{"beside their own", copied + " Déjà testé sur le fauteuil.", tested, tested},
+			{"the title that the share sheet writes", title, "Tu veux nettoyer un canapé en velours sans l'abîmer.", ""},
+			{"the title with the name of its site", title + " | Fictif", "Tu veux nettoyer un canapé en velours sans l'abîmer.", ""},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				e := newImmediateEnv(t)
+				id := e.link(t, e.userID, "https://example.com/velours", ptr(tc.note), page)
+				e.answering(t, id, "", tc.answered)
+				if it := e.wantTexts(t, id, "", tc.want); it.FicheJSON == nil || it.Attempts != 0 || *it.UserNote != tc.note {
+					t.Errorf("fiche %s, %d attempts, note %q", it.FicheJSON, it.Attempts, *it.UserNote)
+				}
+			})
+		}
+		t.Run("a few words that the voice says too are still theirs", func(t *testing.T) {
+			e := newImmediateEnv(t)
+			id := e.link(t, e.userID, "https://www.instagram.com/reel/FAKEREEL003/", ptr("je l'ai testé"), source("Une légende."))
+			storetest.GiveVoice(t, e.st, e.userID, id, passStart, store.VoiceRead, "Franchement je l'ai testé pendant trois mois.", 0)
+			e.answering(t, id, "", "Tu l'as testé.")
+			e.wantTexts(t, id, "", "Tu l'as testé.")
+		})
+		t.Run("heard in a reel", func(t *testing.T) {
+			e := newImmediateEnv(t)
+			id := e.link(t, e.userID, "https://www.instagram.com/reel/FAKEREEL002/", ptr(copied), source("Une légende."))
+			storetest.GiveVoice(t, e.st, e.userID, id, passStart, store.VoiceRead, copied, 0)
+			e.answering(t, id, "", told)
+			e.wantTexts(t, id, "", "")
+		})
+	})
 
 	// Four words of the addition are in the note, enough without the site.
 	t.Run("The name of a site alone is an address", func(t *testing.T) {

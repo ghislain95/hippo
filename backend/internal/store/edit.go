@@ -66,6 +66,15 @@ type ItemEdit struct {
 	// to the content (Item.NoteAdded): else the edit empties it (RG-155, capture-note design D7). Called only
 	// when the note changes, is not cleared and the item has an addition; nil empties it.
 	SaysAddition func(added, former, note string) bool
+	// StillAsks tells whether note, the new one, still asks passage, what former, the one it replaces, asked for
+	// a request of kind: else the edit cancels this request (RG-158, capture-note design D17). Called only when
+	// the note changes and is not cleared; nil cancels every request. An edit never makes one.
+	StillAsks func(kind, passage, former, note string) bool
+}
+
+// stillAsks tells whether note, the new capture note, still asks passage, which former asked.
+func (e ItemEdit) stillAsks(kind, passage string, former, note *string) bool {
+	return former != nil && note != nil && e.StillAsks != nil && e.StillAsks(kind, passage, *former, *note)
 }
 
 // keepsAddition tells whether note, the new capture note, still says added, which former added. An addition
@@ -87,7 +96,8 @@ var editedOrder = []string{editedContentType, editedCategory, editedTags}
 // created, each with its own change_seq, only when the set changes. A body that changes nothing writes nothing;
 // otherwise the item gets one new change_seq and updated_at. When the note changes and the item
 // was never analysed, its title is recomputed by edit.ProvisionalTitle (RG-26); when it no longer says
-// what it added, by edit.SaysAddition, that text is emptied with it (RG-155). Checking Privé
+// what it added, by edit.SaysAddition, that text is emptied with it (RG-155), and each request it no longer
+// makes, by edit.StillAsks, is cancelled (RG-158). Checking Privé
 // cancels a queued reanalysis, as SetPrivate does (RG-14, design D6 of analyze-and-retry). Nothing
 // is ever queued for analysis (RG-63).
 func (s *Store) EditItem(ctx context.Context, userID, itemID string, edit ItemEdit) (Item, error) {
@@ -144,6 +154,13 @@ func (s *Store) EditItem(ctx context.Context, userID, itemID string, edit ItemEd
 			return Item{}, err
 		}
 	}
+	if plan.noteChanges {
+		if err := leaveRequests(ctx, tx, item, func(kind, passage string) bool {
+			return edit.stillAsks(kind, passage, item.UserNote, plan.userNote)
+		}, now); err != nil {
+			return Item{}, fmt.Errorf("edit item: %w", err)
+		}
+	}
 	if plan.becomesPrivate {
 		if err := madePrivate(ctx, tx, userID, itemID, now); err != nil {
 			return Item{}, fmt.Errorf("edit item: %w", err)
@@ -167,7 +184,7 @@ const replaceNote = `web_question = CASE WHEN user_note IS ? THEN web_question E
 
 // editPlan is what an edit writes: the final value of every editable column of the items
 // row, the categories of the item and whether the others change, the tag names when the set
-// changes, whether anything changes, and whether the item becomes private.
+// changes, whether anything changes, whether the capture note does, and whether the item becomes private.
 type editPlan struct {
 	changed        bool
 	typeID         sql.Null[int64]
@@ -176,6 +193,7 @@ type editPlan struct {
 	isPinned       bool
 	annotations    *string
 	userNote       *string
+	noteChanges    bool
 	noteAdded      *string
 	title          string
 	isPrivate      bool
@@ -245,7 +263,7 @@ func planEdit(ctx context.Context, tx *sql.Tx, item Item, edit ItemEdit, now tim
 			note = edit.RebaseNote(item.UserNote, now)
 		}
 		if !equalPtr(item.UserNote, note) {
-			plan.userNote, plan.changed = note, true
+			plan.userNote, plan.noteChanges, plan.changed = note, true, true
 			if item.NoteAdded != nil && !edit.keepsAddition(*item.NoteAdded, item.UserNote, note) {
 				plan.noteAdded = nil
 			}

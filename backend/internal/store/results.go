@@ -139,14 +139,17 @@ type Analysis struct {
 	// NoteAdded was checked against, nil for none.
 	NoteLeftOut, NoteAdded *string
 	CheckedNote            *string
-	Title                  string
-	FicheJSON              json.RawMessage
-	SearchText             string // the fiche flattened (ADR-0007)
-	Language               string
-	Freshness              string
-	ContentOK              bool
-	ContentIssue           *string
-	SchemaVersion          int // of the fiche's template (RG-64)
+	// Asks are what the capture note asks to search and to compare, one of each kind at most (RG-158): the
+	// analysis found their passages in CheckedNote. A search among them takes the place of WebQuestion.
+	Asks          []NoteAsk
+	Title         string
+	FicheJSON     json.RawMessage
+	SearchText    string // the fiche flattened (ADR-0007)
+	Language      string
+	Freshness     string
+	ContentOK     bool
+	ContentIssue  *string
+	SchemaVersion int // of the fiche's template (RG-64)
 }
 
 // AnalysisWrite is what WriteAnalysis did.
@@ -160,6 +163,8 @@ type AnalysisWrite struct {
 	LeftOutCategories int
 	// NoteLeftOut and NoteAdded tell which of the two texts of the capture note the item now has.
 	NoteLeftOut, NoteAdded bool
+	// Asked are the kinds of the requests of the response that the item now has, sent or not (RG-158).
+	Asked []string
 }
 
 // resultTarget is where a result comes from, and so which items it may be written on (design
@@ -249,8 +254,9 @@ func (i lockedItem) sentNoNote(target resultTarget, a Analysis) bool {
 	}
 }
 
-// hasCheckedNote tells whether the capture note of i is still the one that a.NoteAdded was checked against.
-func (i lockedItem) hasCheckedNote(a Analysis) bool {
+// isCheckedNote tells whether the capture note of i is still the one that a.NoteAdded was checked against,
+// and where the passages of a.Asks were found.
+func (i lockedItem) isCheckedNote(a Analysis) bool {
 	return i.kind != "note" && i.note.Valid && a.CheckedNote != nil && i.note.V == *a.CheckedNote
 }
 
@@ -456,8 +462,8 @@ type Provenance struct {
 // RG-57, RG-59), the other categories resolved on the final main one (suitingCategories, RG-50), the
 // subjects replaced and the question too, none when the capture note is no longer the one of the request
 // (RG-34), the two texts of the note replaced, by null when there is none (RG-155): what it left out is
-// dropped when the request surely held no note, what it adds when the note is no longer CheckedNote, the tags
-// reused or created (RG-58), each new row with its own change_seq;
+// dropped when the request surely held no note, what it adds when the note is no longer CheckedNote, its
+// requests written as writeAsks says (RG-158), the tags reused or created (RG-58), each new row with its own change_seq;
 // nothing existing is changed (RG-56). A field of user_edited keeps its value and proposes
 // nothing (RG-61). The item gets status analyzed, the model, prompt and envelope versions of
 // its batch row (RG-64), and its failure counters reset. When it already had a fiche, its
@@ -565,8 +571,17 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, itemID st
 	if item.sentNoNote(target, a) {
 		a.NoteLeftOut = nil
 	}
-	if !item.hasCheckedNote(a) {
+	if !item.isCheckedNote(a) {
 		a.NoteAdded = nil
+	}
+	var asked []string
+	if asks, change := item.asksOf(target, a); change {
+		if asked, err = writeAsks(ctx, tx, userID, itemID, asks, now); err != nil {
+			return AnalysisWrite{}, err
+		}
+		if slices.Contains(asked, RequestWeb) {
+			a.WebQuestion = nil // one analysis brings one search at most
+		}
 	}
 	if err := replaceSubjects(ctx, tx, userID, itemID, a.Subjects); err != nil {
 		return AnalysisWrite{}, err
@@ -622,6 +637,7 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, itemID st
 	}
 	return AnalysisWrite{
 		Settlement: SettledAnalyzed, LeftOutCategories: leftOut, NoteLeftOut: a.NoteLeftOut != nil, NoteAdded: a.NoteAdded != nil,
+		Asked: asked,
 	}, nil
 }
 

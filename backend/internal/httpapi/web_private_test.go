@@ -31,15 +31,15 @@ type searching struct{ *comparing }
 // foundCost is the cost of an answer of finds, at 1 and 5 dollars per million.
 const foundCost = 0.031
 
-func newSearching(t *testing.T) *searching {
+func newSearching(t *testing.T, configure ...func(*analysis.PassConfig)) *searching {
 	t.Helper()
-	f := &searching{newComparing(t, func(cfg *analysis.PassConfig) {
+	f := &searching{newComparing(t, append([]func(*analysis.PassConfig){func(cfg *analysis.PassConfig) {
 		web, err := prompt.LoadWeb()
 		if err != nil {
 			t.Fatal(err)
 		}
 		cfg.Web, cfg.BudgetUSD = &web, 7
-	})}
+	}}, configure...)...)}
 	f.finds(foundSentence)
 	return f
 }

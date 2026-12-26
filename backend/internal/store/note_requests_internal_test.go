@@ -22,3 +22,12 @@ func TestRequestQueryPlans(t *testing.T) {
 		wantInPlan(t, planOf(t, st, tt.query, tt.args...), tt.steps...)
 	}
 }
+
+// The fiches that a name brings are read from the matches of the indexes, never from every item.
+func TestNamedFichesPlan(t *testing.T) {
+	t.Parallel()
+	st := openForPlans(t)
+	const user, id = "01JB8Z6Q4M1X2Y3Z4A5B6C7DB0", "01JB8Z6Q4M1X2Y3Z4A5B6C7DB1"
+	wantInPlan(t, planOf(t, st, namedFichesQuery, user, "parlotte", `"Parlotte"`, `"Parlotte"`, id, MaxCandidates),
+		"SEARCH item_subjects USING", "SCAN items_fts VIRTUAL TABLE", "SEARCH m USING INTEGER PRIMARY KEY (rowid=?)", "SEARCH items USING")
+}

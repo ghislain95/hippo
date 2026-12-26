@@ -136,6 +136,7 @@ type WebCall struct {
 	Searches, InputTokens, OutputTokens *int64
 	CostUSD                             float64
 	CreatedAt                           time.Time
+	Asked                               bool // by the capture note of the item (RG-158)
 }
 
 // WebCalls reads, read-only, every web search of userID in the order they were reserved: no function of
@@ -145,7 +146,7 @@ func WebCalls(t testing.TB, path, userID string) []WebCall {
 	db := openForRead(t, path)
 	defer func() { _ = db.Close() }() // read-only: nothing to flush
 	rows, err := db.QueryContext(context.Background(),
-		`SELECT item_id, model, analyzed_at, searches, input_tokens, output_tokens, cost_usd, created_at
+		`SELECT item_id, model, analyzed_at, searches, input_tokens, output_tokens, cost_usd, created_at, asked
 		   FROM web_calls WHERE user_id = ? ORDER BY id`, userID)
 	if err != nil {
 		t.Fatalf("read web calls: %v", err)
@@ -157,7 +158,7 @@ func WebCalls(t testing.TB, path, userID string) []WebCall {
 			c                 WebCall
 			analysed, created sql.Null[string]
 		)
-		if err := rows.Scan(&c.ItemID, &c.Model, &analysed, &c.Searches, &c.InputTokens, &c.OutputTokens, &c.CostUSD, &created); err != nil {
+		if err := rows.Scan(&c.ItemID, &c.Model, &analysed, &c.Searches, &c.InputTokens, &c.OutputTokens, &c.CostUSD, &created, &c.Asked); err != nil {
 			t.Fatalf("read web calls: %v", err)
 		}
 		c.AnalyzedAt, c.CreatedAt = *storedDate(t, analysed), *storedDate(t, created)

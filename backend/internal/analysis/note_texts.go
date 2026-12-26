@@ -2,6 +2,7 @@ package analysis
 
 import (
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
@@ -27,13 +28,13 @@ func written(text *string) *string {
 	return text
 }
 
-// withNoteTexts returns a with its two texts as item allows them. What was left out becomes one line
+// withNoteTexts returns a with its two texts as item, whose texts are src, allows them. What was left out becomes one line
 // without its final full stop, whatever it says: something is missing from the fiche, and the user must
 // know it. What the note adds is kept only as far as the note of item says it, the words of what was left out
-// aside, so that nothing is told as theirs that they did not write; the check comes before the cut. The
-// write drops it when the note is no longer that one, and tells of what was left out whether the request
-// held a note.
-func withNoteTexts(a store.Analysis, item store.AnalysisQueueItem) store.Analysis {
+// and the sentences copied from the page aside, so that nothing is told as theirs that they did not write; the
+// check comes before the cut. The write drops it when the note is no longer that one, and tells of what was
+// left out whether the request held a note.
+func withNoteTexts(a store.Analysis, item store.AnalysisQueueItem, src store.ItemSources) store.Analysis {
 	var leftOut string
 	if a.NoteLeftOut != nil {
 		leftOut = *a.NoteLeftOut
@@ -48,7 +49,7 @@ func withNoteTexts(a store.Analysis, item store.AnalysisQueueItem) store.Analysi
 		a.NoteAdded = nil
 		return a
 	}
-	said := factcheck.SaidPart(*a.NoteAdded, *item.UserNote, leftOut)
+	said := factcheck.SaidPart(*a.NoteAdded, factcheck.OwnWords(*item.UserNote, pageTitle(item), textsOf(item.SiteName, src)...), leftOut)
 	if said == "" {
 		a.NoteAdded = nil
 		return a
@@ -58,23 +59,36 @@ func withNoteTexts(a store.Analysis, item store.AnalysisQueueItem) store.Analysi
 	return a
 }
 
-// emptiedTexts tells which of the two texts an answer gave and its item did not keep, for the logs, which
-// never hold what they say.
-type emptiedTexts struct{ leftOut, added bool }
+// emptiedTexts tells which of the two texts an answer gave, and which of its two requests, its item did not
+// keep, for the logs, which never hold what they say.
+type emptiedTexts struct{ leftOut, added, search, compare bool }
 
 // emptiedBy compares a, an answer as the AI gave it, with what its write kept.
 func emptiedBy(a store.Analysis, kept store.AnalysisWrite) emptiedTexts {
-	return emptiedTexts{leftOut: a.NoteLeftOut != nil && !kept.NoteLeftOut, added: a.NoteAdded != nil && !kept.NoteAdded}
+	notKept := func(kind string) bool {
+		return !slices.Contains(kept.Asked, kind) && slices.ContainsFunc(a.Asks, func(ask store.NoteAsk) bool { return ask.Kind == kind })
+	}
+	return emptiedTexts{
+		leftOut: a.NoteLeftOut != nil && !kept.NoteLeftOut, added: a.NoteAdded != nil && !kept.NoteAdded,
+		search: notKept(store.RequestWeb), compare: notKept(store.RequestCompare),
+	}
 }
 
 // attrs are the attributes of the log line of one answer: none when nothing was emptied.
 func (e emptiedTexts) attrs() []slog.Attr {
 	var attrs []slog.Attr
-	if e.leftOut {
-		attrs = append(attrs, slog.Int("emptied_note_left_out", 1))
-	}
-	if e.added {
-		attrs = append(attrs, slog.Int("emptied_note_added", 1))
+	for _, text := range []struct {
+		name    string
+		emptied bool
+	}{
+		{"emptied_note_left_out", e.leftOut},
+		{"emptied_note_added", e.added},
+		{"emptied_note_search", e.search},
+		{"emptied_note_compare", e.compare},
+	} {
+		if text.emptied {
+			attrs = append(attrs, slog.Int(text.name, 1))
+		}
 	}
 	return attrs
 }

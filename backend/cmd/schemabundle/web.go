@@ -24,7 +24,8 @@ type webCopy struct {
 }
 
 // WebCopy returns the generated copy of the prompt of dir (docs/prompt/web, web-supplement design D15):
-// its two texts and its version. The search is a tool of the AI service, which has no schema of ours.
+// its two texts and its version. The search is a tool of the AI service, which has no schema of ours. That of
+// the search that a capture note asks for has the same form (docs/prompt/asked, RG-158).
 func WebCopy(dir string) ([]byte, error) {
 	source, err := fs.ReadFile(os.DirFS(dir), webPromptFile)
 	if err != nil {

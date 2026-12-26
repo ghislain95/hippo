@@ -24,6 +24,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 - [x] 3.3 The checks in `withItsItem`, before its return for an image; the write of both in `writeAnalysis`, with the kind of the item in `lockedItem`, `SentNote`, `note_changed` and `CheckedNote`; the classes of the log (D2). Tests green.
 - [x] 3.4 Failing tests, then green: « The two texts follow the analysis, and an addition leaves with its note »; the function of `ItemEdit` and its call in `planEdit` (D7).
 - [x] 3.5 `docs/spec-v1.md` (data model, « Écriture d'une réponse valide », addresses kept).
+- [x] 3.6 A sentence of the note copied from the page adds nothing (`factcheck.OwnWords`, D2), after case 79 of the second run: the sentence of the trial as a test, on the real path of the write.
 
 ## 4. The second pass
 
@@ -75,18 +76,18 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 - [x] 11.1 `RequestIn` and `Asking` are written (`factcheck/request.go`). Failing tests, pure, then `RequestOf` (D13): the two kinds in one sentence and in two, one kind alone, « par rapport », the starters « Cherche » and « Compare avec »; then the harness (`internal/promptev/note.go`) judges by kind.
 - [x] 11.2 Failing tests, pure, then what leaves with a question (D14): the title and the lines of the fiche that hold a word of the rest of the note; the tests of the supplement stay green unchanged.
-- [ ] 11.3 Failing tests: « Every answer says what the note asks to search and to compare », « A request is kept only when the note itself asks », « The question of the content gives way to a search the note asks for », « A second answer asks for nothing »; then the write of D16 in the transaction of the analysis.
-- [ ] 11.4 Failing tests: « A new analysis asks again only what changed or got nothing », « A request without answer leaves with its passage »; then `StillAsks` and the edit (D17).
-- [ ] 11.5 `docs/spec-v1.md` (data model, write of an answer).
+- [x] 11.3 Failing tests: « Every answer says what the note asks to search and to compare », « A request is kept only when the note itself asks », « The question of the content gives way to a search the note asks for », « A second answer asks for nothing »; then the write of D16 in the transaction of the analysis.
+- [x] 11.4 Failing tests: « A new analysis asks again only what changed or got nothing », « A request without answer leaves with its passage »; then `StillAsks` and the edit (D17).
+- [x] 11.5 `docs/spec-v1.md` (data model, write of an answer).
 
 ## 12. The backend answers a request
 
-- [ ] 12.1 `web_calls.asked`, `comparison_calls.asked` and the counts, the first half of `readPair` taken out (D18): the tests of the supplement and of the links green unchanged, then « The limits of the requests are those of the money ».
-- [ ] 12.2 **RG-12 first**: failing tests of « No request of a private item leaves, nor any private fiche », « Only the words of the asking passage may leave for the web » and « A requested comparison holds two fiches and nothing else », byte by byte.
-- [ ] 12.3 The requested search: « A requested search keeps only what cites its page », then the part of `searchWeb` (D18, D19).
-- [ ] 12.4 The requested comparison: « The fiches to compare are found without AI », « A comparison is a table checked side by side », « A requested comparison makes no link and takes no place of one », then the part of `relate` (D18, D20).
-- [ ] 12.5 « The requests are answered by the follow-up, before what Hippo looks for by itself », « The requests rewrite nothing of their item », « The requests keep content out of the logs ».
-- [ ] 12.6 `docs/spec-v1.md` (follow-up, what leaves), `docs/dev/testing.md` (two rows of RG-12).
+- [x] 12.1 `web_calls.asked`, `comparison_calls.asked` and the counts, the first half of `readPair` taken out (D18): the tests of the supplement and of the links green unchanged, then « The limits of the requests are those of the money ».
+- [x] 12.2 **RG-12 first**: failing tests of « No request of a private item leaves, nor any private fiche », « Only the words of the asking passage may leave for the web » and « A requested comparison holds two fiches and nothing else », byte by byte.
+- [x] 12.3 The requested search: « A requested search keeps only what cites its page », then the part of `searchWeb` (D18, D19).
+- [x] 12.4 The requested comparison: « The fiches to compare are found without AI », « A comparison is a table checked side by side », « A requested comparison makes no link and takes no place of one », then the part of `relate` (D18, D20).
+- [x] 12.5 « The requests are answered by the follow-up, before what Hippo looks for by itself », « The requests rewrite nothing of their item », « The requests keep content out of the logs ».
+- [x] 12.6 `docs/spec-v1.md` (follow-up, what leaves), `docs/dev/testing.md` (two rows of RG-12).
 
 ## 13. The backend shows, removes and exports
 
@@ -121,7 +122,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 17. Paid trials of the two new prompts
 
-- [ ] 17.1 `make try-asked` (the code of `make try-web`) and `make try-compare`, as `docs/prompt/eval-set.md` tells them: caps constant in the command, `DRY_RUN`, a report with what left, what was kept and why not; no key read without a paid run.
+- [x] 17.1 `make try-asked` (the code of `make try-web`) and `make try-compare`, as `docs/prompt/eval-set.md` tells them: caps constant in the command, `DRY_RUN`, a report with what left, what was kept and why not; no key read without a paid run.
 - [ ] 17.2 `code-reviewer` on groups 9 to 13, before anything is paid.
 - [ ] 17.3 **Stop: Ghislain launches the requested search**, 0.20 $ at most, then the comparison, 0.04 $ at most. Every sentence read against its page, every cell against its fiche.
 - [ ] 17.4 One correction at most of each prompt, launched by Ghislain, within the 1.50 $ of the whole trial. Reports in `backend/testdata/`, figures in `design.md` and in the pull request.
