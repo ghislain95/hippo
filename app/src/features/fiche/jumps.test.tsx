@@ -113,6 +113,21 @@ describe('Going to a section is not reading', () => {
     expect(row.props.accessibilityLabel).toMatch(/lu, laissé à 30 %$/);
   });
 
+  test('a fiche taken to its start, then pulled down, keeps its place', async () => {
+    const app = await open(reading(0.3));
+
+    const top = await goTo('Début de la fiche');
+    await scrollFiche(top - 90);
+    await scrollFiche(top, { drag: false });
+    await openContents();
+    expect(back()).toEqual(['Revenir à 30 %']);
+    await goBack();
+    await goBack();
+    await settle();
+
+    expect(progressBodies(app)).toEqual([]);
+  });
+
   test('Reading from the section chosen counts again', async () => {
     const app = await open(reading(0.3));
     const y = await goTo('Pièges');

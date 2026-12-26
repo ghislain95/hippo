@@ -39,6 +39,8 @@ const LONGEST_WAY_MS = 1_000;
 type Mode =
   /** Moved by iOS alone: not touched since the opening. */
   | { kind: 'still' }
+  /** Taken by a finger, not below its top yet: pulled down there, it shows its cover, and reads nothing. */
+  | { kind: 'held' }
   /** Scrolled by the user: the position counts. */
   | { kind: 'reading' }
   /** Taken somewhere by the « Sommaire »; `from`, where the user's finger then found it. */
@@ -186,7 +188,7 @@ export function useReadingPosition(
     metrics.current.insetTop = insetTop;
     metrics.current.insetBottom = insetBottom;
   }, [insetTop, insetBottom]);
-  /** The last position at which the reading counted; null until a drag. */
+  /** The last position at which the reading counted; null until a scroll below the top. */
   const current = useRef<number | null>(null);
   const mode = useRef<Mode>({ kind: 'still' });
   /** The place read before the jumps, from 0 to 1: « Revenir à N % ». */
@@ -370,15 +372,20 @@ export function useReadingPosition(
     }, [leave, record]),
   );
 
-  /** Whether what is shown now counts as read: the state left by a jump, or a way back, ends here. */
+  /**
+   * Whether what is shown now counts as read: the first scroll below the top, the state left by a jump
+   * and a way back end here.
+   */
   const counts = (): boolean => {
     const { current: now } = mode;
+    const m = metrics.current;
     const over =
-      now.kind === 'away'
-        ? now.from !== null && countsAgain(metrics.current, now.from)
-        : now.kind === 'returning' && Math.abs(offsetOf(metrics.current) - now.to) <= ARRIVED;
+      (now.kind === 'held' && offsetOf(m) > ARRIVED - m.insetTop) ||
+      (now.kind === 'away' && now.from !== null && countsAgain(m, now.from)) ||
+      (now.kind === 'returning' && Math.abs(offsetOf(m) - now.to) <= ARRIVED);
     if (over) {
       mode.current = { kind: 'reading' };
+      setOfferClosed(true);
     }
     return mode.current.kind === 'reading';
   };
@@ -529,11 +536,10 @@ export function useReadingPosition(
         left.current = current.current;
       }
       if (now.kind === 'still') {
-        mode.current = { kind: 'reading' };
+        mode.current = { kind: 'held' };
       } else if (now.kind === 'returning' || (now.kind === 'away' && now.from === null)) {
         mode.current = { kind: 'away', from: offsetOf(metrics.current) };
       }
-      setOfferClosed(true);
     },
     onLayout: (event) => {
       metrics.current.height = event.nativeEvent.layout.height;

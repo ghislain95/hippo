@@ -71,7 +71,7 @@ Opening an item « À lire » that has a fiche SHALL record the position 0, so t
 - **THEN** the position 0 is recorded on the new analysis
 
 ### Requirement: The position is recorded while reading and when leaving
-While a fiche is shown, its position SHALL be recorded every 5 seconds when it changed by 1 % or more since the last one recorded, at once when it reaches 95 %, at once too when it first rounds to 1 % in a fiche whose end was not reached, and when the fiche is left. A place kept SHALL go when its fiche is left at its very top, under 1 %, or goes to the background there, not while it is still read. The screens SHALL show the last place once the fiche is left, with or without network. Leaving a fiche whose end does not show without scrolling, and that was not scrolled since its last position was recorded, SHALL record nothing. An item read stays read when its position goes back (RG-75, RG-76).
+While a fiche is shown, its position SHALL be recorded every 5 seconds when it changed by 1 % or more since the last one recorded, at once when it reaches 95 %, at once too when it first rounds to 1 % in a fiche whose end was not reached, and when the fiche is left. A place kept SHALL go when its fiche is left at its very top, under 1 %, or goes to the background there, not while it is still read. A fiche whose end does not show without scrolling, pulled down at its top and never scrolled below it since its opening, MUST NOT be read for it: nothing SHALL be recorded, and its place SHALL be kept. The screens SHALL show the last place once the fiche is left, with or without network. Leaving a fiche whose end does not show without scrolling, and that was not scrolled since its last position was recorded, SHALL record nothing. An item read stays read when its position goes back (RG-75, RG-76).
 
 #### Scenario: The position is recorded every five seconds while it changes
 - **GIVEN** an item in progress at 10 % with a fiche, opened
@@ -113,6 +113,16 @@ While a fiche is shown, its position SHALL be recorded every 5 seconds when it c
 - **WHEN** it is scrolled to 0.3 % and 10 seconds pass, then it is left
 - **THEN** nothing was recorded before it was left, and « Reprendre la lecture » is absent once it is
 
+#### Scenario: A fiche pulled down at its top keeps its place and the offer
+- **GIVEN** an item in progress at 85 % with a fiche, opened from « Reprendre la lecture »
+- **WHEN** it is pulled down twice without closing, 10 seconds pass, the app goes to the background, and it is left
+- **THEN** « Reprendre à 85 % » was still shown, no position was recorded, and « Reprendre la lecture » still shows it
+
+#### Scenario: A fiche pulled down, then scrolled, is read from there
+- **GIVEN** an item in progress at 85 % with a fiche, opened and pulled down
+- **WHEN** it is scrolled to 30 % and left
+- **THEN** « Reprendre à 85 % » was gone from the first scroll below its top, and the server received `{"read_progress":0.3}`
+
 #### Scenario: Left without network after a pause, the place shown is the last one
 - **GIVEN** an item to read with a fiche, just opened without network
 - **WHEN** it is scrolled little by little to 45 %, 5 seconds pass without scrolling, and it is left
@@ -152,7 +162,7 @@ The menu SHALL offer « Marquer comme lu » for an item to read, and « Marquer 
 - **THEN** the server received `{"read_status":"read"}`, « Lu ✓ » is visible, « Ne plus reprendre » is no longer in its menu, and never was in that of the second
 
 ### Requirement: Reopening a fiche in progress offers to resume
-Opening a fiche whose place is kept SHALL show « Reprendre à N % » over the bottom of the fiche, above its reading bar and the bar of the review when they are there, covering neither; it scrolls the fiche to that position. Its ✕, any scroll by the user, or a jump of the « Sommaire » SHALL remove it, and so SHALL « Ne plus reprendre », « Marquer comme non lu », and another analysis that replaces the open fiche. Its coming and its leaving MUST NOT move the content. The position resumed SHALL be the one recorded, not the rounded percentage shown: resuming alone MUST NOT mark the fiche « Lu ». What the fiche passes by on its way there MUST NOT be read: the position kept stays the one resumed until the fiche is there or, when a finger stops it on its way, until the user has scrolled a screen from where it stopped, as after a jump (RG-62, RG-75, RG-76, RG-149).
+Opening a fiche whose place is kept SHALL show « Reprendre à N % » over the bottom of the fiche, above its reading bar and the bar of the review when they are there, covering neither; it scrolls the fiche to that position. Its ✕, any scroll by the user below the top of the fiche, or a jump of the « Sommaire » SHALL remove it, and so SHALL « Ne plus reprendre », « Marquer comme non lu », and another analysis that replaces the open fiche. Its coming and its leaving MUST NOT move the content. The position resumed SHALL be the one recorded, not the rounded percentage shown: resuming alone MUST NOT mark the fiche « Lu ». What the fiche passes by on its way there MUST NOT be read: the position kept stays the one resumed until the fiche is there or, when a finger stops it on its way, until the user has scrolled a screen from where it stopped, as after a jump (RG-62, RG-75, RG-76, RG-149).
 
 #### Scenario: Reprendre scrolls to the position
 - **GIVEN** an item in progress at 40 % with a fiche

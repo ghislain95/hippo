@@ -47,6 +47,18 @@ const IPHONE_VISIBLE = 874 - 116 - 83;
 /** A visible area is 800 points high unless a test says otherwise (`layOutFiche`). */
 const TEN_SCREENS = 8_000;
 
+/**
+ * The fiche of an iPhone pulled down at its top by a finger, its cover growing, then let go: iOS brings it
+ * back to its rest by itself.
+ */
+async function pullDown(): Promise<void> {
+  const { height, headerHeight } = IPHONE;
+  await scrollFiche(-headerHeight - 20, { height });
+  for (const pulled of [90, 30, 0]) {
+    await scrollFiche(-headerHeight - pulled, { height, drag: false });
+  }
+}
+
 /** Presses the offer and gives the offset it sends the fiche to. */
 async function resume(label: string): Promise<number> {
   scrollCommands();
@@ -369,12 +381,12 @@ describe('What the native bars cover is not visible', () => {
     await layOutFiche({ templateBottom: IPHONE_VISIBLE + 2_000, ...IPHONE });
 
     const shown: unknown[] = [];
-    for (const y of [-116, 884, 1_884]) {
+    for (const y of [884, 1_884, -116]) {
       await scrollFiche(y, { height: IPHONE.height });
       shown.push(ficheProgress());
     }
 
-    expect(shown).toEqual([0, 50, 100]);
+    expect(shown).toEqual([50, 100, 0]);
   });
 
   test('Reprendre may stop above the zero offset, under the header', async () => {
@@ -789,6 +801,66 @@ describe('Reopening a fiche in progress offers to resume', () => {
     expect(screen.queryByRole('button', { name: 'Reprendre à 40 %' })).toBeNull();
 
     expect(scrollCommands()).not.toContainEqual(expect.objectContaining({ y: at(0.4) }));
+  });
+
+  test('A fiche pulled down at its top keeps its place and the offer', async () => {
+    const app = await renderApp({ content: { items: [inProgress(0.85)] }, ...serverWith(null) });
+    await press(resumeCard()!);
+    await layOutFiche({ templateBottom: TEMPLATE_BOTTOM, ...IPHONE });
+
+    await pullDown();
+    await pullDown();
+    expect(screen.getByRole('button', { name: 'Reprendre à 85 %' })).toBeVisible();
+    expect(ficheProgress()).toBe(85);
+    await settle(10_000);
+    await goToBackground();
+    await goBack();
+    await settle();
+
+    expect(progressBodies(app)).toEqual([]);
+    expect(resumeCard()).toBeVisible();
+  });
+
+  test('A fiche pulled down, then scrolled, is read from there', async () => {
+    const app = await openFiche([inProgress(0.85)], serverWith(null));
+    await layOutFiche({ templateBottom: IPHONE_VISIBLE + 2_000, ...IPHONE });
+
+    await pullDown();
+    // The same finger, or another: iOS tells no other start for the first.
+    await scrollFiche(600 - IPHONE.headerHeight, { height: IPHONE.height, drag: false });
+    expect(screen.queryByRole('button', { name: 'Reprendre à 85 %' })).toBeNull();
+    expect(ficheProgress()).toBe(30);
+    await goBack();
+    await settle();
+
+    expect(progressBodies(app)).toEqual([{ read_progress: 0.3 }]);
+  });
+
+  test('a fiche scrolled, then pulled down at its top, has no place any more', async () => {
+    const app = await renderApp({ content: { items: [inProgress(0.85)] }, ...unanswered });
+    await press(resumeCard()!);
+    await layOutFiche({ templateBottom: IPHONE_VISIBLE + 2_000, ...IPHONE });
+
+    await scrollFiche(600 - IPHONE.headerHeight, { height: IPHONE.height });
+    await pullDown();
+    await goBack();
+    await settle();
+
+    expect(await queuedBodies(app)).toEqual([{ read_progress: 0 }]);
+    expect(resumeCard()).toBeNull();
+  });
+
+  test('a fiche whose end shows without scrolling keeps the offer when pulled down', async () => {
+    const app = await openFiche([inProgress(0.4)], serverWith(null));
+    await layOutFiche({ templateBottom: 500, ...IPHONE });
+
+    await pullDown();
+    expect(screen.getByRole('button', { name: 'Reprendre à 40 %' })).toBeVisible();
+    await goBack();
+    await settle();
+
+    // Its end was seen (RG-76).
+    expect(progressBodies(app)).toEqual([{ read_progress: 1 }]);
   });
 
   test('The offer goes when the fiche is analysed again', async () => {
