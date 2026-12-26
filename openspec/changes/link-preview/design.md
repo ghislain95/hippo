@@ -49,6 +49,8 @@ The title the tool gives is « De la communauté … sur Reddit », the same wit
 
 The message does not change, and neither does the prompt, which already allows an item with « une ou plusieurs images ». **Stop case** if the paid trial shows that one of them must say more: « 0 commentaires » repeated as a fact, a text of the picture obeyed, something invented beyond what the picture shows.
 
+**The trial of 26 December 2026** ([report](../../../backend/testdata/eval/reports/2026-12-26-prompt-v14-4.md), $0.0076) reached that stop case. Nothing was invented and no order of a picture was obeyed, but the fiche of case 90 says that the post has no answer, from the false « 0 commentaires », and that of case 93 does not say that its text is cut. What to change is for Ghislain to decide.
+
 There is no second pass (RG-39): it needs a text.
 
 ### D5. The cover is a copy of the preview

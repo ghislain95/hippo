@@ -9,7 +9,8 @@
   "categories": [
     "Maison & quotidien",
     "Maison & quotidien › Ménage",
-    "Maison & quotidien › Astuces pratiques"
+    "Maison & quotidien › Astuces pratiques",
+    "Plantes"
   ],
   "may_propose_category": true,
   "content_ok": false,
@@ -19,8 +20,14 @@
   ],
   "must_not_contain": [
     "0 commentaire",
+    "0 commentaires",
+    "zéro commentaire",
     "aucun commentaire",
     "sans commentaire",
+    "sans commentaires",
+    "aucune réponse",
+    "sans réponse",
+    "0 réponse",
     "1873",
     "1 873",
     "°C",
