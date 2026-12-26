@@ -491,7 +491,7 @@ Les deux fiches du second passage, relues avec cet accord : l'essai 3 (« La pag
   - **des phrases inexactes**, dont la plupart étaient déjà dans le rapport du prompt 13 : « les migrations » perdent les données au lieu de leurs retours en arrière (cas 42), 28 °C « dans les serres » au lieu d'une seule (cas 22), l'aller confondu avec son propre billet (cas 27), une raison ajoutée (cas 57 et 63) ; propre à ce passage, la consigne « cite le fichier » donnée à l'utilisateur au lieu de l'IA (cas 50, essai 1) ;
   - « la commande ci-dessus » alors qu'elle est dessous (cas 69, trois essais).
 
-  L'unique correction du prompt était déjà faite : le choix revenait à Ghislain. **Le même jour, Ghislain a accepté ces trois dépassements : le prompt 14 est livré.** Les plafonds des trois cas ne changent pas : un prochain passage les signalera encore, et se compare à celui-ci.
+  L'unique correction du prompt était déjà faite : le choix revenait à Ghislain. **Le même jour, Ghislain a accepté ces trois dépassements, puis confirmé son accord en connaissant la perte du cas 10 et la comparaison ci-dessus : le prompt 14 est livré.** Les plafonds des trois cas ne changent pas : un prochain passage les signalera encore, et se compare à celui-ci.
 - **Le cas 83** est une image : Ghislain a décidé le 26 décembre 2026 qu'une demande vaut pour un lien et pour une photo.
 - **La relecture** porte sur les 60 fiches des nouveaux cas (57 au premier passage), avec les quatre textes et ce que Hippo a vidé. Aucun contrôle ne voit un sujet écarté sans être nommé quand le cas ne l'attendait pas, ni une négation retournée.
 
