@@ -86,7 +86,7 @@ So `onScroll` (`useReadingPosition.ts:353-370`) records at once and tells the sc
 
 *Rejected*: the same downwards. A fiche opened again at 45 % and scrolled by hand from its top passes under 1 % then over it: its card would leave « Reprendre » and come back as another view, and the fiche would no longer close into it. A fiche left back at its very top loses its place when it is left, as its position was already lost today.
 
-*As implemented (task 3.1)*: leaving records a position back under `PLACE_THRESHOLD` whatever the move. A move under 1 % is not recorded otherwise (`MIN_MOVE`), and the place is now kept from the first lines: a fiche scrolled to 0.7 %, taken back to its top and left would have stayed in « Reprendre » at 1 %. The five seconds timer never takes a place away either: someone who reads the first screen again before going on keeps the card the fiche was opened from. Leaving also compares with the place the screens still show, not only with the last one recorded: the timer and the background record without telling them, and without network the row, the card and the offer kept the place of before (a fiche read to 45 %, still for 5 seconds, then left, said « laissé à 1 % »). It costs at most one position sent twice, which the server does not write again.
+*As implemented (task 3.1)*: leaving records a position back under `PLACE_THRESHOLD` whatever the move. A move under 1 % is not recorded otherwise (`MIN_MOVE`), and the place is now kept from the first lines: a fiche scrolled to 0.7 %, taken back to its top and left would have stayed in « Reprendre » at 1 %. The five seconds timer never takes a place away either: someone who reads the first screen again before going on keeps the card the fiche was opened from. The timer and the background also record without telling the screens, and without network the row, the card and the offer kept the place of before (a fiche read to 45 %, still for 5 seconds, then left, said « laissé à 1 % »): leaving tells them (`ItemWrites.tellScreens`), once that write is in the copy. It never records the position again: the item may have been read further, or put back to read, on the other iPhone since.
 
 ### D6 — « Annuler » gives a place back
 
@@ -103,7 +103,7 @@ restorePlace(itemId: string, place: KeptPlace): Promise<void>;
 restorePlace(itemId: string, place: KeptPlace, writtenMs: number): Promise<void>;
 ```
 
-- **`analyzedAt`** is in the copy's `items.item`, not in the summary a card has: `placeOf` reads it with the position in one query (`analysisDateOf`, `replay.ts:420-429`, shared). It is read **when the gesture is made**, not when it is undone: a reanalysis in between would date an old position on a new fiche (RG-62). The overlay and the replay then ignore it as they do any position of another analysis, and the item is « À lire »: its new fiche was never opened.
+- **`analyzedAt`** is in the copy's `items.item`, not in the summary a card has: `placeOf` reads it with the position in one query (`analysisDateOf`, `replay.ts:420-429`, shared). It is read **when the gesture is made**, not when it is undone: a reanalysis in between would date an old position on a new fiche (RG-62). When the copy already has the new analysis, « Annuler » gives no place back and the item stays read: a new fiche does not change the reading status (RG-62). When the copy learns of it between « Annuler » and the replay, the replay drops the position as it does any position of another analysis, and the item is « À lire »: seen again, never lost in silence. When it does not know of it yet at the replay, the position leaves as any position does: the contract carries no analysis date, and the server cannot refuse it.
 - **No flicker**: both rows are written, then the row of the copy is recomputed once, then the screens are told (`sync.ts:361-373`). « À lire » never shows the item.
 - **A replay cut between the two**: the server holds `to_read`, the position waits in the queue. This iPhone keeps showing the place, since accepted and pending rows are applied alike; another iPhone shows the item in « À lire » until the replay ends. If the position is never sent (the queue emptied by another token, or another analysis), the item is « À lire »: seen again, never lost in silence.
 - **Without network**, the row « Lu » not sent yet is replaced: nothing making the item read leaves the iPhone.
@@ -112,17 +112,21 @@ restorePlace(itemId: string, place: KeptPlace, writtenMs: number): Promise<void>
 
 *Rejected*: keeping the row « Lu » from leaving for as long as « Annuler » shows: the queue would wait for a message of the interface, and an app killed meanwhile would lose the gesture. Two calls from the screen, `forceReadStatus` then `recordPosition`: two transactions, « À lire » shows the item between them.
 
+*As implemented (task 5.1)*: `KeptPlace` is in `reading.ts`, next to `placeKept`: `WriteQueue.ts` takes it too, and `itemWrites.ts` already leads to that file. The query behind `placeOf` is `keptPlace`, in `queries.ts`, next to `analysisDateOf`, which `replay.ts` now takes from there: both read the analysis date by the same fragment, and the place by `PLACE_KEPT`.
+
 ### D7 — « Ne plus reprendre » is one more action of the same list
 
 `ficheActions` gets a key, `stopResuming`, right after `read` and before « Corriger… », only while `placeKept`; its input takes `read_progress` too. `read` becomes « Marquer comme non lu » as soon as `isRead`. Everything else reads that list.
 
 - **`itemActions`**: `stopResuming` has the word and the title « Ne plus reprendre », the colour `accent` of the actions of reading, the icon `clock.badge.xmark` (« Reprendre la lecture » has `clock`; `sf-symbols-typescript`, `dist/index.d.ts`), `leaves: true`, and `gesture: null`: no side of the setting RG-137 does it. `unread` leaves when a place was kept: the card goes from « Reprendre ».
-- **`useItemActions`**: `stopResuming` and `unread` read `placeOf` first, then write; their « Annuler » is `restorePlace` when there was a place. `itemDoneTexts.stopped`: « Plus à reprendre. ». For a card of « À lire », nothing changes.
+- **`useItemActions`**: `stopResuming` and `unread` read `placeOf` first, then write; their « Annuler » is `restorePlace` when there was a place. A second gesture made before Aujourd'hui is read again (VoiceOver activates it twice) finds no place in the copy: the card remembers the one its last gesture took, or the second message, without « Annuler », would take the place of the first. `itemDoneTexts.stopped`: « Plus à reprendre. ». For a card of « À lire », nothing changes.
 - **`FicheScreen`**: the handler forces `read`; no message, as for its neighbours, the fiche showing « Lu ✓ ». The position is still recorded while it stays open: the item stays read (RG-75). The offer « Reprendre à N % » also needs the place to be kept now, not at the opening only.
 
 « Marquer comme lu » is then offered for an item to read only: without fiche, or put back to read since it was opened. For a fiche left in the middle, « Ne plus reprendre » does what it did.
 
 *Rejected*: « Ne plus reprendre » in the menu of « Reprendre » only: the fiche opened from the library would have no way to say it, and RG-137 gives every action to the fiche too.
+
+*As implemented (tasks 4.4, 6.1)*: two more tests than task 4.4 names chose « Marquer comme lu » on a fiche already opened: `jumps.test.tsx` now takes « Ne plus reprendre », which writes the same, and `covers.test.tsx` goes straight to « Marquer comme non lu ». The menu of a card, « Ouvrir » then the actions, is built once, by `cardMenu` (`itemActions.ts`), for `ItemCard` and `ResumeCard`.
 
 ### D8 — The card « Reprendre la lecture » swipes, and keeps the rest
 
@@ -141,6 +145,8 @@ ResumeBlock (always there)     ThreadGap, Reveal « today-resume », the focus o
 - **The ref** of the `Pressable` is given both to `Landing` (`card`, an object) and to the focus (a function): one callback sets the two.
 - **The focus**: `useLineFocus` with the identifier of the item as its only line, in `ResumeBlock`, which stays mounted while its card goes. A card that took the place gets the focus; without any, nothing is moved, as when « À lire » empties (RG-137). `TodayScreen` gives it `today.value?.resume ?? null`; it draws nothing for null, neither thread nor room.
 - **One button**: no `CardButtons` under it, and the menu gives everything to VoiceOver (`menuAccessibility`, without « Ouvrir »).
+
+*As implemented (task 6.6)*: the two scenarios of « Swipes are offered on « À lire » and « Reprendre la lecture » only » are in `forgotten.test.tsx`, under that title: `gestures.test.tsx` keeps « À lire » alone. `testing/readingServer.ts` is a server that applies the reading writes as the contract says, for the tests of the fiche, of the replay and of both cards.
 
 *Rejected*: `ItemCard` made to draw « Reprendre » too: its setting, its buttons and its block are what « Reprendre » does not have. The setting of RG-137 for « Reprendre »: Ghislain asked for one swipe that takes it out; « Épingler » on a side would leave the card there.
 

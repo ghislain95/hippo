@@ -8,6 +8,7 @@ import { anItem, lastPage, type Item } from '@/features/offline/__fixtures__/bui
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
+import { readingServer } from '@/testing/readingServer';
 import {
   alertsShown,
   chooseFromMenu,
@@ -18,6 +19,7 @@ import {
   listedTitles,
   press,
   pressAlertButton,
+  renderApp,
   scrollFiche,
   settle,
   within,
@@ -42,6 +44,15 @@ const readItem = (overrides: Partial<Item> = {}) =>
     read_status: 'read',
     read_progress: 1,
     read_at: '2026-11-25T08:00:00Z',
+    ...overrides,
+  });
+
+/** An item whose fiche was left at `progress`, before its end. */
+const leftAt = (progress: number, overrides: Partial<Item> = {}) =>
+  anAnalysedItem(genericExample(), {
+    title: 'Conférence Go',
+    read_status: 'in_progress',
+    read_progress: progress,
     ...overrides,
   });
 
@@ -135,21 +146,68 @@ describe('The pin is set and removed from the fiche, by the button of the bar', 
 
 describe('The read status can be forced from the menu', () => {
   test('Marquer comme lu reads the item', async () => {
-    const item = anAnalysedItem(genericExample(), {
-      title: 'Conférence Go',
-      read_status: 'in_progress',
-      read_progress: 0.4,
-    });
-    const app = await openFiche(
-      [item],
-      serverWith({ ...item, read_status: 'read', read_at: '2026-12-03T09:00:00Z' }),
-    );
+    const held = readingServer(leftAt(0.4));
+    const app = await openFiche([held.item()], held.options);
 
+    await chooseFromMenu('Marquer comme non lu');
+    await settle();
+    expect(fiche().queryByText('Lu ✓')).toBeNull();
     await chooseFromMenu('Marquer comme lu');
+    await settle();
+
+    expect(progressBodies(app).at(-1)).toEqual({ read_status: 'read' });
+    expect(fiche().getByText('Lu ✓')).toBeVisible();
+  });
+
+  test('A fiche opened by mistake goes back to À lire', async () => {
+    const held = readingServer(anAnalysedItem(genericExample(), { title: 'Conférence Go' }));
+    const app = await renderApp({ content: { items: [held.item()] }, ...held.options });
+    const inToRead = () => inTab('today').queryByRole('button', { name: /^Conférence Go, / });
+    await press(inToRead()!);
+    await layOutFiche({ templateBottom: 3_000 });
+    await settle();
+
+    await chooseFromMenu('Marquer comme non lu');
+    await goBack();
+    await settle();
+
+    expect(inToRead()).toBeVisible();
+    expect(progressBodies(app)).toEqual([{ read_progress: 0 }, { read_status: 'to_read' }]);
+  });
+
+  test('Ne plus reprendre is in the menu of a fiche left in the middle', async () => {
+    const stopResuming = () => ficheMenu().queryByRole('button', { name: 'Ne plus reprendre' });
+    const held = readingServer(leftAt(0.4), leftAt(0, { title: 'Les marées' }));
+    const app = await openFiche([held.item()], held.options);
+
+    await chooseFromMenu('Ne plus reprendre');
     await settle();
 
     expect(progressBodies(app)).toEqual([{ read_status: 'read' }]);
     expect(fiche().getByText('Lu ✓')).toBeVisible();
+    expect(stopResuming()).toBeNull();
+    // The fiche shows it: no message, as for its neighbours.
+    expect(screen.queryByTestId('toast')).toBeNull();
+
+    await goBack();
+    await press(card('Les marées'));
+    expect(ficheMenu().getByRole('button', { name: 'Marquer comme non lu' })).toBeVisible();
+    expect(stopResuming()).toBeNull();
+  });
+
+  test('a fiche no longer to resume, read further before it is left, does not come back', async () => {
+    const held = readingServer(leftAt(0.4));
+    const app = await openFiche([held.item()], held.options);
+    await layOutFiche({ templateBottom: 3_000 });
+
+    await chooseFromMenu('Ne plus reprendre');
+    await scrollFiche(0.6 * 2_200);
+    await goBack();
+    await settle();
+
+    expect(held.item()).toMatchObject({ read_status: 'read', read_progress: 0.6 });
+    expect(app.writes.requests).not.toHaveLength(0);
+    expect(card('Conférence Go').props.accessibilityLabel).toMatch(/, lu$/);
   });
 
   test('Marquer comme non lu stops the recording until the fiche is opened again', async () => {

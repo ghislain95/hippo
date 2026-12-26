@@ -308,12 +308,12 @@ describe('The place read before a jump can be found again', () => {
     expect(titles()[0]).toBe('Revenir à 42 %');
   });
 
-  test('marking the fiche as read between two jumps keeps the place', async () => {
+  test('taking the fiche out of the reading between two jumps keeps the place', async () => {
     const app = await open(reading(0.42));
     await goTo('Pièges');
     // Still waiting in the queue: the copy shows it as read.
     app.writes.networkOff = true;
-    await chooseFromMenu('Marquer comme lu');
+    await chooseFromMenu('Ne plus reprendre');
     await settle();
     expect(screen.getByText('Lu ✓')).toBeVisible();
     await goTo('Liens');

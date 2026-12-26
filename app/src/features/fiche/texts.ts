@@ -56,6 +56,7 @@ export const menuTexts = {
   annotate: 'Annoter',
   markRead: 'Marquer comme lu',
   markUnread: 'Marquer comme non lu',
+  stopResuming: 'Ne plus reprendre',
   correct: 'Corriger…',
   retry: 'Réanalyser cette nuit',
   retrySubtitle: 'Tarif du batch',

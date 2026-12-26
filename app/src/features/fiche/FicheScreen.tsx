@@ -28,7 +28,7 @@ import { FicheCover } from '@/features/covers/FicheCover';
 import { useSeen } from '@/features/navigation/useSeen';
 import { CopyGate } from '@/features/offline/CopyGate';
 import type { FicheEntry } from '@/features/offline/queries';
-import { PLACE_THRESHOLD } from '@/features/offline/reading';
+import { isRead, PLACE_THRESHOLD } from '@/features/offline/reading';
 import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useItemWrites } from '@/features/offline/useItemWrites';
 import { StrokeScope } from '@/ui/art/InkStroke';
@@ -279,7 +279,7 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
   let menu: FicheMenuProps | null = null;
   if (item !== null) {
     const pinned = item.is_pinned;
-    const read = item.read_status === 'read';
+    const read = isRead(item);
     // Rejects only when the copy is unavailable: the screen already says so.
     const ignore = () => undefined;
     const handlers: Record<FicheActionKey, () => void> = {
@@ -292,6 +292,8 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
         }
         void writes.forceReadStatus(id, read ? 'to_read' : 'read').catch(ignore);
       },
+      // The position is still recorded while the fiche is open: a read item stays read (RG-75).
+      stopResuming: () => void writes.forceReadStatus(id, 'read').catch(ignore),
       correct: () => openSheet(filingHref(id)),
       retry: actions.retry,
       analyze: actions.analyze,

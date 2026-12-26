@@ -12,7 +12,7 @@ import type { CacheExecutor, SqlValue } from '@/features/offline/db/CacheDb';
 import { otherCategoryIds } from '@/features/offline/itemCategories';
 import { overlayItem, tagIdsByName } from '@/features/offline/overlay';
 import type { QueuedWrite } from '@/features/offline/queue/WriteQueue';
-import { PLACE_THRESHOLD } from '@/features/offline/reading';
+import { PLACE_THRESHOLD, type KeptPlace } from '@/features/offline/reading';
 import { relatedTitlesOf } from '@/features/offline/relatedItems';
 import { isBlank, matchExpression, searchWords } from '@/features/offline/searchQuery';
 import { startOfDay } from '@/ui/dates';
@@ -295,6 +295,36 @@ export async function itemToResume(db: CacheExecutor): Promise<LibraryEntry | nu
     }
   }
   return latest === null ? null : summaryEntry(db, latest.id);
+}
+
+/** The analysis date of an item, as the server wrote it: the fiche a position is measured on (RG-62). */
+const ANALYZED_AT = "json_extract(items.item, '$.analyzed_at')";
+
+/** The analysis date of the copy's item: null when never analysed, undefined when absent. */
+export async function analysisDateOf(
+  db: CacheExecutor,
+  itemId: string,
+): Promise<string | null | undefined> {
+  const row = await db.first<{ analyzed_at: string | null }>(
+    `SELECT ${ANALYZED_AT} AS analyzed_at FROM items WHERE id = ?`,
+    [itemId],
+  );
+  return row === null ? undefined : row.analyzed_at;
+}
+
+/**
+ * The place an item keeps (RG-75), with its pending writes, and the analysis it was measured on; null
+ * without a place, or when the item was never analysed.
+ */
+export async function keptPlace(db: CacheExecutor, itemId: string): Promise<KeptPlace | null> {
+  const row = await db.first<{ progress: number; analyzed_at: string | null }>(
+    `SELECT json_extract(summary, '$.read_progress') AS progress, ${ANALYZED_AT} AS analyzed_at
+     FROM items WHERE id = ? AND ${PLACE_KEPT}`,
+    [itemId, PLACE_THRESHOLD],
+  );
+  return row === null || row.analyzed_at === null
+    ? null
+    : { progress: row.progress, analyzedAt: row.analyzed_at };
 }
 
 /** An item is forgotten once it was captured more days ago than these (RG-151). */

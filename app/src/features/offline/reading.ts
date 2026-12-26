@@ -27,6 +27,9 @@ export function placeKept({
   return read_status === 'in_progress' && read_progress >= PLACE_THRESHOLD;
 }
 
+/** Where a fiche was left, on the analysis it was measured on: what « Annuler » gives back (RG-75). */
+export type KeptPlace = { progress: number; analyzedAt: string };
+
 /** The reading of an item: its status, its position, and the dates the server keeps for them. */
 export type ReadingState = {
   status: ReadStatus;

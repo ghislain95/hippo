@@ -10,15 +10,16 @@ import { anItem, lastPage, type Item } from '@/features/offline/__fixtures__/bui
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
+import { readingServer } from '@/testing/readingServer';
 import {
   chooseFromMenu,
+  ficheMenu,
   ficheProgress,
   goBack,
   inLibraryList,
   inTab,
-  inTop,
   layOutFiche,
-  listedTitles,
+  listedUnder,
   openList,
   press,
   pressTab,
@@ -134,14 +135,6 @@ function expectReadWithoutPlace() {
   expect(within(shown).queryByText(/%/)).toBeNull();
   const { color } = styleOf(within(shown).getByText('Conférence Go'));
   expect(color).toBe(tokens.colors.light.textMuted);
-}
-
-/** What « Tous les éléments » lists under a reading status of its sheet. */
-async function listedUnder(status: 'À lire' | 'En cours' | 'Lu'): Promise<string[]> {
-  await press(inTop('library').getAllByRole('button', { name: 'Filtrer' })[0]!);
-  await press(screen.getByRole('button', { name: status }));
-  await press(screen.getByRole('button', { name: 'OK' }));
-  return listedTitles().sort((a, b) => a.localeCompare(b, 'fr'));
 }
 
 afterEach(async () => {
@@ -420,13 +413,17 @@ describe('The position is recorded while reading and when leaving', () => {
   });
 
   test('The first lines scrolled keep the place at once', async () => {
-    const app = await openFiche([toRead()], serverWith(null));
+    const held = readingServer(toRead());
+    const app = await openFiche([held.item()], held.options);
     await layOutFiche({ templateBottom: TEMPLATE_BOTTOM });
     await settle();
+    const stopResuming = () => ficheMenu().queryByRole('button', { name: 'Ne plus reprendre' });
+    expect(stopResuming()).toBeNull();
 
     await scrollFiche(at(0.03));
     await settle();
     expect(progressBodies(app)).toEqual([{ read_progress: 0 }, { read_progress: 0.03 }]);
+    expect(stopResuming()).toBeVisible();
 
     // Once: what follows waits for the timer.
     await scrollFiche(at(0.1));
@@ -484,7 +481,7 @@ describe('The position is recorded while reading and when leaving', () => {
   });
 
   // What the timer or the background recorded, without telling the screens around, they are told then.
-  test('left without network after a pause, the place shown is the last one', async () => {
+  test('Left without network after a pause, the place shown is the last one', async () => {
     const app = await openFiche([toRead()], unanswered);
     await layOutFiche({ templateBottom: TEMPLATE_BOTTOM });
     await settle();
@@ -514,6 +511,34 @@ describe('The position is recorded while reading and when leaving', () => {
     await settle();
 
     expect(row('Conférence Go').props.accessibilityLabel).toMatch(told);
+  });
+
+  // What this fiche recorded is told when it is left, never recorded again: the copy may have changed since.
+  test.each([
+    {
+      other: 'read further',
+      now: { read_progress: 0.8, read_progress_at: '2026-12-03T09:00:00Z' },
+      told: /, lu, laissé à 80 %$/,
+    },
+    {
+      other: 'put back to read',
+      now: { read_status: 'to_read', read_progress: 0, read_progress_at: null } as const,
+      told: /^(?!.*, lu)/,
+    },
+  ])('Leaving a fiche $other on the other iPhone meanwhile changes nothing', async (meanwhile) => {
+    const item = inProgress(0.1);
+    const app = await openFiche([item], serverWith(null));
+    await layOutFiche({ templateBottom: TEMPLATE_BOTTOM });
+    await scrollFiche(at(0.45));
+    await settle(5_000);
+    await app.syncs({ items: [{ ...item, ...meanwhile.now }] });
+
+    await goBack();
+    await settle();
+
+    expect(progressBodies(app)).toEqual([{ read_progress: 0.45 }]);
+    expect(await app.queue.pending()).toEqual([]);
+    expect(row('Conférence Go').props.accessibilityLabel).toMatch(meanwhile.told);
   });
 
   test('a short fiche left without network after the background has no place', async () => {
@@ -783,6 +808,20 @@ describe('Reopening a fiche in progress offers to resume', () => {
     await settle();
     expect(progressBodies(app)).toEqual([]);
   });
+
+  test.each(['Ne plus reprendre', 'Marquer comme non lu'])(
+    'The offer goes once the place is no longer kept: « %s »',
+    async (action) => {
+      await openFiche([inProgress(0.4)], unanswered);
+      await layOutFiche({ templateBottom: TEMPLATE_BOTTOM });
+      expect(screen.getByRole('button', { name: 'Reprendre à 40 %' })).toBeVisible();
+
+      await chooseFromMenu(action);
+      await settle();
+
+      expect(screen.queryByRole('button', { name: /^Reprendre à/ })).toBeNull();
+    },
+  );
 
   test('a position of the timer tells the screens around only when the status changes', async () => {
     const app = await openFiche([inProgress(0.1)], serverWith(null));

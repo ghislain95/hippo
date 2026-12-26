@@ -106,7 +106,7 @@ The card of « Reprendre la lecture » SHALL be one button that opens the item, 
 - **THEN** « Reprendre la lecture » is absent, and the app moved the focus nowhere
 
 ### Requirement: « Annuler » gives back the place of the fiche to resume
-« Ne plus reprendre » on that card SHALL be said by « Plus à reprendre. », like the messages of « À lire »: same place, same time, announced, with « Annuler ». « Annuler », there and after its « Marquer comme non lu », SHALL give the item back the place it had: in « Reprendre la lecture », at the same percentage, its fiche offering to resume there. A place SHALL be given back to the analysis it was measured on only (RG-62, RG-75, RG-101, RG-102).
+« Ne plus reprendre » on that card SHALL be said by « Plus à reprendre. », like the messages of « À lire »: same place, same time, announced, with « Annuler ». « Annuler », there and after its « Marquer comme non lu », SHALL give the item back the place it had: in « Reprendre la lecture », at the same percentage, its fiche offering to resume there. So SHALL it after a second gesture made while the card was still drawn. A place SHALL be given back to the analysis it was measured on only: analysed again meanwhile, the item stays read, without a place (RG-62, RG-75, RG-101, RG-102).
 
 #### Scenario: Annuler gives the place back
 - **GIVEN** an item in progress at 45 %, and a server that answers
@@ -131,4 +131,9 @@ The card of « Reprendre la lecture » SHALL be one button that opens the item, 
 #### Scenario: Annuler does not give an old place to a new fiche
 - **GIVEN** an item taken out at 45 %, « Annuler » still shown
 - **WHEN** a sync brings another analysis of the item, then « Annuler » is pressed and the queue replayed
-- **THEN** the item is in « À lire », not in « Reprendre la lecture », and the server received no position for it
+- **THEN** the item is read, neither in « Reprendre la lecture » nor in « À lire », and the server received no position for it
+
+#### Scenario: Annuler still gives the place back after a second gesture
+- **GIVEN** an item in progress at 45 %, « Ne plus reprendre » activated on its card, still drawn
+- **WHEN** « Ne plus reprendre » is activated on it again, then « Annuler » is pressed
+- **THEN** the card is back with 45 %

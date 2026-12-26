@@ -80,13 +80,45 @@ describe('ficheActions, the menu of a fiche (design D13)', () => {
 
   test.each([
     ['to_read', 'Marquer comme lu'],
-    ['in_progress', 'Marquer comme lu'],
+    // Opened, however far: read.
+    ['in_progress', 'Marquer comme non lu'],
     ['read', 'Marquer comme non lu'],
   ] as const)('an item %s offers « %s »', (readStatus, title) => {
     const read = ficheActions({ item: item({ read_status: readStatus }), offline: false }).find(
       (action) => action.key === 'read',
     );
     expect(read?.title).toBe(title);
+  });
+
+  test('« Ne plus reprendre » comes right after the reading, while a place is kept only', () => {
+    const left = { read_status: 'in_progress', read_progress: 0.4 } as const;
+
+    expect(keys(left)).toEqual([
+      'pin',
+      'annotate',
+      'read',
+      'stopResuming',
+      'correct',
+      'retry',
+      'analyze',
+      'delete',
+    ]);
+    // A write of RG-102: offline too.
+    expect(ficheActions({ item: item(left), offline: true })[3]).toEqual({
+      key: 'stopResuming',
+      title: 'Ne plus reprendre',
+      subtitle: null,
+      icon: 'clock.badge.xmark',
+      destructive: false,
+      disabled: false,
+    });
+    for (const none of [
+      { read_status: 'to_read' },
+      { read_status: 'in_progress', read_progress: 0.004 },
+      { read_status: 'read', read_progress: 0.4 },
+    ] as const) {
+      expect(keys(none)).toEqual(ALL);
+    }
   });
 
   test.each([

@@ -7,7 +7,7 @@ import type { LibraryEntry } from '@/features/offline/queries';
 import { placeKept } from '@/features/offline/reading';
 import type { ItemGestures } from '@/features/offline/useGestures';
 import { categoryColour } from '@/ui/colour';
-import { ContextMenu, type MenuAction } from '@/ui/ContextMenu';
+import { ContextMenu } from '@/ui/ContextMenu';
 import { menuAccessibility } from '@/ui/menuAccessibility';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ProgressBar } from '@/ui/ProgressBar';
@@ -17,7 +17,7 @@ import { useTheme } from '@/ui/theme/useTheme';
 
 import { CardButtons, REST_MS } from './CardButtons';
 import { CoverCard } from './CoverCard';
-import { actionFor, itemActionTexts, type ItemAction } from './itemActions';
+import { actionFor, cardMenu, type ItemAction } from './itemActions';
 import { FilingLine, NatureLine, SmallCard } from './SmallCard';
 import { useItemActions } from './useItemActions';
 
@@ -71,21 +71,11 @@ export const ItemCard = memo(function ItemCard({
     },
     [onLeft, run],
   );
-  const menu: MenuAction[] = [
-    {
-      key: 'open',
-      title: itemActionTexts.open,
-      icon: 'arrow.up.right.square',
-      // By a push: no card is under the finger.
-      onPress: () => router.navigate({ pathname: '/item/[id]', params: { id: summary.id } }),
-    },
-    ...actions.map((action): MenuAction => ({
-      key: action.key,
-      title: action.title,
-      icon: action.icon,
-      onPress: () => void done(action),
-    })),
-  ];
+  const menu = cardMenu(actions, {
+    // By a push: no card is under the finger.
+    open: () => router.navigate({ pathname: '/item/[id]', params: { id: summary.id } }),
+    run: (action) => void done(action),
+  });
   // VoiceOver opens it by activating it: « Ouvrir » is the menu's only.
   const accessibility = menuAccessibility(menu.slice(1));
 

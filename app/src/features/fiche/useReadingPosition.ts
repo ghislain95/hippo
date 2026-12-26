@@ -96,6 +96,13 @@ function moved(last: number | null, position: number): boolean {
   return last === null || Math.abs(position - last) >= MIN_MOVE;
 }
 
+/** Whether there is a place to go back to (RG-75). */
+function keepsPlace(reading: Reading): boolean {
+  return (
+    reading !== null && placeKept({ read_status: reading.status, read_progress: reading.progress })
+  );
+}
+
 /** Whether a fiche whose place was kept at `last` is back at its very top, however small the move. */
 function placeGoes(last: number | null, position: number): boolean {
   return position < PLACE_THRESHOLD && (last ?? 0) >= PLACE_THRESHOLD;
@@ -186,6 +193,11 @@ export function useReadingPosition(
   const left = useRef<number | null>(null);
   /** The position last recorded, or the copy's at the opening. */
   const last = useRef<number | null>(null);
+  /**
+   * The last position recorded without a word to the screens, by the timer or the background: with the
+   * network off, they would show the one of before until the next sync.
+   */
+  const untold = useRef<Promise<void> | null>(null);
   const recording = useRef(false);
   const opened = useRef(false);
   /** The percentage measured, on the fiche analysed at `on`: a fiche replaced shows its own. */
@@ -209,11 +221,13 @@ export function useReadingPosition(
   const atOpening = openedWith?.reading ?? null;
   const analyzedAt = reading?.analyzedAt ?? null;
   // Another analysis starts again from 0 (RG-62): the position of the opening is not one of its own.
+  // The place is kept now too: « Ne plus reprendre » gives it up on the open fiche.
   const offer =
     !offerClosed &&
     atOpening !== null &&
     atOpening.analyzedAt === analyzedAt &&
-    placeKept({ read_status: atOpening.status, read_progress: atOpening.progress })
+    keepsPlace(atOpening) &&
+    keepsPlace(reading)
       ? Math.round(atOpening.progress * 100)
       : null;
 
@@ -236,7 +250,10 @@ export function useReadingPosition(
       }
       last.current = position;
       // Rejects only when the copy is unavailable: the screen already says so.
-      writes.recordPosition(itemId, position, shown.analyzedAt, { notify }).catch(() => undefined);
+      const recorded = writes
+        .recordPosition(itemId, position, shown.analyzedAt, { notify })
+        .catch(() => undefined);
+      untold.current = notify ? null : recorded;
     },
     [itemId, writes],
   );
@@ -284,24 +301,19 @@ export function useReadingPosition(
       const position = measure(metrics.current);
       // Not `isRead`, here and below: an item is read once opened, its end is still to reach.
       const unfinished = shown.status !== 'read';
-      // What the timer or the background recorded without a word is told now: with the network off, the
-      // screens would show the place of before until the next sync.
-      const tells = notify && unfinished;
-      if (position?.short && unfinished && (tells || (last.current ?? 0) < 1)) {
-        record(1, notify);
-        return;
-      }
-      const reached = current.current;
-      if (reached === null) {
-        return;
-      }
-      const differs = (from: number | null) =>
-        moved(from, reached) || (unfinished && placeGoes(from, reached));
-      if (differs(last.current) || (tells && differs(shown.progress))) {
+      const reached = position?.short && unfinished ? 1 : current.current;
+      if (
+        reached !== null &&
+        (moved(last.current, reached) || (unfinished && placeGoes(last.current, reached)))
+      ) {
         record(reached, notify);
+      } else if (notify && untold.current !== null) {
+        // Told, not recorded again: the item may have been read further on the other iPhone since.
+        void untold.current.then(() => writes.tellScreens());
+        untold.current = null;
       }
     },
-    [record],
+    [record, writes],
   );
 
   // Unmounted while one of its sheets was shown: the fiche is left then.

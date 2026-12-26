@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useRouter } from 'expo-router';
+import { useCallback, useRef, useState, type RefCallback } from 'react';
 import { StyleSheet, View, type ViewInstance } from 'react-native';
 
 import {
@@ -19,18 +20,27 @@ import { StandingBadges } from '@/features/library/StandingBadges';
 import type { LibraryEntry } from '@/features/offline/queries';
 import { CategoryIcon } from '@/ui/CategoryIcon';
 import { categoryColour } from '@/ui/colour';
+import { ContextMenu } from '@/ui/ContextMenu';
 import { Icon } from '@/ui/Icon';
+import { menuAccessibility } from '@/ui/menuAccessibility';
 import { Landing } from '@/ui/motion/Landing';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ProgressBar } from '@/ui/ProgressBar';
+import { SwipeRow } from '@/ui/SwipeRow';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
-import { ZoomLink } from '@/ui/ZoomLink';
 
 import { CoverCard } from './CoverCard';
+import { cardMenu, type ItemAction } from './itemActions';
+import { useItemActions } from './useItemActions';
 
 type Props = {
   entry: LibraryEntry;
+  reducedMotion: boolean;
+  /** An action took it out of « Reprendre la lecture » (`ResumeBlock` moves the focus of VoiceOver). */
+  onLeft?: () => void;
+  /** Its button. */
+  ref?: RefCallback<ViewInstance>;
 };
 
 const HEADING = 'Reprendre la lecture';
@@ -38,10 +48,28 @@ const HEADING = 'Reprendre la lecture';
 /**
  * « Reprendre la lecture »: the item read last (RG-101), as a large cover with its progress under it.
  * One button, from which its fiche grows (today-scene design D7), and which settles once it is back.
+ * Swiped to either side, it leaves, whatever the setting of « À lire »; a long press or VoiceOver gives
+ * every action (fiche-read design D8).
  */
-export function ResumeCard({ entry }: Props) {
+export function ResumeCard({ entry, reducedMotion, onLeft, ref }: Props) {
   const theme = useTheme();
+  const router = useRouter();
   const { summary, category } = entry;
+  const opened = { pathname: '/item/[id]', params: { id: summary.id } } as const;
+  const { actions, run, round } = useItemActions(entry);
+  const done = async (action: ItemAction) => {
+    const ran = await run(action);
+    if (ran && action.leaves) {
+      onLeft?.();
+    }
+    return ran;
+  };
+  const menu = cardMenu(actions, {
+    // By a push: no card is under the finger.
+    open: () => router.navigate(opened),
+    run: (action) => void done(action),
+  });
+  const stop = actions.find(({ key }) => key === 'stopResuming') ?? null;
   const percent = percentRead(summary);
   const minutes = minutesLeft(summary);
   const left = minutes === null ? null : `encore${NO_BREAK_SPACE}~${minutes}${NO_BREAK_SPACE}min`;
@@ -52,82 +80,102 @@ export function ResumeCard({ entry }: Props) {
   const about = written([categoryPath(category), type, left]);
   const standing = standingOf(summary);
   const states = stateLabels(summary);
-  // Not a style function: the link drops it (ui/ZoomLink), so the pressed state is kept here.
+  // Not a style function: the link drops it (ui/ContextMenu), so the pressed state is kept here.
   const [pressed, setPressed] = useState(false);
   const card = useRef<ViewInstance>(null);
+  // For `Landing`, and for what gives it the focus of VoiceOver.
+  const setCard = useCallback(
+    (view: ViewInstance | null) => {
+      card.current = view;
+      ref?.(view);
+    },
+    [ref],
+  );
 
   return (
+    // Outside what swipes, which clips: its outline goes past the card.
     <Landing card={card}>
-      <ZoomLink href={{ pathname: '/item/[id]', params: { id: summary.id } }}>
-        <Pressable
-          ref={card}
-          // `role`, not `accessibilityRole`: the link passes `role="link"`, which would win over it.
-          role="button"
-          accessibilityLabel={written([
-            HEADING,
-            summary.title,
-            filingLabel(entry),
-            ...metaLabels(timeless, entry.contentTypeName),
-            left,
-            ...states,
-            placeText(summary),
-          ])
-            .join(', ')
-            .replaceAll(NO_BREAK_SPACE, ' ')}
-          onPressIn={() => setPressed(true)}
-          onPressOut={() => setPressed(false)}
-          raised="card"
-          style={StyleSheet.flatten([
-            styles.card,
-            {
+      <SwipeRow
+        // « Annuler » of an action that took it out: drawn again at rest.
+        key={round}
+        shape={{ kind: 'card', pressed }}
+        reducedMotion={reducedMotion}
+        actions={{ right: stop, left: stop }}
+        onSwiped={done}
+      >
+        <ContextMenu actions={menu} opens={{ href: opened }}>
+          <Pressable
+            ref={setCard}
+            givesWay={false}
+            // `role`, not `accessibilityRole`: the link passes `role="link"`, which would win over it.
+            role="button"
+            accessibilityLabel={written([
+              HEADING,
+              summary.title,
+              filingLabel(entry),
+              ...metaLabels(timeless, entry.contentTypeName),
+              left,
+              ...states,
+              placeText(summary),
+            ])
+              .join(', ')
+              .replaceAll(NO_BREAK_SPACE, ' ')}
+            // VoiceOver opens it by activating it: « Ouvrir » is the menu's only.
+            {...menuAccessibility(menu.slice(1))}
+            onPressIn={() => setPressed(true)}
+            onPressOut={() => setPressed(false)}
+            style={{
+              ...styles.card,
               borderRadius: theme.radius.card,
               borderColor: theme.colors.border,
               backgroundColor: pressed ? theme.colors.border : theme.colors.surface,
-            },
-          ])}
-        >
-          <CoverCard entry={entry} size="subheading" overline={{ icon: 'clock', text: HEADING }}>
-            {about.length === 0 ? null : (
+            }}
+          >
+            <CoverCard entry={entry} size="subheading" overline={{ icon: 'clock', text: HEADING }}>
+              {about.length === 0 ? null : (
+                <View style={[styles.row, { gap: theme.spacing.xs }]}>
+                  {category === null ? null : (
+                    <CategoryIcon icon={category.icon} colour={category.color} />
+                  )}
+                  <ThemedText size="caption" color="textMuted" style={styles.shrink}>
+                    {about.join(' · ')}
+                  </ThemedText>
+                </View>
+              )}
               <View style={[styles.row, { gap: theme.spacing.xs }]}>
-                {category === null ? null : (
-                  <CategoryIcon icon={category.icon} colour={category.color} />
-                )}
+                <Icon name={kindIcons[summary.kind]} />
                 <ThemedText size="caption" color="textMuted" style={styles.shrink}>
-                  {about.join(' · ')}
+                  {origin}
                 </ThemedText>
               </View>
-            )}
-            <View style={[styles.row, { gap: theme.spacing.xs }]}>
-              <Icon name={kindIcons[summary.kind]} />
-              <ThemedText size="caption" color="textMuted" style={styles.shrink}>
-                {origin}
-              </ThemedText>
-            </View>
-            {states.length > 0 || standing.unsorted ? (
-              <View
-                testID="resume-marks"
-                style={[styles.row, styles.wrap, { gap: theme.spacing.sm }]}
-              >
-                <StandingBadges standing={standing} />
-                {summary.is_pinned ? <Icon name="pin.fill" color="accent" label="Épinglé" /> : null}
-                {summary.is_private ? <Icon name="lock.fill" label="Privé" /> : null}
+              {states.length > 0 || standing.unsorted ? (
+                <View
+                  testID="resume-marks"
+                  style={[styles.row, styles.wrap, { gap: theme.spacing.sm }]}
+                >
+                  <StandingBadges standing={standing} />
+                  {summary.is_pinned ? (
+                    <Icon name="pin.fill" color="accent" label="Épinglé" />
+                  ) : null}
+                  {summary.is_private ? <Icon name="lock.fill" label="Privé" /> : null}
+                </View>
+              ) : null}
+              <View style={[styles.row, { gap: theme.spacing.sm }]}>
+                <View style={styles.grow}>
+                  <ProgressBar
+                    percent={percent}
+                    colour={categoryColour(category?.color, theme.scheme, theme.colors.accent)}
+                    height="bar"
+                  />
+                </View>
+                <ThemedText size="caption" color="textMuted">
+                  {percentText(summary)}
+                </ThemedText>
               </View>
-            ) : null}
-            <View style={[styles.row, { gap: theme.spacing.sm }]}>
-              <View style={styles.grow}>
-                <ProgressBar
-                  percent={percent}
-                  colour={categoryColour(category?.color, theme.scheme, theme.colors.accent)}
-                  height="bar"
-                />
-              </View>
-              <ThemedText size="caption" color="textMuted">
-                {percentText(summary)}
-              </ThemedText>
-            </View>
-          </CoverCard>
-        </Pressable>
-      </ZoomLink>
+            </CoverCard>
+          </Pressable>
+        </ContextMenu>
+      </SwipeRow>
     </Landing>
   );
 }
