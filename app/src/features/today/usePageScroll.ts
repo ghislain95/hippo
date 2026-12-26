@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
+import { useCallback, useState } from 'react';
+import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Thread } from '@/ui/art/InkThread';
 import { useReveals } from '@/ui/motion/Reveal';
 import type { ScrollDistance } from '@/ui/motion/scroll';
 import { THREAD, tipOf } from '@/ui/motion/thread';
+import { useBetweenBars, type BetweenBars } from '@/ui/motion/useBetweenBars';
 import { AT_TOP } from '@/ui/motion/useDive';
 import { useFollowed } from '@/ui/motion/useFollowed';
 import { usePageEnd, type ScrolledPage } from '@/ui/motion/usePageEnd';
@@ -30,28 +30,17 @@ export function usePageScroll() {
   const { bar, greets, position, distance, passage } = scene;
   const reveals = useReveals(distance);
   const { measure, settle, stopped, touch } = reveals;
-  const { bottom } = useSafeAreaInsets();
-  const height = useRef<number | null>(null);
   const visible = useSharedValue(Number.NaN);
   const { thread, strokes, onContentSizeChange } = useThread(distance, passage, visible);
 
-  /** What shows of the page, between the two bars. */
-  const measureArea = useCallback(() => {
-    if (height.current !== null) {
-      const between = height.current - bar - bottom;
-      visible.set(between);
-      measure({ top: 0, height: between, under: bottom });
-    }
-  }, [measure, visible, bar, bottom]);
-  // The bars are told after the page is laid out.
-  useEffect(measureArea, [measureArea]);
-
-  const onLayout = useCallback(
-    (event: LayoutChangeEvent) => {
-      height.current = event.nativeEvent.layout.height;
-      measureArea();
-    },
-    [measureArea],
+  const onLayout = useBetweenBars(
+    useCallback(
+      (shown: BetweenBars) => {
+        visible.set(shown.height);
+        measure({ top: 0, ...shown });
+      },
+      [measure, visible],
+    ),
   );
   /** A finger on the page stops it on its way back to the top, and iOS may tell nothing of that. */
   const onTouchStart = useCallback(() => greets.set(false), [greets]);

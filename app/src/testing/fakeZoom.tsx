@@ -1,11 +1,13 @@
-// The two bricks that open a screen by growing (`ui/ZoomLink`, `ui/ContextMenu` with `opens`) draw
-// nothing in jest, their child included (cards-that-open design D9): their doubles draw the plain link
-// that `useZoom` asks for, and note what each screen grew from. Imported by tests only.
+// The bricks of the zoom of iOS (`ui/ZoomLink`, `ui/ContextMenu` with `opens`, `ui/ZoomTarget`) draw
+// nothing in jest, their child included (cards-that-open design D9): the doubles of the first two draw the
+// plain link that `useZoom` asks for, and note what each screen grew from. Imported by tests only.
 import { Link, type Href } from 'expo-router';
 import { screen, type RenderRouterResult } from 'expo-router/testing-library';
-import { useEffect, useId, type ReactElement } from 'react';
+import { useEffect, useId, type ComponentProps, type ReactElement } from 'react';
+import { View } from 'react-native';
 
 import { useZoom, type Opening } from '@/ui/zoom';
+import type { ZoomTarget as Target } from '@/ui/ZoomTarget';
 
 /** The label of each card drawn that a screen can grow from, by its source. */
 const sources = new Map<string, string>();
@@ -76,6 +78,10 @@ export function GrowingLink({ children, ...opening }: Opening & { children: Card
     </Link>
   );
 }
+
+/** What a screen grew into, named `zoom-target`. */
+export const ZoomTarget = ({ on, children }: ComponentProps<typeof Target>) =>
+  on ? <View testID="zoom-target">{children}</View> : children;
 
 /** « /item/[id] » with its parameters in their place. */
 function pathOf({ pathname, params }: Opening['href']): string {

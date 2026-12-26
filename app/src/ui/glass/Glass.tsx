@@ -12,6 +12,9 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
+/** Whether iOS has glass (26): the native bars then let what is under them through. */
+export const hasGlass = isGlassEffectAPIAvailable;
+
 /**
  * What a control that floats over the page is made of: the glass of iOS, in the theme of the app, which
  * may not be that of the iPhone; without it, or with iOS set to reduce transparency, a plain surface
@@ -21,7 +24,7 @@ type Props = {
 export function Glass({ children, radius, style }: Props) {
   const theme = useTheme();
   const reducedTransparency = useReducedTransparency();
-  if (isGlassEffectAPIAvailable() && !reducedTransparency) {
+  if (hasGlass() && !reducedTransparency) {
     return (
       <GlassView
         testID="glass"

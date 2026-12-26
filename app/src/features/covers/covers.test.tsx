@@ -352,8 +352,7 @@ describe('An item keeps its own ink pattern', () => {
     const [first, ...others] = await everywhere();
     expect(others).toEqual([first, first]);
 
-    // To read again, or it has no card any more.
-    await chooseFromMenu('Marquer comme lu');
+    // Opened, it is read: to read again, or it has no card any more.
     await settle();
     await chooseFromMenu('Marquer comme non lu');
     await settle();

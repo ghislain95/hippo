@@ -1,13 +1,34 @@
 import type { components } from '@/api/schema.gen';
 
 type ReadStatus = components['schemas']['ReadStatus'];
+type ItemSummary = components['schemas']['ItemSummary'];
 
 // The TypeScript replica of editing.NextReading (backend/internal/editing/progress.go), checked
 // by reading.test.ts, which recopies TestNextReading (progress_test.go) under the same names
-// (item-fiche design D4). A change of one side changes the other.
+// (item-fiche design D4). A change of one side changes the other. What the user is told of it, read or
+// left at a place (`isRead`, `placeKept`), is the app's alone (fiche-read design D1).
 
-/** The reading position from which a fiche is read (RG-75: 95 % of the scroll). */
+/** The reading position that is the end of a fiche (RG-75: 95 % of the scroll). */
 export const READ_THRESHOLD = 0.95;
+
+/** What is shown as 1 % or more: under it, a fiche was left at its very top. */
+export const PLACE_THRESHOLD = 0.005;
+
+/** Whether an item is read for the user (RG-75): opened, or marked as read. */
+export function isRead({ read_status }: Pick<ItemSummary, 'read_status'>): boolean {
+  return read_status !== 'to_read';
+}
+
+/** Whether an item has a place to go back to (RG-75): opened, its end not reached, and scrolled. */
+export function placeKept({
+  read_status,
+  read_progress,
+}: Pick<ItemSummary, 'read_status' | 'read_progress'>): boolean {
+  return read_status === 'in_progress' && read_progress >= PLACE_THRESHOLD;
+}
+
+/** Where a fiche was left, on the analysis it was measured on: what « Annuler » gives back (RG-75). */
+export type KeptPlace = { progress: number; analyzedAt: string };
 
 /** The reading of an item: its status, its position, and the dates the server keeps for them. */
 export type ReadingState = {

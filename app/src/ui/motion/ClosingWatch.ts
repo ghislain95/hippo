@@ -1,14 +1,15 @@
 import { useEffect } from 'react';
 
-import { useTransitionValues } from '@/ui/motion/useTransitionValues';
 import { useStackNavigation } from '@/ui/stackNavigation';
+
+import { useTransitionValues } from './useTransitionValues';
 
 /** How far a closing has gone once nobody holds it any more: iOS then runs to 1 at once. */
 const LET_GO = 0.9;
 
 /**
- * Tells that the fiche is going back into its card, half a second or so before iOS says that it has: the
- * tabs then come back with it (cards-that-open design D10). A fiche that is only pulled goes less far;
+ * Tells that a screen is going back into its card, half a second or so before iOS says that it has: the
+ * tabs then come back with it (cards-that-open design D10). A screen that is only pulled goes less far;
  * one let go too soon, or brought back, takes it back. A leaf (`useTransitionValues`).
  */
 export function ClosingWatch({ onChange }: { onChange: (closing: boolean) => void }): null {
@@ -18,8 +19,8 @@ export function ClosingWatch({ onChange }: { onChange: (closing: boolean) => voi
   const goingForward = movement?.goingForward;
   useEffect(() => {
     let closing = false;
-    // Covered by another fiche or by a `Modal`, it makes the same movement as it does closing. iOS tells
-    // this value when it changes only: until then, the fiche has just opened.
+    // Covered by another screen or by a `Modal`, it makes the same movement as it does closing. iOS tells
+    // this value when it changes only: until then, the screen has just opened.
     let covered = true;
     const stay = () => {
       closing = false;

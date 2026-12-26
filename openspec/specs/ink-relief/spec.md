@@ -1,12 +1,12 @@
 # ink-relief Specification
 
 ## Purpose
-Says which surfaces of the app stand above the page, by how much, and where the light comes from: three levels of shadow in ink, one level less for what is pressed, and on Aujourd'hui shadows that follow the sun of its scene. A shadow says nothing by itself: what it raises is already told by its place, its colour or its edge.
+Says which surfaces of the app stand above the page, by how much, and where the light comes from: three levels of shadow in ink, one level less for what is pressed, one more for what is held, and on Aujourd'hui shadows that follow the sun of its scene. A shadow says nothing by itself: what it raises is already told by its place, its colour or its edge.
 
 ## Requirements
 
 ### Requirement: Three levels of ink raise what opens on a page
-A surface that opens something on a page, or that holds rows together on it, SHALL cast a shadow of one of three levels: a **row** (a group of rows, those of « Courses » included, an access, the last row of a band), a **card** (an item of Aujourd'hui, the tile of a category), and what is **held** (the copy dragged in « Organiser »). Each level SHALL reach further below and be softer than the one before, in both themes, in the ink of the text in light and in black in dark; its edge or its lighter surface SHALL still tell the surface apart. A line written on the page, a form (Réglages and the pages of « Ta veille » included), a sheet, a control on glass, a card of the review and a card of « Plonger » MUST stay flat (ADR-0051, ADR-0057).
+A surface that opens something on a page, or that holds rows together on it, SHALL cast a shadow of one of three levels: a **row** (a group of rows, those of « Courses » included, an access, the last row of a band), a **card** (an item of Aujourd'hui, the tile of a category, a card of the review and the next one behind it), and what is **held** (the copy dragged in « Organiser », the card of the review under a finger). Each level SHALL reach further below and be softer than the one before, in both themes, in the ink of the text in light and in black in dark; its edge or its lighter surface SHALL still tell the surface apart. A line written on the page, a form (Réglages and the pages of « Ta veille » included), a sheet, a control on glass, the row of categories, the edge of the pile under the cards of the review and a card of « Plonger » MUST stay flat (ADR-0051, ADR-0057).
 
 #### Scenario: The three levels are told apart in both themes
 - **WHEN** the three levels are compared, in light then in dark
@@ -22,11 +22,16 @@ A surface that opens something on a page, or that holds rows together on it, SHA
 - **THEN** its copy is at the level of what is held, and the list under it does not change
 
 #### Scenario: What is flat stays flat
-- **WHEN** the events of the edition, a sheet, Réglages, a card of the review and « Plonger » are shown
+- **WHEN** the events of the edition, a sheet, Réglages, the row of categories, the edge of the pile and « Plonger » are shown
 - **THEN** none of them casts a shadow
 
+#### Scenario: The cards of the review are raised
+- **GIVEN** a review of three items, with one of them passed
+- **WHEN** it is shown in both themes
+- **THEN** the card in front and the next one are at the level of a card
+
 ### Requirement: What is pressed goes down one level
-While a finger holds it, a card SHALL have the shadow of a row, and a row SHALL have none; each SHALL have its own again once let go. A shadow MUST change at once and never be animated, with or without reduced motion (ADR-0051).
+While a finger holds it, a card SHALL have the shadow of a row, and a row SHALL have none; each SHALL have its own again once let go. A card of the review, which the finger lifts instead of pressing, SHALL go up to the level of what is held, and back. A shadow MUST NOT be animated itself, with or without reduced motion: it changes at once, or, for that card, the deeper one comes by its opacity alone (ADR-0051).
 
 #### Scenario: A held card goes down one level
 - **WHEN** a finger holds a card of « À lire » and an access of the shelves, then lets each go
@@ -40,8 +45,12 @@ While a finger holds it, a card SHALL have the shadow of a row, and a row SHALL 
 - **WHEN** a card of « À lire » is swiped to the side, then comes back
 - **THEN** its shadow stays around the place of the card, which the colour of the action fills
 
+#### Scenario: The card of the review goes up under the finger
+- **WHEN** a finger holds the card in front, then lets it go
+- **THEN** the shadow of what is held came by its opacity, then went, neither of the two shadows changing by itself
+
 ### Requirement: Relief has a limit
-A surface SHALL cast one shadow, in one layer. In a list of items, only the last row of a band SHALL cast one, whatever the number of rows, and it MUST NOT fall on the row above it. No other list SHALL raise its rows one by one (RG-131).
+A surface SHALL cast one shadow, in one layer; the card of the review SHALL have two, that of a card and that of what is held, seen together only while a finger holds it. In a list of items, only the last row of a band SHALL cast one, whatever the number of rows, and it MUST NOT fall on the row above it. No other list SHALL raise its rows one by one (RG-131).
 
 #### Scenario: Each surface casts one shadow
 - **WHEN** Aujourd'hui and the shelves are shown with all their blocks

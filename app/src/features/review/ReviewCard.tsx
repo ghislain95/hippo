@@ -16,6 +16,7 @@ import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useFocusWhen } from '@/ui/useFocusWhen';
+import { useReducedMotion } from '@/ui/useReducedMotion';
 import { ZoomLink } from '@/ui/ZoomLink';
 
 import { ReviewFiling, ReviewMeta, ReviewTags } from './ReviewParts';
@@ -35,18 +36,20 @@ type Props = {
 const ESSENTIAL_LINES = 6;
 /** The same of its other categories, whose names VoiceOver has all. */
 const OTHERS_LINES = 2;
-/** Before it turns grey (ms): a slow finger that takes the card sideways has started by then. */
+/** Before its drop of ink (ms): a slow finger that takes the card sideways has started by then. */
 const PRESS_DELAY = 200;
 
 /**
  * The card of an item of the review (RG-148, review-deck design D5): its picture, where it is filed,
  * its title, the essential of its fiche, its tags and how many sections the fiche has besides. The
  * whole card opens the fiche, which then offers « Corriger » and « Bien rangé »; seeing it changes
- * nothing of the item.
+ * nothing of the item. Held, it leans as a whole (`CardDeck`) instead of giving way; with reduced motion,
+ * where nothing leans, it turns grey.
  */
 export function ReviewCard({ entry, actions, takesFocus, place }: Props) {
   const theme = useTheme();
   const accessibilitySize = useAccessibilityTextSize();
+  const reducedMotion = useReducedMotion();
   const { summary } = entry;
   const { answered, value } = useFicheEntry(summary.id);
   const fiche = answered ? value?.item.fiche : undefined;
@@ -64,6 +67,7 @@ export function ReviewCard({ entry, actions, takesFocus, place }: Props) {
         role="button"
         accessibilityLabel={reviewCardLabel(entry, outline)}
         accessibilityValue={{ text: place }}
+        givesWay={false}
         pressDelay={PRESS_DELAY}
         {...menuAccessibility(actions)}
         onPressIn={() => setPressed(true)}
@@ -75,7 +79,7 @@ export function ReviewCard({ entry, actions, takesFocus, place }: Props) {
             padding: theme.spacing.lg,
             borderRadius: theme.radius.card,
             borderColor: theme.colors.border,
-            backgroundColor: pressed ? theme.colors.border : theme.colors.surface,
+            backgroundColor: pressed && reducedMotion ? theme.colors.border : theme.colors.surface,
           },
         ])}
       >

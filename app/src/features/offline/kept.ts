@@ -35,6 +35,13 @@ export type KeptCapture = {
 /** A page that is in the library, about to be, or both when the answer of its capture was lost. */
 export type KeptPage = { url: string; item: KeptItem | null; capture: KeptCapture | null };
 
+/**
+ * Whether what becomes of a page is about to be known: its capture is being sent, or its item has not
+ * reached the copy yet. Nothing of it can be removed meanwhile.
+ */
+export const isOnItsWay = ({ item, capture }: KeptPage): boolean =>
+  capture?.state === 'sending' || (item === null && capture?.state === 'accepted');
+
 /** Those of these pages that the copy or the queue knows, each under its URL as it was asked. */
 export async function keptPages(
   stores: Stores,
@@ -59,6 +66,55 @@ export async function keptPages(
     const capture = captures.get(page) ?? null;
     return item === null && capture === null ? [] : [{ url, item, capture }];
   });
+}
+
+/** What is known of one page, read when it is called; once it is answered, while it is on its way. */
+export async function keptPageOf(engine: SyncEngine, url: string): Promise<KeptPage | null> {
+  const stores = await engine.stores();
+  if (stores === null) {
+    return null;
+  }
+  let changed: () => void = () => undefined;
+  const stop = engine.onApplied(() => changed());
+  try {
+    for (;;) {
+      // Before the read: a change that comes during it is not missed.
+      const change = new Promise<void>((resolve) => {
+        changed = resolve;
+      });
+      const [page = null] = await keptPages(stores, [url], engine.isSending);
+      if (page === null || !isOnItsWay(page)) {
+        return page;
+      }
+      await change;
+    }
+  } finally {
+    stop();
+  }
+}
+
+/** The undoings under way, by page: nothing stays of one that is over. */
+const undoings = new WeakMap<SyncEngine, Map<string, Promise<boolean>>>();
+
+/**
+ * One undoing of a keeping at a time, whichever screen asks: another one meanwhile joins it, and is
+ * told the same (news-cards design D12).
+ */
+export function undoOnce(
+  engine: SyncEngine,
+  url: string,
+  undo: () => Promise<boolean>,
+): Promise<boolean> {
+  const underWay = undoings.get(engine) ?? new Map<string, Promise<boolean>>();
+  undoings.set(engine, underWay);
+  const page = normalizeUrl(url);
+  const before = underWay.get(page);
+  if (before !== undefined) {
+    return before;
+  }
+  const now = undo().finally(() => underWay.delete(page));
+  underWay.set(page, now);
+  return now;
 }
 
 /** The items of these normalised URLs, by it. */

@@ -2,7 +2,7 @@
 // Reanimated. jest plays no CSS animation: what is checked is the one it is given.
 import { act, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
-import { cubicBezier } from 'react-native-reanimated';
+import { cubicBezier, Easing } from 'react-native-reanimated';
 
 import { givenAnimation, resetReducedMotion } from '@/testing/motion';
 import { holdPress, liftPress, takeByScroll, touchDown, viewAt, wait } from '@/testing/press';
@@ -104,8 +104,12 @@ describe('What opens something answers with a drop of ink', () => {
     });
     // Dark where the finger is, light once spread, then gone.
     expect(stops()).toEqual({
-      from: { opacity: 0.28, transform: [{ scale: 0.05 }] },
-      '60%': { opacity: 0.12, transform: [{ scale: 1 }] },
+      from: {
+        opacity: 0.28,
+        transform: [{ scale: 0.05 }],
+        animationTimingFunction: 'linear',
+      },
+      '25%': { opacity: 0.12, transform: [{ scale: 1 }] },
       to: { opacity: 0, transform: [{ scale: 1 }] },
     });
     expect(styleOf(button('Le pain au levain')).transform).toEqual([{ scale: 0.97 }]);
@@ -134,6 +138,31 @@ describe('What opens something answers with a drop of ink', () => {
     expect(given).toMatchObject({ animationDuration: 480, animationFillMode: 'both' });
     expect(movements.drop.duration).toBeLessThan(500);
     expect(given.animationTimingFunction).toEqual(cubicBezier(...movements.press.curve));
+  });
+
+  test('A drop is dark for a moment only', async () => {
+    await render(<Card />);
+    await holdPress(button('Le pain au levain'));
+
+    const { animationDuration, animationName } = givenAnimation(
+      screen.getByTestId('ink-drop-circle', hidden),
+    )!;
+    const [[, start], [bend, spread], [, end]] = Object.entries(animationName!) as [
+      [string, ReturnType<typeof stops>[string]],
+      [string, ReturnType<typeof stops>[string]],
+      [string, ReturnType<typeof stops>[string]],
+    ];
+    // Its whole circle, at an even pace: Reanimated plays a curve at each step, and a soft end there
+    // would keep it dark.
+    const whole = (parseFloat(bend) / 100) * Number(animationDuration);
+    expect(whole).toBe(120);
+    expect(start).toMatchObject({ animationTimingFunction: 'linear' });
+    expect(spread.transform).toEqual([{ scale: 1 }]);
+    // Then it only fades, fast at first.
+    expect(end.transform).toEqual(spread.transform);
+    const softly = Easing.bezier(...movements.drop.curve).factory();
+    const left = 1 - softly(100 / (Number(animationDuration) - whole));
+    expect(left).toBeLessThan(0.25);
   });
 
   test('nothing of it is seen before the engine plays it', async () => {

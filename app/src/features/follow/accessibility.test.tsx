@@ -42,18 +42,24 @@ describe('Following is usable with VoiceOver and at any text size', () => {
   test('The focus follows the gesture', async () => {
     const app = await showFollowing(new FollowServer());
     await press(story('Lorme'));
+    await settle();
+    const button = control('Suivre');
     focused();
 
     await pressAndWait(control('Suivre'));
-    expect(focused()).toEqual(['Suivie, Dès la prochaine édition']);
+    // VoiceOver is not moved: what it is on reads what it has become.
+    expect(control('Suivie')).toBe(button);
+    expect(focused()).toEqual([]);
     await goBack();
     expect(story('Lorme').props.accessibilityLabel).toMatch(/, suivie$/);
     await press(story('Lorme'));
-    await settle(50);
+    await settle();
+    const done = control('Suivie');
     focused();
 
-    await pressAndWait(control('Ne plus suivre'));
-    expect(focused()).toEqual(['Suivre, Lorme']);
+    await pressAndWait(control('Suivie'));
+    expect(control('Suivre')).toBe(done);
+    expect(focused()).toEqual([]);
     await goBack();
     expect(story('Lorme').props.accessibilityLabel).not.toMatch(/suivie/);
 
@@ -121,7 +127,7 @@ describe('Following is usable with VoiceOver and at any text size', () => {
     ).toEqual(fontScale > 1.5 ? [undefined, undefined, undefined] : [3, 3, 3]);
     for (const title of [long, 'Corval', 'Valbrune']) {
       await press(story(title));
-      for (const name of ['Suivre', 'Ne plus suivre', 'Voir le fil']) {
+      for (const name of ['Suivre', 'Suivie', 'Voir le fil']) {
         for (const node of top().queryAllByRole('button', { name: new RegExp(`^${name}, `) })) {
           expect(tall(node)).toBe(true);
         }

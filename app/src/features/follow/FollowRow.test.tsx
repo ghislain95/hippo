@@ -1,21 +1,22 @@
-// Following an event from its screen (follow-screens, news-follow design D14): the gesture,
-// what the event says after it, what it says when it cannot follow, and the stop. On the app's real
+// Following an event from its screen (follow-screens, news-follow design D14, news-cards design D7): the
+// gesture in its bar, what its card says after it, or when it cannot follow, and the stop. On the app's real
 // routes, a real copy and a real queue; every title is fictitious.
 import { router } from 'expo-router';
-import { act } from 'expo-router/testing-library';
+import { act, within } from 'expo-router/testing-library';
 
 import { AccessibilityInfo } from 'react-native';
 
-import { anEdition } from '@/features/offline/__fixtures__/builders';
+import { anEdition, followHeadOf } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import { alertsShown, goBack, press } from '@/testing/renderApp';
+import { writeAnswers } from '@/testing/fakeWrites';
+import { alertsShown, goBack, press, settle } from '@/testing/renderApp';
 
 import {
   DAY,
-  focused,
   setFontScale,
   showEdition,
   story,
+  toastText,
   today,
   top,
 } from '@/features/edition/__fixtures__/edition';
@@ -60,14 +61,18 @@ describe('An event is followed from its screen', () => {
   test('An event is followed in one gesture', async () => {
     const app = await showFollowing(new FollowServer());
     await press(story('Corval'));
-    expect(shows('La suite, les matins où il y a du nouveau.')).toBe(true);
+    // Said to VoiceOver alone: the card says nothing of an event nobody follows.
+    expect(control('Suivre').props.accessibilityHint).toBe(
+      'La suite, les matins où il y a du nouveau.',
+    );
+    expect(top().queryByTestId('follow-box')).toBeNull();
 
     await pressAndWait(control('Suivre'));
 
     expect(followsSent(app)).toEqual([
       { method: 'POST', path: '/api/follows', body: creationOf(2) },
     ]);
-    expect([shows('Suivie'), shows(NEXT), offers('Ne plus suivre')]).toEqual([true, true, true]);
+    expect([shows('Suivie'), shows(NEXT), offers('Suivie')]).toEqual([true, true, true]);
     expect(offers('Suivre')).toBe(false);
   });
 
@@ -122,7 +127,7 @@ describe('An event is followed from its screen', () => {
     expect(corval().props.accessibilityLabel).toMatch(/, suivie, non lue$/);
     expect(shows('Suivie')).toBe(true);
     await press(corval());
-    expect([shows('Depuis le 15 décembre'), offers('Ne plus suivre')]).toEqual([true, true]);
+    expect([shows('Depuis le 15 décembre'), offers('Suivie')]).toEqual([true, true]);
   });
 });
 
@@ -132,12 +137,19 @@ describe('« Suivre » says when it cannot follow', () => {
       general: [anEvent('Lorme', 'Octet', 'La Dune')],
     });
     edition.general[0]!.articles = [refuses('Octet'), refuses('La Dune')];
-    await showFollowing(new FollowServer({ editions: [edition] }));
+    const app = await showFollowing(new FollowServer({ editions: [edition] }));
+    const refused = "Pas de suivi possible : ses médias refusent l'IA.";
 
     await press(story('Lorme'));
+    await settle();
+    expect(shows(refused)).toBe(true);
+    expect(announced()).not.toContain(refused);
+    await pressAndWait(control('Suivre'));
 
-    expect(shows("Pas de suivi possible : ses médias refusent l'IA.")).toBe(true);
-    expect(offers('Suivre')).toBe(false);
+    expect(announced()).toContain(refused);
+    expect(toastText()?.replaceAll('\u00a0', ' ')).toBe(refused);
+    expect(await app.follows.all()).toEqual([]);
+    expect(followsSent(app)).toEqual([]);
   });
 
   test('Ten follows leave no room', async () => {
@@ -149,9 +161,12 @@ describe('« Suivre » says when it cannot follow', () => {
     await pressAndWait(control('Suivre'));
     await goBack();
     await press(story('Corval'));
+    await settle();
+    // Said once it is met, not before.
+    expect(shows(LIMIT)).toBe(false);
 
     await pressAndWait(control('Suivre'));
-    expect(shows(LIMIT)).toBe(true);
+    expect(within(top().getByTestId('follow-box')).getByText(LIMIT)).toBeVisible();
     expect(announced()).toContain(LIMIT);
     await press(control('Voir les nouvelles suivies'));
     expect(app.pathname()).toBe('/follows');
@@ -178,7 +193,7 @@ describe('« Suivre » says when it cannot follow', () => {
     await sync(app);
 
     expect(shows(LIMIT)).toBe(false);
-    expect(shows('La suite, les matins où il y a du nouveau.')).toBe(true);
+    expect(offers('Suivre')).toBe(true);
   });
 
   test('A server without follows offers nothing to follow', async () => {
@@ -192,15 +207,15 @@ describe('« Suivre » says when it cannot follow', () => {
   });
 });
 
-describe('« Ne plus suivre » stops at once, and the follow can be taken up again', () => {
+describe('« Suivie » stops at once, and the follow can be taken up again', () => {
   test('A follow is stopped from its event', async () => {
     const lorme = followOf(DAY, 1);
     const server = new FollowServer({ follows: [lorme], down: true });
     const app = await showFollowing(server);
     await press(story('Lorme'));
-    expect(offers('Ne plus suivre')).toBe(true);
+    expect(offers('Suivie')).toBe(true);
 
-    await pressAndWait(control('Ne plus suivre'));
+    await pressAndWait(control('Suivie'));
     expect(alertsShown()).toEqual([]);
     expect(offers('Suivre')).toBe(true);
     await server.up(app);
@@ -217,7 +232,30 @@ describe('« Ne plus suivre » stops at once, and the follow can be taken up aga
     ).toBeVisible();
   });
 
-  test('a next step whose followed event the copy does not hold: « Ne plus suivre », then « Suivre »', async () => {
+  test('stopped while it is sent, the follow of the other iPhone is too', async () => {
+    const server = new FollowServer();
+    const app = await showFollowing(server);
+    await press(story('Corval'));
+    const held = app.writes.hold();
+    app.writes.answer(held.answer);
+    await pressAndWait(control('Suivre'));
+    await pressAndWait(control('Suivie'));
+    // At once, without waiting for the answer.
+    expect(offers('Suivre')).toBe(true);
+
+    const other = followOf(DAY, 2);
+    server.follows.push(other);
+    held.release(writeAnswers.ok(followHeadOf(other)));
+    await settle();
+    await settle();
+
+    expect(followsSent(app).slice(1)).toEqual([
+      { method: 'PATCH', path: `/api/follows/${other.id}`, body: { stopped: true } },
+    ]);
+    expect(offers('Suivre')).toBe(true);
+  });
+
+  test('a next step whose followed event the copy does not hold: « Suivie », then « Suivre »', async () => {
     const id = '01JFOLLOW00000000000000007';
     const step = anEvent('Lorme, la suite');
     step.follow = { id, since: '2026-12-14', previous: null };
@@ -228,17 +266,12 @@ describe('« Ne plus suivre » stops at once, and the follow can be taken up aga
     const app = await showFollowing(server);
     await press(story('Lorme, la suite'));
     expect(shows('Depuis le 14 décembre')).toBe(true);
-    focused();
 
-    await pressAndWait(control('Ne plus suivre'));
+    await pressAndWait(control('Suivie'));
     expect(offers('Suivre')).toBe(true);
-    expect(focused()).toEqual(['Suivre, Lorme, la suite']);
     await pressAndWait(control('Suivre'));
-    expect(offers('Ne plus suivre')).toBe(true);
-    expect(focused()).toEqual(['Suivie, Depuis le 14 décembre']);
-    await sync(app);
+    expect([offers('Suivie'), shows('Depuis le 14 décembre')]).toEqual([true, true]);
 
-    expect(focused()).toEqual([]);
     expect((await app.follows.all()).map(({ kind, followId }) => [kind, followId])).toEqual([
       ['stop', id],
       ['resume', id],
@@ -251,7 +284,7 @@ describe('« Ne plus suivre » stops at once, and the follow can be taken up aga
     await press(story('Lorme'));
 
     await pressAndWait(control('Suivre'));
-    await pressAndWait(control('Ne plus suivre'));
+    await pressAndWait(control('Suivie'));
     await pressAndWait(control('Suivre'));
     await server.up(app);
 
@@ -263,7 +296,7 @@ describe('« Ne plus suivre » stops at once, and the follow can be taken up aga
       { method: 'PATCH', path: `/api/follows/${id}`, body: { stopped: false } },
     ]);
     expect(server.follows.map(({ stopped_at }) => stopped_at)).toEqual([null]);
-    expect(offers('Ne plus suivre')).toBe(true);
+    expect(offers('Suivie')).toBe(true);
   });
 
   test('a follow refused at the replay is said once, and the event offers « Suivre » again', async () => {

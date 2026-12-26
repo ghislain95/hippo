@@ -4,7 +4,7 @@ import Animated from 'react-native-reanimated';
 
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
-import { useEntranceName } from './EntranceScope';
+import { useEntranceName, useEntranceWait } from './EntranceScope';
 import { entranceOf } from './movements';
 
 type Props = {
@@ -25,10 +25,11 @@ type Props = {
  */
 export function Entrance({ children, order = 0, style, ...props }: Props) {
   const name = useEntranceName();
+  const wait = useEntranceWait();
   const reducedMotion = useReducedMotion();
   // Decided once: another animation given later would play again.
   const [entering] = useState(() =>
-    name === null ? null : entranceOf(name, order, reducedMotion),
+    name === null ? null : entranceOf(name, order, reducedMotion, wait),
   );
   return (
     <Animated.View {...props} style={[style, entering]}>

@@ -83,7 +83,7 @@ function expectFloating(shown: Queries, testID: string, scheme: Scheme): void {
     height: 34 + 52 + spacing.xxl,
     backgroundImage: `linear-gradient(to top, ${page} 34px, ${page}00)`,
   });
-  const drawn = shown.getAllByTestId(/^(page-fade|[a-z-]+-(scroll|screen|bar|pager))$/, hidden);
+  const drawn = shown.getAllByTestId(/^(page-fade|[a-z-]+-(scroll|screen|bar))$/, hidden);
   const order = drawn.map((node) => String(node.props.testID));
   expect(order.slice(order.indexOf('page-fade') - 1)).toEqual([
     expect.stringMatching(/-(scroll|screen)$/),
@@ -116,8 +116,8 @@ describe('What floats at the bottom lets the page be read around it', () => {
     await showEdition({ general: stories(3) }, { themeChoice: scheme });
     await press(story('Actualité 2'));
     await phone();
-    await layOut(screen.getByTestId('story-pager'), 52);
-    expectFloating(inTop('today'), 'story-pager', scheme);
+    await layOut(screen.getByTestId('action-bar'), 52);
+    expectFloating(inTop('today'), 'action-bar', scheme);
   });
 
   test('The bar is at its place before the tabs are gone', async () => {
@@ -198,7 +198,12 @@ describe('What floats at the bottom lets the page be read around it', () => {
     expect(pace(fade())).toEqual(pace(styleOf(way())));
     expect(fade().transitionDuration).toBe(280);
 
+    // Once the night has risen, the fade, which is over the page and so over it, comes back only when
+    // that one is down.
+    await settle(600);
     await pressCard('Précédente');
+    expect([down(), fade().transform]).toEqual([[{ translateY: 0 }], [{ translateY: height }]]);
+    await settle(500);
     expect([down(), fade().transform]).toEqual([[{ translateY: 0 }], [{ translateY: 0 }]]);
     expect(way()).toHaveProp('pointerEvents', 'box-none');
     expect(screen.getByRole('button', { name: 'Bien rangé' })).toBeVisible();
@@ -247,14 +252,12 @@ describe('What floats at the bottom lets the page be read around it', () => {
     await showEdition({ general: stories(3) });
     await press(story('Actualité 2'));
     await setSafeArea({ bottom: 34, height: 874 });
-    await layOut(screen.getByTestId('story-pager'), 52);
+    await layOut(screen.getByTestId('action-bar'), 52);
 
     // iOS leaves the home indicator free under the content, which ends with as much as the bar.
     const last = top()
       .getByTestId('story-screen')
-      .queryAll(
-        (node) => /^Pas pour moi, /.test(String(node.props.accessibilityLabel)) || isRoom(node),
-      );
+      .queryAll((node) => node.props.testID === 'media-list' || isRoom(node));
     expect(last.map(isRoom)).toEqual([false, true]);
   });
 

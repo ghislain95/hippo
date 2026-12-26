@@ -1,5 +1,5 @@
-import { useState, useSyncExternalStore } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useRef, useState, useSyncExternalStore } from 'react';
+import { View, type TextInstance } from 'react-native';
 
 import { EXIT, isLaunchScreenHeld, onAppShown } from '@/features/launch/launchScreen';
 import { storiesOf } from '@/features/offline/editions';
@@ -8,19 +8,22 @@ import { DEFAULT_GESTURES, useGestures } from '@/features/offline/useGestures';
 import { useKeptPages } from '@/features/offline/useKept';
 import { InkStroke } from '@/ui/art/InkStroke';
 import { ThreadGap } from '@/ui/art/InkThread';
-import { tint } from '@/ui/colour';
-import { Icon } from '@/ui/Icon';
 import { EntranceScope } from '@/ui/motion/EntranceScope';
 import { Reveal, RevealColumn } from '@/ui/motion/Reveal';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
+import type { Bring } from '@/ui/useBring';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
+import { EditionEnd } from './EditionEnd';
 import { EditionSection } from './EditionSection';
+import { FollowCards } from './FollowCards';
 import { FollowedSection, hasFollowed } from './FollowedSection';
 import { LessProposal } from './LessProposal';
+import { createLines } from './lines';
+import { SettleLine } from './SettleLine';
 import type { Edition } from './stories';
 import { summaryOf } from './texts';
 
@@ -36,8 +39,12 @@ type Props = {
   /** What its end says, and what comes next. */
   end: string;
   next: string | null;
+  /** « J'ai terminé », of an edition to read. */
+  onFinish?: () => void;
   /** The edition of Aujourd'hui: the proposal of less room comes under its tech watch (RG-141). */
   proposes?: boolean;
+  /** For its lines, as its cards go by over it. */
+  bring: Bring;
 };
 
 /**
@@ -52,7 +59,9 @@ export function EditionView({
   wasShown = false,
   end,
   next,
+  onFinish,
   proposes = false,
+  bring,
 }: Props) {
   const theme = useTheme();
   const reducedMotion = useReducedMotion();
@@ -61,7 +70,9 @@ export function EditionView({
   // Read once for the edition too; the defaults until the copy answers.
   const gestures = useGestures('edition').value ?? DEFAULT_GESTURES.edition;
   const unread = storiesOf(edition).filter((story) => !stateOf(states, story).read).length;
-  const shared = { edition, states, gestures, reducedMotion, pages };
+  const [lines] = useState(createLines);
+  const endText = useRef<TextInstance>(null);
+  const shared = { edition, states, gestures, reducedMotion, pages, lines };
   return (
     <RevealColumn testID="edition-view" style={{ gap: theme.spacing.xl }}>
       <Reveal testID="edition-head" style={{ gap: theme.spacing.xxs }}>
@@ -85,26 +96,9 @@ export function EditionView({
         <EditionSection of="tech" stories={edition.tech} {...shared} />
       </Reveal>
       {proposes ? <LessProposal /> : null}
-      <View style={[styles.end, { gap: theme.spacing.xs }]}>
-        <View
-          style={{
-            padding: theme.spacing.md,
-            marginBottom: theme.spacing.xs,
-            borderRadius: theme.radius.pill,
-            backgroundColor: tint(theme.colors.success, theme.colors.background),
-          }}
-        >
-          <Icon name="checkmark" size="body" color="success" />
-        </View>
-        <ThemedText weight="semibold" style={styles.text}>
-          {end}
-        </ThemedText>
-        {next === null ? null : (
-          <ThemedText size="callout" color="textMuted" style={styles.text}>
-            {next}
-          </ThemedText>
-        )}
-      </View>
+      <EditionEnd ref={endText} end={end} next={next} onFinish={onFinish} />
+      <FollowCards madeAt={edition.made_at} lines={lines} end={endText} bring={bring} />
+      <SettleLine madeAt={edition.made_at} lines={lines} reducedMotion={reducedMotion} />
     </RevealColumn>
   );
 }
@@ -132,12 +126,3 @@ function EditionTitle({ title, wasShown }: { title: string; wasShown: boolean })
     </EntranceScope>
   );
 }
-
-const styles = StyleSheet.create({
-  end: {
-    alignItems: 'center',
-  },
-  text: {
-    textAlign: 'center',
-  },
-});

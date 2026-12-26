@@ -68,7 +68,14 @@ async function dockAt(
         roots,
         aiming: aiming === undefined ? null : `item:${aiming}`,
       },
-      { box: BOX, headerHeight: HEADER, visibleHeight: VISIBLE, barHeight: BUTTONS, ...layout },
+      {
+        box: BOX,
+        headerHeight: HEADER,
+        visibleHeight: VISIBLE,
+        barHeight: BUTTONS,
+        night: false,
+        ...layout,
+      },
     ),
   );
   return result.current;

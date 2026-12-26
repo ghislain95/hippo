@@ -6,7 +6,8 @@
 // process bounded in memory and time. A YouTube video is read from its canonical page, for its
 // title, channel, description and duration, in the same child, else from its oEmbed answer;
 // it has no transcript in V1 (RG-22, ADR-0037). An Instagram reel or post is read for the caption
-// its public embed page gives, else as a page (RG-104, ADR-0045). A note or an image has nothing
+// its public embed page gives, else as a page (RG-104, ADR-0045). A post of Reddit is never opened: its
+// address, or the redirect of its short one, gives its title (RG-154). A note or an image has nothing
 // to extract. It is the only domain that imports net/http, and the only package that imports
 // Readability, golang.org/x/net/html and the PDF reader (docs/dev/conventions-backend.md).
 //
@@ -20,8 +21,9 @@
 //
 // Private items are extracted like the others: the extraction asks the captured URL from its
 // own site, with its robots.txt for a kept article, and sends nothing else; for a video, the
-// canonical page and oEmbed of YouTube, and for a reel or a post, its embed page and its page, which
-// carry its id only (RG-92 exception). Nothing here talks to the AI (RG-12).
+// canonical page and oEmbed of YouTube, for a reel or a post, its embed page and its page, which
+// carry its id only, and for a post of Reddit, its short address alone, without its query (RG-92
+// exception). Nothing here talks to the AI (RG-12).
 package extraction
 
 import (
@@ -324,6 +326,10 @@ func (w *Worker) extract(ctx context.Context, userID string, item store.QueuedIt
 	}
 	// The host in the form of the provisional title (RG-26): the site name of a fallback.
 	l := link{title: item.Title, host: strings.ToLower(target.Hostname())}
+	reddit, isReddit := redditPostAt(target)
+	if isReddit {
+		l = redditLink(reddit, rawURL, item.Title)
+	}
 	var kept *keptLink
 	if item.Source == capture.SourceRSS {
 		known, err := w.store.KeptArticle(ctx, userID, item.NormalizedURL)
@@ -363,13 +369,16 @@ func (w *Worker) extract(ctx context.Context, userID string, item store.QueuedIt
 	}
 	id, isVideo := videoID(target)
 	post, isPost := capture.InstagramPostOf(target.Hostname(), target.Path)
-	// The pages asked, whatever the form captured.
+	// The pages asked, whatever the form captured. The one of a long address of Reddit is not, but a kept
+	// article follows the rules of its site all the same.
 	pages := []*url.URL{target}
 	switch {
 	case isVideo:
 		pages = []*url.URL{canonicalPage(id)}
 	case isPost:
 		pages = []*url.URL{embedPage(post), postPage(post)}
+	case isReddit && reddit.Code != "":
+		pages = []*url.URL{shortPage(reddit)}
 	}
 	// Once the attempt has started: its row counts the network outages.
 	for _, page := range pages {
@@ -379,6 +388,9 @@ func (w *Worker) extract(ctx context.Context, userID string, item store.QueuedIt
 	}
 	if isVideo {
 		return w.extractVideo(ctx, userID, item, id, kept, l, start)
+	}
+	if isReddit {
+		return w.extractReddit(ctx, userID, item, reddit, kept, l, start)
 	}
 	timeout := w.timeout
 	var embed embedAttempt
@@ -397,7 +409,7 @@ func (w *Worker) extract(ctx context.Context, userID string, item store.QueuedIt
 		// Both descriptors of the file are closed on every path; its data goes with them.
 		defer func() { _ = resp.PDF.Close() }() // no name, nothing to flush: a failure loses nothing
 	}
-	if next, ok := w.mayRead(ctx, userID, item, kept, resp.URL, l, start); !ok {
+	if next, ok := w.mayRead(ctx, userID, item, kept, lastAddress(resp), l, start); !ok {
 		return next
 	}
 	if err != nil {
@@ -427,6 +439,10 @@ func (w *Worker) extract(ctx context.Context, userID string, item store.QueuedIt
 		}
 	}
 
+	if post, ok := redditPostAt(resp.Location); ok {
+		w.write(ctx, userID, item, embed.mark(stoppedAt(post, resp.Status, rawURL, l)), start, true)
+		return stepNext
+	}
 	out := readBody(resp, l)
 	if out.needsPage || out.needsPDF {
 		if out.needsPDF {
@@ -627,8 +643,8 @@ func (k *keptLink) orLinkOnly(out outcome, l link) outcome {
 
 // mayRead asks the site of page whether the AI may read it, for an article kept from an edition; a nil
 // kept is any other link, which may be read. It is called before the first request, then on the last
-// address asked, whatever it answered and even when it did not: the fallback of a page is sent to the
-// AI too (news-keep design D3). When the site refuses, the item is written as a link alone; when the
+// address asked, or the post of Reddit it stopped before, whatever it answered and even when it did not:
+// the fallback of a page is sent to the AI too (news-keep design D3). When the site refuses, the item is written as a link alone; when the
 // network of the NAS is down or the worker stops, nothing is decided and the item waits. ok is false
 // then, and its extraction ends with next.
 func (w *Worker) mayRead(ctx context.Context, userID string, item store.QueuedItem, kept *keptLink, page *url.URL, l link, start time.Time) (next step, ok bool) {
@@ -770,8 +786,9 @@ func (w *Worker) logStoreError(ctx context.Context, msg, itemID string, err erro
 
 // downloadHost is the host a queued item would be downloaded from, in lower case, "" when its
 // extraction makes no request: a note, an image, a URL without host, a link whose previous
-// attempt never finished. A YouTube video is asked from www.youtube.com whatever its form, and an
-// Instagram reel or post from www.instagram.com.
+// attempt never finished, the long address of a post of Reddit, for which a kept article alone has a
+// robots.txt asked. A YouTube video is asked from www.youtube.com whatever its form, an Instagram reel or
+// post from www.instagram.com, and the short address of a post of Reddit from www.reddit.com.
 func downloadHost(item store.QueuedItem) string {
 	if item.Kind != "link" || item.URL == nil || item.AttemptStarted {
 		return ""
@@ -785,6 +802,12 @@ func downloadHost(item store.QueuedItem) string {
 	}
 	if _, ok := capture.InstagramPostOf(target.Hostname(), target.Path); ok {
 		return instagramHost
+	}
+	if post, ok := redditPostAt(target); ok {
+		if post.Code == "" {
+			return ""
+		}
+		return redditHost
 	}
 	return strings.ToLower(target.Hostname())
 }

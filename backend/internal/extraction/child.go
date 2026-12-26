@@ -214,8 +214,10 @@ var (
 // is not the child's.
 var childReasons = map[string]map[string]map[string]bool{
 	formatHTML: {
-		ModeFull:     {reasonOK: true},
-		ModeFallback: {reasonShort: true, reasonTooLarge: true, reasonNotHTML: true, reasonReadingFailed: true},
+		ModeFull: {reasonOK: true},
+		ModeFallback: {
+			reasonShort: true, reasonVerification: true, reasonTooLarge: true, reasonNotHTML: true, reasonReadingFailed: true,
+		},
 	},
 	formatPDF: {
 		ModeFull: {reasonOK: true},

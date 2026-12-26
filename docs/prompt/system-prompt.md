@@ -549,6 +549,8 @@ note_de_capture: …
 </ecran_montre>
 ```
 
+`titre_original` manque tant que le titre est le titre provisoire, l'hôte ou ce que dit l'adresse d'une publication Reddit (RG-26, RG-154) : `url` et `site` le disent déjà.
+
 `type_choisi` (une clé) et `catégorie_choisie` (un id) ne sont là que si l'utilisateur a corrigé ce champ à la main (RG-60) ; un élément renvoyé dans « À trier » n'a pas de `catégorie_choisie`. Une note et une image les portent aussi, après `extraction`. La note de capture reste la dernière ligne : elle peut en tenir plusieurs, dont les parties datées qu'ajoute un doublon (RG-04). C'est la seule consigne de l'utilisateur dans le message (RG-155), et elle est écrite telle quelle, en entier.
 
 **Balises imitées** : aucun texte venu d'une page ne peut fermer son bloc, ni ouvrir un faux `<element>` avec une fausse note. Au moment d'écrire le message, le `<` de `<element>`, `</contenu>`, `<fiche_actuelle>` et de toute autre balise du message (`<` ou `</`, casse sans importance ; avec une espace après le signe, seulement si la balise est fermée : `n < element && m` compare deux valeurs) devient `‹` partout, sauf dans `note_de_capture` : `url`, `site`, `titre_original`, `<contenu>` (le texte d'une note compris, car il peut être partagé depuis une page, RG-01), `<transcription>`, `<fiche_actuelle>` et `<passages_manquants>`. Le reste n'est pas échappé : cela altérerait le code. Dans la réponse, Hippo remet `<` à la place de ce `‹` avant tout contrôle, pour qu'un code qui contient une telle balise soit gardé à l'identique (RG-41). Le contenu enregistré ne change pas.

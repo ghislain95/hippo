@@ -33,9 +33,18 @@ export function originOf(item: Item): string | null {
     return originTexts.video;
   }
   if (extraction_mode === 'fallback') {
-    return originTexts.pagePreview;
+    return isUnopenedRedditPost(item) ? originTexts.redditPost : originTexts.pagePreview;
   }
   return fiche.template === 'tech_article' ? originTexts.article : originTexts.page;
+}
+
+/**
+ * Whether an item is a post of Reddit that Hippo named without opening it (RG-154): the server says so
+ * by its site name (`RedditPost.Site`), for a link that only leads to one too. A post captured before
+ * RG-154 has another one: its page was asked.
+ */
+export function isUnopenedRedditPost(item: Pick<Item, 'extraction_mode' | 'site_name'>): boolean {
+  return item.extraction_mode === 'fallback' && (item.site_name ?? '').startsWith('Reddit · ');
 }
 
 function instagramOrigin(

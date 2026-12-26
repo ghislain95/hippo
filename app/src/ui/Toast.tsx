@@ -22,6 +22,12 @@ const SHOWN_WITH_VOICEOVER_MS = 10_000;
 /** How long it takes to rise into place, and from how far below. */
 const RISE_MS = 180;
 
+/**
+ * After an action, how long what would undo it takes no touch: the second of a double touch on its
+ * button would.
+ */
+export const UNDO_AFTER_MS = 400;
+
 export type Toast = {
   /** What the action did, or why it did nothing. */
   text: string;
@@ -34,6 +40,8 @@ export type Toast = {
    * the second of a double touch would undo it. By default it answers at once.
    */
   undoAfter?: number;
+  /** What it is about, when something else may make it false: `useToastBack` then takes it away. */
+  about?: string;
 };
 
 const UNDO = 'Annuler';
@@ -42,6 +50,11 @@ const ShowContext = createContext<(toast: Toast) => void>(() => undefined);
 
 /** Shows a message at the bottom of the screen (`ToastProvider`); the same function at each render. */
 export const useToast = (): ((toast: Toast) => void) => useContext(ShowContext);
+
+const BackContext = createContext<(about: string) => void>(() => undefined);
+
+/** Takes away the message about this, when it is the one shown; never another one. */
+export const useToastBack = (): ((about: string) => void) => useContext(BackContext);
 
 const RoomContext = createContext<(id: string, height: number) => void>(() => undefined);
 
@@ -112,6 +125,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
+  const takeBack = useCallback(
+    (about: string) => setShown((before) => (before?.about === about ? null : before)),
+    [],
+  );
+
   const undo = useCallback((toast: Toast) => {
     clearTimeout(timer.current);
     setShown(null);
@@ -120,20 +138,22 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   return (
     <ShowContext.Provider value={show}>
-      <RoomContext.Provider value={keepRoom}>
-        <View style={styles.fill}>
-          {children}
-          {shown === null ? null : (
-            <ToastView
-              key={shown.key}
-              toast={shown}
-              room={Math.max(0, ...rooms.values())}
-              onUndo={undo}
-              onClose={() => setShown(null)}
-            />
-          )}
-        </View>
-      </RoomContext.Provider>
+      <BackContext.Provider value={takeBack}>
+        <RoomContext.Provider value={keepRoom}>
+          <View style={styles.fill}>
+            {children}
+            {shown === null ? null : (
+              <ToastView
+                key={shown.key}
+                toast={shown}
+                room={Math.max(0, ...rooms.values())}
+                onUndo={undo}
+                onClose={() => setShown(null)}
+              />
+            )}
+          </View>
+        </RoomContext.Provider>
+      </BackContext.Provider>
     </ShowContext.Provider>
   );
 }

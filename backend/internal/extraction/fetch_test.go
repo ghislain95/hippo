@@ -280,6 +280,42 @@ func TestFetchModes(t *testing.T) {
 		}
 	})
 
+	t.Run("the first answer is given back in redirect mode, its target never asked nor its body read", func(t *testing.T) {
+		const link, target = "https://short.example.com/a", "https://long.example.com/b?c=d"
+		cases := []struct {
+			name     string
+			status   int
+			location string // as sent
+			want     string // "" for none
+		}{
+			{"a redirect", http.StatusFound, target, target},
+			{"a permanent redirect to an address of the same site", http.StatusPermanentRedirect, "/b", "https://short.example.com/b"},
+			{"a redirect without target", http.StatusFound, "", ""},
+			{"a page", http.StatusOK, "", ""},
+			{"a page with the header of a redirect", http.StatusOK, target, ""},
+			{"an error", http.StatusNotFound, "", ""},
+		}
+		for _, tc := range cases {
+			w, _, _, fetch := setup(t)
+			w.page("https://long.example.com/b", "text/html", fixture(t, "article.html"))
+			w.handle(link, unfinished(tc.status, tc.location))
+			resp, err := fetch(ctx, link, extraction.FetchRequest{Timeout: 5 * time.Second, Accept: "text/html", Mode: extraction.ModeRedirect})
+			if err != nil || resp.Status != tc.status || resp.Body != nil || resp.URL == nil || resp.URL.String() != link {
+				t.Errorf("%s: status %d, body of %d bytes, URL %v, %v; want %d, no body, the address asked", tc.name, resp.Status, len(resp.Body), resp.URL, err, tc.status)
+			}
+			got := ""
+			if resp.Location != nil {
+				got = resp.Location.String()
+			}
+			if got != tc.want {
+				t.Errorf("%s: target %q, want %q", tc.name, got, tc.want)
+			}
+			if asked := w.requested(); len(asked) != 1 || w.lookups.Load() != 1 {
+				t.Errorf("%s: requests %q and %d host lookups, want the first address alone", tc.name, asked, w.lookups.Load())
+			}
+		}
+	})
+
 	t.Run("a deadline of the call is a timeout, never a stop", func(t *testing.T) {
 		w, _, _, fetch := setup(t)
 		const link = "https://slow.example.com/page"

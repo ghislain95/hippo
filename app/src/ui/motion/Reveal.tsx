@@ -11,6 +11,7 @@ import {
 import Animated, {
   useAnimatedReaction,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withTiming,
   type SharedValue,
@@ -83,10 +84,14 @@ type Part = {
 
 export type Reveals = {
   position: ScrollDistance;
+  /** Its parts enter; false, they are simply there, and only what follows its own place is told it. */
+  enters: boolean;
   /** How far the screen was from its top when it last stopped, as JavaScript was told. */
   stoppedAt: ScrollDistance;
   /** The parts tell where they are, each time they are laid out, and in which column of the screen's. */
   placed: (part: Part, place: Place, column?: Column | null) => void;
+  /** The same, of a view that is never hidden (`useComingIn`). */
+  placedStill: (part: Part, place: Place, column: Column | null) => void;
   /** A column inside the one of the screen is laid out elsewhere: its parts with it. */
   columnMoved: () => void;
   /** To tell a view where it is in the content, until the function it gives back is called. */
@@ -107,7 +112,7 @@ export type Reveals = {
 };
 
 /** Outside React: where a part is, and whether it waits, draw nothing. */
-function createReveals(position: ScrollDistance, stoppedAt: SharedValue<number>) {
+function createReveals(position: ScrollDistance, stoppedAt: SharedValue<number>, enters: boolean) {
   const places = new Map<Part, Place & { column: Column | null }>();
   const followed = new Set<Followed>();
   /** Those decided for: once each, at the opening. */
@@ -152,8 +157,15 @@ function createReveals(position: ScrollDistance, stoppedAt: SharedValue<number>)
     find();
   };
 
+  const placed = (part: Part, place: Place, column: Column | null = null) => {
+    const at = { ...place, column };
+    places.set(part, at);
+    look(at, part);
+  };
+
   return {
     position,
+    enters,
     stoppedAt,
     /** VoiceOver does not run. */
     allow: () => {
@@ -162,10 +174,10 @@ function createReveals(position: ScrollDistance, stoppedAt: SharedValue<number>)
         places.forEach(look);
       }
     },
-    placed: (part: Part, place: Place, column: Column | null = null) => {
-      const placed = { ...place, column };
-      places.set(part, placed);
-      look(placed, part);
+    placed,
+    placedStill: (part: Part, place: Place, column: Column | null) => {
+      decided.add(part);
+      placed(part, place, column);
     },
     columnMoved: lookAgain,
     find,
@@ -202,12 +214,13 @@ function createReveals(position: ScrollDistance, stoppedAt: SharedValue<number>)
  * the default: a part is hidden only when, at the opening, it was laid out wholly below the visible
  * area and is no taller than it, before any scroll, and neither with reduced motion nor with
  * VoiceOver. The screen says when it is laid out (`measure`), when a finger takes it (`touch`), where
- * it is let go or stops (`stopped`), and calls `settle` before it scrolls itself.
+ * it is let go or stops (`stopped`), and calls `settle` before it scrolls itself. `enters` false, for good:
+ * nothing is ever hidden, and the page only says where it is to what follows its own place (`useComingIn`).
  */
-export function useReveals(position: ScrollDistance): Reveals {
+export function useReveals(position: ScrollDistance, enters = true): Reveals {
   const reducedMotion = useReducedMotion();
   const stoppedAt = useSharedValue(0);
-  const [reveals] = useState(() => createReveals(position, stoppedAt));
+  const [reveals] = useState(() => createReveals(position, stoppedAt, enters));
 
   useEffect(() => {
     if (reducedMotion) {
@@ -289,6 +302,31 @@ export function usePlaceInPage(): Pick<Followed, 'top' | 'rank'> & Pick<ViewProp
   return { top: view.top, rank: view.rank, onLayout };
 }
 
+/**
+ * How far a view has come into a page over its lower edge, in points, on the UI thread: less than 0 while
+ * it is under it, not a number until it is laid out, null outside a `RevealScope`. For what follows its
+ * own place on the screen (`useTide`). `onLayout` goes to the view, whose parent is the one of a part
+ * (`Reveal`). It is never hidden.
+ */
+export function useComingIn(): { into: ScrollDistance | null } & Pick<ViewProps, 'onLayout'> {
+  const reveals = useContext(RevealsContext);
+  const column = useContext(ColumnContext);
+  const showsAt = useSharedValue(Number.NaN);
+  const waits = useSharedValue(false);
+  const entered = useSharedValue(1);
+  const [part] = useState<Part>(() => ({ showsAt, waits, entered }));
+  const position = reveals === null ? null : reveals.position;
+  const told = useDerivedValue(() => (position === null ? 0 : position.get()) - showsAt.get());
+  // Reanimated's own never changes; its mock gives another one at each drawing.
+  const [into] = useState<ScrollDistance>(told);
+  const onLayout = useCallback(
+    ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
+      reveals?.placedStill(part, { y: layout.y, height: layout.height }, column),
+    [reveals, part, column],
+  );
+  return { into: reveals === null ? null : into, onLayout };
+}
+
 type Props = {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -309,12 +347,12 @@ export const usePart = () => useContext(PartContext);
 
 /**
  * A part that rises into place and fades in when the user first scrolls to it, once; outside a
- * `RevealScope`, it is simply there. Its parent is the column `VisibleArea.top` tells, or a
+ * `RevealScope`, or in one whose parts do not enter, it is simply there. Its parent is the column `VisibleArea.top` tells, or a
  * `RevealColumn` in it.
  */
 export function Reveal(props: Props) {
   const reveals = useContext(RevealsContext);
-  return reveals === null ? <View {...props} /> : <Revealed reveals={reveals} {...props} />;
+  return reveals?.enters ? <Revealed reveals={reveals} {...props} /> : <View {...props} />;
 }
 
 function Revealed({ reveals, children, style, onLayout, ...props }: Props & { reveals: Reveals }) {

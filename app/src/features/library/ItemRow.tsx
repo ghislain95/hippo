@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { CoverImage } from '@/features/covers/CoverImage';
 import { coverOf } from '@/features/covers/coverOf';
 import type { LibraryEntry } from '@/features/offline/queries';
+import { isRead, placeKept } from '@/features/offline/reading';
 import { CategoryIcon } from '@/ui/CategoryIcon';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/motion/Pressable';
@@ -73,12 +74,7 @@ export const ItemRow = memo(function ItemRow({ entry, q, first = false, last = f
         <CategoryIcon icon={category.icon} colour={category.color} depth={0} />
       )}
       <View testID="row-texts" style={[styles.texts, { gap: theme.spacing.xxs }]}>
-        <HighlightedTitle
-          title={summary.title}
-          q={q}
-          lines={2}
-          muted={summary.read_status === 'read'}
-        />
+        <HighlightedTitle title={summary.title} q={q} lines={2} muted={isRead(summary)} />
         <ThemedText size="caption" color="textMuted" numberOfLines={large ? undefined : 1}>
           {rowMeta(entry)}
         </ThemedText>
@@ -121,12 +117,12 @@ function Marks({ summary }: { summary: LibraryEntry['summary'] }) {
           }}
         />
       ) : null}
-      {summary.read_status === 'in_progress' ? (
+      {placeKept(summary) ? (
         <ThemedText size="caption" color="textMuted">
           {percentText(summary)}
         </ThemedText>
       ) : null}
-      {summary.read_status === 'read' ? <Icon name="checkmark" label="Lu" /> : null}
+      {isRead(summary) ? <Icon name="checkmark" label="Lu" /> : null}
       {summary.is_pinned ? <Icon name="pin.fill" color="accent" label="Épinglé" /> : null}
       {summary.is_private ? <Icon name="lock.fill" label="Privé" /> : null}
     </>

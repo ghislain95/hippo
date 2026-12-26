@@ -1,23 +1,19 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { tell } from '@/features/classification/dialogs';
 import { followTexts } from '@/features/follow/texts';
 import { useFollow } from '@/features/follow/useFollow';
+import { followOf } from '@/features/follow/view';
 import { markedStory, useStoryMarks, type StoryState } from '@/features/offline/useEditions';
+import { useFollowActions } from '@/features/offline/useFollows';
 import { useKeeping, type KeptPages } from '@/features/offline/useKept';
 import { useSyncSelector } from '@/features/offline/useSyncState';
-import { useToast } from '@/ui/Toast';
+import { UNDO_AFTER_MS, useToast, useToastBack } from '@/ui/Toast';
 
-import { acceptsAi, keptOf, keptView, proposedArticle } from './keep';
-import type { Edition, EditionStory } from './stories';
-import {
-  dismissedText,
-  doneTexts,
-  keptText,
-  storyActions,
-  type StoryAction,
-  type StoryActionKey,
-} from './storyActions';
+import { acceptsAi, keptOf, proposedArticle } from './keep';
+import { storyKey } from './navigation';
+import type { Edition, EditionStory, NamedArticle } from './stories';
+import { dismissedText, doneTexts, keptText, storyActions, type StoryAction } from './storyActions';
 import { useUndoKeep } from './useUndoKeep';
 
 type Options = {
@@ -27,8 +23,17 @@ type Options = {
   state: StoryState;
   /** The pages of the edition in the library, or about to be; null until it is known. */
   pages: KeptPages | null;
+  /** The medium chosen in « Autre média », that « Garder » keeps; the one proposed without it. */
+  chosen?: NamedArticle | null;
+  /** « Annuler » of a dismissal puts the event back read, whatever it was: on its card. */
+  putsBackRead?: boolean;
   /** The event was just dismissed here: its line leaves the list. */
   onDismissed?: () => void;
+  /**
+   * « Annuler » was touched in the message of an action done here: the event it was done to
+   * (`storyKey`), which may not be the one here since. Not once this screen is left.
+   */
+  onUndone?: (key: string) => void;
 };
 
 export type StoryActions = {
@@ -36,12 +41,10 @@ export type StoryActions = {
   /**
    * Does an action and says it, with « Annuler » (edition-redesign design D9, D10); one that
    * cannot be done says why and does nothing. Resolves whether it was done. `quiet`: what it did
-   * is shown elsewhere, without a message (the envelope in the bar of the screen of an event).
+   * is shown elsewhere, without a message (« Non lue », in the bar of actions).
    */
   run: (action: StoryAction, options?: { quiet?: boolean }) => Promise<boolean>;
 };
-
-const NO_PAGE = { url: '', item: null, capture: null };
 
 /** An « Annuler » that the iPhone could not keep says so, as the gesture itself does. */
 function told(undone: Promise<unknown>): void {
@@ -49,7 +52,7 @@ function told(undone: Promise<unknown>): void {
 }
 
 /**
- * The actions of an event, bound (D9): read, unread, dismiss through the queue of the marks
+ * The actions of an event, bound (D9): read, unread, dismiss, put back through the queue of the marks
  * (`useStoryMarks`); keep through the capture path of « Garder » with the article proposed, unkeep
  * through `useUndoKeep`; follow and unfollow through `useFollow`. The swipes, the long-press menu
  * and VoiceOver all run these.
@@ -59,16 +62,28 @@ export function useStoryActions({
   edition,
   state,
   pages,
+  chosen = null,
+  putsBackRead = false,
   onDismissed,
+  onUndone,
 }: Options): StoryActions {
   const marks = useStoryMarks();
   const { keep } = useKeeping();
   const show = useToast();
+  const takeBack = useToastBack();
   const offline = useSyncSelector((sync) => sync.kind === 'offline');
   const follow = useFollow(story, edition);
+  const { stopOf, resumeOf } = useFollowActions();
+  const { undo: unkeep } = useUndoKeep();
   const kept = pages === null ? null : keptOf(story, pages);
-  const { undone: unkeep } = useUndoKeep(kept?.page ?? NO_PAGE, () => undefined);
-  const canUndoKeep = kept === null ? false : keptView(kept, { offline }).canUndo;
+  // The latest: « Annuler » comes long after the drawing its action was done in.
+  const toldUndone = useRef(onUndone);
+  useEffect(() => {
+    toldUndone.current = onUndone;
+    return () => {
+      toldUndone.current = undefined;
+    };
+  }, [onUndone]);
 
   const actions = useMemo(
     () =>
@@ -77,31 +92,11 @@ export function useStoryActions({
         markable: story.id !== undefined,
         state,
         kept,
-        canUndoKeep,
         offline,
         follow: follow.state,
       }),
-    [canUndoKeep, follow.state, kept, offline, state, story],
+    [follow.state, kept, offline, state, story],
   );
-
-  // The latest of everything: « Annuler » runs after the event has changed.
-  const latest = useRef<{
-    actions: StoryAction[];
-    run: (action: StoryAction, quiet: boolean) => Promise<boolean>;
-  }>(null);
-
-  const undoBy = useCallback(
-    (key: StoryActionKey) => () => {
-      const action = latest.current?.actions.find((one) => one.key === key);
-      if (action !== undefined) {
-        void latest.current?.run(action, true);
-      }
-    },
-    [],
-  );
-
-  // « Ne plus garder » asked while the capture is on its way: done once it is answered.
-  const awaited = useRef<{ quiet: boolean } | null>(null);
 
   const run = useCallback(
     async (action: StoryAction, quiet: boolean): Promise<boolean> => {
@@ -109,16 +104,23 @@ export function useStoryActions({
         show({ text: action.reason });
         return false;
       }
-      if (action.later === true) {
-        awaited.current = { quiet };
-        return false;
-      }
-      const say = (text: string, undo: () => void) => {
+      const key = storyKey(edition, story);
+      // Each `undo` carries what it undoes: another event may be in front by then, or none.
+      const say = (text: string, undo: () => void, about?: string) => {
         if (!quiet) {
-          show({ text, undo });
+          show({
+            text,
+            about,
+            undoAfter: UNDO_AFTER_MS,
+            undo: () => {
+              toldUndone.current?.(key);
+              undo();
+            },
+          });
         }
       };
       const marked = markedStory(edition, story);
+      const dismissal = `dismissal ${JSON.stringify(marked)}`;
       try {
         switch (action.key) {
           case 'read':
@@ -135,30 +137,40 @@ export function useStoryActions({
             if (marked === null) {
               return false;
             }
-            const before = state.read;
+            const before = putsBackRead || state.read;
             await marks.dismiss(marked);
             onDismissed?.();
             const followed = follow.state.kind === 'followed' || follow.state.kind === 'waiting';
-            say(dismissedText(story, followed), () => told(marks.putBack(marked, before)));
+            say(
+              dismissedText(story, followed),
+              () => told(marks.putBack(marked, before)),
+              dismissal,
+            );
             return true;
           }
+          case 'putBack':
+            if (marked === null) {
+              return false;
+            }
+            // Still read, and without a message: the state of its card says it. That of the dismissal
+            // is no longer true.
+            await marks.putBack(marked);
+            takeBack(dismissal);
+            return true;
           case 'keep': {
-            const named = proposedArticle(story);
+            const named = chosen ?? proposedArticle(story);
             if (named === null) {
               return false;
             }
-            await keep(named.article.url);
-            say(
-              offline
-                ? doneTexts.keptHere
-                : keptText(named.name, acceptsAi(named.article) === true),
-              undoBy('unkeep'),
-            );
+            const { url } = named.article;
+            await keep(url);
+            const accepts = acceptsAi(named.article) === true;
+            say(keptText(named.name, { accepts, offline }), () => void unkeep(url));
             return true;
           }
           case 'unkeep': {
             const url = kept?.named.article.url;
-            if (url === undefined || !(await unkeep())) {
+            if (url === undefined || !(await unkeep(url))) {
               return false;
             }
             say(doneTexts.unkept, () => told(keep(url)));
@@ -166,17 +178,24 @@ export function useStoryActions({
           }
           case 'follow':
           case 'unfollow': {
-            const outcome = await (action.key === 'follow' ? follow.follow() : follow.unfollow());
+            const follows = action.key === 'follow';
+            const outcome = await (follows ? follow.follow() : follow.unfollow());
+            const full = () => show({ text: followTexts.limit });
             if (outcome === 'limit') {
-              show({ text: followTexts.limit });
+              full();
             }
             if (outcome !== 'kept') {
               return false;
             }
-            say(
-              action.key === 'follow' ? doneTexts.followed : doneTexts.unfollowed,
-              undoBy(action.key === 'follow' ? 'unfollow' : 'follow'),
-            );
+            // Found again at the touch: the server may have answered with that of the other iPhone.
+            const find = followOf(edition, story);
+            if (follows) {
+              say(doneTexts.followed, () => told(stopOf(find)));
+            } else {
+              say(doneTexts.unfollowed, () =>
+                told(resumeOf(find).then((room) => (room ? undefined : full()))),
+              );
+            }
             return true;
           }
         }
@@ -187,6 +206,7 @@ export function useStoryActions({
       }
     },
     [
+      chosen,
       edition,
       follow,
       keep,
@@ -194,34 +214,16 @@ export function useStoryActions({
       marks,
       offline,
       onDismissed,
+      putsBackRead,
+      resumeOf,
       show,
       state.read,
+      stopOf,
       story,
-      undoBy,
+      takeBack,
       unkeep,
     ],
   );
-
-  useLayoutEffect(() => {
-    latest.current = { actions, run };
-  });
-
-  // What was on its way is answered: the awaited « Ne plus garder » is done, or says why not; an
-  // article no longer kept leaves nothing to do.
-  useEffect(() => {
-    const asked = awaited.current;
-    if (asked === null) {
-      return;
-    }
-    const unkeepNow = actions.find((one) => one.key === 'unkeep');
-    if (unkeepNow?.later === true) {
-      return;
-    }
-    awaited.current = null;
-    if (unkeepNow !== undefined) {
-      void run(unkeepNow, asked.quiet);
-    }
-  }, [actions, run]);
 
   return useMemo(
     () => ({ actions, run: (action, options) => run(action, options?.quiet ?? false) }),

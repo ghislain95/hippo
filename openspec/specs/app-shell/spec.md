@@ -307,11 +307,11 @@ The main button SHALL be filled with ink in the light theme and with ivory in th
 - **THEN** each has a vermilion dot, « À lire » is read for the first, and the label of the second still says it is not read
 
 ### Requirement: Titles are in the title font
-The titles of the screens, of the fiches, of their sections, of the cards of the review and of the messages, and the name of a category on its tile, SHALL be in Instrument Serif, embedded in the app, never downloaded; every other text, the title of an item in a list, card or row, included, SHALL stay in the iPhone's font. Without that font a title SHALL still be written in full, in bold, in the iPhone's font.
+The titles of the screens, of the fiches, of their sections, of the cards of the review and of the messages, the name of a category on its tile and the sentence of the sea of the library SHALL be in Instrument Serif, embedded in the app, never downloaded; every other text, the title of an item in a list, card or row, included, SHALL stay in the iPhone's font. Without that font a title SHALL still be written in full, in bold, in the iPhone's font.
 
 #### Scenario: Titles and texts have each their font
 - **WHEN** Aujourd'hui, the shelves of the library, a fiche with its sections, the review and an empty state are shown
-- **THEN** their titles and the names on the tiles are in Instrument Serif, and their other texts are not
+- **THEN** their titles, the names on the tiles and the sentence of the sea are in Instrument Serif, and their other texts are not
 
 #### Scenario: A title without its font is still a bold title
 - **WHEN** a title is drawn

@@ -147,7 +147,10 @@ export const deckTexts = {
 } as const;
 
 /** The place of the card shown: « 3 sur 12 ». */
-export const placeText = (place: number, count: number) => `${place} sur ${count}`;
+export const placeText = (place: number, count: number) => `${place}${ofCards(count)}`;
+
+/** What follows the place of the card: the number before it rolls. */
+export const ofCards = (count: number) => ` sur ${count}`;
 
 /** « 2 propositions non traitées reviendront à la prochaine revue. » (RG-73); null without any. */
 export function untreatedText(count: number): string | null {

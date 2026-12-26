@@ -16,7 +16,7 @@ import {
   type Edition,
 } from '@/features/offline/editions';
 import type { FollowWrites, QueuedFollowWrite } from '@/features/offline/queue/FollowWrites';
-import type { Stores } from '@/features/offline/sync';
+import type { Stores, SyncEngine } from '@/features/offline/sync';
 
 export type FollowHead = components['schemas']['FollowHead'];
 export type Follow = components['schemas']['Follow'];
@@ -207,6 +207,99 @@ export function followOfStep(
   { follow }: { follow?: { id: string } | null },
 ): ShownFollow | null {
   return follow == null ? null : (follows.find(({ id }) => id === follow.id) ?? null);
+}
+
+/** Finds what is followed of one event among those shown. */
+export type FindFollow = (follows: readonly ShownFollow[]) => ShownFollow | null;
+
+/**
+ * « Annuler » of « Suivre » (news-cards design D12): stops what is followed of an event when it is
+ * called, whatever identifier it was followed under. Shown at once; but while its creation is on its
+ * way, the server may answer with the follow the other iPhone had made, and what was queued under ours
+ * is dropped (`FollowWrites.replace`): that one is then stopped. What waits for the network does not
+ * hold it. `already` is what was just stopped of the event.
+ */
+export async function stopFollowOf(
+  engine: SyncEngine,
+  find: FindFollow,
+  already: string | null = null,
+): Promise<void> {
+  let changed: () => void = () => undefined;
+  const unsubscribe = engine.onApplied(() => changed());
+  let sending = true;
+  const watch = () => {
+    sending = true;
+    const ended = () => {
+      sending = false;
+      changed();
+    };
+    engine.idle().then(ended, ended);
+  };
+  watch();
+  let stopped = already;
+  try {
+    for (;;) {
+      // Before the read: a change that comes during it is not missed.
+      const change = new Promise<void>((resolve) => {
+        changed = resolve;
+      });
+      const last = !sending;
+      const follow = find(await engine.follows());
+      if (follow === null) {
+        return;
+      }
+      if (follow.stoppedAt === null) {
+        if (follow.id === stopped) {
+          // Followed again since.
+          return;
+        }
+        await engine.changeFollow(follow.id, true);
+        stopped = follow.id;
+        watch();
+      } else if (follow.sent || last) {
+        return;
+      } else {
+        await change;
+      }
+    }
+  } finally {
+    unsubscribe();
+  }
+}
+
+/**
+ * « Ne plus suivre »: answers once the stop is kept on the iPhone. While the creation is on its way,
+ * it is then seen through as `stopFollowOf` does; if that cannot be kept, the event says it is
+ * followed.
+ */
+export async function stopFollow(engine: SyncEngine, id: string): Promise<void> {
+  // Before the stop: the answer may replace this identifier at any time.
+  const follow = (await engine.follows()).find((shown) => shown.id === id);
+  await engine.changeFollow(id, true);
+  const origin = follow?.origin ?? null;
+  if (origin === null || follow?.sent === true) {
+    return;
+  }
+  const find: FindFollow = (follows) =>
+    follows.find((shown) => sameOrigin(shown.origin, origin)) ?? null;
+  stopFollowOf(engine, find, id).catch(() => undefined);
+}
+
+/**
+ * « Annuler » of « Ne plus suivre »: follows an event again, unless it is, when it is called. False,
+ * and nothing done, when ten are followed.
+ */
+export async function resumeFollowOf(engine: SyncEngine, find: FindFollow): Promise<boolean> {
+  const follows = await engine.follows();
+  const follow = find(follows);
+  if (follow === null || follow.stoppedAt === null) {
+    return true;
+  }
+  if (activeCount(follows) >= FOLLOW_LIMIT) {
+    return false;
+  }
+  await engine.changeFollow(follow.id, false);
+  return true;
 }
 
 /** The event of a creation in the edition of the copy, as a step; null when the copy lost it. */

@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import type { ReactNode, Ref } from 'react';
+import { Animated, StyleSheet, View, type ViewInstance } from 'react-native';
 import Reanimated from 'react-native-reanimated';
 
 import { Icon, type IconName } from './Icon';
@@ -43,6 +43,8 @@ type Props<A extends SwipeAction> = {
    */
   children: ReactNode;
   shape: SwipeShape;
+  /** The place of the row, which a swipe does not move. */
+  ref?: Ref<ViewInstance>;
 };
 
 /**
@@ -58,6 +60,7 @@ export function SwipeRow<A extends SwipeAction>({
   onSwiped,
   children,
   shape,
+  ref,
 }: Props<A>) {
   const theme = useTheme();
   const swipe = useSwipe({
@@ -80,6 +83,7 @@ export function SwipeRow<A extends SwipeAction>({
 
   return (
     <Reanimated.View
+      ref={ref}
       testID="swipe-row"
       collapsable={false}
       {...swipe.handlers}
@@ -130,7 +134,11 @@ export function SwipeRow<A extends SwipeAction>({
           >
             <Icon name={shown.icon} size="body" tintColor={theme.onAccent} />
           </Animated.View>
-          <ThemedText weight="semibold" style={{ color: theme.onAccent }}>
+          <ThemedText
+            weight="semibold"
+            // Over two lines it takes the whole width: against the edge the row uncovers.
+            style={{ color: theme.onAccent, textAlign: swipe.side === 'right' ? 'left' : 'right' }}
+          >
             {shown.word}
           </ThemedText>
         </View>

@@ -1,6 +1,7 @@
 // What can be done to an event of an edition (edition-redesign design D9, RG-134): one list, which
 // the swipes, the long-press menu and VoiceOver all read; each action named for what the event is,
 // and, when it cannot be done, why. Pure.
+import { isOnItsWay, type KeptPage } from '@/features/offline/kept';
 import type { EditionGestureAction } from '@/features/offline/useGestures';
 import type { StoryState } from '@/features/offline/useEditions';
 import { FOLLOW_ICON } from '@/features/follow/icon';
@@ -10,13 +11,13 @@ import type { SwipeAction } from '@/ui/SwipeRow';
 
 import { acceptsAi, isKeptHere, proposedArticle, type Kept } from './keep';
 import type { EditionStory } from './stories';
-import { keepTexts } from './texts';
+import { dismissedTexts, keepTexts } from './texts';
 
 /** What a swipe can be set to, but `none`. */
 export type Gesture = Exclude<EditionGestureAction, 'none'>;
 
 export type StoryActionKey =
-  'read' | 'unread' | 'keep' | 'unkeep' | 'follow' | 'unfollow' | 'dismiss';
+  'read' | 'unread' | 'keep' | 'unkeep' | 'follow' | 'unfollow' | 'dismiss' | 'putBack';
 
 /** Its word, icon and colour show under the line while it is swiped; « Pas pour moi » leaves. */
 export type StoryAction = SwipeAction & {
@@ -28,11 +29,6 @@ export type StoryAction = SwipeAction & {
   colour: 'accent' | 'success' | 'textMuted';
   /** Why it cannot be done; null when it can. */
   reason: string | null;
-  /**
-   * It can be done once what is on its way is answered: « Ne plus garder » while the capture of the
-   * article is being sent, or its item is not yet in the copy (`KeptLine` offers « Annuler » then).
-   */
-  later?: boolean;
 };
 
 export type ActionInput = {
@@ -42,8 +38,6 @@ export type ActionInput = {
   state: StoryState;
   /** Its article in the library, or about to be (`keptOf`). */
   kept: Kept | null;
-  /** « Annuler » of the keeping would be offered (`keptView`): nothing would be lost (RG-125). */
-  canUndoKeep: boolean;
   /** No network: an item already sent cannot be deleted (RG-102). */
   offline: boolean;
   follow: FollowState;
@@ -59,6 +53,7 @@ export const actionTexts = {
   follow: followTexts.follow,
   unfollow: followTexts.unfollow,
   dismiss: 'Pas pour moi',
+  putBack: dismissedTexts.putBack,
   open: 'Ouvrir',
   /** The reasons of an action that cannot be done (RG-125, RG-128, RG-134). */
   alreadyThere: 'Déjà dans ta bibliothèque.',
@@ -68,8 +63,9 @@ export const actionTexts = {
 
 /**
  * The actions of an event, in the order of the menu (RG-134): read or unread, keep or unkeep,
- * follow or unfollow, « Pas pour moi ». An event without identifier (an older server) is neither
- * marked nor dismissed; a server without follows offers no follow.
+ * follow or unfollow, « Pas pour moi » or, on the card of a dismissed event, « Remettre ». An event
+ * without identifier (an older server) is neither marked nor dismissed; a server without follows
+ * offers no follow.
  */
 export function storyActions(input: ActionInput): StoryAction[] {
   const { markable, state } = input;
@@ -77,7 +73,7 @@ export function storyActions(input: ActionInput): StoryAction[] {
     markable ? readAction(state.read) : null,
     keepAction(input),
     followAction(input.follow),
-    markable ? dismissAction : null,
+    markable ? (state.dismissed ? putBackAction : dismissAction) : null,
   ].filter((action) => action !== null);
 }
 
@@ -113,7 +109,21 @@ function readAction(read: boolean): StoryAction {
       };
 }
 
-function keepAction({ story, kept, canUndoKeep, offline }: ActionInput): StoryAction {
+/**
+ * Why « Ne plus garder » cannot be done on this page (RG-125); null when it can, at once or once its
+ * capture is answered (`useUndoKeep` waits for it).
+ */
+export function undoReason(page: KeptPage, offline: boolean): string | null {
+  if (page.item === null) {
+    return null;
+  }
+  if (!page.item.undoable) {
+    return actionTexts.nothingToUndo;
+  }
+  return offline && !isOnItsWay(page) ? keepTexts.unreached : null;
+}
+
+function keepAction({ story, kept, offline }: ActionInput): StoryAction {
   const keep: StoryAction = {
     key: 'keep',
     gesture: 'keep',
@@ -131,8 +141,7 @@ function keepAction({ story, kept, canUndoKeep, offline }: ActionInput): StoryAc
     // Captured otherwise: never kept twice (RG-04).
     return { ...keep, reason: actionTexts.alreadyThere };
   }
-  const { item, capture } = kept.page;
-  const unkeep: StoryAction = {
+  return {
     key: 'unkeep',
     gesture: 'keep',
     title: actionTexts.unkeep,
@@ -140,19 +149,8 @@ function keepAction({ story, kept, canUndoKeep, offline }: ActionInput): StoryAc
     icon: 'bookmark.slash',
     colour: 'success',
     leaves: false,
-    reason: null,
+    reason: undoReason(kept.page, offline),
   };
-  if (canUndoKeep) {
-    return unkeep;
-  }
-  if (item !== null && !item.undoable) {
-    return { ...unkeep, reason: actionTexts.nothingToUndo };
-  }
-  // On its way (`keptView`): the capture is being sent, or its item has not reached the copy yet.
-  if (capture?.state === 'sending' || (item === null && capture?.state === 'accepted')) {
-    return { ...unkeep, later: true };
-  }
-  return { ...unkeep, reason: offline ? keepTexts.unreached : actionTexts.nothingToUndo };
 }
 
 function followAction(follow: FollowState): StoryAction | null {
@@ -204,11 +202,21 @@ const dismissAction: StoryAction = {
   reason: null,
 };
 
+const putBackAction: StoryAction = {
+  key: 'putBack',
+  gesture: 'dismiss',
+  title: actionTexts.putBack,
+  word: actionTexts.putBack,
+  icon: 'eye',
+  colour: 'accent',
+  leaves: false,
+  reason: null,
+};
+
 /** What an action that was done says (edition-gestures, « Each action says what it did »). */
 export const doneTexts = {
   read: 'Lue.',
   unread: 'Non lue.',
-  keptHere: 'Gardée sur cet iPhone\u00a0: partira au retour du réseau.',
   unkept: 'Plus gardée.',
   followed: 'Suivie.',
   unfollowed: 'Plus suivie.',
@@ -228,6 +236,14 @@ export function dismissedText(story: EditionStory, followed: boolean): string {
     : doneTexts.dismissedWeighs;
 }
 
-/** « Gardée : La Dune, fiche la nuit prochaine. », « Gardée : Le Cap, sans fiche. » */
-export const keptText = (name: string, accepts: boolean) =>
-  `Gardée\u00a0: ${name}, ${accepts ? 'fiche la nuit prochaine' : 'sans fiche'}.`;
+/**
+ * « Gardée : La Dune, fiche la nuit prochaine. », « Gardée : Le Cap, sans fiche. »; without network,
+ * which night is not known: « Gardée : La Dune, avec sa fiche. Partira au retour du réseau. » (RG-125).
+ */
+export function keptText(
+  name: string,
+  { accepts, offline }: { accepts: boolean; offline: boolean },
+): string {
+  const fiche = !accepts ? 'sans fiche' : offline ? 'avec sa fiche' : 'fiche la nuit prochaine';
+  return `Gardée\u00a0: ${name}, ${fiche}.${offline ? ' Partira au retour du réseau.' : ''}`;
+}

@@ -31,7 +31,7 @@ A fiche whose template shows three titled sections or more, free sections includ
 #### Scenario: A short fiche whose end is under the reading bar is not read
 - **GIVEN** a fiche of three sections to read, whose end is behind its reading bar without any scroll
 - **WHEN** it is opened, then left
-- **THEN** the item is in progress, not read
+- **THEN** the item is in progress, its end not reached
 
 #### Scenario: Below the last section the bar says where one is
 - **GIVEN** a fiche of five sections with annotations long enough to reach the top

@@ -28,6 +28,7 @@ import { FicheCover } from '@/features/covers/FicheCover';
 import { useSeen } from '@/features/navigation/useSeen';
 import { CopyGate } from '@/features/offline/CopyGate';
 import type { FicheEntry } from '@/features/offline/queries';
+import { isRead, PLACE_THRESHOLD } from '@/features/offline/reading';
 import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useItemWrites } from '@/features/offline/useItemWrites';
 import { StrokeScope } from '@/ui/art/InkStroke';
@@ -37,6 +38,7 @@ import { FloatingBar } from '@/ui/glass/FloatingBar';
 import { useBarControlSize, useBarHeight } from '@/ui/glass/measures';
 import { PageFade } from '@/ui/glass/PageFade';
 import { isOpenable } from '@/ui/links';
+import { ClosingWatch } from '@/ui/motion/ClosingWatch';
 import { EntranceScope } from '@/ui/motion/EntranceScope';
 import { RevealScope, useReveals } from '@/ui/motion/Reveal';
 import { useFollowedScroll, type ScrollDistance } from '@/ui/motion/scroll';
@@ -53,7 +55,6 @@ import { AnchorsContext, useAnchors } from './Anchor';
 import { Annotations } from './Annotations';
 import { annotationsHref } from './AnnotationsSheet';
 import { BarTitle } from './BarTitle';
-import { ClosingWatch } from './ClosingWatch';
 import { countOf } from './contents';
 import { FicheFooter } from './FicheFooter';
 import { FicheMenu, type FicheMenuProps } from './FicheMenu';
@@ -281,7 +282,7 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
   let menu: FicheMenuProps | null = null;
   if (item !== null) {
     const pinned = item.is_pinned;
-    const read = item.read_status === 'read';
+    const read = isRead(item);
     // Rejects only when the copy is unavailable: the screen already says so.
     const ignore = () => undefined;
     const handlers: Record<FicheActionKey, () => void> = {
@@ -295,6 +296,8 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
         }
         void writes.forceReadStatus(id, read ? 'to_read' : 'read').catch(ignore);
       },
+      // The position is still recorded while the fiche is open: a read item stays read (RG-75).
+      stopResuming: () => void writes.forceReadStatus(id, 'read').catch(ignore),
       correct: () => openSheet(filingHref(id)),
       retry: actions.retry,
       analyze: actions.analyze,
@@ -434,9 +437,12 @@ function hasFiche(item: FicheEntry['item']): boolean {
   return item.fiche !== undefined && item.fiche !== null;
 }
 
-/** Whether a part of the item was read: it opens on a fiche the user knows. */
+/**
+ * Whether a part of the item was read: it opens on a fiche the user knows. Not `isRead`: one opened and
+ * left at its very top still arrives once the app was started again.
+ */
 function hasPlaceRead({ read_status, read_progress }: FicheEntry['item']): boolean {
-  return read_status === 'read' || Math.round(read_progress * 100) >= 1;
+  return read_status === 'read' || read_progress >= PLACE_THRESHOLD;
 }
 
 type ContentProps = {
@@ -564,7 +570,10 @@ const FicheContent = memo(function FicheContent({
   );
 });
 
-/** « Lu ✓ » below the template once the item is read (E4, RG-75). */
+/**
+ * « Lu ✓ » below the template once its end was reached, or the user forced « Lu » (E4, RG-75): not as
+ * soon as the item is read (`isRead`), which it is once opened.
+ */
 function ReadMark() {
   return (
     <ThemedText

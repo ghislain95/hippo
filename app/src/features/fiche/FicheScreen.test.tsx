@@ -192,6 +192,27 @@ describe('The fiche shows its notices', () => {
     expect(fiche().getByText("Ouvre l'original pour la suite.")).toBeVisible();
   });
 
+  test('A partial post of Reddit advises a screenshot', async () => {
+    const partial = {
+      extraction_mode: 'fallback',
+      content_ok: false,
+      content_issue: "Seule l'adresse était connue.",
+    } as const;
+    const advice = /partage une capture d'écran/;
+
+    await opened({ ...partial, site_name: 'Reddit · r/example' });
+    expect(fiche().getByText("Seule l'adresse était connue.")).toBeVisible();
+    expect(fiche().getByText("Ouvre l'original pour la suite.")).toBeVisible();
+    expect(textOf(fiche().getByText(advice))).toBe(
+      `Hippo ne lit pas Reddit${NO_BREAK_SPACE}: partage une capture d'écran de la publication pour une fiche plus complète.`,
+    );
+    await tearDown();
+
+    await opened({ ...partial, site_name: 'example.com' });
+    expect(fiche().getByText("Ouvre l'original pour la suite.")).toBeVisible();
+    expect(fiche().queryByText(advice)).toBeNull();
+  });
+
   test('A truncated content is said', async () => {
     await opened({ content_truncated: true });
 
@@ -514,7 +535,7 @@ describe("A card opens the item's fiche", () => {
     await goBack();
 
     expect(
-      inTab('library').getByRole('button', { name: /^Virtual threads, .*en cours, 0 %/ }),
+      inTab('library').getByRole('button', { name: /^Virtual threads, .*, lu$/ }),
     ).toBeVisible();
   });
 

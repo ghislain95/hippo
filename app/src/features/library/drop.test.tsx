@@ -12,19 +12,16 @@ import { styleOf } from '@/testing/renderApp';
 import { LinkForm } from '@/features/capture/LinkForm';
 import { ArticleLink } from '@/features/edition/ArticleLink';
 import { ArticleRow } from '@/features/edition/ArticleRow';
-import { StoryPager } from '@/features/edition/StoryPager';
 import { RemoveFoot } from '@/features/fiche/AddedBlock';
 import { ItemImage } from '@/features/fiche/ItemImage';
 import { ResumeOffer } from '@/features/fiche/ResumeOffer';
 import { StepMode } from '@/features/fiche/templates/StepMode';
 import { StepsHeader } from '@/features/fiche/templates/StepsHeader';
 import { WebSupplement } from '@/features/fiche/WebSupplement';
-import { FollowRow } from '@/features/follow/FollowRow';
 import { FollowsScreen } from '@/features/follow/FollowsScreen';
 import {
   aFollow,
   aFollowStep,
-  anEdition,
   anEditionStory,
   anItem,
   aWebSupplement,
@@ -43,6 +40,7 @@ import { holdPress, liftPress, takeByScroll, wait } from '@/testing/press';
 import { Button } from '@/ui/Button';
 import { CATEGORY_PALETTE } from '@/ui/categoryPalette';
 import { categoryFill, contrast } from '@/ui/colour';
+import { BarAction } from '@/ui/glass/BarAction';
 import { BarButton } from '@/ui/glass/BarButton';
 import { dropOf } from '@/ui/motion/movements';
 import { INK, ON_PICTURE } from '@/ui/onPicture';
@@ -66,21 +64,11 @@ afterEach(async () => {
   await tearDown();
 });
 
-const LORME = anEditionStory({ id: 1, title: 'Lorme' });
-const EDITION = anEdition('2026-12-16', { general: [LORME] });
-const ARTICLE = LORME.articles[0]!;
+const ARTICLE = anEditionStory({ id: 1, title: 'Lorme' }).articles[0]!;
 const PAGES = [{ key: 'a', title: 'Étape 1 sur 1', reached: 1, draw: () => null }];
 
 /** Everything the design lists, each as the app draws it, under its name. */
 const FADES: Record<string, ReactElement> = {
-  'the pager of an event': (
-    <StoryPager
-      walk={{ place: 2, count: 3, previous: LORME, next: LORME }}
-      onGo={nothing}
-      height={80}
-      onHeight={nothing}
-    />
-  ),
   'the foot of an added block': (
     <RemoveFoot label="Retirer" offline={false} busy={false} pending={false} onPress={nothing} />
   ),
@@ -115,7 +103,6 @@ const FADES: Record<string, ReactElement> = {
       onOpen={nothing}
     />
   ),
-  '« Suivre »': <FollowRow story={LORME} edition={EDITION} />,
   'the followed events': <FollowsScreen />,
   '« Coller »': (
     <LinkForm
@@ -130,6 +117,18 @@ const FADES: Record<string, ReactElement> = {
     />
   ),
   'a bar on glass': <BarButton kind="glass" icon="book" label="Lu" onPress={nothing} />,
+  'an action of a bar': (
+    <BarAction
+      icon="bookmark"
+      word="Garder"
+      colour="text"
+      done={false}
+      label="Garder, Lorme"
+      hint="Octet, avec sa fiche la nuit prochaine."
+      count={0}
+      onPress={nothing}
+    />
+  ),
   'its main action': <BarButton kind="ink" icon="book" label="Terminer" onPress={nothing} />,
 };
 
@@ -183,7 +182,6 @@ async function drawAll(): Promise<void> {
     </>
   ));
   await screen.findByTestId('follow-row');
-  await screen.findByRole('button', { name: /^Suivre/ });
 }
 
 describe('What opens something answers with a drop of ink', () => {
@@ -276,7 +274,7 @@ describe('What opens something answers with a drop of ink', () => {
     // Each gives way: what is read is the pressed control.
     expect(Object.values(left).every((part) => part > 0 && part < 1)).toBe(true);
 
-    const { opacity } = (dropOf().animationName as Record<string, { opacity: number }>)['60%']!;
+    const { opacity } = (dropOf().animationName as Record<string, { opacity: number }>)['25%']!;
     /** What is seen where `colour` is drawn, under a drop of `ink`. */
     const under = (ink: string, colour: string) => blend(ink, colour, opacity);
     const TEXTS = ['text', 'textMuted', 'accent', 'success', 'warning', 'danger'] as const;

@@ -5,19 +5,27 @@ import { act } from 'expo-router/testing-library';
 import { router } from 'expo-router';
 import { AccessibilityInfo, Linking } from 'react-native';
 
-import { aFollow, aFollowStep } from '@/features/offline/__fixtures__/builders';
+import { aFollow, aFollowStep, followHeadOf } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import { allTexts, goBack, press, textOf, within } from '@/testing/renderApp';
+import { allTexts, goBack, press, settle, textOf, within } from '@/testing/renderApp';
 import { writeAnswers } from '@/testing/fakeWrites';
 
-import { setFontScale, showEdition, story, top } from '@/features/edition/__fixtures__/edition';
+import {
+  DAY,
+  setFontScale,
+  showEdition,
+  story,
+  top,
+} from '@/features/edition/__fixtures__/edition';
 import { accepts, control } from '@/features/edition/__fixtures__/keep';
 
 import {
   anEditionToFollow,
   followOf,
   FollowServer,
+  followsSent,
   pressAndWait,
+  showFollowing,
   sync,
 } from './__fixtures__/follow';
 
@@ -124,7 +132,7 @@ describe('The list of the followed events tells what moved', () => {
     const server = new FollowServer({ follows: [lorme], down: true });
     await showEdition(server.options().editions ?? [], server.options());
     await press(story('Lorme'));
-    await pressAndWait(control('Ne plus suivre'));
+    await pressAndWait(control('Suivie'));
     await goBack();
     await press(story('Corval'));
     await pressAndWait(top().getByRole('button', { name: 'Suivre, Corval' }));
@@ -288,6 +296,31 @@ describe('« Ne plus suivre » stops at once, and the follow can be taken up aga
       quiet.title,
       'Rien de nouveau depuis le 12 décembre',
     ]);
+  });
+
+  test('stopped from its thread while it is sent, the follow of the other iPhone is too', async () => {
+    const server = new FollowServer();
+    const app = await showFollowing(server);
+    await press(story('Corval'));
+    const held = app.writes.hold();
+    app.writes.answer(held.answer);
+    await pressAndWait(control('Suivre'));
+    await act(async () => router.navigate('/follows'));
+    await press(top().getByRole('button', { name: /^Corval, / }));
+    await pressAndWait(top().getByRole('button', { name: /^Ne plus suivre, / }));
+    expect(top().getByRole('button', { name: /^Suivre de nouveau, / })).toBeVisible();
+
+    const other = followOf(DAY, 2);
+    server.follows.push(other);
+    held.release(writeAnswers.ok(followHeadOf(other)));
+    await settle();
+    await settle();
+
+    expect(followsSent(app).map(({ method, path }) => `${method} ${path}`)).toEqual([
+      'POST /api/follows',
+      `PATCH /api/follows/${other.id}`,
+    ]);
+    expect(other.stopped_by).toBe('user');
   });
 
   test('taking one up again at ten says the limit, and sends nothing', async () => {

@@ -6,6 +6,8 @@ import { blend } from '@/testing/blend';
 import manifest from '../../../art/manifest.json';
 import { CATEGORY_PALETTE } from '../categoryPalette';
 import { categoryFill, contrast } from '../colour';
+import { GLIDE } from '../motion/held';
+import tokens from '../theme/tokens.json';
 
 import { InkPattern } from './InkPattern';
 import { categoryPattern, PATTERN, patternOf } from './patternOf';
@@ -114,6 +116,11 @@ describe('An item keeps its own ink pattern', () => {
         for (const { width, height } of frames) {
           expect(Math.max(left, -right)).toBeLessThanOrEqual(-width / 2 + ROUNDING);
           expect(Math.max(top, -bottom)).toBeLessThanOrEqual(-height / 2 + ROUNDING);
+        }
+        if (scale === 1) {
+          // On a card of the review, its curves slide sideways under a finger (`held.ts`).
+          const card = wide - 4 * tokens.spacing.lg;
+          expect(Math.max(left, -right) + GLIDE.most).toBeLessThanOrEqual(-card / 2 + ROUNDING);
         }
       }
       await screen.unmount();

@@ -9,6 +9,7 @@ import { INK_LINE, InkLine } from '@/ui/art/InkLine';
 import { Mascot } from '@/ui/art/Mascot';
 import { mascotPoses } from '@/ui/art/mascotPoses';
 import { useAmbient } from '@/ui/art/useAmbient';
+import { Wave, WAVE, waveUnit } from '@/ui/art/Wave';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { useAccessibilityTextSize } from '@/ui/textScale';
@@ -22,16 +23,12 @@ import { lookAt, momentAt, ON_WATER, poses, starsAt, sunAt } from './moments';
 import { SceneBar } from './SceneBar';
 import { useSceneNow } from './SceneClock';
 import { ScenePress } from './ScenePress';
-import { LEAST_AIR, sceneSizes, TAIL, UNDER } from './sceneSizes';
+import { LEAST_AIR, sceneSizes, SEAS, TAIL, UNDER } from './sceneSizes';
 import { UNKNOWN_TEXT, type SceneText } from './sceneText';
 import { Shade } from './Shade';
 import { Sky } from './Sky';
 import { useSceneMascot } from './useSceneMascot';
 import { useSceneCovered, type SceneScroll } from './useSceneScroll';
-import { Wave, WAVE, waveUnit } from './Wave';
-
-/** How high the seas behind begin over the front one, at the full size of the scene. */
-const SEAS = { far: 88, middle: 50 };
 
 /** From the mascot to the edge of the screen: asleep, it is wider. */
 const MASCOT_RIGHT = { asleep: 14, awake: 22, reading: 22, diving: 22 };

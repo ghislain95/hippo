@@ -12,7 +12,7 @@ export type FollowedSetting = {
  * iOS is asked once for every control that listens, and no longer listened to without any.
  */
 export function followSetting(
-  event: 'reduceMotionChanged' | 'reduceTransparencyChanged',
+  event: 'reduceMotionChanged' | 'reduceTransparencyChanged' | 'screenReaderChanged',
   ask: () => Promise<boolean>,
 ): FollowedSetting {
   let told: boolean | null = null;

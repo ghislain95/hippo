@@ -199,9 +199,10 @@ type FetchRequest = fetchRequest
 
 // Reading modes of a fetch.
 const (
-	ModePage = modePage
-	ModeHTML = modeHTML
-	ModeJSON = modeJSON
+	ModePage     = modePage
+	ModeHTML     = modeHTML
+	ModeJSON     = modeJSON
+	ModeRedirect = modeRedirect
 )
 
 // MaxJSONSize exposes maxJSONSize to the tests of extraction_test.

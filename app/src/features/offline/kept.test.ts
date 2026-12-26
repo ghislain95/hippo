@@ -1,9 +1,11 @@
 // What the copy and the queue know of the pages of an edition (news-keep design D6, D7), on the
 // real engine and node:sqlite. Fictitious media only.
+import { writeAnswers } from '@/testing/fakeWrites';
+
 import { anEdition, anEditionStory, anItem, type Item } from './__fixtures__/builders';
 import { closeApp, setUp, syncLast, tearDown, type Harness } from './__fixtures__/harness';
 import { createItemWrites } from './itemWrites';
-import { isUndoable, keepArticle, keptPages } from './kept';
+import { isUndoable, keepArticle, keptPageOf, keptPages, type KeptPage } from './kept';
 import type { Stores } from './sync';
 
 afterEach(async () => {
@@ -73,6 +75,35 @@ describe('The pages of an edition found in the copy', () => {
     expect((await h.captures.all()).map(({ body }) => body)).toEqual([
       expect.objectContaining({ url: URL_A, source: 'rss' }),
     ]);
+  });
+});
+
+describe('A page read for what undoes its keeping', () => {
+  test('one on its way is told once it is answered, then nothing is listened to', async () => {
+    const h = await phone();
+    h.writes.networkOff = false;
+    const held = h.writes.hold();
+    h.writes.answer(held.answer);
+    await keepArticle(h.engine, URL_A);
+    await h.writes.receivedRequests(1);
+    const listen = h.engine.onApplied.bind(h.engine);
+    const stops: jest.Mock[] = [];
+    jest.spyOn(h.engine, 'onApplied').mockImplementation((listener) => {
+      const stop = jest.fn(listen(listener));
+      stops.push(stop);
+      return stop;
+    });
+
+    let page: KeptPage | null | undefined;
+    const read = keptPageOf(h.engine, URL_A).then((told) => (page = told));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(page).toBeUndefined();
+    expect(stops.map(({ mock }) => mock.calls.length)).toEqual([0]);
+
+    held.release(writeAnswers.noAnswer());
+    await read;
+    expect(page).toMatchObject({ item: null, capture: { state: 'waiting' } });
+    expect(stops.map(({ mock }) => mock.calls.length)).toEqual([1]);
   });
 });
 

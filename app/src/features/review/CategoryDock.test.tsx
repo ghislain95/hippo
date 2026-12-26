@@ -9,6 +9,7 @@ import { pressUndo, toastBottom, toastText } from '@/features/edition/__fixtures
 import { aCategory, anItem, type Item } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
+import { blend } from '@/testing/blend';
 import { letGo, moveCard, takeCard } from '@/testing/pan';
 import {
   allTexts,
@@ -23,9 +24,11 @@ import {
   type App,
 } from '@/testing/renderApp';
 import { writeAnswers } from '@/testing/fakeWrites';
+import { raisedIn } from '@/testing/relief';
 import { aReview } from '@/testing/review';
-import { contrast } from '@/ui/colour';
-import { LANDS_MS } from '@/ui/motion/movements';
+import { CATEGORY_PALETTE } from '@/ui/categoryPalette';
+import { categoryColour, contrast } from '@/ui/colour';
+import { LANDS_MS, movements, SPREAD_INK } from '@/ui/motion/movements';
 import tokens from '@/ui/theme/tokens.json';
 
 import {
@@ -93,12 +96,10 @@ const dock = () => screen.queryByTestId('category-dock', hidden);
 const tiles = () =>
   within(screen.getByTestId('category-dock', hidden))
     .queryAllByTestId(/^dock-tile:/, hidden)
-    .map((tile) => [
-      Number(String(tile.props.testID).split(':')[1]),
-      allTexts(tile)
-        .map((node) => textOf(node))
-        .join(''),
-    ]);
+    .map((tile) => [Number(String(tile.props.testID).split(':')[1]), textOf(countIn(tile))]);
+/** The number of a tile, the first text in it: digits may roll over it. */
+const countIn = (tile: Parameters<typeof styleOf>[0]) =>
+  allTexts(within(tile).getByTestId('dock-count', hidden))[0]!;
 
 /** How long this category waits before it comes, in ms. */
 const waits = (id: number) => {
@@ -273,7 +274,7 @@ describe('A card passed goes to its category, shown once it received one', () =>
     expect(cardShown()).toBe('Tarte tatin');
   });
 
-  test('the row stays with the last page, then has every card', async () => {
+  test('the row has every card as the last one lands', async () => {
     await show([helm(), tatin()]);
     for (let card = 0; card < 2; card += 1) {
       await takeCard(0.5);
@@ -281,6 +282,7 @@ describe('A card passed goes to its category, shown once it received one', () =>
     }
     await settle();
 
+    // It leaves with the night (`end/night.test.tsx`).
     expect(screen.getByText('Tout est vu')).toBeVisible();
     expect(tiles()).toEqual([
       [TECH, '1'],
@@ -288,7 +290,7 @@ describe('A card passed goes to its category, shown once it received one', () =>
     ]);
   });
 
-  test('the message of a filing stands above the row, on the cards and on the last page', async () => {
+  test('the message of a filing stands above the row, as long as there is one', async () => {
     await show([helm(), tatin()]);
     await press(itemCard()!);
     await settle();
@@ -311,6 +313,9 @@ describe('A card passed goes to its category, shown once it received one', () =>
     await pressCard('Bien rangé');
     expect(screen.getByText('Tout est vu')).toBeVisible();
     expect(toastBottom()).toBe(usual + tokens.sizes.dockTile);
+    // The night takes the row away.
+    await settle(600);
+    expect(toastBottom()).toBe(usual);
   });
 
   test('The category a card would go to appears and stands out', async () => {
@@ -324,7 +329,7 @@ describe('A card passed goes to its category, shown once it received one', () =>
           count,
           styleOf(tile.getByTestId('dock-plate', hidden)).borderColor,
           styleOf(tile.getByTestId('dock-icon', hidden)).opacity,
-          styleOf(tile.getByText(/^\d+$/, hidden)).color,
+          styleOf(countIn(screen.getByTestId(`dock-tile:${id}`, hidden))).color,
         ];
       });
     const { accent, background, text, textMuted } = colors.light;
@@ -366,6 +371,49 @@ describe('A card passed goes to its category, shown once it received one', () =>
     await letGo(900);
 
     expect(tiles()).toEqual([[TECH, '1']]);
+  });
+
+  test('The tile a card would go to grows', async () => {
+    await show([tatin(), helm()]);
+    await pressCard('Bien rangé');
+    /** How large the plate of each tile is, and how it gets there. */
+    const plates = () =>
+      Object.fromEntries(
+        tiles().map(([id]) => {
+          const tile = within(screen.getByTestId(`dock-tile:${id}`, hidden));
+          const { transform } = styleOf(tile.getByTestId('dock-plate', hidden));
+          return [id, (transform as [{ scale: number }])[0].scale];
+        }),
+      );
+    expect(plates()).toEqual({ [CUISINE]: 1 });
+
+    await takeCard(0.34);
+    expect(plates()).toEqual({ [TECH]: 1.08, [CUISINE]: 1 });
+    const [plate] = screen.getAllByTestId('dock-plate', hidden);
+    expect(styleOf(plate!)).toMatchObject({
+      transitionProperty: 'transform',
+      transitionDuration: movements.press.duration,
+    });
+    // Two plates that touch their tile leave each other their edge.
+    expect((tokens.sizes.dockTile - 2 * tokens.spacing.xxs) * 0.08).toBeLessThan(
+      4 * tokens.spacing.xxs,
+    );
+
+    await letGo(-900);
+    await settle();
+    expect(plates()).toEqual({ [CUISINE]: 1 });
+  });
+
+  test('A number is legible over the ink that spreads', () => {
+    for (const scheme of ['light', 'dark'] as const) {
+      const { accent, background, surface, text } = colors[scheme];
+      const inks = CATEGORY_PALETTE.map(({ stored }) => categoryColour(stored, scheme, accent));
+      for (const ink of [...inks, accent]) {
+        for (const ground of [background, surface]) {
+          expect(contrast(text, blend(ink, ground, SPREAD_INK))).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
   });
 
   test('its numbers and its edge are seen in both themes, fading or not', () => {
@@ -482,14 +530,19 @@ describe('A card passed goes to its category, shown once it received one', () =>
     expect(drawn()).toEqual([over, 34 + 70 + row + tokens.spacing.xxl]);
     await pressCard('Bien rangé');
 
-    // On the last page, behind the row alone.
+    // It goes with the buttons, as high as it was.
     expect(screen.getByText('Tout est vu')).toBeVisible();
-    expect(drawn()).toEqual([over, 34 + row + tokens.spacing.xxl]);
+    const whole = 34 + 70 + row + tokens.spacing.xxl;
+    expect(drawn()).toEqual([over, whole]);
+    expect(styleOf(screen.getByTestId('page-fade', hidden)).transform).toEqual([
+      { translateY: whole },
+    ]);
     // It has no ground from side to side: each tile has its own.
     const { backgroundColor, borderTopWidth } = styleOf(dock()!);
     expect([backgroundColor, borderTopWidth]).toEqual([undefined, undefined]);
     const plates = screen.getAllByTestId('dock-plate', hidden);
     expect(plates.map((plate) => styleOf(plate).backgroundColor)).toEqual([background, background]);
+    expect(raisedIn(dock()!)).toEqual([]);
   });
 
   test('is a picture: silent for VoiceOver, without touch, over nothing of the last lines', async () => {
