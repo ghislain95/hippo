@@ -1,0 +1,81 @@
+# Design
+
+> 26 December 2026, after the first trial. « Open » marks what the second one still has to show.
+
+## Context
+
+`reddit-posts` names a post from its address and opens nothing. ADR-0058 lets the iPhone make the preview of a post of Reddit, keeps it as an image of the item and gives it to the AI. The table `assets` was not tied to captured images on purpose (« a link may get a preview image later », migration 00004): storing, serving, backing up, deleting, syncing and exporting an image already work for a link.
+
+## Decisions
+
+### D1. The preview comes after the capture, by its own request
+
+`PUT /api/items/{item_id}/share-preview`, whose body is the picture itself. The capture leaves first and alone, as today (RG-01): a preview that fails, or never comes, costs nothing.
+
+- Kept: `204`. Sent again: `204`, the first preview stays, nothing is written.
+- Unknown, deleted or another user's item: `404` (RG-90).
+- Private, not a post of Reddit (`capture.RedditPostOf`), link-only, or in the batch of the night: `409`: `private-item`, `no-share-preview`, `link-only-item`, `already-submitted`.
+- The formats and the size limit of a captured image, by the same code (`detectImage`, `assetfs.Upload`). The file is on disk before the row, and removed on every path that keeps none.
+
+Rejected: the preview inside the capture, which would make the capture wait; a field in `CaptureRequest`, which an older server refuses with the whole capture.
+
+### D2. What happens to the item
+
+In one transaction, for an item without any asset:
+
+| State | Effect |
+| --- | --- |
+| `queued`, `extracted` without batch | Kept; the analysis that comes reads it |
+| `submitted` | Refused: sharing the post again the next day gives it |
+| `analyzed` (the post was shared again, RG-04) | Kept, and back in the queue of the night, once (Ghislain, 26 December 2026) |
+| `failed` | Kept; « Relancer » reads it (RG-35) |
+
+One preview per item, so at most one analysis more per item, about $0.001 at the batch price, under the budget as any other (RG-81). RG-61 protects what was corrected by hand; RG-62 puts the reading position back to zero. No migration.
+
+An immediate analysis already running on the item was written without the picture, and its result is kept as it comes: a few seconds at most, between a share and a tap in the app. Accepted.
+
+### D3. No title
+
+The title the tool gives is « De la communauté … sur Reddit », the same with the exact title, or « Reddit », in the language of the phone. Reading it would be a guess. The name made from the address stays until the analysis, and the AI reads the exact title in the picture.
+
+### D4. The AI gets the picture as a captured image
+
+`Requests.write` sends the assets of an item of kind `image` only. It takes those of a link too. All that protects an image follows: the copy of RG-38 made in a bounded child, no metadata, an unreadable image sent as « without its copy ». The refusal of a private item comes before, for the batch, the immediate analysis and a new request (RG-12); a test proves it for each with a preview.
+
+The message does not change, and neither does the prompt, which already allows an item with « une ou plusieurs images ». **Stop case** if the paid trial shows that one of them must say more: « 0 commentaires » repeated as a fact, a text of the picture obeyed, something invented beyond the title.
+
+There is no second pass (RG-39): it needs a text.
+
+### D5. The cover is a copy of the preview
+
+The extraction has already settled the cover as `none`, which is final, a few seconds before. Keeping a preview deletes that row, and the worker makes the cover from the asset, as for a captured image. `ImageToCopy` and `NextImageWithoutCover` take a link that has an asset; `LinksWithoutCover` leaves it out, so that no night asks Reddit. The cover itself still never goes to the AI.
+
+The request wakes the worker, whose pass ends with the previews that have no cover yet, once their item is no longer `queued`. What a stop or a failure leaves is taken by the night, among the captured images.
+
+### D6. The fiche
+
+The picture is shown as a captured image is, whole, and opens full screen.
+
+- Origin: « Écrit par l'IA d'après l'aperçu de la publication Reddit », only once the item is `analyzed` with its preview. While it waits for its second analysis, its fiche still comes from the address and says so. No new field.
+- Partial content: « Hippo n'a que l'aperçu de cette publication : partage une capture d'écran pour une fiche plus complète. »
+
+An item without preview keeps the words of `reddit-posts`.
+
+### D7. The export holds the preview
+
+Nothing to write: the export takes every asset of an item (RG-91). A test proves it.
+
+### D8. The extension finishes after its sheet
+
+- Asked when the sheet opens, for `RedditAddress.page(of:)` alone, which passes the cases of the backend. One try.
+- The sheet closes as today, 1.5 s after the confirmation. The preview and its request belong to an object that outlives the sheet, inside `performExpiringActivity`, whose block returns only when the work ends or the system takes the time back. Everything then stops and the item stays as it is.
+- Nothing is sent when the capture failed, when « Annuler » is touched (the request to Reddit is cancelled), or when « Privé » is on, in the form or in the item answered.
+- `Outcome` reads `id` and `is_private` of the answer, a duplicate included.
+- **Open**: seen only by the second trial. If the work does not survive the sheet, the app asks for the preview the next time it opens, for the posts of Reddit that wait without one. That needs a native module in the app, and misses the posts already analysed in the night: to compare with « share it again » before writing it.
+
+## Risks
+
+- Reddit may close these previews at any time: the item falls back to `reddit-posts`, without message.
+- A stranger writes the text of the picture. It is content, never an order: seen only by the paid trial, on fictional pictures, after `capture-note`.
+- `capture-note` changes the prompt, `message.go` and the fiche: this change starts from `main` once it is merged, or resolves the conflicts.
+- The simulator may grant an extension more time than a real iPhone.
