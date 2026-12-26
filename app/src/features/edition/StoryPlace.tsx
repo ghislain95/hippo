@@ -36,9 +36,9 @@ type Props = {
 };
 
 /**
- * The place of a card among the others, « 3 sur 9 », « Fin » on the last card, alone at the right of the native bar: touched, it
- * opens the way of who does not swipe (news-cards design D6). Given again when the cards stop, not while
- * a finger moves them: the options of a screen draw its bar again.
+ * The place of a card among the others, « 3 sur 9 », « Fin » on the last card, alone at the right of the
+ * native bar: touched, it opens the way of who does not swipe (news-cards design D6). Given again when
+ * the cards stop, not while a finger moves them: the options of a screen draw its bar again.
  */
 export function StoryPlace({ card, count, onStep }: Props) {
   const theme = useTheme();
