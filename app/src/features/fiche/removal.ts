@@ -1,5 +1,5 @@
-// What the answer to « Retirer » means below a fiche (RG-102): for a link to another fiche (RG-144)
-// as for what was found on the web (RG-143). Pure.
+// What the answer to « Retirer » means below a fiche (RG-102): for a link to another fiche (RG-144),
+// what was found on the web (RG-143) and the answer to a request of the note (RG-158) alike. Pure.
 import { alertOf, type AlertText, type WriteOutcome } from '@/features/classification/problems';
 
 import { removalTexts } from './texts';

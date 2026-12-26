@@ -1,6 +1,6 @@
 // What the capture note adds to a fiche and what it made it leave out (RG-155, capture-note design
 // D9), on the app's real routes. Fictitious names only: the repository is public.
-import { screen, within } from 'expo-router/testing-library';
+import { fireEvent, screen, within } from 'expo-router/testing-library';
 
 import {
   anAnalysedItem,
@@ -127,6 +127,22 @@ describe('What the note adds is said at the top of the fiche', () => {
     expect(screen.queryByTestId('fiche-note-added')).toBeNull();
     expect(fiche().getByRole('header', { name: 'Noté par toi' })).toBeVisible();
     expectInOrder(['Noté par toi', 'Mes annotations', 'Note de capture']);
+  });
+
+  test.each<[string, string, boolean]>([
+    ['the new note goes on from the former one', 'testé, cherche le prix', true],
+    ['the new note holds the former one after a negation', 'pas testé', false],
+  ])('The addition leaves at once with the note it came from: %s', async (_case, note, shown) => {
+    await openFiche([aLink({ user_note: 'testé', note_added: 'Tu as testé Fictor.' })], offline);
+    expect(fiche().getByText('Noté par toi : Tu as testé Fictor.')).toBeVisible();
+
+    await press(fiche().getByRole('button', { name: 'Modifier la note de capture' }));
+    await fireEvent.changeText(screen.getByLabelText('Ma note'), note);
+    await press(screen.getByRole('button', { name: 'Enregistrer' }));
+    await settle();
+
+    expect(fiche().getByText(note)).toBeVisible();
+    expect(fiche().queryAllByText(BLOCK)).toHaveLength(shown ? 1 : 0);
   });
 
   test('An item kept before the update shows neither text', async () => {

@@ -6,7 +6,7 @@ import {
   servingsText,
   type Servings,
 } from '@/features/recipe/servings';
-import { formatFullDay } from '@/ui/dates';
+import { formatFullDay, formatNextMonthStart } from '@/ui/dates';
 
 /** Between « and », and before %, never on two lines. */
 export const NO_BREAK_SPACE = ' ';
@@ -54,6 +54,9 @@ export const menuTexts = {
   pin: 'Épingler',
   unpin: 'Ne plus épingler',
   annotate: 'Annoter',
+  note: 'Ma note',
+  /** The same for a note item, whose text it is. */
+  noteText: 'Le texte de la note',
   markRead: 'Marquer comme lu',
   markUnread: 'Marquer comme non lu',
   correct: 'Corriger…',
@@ -297,6 +300,27 @@ export const codeTexts = {
 export const noteTexts = {
   capture: 'Note de capture',
   note: 'Texte de la note',
+  /** Session texts: the accessibility labels of « Modifier ». */
+  editCapture: 'Modifier la note de capture',
+  editNote: 'Modifier le texte de la note',
+  /** The sheet, and its field. */
+  sheet: 'Ma note',
+} as const;
+
+/** What the sheet « Ma note » says of a note no analysis is offered for (`noteOutlookOf`). */
+export const noteOutlookTexts = {
+  next: 'Ta note comptera à la prochaine analyse.',
+  missed: "L'analyse de cette nuit est partie avec l'ancienne note.",
+  home: "Un élément privé n'est jamais envoyé à l'IA, sa note non plus.",
+} as const;
+
+/** Asked once a changed note is kept (RG-63): its button says the price, its text what is lost. */
+export const newAnalysisQuestion = {
+  title: "Relancer l'analyse avec cette note ?",
+  message: 'La fiche sera remplacée et la lecture reprendra au début.',
+  tonight: 'Cette nuit',
+  now: 'Maintenant, plein tarif',
+  later: 'Plus tard',
 } as const;
 
 export const imageTexts = {
@@ -409,16 +433,22 @@ export const actionTexts = {
 
 export const annotationTexts = {
   heading: 'Mes annotations',
-  edit: 'Modifier',
   /** Session text: the accessibility label of « Modifier ». */
   editLabel: 'Modifier les annotations',
   add: '＋ Ajouter une annotation',
   addLabel: 'Ajouter une annotation',
   /** The sheet (F4). */
   title: 'Annotations',
+  help: "Cherchables et incluses dans l'export. Une réanalyse n'y touche jamais. Vider le texte efface les annotations.",
+} as const;
+
+/** Beside the annotations and the capture note. */
+export const EDIT = 'Modifier';
+
+/** The sheets that change a text of an item (F4): annotations, « Ma note ». */
+export const textSheetTexts = {
   save: 'Enregistrer',
   cancel: 'Annuler',
-  help: "Cherchables et incluses dans l'export. Une réanalyse n'y touche jamais. Vider le texte efface les annotations.",
   discard: 'Abandonner les modifications ?',
   /** Session texts: the buttons of the discard question. */
   keep: 'Annuler',
@@ -595,6 +625,87 @@ export function webOriginText(searchedAt: string): string {
   return Number.isNaN(ms) ? written : `${written} le ${formatFullDay(ms)}`;
 }
 
+/** « Cherché à ta demande » (RG-145, RG-158, capture-note design D22). */
+export const searchTexts = {
+  heading: 'Cherché à ta demande',
+  /** The accessibility label of « Retirer ». */
+  removeLabel: 'Retirer la réponse à ta recherche',
+} as const;
+
+/** « Comparé à ta demande » (RG-145, RG-158, capture-note design D22). */
+export const comparisonTexts = {
+  heading: 'Comparé à ta demande',
+  removeLabel: 'Retirer la comparaison',
+  /** What heads the side of the fiche shown. */
+  here: 'Ici',
+  /** An empty side: its fiche says nothing of it. */
+  silent: 'Ne le dit pas',
+} as const;
+
+/** Said by VoiceOver once an answer is removed. */
+export const ANSWER_REMOVED = 'La réponse est retirée';
+
+export const removeAnswerConfirmation = {
+  title: 'Retirer cette réponse ?',
+  message:
+    'La fiche et ta note restent. Hippo ne refera pas cette demande tant que ta note la pose avec les mêmes mots.',
+  verb: 'Retirer',
+} as const;
+
+/** « Écrit par l'IA d'après tes fiches, le 26 décembre 2026 », under « Comparé à ta demande » (RG-145). */
+export function comparedOriginText(answeredAt: string): string {
+  const ms = Date.parse(answeredAt);
+  const written = "Écrit par l'IA d'après tes fiches";
+  return Number.isNaN(ms) ? written : `${written}, le ${formatFullDay(ms)}`;
+}
+
+/** What a note asks: a question as it is, « Parlotte » for the words to compare with. */
+export function askedText(kind: 'web' | 'compare', asked: string): string {
+  return kind === 'web' ? asked : `«${NO_BREAK_SPACE}${asked}${NO_BREAK_SPACE}»`;
+}
+
+type StandingWords = {
+  kind: 'web' | 'compare';
+  asked: string;
+  /** It has not waited for long. */
+  soon: boolean;
+  /** When its state began; null for a date that cannot be read. */
+  since: number | null;
+};
+
+const verbs = {
+  web: { does: 'cherche', willDo: 'cherchera' },
+  compare: { does: 'compare', willDo: 'comparera' },
+} as const;
+
+/** Where a request without answer stands, by its state in the contract (RG-81, RG-158). */
+export const standingTexts = {
+  waiting: ({ kind, soon }: StandingWords) =>
+    `Hippo ${verbs[kind].does}. ${
+      soon ? "Réponse dans le quart d'heure." : 'La réponse arrivera dès que possible.'
+    }`,
+  postponed: ({ kind, since }: StandingWords) =>
+    since === null
+      ? 'Budget du mois atteint.'
+      : `Budget du mois atteint. Hippo ${verbs[kind].willDo} le ${formatNextMonthStart(since)}.`,
+  nothing: ({ since }: StandingWords) =>
+    since === null ? 'Rien de sûr trouvé.' : `Rien de sûr trouvé le ${formatFullDay(since)}.`,
+  no_fiche: ({ asked }: StandingWords) =>
+    `Aucune de tes fiches publiques ne parle de ${askedText('compare', asked)}.`,
+  not_sent: () => "Cette demande n'a pas pu partir. Tu peux l'écrire autrement dans ta note.",
+} as const;
+
+/** A row of a comparison as VoiceOver reads it: « Prix. Ici : 12 €. Dicto : ne le dit pas. ». */
+export function comparedRowLabel(
+  { aspect, here, other }: { aspect: string; here: string; other: string },
+  title: string,
+): string {
+  const side = (text: string) => (isShown(text) ? text : 'ne le dit pas');
+  return [aspect, `${comparisonTexts.here} : ${side(here)}`, `${title} : ${side(other)}`]
+    .map(ended)
+    .join(' ');
+}
+
 /** « Source : », or « Sources : » before several pages. */
 export function pagesLead(pages: number): string {
   return `Source${pages === 1 ? '' : 's'}${NO_BREAK_SPACE}: `;
@@ -658,8 +769,12 @@ export function relatedText({ relation, title }: LinkWords): string {
 
 /** The whole link as VoiceOver reads it: the relation and the title, then the sentence. */
 export function relatedLabel({ relation, title, adds }: LinkWords): string {
-  const end = /[.!?…]$/.test(title) ? '' : '.';
-  return `${relations[relation]} ${title}${end} ${adds}`;
+  return `${ended(`${relations[relation]} ${title}`)} ${adds}`;
+}
+
+/** With a full stop, unless it ends with a sign of its own: VoiceOver rests there. */
+function ended(text: string): string {
+  return /[.!?…]$/.test(text) ? text : `${text}.`;
 }
 
 /** The accessibility label of « Retirer ». */

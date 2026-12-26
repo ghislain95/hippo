@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: What the note adds is said at the top of the fiche
-Under the line that says what the AI read, and above the content, the fiche SHALL show what the capture note adds, whole at any text size, in a tinted block that starts with the words « Noté par toi : ». Without addition nothing SHALL show in its place. It is read from the copy, also offline (RG-45, RG-97, RG-145, RG-155).
+Under the line that says what the AI read, and above the content, the fiche SHALL show what the capture note adds, whole at any text size, in a tinted block that starts with the words « Noté par toi : ». Without addition nothing SHALL show in its place. While a change of the note waits for the server, the block SHALL show only when the new note starts with the former one whole. It is read from the copy, also offline (RG-45, RG-97, RG-145, RG-155).
 
 #### Scenario: What the note adds is between the origin and the content
 - **GIVEN** a link with a fiche whose `note_added` is « Fictor déjà testé, trop lent sur ton portable. »
@@ -19,6 +19,11 @@ Under the line that says what the AI read, and above the content, the fiche SHAL
 - **GIVEN** a link with a capture note, annotations and a fiche, whose `note_added` is null
 - **WHEN** its fiche is opened
 - **THEN** « Noté par toi : » is not shown, and « Noté par toi » is still the heading above « Mes annotations » and « Note de capture »
+
+#### Scenario: The addition leaves at once with the note it came from
+- **GIVEN** a link with the note « testé » and « Noté par toi : Tu as testé Fictor. », without network
+- **WHEN** its note is changed to « testé, cherche le prix », or to « pas testé »
+- **THEN** the block is still shown in the first case, and is gone at once in the second
 
 #### Scenario: An item kept before the update shows neither text
 - **GIVEN** an item of the copy that an older server answered, without `note_added` nor `note_left_out`
@@ -93,7 +98,7 @@ After the requested search, the fiche SHALL show, in a violet block, the heading
 - **THEN** only the other table is shown
 
 ### Requirement: A request without answer says where it stands
-The block of a request SHALL say its state in words, with its question or its words to compare: « Hippo cherche. Réponse dans le quart d'heure. », or « La réponse arrivera dès que possible. » once it has waited more than 30 minutes; « Budget du mois atteint. Hippo cherchera le 1er … » with the next month; « Rien de sûr trouvé le … »; « Aucune de tes fiches publiques ne parle de … »; « Cette demande n'a pas pu partir. Tu peux l'écrire autrement dans ta note. ». A comparison SHALL say « compare » and « comparera ». No colour SHALL be the only sign of a state (RG-81, RG-158).
+The block of a request SHALL say its state in words, with its question or its words to compare: « Hippo cherche. Réponse dans le quart d'heure. », or « La réponse arrivera dès que possible. » once it has waited more than 30 minutes; « Budget du mois atteint. Hippo cherchera le 1er … » with the next month, or, once this month has come, the sentence of a request that has waited more than 30 minutes; « Rien de sûr trouvé le … »; « Aucune de tes fiches publiques ne parle de … »; « Cette demande n'a pas pu partir. Tu peux l'écrire autrement dans ta note. ». A comparison SHALL say « compare » and « comparera ». No colour SHALL be the only sign of a state (RG-81, RG-158).
 
 #### Scenario: Each state has its words
 - **GIVEN** in turn a request to search and one to compare with « Parlotte », in each state that has no answer, begun on 26 December 2026
@@ -105,6 +110,11 @@ The block of a request SHALL say its state in words, with its question or its wo
 - **WHEN** the fiche is opened
 - **THEN** « Hippo cherche. La réponse arrivera dès que possible. » is visible
 
+#### Scenario: A postponed request promises no date once its month has come
+- **GIVEN** a search postponed on 26 December 2026, the sync state offline
+- **WHEN** the fiche is opened on 1 January 2027
+- **THEN** « Hippo cherche. La réponse arrivera dès que possible. » is visible, and nothing is said of the budget
+
 ### Requirement: The requests move nothing in the fiche
 A request that comes, changes or leaves while the fiche is open SHALL NOT move the text being read, the reading position nor the read status, which are measured on the template only (RG-75, RG-76, RG-158).
 
@@ -114,12 +124,22 @@ A request that comes, changes or leaves while the fiche is open SHALL NOT move t
 - **THEN** the answer is in its block, and the position shown, the scroll offset and the read status are unchanged
 
 ### Requirement: An answer is removed from the fiche, with the network
-A block with an answer SHALL have one button « Retirer », which asks « Retirer cette réponse ? » with « La fiche et ta note restent. Hippo ne refera pas cette demande tant que ta note la pose avec les mêmes mots. ». Once the server answered `204` or `404` the answer SHALL leave the fiche and a sync be asked; without answer nothing changes and it is said. Offline the button SHALL be disabled with « Disponible avec le réseau ». A request without answer SHALL have no such button (RG-102, RG-158).
+A block with an answer SHALL have one button « Retirer », that VoiceOver reads « Retirer la réponse à ta recherche » or « Retirer la comparaison », which asks « Retirer cette réponse ? » with « La fiche et ta note restent. Hippo ne refera pas cette demande tant que ta note la pose avec les mêmes mots. ». The request SHALL give the date of the answer shown, so that one the user has not read is never removed. Once the server answered `204` or `404` the answer SHALL leave the fiche, with the state of a request for the same words, and a sync be asked; without answer nothing changes and it is said. Offline the button SHALL be disabled with « Disponible avec le réseau ». A request without answer SHALL have no such button (RG-102, RG-158).
 
 #### Scenario: A confirmed removal takes the answer away
 - **GIVEN** the fiche of an item with an answered search and an answered comparison, and a server that answers `204`
 - **WHEN** « Retirer » of « Cherché à ta demande » is pressed, then « Retirer » in the confirmation
-- **THEN** the server received `DELETE /api/items/{item_id}/requests/web`, this block is no longer shown before any sync, and the comparison still is
+- **THEN** the server received `DELETE /api/items/{item_id}/requests/web` with the date of this answer in `answered_at`, this block is no longer shown before any sync, and the comparison still is
+
+#### Scenario: An answer that came meanwhile is not removed
+- **GIVEN** the same fiche, and a server that holds a later answer and answers `404`
+- **WHEN** the removal is confirmed
+- **THEN** a sync is asked, and the later answer is shown
+
+#### Scenario: The request for the words of a removed answer leaves with it
+- **GIVEN** an answered search whose question waits again, in the same words
+- **WHEN** its answer is removed
+- **THEN** the whole block is gone before any sync
 
 #### Scenario: Annuler keeps the answer
 - **WHEN** « Retirer » is pressed, then « Annuler »
@@ -136,7 +156,7 @@ A block with an answer SHALL have one button « Retirer », which asks « Retire
 - **THEN** its block has no « Retirer »
 
 ### Requirement: The capture note is changed from the fiche
-The menu SHALL offer « Ma note » for every item, or « Le texte de la note » for a note item, and « Note de capture » and « Texte de la note » SHALL have « Modifier »; both open the sheet « Ma note », with « Annuler » and « Enregistrer », which behaves as the annotations sheet does: the last text written, a trimmed text, the question before losing changes, a text the iPhone could not keep said and left there. For a link or an image a blank text SHALL clear the note, and the four starters SHALL be offered unless the item is private. The text of a note item SHALL NOT be saved blank. For an item kept from the AI, the sheet SHALL say « Un élément privé n'est jamais envoyé à l'IA, sa note non plus. » (RG-02, RG-03, RG-09, RG-12, RG-102, RG-158).
+The menu SHALL offer « Ma note » for every item, or « Le texte de la note » for a note item, and « Note de capture » and « Texte de la note » SHALL have « Modifier »; both open the sheet « Ma note », with « Annuler » and « Enregistrer », which behaves as the annotations sheet does: the last text written, a trimmed text, the question before losing changes, a text the iPhone could not keep said and left there. For a link or an image a blank text SHALL clear the note, and the four starters SHALL be offered unless the item is private or kept as a link (RG-125): no AI will read its note. The text of a note item SHALL NOT be saved blank. For an item kept from the AI, the sheet SHALL say « Un élément privé n'est jamais envoyé à l'IA, sa note non plus. » (RG-02, RG-03, RG-09, RG-12, RG-102, RG-158).
 
 #### Scenario: A changed note is shown at once
 - **GIVEN** a link with the note « à lire », offline
@@ -158,13 +178,18 @@ The menu SHALL offer « Ma note » for every item, or « Le texte de la note » 
 - **WHEN** its sheet is opened
 - **THEN** « Un élément privé n'est jamais envoyé à l'IA, sa note non plus. » is visible, and no starter is
 
+#### Scenario: An item kept as a link promises nothing of its note
+- **GIVEN** a public item kept as a link, with a note
+- **WHEN** its sheet is opened
+- **THEN** no starter is shown, and nothing says that the note will count at the next analysis
+
 #### Scenario: Closing the note with changes asks first
 - **GIVEN** the sheet with a changed text
 - **WHEN** « Annuler » is pressed, then « Abandonner »
 - **THEN** « Abandonner les modifications ? » was shown, nothing was written, and the sheet is closed
 
 ### Requirement: A changed note offers a new analysis, and starts none
-Once a changed note is kept, with the network and for an analysed public item, the app SHALL ask « Relancer l'analyse avec cette note ? », say « La fiche sera remplacée et la lecture reprendra au début. », and offer « Cette nuit », « Maintenant, plein tarif » and « Plus tard ». Only the first two SHALL send something, once the server has the note. Otherwise nothing SHALL be asked, and the sheet SHALL have said « Ta note comptera à la prochaine analyse. », or, for an item in tonight's batch, « L'analyse de cette nuit est partie avec l'ancienne note. » An unchanged note SHALL ask nothing (RG-26, RG-33, RG-62, RG-63, RG-102, RG-155).
+Once a changed note is kept, with the network and for an analysed public item, the app SHALL ask « Relancer l'analyse avec cette note ? », say « La fiche sera remplacée et la lecture reprendra au début. », and offer « Cette nuit », « Maintenant, plein tarif » and « Plus tard ». Only the first two SHALL send something, once the server has the note. Otherwise nothing SHALL be asked, and the sheet SHALL have said « Ta note comptera à la prochaine analyse. », or, for an item in tonight's batch, « L'analyse de cette nuit est partie avec l'ancienne note. », or nothing for an item kept as a link. An unchanged note SHALL ask nothing (RG-26, RG-33, RG-62, RG-63, RG-102, RG-155).
 
 #### Scenario: Cette nuit queues the item after its note
 - **GIVEN** an analysed public link, and a server that answers

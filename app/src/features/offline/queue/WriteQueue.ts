@@ -7,7 +7,10 @@ type ReadingProgress = components['schemas']['ReadingProgress'];
 type ForcedReadStatus = components['schemas']['ForcedReadStatus'];
 
 /** A field of the item, sent alone by `PATCH /api/items/{item_id}` (design D3). */
-export type FieldKind = 'pin' | 'annotations' | 'category' | 'content_type' | 'tags';
+export type FieldKind = 'pin' | 'annotations' | 'user_note' | 'category' | 'content_type' | 'tags';
+
+/** A capture note, or the text of a note, as a sheet leaves it, and the one it started from. */
+export type NoteChange = { text: string; from: string | null };
 
 /** A reading row, sent by `PUT /api/items/{item_id}/progress`: at most one of each per item. */
 export type ReadingKind = 'unread' | 'reading';
@@ -39,7 +42,14 @@ type StoredRow = {
 };
 
 const COLUMNS = 'seq, item_id, kind, body, analyzed_at, written_ms, accepted_ms';
-const FIELD_KINDS: readonly string[] = ['pin', 'annotations', 'category', 'content_type', 'tags'];
+const FIELD_KINDS: readonly string[] = [
+  'pin',
+  'annotations',
+  'user_note',
+  'category',
+  'content_type',
+  'tags',
+] satisfies FieldKind[];
 const READING_KINDS: readonly string[] = ['unread', 'reading'];
 
 /**
@@ -62,13 +72,30 @@ export class WriteQueue {
 
   /** Trimmed at its edges as RG-09 says; a blank text clears the annotations. */
   setAnnotations(itemId: string, text: string, writtenMs: number): Promise<void> {
-    const trimmed = text.trim();
-    return this.replace(
-      itemId,
-      'annotations',
-      { annotations: trimmed === '' ? null : trimmed },
-      writtenMs,
-    );
+    return this.replace(itemId, 'annotations', { annotations: trimmedText(text) }, writtenMs);
+  }
+
+  /**
+   * The whole note, trimmed, a blank one cleared (RG-09), with the ones it may have been written from:
+   * the server then keeps what sharing the link again added since (RG-04, capture-note design D21). It
+   * may have taken a former write that still waits here, its answer lost or not come yet: it is told
+   * both what that one started from and what it said, and finds which one it holds.
+   */
+  setUserNote(itemId: string, { text, from }: NoteChange, writtenMs: number): Promise<void> {
+    return this.db.write(async (tx) => {
+      const waiting = await tx.first<{ body: string }>(
+        `SELECT body FROM writes
+         WHERE item_id = ? AND kind = 'user_note' AND accepted_ms IS NULL`,
+        [itemId],
+      );
+      const former = waiting === null ? null : (JSON.parse(waiting.body) as ItemPatch);
+      const bases =
+        former === null
+          ? [trimmedText(from ?? '')]
+          : [...(former.user_note_bases ?? []), former.user_note ?? null];
+      const body: ItemPatch = { user_note: trimmedText(text), user_note_bases: basesOf(bases) };
+      await replaceField(tx, itemId, 'user_note', body, writtenMs);
+    });
   }
 
   /**
@@ -148,17 +175,13 @@ export class WriteQueue {
     });
   }
 
-  /** A field written again: its row deleted and inserted at the end, pending. */
   private replace(
     itemId: string,
     kind: FieldKind,
     body: ItemPatch,
     writtenMs: number,
   ): Promise<void> {
-    return this.db.write(async (tx) => {
-      await tx.run('DELETE FROM writes WHERE item_id = ? AND kind = ?', [itemId, kind]);
-      await insert(tx, itemId, kind, body, null, writtenMs);
-    });
+    return this.db.write((tx) => replaceField(tx, itemId, kind, body, writtenMs));
   }
 
   /** Every row still in the queue, pending or accepted, in `seq` order. */
@@ -263,6 +286,48 @@ export class WriteQueue {
     );
     return rows.map((row) => row.item_id);
   }
+}
+
+/** Without its blank edges (RG-09); null when nothing is left. */
+function trimmedText(text: string): string | null {
+  const trimmed = text.trim();
+  return trimmed === '' ? null : trimmed;
+}
+
+/** As many as the contract takes. */
+const MAX_BASES = 20;
+
+/** In characters, all together: over 1 MiB, the server refuses the whole write, and the note is lost. */
+const MAX_BASES_LENGTH = 200_000;
+
+/** Each note once, in their order: the first always, then the latest that fit both bounds. */
+function basesOf(notes: (string | null)[]): (string | null)[] {
+  const [first = null, ...others] = notes;
+  // A note written again counts where it was last.
+  const latest = new Set(others.reverse());
+  latest.delete(first);
+  const kept: (string | null)[] = [];
+  let left = MAX_BASES_LENGTH - (first?.length ?? 0);
+  for (const note of latest) {
+    const length = note?.length ?? 0;
+    if (kept.length < MAX_BASES - 1 && length <= left) {
+      kept.push(note);
+      left -= length;
+    }
+  }
+  return [first, ...kept.reverse()];
+}
+
+/** A field written again: its row deleted and inserted at the end, pending. */
+async function replaceField(
+  tx: CacheExecutor,
+  itemId: string,
+  kind: FieldKind,
+  body: ItemPatch,
+  writtenMs: number,
+): Promise<void> {
+  await tx.run('DELETE FROM writes WHERE item_id = ? AND kind = ?', [itemId, kind]);
+  await insert(tx, itemId, kind, body, null, writtenMs);
 }
 
 async function rowsOf(db: CacheExecutor, itemId: string): Promise<QueuedWrite[]> {

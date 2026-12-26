@@ -4,6 +4,7 @@ import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { Anchor, useAnchorTitle } from './Anchor';
+import { EditLink } from './EditLink';
 import { annotationTexts, isShown } from './texts';
 
 type Props = {
@@ -43,16 +44,7 @@ export function Annotations({ annotations, onEdit }: Props) {
     >
       <View style={[styles.row, { gap: theme.spacing.sm }]}>
         <Heading />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={annotationTexts.editLabel}
-          onPress={onEdit}
-          style={{ justifyContent: 'center', minHeight: theme.sizes.target }}
-        >
-          <ThemedText size="callout" color="accent">
-            {annotationTexts.edit}
-          </ThemedText>
-        </Pressable>
+        <EditLink label={annotationTexts.editLabel} onPress={onEdit} />
       </View>
       <ThemedText selectable>{annotations}</ThemedText>
     </Anchor>

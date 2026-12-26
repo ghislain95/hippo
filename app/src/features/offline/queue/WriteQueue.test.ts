@@ -43,6 +43,7 @@ describe('WriteQueue, the queuing rules (design D3)', () => {
     await queue.setFiling(A, { main: 3, others: [] }, 3);
     await queue.setContentType(A, 'tutorial', 4);
     await queue.setTags(A, ['go', 'java'], 5);
+    await queue.setUserNote(A, { text: 'Cherche le prix.', from: null }, 6);
 
     expect(await rows(queue)).toEqual([
       ['A', 'pin', { is_pinned: true }],
@@ -50,6 +51,7 @@ describe('WriteQueue, the queuing rules (design D3)', () => {
       ['A', 'category', { category_id: 3, secondary_category_ids: [] }],
       ['A', 'content_type', { content_type: 'tutorial' }],
       ['A', 'tags', { tags: ['go', 'java'] }],
+      ['A', 'user_note', { user_note: 'Cherche le prix.', user_note_bases: [null] }],
     ]);
     const [pin] = await queue.pending();
     expect(pin).toMatchObject({ itemId: A, writtenMs: 1, acceptedMs: null, analyzedAt: null });
@@ -239,6 +241,131 @@ describe('WriteQueue, the queuing rules (design D3)', () => {
     expect(await rows(queue)).toEqual([
       ['A', 'annotations', { annotations: 'À relire avant la migration.' }],
       ['B', 'annotations', { annotations: null }],
+    ]);
+  });
+
+  test('a note is trimmed at its edges, a blank text clears it', async () => {
+    const queue = await newQueue();
+    await queue.setUserNote(A, { text: '\n  Cherche le prix. \n', from: ' À lire. ' }, 1);
+    await queue.setUserNote(B, { text: ' \n\t ', from: '' }, 2);
+
+    expect(await rows(queue)).toEqual([
+      ['A', 'user_note', { user_note: 'Cherche le prix.', user_note_bases: ['À lire.'] }],
+      ['B', 'user_note', { user_note: null, user_note_bases: [null] }],
+    ]);
+  });
+
+  // The server may have taken a pending write whose answer was not read: it alone knows which.
+  test('a note keeps every one it may have been written from', async () => {
+    const queue = await newQueue();
+    await queue.setUserNote(A, { text: 'B', from: 'A' }, 1);
+    await queue.setUserNote(B, { text: 'B', from: null }, 2);
+
+    await queue.setUserNote(A, { text: 'C', from: 'B' }, 3);
+    await queue.setUserNote(B, { text: 'C', from: 'B' }, 4);
+
+    expect(await rows(queue)).toEqual([
+      ['A', 'user_note', { user_note: 'C', user_note_bases: ['A', 'B'] }],
+      ['B', 'user_note', { user_note: 'C', user_note_bases: [null, 'B'] }],
+    ]);
+  });
+
+  test('a note cleared, then written again, keeps that there may be none', async () => {
+    const queue = await newQueue();
+    await queue.setUserNote(A, { text: '', from: 'A' }, 1);
+
+    await queue.setUserNote(A, { text: 'C', from: '' }, 2);
+
+    expect(await rows(queue)).toEqual([
+      ['A', 'user_note', { user_note: 'C', user_note_bases: ['A', null] }],
+    ]);
+  });
+
+  test('a note written back and forth keeps each once', async () => {
+    const queue = await newQueue();
+    for (const [at, text] of ['B', 'A', 'B', 'C'].entries()) {
+      await queue.setUserNote(A, { text, from: 'A' }, at);
+    }
+
+    expect(await rows(queue)).toEqual([
+      ['A', 'user_note', { user_note: 'C', user_note_bases: ['A', 'B'] }],
+    ]);
+  });
+
+  test('past 20, a note written again counts among the latest', async () => {
+    const queue = await newQueue();
+    const texts = Array.from({ length: 19 }, (_, index) => `Note ${index + 1}`);
+    for (const [at, text] of [...texts, 'Note 1', 'X', 'Y'].entries()) {
+      await queue.setUserNote(A, { text, from: 'A' }, at);
+    }
+
+    const [note] = await queue.pending();
+    const latest = [...texts.slice(2), 'Note 1', 'X'];
+    expect(note?.body).toEqual({ user_note: 'Y', user_note_bases: ['A', ...latest] });
+  });
+
+  test('past 20, the first one is kept with the latest', async () => {
+    const queue = await newQueue();
+    for (let at = 1; at <= 25; at += 1) {
+      await queue.setUserNote(A, { text: `Note ${at}`, from: 'A' }, at);
+    }
+
+    const [note] = await queue.pending();
+    const latest = Array.from({ length: 19 }, (_, index) => `Note ${index + 6}`);
+    expect(note?.body).toEqual({ user_note: 'Note 25', user_note_bases: ['A', ...latest] });
+  });
+
+  describe('the bases of a long note stay under what a request takes', () => {
+    const long = (mark: string) => mark.padEnd(50_000, '.');
+
+    test('the first one, then the latest that fit in 200 000 characters', async () => {
+      const queue = await newQueue();
+      for (let at = 1; at <= 20; at += 1) {
+        await queue.setUserNote(A, { text: long(`Note ${at}`), from: long('First') }, at);
+      }
+
+      const [note] = await queue.pending();
+      const bases = ['First', 'Note 17', 'Note 18', 'Note 19'].map(long);
+      expect(note?.body).toEqual({ user_note: long('Note 20'), user_note_bases: bases });
+    });
+
+    test('a short one, or none, is kept past a long one that does not fit', async () => {
+      const queue = await newQueue();
+      const texts = ['', 'Court', ...['B', 'C', 'D', 'E', 'F'].map(long)];
+      for (const [at, text] of texts.entries()) {
+        await queue.setUserNote(A, { text, from: 'A' }, at);
+      }
+
+      const [note] = await queue.pending();
+      const bases = ['A', null, 'Court', ...['C', 'D', 'E'].map(long)];
+      expect(note?.body).toEqual({ user_note: long('F'), user_note_bases: bases });
+    });
+
+    test('the first one is kept, whatever its length', async () => {
+      const queue = await newQueue();
+      const first = 'A'.repeat(200_001);
+      for (const [at, text] of ['B', 'C'].entries()) {
+        await queue.setUserNote(A, { text, from: first }, at);
+      }
+
+      const [note] = await queue.pending();
+      expect(note?.body).toEqual({ user_note: 'C', user_note_bases: [first] });
+    });
+  });
+
+  test('once the server has a note, the next one starts from what its sheet showed', async () => {
+    const queue = await newQueue();
+    await queue.setUserNote(A, { text: 'B', from: 'A' }, 1);
+    const [note] = await queue.pending();
+    await queue.accept(note?.seq ?? -1, 2);
+
+    await queue.setUserNote(A, { text: 'C', from: 'B' }, 3);
+
+    expect(await queue.pending()).toEqual([
+      expect.objectContaining({
+        body: { user_note: 'C', user_note_bases: ['B'] },
+        acceptedMs: null,
+      }),
     ]);
   });
 

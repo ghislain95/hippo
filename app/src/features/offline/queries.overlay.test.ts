@@ -104,6 +104,18 @@ describe('The copy lists, filters, counts and searches an item with its pending 
     expect(await ids(h, { q: 'zanzibar' })).toEqual([item.id]);
   });
 
+  test('A pending note is searched, and the note it replaces is not', async () => {
+    const item = anItem({ user_note: 'tombouctou' });
+    const h = await offlineCopyWith({ items: [item] });
+
+    await h.itemWrites.setUserNote(item.id, { text: 'zanzibar', from: 'tombouctou' });
+    await rest(h);
+
+    expect(await ids(h, { q: 'zanzibar' })).toEqual([item.id]);
+    expect(await ids(h, { q: 'tombouctou' })).toEqual([]);
+    expect(await getItem(h.db, item.id)).toEqual(item);
+  });
+
   test('A pending item with its names is read as it will be', async () => {
     const item = anItem({ content_type: 'tech_article', tag_ids: [2] });
     const h = await offlineCopyWith({

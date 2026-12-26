@@ -1,4 +1,5 @@
 import type { Filing } from '@/features/offline/itemCategories';
+import type { NoteChange } from '@/features/offline/queue/WriteQueue';
 import type { SyncEngine } from '@/features/offline/sync';
 
 export type ForcedReadStatus = 'read' | 'to_read';
@@ -12,6 +13,11 @@ export type ItemWrites = {
   setPinned(itemId: string, pinned: boolean): Promise<void>;
   /** Trimmed at its edges (RG-09); a blank text clears the annotations. */
   setAnnotations(itemId: string, text: string): Promise<void>;
+  /**
+   * The capture note, or the text of a note, and the one the sheet started from (capture-note design
+   * D21); a blank text clears it, which the server refuses for a note item (RG-02).
+   */
+  setUserNote(itemId: string, change: NoteChange): Promise<void>;
   /** Every category of the item, always together (RG-50); no main one moves it to À trier. */
   setFiling(itemId: string, filing: Filing): Promise<void>;
   setContentType(itemId: string, key: string): Promise<void>;
@@ -65,6 +71,8 @@ export function createItemWrites(engine: SyncEngine): ItemWrites {
       engine.writeItem(itemId, (queue, ms) => queue.setPinned(itemId, pinned, ms), notified),
     setAnnotations: (itemId, text) =>
       engine.writeItem(itemId, (queue, ms) => queue.setAnnotations(itemId, text, ms), notified),
+    setUserNote: (itemId, change) =>
+      engine.writeItem(itemId, (queue, ms) => queue.setUserNote(itemId, change, ms), notified),
     setFiling: (itemId, filing) =>
       engine.writeItem(itemId, (queue, ms) => queue.setFiling(itemId, filing, ms), notified),
     setContentType: (itemId, key) =>

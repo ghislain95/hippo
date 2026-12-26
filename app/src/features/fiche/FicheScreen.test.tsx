@@ -698,9 +698,15 @@ describe('A sheet of the fiche opens once', () => {
     ['the type', /^Type, /, '/filing/'],
     ['the annotations', 'Ajouter une annotation', '/annotations/'],
     ['Annoter in the menu', 'Annoter', '/annotations/'],
+    ['the capture note', 'Modifier la note de capture', '/note/'],
+    ['Ma note in the menu', 'Ma note', '/note/'],
     ['Corriger in the menu', 'Corriger…', '/filing/'],
   ])('two presses in a row on %s open one sheet', async (_sheet, name, path) => {
-    const item = anAnalysedItem(genericExample(), { category_id: 1, content_type: 'note' });
+    const item = anAnalysedItem(genericExample(), {
+      category_id: 1,
+      content_type: 'note',
+      user_note: 'À lire.',
+    });
     const app = await openFiche([item], {
       content: { categories: [aCategory(1, 'Dev')], contentTypes: [aContentType('note', 'Note')] },
     });

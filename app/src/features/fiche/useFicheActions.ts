@@ -1,4 +1,9 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useMutationState,
+  useQueryClient,
+  type Mutation,
+} from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
 import { confirm, tell } from '@/features/classification/dialogs';
@@ -12,10 +17,19 @@ import { useItemWrites } from '@/features/offline/useItemWrites';
 import { useRequestSync } from '@/features/offline/useSyncState';
 
 import { actionAlertOf, itemGone, type ActionOutcome, type NetworkAction } from './actionOutcomes';
-import { analyzeConfirmation, deleteConfirmation, firstAnalysisConfirmation } from './texts';
+import { askNewAnalysis } from './askNewAnalysis';
+import {
+  actionTexts,
+  analyzeConfirmation,
+  deleteConfirmation,
+  firstAnalysisConfirmation,
+} from './texts';
 
 /** Every network action of the fiche runs under this key: one at a time, with the management writes. */
 export const FICHE_MUTATION_KEY = ['fiche'] as const;
+
+/** Those of one item, whichever screen asked. */
+const keyOf = (itemId: string) => [...FICHE_MUTATION_KEY, 'action', itemId];
 
 /**
  * The server gives an immediate analysis 6 min 15 s, the step of a reel (its voice and its screen)
@@ -37,12 +51,17 @@ const senders: Record<NetworkAction, Send<string, unknown>> = {
 };
 
 export type FicheActions = {
-  /** The network action waiting for its answer, if any. */
+  /** The network action of the item waiting for its answer, asked here or from its sheet. */
   pending: NetworkAction | null;
   retry: () => void;
   analyze: () => void;
   /** The same for an item without a fiche to replace. */
   analyzeFirst: () => void;
+  /**
+   * To call before a changed note is written; what it answers offers a new analysis, once the
+   * note is kept. Nothing leaves unless he chooses to (RG-63).
+   */
+  offerAnalysis: () => () => void;
   delete: () => void;
 };
 
@@ -66,20 +85,21 @@ export function useNetworkBusy(): () => boolean {
 /**
  * The actions of the fiche that need the network (design D14): « Relancer » and « Réanalyser
  * cette nuit » (retry) at once, « Réanalyser maintenant » (analyze, bounded to 330 s) and
- * « Supprimer » after their confirmation. An analysis leaves once the changes of its item have
- * reached the server; after 10 seconds without, or when one is refused since the gesture, it is not
- * sent and it is said (capture-note design D21). Never queued nor sent again (RG-33, RG-102); one
- * at a time with the management writes; a sync requested after each attempt. `onDeleted` is called
- * before a deleted item leaves the copy: the reading stops recording. The same object until
- * `pending` changes: the fiche is not drawn again for it.
+ * « Supprimer » after their confirmation, either analysis after a changed note, whose question says
+ * what the confirmation would. An analysis leaves once the changes of its item have reached the
+ * server; after 10 seconds without, or when one is refused since the gesture, it is not sent and it
+ * is said (capture-note design D21). Never queued nor sent again (RG-33, RG-102); one at a time with
+ * the management writes; a sync requested after each attempt. `onDeleted` is called before a deleted
+ * item leaves the copy: the reading stops recording. The same object until `pending` changes: the
+ * fiche is not drawn again for it.
  */
 export function useFicheActions(itemId: string, onDeleted: () => void): FicheActions {
   const busy = useNetworkBusy();
   const requestSync = useRequestSync();
   const writes = useItemWrites();
   const close = useCloseSheet();
-  const { mutateAsync, isPending, variables } = useMutation({
-    mutationKey: FICHE_MUTATION_KEY,
+  const { mutateAsync } = useMutation({
+    mutationKey: keyOf(itemId),
     mutationFn: async ({ action, refusedBefore }: Asked): Promise<ActionOutcome> => {
       if (action !== 'delete') {
         // A queue that cannot be read may hold one: nothing is paid on a doubt (RG-33).
@@ -129,7 +149,10 @@ export function useFicheActions(itemId: string, onDeleted: () => void): FicheAct
     [busy, mutateAsync, requestSync, close],
   );
 
-  const pending = isPending ? (variables?.action ?? null) : null;
+  const [pending = null] = useMutationState({
+    filters: { mutationKey: keyOf(itemId), status: 'pending' },
+    select: ({ state }: Mutation<ActionOutcome, Error, Asked>) => state.variables?.action ?? null,
+  });
   return useMemo(() => {
     const asked = (action: NetworkAction): Asked => ({
       action,
@@ -149,6 +172,22 @@ export function useFicheActions(itemId: string, onDeleted: () => void): FicheAct
       retry: () => void send(asked('retry')),
       analyze: () => void confirmed('analyze', analyzeConfirmation),
       analyzeFirst: () => void confirmed('analyze', firstAnalysisConfirmation),
+      offerAnalysis: () => {
+        const refusedBefore = writes.refusedChanges(itemId);
+        const offer = async () => {
+          const action = await askNewAnalysis();
+          if (action === null) {
+            return;
+          }
+          if (busy()) {
+            // The question is gone: his choice is not dropped in silence.
+            tell({ title: actionTexts.analysisBusy });
+            return;
+          }
+          await send({ action, refusedBefore });
+        };
+        return () => void offer();
+      },
       delete: () => void confirmed('delete', deleteConfirmation),
     };
   }, [pending, busy, send, writes, itemId]);

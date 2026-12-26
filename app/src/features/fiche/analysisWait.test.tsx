@@ -65,14 +65,38 @@ async function annotate(text: string): Promise<void> {
   await settle();
 }
 
+/** Changes the note, and leaves the analysis it offers: the menu asks one in these tests. */
+async function changeNote(text: string): Promise<void> {
+  await chooseFromMenu('Ma note');
+  await fireEvent.changeText(screen.getByLabelText('Ma note'), text);
+  await press(screen.getByRole('button', { name: 'Enregistrer' }));
+  await settle();
+  await pressAlertButton('Plus tard');
+}
+
+const TEXT = 'Surtout le prix.';
+const note = {
+  make: () => changeNote(TEXT),
+  kind: 'user_note',
+  body: { user_note: TEXT, user_note_bases: [null] },
+};
+const annotations = {
+  make: () => annotate(TEXT),
+  kind: 'annotations',
+  body: { annotations: TEXT },
+};
+
 const said = () => alertsShown().filter(({ title }) => title === NOT_ARRIVED.title);
 
 describe('An analysis waits for the changes of its item', () => {
-  test('an analysis leaves after a change of its item', async () => {
+  test.each([
+    ['An analysis leaves after the note', note],
+    ['an analysis leaves after the annotations', annotations],
+  ])('%s', async (_name, change) => {
     const app = await opened(readItem());
     const held = app.writes.hold();
     app.writes.answer(held.answer);
-    await annotate('Surtout le prix.');
+    await change.make();
 
     await chooseFromMenu('Réanalyser maintenant');
     await pressAlertButton('Réanalyser');
@@ -85,14 +109,17 @@ describe('An analysis waits for the changes of its item', () => {
     await settle(1_000);
 
     expect(received(app)).toEqual(['PATCH', 'analyze']);
-    expect(app.writes.requests[0]?.body).toEqual({ annotations: 'Surtout le prix.' });
+    expect(app.writes.requests[0]?.body).toEqual(change.body);
     expect(said()).toEqual([]);
   });
 
-  test('an analysis does not leave without a change of its item', async () => {
+  test.each([
+    ['An analysis does not leave without the note', note],
+    ['an analysis does not leave without the annotations', annotations],
+  ])('%s', async (_name, change) => {
     const app = await opened(readItem());
     app.writes.answer(writeAnswers.never());
-    await annotate('Surtout le prix.');
+    await change.make();
 
     await chooseFromMenu('Réanalyser cette nuit');
     await settle(9_000);
@@ -102,7 +129,7 @@ describe('An analysis waits for the changes of its item', () => {
     expect(said()).toEqual([expect.objectContaining(NOT_ARRIVED)]);
     expect(received(app)).toEqual(['PATCH']);
     expect((await app.queue.pending()).map(({ kind, acceptedMs }) => [kind, acceptedMs])).toEqual([
-      ['annotations', null],
+      [change.kind, null],
     ]);
 
     // Arrived later, the change does not bring back the analysis: he asks it again.
@@ -117,12 +144,10 @@ describe('An analysis waits for the changes of its item', () => {
     expect(received(app).at(-1)).toBe('retry');
   });
 
-  // The annotations stand for the capture note, which the queue does not take yet (task 14.2).
   test('An analysis does not leave after a refused note', async () => {
-    const item = readItem();
-    const app = await opened(item);
+    const app = await opened(readItem());
     app.writes.networkOff = true;
-    await annotate('Surtout le prix.');
+    await changeNote(TEXT);
     app.writes.networkOff = false;
     app.writes.answer(writeAnswers.problem(400));
 
@@ -133,6 +158,7 @@ describe('An analysis waits for the changes of its item', () => {
     expect(received(app)).toEqual(['PATCH']);
     // Told once, by the refusal itself: « not arrived yet, try again » would be false.
     expect(alertsShown().map(({ title }) => title)).toEqual([
+      "Relancer l'analyse avec cette note ?",
       'Réanalyser maintenant ?',
       "Une modification n'a pas pu être appliquée",
     ]);

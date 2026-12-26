@@ -176,6 +176,11 @@ describe('The queue keeps what waits when it learns the note', () => {
     expect(await rowsOf(h.queueDb)).toEqual(before);
     expect(cacheFiles().some((file) => file.endsWith(photo))).toBe(true);
 
+    await h.queue.setUserNote(pending.id, { text: 'Avec le prix.', from: null }, 20);
+    const last = (await h.queue.pending()).at(-1);
+    expect(last).toMatchObject({ kind: 'user_note', itemId: pending.id });
+    expect((await rowsOf(h.queueDb)).writes?.slice(0, -1)).toEqual(before.writes);
+
     h.server.editions.kept = [EDITION];
     h.server.follows.kept = [];
     h.server.fallback = () => answers.page(lastPage({ items: [pending, accepted] }, 'T1'));
@@ -189,13 +194,13 @@ describe('The queue keeps what waits when it learns the note', () => {
       ...Array<string>(4).fill(`PATCH ${item}`),
       `PUT ${item}/progress`,
       `PUT ${item}/progress`,
-      `PATCH ${item}`,
+      ...Array<string>(2).fill(`PATCH ${item}`),
       `PUT /api/editions/${DAY}/read`,
       'PATCH /api/editions/2026-12-15/stories/11',
       `PATCH /api/follows/${FOLLOW}`,
       ...Array<string>(3).fill('POST /api/items'),
     ]);
-    expect(h.writes.requests.slice(1, 8).map(({ body }) => body)).toEqual([
+    expect(h.writes.requests.slice(1, 9).map(({ body }) => body)).toEqual([
       { annotations: 'À relire, « vite » ; l’essentiel.' },
       { category_id: 4, secondary_category_ids: [7, 9] },
       { content_type: 'tutorial' },
@@ -203,6 +208,7 @@ describe('The queue keeps what waits when it learns the note', () => {
       { read_status: 'to_read' },
       { read_progress: 0.42 },
       { is_pinned: true },
+      { user_note: 'Avec le prix.', user_note_bases: [null] },
     ]);
     const captured = h.writes.requests.slice(-3).map(({ body }) => body as { client_id: string });
     expect(captured.map((body) => body.client_id)).toEqual([link, note, image]);
@@ -213,7 +219,7 @@ describe('The queue keeps what waits when it learns the note', () => {
     ]);
   });
 
-  test('what is written next comes after all that waits, and a note has its place', async () => {
+  test('what is written next comes after all that waits', async () => {
     const folder = tempFolder();
     const [pending, accepted] = [analysed('Attend'), analysed('Reçu')];
     await fill(folder, pending, accepted);
@@ -226,19 +232,16 @@ describe('The queue keeps what waits when it learns the note', () => {
     // Replaced, its row goes to the end under a number never used.
     expect((await h.queue.pending()).at(-1)).toMatchObject({ kind: 'pin', seq: last + 1 });
     expect(new Set(await seqs()).size).toBe(14);
-    // The app has no way to write one yet: its row alone, as the table takes it.
+    await h.queue.setUserNote(pending.id, { text: 'Avec le prix.', from: null }, 21);
+    expect((await h.queue.pending()).at(-1)).toMatchObject({ kind: 'user_note', seq: last + 2 });
     const row = (kind: string) =>
       h.queueDb.write((tx) =>
-        tx.run('INSERT INTO writes (item_id, kind, body, written_ms) VALUES (?, ?, ?, 21)', [
+        tx.run('INSERT INTO writes (item_id, kind, body, written_ms) VALUES (?, ?, ?, 22)', [
           pending.id,
           kind,
           '{"user_note":"Avec le prix."}',
         ]),
       );
-    await row('user_note');
-    expect(await h.queueDb.first('SELECT kind, seq FROM writes ORDER BY seq DESC LIMIT 1')).toEqual(
-      { kind: 'user_note', seq: last + 2 },
-    );
     await expect(row('user_note')).rejects.toThrow(/UNIQUE/);
     await expect(row('unknown')).rejects.toThrow(/CHECK/);
   });

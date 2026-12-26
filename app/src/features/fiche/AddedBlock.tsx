@@ -2,6 +2,7 @@ import { useCallback, type ReactNode, type RefCallback } from 'react';
 import { StyleSheet, View, type ViewInstance } from 'react-native';
 
 import { WritePending } from '@/features/classification/WritePending';
+import type { CardColours } from '@/ui/colour';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
@@ -14,8 +15,10 @@ type BlockProps = {
   /** Its key in the « Sommaire ». */
   id: string;
   heading: string;
-  /** Who found and wrote what it holds (RG-145). */
-  origin: string;
+  /** Who found and wrote what it holds (RG-145), under its heading; else in its card. */
+  origin?: string;
+  /** Of its card, when it is not one like the others. */
+  colours?: CardColours;
   /** Also given the view of the heading. */
   headingRef?: RefCallback<ViewInstance>;
   /** The rows of its card; the lines between them are theirs. */
@@ -24,10 +27,11 @@ type BlockProps = {
 
 /**
  * What the AI adds to a fiche from elsewhere than its source, apart from it (RG-145): what it found
- * on the web, and what the user's other fiches bring. A heading, its origin in words, a card. Below
- * the template, where it moves neither the text nor the reading position.
+ * on the web, what the user's other fiches bring, what it answers to his note (RG-158). A heading, its
+ * origin in words, a card. Below the template, where it moves neither the text nor the reading
+ * position.
  */
-export function AddedBlock({ id, heading, origin, headingRef, children }: BlockProps) {
+export function AddedBlock({ id, heading, origin, colours, headingRef, children }: BlockProps) {
   const theme = useTheme();
   /** Where VoiceOver goes from the « Sommaire ». */
   const title = useTitleOf(id);
@@ -45,17 +49,20 @@ export function AddedBlock({ id, heading, origin, headingRef, children }: BlockP
         <View ref={ref} accessible accessibilityRole="header" accessibilityLabel={heading}>
           <Title size="subheading">{heading}</Title>
         </View>
-        <ThemedText size="callout" color="textMuted">
-          {origin}
-        </ThemedText>
+        {origin === undefined ? null : (
+          <ThemedText size="callout" color="textMuted">
+            {origin}
+          </ThemedText>
+        )}
       </View>
       <View
+        testID={`added-card-${id}`}
         style={[
           styles.card,
           {
             borderRadius: theme.radius.card,
-            borderColor: theme.colors.border,
-            backgroundColor: theme.colors.surface,
+            borderColor: colours?.edge ?? theme.colors.border,
+            backgroundColor: colours?.ground ?? theme.colors.surface,
           },
         ]}
       >

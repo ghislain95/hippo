@@ -6,7 +6,7 @@ import { menuTexts } from './texts';
 type Item = components['schemas']['Item'];
 
 export type FicheActionKey =
-  'pin' | 'annotate' | 'read' | 'correct' | 'retry' | 'analyze' | 'delete';
+  'pin' | 'annotate' | 'note' | 'read' | 'correct' | 'retry' | 'analyze' | 'delete';
 
 /** An action of the fiche's « ⋯ » menu; `FicheMenu` gives it its handler. */
 export type FicheAction = {
@@ -19,7 +19,7 @@ export type FicheAction = {
 };
 
 type MenuInput = {
-  item: Pick<Item, 'status' | 'is_private' | 'is_pinned' | 'read_status'>;
+  item: Pick<Item, 'kind' | 'status' | 'is_private' | 'is_pinned' | 'read_status'>;
   /** The sync state is « offline ». */
   offline: boolean;
 };
@@ -52,6 +52,7 @@ export function ficheActions({ item, offline }: MenuInput): FicheAction[] {
       ? action('pin', menuTexts.unpin, 'pin.slash')
       : action('pin', menuTexts.pin, 'pin'),
     action('annotate', menuTexts.annotate, 'square.and.pencil'),
+    action('note', item.kind === 'note' ? menuTexts.noteText : menuTexts.note, 'note.text'),
     read
       ? action('read', menuTexts.markUnread, 'circle')
       : action('read', menuTexts.markRead, 'checkmark.circle'),

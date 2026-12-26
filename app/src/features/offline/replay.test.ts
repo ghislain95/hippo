@@ -19,7 +19,7 @@ import {
   type Harness,
 } from '@/features/offline/__fixtures__/harness';
 import { createItemWrites, type ItemWrites } from '@/features/offline/itemWrites';
-import { getItem, listItems } from '@/features/offline/queries';
+import { getFicheEntry, getItem, listItems } from '@/features/offline/queries';
 import type { Refusal } from '@/features/offline/replay';
 import { captureConsole } from '@/testing/captureConsole';
 import { writeAnswers } from '@/testing/fakeWrites';
@@ -130,6 +130,85 @@ describe('Each field is sent alone, the last write of a field winning', () => {
     await backOnline(h);
 
     expect(bodies(h)).toEqual([{ category_id: 5, secondary_category_ids: [] }]);
+  });
+
+  test('A note is sent with the one it was written from', async () => {
+    const item = anItem({ user_note: 'A' });
+    const h = await offlineCopyWith({ items: [item] });
+    const shown = async () =>
+      (await getFicheEntry(h.db, await h.queue.pendingFor(item.id), item.id))?.item.user_note;
+    await h.itemWrites.setUserNote(item.id, { text: 'B', from: 'A' });
+    expect(await shown()).toBe('B');
+    await h.itemWrites.setUserNote(item.id, { text: 'C', from: 'B' });
+    expect(await shown()).toBe('C');
+
+    await backOnline(h);
+
+    expect(h.writes.requests.map((r) => [r.method, r.path, r.body])).toEqual([
+      ['PATCH', `/api/items/${item.id}`, { user_note: 'C', user_note_bases: ['A', 'B'] }],
+    ]);
+  });
+
+  // The server may have applied the former one: only it can tell what the new one replaces.
+  test.each<[string, string | null, string, unknown]>([
+    ['another', 'A', 'C', { user_note: 'C', user_note_bases: ['A', 'B'] }],
+    ['a first note, another', null, 'C', { user_note: 'C', user_note_bases: [null, 'B'] }],
+    ['a first note, cleared', null, '', { user_note: null, user_note_bases: [null, 'B'] }],
+  ])(
+    'A note changed while the former one leaves keeps both: %s',
+    async (_what, first, second, expected) => {
+      const item = anItem({ user_note: first });
+      const h = await offlineCopyWith({ items: [item] });
+      h.writes.networkOff = false;
+      const held = h.writes.hold();
+      h.writes.answer(held.answer);
+      await h.itemWrites.setUserNote(item.id, { text: 'B', from: first });
+      await h.writes.receivedRequests(1);
+
+      await h.itemWrites.setUserNote(item.id, { text: second, from: 'B' });
+      held.release(writeAnswers.ok({ ...item, user_note: 'B' }));
+      await h.engine.idle();
+
+      expect(bodies(h)).toEqual([{ user_note: 'B', user_note_bases: [first] }, expected]);
+      expect((await h.queue.pending()).filter(({ acceptedMs }) => acceptedMs === null)).toEqual([]);
+    },
+  );
+
+  test('a note changed after the answer to the former one was lost keeps both', async () => {
+    const item = anItem({ user_note: 'A' });
+    const h = await offlineCopyWith({ items: [item] });
+    h.writes.networkOff = false;
+    h.writes.answer(writeAnswers.noAnswer());
+    await h.itemWrites.setUserNote(item.id, { text: 'B', from: 'A' });
+    await h.engine.idle();
+    h.writes.requests.length = 0;
+
+    await h.itemWrites.setUserNote(item.id, { text: 'C', from: 'B' });
+    await backOnline(h);
+
+    expect(bodies(h)).toEqual([{ user_note: 'C', user_note_bases: ['A', 'B'] }]);
+  });
+
+  test('A long note written many times without network still leaves', async () => {
+    const long = (mark: number) => `${mark} `.padEnd(50_000, 'é');
+    const item = anItem({ user_note: long(0) });
+    const h = await offlineCopyWith({ items: [item] });
+    // As the server does with a body over 1 MiB.
+    h.writes.fallback = ({ body }) =>
+      new TextEncoder().encode(JSON.stringify(body)).length > 1_048_576
+        ? writeAnswers.problem(413)
+        : writeAnswers.ok({});
+    for (let mark = 1; mark <= 20; mark += 1) {
+      const change = { text: long(mark), from: long(mark - 1) };
+      await h.itemWrites.setUserNote(item.id, change);
+    }
+
+    await backOnline(h);
+
+    expect(h.refusals).toEqual([]);
+    expect(bodies(h)).toEqual([
+      { user_note: long(20), user_note_bases: [0, 17, 18, 19].map(long) },
+    ]);
   });
 
   test('a write of an older app, the main category alone, still leaves as it was made', async () => {

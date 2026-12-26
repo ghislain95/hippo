@@ -4,6 +4,7 @@ import type { FicheEntry } from '@/features/offline/queries';
 
 import { contentsOf, type Contents } from './contents';
 import { useLinksOf } from './useLinkRemoval';
+import { useRequestsOf } from './useRequests';
 import { useSupplementOf } from './useSupplementRemoval';
 
 /**
@@ -13,10 +14,13 @@ import { useSupplementOf } from './useSupplementRemoval';
  */
 export function useContentsOf(entry: FicheEntry | null): Contents | null {
   const item = entry?.item ?? null;
+  const requests = useRequestsOf(entry);
+  const search = requests.web !== null;
+  const comparison = requests.compare !== null;
   const web = useSupplementOf(entry) !== null;
   const linked = useLinksOf(entry).length > 0;
   return useMemo(
-    () => (item === null ? null : contentsOf(item, { web, linked })),
-    [item, web, linked],
+    () => (item === null ? null : contentsOf(item, { search, comparison, web, linked })),
+    [item, search, comparison, web, linked],
   );
 }

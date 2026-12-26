@@ -77,6 +77,23 @@ export function notedGround(page: string): string {
   return mix(page, OCHRE, NOTED_TINT);
 }
 
+/** The ground and the edge of a card that stands apart from the others. */
+export type CardColours = { ground: string; edge: string };
+
+/** How much of its colour the edge of a tinted card takes: seen at a glance, quieter than a text. */
+const EDGE = 0.4;
+
+/** A card in a colour of the palette, light enough for every text of the theme. */
+export function tintedCard(
+  name: (typeof CATEGORY_PALETTE)[number]['name'],
+  scheme: 'light' | 'dark',
+): CardColours {
+  const { surface, accent } = tokens.colors[scheme];
+  const stored = CATEGORY_PALETTE.find((swatch) => swatch.name === name)?.stored;
+  const mark = categoryColour(stored, scheme, accent);
+  return { ground: tint(mark, surface), edge: mix(surface, mark, EDGE) };
+}
+
 /**
  * What iOS must take the ground for when it draws over that surface: its clock, the glass of its buttons
  * and the hint of its search field then go with what is written there.

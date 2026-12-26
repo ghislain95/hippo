@@ -57,7 +57,7 @@ export const itemDoneTexts = {
   unpinned: 'Plus épinglé.',
 } as const;
 
-type ActionItem = Pick<ItemSummary, 'status' | 'is_private' | 'is_pinned' | 'read_status'>;
+type ActionItem = Pick<ItemSummary, 'kind' | 'status' | 'is_private' | 'is_pinned' | 'read_status'>;
 
 /**
  * The actions of an item, in the order of the fiche's menu: pin or unpin, annotate, mark read or
@@ -109,6 +109,8 @@ export function itemActions(item: ActionItem): ItemAction[] {
             leaves: false,
           }),
         ];
+      // The note is changed from the fiche alone (RG-03).
+      case 'note':
       case 'retry':
       case 'analyze':
       case 'delete':

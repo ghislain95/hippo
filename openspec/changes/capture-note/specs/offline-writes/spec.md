@@ -87,7 +87,7 @@ The pin, the annotations, the capture note or the text of a note, a reading posi
 - **THEN** the copy shows the write
 
 ### Requirement: Each field is sent alone, the last write of a field winning
-Each pending write of the pin, the annotations, the note, the type, the category or the tags SHALL be sent as its own `PATCH /api/items/{id}` carrying that field only, the category being the main one and the others, always sent together, and the note going with the one it was written from; a new write of the same field of the same item SHALL replace the pending one, a note keeping the one that the first pending write started from (RG-04, RG-50, RG-60, RG-102, ADR-0018).
+Each pending write of the pin, the annotations, the note, the type, the category or the tags SHALL be sent as its own `PATCH /api/items/{id}` carrying that field only, the category being the main one and the others, always sent together, and the note going with those it may have been written from; a new write of the same field of the same item SHALL replace the pending one. The server may have applied that one already, its answer lost or not come yet: a note SHALL then keep the notes the pending one went with, followed by its text, each once, 20 at most and 200,000 characters in all: the first always, then the latest that fit (RG-04, RG-50, RG-60, RG-102, ADR-0018).
 
 #### Scenario: Two fields are sent as two requests
 - **GIVEN** an item pinned and annotated without network
@@ -107,4 +107,14 @@ Each pending write of the pin, the annotations, the note, the type, the category
 #### Scenario: A note is sent with the one it was written from
 - **GIVEN** a link with the note « A », changed to « B » then to « C » without network
 - **WHEN** the server answers again and a sync succeeds
-- **THEN** « C » was shown at once, and the server received one request, `{"user_note":"C","user_note_base":"A"}`
+- **THEN** « C » was shown at once, and the server received one request, `{"user_note":"C","user_note_bases":["A","B"]}`
+
+#### Scenario: A note changed while the former one leaves keeps both
+- **GIVEN** a link with the note « A », then in turn two without note, changed to « B », which is on its way
+- **WHEN** the note is changed to « C », to « C », then cleared, before the server answers
+- **THEN** once it answered, the server received « C » with « A » and « B », « C » with none and « B », then no note with none and « B »
+
+#### Scenario: A long note written many times without network still leaves
+- **GIVEN** a link with a note of 50,000 characters, written again whole 20 times without network
+- **WHEN** the server answers again and a sync succeeds
+- **THEN** the server accepts one request of less than 1 MiB, with the last note, the first one it was written from and the latest ones that fit

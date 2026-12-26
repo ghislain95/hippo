@@ -66,12 +66,14 @@ import { createLive, type Live } from './live';
 import { ficheActions, type FicheActionKey } from './menu';
 import { analysisStateOf, noticesOf } from './notices';
 import { markOpened, wasOpened } from './openedFiches';
+import { noteHref } from './NoteSheet';
 import { NoteAdded, NoteLeftOut } from './NoteTexts';
 import { OpenOriginal } from './OpenOriginal';
 import { OriginLine } from './OriginLine';
 import { ReadingBar } from './ReadingBar';
 import { ReadingProgress } from './ReadingProgress';
 import { RelatedFiches } from './RelatedFiches';
+import { RequestBlocks } from './RequestBlocks';
 import { ResumeOffer } from './ResumeOffer';
 import { machineTextsOf, reelSourcesOf, sourcesText, waitingHint } from './sources';
 import { FicheTemplate } from './templates/FicheTemplate';
@@ -285,6 +287,7 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
     const handlers: Record<FicheActionKey, () => void> = {
       pin: () => void writes.setPinned(id, !pinned).catch(ignore),
       annotate: () => openSheet(annotationsHref(id)),
+      note: () => openSheet(noteHref(id)),
       read: () => {
         if (read) {
           // A forced Non lu: nothing is recorded until the fiche is opened again (RG-76).
@@ -534,6 +537,7 @@ const FicheContent = memo(function FicheContent({
       {/* Not in the template: its layout gives the end of the reading (RG-75, RG-76). */}
       {withFiche ? <NoteLeftOut item={item} /> : null}
       {item.read_status === 'read' ? <ReadMark /> : null}
+      <RequestBlocks entry={entry} offline={offline} />
       <WebSupplement entry={entry} offline={offline} />
       <RelatedFiches entry={entry} offline={offline} />
       <SectionTitle title={NOTED_BY_YOU} />
@@ -541,7 +545,7 @@ const FicheContent = memo(function FicheContent({
         annotations={item.annotations}
         onEdit={() => onOpenSheet(annotationsHref(item.id))}
       />
-      <ItemText item={item} />
+      <ItemText item={item} onEdit={() => onOpenSheet(noteHref(item.id))} />
       {opensOriginal || machineTexts !== null ? (
         <SectionTitle title={originalTexts.heading} />
       ) : null}

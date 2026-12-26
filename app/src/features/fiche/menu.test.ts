@@ -8,8 +8,8 @@ const item = (overrides: Partial<Item> = {}) =>
 const keys = (overrides: Partial<Item>, offline = false) =>
   ficheActions({ item: item(overrides), offline }).map((action) => action.key);
 
-const ALL = ['pin', 'annotate', 'read', 'correct', 'retry', 'analyze', 'delete'];
-const WITHOUT_ANALYSIS = ['pin', 'annotate', 'read', 'correct', 'delete'];
+const ALL = ['pin', 'annotate', 'note', 'read', 'correct', 'retry', 'analyze', 'delete'];
+const WITHOUT_ANALYSIS = ['pin', 'annotate', 'note', 'read', 'correct', 'delete'];
 
 describe('ficheActions, the menu of a fiche (design D13)', () => {
   test('an analysed public item offers every action, in order, with its texts', () => {
@@ -27,6 +27,14 @@ describe('ficheActions, the menu of a fiche (design D13)', () => {
         title: 'Annoter',
         subtitle: null,
         icon: 'square.and.pencil',
+        destructive: false,
+        disabled: false,
+      },
+      {
+        key: 'note',
+        title: 'Ma note',
+        subtitle: null,
+        icon: 'note.text',
         destructive: false,
         disabled: false,
       },
@@ -79,6 +87,17 @@ describe('ficheActions, the menu of a fiche (design D13)', () => {
   });
 
   test.each([
+    ['link', 'Ma note'],
+    ['image', 'Ma note'],
+    ['note', 'Le texte de la note'],
+  ] as const)('the note of an item of kind %s is « %s »', (kind, title) => {
+    const note = ficheActions({ item: item({ kind }), offline: false }).find(
+      (action) => action.key === 'note',
+    );
+    expect(note?.title).toBe(title);
+  });
+
+  test.each([
     ['to_read', 'Marquer comme lu'],
     ['in_progress', 'Marquer comme lu'],
     ['read', 'Marquer comme non lu'],
@@ -112,6 +131,7 @@ describe('ficheActions, the menu of a fiche (design D13)', () => {
     expect(actions.map((action) => [action.key, action.disabled, action.subtitle])).toEqual([
       ['pin', false, null],
       ['annotate', false, null],
+      ['note', false, null],
       ['read', false, null],
       ['correct', false, null],
       ['retry', true, 'Disponible avec le réseau'],
