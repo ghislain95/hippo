@@ -33,6 +33,6 @@ No contract, no migration, nothing to generate. Before each group: `graphify aff
 ## 4. Integration checks
 
 - [x] 4.1 `code-reviewer` on the uncommitted diff, `/web-design-guidelines` and `/review-animations`, findings settled.
-- [ ] 4.2 The full suite, the lint and the types are green; the CI runs the rest of `make check`.
-- [ ] 4.3 `/opsx:verify`: every scenario of the deltas named by a test.
-- [ ] 4.4 `/dod-check` passes.
+- [x] 4.2 The full suite, the lint and the types are green; the CI runs the rest of `make check`.
+- [x] 4.3 `/opsx:verify`: every scenario of the deltas named by a test.
+- [x] 4.4 `/dod-check` passes.

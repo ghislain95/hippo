@@ -102,11 +102,11 @@ The app SHALL draw for a category a pattern of ink curves that depends on its id
 - **THEN** the curves cover the whole frame
 
 ### Requirement: The mascot keeps to a few places
-Outside the launch screen, Aujourd'hui and « Plonger », the mascot SHALL be shown in four places only: awake over a library that holds nothing yet and at the end of a review, asleep over a review with nothing new, diving over a search or filters that find nothing. In Aujourd'hui it SHALL be in the scene and, small, at the tip of the ink thread (`today-thread`). In « Plonger » it SHALL dive along its line, then sleep at its bottom (RG-152). It MUST NOT be shown with an error, a refusal or a wait, nor be seen twice at once on one screen, but for the moment it falls asleep in « Plonger ». At the accessibility text sizes these four places, the thread and « Plonger » SHALL do without it: the text takes its room.
+Outside the launch screen, Aujourd'hui and « Plonger », the mascot SHALL be shown in four places only: awake over a library that holds nothing yet, asleep over a review with nothing new and at the end of a review, where it is awake first when its last card has just been passed (`review-screen`), diving over a search or filters that find nothing. In Aujourd'hui it SHALL be in the scene and, small, at the tip of the ink thread (`today-thread`). In « Plonger » it SHALL dive along its line, then sleep at its bottom (RG-152). It MUST NOT be shown with an error, a refusal or a wait, nor be seen twice at once on one screen, but for the moment it falls asleep, in « Plonger » or at the end of a review. At the accessibility text sizes these four places, the thread and « Plonger » SHALL do without it: the text takes its room.
 
 #### Scenario: The mascot is in its four places
-- **WHEN** « Encore rien à ranger », « Tout est vu », « Rien de neuf » and « Aucun résultat » are shown
-- **THEN** the mascot is awake, awake, asleep, then diving, once on each screen
+- **WHEN** « Encore rien à ranger », « Tout est vu » on a review opened there, « Rien de neuf » and « Aucun résultat » are shown
+- **THEN** the mascot is awake, asleep, asleep, then diving, once on each screen
 
 #### Scenario: No error shows the mascot
 - **WHEN** the library without any copy, the review, « Ta veille » and the shopping list are shown with a server that does not answer, then with a refused access
