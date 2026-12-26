@@ -39,7 +39,7 @@ None.
 
 - **The light of « Plonger »** (rays, dust, halo, the mascot that wakes under the finger and undulates along its line): the mock-up has it, the step as the backlog names it does not. It is a screen of its own, with its own cost and its own tests: a next change, noted in the backlog.
 - The spring of the list of Aujourd'hui: with E10-16, which draws its cards again.
-- Numbers that roll in the review: that change does it, with the brick made here.
+- Numbers that roll in the review: that change does it, with a brick of its own (`design.md`, D1).
 - Lines of a category's page that enter one after the other, tiles that rise when first scrolled to: screens opened all day long (`design.md`, « What is not as on the mock-up »).
 - A new dependency, a new drawing, a sound, a haptic.
 
@@ -50,7 +50,7 @@ None.
 - **Battery**: while a finger scrolls, one transform more for each block in sight. The sea moves only while it is seen, for a minute at most, as every drawing.
 - **What is lost**: some 380 points of scroll at the very bottom of the library, under the last shelf.
 - **Easy to take back**: the spring is one brick around the blocks. Ghislain said of it on the mock-up: if the iPhone loses its fluidity, it goes.
-- **Order of merges**: none. `living-review` works in `features/review/`, which this change does not touch; it shares `ui/motion/Odometer`.
+- **Order of merges**: none. `living-review` works in `features/review/`, which this change does not touch, and has its own brick for its numbers.
 - **User QA: yes**, by daily use, after a pass on the simulator.
 
 ## Decided by Ghislain

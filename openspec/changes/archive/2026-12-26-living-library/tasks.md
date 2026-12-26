@@ -36,11 +36,11 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided by 
 ## 6. Documentation
 
 - [x] 6.1 `docs/metier.md` (RG-131: the sea, dated, its words to be agreed by Ghislain), `docs/glossary.md` (« Compteur », « Ressort des rayons », « Mer de la Bibliothèque », the places of « Mascotte »), `docs/dev/conventions-app.md` (« Mouvement »: table of movements, bricks; `useGlide`), `docs/spec-v1.md` (Bibliothèque, page of a category), `docs/dev/testing.md` if a helper is added.
-- [ ] 6.2 `docs/backlog.md` (E10-17, with what is left for « Plonger ») at the archive only.
+- [x] 6.2 `docs/backlog.md` (E10-17, with what is left for « Plonger ») at the archive only.
 
 ## 7. Integration checks
 
-- [ ] 7.1 The whole suite of the app once, then what is left of `make check`.
+- [x] 7.1 The whole suite of the app once, then what is left of `make check`.
 - [x] 7.2 `code-reviewer`, `/web-design-guidelines` and `/review-animations`, findings settled.
-- [ ] 7.3 `/opsx:verify`: every scenario of the deltas named by a test.
-- [ ] 7.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 7.3 `/opsx:verify`: every scenario of the deltas named by a test.
+- [x] 7.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
