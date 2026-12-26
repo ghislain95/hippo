@@ -130,7 +130,11 @@ export function SwipeRow<A extends SwipeAction>({
           >
             <Icon name={shown.icon} size="body" tintColor={theme.onAccent} />
           </Animated.View>
-          <ThemedText weight="semibold" style={{ color: theme.onAccent }}>
+          <ThemedText
+            weight="semibold"
+            // Over two lines it takes the whole width: against the edge the row uncovers.
+            style={{ color: theme.onAccent, textAlign: swipe.side === 'right' ? 'left' : 'right' }}
+          >
             {shown.word}
           </ThemedText>
         </View>

@@ -69,6 +69,23 @@ describe('A card that swipes', () => {
     await releaseSwipe();
   });
 
+  // Over two lines, as « Ne plus reprendre » in large texts, a text is as wide as the card: at the wrong
+  // end of its width, the card would still hide it.
+  test.each([
+    ['right', 'Lu', 'left'],
+    ['left', 'Épingler', 'right'],
+  ] as const)('swiped to the %s, writes « %s » against its %s edge', async (side, word, edge) => {
+    await showRow({ kind: 'card' });
+    await startSwipe(row(), side, 0.5);
+
+    const shown = screen.getByText(word, { includeHiddenElements: true });
+    expect(StyleSheet.flatten(shown.props.style).textAlign).toBe(edge);
+    expect(styleOf('swipe-background').justifyContent).toBe(
+      edge === 'left' ? 'flex-start' : 'flex-end',
+    );
+    await releaseSwipe();
+  });
+
   test('comes back when its action stays', async () => {
     await showRow({ kind: 'card' });
 
