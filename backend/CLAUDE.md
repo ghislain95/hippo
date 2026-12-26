@@ -27,5 +27,7 @@ make try-edition DRY_RUN=1 ARTICLES=… MORNINGS="2026-12-15 2026-12-16" [FOLLOW
 make try-screen DRY_RUN=1   # estime l'essai de la lecture de l'écran d'un reel, sur des vidéos fictives ; sans DRY_RUN : payant, 0,10 $ au plus par passage, sur accord
 make try-related DRY_RUN=1   # estime l'essai de la comparaison de deux fiches, sur des paires fictives (PAIRS, RUNS) ; sans DRY_RUN : payant, 0,10 $ au plus par passage, sur accord
 make try-web DRY_RUN=1   # estime l'essai de la recherche sur internet, sur ses dix cas ; sans DRY_RUN : payant, STEP=1 (0,08 $ au plus), STEP=2 (0,18 $) ou CASES="4" (0,04 $), sur accord
+make try-asked DRY_RUN=1   # estime l'essai de la recherche que la note de capture demande, sur ses huit cas ; sans DRY_RUN : payant, 0,20 $ au plus (0,11 $ avec CASES, quatre au plus), sur accord
+make try-compare DRY_RUN=1   # estime l'essai de la comparaison que la note de capture demande, sur des paires fictives (PAIRS, RUNS) ; sans DRY_RUN : payant, 0,04 $ au plus par passage, sur accord
 make generate        # api.gen.go et schéma de fiches assemblé
 ```
