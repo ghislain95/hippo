@@ -1,7 +1,6 @@
 import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 
-import { useSeen } from '@/features/navigation/useSeen';
+import { ScreenStatusBar } from '@/features/navigation/ScreenStatusBar';
 import { headerMenu } from '@/ui/headerIcon';
 import { useBarTitles } from '@/ui/largeTitle';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -37,7 +36,6 @@ export function DiveBar({
 }: Props) {
   const theme = useTheme();
   const { headerTitleStyle } = useBarTitles();
-  const seen = useSeen();
   const actionOf = ({ key, title: period }: PeriodLine) => ({
     key,
     title: period,
@@ -71,8 +69,7 @@ export function DiveBar({
           scrollEdgeEffects: { top: 'hidden' },
         }}
       />
-      {/* Mounted after the one of the root, it wins; gone, that one is back. */}
-      {seen ? <StatusBar style="light" /> : null}
+      <ScreenStatusBar ground="dark" />
     </>
   );
 }

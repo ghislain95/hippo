@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack, ThemeProvider, type NativeStackNavigationOptions } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState } from 'react';
 
 import { clearExports } from '@/api/download';
@@ -17,6 +16,7 @@ import { createThemeChoiceStore } from '@/features/settings/deviceSettings';
 import { sheetTexts } from '@/features/shopping/texts';
 import { useBarTitles } from '@/ui/largeTitle';
 import { GestureRoot } from '@/ui/motion/GestureRoot';
+import { StatusBarProvider, statusBarOn } from '@/ui/statusBar';
 import { TabBarProvider } from '@/ui/tabBar';
 import { navigationThemeFor } from '@/ui/theme/theme';
 import { ThemeChoiceProvider } from '@/ui/theme/themeChoice';
@@ -49,7 +49,9 @@ export default function RootLayout() {
       <ThemeChoiceProvider store={store}>
         {/* Around the message of an action, which stands above the tabs or in their place. */}
         <TabBarProvider>
-          <RootStack />
+          <StatusBarProvider>
+            <RootStack />
+          </StatusBarProvider>
         </TabBarProvider>
       </ThemeChoiceProvider>
     </GestureRoot>
@@ -71,13 +73,13 @@ function RootStack() {
           <LibraryFilters>
             <NewsNotices>
               <ThemeProvider value={navigationTheme}>
-                {/* Before the screens: the last one mounted wins, and Aujourd'hui has its own. */}
-                <StatusBar style="auto" />
                 {/* Above the tabs; a sheet, drawn by iOS, covers it: the message of an action on an event. */}
                 <ToastProvider>
                   <Stack
                     screenOptions={{
                       ...barTitles,
+                      // Over a page; the tabs have their own (`(tabs)/_layout`).
+                      ...statusBarOn(theme.scheme),
                       contentStyle: { backgroundColor: theme.colors.background },
                     }}
                   >

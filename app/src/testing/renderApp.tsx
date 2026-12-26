@@ -21,7 +21,6 @@ import {
   Appearance,
   DeviceEventEmitter,
   Dimensions,
-  NativeModules,
   ScrollView,
   Share,
   StyleSheet,
@@ -693,10 +692,21 @@ export function topMenu(name: TabName): MenuLine[] {
 
 export type MenuLine = string | [title: string, lines: MenuLine[]];
 
-/** What the status bar is written in, as iOS was last asked: React Native only tells its changes. */
-export function statusBar(): 'light' | 'dark' {
-  const { setStyle } = NativeModules.StatusBarManager as { setStyle: jest.Mock<void, [string]> };
-  return setStyle.mock.calls.at(-1)?.[0] === 'light-content' ? 'light' : 'dark';
+/**
+ * What the status bar is written in, asked as iOS does: of the screen on top of the root stack, a sheet
+ * aside. It never asks further than the tabs, nor `StatusBar` of React Native, which counts in a `Modal`
+ * only (`ModalStatusBar`).
+ */
+export function statusBar(): unknown {
+  const [root] = hosts((node) => node.type === 'RNSScreenStack');
+  const screens = (root?.children ?? []).filter(
+    (node): node is Host =>
+      typeof node !== 'string' &&
+      // `RNSModalScreen` for one over the whole screen, as « Organiser ».
+      ['RNSScreen', 'RNSModalScreen'].includes(node.type) &&
+      node.props.stackPresentation !== 'formSheet',
+  );
+  return only(screens.slice(-1), 'screen of the root').props.statusBarStyle;
 }
 
 /** Opens a list of the library, as a press on what names it does. */

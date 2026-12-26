@@ -1,9 +1,8 @@
 import { Stack, useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { memo } from 'react';
 
+import { ScreenStatusBar } from '@/features/navigation/ScreenStatusBar';
 import { tabItems } from '@/features/navigation/tabItems';
-import { useSeen } from '@/features/navigation/useSeen';
 import { useBarTitles } from '@/ui/largeTitle';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -25,7 +24,6 @@ export const SceneBar = memo(function SceneBar({ ground: sky, written, onWater }
   const theme = useTheme();
   const router = useRouter();
   const { headerTitleStyle } = useBarTitles();
-  const seen = useSeen();
   const ground = onWater ? 'dark' : sky;
   return (
     <>
@@ -37,8 +35,7 @@ export const SceneBar = memo(function SceneBar({ ground: sky, written, onWater }
           unstable_headerRightItems: () => tabItems(theme, router, onWater ? ON_WATER : written),
         }}
       />
-      {/* Mounted after the one of the root, it wins; gone, that one is back. */}
-      {seen ? <StatusBar style={ground === 'dark' ? 'light' : 'dark'} /> : null}
+      <ScreenStatusBar ground={ground} />
     </>
   );
 });
