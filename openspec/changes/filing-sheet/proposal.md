@@ -34,6 +34,7 @@ Today two sheets do almost the same thing. « Corriger » shows three rows, each
 
 - `item-fiche`: what opens the sheet; the two former sheets leave for `filing-sheet`.
 - `review-screen`: the card that leaves once filed, « Annuler » that brings it back, the row that shows only what received a card.
+- `app-motion`: what comes in a row that is already there grows into its place, as the categories under the cards.
 - `item-gestures`, `app-shell`, `category-arrangement`: they name one sheet instead of two.
 
 ## Non-goals

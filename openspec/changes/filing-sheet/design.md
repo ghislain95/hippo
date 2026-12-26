@@ -108,11 +108,13 @@ The list is the first child of the screen (conventions-app). The three kinds and
 
 ### D7 — The card leaves by itself
 
-`passedEvents.ts` gets two more events: the sheet tells `filed(itemId)` when its button has written all, a message undone tells `unfiled(itemId)`.
+`filedEvents.ts` has two events: the sheet tells `filed(itemId)` when its button has written all, a message undone tells `unfiled(itemId)`. It stands in `features/classification`, beside the sheet, as `mergeEvents` and `moveEvents` do: the review already imports the classification, which would import the review back from `passedEvents.ts`.
 
 - `ReviewScreen` remembers the card whose « Corriger » opened the sheet (button, swipe or VoiceOver). Another way in, from the fiche or from the list, leaves nothing to remember: no card passes.
 - The card waits for **both**: 420 ms by the clock (`movements.sheet`) once the review has the focus again, and the copy read again with the new filing, so that it leaves for the right category. 800 ms at most, as for the fiche (`CLOSING_TIMEOUT_MS`, `useDeck.ts`). By the clock: iOS does not tell a screen that the sheet over it has gone (seen for the fiche; for a sheet, unverified).
-- `unfiled` calls « Précédente » only if this card is the last one passed.
+- Whatever else is done meanwhile ends the wait, a finger laid on the card included, before it is known whether it scrolls, presses or takes it: a card never leaves under a finger.
+- A sheet pulled down while it writes still passes its card once all is written (`late`), unless another screen was opened over the review since: a second sheet of the same card decides alone.
+- `unfiled` calls « Précédente » only if this card is the last one passed, and if the filing undone was made from it: from the list or from the fiche, « Annuler » moves no card.
 - Nothing is recorded (RG-71): the write is the filing, by the button of the sheet.
 
 VoiceOver hears « Rangé dans… », then goes to the next card, as when one is passed.
@@ -125,7 +127,7 @@ VoiceOver hears « Rangé dans… », then goes to the next card, as when one is
 - `goalOf(card)` counts the row **with that card in it**, shown or not yet: a card thrown before the third has no tile when it leaves, and one that comes back has just lost its own;
 - `present`, apart from `tiles`: whether the row has its room, decided by the review, the screen and the text size alone. An empty row keeps its height, its fade and the room of the message.
 
-A tile is placed by `goalIn`, the function that sends the cards, and slides there: `Slide` learns to go `across`. A new one grows in as its card lands (`Entrance` of `movements`, `transform` and `opacity`). At once with reduced motion.
+A tile is placed by `goalIn`, the function that sends the cards, and slides there: `Slide` learns to go `across`. A new one grows in as its card lands (`Arrival`, with the curve and the time of `enter`, `transform` and `opacity`). It waits for that landing only when a card has just been passed: aimed at by a finger, or back in the place of another, it comes at once. At once with reduced motion.
 
 ## What stays alive
 
@@ -161,7 +163,9 @@ One test holds the list with the real engine: « What was alive in the review st
   3. the button at the bottom of a sheet, with the home indicator;
   4. the sheet that closes, then the card that leaves: neither too early nor too late;
   5. the largest text size, both themes;
-  6. the order in which VoiceOver reads the sheet: the kinds and the field are drawn after the list, and may be read after it.
+  6. the order in which VoiceOver reads the sheet: the kinds and the field are drawn after the list, and may be read after it;
+  7. VoiceOver, a card filed from « Corriger »: « Rangé dans… » is not cut by the focus given to the next card 420 ms later;
+  8. a review all in À trier: the fade and the room of the row, empty, on « Tout est vu ».
 
 ## Risks / Trade-offs
 

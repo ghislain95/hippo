@@ -169,6 +169,30 @@ export function titleBelowOf(entered: number): number {
   return Math.sqrt(Math.max(1 - entered, 0));
 }
 
+/** When what receives something starts to answer it, which goes there with `leave` (ms): just before. */
+export const LANDS_MS = movements.leave.duration - movements.press.duration;
+
+/** Half its size: that of the card that ends in the middle of its tile (`goalIn`, the review). */
+const ARRIVES_FROM = 0.5;
+
+/**
+ * What takes its place in a row that is already there (`Arrival`): it grows into it, `wait` ms later;
+ * until then it is unseen. Never with reduced motion: the caller leaves it out.
+ */
+export function arrivalOf(wait: number): CSSAnimationProperties {
+  const { duration, curve } = movement('enter');
+  return {
+    animationName: {
+      from: { opacity: 0, transform: [{ scale: ARRIVES_FROM }] },
+      to: { opacity: 1, transform: [{ scale: 1 }] },
+    },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...curve),
+    animationDelay: wait,
+    animationFillMode: 'backwards',
+  };
+}
+
 /** How far a line slides when it gives its place to another, in points. */
 const RELAY = 12;
 

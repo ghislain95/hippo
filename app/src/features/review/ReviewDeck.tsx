@@ -68,6 +68,8 @@ type Props = {
   /** Passes the card in front, this one only when a key is given. */
   onPass: (key?: string) => void;
   onBack: () => void;
+  /** A finger is laid on the card in front. */
+  onTouch: () => void;
   onCorrect: (id: string) => void;
   onShowList: () => void;
   onFinish: () => void;
@@ -90,17 +92,16 @@ export function ReviewDeck(props: Props) {
   const screen = useRef<ScrollViewInstance>(null);
   const [barHeight, setBarHeight] = useBarHeight();
   const [box, setBox] = useState(NOT_MEASURED);
-  /** The card past the third under the finger, then on its way: its tile stands out. */
+  /** The card past the third under the finger, then on its way: its category comes and stands out. */
   const [aiming, setAiming] = useState<string | null>(null);
-  const dock = useDock(props, { box, headerHeight, visibleHeight, barHeight });
-  const hasDock = dock.tiles.length > 0;
+  const dock = useDock({ ...props, aiming }, { box, headerHeight, visibleHeight, barHeight });
   const card = cards[front];
   /** On the last page the bar keeps the buttons of the last card: it goes down, and comes back with it. */
   const barCard = card ?? cards.at(-1);
   const hasBar = barCard !== undefined && !accessibilitySize;
   const barGone = card === undefined;
   /** How high what floats over the page is: the buttons, and the row, alone on the last page. */
-  const floating = hasDock ? dock.height : hasBar && !barGone ? barHeight : 0;
+  const floating = dock.present ? dock.height : hasBar && !barGone ? barHeight : 0;
   useToastRoom(useSeen() ? floating : 0);
   return (
     <>
@@ -140,6 +141,7 @@ export function ReviewDeck(props: Props) {
           goalOf={dock.goalOf}
           onRight={({ key }) => onPass(key)}
           onLeft={(shown) => (shown.kind === 'item' ? onCorrect(shown.id) : undefined)}
+          onTouch={props.onTouch}
           onAim={({ key }, aims) =>
             setAiming((before) => (aims ? key : before === key ? null : before))
           }
@@ -151,17 +153,18 @@ export function ReviewDeck(props: Props) {
         {accessibilitySize && card !== undefined ? <Buttons card={card} {...props} /> : null}
       </TrackedScrollView>
       {hasBar ? (
-        <PageFade height={hasDock ? dock.height : barHeight} gone={barGone && !hasDock} />
+        <PageFade height={dock.present ? dock.height : barHeight} gone={barGone && !dock.present} />
       ) : null}
       {/* Another card starts at its top. */}
       <ScrollToTop screen={screen} when={front} animated={false} />
-      {hasDock ? (
+      {dock.present ? (
         <CategoryDock
           tiles={dock.tiles}
           size={dock.size}
           bottom={dock.bottom}
           lowered={dock.lowered}
-          aimed={dock.tileOf(aiming)}
+          aimed={dock.aimed}
+          front={front}
         />
       ) : null}
       {hasBar ? (

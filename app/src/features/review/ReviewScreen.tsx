@@ -95,7 +95,7 @@ function bareEntry(summary: ItemSummary): ReviewEntry {
 function useEntries(items: ItemSummary[], readAt: number) {
   const copy = useReviewEntries(items, readAt);
   const names = copy.answered ? copy.value : undefined;
-  const { unavailable } = copy;
+  const { settled, unavailable } = copy;
   const entries = useMemo(
     () => names?.entries ?? (unavailable ? items.map(bareEntry) : items.length === 0 ? [] : null),
     [items, names, unavailable],
@@ -104,7 +104,14 @@ function useEntries(items: ItemSummary[], readAt: number) {
     () => (entries === null ? null : new Map(entries.map((entry) => [entry.summary.id, entry]))),
     [entries],
   );
-  return { entries, byId, categoryPaths: names?.categoryPaths, roots: names?.roots };
+  return {
+    entries,
+    byId,
+    /** They are what the copy holds now, or it cannot be read. */
+    isRead: settled || unavailable,
+    categoryPaths: names?.categoryPaths,
+    roots: names?.roots,
+  };
 }
 
 /**
@@ -121,10 +128,10 @@ export function ReviewScreen() {
   const { read, kept, readAt, retry } = useReview();
   const review = read?.kind === 'done' ? read.review : undefined;
   const items = review?.items ?? NO_ITEM;
-  const { entries, byId, categoryPaths, roots = NO_ROOT } = useEntries(items, readAt);
-  const deck = useDeck(review, kept, byId);
+  const { entries, byId, isRead, categoryPaths, roots = NO_ROOT } = useEntries(items, readAt);
   // Never kept: the review always opens on its cards.
   const [listShown, setListShown] = useState(false);
+  const deck = useDeck(review, kept, byId, { isRead, onCards: !listShown });
   // Whatever is shown since: the last page enters once a review.
   const [ended, setEnded] = useState(false);
   const proposals = useMemo(
@@ -242,7 +249,11 @@ export function ReviewScreen() {
         untreated={proposals.filter(({ ref }) => !treated.has(proposalKey(ref))).length}
         onPass={deck.pass}
         onBack={deck.back}
-        onCorrect={(id) => router.navigate(filingHref(id))}
+        onTouch={deck.touched}
+        onCorrect={(id) => {
+          deck.correcting(id);
+          router.navigate(filingHref(id));
+        }}
         onShowList={() => setListShown(true)}
       />
     );

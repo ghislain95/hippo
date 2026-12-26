@@ -39,23 +39,23 @@ The new sheet takes the route `/filing/<id>` at once, in new files. `/correct/<i
 
 ## 5. In the review, the card leaves by itself
 
-- [ ] 5.1 Failing tests: « A card filed in the sheet goes to its new category by itself », « The sheet closed without its button keeps the card », « An item filed from its fiche keeps its card », « Corriger works without network »; the two waits, 420 and 800 ms, with a fake clock.
-- [ ] 5.2 `filed` in `passedEvents.ts`, the card remembered by `ReviewScreen`, the wait in `useDeck.ts` (D7).
-- [ ] 5.3 Failing tests, then `unfiled`: « Annuler of the message brings the card back », « Annuler of the message brings back no other card ».
-- [ ] 5.4 As they are: « Bien rangé shows the next card and sends nothing », « Plus tard leaves the proposal untreated », « A treated proposal stays until Suivante », « A quick second press passes a second card ».
-- [ ] 5.5 Documentation: `docs/spec-v1.md` (the review), `docs/dev/conventions-app.md` (events between a sheet and a screen).
+- [x] 5.1 Failing tests: « A card filed in the sheet goes to its new category by itself », « The sheet closed without its button keeps the card », « An item filed from its fiche keeps its card », « Corriger works without network »; the two waits, 420 and 800 ms, with a fake clock.
+- [x] 5.2 `filed` in `filedEvents.ts`, the card remembered by `ReviewScreen`, the wait in `useDeck.ts` (D7).
+- [x] 5.3 Failing tests, then `unfiled`: « Annuler of the message brings the card back », « Annuler of the message brings back no other card ».
+- [x] 5.4 As they are: « Bien rangé shows the next card and sends nothing », « Plus tard leaves the proposal untreated », « A treated proposal stays until Suivante », « A quick second press passes a second card ».
+- [x] 5.5 Documentation: `docs/spec-v1.md` (the review), `docs/dev/conventions-app.md` (events between a sheet and a screen).
 
 ## 6. The row shows what received a card
 
-- [ ] 6.1 Failing tests, pure, then `dockOf`, `goalOf` and `present` (D8): what is shown, those that received last, the goal of a card not in the row yet, the room that does not depend on the tiles.
-- [ ] 6.2 Failing tests on the screen, then the row: « Only the categories that received a card are shown », « A category arrives without moving a card », « The last ones that received a card are kept when there is no room », « The category a card would go to appears and stands out », « Précédente takes the card back from its category », « A corrected item goes to its new category ». As they are: « A write that waits moves nothing », « The row leaves its room to the card », « The row of categories stays over the fade ».
-- [ ] 6.3 Failing tests with the real engine, then `across` of `Slide` and the arrival of a tile: « With reduced motion a category is there at once », « What was alive in the review still is ».
-- [ ] 6.4 Documentation: `docs/glossary.md` (« Rangée des catégories »), `docs/spec-v1.md` (the review), `docs/dev/conventions-app.md` (« Mouvement »), `docs/backlog.md` (E10-14).
+- [x] 6.1 Failing tests, pure, then `dockOf`, `goalOf` and `present` (D8): what is shown, those that received last, the goal of a card not in the row yet, the room that does not depend on the tiles.
+- [x] 6.2 Failing tests on the screen, then the row: « Only the categories that received a card are shown », « A category arrives without moving a card », « The last ones that received a card are kept when there is no room », « The category a card would go to appears and stands out », « Précédente takes the card back from its category », « A corrected item goes to its new category ». As they are: « A write that waits moves nothing », « The row leaves its room to the card », « The row of categories stays over the fade ».
+- [x] 6.3 Failing tests with the real engine, then `across` of `Slide` and the arrival of a tile: « With reduced motion a category is there at once », « What was alive in the review still is ».
+- [x] 6.4 Documentation: `docs/glossary.md` (« Rangée des catégories »), `docs/spec-v1.md` (the review), `docs/dev/conventions-app.md` (« Mouvement »), `docs/backlog.md` (E10-14).
 
 ## 7. Integration checks
 
 - [ ] 7.1 `make check` is green.
 - [ ] 7.2 `code-reviewer` on the uncommitted diff, `/web-design-guidelines` and `/review-animations`, findings settled.
-- [ ] 7.3 One pass on the simulator, iPhone 18 Pro, over the five points of `design.md`; then it is shut down.
+- [ ] 7.3 One pass on the simulator, iPhone 18 Pro, over the eight points of `design.md`; then it is shut down.
 - [ ] 7.4 `/opsx:verify`: every scenario of the deltas named by a test.
 - [ ] 7.5 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)

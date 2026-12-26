@@ -6,6 +6,7 @@ import { useItemWrites } from '@/features/offline/useItemWrites';
 import { useOpenedItem } from '@/features/offline/useOpenedItem';
 
 import { tell } from '../dialogs';
+import { announceFiled } from '../filedEvents';
 import { carriedOver, openFiling, sameFiling } from '../filing';
 import { NOT_KEPT } from '../filingTexts';
 import { sameTags } from '../tagChoice';
@@ -82,8 +83,9 @@ export function useFilingDraft(itemId: string, { hold }: Pick<Writing, 'hold'>) 
       contentType: isKept(contentType) ? values.contentType : before.contentType,
       tags: isKept(tags) ? values.tags : before.tags,
     };
-    message.ends({ before, after });
+    const { late } = message.ends({ before, after });
     if ([filing, contentType, tags].every(isKept)) {
+      announceFiled({ kind: 'filed', itemId, late });
       close();
       return true;
     }

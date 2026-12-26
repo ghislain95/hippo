@@ -8,6 +8,7 @@ import { useToast } from '@/ui/Toast';
 import { findInTree } from '../categoryChanges';
 import { leftEmpty, type Created, type Library } from '../creation';
 import { tell } from '../dialogs';
+import { announceFiled } from '../filedEvents';
 import { isHeld, sameFiling } from '../filing';
 import {
   existsNow,
@@ -34,13 +35,13 @@ const UNTOUCHED = { filing: { main: null, others: [] }, contentType: null };
 /**
  * What « Ranger » says once the sheet is gone, whatever closed it, since it covers the message
  * (filing-sheet design D2): what the item is now, with « Annuler », then what was created and that it is
- * not given. Answers what to call before each write of the item and after it; the last one is said, from
- * what the item was before the first.
+ * not given. Answers what to call before each write of the item and after it, which tells whether the
+ * sheet was gone by then (`late`); the last one is said, from what the item was before the first.
  */
 export function useFiledMessage(
   itemId: string,
   library: Library & { created: Created },
-): { begins: () => void; ends: (written: Written) => void } {
+): { begins: () => void; ends: (written: Written) => { late: boolean } } {
   const writes = useItemWrites();
   const database = useOfflineDatabase();
   const show = useToast();
@@ -69,6 +70,8 @@ export function useFiledMessage(
     );
 
     const undo = async () => {
+      // Before it is written: a card of the review comes back from where it went.
+      announceFiled({ kind: 'unfiled', itemId });
       // One message at a time: what does not come back is said in one.
       const left: string[] = [];
       const back: Promise<unknown>[] = [];
@@ -142,6 +145,7 @@ export function useFiledMessage(
       if (gone.current) {
         leaving.current();
       }
+      return { late: gone.current };
     }, []),
   };
 }

@@ -87,10 +87,66 @@ A finger that moves sideways SHALL move the card with it. Let go past a third of
 - **WHEN** the review screen is shown
 - **THEN** its back gesture is the one of the left edge only, not of the whole screen
 
+### Requirement: The review opens card by card, what asks for a look first
+A review that holds something SHALL open on one card, under the count and the date of the last review: the proposals first, then every item of the review, first those that ask for a look (À trier, a proposed category or type, « Contenu partiel », a failed or waiting analysis), then the others, each group in the order answered. The place of the card SHALL be said (« 3 sur 12 ») between « Précédente » and « Tout voir ». The order MUST NOT change while the screen stays open (RG-70, RG-71, RG-148).
+
+#### Scenario: The first card is shown alone with its place
+- **GIVEN** a review answering the proposed category Kubernetes and three items
+- **WHEN** the review screen is shown
+- **THEN** the card of Kubernetes is shown with « 1 sur 4 », « Précédente » is disabled, and no item is read by VoiceOver yet
+
+#### Scenario: What asks for a look comes before the rest
+- **GIVEN** a review answering, in this order, Helm in Dev, a note in À trier, Tarte tatin in Cuisine, an item in a proposed category, one whose content is partial and one whose last analysis failed
+- **WHEN** the cards are passed one by one
+- **THEN** they are the note, the item in a proposed category, the partial one, the failed one, then Helm, then Tarte tatin
+
+#### Scenario: No item of the review is left out of the cards
+- **GIVEN** a review answering two proposals and sixty items
+- **WHEN** the cards are passed one by one
+- **THEN** each proposal and each item was shown once, and the last place was « 62 sur 62 »
+
+#### Scenario: A correction does not move the cards
+- **GIVEN** the card of an item in À trier, « 1 sur 3 »
+- **WHEN** it is given the category Cuisine from its card
+- **THEN** the same card is shown, « 1 sur 3 », with « Cuisine », then it passes by itself, and « Précédente » brings it back as « 1 sur 3 »
+
+#### Scenario: A review of a single item has one card then the last page
+- **GIVEN** a review answering one item
+- **WHEN** the review screen is shown, then « Bien rangé » pressed
+- **THEN** « 1 sur 1 » was shown, then the last page
+
+### Requirement: The cards are usable with large texts, VoiceOver and reduced motion
+At the accessibility text sizes, a card SHALL grow with its text, nothing being cut, and scroll with its buttons after it. VoiceOver SHALL read the card shown only, with its place (« 3 sur 12 »), offer « Bien rangé », « Corriger… » and « Précédente » as its actions, and go to the new card, or to the title of the last page, each time it changes. With reduced motion, a card SHALL follow the finger flat and fade once passed, without flying (RG-148, ADR-0051).
+
+#### Scenario: Nothing is cut at the largest text size
+- **GIVEN** the largest accessibility text size, and an item with a long title and a long essential
+- **WHEN** its card is shown
+- **THEN** neither is limited in lines, there is no image, and « Corriger » and « Bien rangé » come after the card, in the scroll
+
+#### Scenario: VoiceOver has every gesture as an action
+- **GIVEN** VoiceOver on, and the second card of a review, an item
+- **WHEN** its actions « Corriger… », « Bien rangé » and « Précédente » are used in turn, the sheet being closed with « Annuler » after the first
+- **THEN** its sheet opened, then the third card was shown, then the second again
+
+#### Scenario: VoiceOver says the place of the card
+- **GIVEN** VoiceOver on, and a review of a proposed category, then an item
+- **WHEN** the first card is read, then the second
+- **THEN** « 1 sur 2 », then « 2 sur 2 » are read with them
+
+#### Scenario: VoiceOver follows the card shown
+- **GIVEN** VoiceOver on, and a review of two items
+- **WHEN** both cards are passed
+- **THEN** the focus went to the second card, then to « Tout est vu », and the card behind was never read
+
+#### Scenario: With reduced motion a card fades in place
+- **GIVEN** iOS set to reduce motion
+- **WHEN** a card is passed, by its button then by the finger
+- **THEN** the next card is there at once, and the one passed fades without turning, shrinking nor flying
+
 ## ADDED Requirements
 
 ### Requirement: Bien rangé or a filing goes to the next card and records nothing
-Under the card of an item, « Bien rangé » SHALL pass it and show the next one, and « Corriger » SHALL open its sheet « Ranger » above the review (`filing-sheet`). Closed by « Annuler » or by pulling it down, the same card SHALL be shown. Closed by its button, even without a change, the card SHALL show its new filing, then pass by itself once the sheet is gone, within a second; « Annuler » of its message SHALL bring it back when it is the last one passed. An item filed from its fiche or from the list MUST NOT pass its card. Under the card of a proposal, « Plus tard », then « Suivante » once it is treated, SHALL pass it; a treated proposal stays in place and MUST NOT pass by itself. Passing a card MUST NOT send nor queue anything: only « Terminer » records the review (RG-60, RG-71, RG-73, RG-102, RG-148).
+Under the card of an item, « Bien rangé » SHALL pass it and show the next one, and « Corriger » SHALL open its sheet « Ranger » above the review (`filing-sheet`). Closed by « Annuler » or by pulling it down, the same card SHALL be shown. Closed by its button, even without a change, the card SHALL show its new filing, then pass by itself once the sheet is gone, within a second, unless something else is done meanwhile: a finger laid on the card SHALL keep it. « Annuler » of its message SHALL bring it back when it is the last one passed. An item filed from its fiche or from the list MUST NOT pass its card, and « Annuler » of that filing MUST NOT bring a card back. Under the card of a proposal, « Plus tard », then « Suivante » once it is treated, SHALL pass it; a treated proposal stays in place and MUST NOT pass by itself. Passing a card MUST NOT send nor queue anything: only « Terminer » records the review (RG-60, RG-71, RG-73, RG-102, RG-148).
 
 #### Scenario: Bien rangé shows the next card and sends nothing
 - **GIVEN** a review showing Helm, then Tarte tatin
@@ -121,6 +177,16 @@ Under the card of an item, « Bien rangé » SHALL pass it and show the next one
 - **GIVEN** the fiche of Helm opened from its card
 - **WHEN** it is filed in Cuisine from « Corriger », then the user goes back
 - **THEN** the card of Helm is shown, with « Cuisine »
+
+#### Scenario: Annuler of a filing made from the list moves no card
+- **GIVEN** the card of Helm passed by « Bien rangé », then Helm filed in Cuisine from the list
+- **WHEN** « Annuler » is pressed in « Rangé dans Cuisine. », then « En cartes »
+- **THEN** the card shown is still the one after Helm, « 2 sur 2 »
+
+#### Scenario: A finger on the card keeps it
+- **GIVEN** the card of Helm just filed in Cuisine from « Corriger », and not passed yet
+- **WHEN** a finger is laid on it, held, then let go
+- **THEN** Helm is still shown, « 1 sur 3 »
 
 #### Scenario: Corriger works without network
 - **GIVEN** the card of Helm, and a server that no longer answers
