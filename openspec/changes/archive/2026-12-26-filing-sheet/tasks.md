@@ -54,8 +54,8 @@ The new sheet takes the route `/filing/<id>` at once, in new files. `/correct/<i
 
 ## 7. Integration checks
 
-- [ ] 7.1 `make check` is green.
-- [ ] 7.2 `code-reviewer` on the uncommitted diff, `/web-design-guidelines` and `/review-animations`, findings settled.
-- [ ] 7.3 One pass on the simulator, iPhone 18 Pro, over the eight points of `design.md`; then it is shut down.
-- [ ] 7.4 `/opsx:verify`: every scenario of the deltas named by a test.
-- [ ] 7.5 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 7.1 `make check` is green. Here, all but `lint-api` and `check-generated`, whose tools are not in this worktree: the contract is not touched, the CI runs them.
+- [x] 7.2 `code-reviewer` on the uncommitted diff, `/web-design-guidelines` and `/review-animations`, findings settled.
+- [x] 7.3 One pass on the simulator, iPhone 18 Pro, over the eight points of `design.md`; then it is shut down.
+- [x] 7.4 `/opsx:verify`: every scenario of the deltas named by a test.
+- [x] 7.5 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
