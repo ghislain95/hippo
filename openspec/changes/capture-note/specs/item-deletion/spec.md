@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Deleting an item removes it for good
-`DELETE /api/items/{item_id}` SHALL answer `204` and, in one write, remove from the item every content (title, URL, notes, annotations, extracted content, transcript of a reel, fiche, classification), its other categories, its subjects, its question to search, what its capture note left out and added, its tags and its images, leaving a tombstone that the sync answers until purged. The item SHALL then answer `404` everywhere it was read (RG-79, RG-106, RG-155, ADR-0018, ADR-0035).
+`DELETE /api/items/{item_id}` SHALL answer `204` and, in one write, remove from the item every content (title, URL, notes, annotations, extracted content, transcript of a reel, fiche, classification), its other categories, its subjects, its question to search, what its capture note left out and added, the requests of this note with their answers, what it gave to the comparisons of other items, its tags and its images, leaving a tombstone that the sync answers until purged. The item SHALL then answer `404` everywhere it was read (RG-79, RG-106, RG-155, RG-158, ADR-0018, ADR-0035).
 
 #### Scenario: A deleted item is gone from reading and search
 - **GIVEN** an `analyzed` link of the user whose fiche and annotations hold the word `zanzibar`
@@ -44,3 +44,8 @@
 - **GIVEN** an `analyzed` link of the user whose `note_left_out` and `note_added` hold the word `zanzibar`
 - **WHEN** the user deletes it
 - **THEN** the database holds `zanzibar` in no table
+
+#### Scenario: The requests and what they gave go with the item
+- **GIVEN** an `analyzed` link with a waiting request, an answered one and a removed one, compared at the request of another item, whose passages, questions, answers and rows hold the word `zanzibar`
+- **WHEN** the user deletes it
+- **THEN** the database holds `zanzibar` in no table, and the month's spend still counts what its requests cost

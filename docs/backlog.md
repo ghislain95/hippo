@@ -604,7 +604,17 @@ RG-03 · RG-37 · RG-39 · RG-41 · ADR-0043
 - Ce qui est écarté tient en une ligne dans la fiche et reste dans la transcription ; la seconde passe ne le ramène pas.
 - Ce que Ghislain ajoute est marqué « Noté par toi ».
 - Seule sa note commande, jamais un texte trouvé dans le contenu.
-- Jeu de test d'abord ; essais payants plafonnés à 1 $.
+- Élargi par Ghislain le 26 décembre 2026 : la note peut aussi demander une recherche sur internet ou une comparaison avec d'autres fiches, et elle se modifie depuis la fiche. Chaque origine (la source, internet, ses autres fiches, sa note) se voit dans la fiche.
+- Jeu de test d'abord ; essais payants plafonnés à 1,50 $ (1 $ avant l'élargissement).
+
+### E7-07 — Personnaliser une fiche · à estimer
+
+RG-03 · RG-41 · RG-60 · RG-63 · RG-78 · RG-145
+
+À cadrer. Idée de Ghislain, 26 décembre 2026 : modifier une fiche, modifier son titre, l'annoter, et plus largement personnaliser ce que l'IA a écrit.
+
+- Déjà possible : corriger le type, les catégories et les tags (RG-60), écrire des annotations (RG-78).
+- À trancher avec Ghislain : ce que devient un texte modifié à la main quand l'élément est réanalysé, comment la fiche montre ce qui vient de Ghislain et non de l'IA, si une annotation peut s'accrocher à un passage, et ce que « personnaliser » couvre d'autre.
 
 ## E8 — Veille (V2)
 

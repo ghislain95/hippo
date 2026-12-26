@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: An item's file follows a fixed order
-After the front matter, an item's file SHALL hold, in this order: the title as a level-1 heading, its images, its capture note under « Note de capture » (or, for an item of kind `note`, its text under « Note »), what its capture note adds after « Noté par toi : », its fiche, what its capture note left out after « Laissé de côté à ta demande : », its supplement under « Trouvé sur le web », its links under « Dans tes autres fiches », then its annotations under « Annotations ». The supplement SHALL begin with the words that say the AI searched and wrote it, with the date of the search, then give each sentence followed by the names of its sites, each a link to its page. Each link to another fiche SHALL give its sentence and the title of the other item, « Complétée par » or « Complète », as text, under a heading followed by the words that say the AI wrote them. What the note adds and what it left out SHALL each be a paragraph of plain text on one line, without a word on the transcript nor the original, which the export does not hold. A part the item does not have SHALL be left out with its heading (RG-45, RG-91, RG-143, RG-144, RG-145, RG-155).
+After the front matter, an item's file SHALL hold, in this order: the title as a level-1 heading, its images, its capture note under « Note de capture » (or, for an item of kind `note`, its text under « Note »), what its capture note adds after « Noté par toi : », its fiche, what its capture note left out after « Laissé de côté à ta demande : », the answers to its requests under « Cherché à ta demande » and « Comparé à ta demande », its supplement under « Trouvé sur le web », its links under « Dans tes autres fiches », then its annotations under « Annotations ». The supplement SHALL begin with the words that say the AI searched and wrote it, with the date of the search, then give each sentence followed by the names of its sites, each a link to its page. Each link to another fiche SHALL give its sentence and the title of the other item, « Complétée par » or « Complète », as text, under a heading followed by the words that say the AI wrote them. What the note adds and what it left out SHALL each be a paragraph of plain text on one line, without a word on the transcript nor the original, which the export does not hold. Each answer to a request SHALL begin with what was asked and with the words that say the AI wrote it, with its date; a search SHALL then give its sentences as the supplement does, and a comparison, for each other fiche named by its title as text, a table of the aspects with « Ici » and this title, « Ne le dit pas » in an empty cell. A request without answer SHALL NOT be exported. A part the item does not have SHALL be left out with its heading (RG-45, RG-91, RG-143, RG-144, RG-145, RG-155, RG-158).
 
 #### Scenario: An analysed link reads in order
 - **GIVEN** an analysed link with a preview image, a capture note and annotations
@@ -49,3 +49,18 @@ After the front matter, an item's file SHALL hold, in this order: the title as a
 - **GIVEN** an analysed link whose `note_added` and `note_left_out` start with `# ` and hold an opened code mark
 - **WHEN** the user exports
 - **THEN** both are read as plain text, and the heading that follows each is still a heading
+
+#### Scenario: The answers to the requests are between the fiche and the supplement
+- **GIVEN** an analysed link with a `note_left_out`, an answered search « Quel est le prix de Fictor ? », a comparison with « Parlotte, dictée vocale » that has an empty cell, and a supplement
+- **WHEN** the user exports
+- **THEN** its file holds, in order, the fiche, « Laissé de côté à ta demande : », « Cherché à ta demande » with the question, the date, the sentence and its page, « Comparé à ta demande » with the title of the other item, the table and « Ne le dit pas », then « Trouvé sur le web »
+
+#### Scenario: A request without answer is not exported
+- **GIVEN** an analysed link with a waiting request
+- **WHEN** the user exports
+- **THEN** its file holds neither « Cherché à ta demande » nor the question
+
+#### Scenario: A cell of a comparison cannot break its table
+- **GIVEN** a comparison whose cells and other title hold `|`, a line break and an opened code mark
+- **WHEN** the user exports
+- **THEN** the table has as many rows and columns as the comparison, and the heading that follows is still a heading

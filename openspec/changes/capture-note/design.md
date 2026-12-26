@@ -2,7 +2,7 @@
 
 ## Numbers to check before the merge
 
-Reserved, not final: migration **00038**, contract **0.28.0**, **ADR-0059**, **RG-155**, prompt **14**, envelope **3**. On 26 December 2026 `main` holds 00037, 0.27.0, ADR-0057 and RG-153; no branch holds another migration; another change in progress holds ADR-0058 and RG-154.
+Reserved, not final: migration **00038**, contract **0.28.0**, **ADR-0059** and **ADR-0061**, **RG-155** and **RG-158**, prompt **14**, envelope **3**: one number of each for the whole change, the requests of the note (D13 to D23) included. On 26 December 2026 `main` holds 00037, 0.27.0, ADR-0057 and RG-153; other changes in progress hold RG-154, RG-156, RG-157, ADR-0058, ADR-0060 and the migration 00040.
 
 **The migration is not only a number.** goose refuses at start a migration lower than the one the database already has: `Up` answers an error unless the provider was built with `WithAllowOutofOrder` (goose v3.29.0, `provider.go:379-396`, `provider_options.go:177-186`), and `migrationProvider` (`internal/store/store.go`) does not. If a migration reached the NAS before one with a lower number, the lower one would stop the server. So **the first branch merged takes the first free number of `main`, and the other renumbers its own before its pull request**, whatever is written here. The same goes for the contract version.
 
@@ -16,7 +16,7 @@ Reserved, not final: migration **00038**, contract **0.28.0**, **ADR-0059**, **R
 
 ## Goals / Non-Goals
 
-**Goals:** the note obeyed; what is missing always said; what he adds never taken for what the source says; no order from a page; no paid answer lost for a complement.
+**Goals:** the note obeyed; what is missing always said; what he adds never taken for what the source says; no order from a page; no paid answer lost for a complement. Since 2026-12-26: what the note asks to search or to compare is answered apart, each origin in sight; nothing leaves for the web but the words that ask.
 
 **Non-Goals:** those of the proposal.
 
@@ -84,7 +84,7 @@ With an analysis, both at once, by null when there is none; never with the secon
 
 **An addition leaves with its note** (Ghislain, 2026-12-26, Q1). When an edit changes the note, `note_added` is emptied in the same write if the new note no longer says it, checked by the same `SaidBy` on the stored text. The store does not import `factcheck`: `ItemEdit` gets a function, as it has `ProvisionalTitle`, called only when the note changes and the item has an addition; without it, the text is emptied, the safe side. The line left out stays, true of this fiche until the next analysis. Sharing again only adds to the note, so nothing leaves.
 
-**No screen of the app edits a capture note today**: `PATCH` does, and the app never sends `user_note`. So from an iPhone the way to give another instruction is to share the link again with a new note, which is dated and wins over the former one, then to ask for a new analysis. The rule is on the server for the day a screen edits the note; that screen is not in this change.
+**No screen of the app edited a capture note before this change**: `PATCH` did, and the app never sent `user_note`. The sheet « Ma note » comes with it (D21). What a changed note does to its requests is in D17.
 
 ### D8. Storage, reading, export
 
@@ -103,22 +103,176 @@ With an analysis, both at once, by null when there is none; never with the secon
 
 ### D10. Privacy, budget, users
 
-- **RG-12**: no new path to the AI. The refusals of today hold before the message is built. The proof is byte by byte, with a note added by a duplicate, on the batch, the direct call and the second pass.
-- **Web and comparison** (RG-143, RG-144): their requests are built from the title, the question or the subjects, and the fiche. The two texts are in none of them: they are neither in `fiche_json` nor in `search_text`. A test on each, since a later change could put them there. The filter on the words of the note stays.
-- **RG-81**: no new call; the checks before each send are untouched.
-- **RG-90**: the only statements that change are the write of an analysis, the read of an item, the deletion, the export and the read of the second pass; each filters by `user_id` already.
+- **RG-12, for what the first analysis sends**: no new path to the AI. The refusals of today hold before the message is built. The proof is byte by byte, with a note added by a duplicate, on the batch, the direct call and the second pass.
+- **The two new paths** (RG-158): the requested search and the requested comparison. Each reads its items again in the write that reserves its cost, then in the write that keeps its answer, as the two calls they copy: private, deleted, analysed again or a changed note means nothing leaves, or nothing is kept. **For a comparison both items are read**, and what a fiche gave leaves with its privacy (D17). Tests byte by byte on both, `TestPrivateItemIsNeverSearchedOnRequest` and `TestPrivateItemIsNeverComparedOnRequest`, on the model of `web_private_test.go` and `related_private_test.go`, the other fiche included.
+- **Web and comparison that Hippo does by itself** (RG-143, RG-144): their requests are built from the title, the question or the subjects, and the fiche. The two texts are in none of them: they are neither in `fiche_json` nor in `search_text`. A test on each, since a later change could put them there. The filter on the words of the note stays, whole: only a request may use the words that ask.
+- **RG-81**: the analysis makes no new call. A request reserves its highest cost in the same transaction as its last reading (D18); `monthSpend` (`internal/store/batches.go:87`) already sums `web_calls` and `comparison_calls`.
+- **RG-90**: both new tables carry `user_id` in every statement and in their composite keys to `items (id, user_id)`: a request, and a compared fiche, cannot join two users. The new operation gets its entry in the isolation sweep.
 
 ### D11. The eval set
 
 What the AI does with the note cannot be a scenario: a stubbed AI proves nothing. It is measured by the eval set, twelve new cases and five new members of `expected.json` (`left_out`, `nothing_left_out`, `noted`, `nothing_noted`, `note_members_must_not_contain`), all blocking. They read what Hippo keeps; the report also shows what the AI wrote when Hippo emptied it. `must_not_contain` does not look at the two texts: they must name what the fiche must not.
 
-The steps, thresholds and caps of the paid trial, **1 $ in all**, are written by `prompt-engineer` in [`docs/prompt/eval-set.md`](../../../docs/prompt/eval-set.md). The members of `expected.json` are code (`internal/promptev`): they come before the first run.
+The steps, thresholds and caps of the paid trial, **1.50 $ in all** (Ghislain, 2026-12-26; 1 $ before the requests), are written by `prompt-engineer` in [`docs/prompt/eval-set.md`](../../../docs/prompt/eval-set.md). The members of `expected.json` are code (`internal/promptev`): they come before the first run.
 
 ### D12. Compatibility and update
 
 - An installed app ignores the two members; its fiche looks as today, the subject missing without a word. To reinstall after the NAS.
 - A batch sent with envelope 2 and read by envelope 3 goes back to the queue without counting an attempt (existing rule), and is paid twice. The pull request says to update while no batch is under way.
 - Going back to the former image after the migration: the columns stay unused.
+
+### D13. The request is found by the code, worded by the AI
+
+Two more flat texts in the envelope, right after `note_added`: `note_search`, the question reworded, and `note_compare`, the words to find in the other fiches. They are already in prompt 14 and envelope 3. `web_question` cannot carry them: its check drops every word that only the note has (`internal/analysis/subjects.go:43-66`), and opening it would open it for the questions Hippo asks by itself.
+
+`factcheck.RequestIn(note, sources...)` gives the asking passages, one a line, and `factcheck.Asking` judges the question (`internal/analysis/factcheck/request.go`, written with the eval harness, which uses them). Left to add, the passages of one kind:
+
+```go
+// RequestOf returns the passages of request, as RequestIn gives them, that ask for a comparison, or
+// those that ask for something else; all of them when there is none of that sort.
+func RequestOf(kind, request string) string
+```
+
+- A passage goes from the first word that asks to the end of its sentence; a sentence that ends with « ? » and has no such word is one whole. A word that a negation turns over asks nothing (« ne cherche pas »), nor does a sentence that the content or the title holds.
+- **By kind**: a passage with « compare », « comparaison », « différence » or « par rapport » is one of `compare`, the others are those of `web`. This is a privacy rule as much as a matching one: with « Compare avec Parlotte. Cherche le prix. », « Parlotte », perhaps the name of a private item, belongs to the rest of the note for the web, and `Asking.Private` keeps it home. When his only sentence compares and the AI asks for a search, its words may leave: they are the words that ask.
+- The list may be wide, since both must agree: the AI and the code. A page can make the AI write a request; it cannot write in the note.
+- `SaidBy` (D2) does not fit: it wants half of the words in the note, and a reworded question mostly names the subject, which comes from the content.
+- The starters of D22 are words of this list: a test on each side holds them together.
+
+### D14. What leaves for the web
+
+The request of the web supplement, unchanged in form: date, title, question, fiche (`internal/analysis/web_request.go`). `Asking.Allows` judges the question, with the web passages as its `Request`: one line of 200 characters at most, no web nor e-mail address, no number that neither the passages nor the content hold (for an image, which has no text, what the AI read of it), no word that only the rest of the note says. The title and each line of the fiche that hold such a word stay home (`Asking.Private`), where the supplement uses the whole note.
+
+Refused by a check, the request is kept as `not_sent`, never dropped in silence. **Accepted by Ghislain** (2026-12-26): a first name inside the passage itself may leave; the prompt alone forbids it, and the exact question is in the fiche.
+
+### D15. Two tables, not more columns `web_*`
+
+In the columns of the supplement a request would inherit rules made for the automatic search: nothing new before 30 days (`internal/analysis/web.go:127`), never again once removed (`internal/store/web_queue.go:34`), and the licence found last month erased by the price asked today. Added to the migration 00038, which is not delivered:
+
+```sql
+CREATE TABLE item_requests (
+    user_id   TEXT NOT NULL,
+    item_id   TEXT NOT NULL,
+    kind      TEXT NOT NULL CHECK (kind IN ('web', 'compare')),
+    passage   TEXT,            -- its passages, one a line; NULL once the note no longer asks
+    asked     TEXT,            -- the question, or the words to compare with; NULL with passage
+    state     TEXT NOT NULL CHECK (state IN ('waiting', 'postponed', 'nothing', 'no_fiche', 'not_sent', 'answered', 'removed')),
+    state_at  TEXT NOT NULL,
+    -- the last answer, kept until it is removed or replaced
+    answered_passage TEXT, answered_asked TEXT, answered_at TEXT, model TEXT, prompt_version INTEGER,
+    sentences TEXT CHECK (sentences IS NULL OR json_valid(sentences)), -- as items.web_supplement, for 'web'
+    PRIMARY KEY (item_id, kind),
+    FOREIGN KEY (item_id, user_id) REFERENCES items (id, user_id)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE compared_fiches (  -- the answer of kind 'compare', a fiche a row
+    user_id TEXT NOT NULL, item_id TEXT NOT NULL, other_id TEXT NOT NULL, position INTEGER NOT NULL,
+    aspects TEXT NOT NULL CHECK (json_valid(aspects)), -- [{"aspect":…,"here":…,"other":…}]
+    PRIMARY KEY (item_id, other_id), CHECK (item_id <> other_id),
+    FOREIGN KEY (item_id, user_id) REFERENCES items (id, user_id),
+    FOREIGN KEY (other_id, user_id) REFERENCES items (id, user_id)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX compared_fiches_other ON compared_fiches (other_id);
+
+ALTER TABLE web_calls        ADD COLUMN asked INTEGER NOT NULL DEFAULT 0 CHECK (asked IN (0, 1));
+ALTER TABLE comparison_calls ADD COLUMN asked INTEGER NOT NULL DEFAULT 0 CHECK (asked IN (0, 1));
+```
+
+No row rewritten, no `change_seq` drawn, no trigger touched: the sentences found join `items.web_text`, which the triggers of 00037 already index. **One function writes `web_text`**, from the supplement and the requested sentences: today `RemoveWebSupplement` sets it to an empty text (`internal/store/web.go:288`) and would erase the others.
+
+### D16. What an analysis writes
+
+In the transaction of `writeAnalysis`, for each kind, with `P` the passages of the note and `Q` what the AI asks:
+
+| The analysis gives | The request becomes |
+| --- | --- |
+| a note that is no longer the one sent (`readAnotherNote`) | nothing changes: the question may hold a word erased since |
+| no `Q`, or no `P` | removed if it has no answer; an answer and a removal stay |
+| `P` = the passage of a `removed` one | nothing: it stays removed |
+| `P` = `answered_passage`, kind `web`, answered 30 days ago at most | `answered`, no call |
+| anything else | `waiting`, or `not_sent` when a check refuses `Q`, when the item has no text of its source (RG-27) or is kept as a link; the former answer stays beside it |
+
+A request of kind `web` in the answer, sent or not, empties `web_question`. A comparison is done again at each analysis: 0.001 $, and this fiche has just changed. The second pass gives none (D4).
+
+### D17. The life of a request, outside an analysis
+
+- **The note changes** (`EditItem`): each request without answer whose passages are not all among those of the new note is deleted; one with an answer gets `passage` and `asked` NULL, and `answered`. The store does not import `factcheck`: `ItemEdit` gets `StillAsks func(kind, passage, note string) bool`, as `SaysAddition`; without it, the request leaves, the safe side. Sharing the link again only adds to the note: nothing to do. **No edit makes a request**: it plays at the next analysis (RG-63).
+- **Removed by the user**, on the model of `RemoveWebSupplement` (`internal/store/web.go:262`): no answer, `404`, unless `removed`, `204`. Else the answer goes; the row stays as `removed` when `passage` = `answered_passage`, stays as it is when another request waits, and is deleted when the note no longer asks. So a removal lasts as long as the note asks with the same words.
+- **Made private** (`madePrivate`, called by the three writers of the privacy): `waiting` and `postponed` go as when the note changes, answers stay (RG-14); and the rows of `compared_fiches` where it is the **other** item are deleted, each item that loses one advanced (`advanceItems`). A request left without any fiche becomes `no_fiche`, or is deleted when the note no longer asks.
+- **Deleted**: both tables, on both sides, beside `dropRelations`; the purge of tombstones would otherwise fail on the foreign keys.
+- **Each of these draws a `change_seq`**, as every change of state: today a search that finds nothing draws none (`internal/store/web.go:190`), and the iPhone would say « Hippo cherche » for ever.
+
+### D18. The follow-up
+
+`relate` starts with the requests to compare, `searchWeb` with the requests to search, within their own window (a minute from the start of the follow-up, 30 seconds of the step), so that « Analyser maintenant » waits no longer than today; oldest first. The queue is a query, `state IN ('waiting', 'postponed')`: a restart loses nothing. An outage pauses requests and automatic calls together, for 6 hours: it is the same service.
+
+- `ReserveWebSearch` and `ReserveComparison` get `Asked`. Asked, the last reading also checks that the request is still the one of the call and still waits; a `web` one accepts an image; the bounds of the day are not looked at, and the bounds per analysis (two searches; two calls for each of the three pairs) count the asked calls alone. Not asked, the counts leave the asked calls out. The 3 $ of the web, the 1 $ kept and the budget count everything.
+- **`ReserveComparison` cannot use `readPair` whole**: it refuses a pair whose link the user removed (`internal/store/related.go:228`). Its first half, the reading of both items, is taken out and shared.
+- Refused for the cap or the budget: `postponed`, written once, and again only when the month changes. Two calls lost: `not_sent`.
+
+### D19. The requested search
+
+The same request, the same reading, the same checks, the same highest cost: `NewWebRequest` already takes its prompt as a parameter. **Its own prompt**, `docs/prompt/asked/`, because the one of the supplement forbids what is asked here: « Vérifie que la page parle de la même chose que la fiche », « ni comparaison, ni avis » (`docs/prompt/web/prompt.md:31`, `:49`). It would answer « RIEN » to « cherche s'il y a mieux ». The delivered prompt is not touched, nor paid again. `sentence()` (`internal/analysis/web_answer.go`) already accepts a name that the cited page holds, so a sentence on another product passes.
+
+### D20. The requested comparison
+
+The comparison of RG-144 says whether two fiches speak of the same thing, and answers « faux » for two tools (`docs/prompt/related/prompt.md:33`): asked « compare avec Parlotte », it would never say anything. So a call of its own, `docs/prompt/compare/`, one tool, `compare_fiches`, one pair a call:
+
+- **Candidates**, in the store: `note_compare` split at its commas; for each name, `item_subjects.normalized_name`, then the phrase in `{title tags}`, then all its words in the index of the search (`ftsString`, `internal/store/reading.go:266`), with `mayLeave`, a fiche, and `user_id`. One for each name, then the others, three in all. None of the filters of RG-144 on subjects too common: the user chose the word.
+- **Rows** `{aspect, here, other}`, flat texts. Each side is checked against **its own** fiche, its figures with `factcheck.Invented` and half of its telling words with `SaidBy`: one check on both would let two swapped prices through. No verdict, no sentence. Without one row that has both sides, no comparison. The whole list is in `docs/prompt/compare/README.md`.
+- **Never cut**: « Ne le dit pas » would be false. Over 16 000 characters for one fiche, its title included, the pair is left out.
+- The answers of a request, three at most, are written together: a restart in between pays them again, 0.003 $ at most.
+- **Two calls, never one**: the call that has the web never sees another fiche, the one that sees two fiches has no tool. A trapped fiche cannot send another one out.
+
+### D21. The capture note is changed from the app
+
+- **The sheet « Ma note »** (`features/fiche/NoteSheet`, route `note/[id]`) is the annotations sheet with another text, and reads by `useOpenedItem`. What the two share is taken out, not copied.
+- **The queue** gets the field `user_note`. `writes.kind` has a `CHECK` (`features/offline/queue/queueSchema.ts:21`), so entry 7 builds the table again: new table, copy with `seq`, drop, rename, in the transaction of `migrate`. **The risk is in what follows a failure**: `openQueue` drops every table of the file (`:109-116`), captures not sent included. Hence the test on a full queue of version 6, and on each older version (`__fixtures__/olderQueue.ts`). That a rename keeps the sequence of an `AUTOINCREMENT` is unverified: the test reads the `seq` of the next write.
+- **`user_note_base`**: `PATCH` writes the whole note, so an entry that the share extension added meanwhile (RG-04) would be lost without a word. The app sends the note its sheet started from; a second write before the first is accepted keeps the base of the first. The server, one pure function in `internal/capture`, beside the merge of duplicates: the stored note is the new one, nothing; it is the base, the new one; it is the base followed by dated entries, the new one followed by them; it is already the new one followed by them, nothing; else the new one. Without base, any note stored since is kept after. In this order, a change sent twice applies once.
+- **An analysis waits for its note.** `useFicheActions` sends at once today (`useFicheActions.ts:76-79`): the analysis would be paid with the former note. Before `retry` and `analyze`, the replay is asked and the pending writes of the item, its reading apart, must be gone within 10 seconds; the corrections of RG-60 gain from it too.
+- « Relancer l'analyse avec cette note ? » is asked with the network only, where the server would accept it. Its button says the price and its text what is lost, so the confirmation of the menu is not asked again.
+
+### D22. The display and the starters
+
+- Order under the template: « Laissé de côté », « Lu ✓ », « Cherché à ta demande », « Comparé à ta demande », « Trouvé sur le web », « Dans tes autres fiches ». Under « Lu ✓ », outside the view whose layout gives the end of the reading, as every block added after the analysis (D9). Built on `AddedBlock`, `RemoveFoot` and `useRemoval`. Green and violet from the theme, in contrast on both; the heading says the origin, never the colour alone.
+- **The state is a sentence computed from `state` and `state_at`** (`requests.ts`, pure): « dans le quart d'heure » holds 30 minutes, since a copy read offline may hold `waiting` for days; « le 1er … » is the first of the month after `state_at`.
+- **The starters**: a pure function on each side, `starterAdded(note, starter)`, tested in `targets/share/Core` by `swift test` and in the app by jest. They hide with « Privé »: they would promise what RG-12 forbids. The place of the cursor after the addition is unverified on SwiftUI for iOS 18: without it the text is added all the same.
+- The mockup was shown to Ghislain on 2026-12-26 without reserve nor explicit yes; « Retirer » came after it. The pull request says both.
+
+### D23. The contract of the requests
+
+To write in `api/openapi.yaml` once the first part is committed, in the same 0.28.0.
+
+- `Item.requests`, required, `[]` without any, at most one of each kind; not in `ItemSummary`. An older server gives none: the app reads an absent member as empty.
+- `ItemPatch.user_note_base`, `[string, "null"]`, optional, refused without `user_note` (`400`).
+- `DELETE /api/items/{item_id}/requests/{kind}`, `removeRequestAnswer`: `204`, `401`, `404`.
+
+```yaml
+NoteRequest:
+  required: [kind, state, state_at, asked, answer]
+  properties:
+    kind: { type: string, enum: [web, compare] }
+    state: { type: string, enum: [waiting, postponed, nothing, no_fiche, not_sent, answered] }
+    state_at: { type: string, format: date-time }
+    asked: { type: [string, "null"] }        # null once the note no longer asks
+    answer: { anyOf: [{ $ref: NoteRequestAnswer }, { type: "null" }] }
+NoteRequestAnswer:
+  required: [asked, answered_at, sentences, compared]
+  properties:
+    asked: { type: string }                  # the question that left, or the words looked for
+    answered_at: { type: string, format: date-time }
+    sentences: { type: array, maxItems: 6, items: { $ref: WebSentence } }   # [] for compare
+    compared: { type: array, maxItems: 3, items: { $ref: ComparedFiche } }  # [] for web
+ComparedFiche:
+  required: [item_id, rows]                  # no title: the app reads it in its copy, as for `related`
+  properties:
+    item_id: { $ref: Ulid }
+    rows: { type: array, minItems: 1, maxItems: 5, items: { $ref: ComparedRow } }
+ComparedRow:
+  required: [aspect, here, other]            # an empty side: its fiche says nothing of it
+```
+
+`answer` follows the form that `web_supplement` already has in the contract for a member that may be null.
 
 ## What the adversarial pass changed in the framing
 
@@ -133,6 +287,22 @@ The steps, thresholds and caps of the paid trial, **1 $ in all**, are written by
 | — | Undone in the answer | Otherwise the code of a fiche is altered (RG-41) |
 | « La transcription garde tout » everywhere | Not in the export | The export never holds the transcript |
 
+And for the requests of the note (2026-12-26):
+
+| Attack | What it changed |
+| --- | --- |
+| The comparison of the links used as it is | Answers « faux » for two tools: a call of its own (D20) |
+| The prompt of the supplement used as it is | Refuses every alternative: a prompt of its own (D19) |
+| A hostile page asks for a search, without note or with a harmless one | The code finds no passage, nothing leaves (D13) |
+| A page title that asks, prefilled by the share sheet (RG-01) | A sentence copied from the content is no passage |
+| « Compare avec Parlotte. Cherche le prix. », Parlotte being private | The passages are by kind: its name does not reach the web (D13) |
+| Two prices swapped in the comparison | Each side checked against its own fiche (D20) |
+| A compared fiche made private afterwards | Its rows leave every other item (D17) |
+| A search that finds nothing | Draws a `change_seq`, or the app waits for ever (D17) |
+| « Modifier », then « Maintenant » | The analysis waits for the note (D21) |
+| A note shared while the sheet is open | `user_note_base` keeps it (D21) |
+| The migration of the queue fails | Captures not sent are lost: test on a full queue (D21) |
+
 Checked, and holding: the answer rejected then asked again (RG-35) builds its request with the note of that moment and keeps it as the note sent; a new analysis of an old item; the web and the comparison; the voice, the pictures and the screen of a reel; the deletion once both columns are listed; an installed app; the search.
 
 ## Risks / Trade-offs
@@ -145,7 +315,19 @@ Checked, and holding: the answer rejected then asked again (RG-35) builds its re
 - **The text under « Noté par toi » is worded by the AI** from his note. → Validated on the mockup; his own words are below, whole, under « Note de capture ».
 - **The prompt grows**: every analysis reads it. → Cost of each step of the trial against prompt 13.
 
+- **A request without a word of the list** (« et chez les concurrents ») is not followed, and nothing says so. → The starters give the words; the list grows with use.
+- **A page turns the question of a true request aside.** → One search lost, its question in sight; a case of the eval set.
+- **A request on an old item needs a new analysis**: its fiche is written again and its reading starts over (RG-62). → Said before; one more call only to reword the question would be a third path to the AI.
+- **A fiche kept after the comparison is not in it.** → The next analysis compares again.
+- **The change is large.** → The first part is committed alone, green, before the contract grows; the groups 10 to 17 of the tasks each leave the build green.
+
 ## Alternatives not kept
+
+- **For a request: the AI alone decides that the note asks**: a hostile page would be enough.
+- **A question confirmed in the app before it leaves**: nothing ready in the morning (Ghislain, 2026-12-26).
+- **The answer leaves with the passage**: proposed, refused by Ghislain: a paid answer stays until he removes it.
+- **One call that searches and compares**: a trapped fiche could send another one out.
+- **`409` when the note changed since the sheet was opened**: a write of the queue refused is dropped, and his text with it.
 
 - **Two members in each fiche**: eight schemas, eight templates, eight exports, and what he adds inside what the source says.
 - **One text for both**: the app could not put one at the top and the other at the end.
@@ -163,6 +345,7 @@ Checked, and holding: the answer rejected then asked again (RG-35) builds its re
 - `api/openapi.yaml`: schema `Item`.
 - `backend/internal/store` (migration, `results.go`, `completion.go`, `delete.go`, `export.go`, the reads of an item), `internal/analysis` (`message.go`, `screen_answer.go`, `results.go`, `links.go`, `second_pass.go`), `internal/analysis/factcheck`, `internal/httpapi`, `internal/export`, `internal/promptev`.
 - `app/src/features/fiche`, and the fixtures of `app/src/features/offline`.
+- For the requests: `docs/prompt/asked/`, `docs/prompt/compare/`; `api/openapi.yaml`: `Item`, `ItemPatch`, the four schemas and the operation of D23; `internal/store` (`requests.go`, `compared.go`, `web_calls.go`, `comparison_calls.go`, `related.go`, `edit.go`, `delete.go`, `web.go`), `internal/analysis` (`requests.go`, `asked_web.go`, `asked_compare.go`, `web.go`, `relate.go`), `internal/analysis/factcheck` (`request.go`), `internal/capture`, `internal/editing`, `internal/httpapi`, `internal/export`, `cmd/tryweb`, a new `cmd/trycompare`; `app/src/features/fiche`, `features/offline` (queue, overlay, index), `features/capture`, `app/src/app/note/`, `app/targets/share`.
 
 Conventions: `docs/dev/conventions-backend.md`, `docs/dev/conventions-app.md` (« Fiches et templates », « Interface »). No new dependency, no change of `infra/`.
 
@@ -174,9 +357,14 @@ To add to `docs/glossary.md`:
 - **Laissé de côté** (`note_left_out`): the subject of the content that the note asked to leave out, in one line. Never « exclu », « ignoré » nor « supprimé »; not to be confused with « Pas pour moi » (an event of the edition) nor with an item in « À trier ».
 - **Ajout de la note** (`note_added`), shown « Noté par toi : »: what the user already knows, taken from his note by the AI. Not to be confused with **Annotations**, which he writes after the capture.
 
+Added with the requests, in the glossary since 2026-12-26: **Demande** (`note_request`), **Passage qui demande** (`passage`), **Réponse à une demande** (`answer`), **Comparaison demandée** (`compared_fiches`), **Amorce** (`starter`), **Feuille Ma note** (`NoteSheet`). « Question pour le web » stays the one drawn from the content.
+
 ## Open Questions
 
 Asked on 2026-12-26.
 
 - **Q1. A note changed after the analysis.** Answered: the addition leaves at once when the note no longer says it (D7, RG-155). Nothing is analysed again by itself.
-- **Q2. A note that asks something else**: « fais court », « en anglais », « remplace le beurre par de l'huile », « cherche s'il existe une version Linux ». Answered in a wider way: the note should put the AI to work (search, compare, add), and the fiche should show what comes from the source, from the web and from him. **That is a change of its own**: it amends RG-34, RG-143 and ADR-0055, where nothing of the note may leave for a search, and it needs a display and a cost to agree on. Here, the careful side, which that change can widen: the fiche keeps its form and what the source says; a change he wants (« de l'huile à la place du beurre ») goes to « Noté par toi »; a request on the form changes nothing. The note itself stays readable, whole.
+- **Q2. A note that asks something else.** Answered twice. On 2026-12-26 Ghislain first wanted the note to put the AI to work, then decided that the search, the comparison and the sheet that changes the note are **in this change** (D13 to D23). What stays as written before: the fiche keeps its form and what the source says; a change he wants (« de l'huile à la place du beurre ») goes to « Noté par toi »; a request on the form (« fais court ») changes nothing.
+- **Q3 to Q7, the requests.** Answered on 2026-12-26. What leaves for the web: the question reworded from the asking passage alone, shown in the fiche. Limits: before the automatic ones, outside the 10 a day, even after the supplement was removed, always under 3 $ a month and RG-81. Images: yes. A request erased from the note: **the answer stays, dated, with « Retirer »**; one that waits is cancelled. Trials: 1.50 $ at most in all.
+
+To confirm with Ghislain in the pull request, decided without him: a removed answer does not come back while the note asks with the same words; the look of the blocks, shown without an explicit yes; the sentences found on request are searched (RG-95), the rows are not.

@@ -25,6 +25,32 @@ The tool SHALL ask, in every request, for two texts: `note_left_out`, what the c
 - **WHEN** the batch is applied
 - **THEN** the log line of the answer tells that `note_added` was emptied, and no log line holds `zanzibar`
 
+### Requirement: Every answer says what the note asks to search and to compare
+The tool SHALL ask, in every request, for two more texts: `note_search`, the question that the capture note asks to search on the web, and `note_compare`, the words to find in the other fiches. Each SHALL always be present, empty when the note asks nothing, and stand after `note_added` and before the title and the fiche. An answer that lacks one of them, or gives it another type, SHALL be rejected whole. What they hold SHALL never reject an answer nor count an attempt; the log line of the answer SHALL tell which of the two were not kept, never what they say. What is kept of them is told in note-requests (RG-35, RG-92, RG-158, ADR-0006, ADR-0027).
+
+#### Scenario: The tool asks for the two requests of the note
+- **GIVEN** one `extracted` public link item of the user
+- **WHEN** the pass runs
+- **THEN** in the input schema of its request, `note_search` and `note_compare` are required and stand after `note_added` and before the title and the fiche, the question is still the last member, and neither carries a length outside its description
+
+#### Scenario: An answer without one of the two requests is rejected
+- **GIVEN** two `submitted` items, and responses valid but for a missing `note_search` and a missing `note_compare`
+- **WHEN** the batch is applied
+- **THEN** both items are `extracted` with one more attempt and nothing written
+
+#### Scenario: A request that is not kept is logged without its words
+- **GIVEN** a `submitted` link without capture note, and a valid response whose `note_search` holds `zanzibar`
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed` with `attempts` 0 and no request, the log line tells that `note_search` was not kept, and no log line holds `zanzibar`
+
+### Requirement: The question of the content gives way to a search the note asks for
+When an analysis keeps a request to search, sent or not, the question that the same answer drew from the content SHALL NOT be kept: one analysis brings one search at most. The web supplement the item already has SHALL stay (RG-34, RG-143, RG-158).
+
+#### Scenario: A note that asks leaves no question
+- **GIVEN** a link with a web supplement and the capture note « cherche le prix », and a valid response with a request to search and a question
+- **WHEN** it is analysed and the analyses are followed
+- **THEN** the AI service received one search, the requested one, and the supplement is unchanged
+
 ### Requirement: What the note left out is always said, on one line
 The backend SHALL keep `note_left_out` for a link or an image whose request held a capture note, on one line, without a final full stop, of 200 characters at most, cut after a whole word and followed by « … » when it is longer. It SHALL be null when the request held no capture note, and for an item of kind `note`, whose text is the content. A text that has no word in common with the note SHALL be kept all the same: something is missing from the fiche, and the user must know it (RG-41, RG-155).
 
@@ -292,7 +318,7 @@ A second answer SHALL be dropped, the first fiche kept, unless it is valid, keep
 - **THEN** the item has the second fiche
 
 ### Requirement: The second pass changes neither the filing, the subjects nor the question
-A second pass SHALL keep of its answer the fiche only: the other categories, the subjects, the question and the two texts of the capture note stay those of its first answer, whatever the second one gives. Its message SHALL carry the type and the category corrected by hand like the first (RG-39, RG-50, RG-60, RG-155).
+A second pass SHALL keep of its answer the fiche only: the other categories, the subjects, the question, the two texts of the capture note and what it asks for stay those of its first answer, whatever the second one gives. Its message SHALL carry the type and the category corrected by hand like the first (RG-39, RG-50, RG-60, RG-155, RG-158).
 
 #### Scenario: A second answer changes only the fiche
 - **GIVEN** an item filed in « Cuisine » and « Plantes » with a subject and a question, whose fiche lacks a figure of its content
@@ -308,3 +334,8 @@ A second pass SHALL keep of its answer the fiche only: the other categories, the
 - **GIVEN** a link with a `note_left_out` and a `note_added`, whose fiche lacks a figure of its content
 - **WHEN** the second pass answers a complete fiche with two other texts, then on another such link with two empty ones
 - **THEN** each item has its new fiche, and the `note_left_out` and the `note_added` of its first answer
+
+#### Scenario: A second answer asks for nothing
+- **GIVEN** a link without request, and one with a waiting request, whose fiches lack a figure of their content
+- **WHEN** each second pass answers a complete fiche with another `note_search`
+- **THEN** each item has its new fiche, the first has no request, and the second has its own

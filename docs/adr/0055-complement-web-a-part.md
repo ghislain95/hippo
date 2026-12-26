@@ -3,6 +3,7 @@
 - **Statut** : Accepté
 - **Date** : 2026-12-22
 - **Amende** : [ADR-0021](0021-garde-fous-couts.md), sur le budget par défaut et la part du web
+- **Amendé par** : [ADR-0061](0061-demandes-de-la-note.md) : la question qu'une note demande de chercher peut porter les mots du passage qui demande
 
 ## Contexte
 
