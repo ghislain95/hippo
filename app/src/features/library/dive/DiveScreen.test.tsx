@@ -229,6 +229,25 @@ describe('What is announced in advance is what is drawn', () => {
   });
 });
 
+test('a card fills its place, and takes the space above it once', async () => {
+  await showDive({ content: { items: several(9, '2026-12-16T09:00:00') } });
+  const parts = partsOf(WINDOW.width, 1);
+  const [stop] = drawnStopHosts();
+
+  const cards = within(stop!)
+    .getAllByTestId('landing')
+    .map((place) => {
+      const [card] = within(place).getAllByRole('button');
+      const { width, height, marginTop } = styleOf(card!);
+      return [styleOf(place).marginTop, { width, height, marginTop }];
+    });
+
+  const inPlace = { ...parts.card, marginTop: 0 };
+  expect(cards).toEqual(
+    [0, parts.betweenCards, parts.betweenCards].map((above) => [above, inPlace]),
+  );
+});
+
 describe('A card shows the item and opens its fiche', () => {
   test('A card says where its item stands', async () => {
     await showDive({

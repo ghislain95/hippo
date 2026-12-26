@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: The neighbours of a tile make room
-When a page grows from a tile, the tile beside it SHALL slide away to its side, the lines above go up and those below down, with what they unfold, the nearest by some 30 points and the others by less, fading to a quarter, in 460 ms. The tile touched SHALL keep its place. All SHALL come back as the shelves do, and be at their place and whole whenever the shelves are what the user can touch. Nothing SHALL move with reduced motion, nor when a tile unfolds (RG-131, ADR-0051).
+When a page grows from a tile, the tile beside it SHALL slide away to its side, the lines above go up and those below down, with what they unfold, the nearest by some 30 points and the others by less, fading to a quarter, in 460 ms. The tile touched SHALL keep its place, wherever a sync puts it while its page is open. All SHALL come back as the shelves do, and be at their place and whole whenever the shelves are what the user can touch. Nothing SHALL move with reduced motion, nor when a tile unfolds (RG-131, ADR-0051).
 
 #### Scenario: The neighbours part as a tile opens
 - **GIVEN** three lines of two tiles
@@ -14,6 +14,11 @@ When a page grows from a tile, the tile beside it SHALL slide away to its side, 
 - **GIVEN** the page opened from that tile
 - **WHEN** the user starts to go back
 - **THEN** each neighbour comes back to its place, whole, before the return is over
+
+#### Scenario: The tile touched keeps its place when a sync puts another one before it
+- **GIVEN** the page opened from the first tile, and a sync that brings a category shown before it
+- **WHEN** the user starts to go back
+- **THEN** the tile touched is whole and at its place, and its neighbours of now come back to theirs
 
 #### Scenario: The neighbours are never left apart
 - **GIVEN** a tile whose page does not open, and a page left without iOS telling of any movement

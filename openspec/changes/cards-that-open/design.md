@@ -61,6 +61,7 @@ With reduced motion, and before iOS 18, everything is a push: expo-router 58.1.2
 - `ui/zoom.ts`, new: `useZoom(href)` tells whether what opens grows (`!useReducedMotion()`, the one line that makes every opening a push again), adds `opened: 'zoom'` to the parameters when it does, and gives the `onPress` of D7. Callers no longer write `opened` themselves.
 - `ui/ZoomLink` takes it; its three callers change only there.
 - `ui/ContextMenu` gets `opens?: { href: Href; ready?: () => void }`. Without it, nothing changes: the navigation is prevented and the row's own `onPress` decides. With it, the link goes to `href`, on `Link.Trigger withAppleZoom` when it grows. `ready` runs just before the opening, whichever way it is made.
+- `onGrow`, beside `ready`, runs only when the screen grows from the card: never for a push, a touch that was kept (D7) included. The neighbours leave by it (D6). A `Landing` around the card is told the same way, by its context, with nothing to pass (D5).
 - `ContextMenu` with no action returns its child alone: with `opens`, it returns a `ZoomLink`.
 - **Each source is keyed by its item**, in `ResumeCard` and `ForgottenBlock` as in the lists. The identifier follows the component: without a key, a fiche shrinks into the card of the item that took the place, which « Reprendre la lecture » can do today.
 
@@ -97,17 +98,22 @@ Rejected: refreshing by the button only on that page, which would take a gesture
   - the progress passes 0.999, having been under 0.5 since that start: the card has landed;
   - but if it was still under 0.9 less than 120 ms before, a finger has just let go and the card still flies: the settling waits 240 ms;
   - `transitionEnd {closing: false}` plays it if nothing did before.
+- **Only the screen the card opened can settle it.** The page is found again in many other ways: from under a `Modal`, from another tab, or at once from a screen further. `ui/motion/LandingWatch`, a leaf mounted from the touch to the end of the return, keeps the first route opened over the page, and settles the card only if that route is the one on top when it goes. The next card touched meanwhile, or a fiche taken away while another tab is shown, settles nothing.
+- Nothing settles either once the link of the card has gone, since iOS then closes to the middle, nor once reduced motion is turned on while the screen is open.
 - The progress is read in one place, `ui/motion/useTransitionValues.ts`, null outside a native stack: a test puts its own values there.
-- The ring is one bordered view, mounted while it plays only, under `DECORATION`, without touches. `transform` and `opacity` only; its scale comes from the size laid out.
+- The ring is one bordered view, mounted while it plays only, under `DECORATION`, without touches. `transform` and `opacity` only; its scale comes from the size laid out. In the ink of the theme, but ivory (`ON_DIVE`) on the water of « Plonger », dark in both themes.
 - Used by `ResumeCard`, `DiveCard`, `CategoryTile`. Not by `ItemCard` nor `ForgottenBlock`, whose card has gone, nor by `ReviewCard`, which flies away (`useDeck`, `usePassedInFiche`).
-- **VoiceOver**: at `transitionEnd`, `focusLater` on the card that opened. When that card has gone, today's behaviour is kept (`useLineFocus`). Where iOS puts the focus by itself is unverified, and the simulator does not tell.
+- **VoiceOver**: at `transitionEnd`, `focusLater` on the card that opened, only after an opening that grew from it. After a push, or when that card has gone, today's behaviour is kept (`useLineFocus`). Where iOS puts the focus by itself is unverified, and the simulator does not tell.
+- **Known limit**: a finger that holds the page beyond 90 % for more than 120 ms, then lets go, is taken for the button. The card settles about 240 ms early, while the screen still flies. Accepted: nothing stays pressed nor outlined.
 
 ### D6. The neighbours
 
-- `features/library/shelves/parting.ts`: one shared value from 0 to 1 for the shelves, and the place touched (line, column). Pure `partingOf(line, column, touched)` gives the way each goes: the tile beside, 28 points to its side; a line above or below, 34 points up or down, a quarter less for each line further; opacity 0.25. `movements.ts` gets `aside` (460 ms).
-- One animated style a line, its panels included, and one for the tile beside. The tile touched never moves: it is the source, and UIKit reads its place at the return.
-- They leave at the touch, and come back at `transitionStart {closing: false}`, so also when a pull starts and is called off: they are then at rest under the page, where nobody sees them.
-- **Never left apart**: put at rest at the focus, at `transitionEnd`, and one second after the touch if the shelves still have the focus (the page did not open). At rest is the state drawn first.
+- `ui/motion/parting.ts`, where all movement lives (ADR-0051): `useParting(lines)`, one shared value from 0 to 1 for the shelves, and the category of the tile touched. Pure `placeOf(lines, id)` gives where that tile is now, and pure `partingOf(part, touched)` the way each goes: the tile beside, 28 points to its side; a line above or below, 34 points up or down, a quarter less for each line further; opacity 0.25. `movements.ts` gets `aside` (460 ms).
+- `ui/motion/Parted`, a view with one animated style: one for each line, each panel under it, and each place on a line. The tile touched never moves: it is the source, and UIKit reads its place at the return.
+- **The tile is kept by its category, not by its place**: a sync can put another before it, or take it away, while its page is open. Its neighbours are then the new ones; without it, everything is at its place.
+- They leave at the touch (`onGrow`, D2), and come back at `transitionStart {closing: false}`, so also when a pull starts and is called off: they are then at rest under the page, where nobody sees them.
+- **Never left apart**: put at rest at the focus, and one second after the touch if the shelves still have the focus (the page did not open). At rest is the state drawn first. **Not at `transitionEnd`**: it adds nothing to the focus, and may come once the next tile is touched, whose neighbours it would bring back.
+- **Reduced motion** is the setting of now (`ui/useReducedMotion`), not the one Reanimated read at the launch: turned on while a page is open, it puts them at rest at once.
 - The OUT curve. What the touched line unfolds goes down with the lines below. At the focus, they come back by the same movement, never at once.
 - Interrupted, the value starts from where it is (`withTiming` on the same shared value).
 
@@ -154,7 +160,7 @@ A finger that drags the page to the far right passes 0.9 before it lets go: the 
 
 ## Vocabulary
 
-No term of `docs/glossary.md` changes. Two to add, for the code: « Pose » (`Landing`), what a card does when its screen is back in it; « Écart » (`parting`), the neighbours of a tile that make room. Both to be confirmed by `doc-keeper`.
+No term of `docs/glossary.md` changes. Two to add: « Atterrissage (d'une carte) » (`Landing`), what a card does when its screen is back in it, with its « contour d'encre »; « Place faite (par les tuiles voisines) » (`parting`), the neighbours of a tile that make room. « Pose » stays a drawing of the mascot, « Écart » the state of an event, « Trait d'encre » the stroke under a title.
 
 ## Risks
 

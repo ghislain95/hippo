@@ -71,7 +71,7 @@ A card, or a tile that opens its page, touched while iOS has not yet told that t
 - **THEN** Aujourd'hui is there, and no fiche opens by itself
 
 ### Requirement: A card settles when its screen is back in it
-« Reprendre la lecture », a card of « Plonger » and a tile SHALL settle once the screen they opened is back in them: down to 98 % of their size and back in 300 ms, while one outline of ink leaves their edge and fades in 620 ms. It SHALL hold nothing. A card that has gone, one of the review and any card with reduced motion MUST NOT settle. VoiceOver SHALL be on the card again, and never meet the outline (RG-101, RG-131, RG-152, ADR-0051).
+« Reprendre la lecture », a card of « Plonger » and a tile SHALL settle once the screen they opened is back in them: down to 98 % of their size and back in 300 ms, while one outline of ink, ivory on the water of « Plonger », leaves their edge and fades in 620 ms. It SHALL hold nothing. A card that has gone, one of the review and any card with reduced motion MUST NOT settle. After an opening that grew from the card, VoiceOver SHALL be on it again once iOS tells the end of the return; it SHALL never meet the outline (RG-101, RG-131, RG-152, ADR-0051).
 
 #### Scenario: A card settles once
 - **GIVEN** « Reprendre la lecture », a card of « Plonger » and the tile of Cuisine, each opened

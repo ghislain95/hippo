@@ -78,11 +78,26 @@ const lines = () =>
     .map((line) => within(line).getAllByTestId('category').map(nameOf));
 const patternIn = (shown: Host) => within(shown).queryByTestId('ink-pattern-image', hidden);
 
-/** What gives a tile its size on its line: its own style and that of its place, without a colour. */
+/** The room a tile has on its line. */
+const placeOf = (name: string) =>
+  shelves()
+    .getAllByTestId('tile-place')
+    .find((place) => within(place).queryByTestId('category') === row(name))!;
+
+/**
+ * What gives a tile its size on its line: its own style, how each view around it fills the one around
+ * (`Landing`), and its place. Left out: its colour, and how far its place is from home, which is not a size
+ * (`parting.test.tsx`).
+ */
 const sizeOf = (name: string) => {
-  const tile = row(name);
-  const { backgroundColor: _, ...own } = styleOf(tile);
-  return { own, place: tile.parent === null ? null : styleOf(tile.parent) };
+  const { backgroundColor: _, ...own } = styleOf(row(name));
+  const placed = placeOf(name);
+  const around = [];
+  for (let view = row(name).parent; view !== null && view !== placed; view = view.parent) {
+    around.push(styleOf(view).flexGrow);
+  }
+  const { opacity: _seen, transform: _away, ...place } = styleOf(placed);
+  return { own, around, place };
 };
 
 const ORANGE = { color: '#BC5805' };
@@ -241,6 +256,8 @@ describe('The roots are tiles in their colour', () => {
     expect(sizeOf('Cuisine')).toEqual(sizeOf(long));
     expect(sizeOf(long).own).toMatchObject({ flexGrow: 1 });
     expect(sizeOf(long).own.height).toBeUndefined();
+    // Nor does any view between the tile and its place stop at the height of its name.
+    expect(sizeOf(long).around).toEqual([1, 1]);
     const [line] = shelves().getAllByTestId('tile-line');
     expect(styleOf(line!).alignItems).toBeUndefined();
   });

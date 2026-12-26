@@ -1,4 +1,4 @@
-import { Fragment, type ReactElement } from 'react';
+import { Fragment, useMemo, type ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { CategoryTree } from '@/features/classification/tree/CategoryTree';
@@ -6,6 +6,8 @@ import type { ShownCategory } from '@/features/classification/tree/shownRows';
 import { tileLines, type TilePanel } from '@/features/classification/tree/tileLines';
 import { useListAround } from '@/features/library/followedList';
 import { categoryColour } from '@/ui/colour';
+import { Parted } from '@/ui/motion/Parted';
+import { useParting, type Parting } from '@/ui/motion/parting';
 import { useGlide, useLaidOut, type LaidOut } from '@/ui/motion/scroll';
 import { useShadow } from '@/ui/relief';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -27,22 +29,29 @@ type Props = {
 /**
  * The roots in lines of tiles, in the order of the user (RG-132), each line followed by what its tiles
  * unfold (library-tiles design D2): nothing above a tile just touched moves, nor does the tile. In the
- * header of an `ItemList`, whose scroll moves the curves (design D3).
+ * header of an `ItemList`, whose scroll moves the curves (design D3). When a page grows from a tile, its
+ * neighbours make room (cards-that-open design D6).
  */
 export function CategoryTiles({ heading, rows, columns, gestures, reducedMotion }: Props) {
   const theme = useTheme();
   // Followed from the top of the list: a block that comes above the categories moves the lines too.
   const section = useLaidOut(useListAround().bar);
   const lines = useLaidOut(section.top);
+  const tiled = useMemo(() => tileLines(rows, columns), [rows, columns]);
+  const parting = useParting(
+    useMemo(() => tiled.map(({ tiles }) => tiles.map(({ category }) => category.id)), [tiled]),
+  );
   return (
     <View testID="tiles-section" onLayout={section.onLayout} style={{ gap: theme.spacing.xs }}>
       {heading}
       <View testID="tile-lines" onLayout={lines.onLayout} style={{ gap: theme.spacing.md }}>
-        {tileLines(rows, columns).map(({ tiles, panels }, index) => (
+        {tiled.map(({ tiles, panels }, index) => (
           // By its place: a line keeps its tiles, each by its category, when a number changes.
           <Fragment key={index}>
             <TileLine
+              index={index}
               tiles={tiles}
+              parting={parting}
               above={lines.top}
               gestures={gestures}
               reducedMotion={reducedMotion}
@@ -50,7 +59,9 @@ export function CategoryTiles({ heading, rows, columns, gestures, reducedMotion 
             {panels.map((panel) => (
               <Panel
                 key={panel.root.category.id}
+                line={index}
                 panel={panel}
+                parting={parting}
                 gestures={gestures}
                 reducedMotion={reducedMotion}
               />
@@ -63,7 +74,10 @@ export function CategoryTiles({ heading, rows, columns, gestures, reducedMotion 
 }
 
 type LineProps = {
+  /** Its place among the lines, from the top. */
+  index: number;
   tiles: ShownCategory[];
+  parting: Parting;
   /** Where the lines are. */
   above: LaidOut['top'];
   gestures: CategoryGestures;
@@ -71,53 +85,77 @@ type LineProps = {
 };
 
 /** One or two tiles beside each other, whose curves glide by one style. */
-function TileLine({ tiles, above, gestures, reducedMotion }: LineProps) {
+function TileLine({ index, tiles, parting, above, gestures, reducedMotion }: LineProps) {
   const theme = useTheme();
   const line = useLaidOut(above);
   const glide = useGlide(useListAround().distance, line);
   return (
-    <View
+    <Parted
       testID="tile-line"
+      parting={parting}
+      line={index}
       onLayout={line.onLayout}
       style={[styles.line, { gap: theme.spacing.md }]}
     >
       <CategoryTree rows={tiles} reducedMotion={reducedMotion}>
-        {(row, category, place) => (
-          // The actions of the context menu are views beside the tile (`display: 'contents'` in
-          // expo-router): on the line itself, each would take a gap.
-          <View style={styles.place}>
-            <CategoryTile
-              name={row.name}
-              count={row.count}
-              badge={row.badge}
-              expanded={row.expanded}
-              reducedMotion={reducedMotion}
-              category={category}
-              wide={tiles.length === 1}
-              glide={glide}
-              {...categoryControl(row, category, place, gestures)}
-              opens={row.expanded === undefined ? gestures.openingOf(category) : undefined}
-            />
-          </View>
-        )}
+        {(row, category, place) => {
+          const column = tiles.findIndex((tile) => tile.category.id === category.id);
+          return (
+            // The actions of the context menu are views beside the tile (`display: 'contents'` in
+            // expo-router): on the line itself, each would take a gap.
+            <Parted
+              testID="tile-place"
+              parting={parting}
+              line={index}
+              column={column}
+              style={styles.place}
+            >
+              <CategoryTile
+                name={row.name}
+                count={row.count}
+                badge={row.badge}
+                expanded={row.expanded}
+                reducedMotion={reducedMotion}
+                category={category}
+                wide={tiles.length === 1}
+                glide={glide}
+                {...categoryControl(row, category, place, gestures)}
+                opens={
+                  row.expanded === undefined
+                    ? {
+                        ...gestures.openingOf(category),
+                        onGrow: () => parting.part(category.id),
+                      }
+                    : undefined
+                }
+              />
+            </Parted>
+          );
+        }}
       </CategoryTree>
-    </View>
+    </Parted>
   );
 }
 
 type PanelProps = {
+  /** The line it is under. */
+  line: number;
   panel: TilePanel;
+  parting: Parting;
   gestures: CategoryGestures;
   reducedMotion: boolean;
 };
 
 /** What a tile unfolds, as wide as the shelves and edged with its colour: which of two is told. */
-function Panel({ panel: { root, rows }, gestures, reducedMotion }: PanelProps) {
+function Panel({ line, panel: { root, rows }, parting, gestures, reducedMotion }: PanelProps) {
   const theme = useTheme();
   const shadow = useShadow('row');
   return (
-    <View
+    <Parted
       testID="tile-panel"
+      parting={parting}
+      line={line}
+      under
       style={[
         styles.panel,
         shadow,
@@ -134,7 +172,7 @@ function Panel({ panel: { root, rows }, gestures, reducedMotion }: PanelProps) {
     >
       <WholeCategory category={root.category} depth={1} first onOpen={gestures.open} />
       <CategoryRows rows={rows} gestures={gestures} reducedMotion={reducedMotion} under />
-    </View>
+    </Parted>
   );
 }
 

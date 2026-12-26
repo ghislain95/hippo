@@ -7,6 +7,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
+import { useLanding } from './motion/Landing';
 import { useStackNavigation, type StackNavigation } from './stackNavigation';
 import { useReducedMotion } from './useReducedMotion';
 
@@ -15,6 +16,8 @@ export type Opening = {
   href: Extract<Href, object>;
   /** Runs just before the screen opens, whichever way it does. */
   ready?: () => void;
+  /** Runs then too, but only when the screen grows from the card: never for a push. */
+  onGrow?: () => void;
 };
 
 /**
@@ -26,14 +29,19 @@ export type Opening = {
  * iOS tells late that a screen which grew is closed: the card is back under the finger, and the link
  * would open over a state where that screen is still there, and be lost (design D7). Such a touch is
  * kept until then; one made while a screen opens does nothing.
+ *
+ * In a `Landing`, the card settles once that screen is back in it: told here what grew, and when what it
+ * grew from has gone, which iOS then closes to the middle.
  */
-export function useZoom({ href, ready }: Opening) {
+export function useZoom({ href, ready, onGrow }: Opening) {
   const reducedMotion = useReducedMotion();
   // Asked of expo-router before iOS 18, the zoom would be a push without its gesture from the left edge.
   const tooOld = Number.parseInt(String(Platform.Version), 10) < 18;
   const grows = !reducedMotion && !tooOld;
   const router = useRouter();
   const navigation = useStackNavigation();
+  const landing = useLanding();
+  useEffect(() => (grows ? () => landing?.sourceGone() : undefined), [grows, landing]);
   /** Whether the page of the card is coming back: the last that iOS told of it. */
   const comesBack = useRef(false);
   useEffect(() => {
@@ -51,6 +59,10 @@ export function useZoom({ href, ready }: Opening) {
   const onPress: NonNullable<LinkProps['onPress']> = (event) => {
     if (navigation.isFocused()) {
       ready?.();
+      if (grows) {
+        landing?.opens();
+        onGrow?.();
+      }
       return;
     }
     event.preventDefault();

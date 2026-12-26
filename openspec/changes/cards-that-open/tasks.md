@@ -34,19 +34,19 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided by 
 
 ## 5. The neighbours make room
 
-- [ ] 5.1 Failing tests, pure, on `partingOf`: the side, the way and the share of each place, one or two tiles a line.
-- [ ] 5.2 Failing tests on the shelves: « The neighbours part as a tile opens », « The neighbours come back with the shelves », « The neighbours are never left apart », « A tile that unfolds moves no neighbour », « The neighbours stay still with reduced motion ».
-- [ ] 5.3 `aside` in `movements.ts`, `parting.ts`, the lines, the panels and the tile beside in `CategoryTiles` (D6). As they are: the tests of the curves that glide and of the shadows.
-- [ ] 5.4 Documentation: `docs/glossary.md` (« Écart »), `docs/dev/conventions-app.md` (table of movements), `docs/spec-v1.md` (Bibliothèque).
+- [x] 5.1 Failing tests, pure, on `partingOf`: the side, the way and the share of each place, one or two tiles a line.
+- [x] 5.2 Failing tests on the shelves: « The neighbours part as a tile opens », « The neighbours come back with the shelves », « The neighbours are never left apart », « A tile that unfolds moves no neighbour », « The neighbours stay still with reduced motion ».
+- [x] 5.3 `aside` in `movements.ts`, `parting.ts`, the lines, the panels and the tile beside in `CategoryTiles` (D6). As they are: the tests of the curves that glide and of the shadows.
+- [x] 5.4 Documentation: `docs/glossary.md` (« Place faite »), `docs/dev/conventions-app.md` (table of movements), `docs/spec-v1.md` (Bibliothèque).
 
 ## 6. The card settles
 
-- [ ] 6.1 Failing tests on the brick, with the real engine (`ui/motion/Landing.test.tsx`), then on the screens: « A card settles once », « A card settles when it lands, not when the finger lets go », « A card that settles can be touched », « What did not come back settles nothing ».
-- [ ] 6.2 `settle` and `ring` in `movements.ts`, `Landing` and its signal (D5).
-- [ ] 6.3 `Landing` around `ResumeCard`, `DiveCard` and `CategoryTile`. As they are: the tests of the thread and of the places of « Plonger ».
-- [ ] 6.4 « VoiceOver is on the card again », failing, then the focus at `transitionEnd`.
-- [ ] 6.5 « Nothing more moves by itself », against the lists of `living.test.tsx`, which do not change.
-- [ ] 6.6 Documentation: `docs/glossary.md` (« Pose »), `docs/dev/conventions-app.md` (« Mouvement »), `docs/spec-v1.md` (Aujourd'hui, « Plonger », Bibliothèque), `docs/backlog.md` (E10-13 done, E10-17).
+- [x] 6.1 Failing tests on the brick, with the real engine (`ui/motion/Landing.test.tsx`), then on the screens: « A card settles once », « A card settles when it lands, not when the finger lets go », « A card that settles can be touched », « What did not come back settles nothing ».
+- [x] 6.2 `settle` and `ring` in `movements.ts`, `Landing` and its signal (D5).
+- [x] 6.3 `Landing` around `ResumeCard`, `DiveCard` and `CategoryTile`. As they are: the tests of the thread and of the places of « Plonger ».
+- [x] 6.4 « VoiceOver is on the card again », failing, then the focus at `transitionEnd`.
+- [x] 6.5 « Nothing more moves by itself », against the lists of `living.test.tsx`, which do not change.
+- [x] 6.6 Documentation: `docs/glossary.md` (« Atterrissage »), `docs/dev/conventions-app.md` (« Mouvement »), `docs/spec-v1.md` (Aujourd'hui, « Plonger », Bibliothèque). `docs/backlog.md` (E10-13, E10-17) at the archive only.
 
 ## 7. Integration checks
 
