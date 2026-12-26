@@ -608,7 +608,7 @@ RG-03 · RG-37 · RG-39 · RG-41 · ADR-0043
 
 ### E7-07 — Publications Reddit · M
 
-RG-154 · RG-26 · RG-112 · ADR-0058 (proposé)
+RG-154 · RG-26 · RG-112
 
 Demandé par Ghislain le 26 décembre 2026 : une publication Reddit partagée ne donnait rien. En deux moitiés :
 
