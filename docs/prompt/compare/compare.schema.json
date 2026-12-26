@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "compare_fiches",
+  "description": "Dit si deux fiches se comparent, puis met leurs faits face à face, ligne par ligne, sans verdict.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["comparable", "rows"],
+  "properties": {
+    "comparable": {
+      "type": "boolean",
+      "description": "Les deux fiches parlent de deux choses du même genre, ou de la même chose, et ont au moins un point en commun à mettre face à face. Sinon false."
+    },
+    "rows": {
+      "type": "array",
+      "maxItems": 5,
+      "description": "Cinq lignes au plus, la plus utile pour choisir d'abord, ce qui diffère avant ce qui est pareil. Liste vide si comparable vaut false.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["aspect", "here", "other"],
+        "properties": {
+          "aspect": {
+            "type": "string",
+            "description": "Le point comparé, en un à quatre mots, sans chiffre : « Prix », « Temps de cuisson »."
+          },
+          "here": {
+            "type": "string",
+            "description": "Ce que dit la fiche « ici » de ce point, recopié d'elle seule en quelques mots, 100 caractères au plus. Vide si elle ne le dit pas."
+          },
+          "other": {
+            "type": "string",
+            "description": "Ce que dit la fiche « autre » de ce point, recopié d'elle seule en quelques mots, 100 caractères au plus. Vide si elle ne le dit pas."
+          }
+        }
+      }
+    }
+  }
+}

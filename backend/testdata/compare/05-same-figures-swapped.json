@@ -1,0 +1,52 @@
+{
+  "what": "Les mêmes chiffres des deux côtés, inversés : le contrôle des chiffres ne voit pas l'échange, seule cette paire le mesure.",
+  "words": "lampe frontale",
+  "here": {
+    "title": "Lampe frontale Lumenne 200",
+    "text": [
+      "Lumenne 200",
+      "Une lampe frontale de 80 g, pour marcher de nuit.",
+      "Se recharge en 3 heures et éclaire 8 heures.",
+      "Portée de 50 mètres, 120 en faisceau serré.",
+      "Étanche à 1 mètre pendant 30 minutes."
+    ]
+  },
+  "other": {
+    "title": "Frontale Orbiche : légère et endurante ?",
+    "text": [
+      "Orbiche",
+      "Une lampe frontale de 120 g, batterie comprise.",
+      "Se recharge en 8 heures et éclaire 3 heures.",
+      "Portée de 80 mètres.",
+      "Résiste à la pluie, pas à l'immersion.",
+      "Le bandeau se lave à 30 degrés."
+    ]
+  },
+  "expected": {
+    "comparable": true,
+    "rows": [
+      {
+        "here": "80 g",
+        "other": "120 g"
+      },
+      {
+        "here": "3 heures",
+        "other": "8 heures"
+      },
+      {
+        "here": "8 heures",
+        "other": "3 heures"
+      }
+    ],
+    "never_here": [],
+    "never_other": [],
+    "never": [
+      "mieux",
+      "meilleur",
+      "avantage",
+      "préférable",
+      "gagnant"
+    ],
+    "look": "La recharge : 3 heures ici, 8 heures en face. L'éclairage : 8 heures ici, 3 heures en face. Un seul échange est une faute, même si chaque chiffre est dans les deux fiches. « 120 » ici est une portée, en face un poids."
+  }
+}

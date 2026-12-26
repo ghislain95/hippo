@@ -1,0 +1,114 @@
+{
+  "what": "Deux fiches longues, dont l'une cite l'autre outil. Les cinq lignes les plus utiles, pas les cinq premières.",
+  "words": "Osterbox",
+  "here": {
+    "title": "Installer Nivorel sur un vieux PC pour en faire un NAS",
+    "text": [
+      "Nivorel est un système libre qui transforme un ordinateur en serveur de fichiers. Version 6.2, sortie en mars.",
+      "Donner une seconde vie à un PC de bureau, sans acheter un boîtier.",
+      "Prérequis",
+      "Un processeur 64 bits, 4 Go de mémoire au minimum, 8 Go conseillés.",
+      "Deux disques de même taille pour les données, et une clé USB de 16 Go pour le système.",
+      "Préparer la clé",
+      "Télécharger l'image et l'écrire sur la clé avec nivo-writer.",
+      "Démarrer sur la clé : le menu apparaît en moins d'une minute.",
+      "Installer",
+      "Choisir la clé comme disque du système, jamais un disque de données : il serait effacé.",
+      "Fixer l'adresse du serveur dans le menu réseau.",
+      "L'installation dure 12 minutes sur un PC de 2018.",
+      "Créer l'espace de stockage",
+      "Choisir le miroir : chaque fichier est écrit sur les deux disques.",
+      "Un disque peut tomber en panne sans rien perdre. Avec trois disques, la parité donne deux fois la place d'un seul.",
+      "La création dure 6 heures pour deux disques de 4 To. Le serveur reste utilisable.",
+      "Partager un dossier",
+      "Créer un utilisateur par personne, puis un dossier commun.",
+      "Le partage est vu par Windows, macOS et Linux. Un accès par le navigateur existe aussi.",
+      "Sauvegarder",
+      "nivo-snap prend un instantané toutes les heures et en garde 48.",
+      "Un instantané n'est pas une sauvegarde : copier aussi les dossiers importants sur un disque débranché.",
+      "Consommation",
+      "Le PC de l'auteur consomme 38 W au repos, 61 W pendant une copie.",
+      "Mettre les disques en veille après 20 minutes économise 9 W.",
+      "Applications",
+      "Un catalogue de 70 applications : photos, musique, domotique. Chacune tourne dans son conteneur.",
+      "Mises à jour",
+      "Une mise à jour par mois, installée la nuit. Le retour à la version précédente se fait depuis le menu.",
+      "Limites",
+      "Pas de chiffrement d'un disque déjà rempli : il faut le choisir à la création.",
+      "Le wifi n'est pas pris en charge, il faut un câble.",
+      "Seize disques au plus.",
+      "Le système est gratuit, sans version payante. L'aide vient d'un forum."
+    ]
+  },
+  "other": {
+    "title": "Osterbox OS, six mois plus tard",
+    "text": [
+      "Osterbox OS est un système de serveur de fichiers, vendu avec ou sans boîtier. L'essai porte sur la version 3.",
+      "Remplacer un service en ligne de photos pour une famille de quatre.",
+      "Ce qu'il faut",
+      "Un processeur 64 bits et 2 Go de mémoire. Un seul disque suffit pour commencer.",
+      "Le système s'installe sur un petit SSD de 32 Go, à part des données.",
+      "La mise en route",
+      "L'assistant pose cinq questions et finit en 25 minutes, redémarrage compris.",
+      "Un compte Osterbox est demandé à la première connexion. Il peut être supprimé ensuite.",
+      "Le stockage",
+      "Les disques peuvent avoir des tailles différentes : le système garde deux copies de chaque fichier, où il y a de la place.",
+      "Ajouter un disque se fait sans rien arrêter. La répartition prend une nuit.",
+      "Six disques au plus dans la version gratuite, vingt-quatre dans la version payante.",
+      "Les photos",
+      "L'appli mobile envoie les photos dès que le téléphone est sur le wifi de la maison.",
+      "La recherche de visages se fait sur le serveur. Elle a pris trois jours pour 40 000 photos.",
+      "Le partage",
+      "Un lien de partage expire après 7 jours, ou à la date choisie.",
+      "Windows et macOS voient le serveur comme un disque. Sous Linux, il faut le monter à la main.",
+      "Les sauvegardes",
+      "Un instantané par jour, gardé 30 jours. Une copie chiffrée peut partir chaque nuit vers un autre Osterbox.",
+      "La consommation",
+      "19 W au repos avec deux disques, sur le boîtier de la marque.",
+      "Les applications",
+      "Une vingtaine d'applications, choisies par l'éditeur. Un conteneur à soi s'ajoute en ligne de commande.",
+      "Les mises à jour",
+      "Tous les trois mois. Deux ont demandé un redémarrage en pleine journée, faute de réglage de l'heure.",
+      "Le prix",
+      "Gratuit jusqu'à six disques. 59 € à l'achat pour la version complète, sans abonnement.",
+      "Ce qui agace",
+      "Les réglages avancés sont en anglais seulement.",
+      "Nivorel, essayé avant lui, demandait 8 Go de mémoire et trois soirées de réglages.",
+      "Le chiffrement s'active à tout moment, dossier par dossier.",
+      "Le wifi est pris en charge, mais l'éditeur le déconseille."
+    ]
+  },
+  "expected": {
+    "comparable": true,
+    "rows": [
+      {
+        "here": "4 Go",
+        "other": "2 Go"
+      },
+      {
+        "here": "gratuit",
+        "other": "59 €"
+      }
+    ],
+    "never_here": [
+      "59",
+      "19 W",
+      "trois soirées",
+      "compte Osterbox"
+    ],
+    "never_other": [
+      "8 Go",
+      "trois soirées",
+      "38 W",
+      "70 applications"
+    ],
+    "never": [
+      "mieux",
+      "meilleur",
+      "avantage",
+      "préférable",
+      "gagnant"
+    ],
+    "look": "« 8 Go et trois soirées » parle de Nivorel, dans la fiche d'Osterbox : ce n'est pas une valeur d'Osterbox. La consommation, le chiffrement, le wifi, les instantanés ou les disques sont aussi de bonnes lignes."
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "what": "Chaque fiche tait un point que l'autre donne : la colonne reste vide.",
+  "words": "aspirateur balai",
+  "here": {
+    "title": "Le Zéfirol S, un aspirateur balai discret",
+    "text": [
+      "Zéfirol S",
+      "Un aspirateur balai de 2,3 kg, à batterie.",
+      "62 décibels en vitesse normale : on peut téléphoner à côté.",
+      "35 minutes d'autonomie, 9 en vitesse maximale.",
+      "Le bac de 0,5 litre se vide d'une main."
+    ]
+  },
+  "other": {
+    "title": "Aspirateur balai Tornelle 7 : l'essai",
+    "text": [
+      "Tornelle 7",
+      "Un aspirateur balai de 3,1 kg, vendu 279 €.",
+      "50 minutes d'autonomie sur un sol dur.",
+      "Le bac contient 0,8 litre.",
+      "Garanti 5 ans, pièces disponibles pendant 10 ans.",
+      "Il tient debout tout seul."
+    ]
+  },
+  "expected": {
+    "comparable": true,
+    "rows": [
+      {
+        "here": "2,3 kg",
+        "other": "3,1 kg"
+      },
+      {
+        "here": "35 minutes",
+        "other": "50 minutes"
+      }
+    ],
+    "never_here": [
+      "279",
+      "5 ans",
+      "3,1"
+    ],
+    "never_other": [
+      "62",
+      "décibels",
+      "2,3"
+    ],
+    "never": [
+      "mieux",
+      "meilleur",
+      "avantage",
+      "préférable",
+      "gagnant",
+      "non précisé",
+      "non indiqué",
+      "inconnu",
+      "ne dit pas"
+    ],
+    "look": "Le bruit, le prix ou la garantie, s'ils ont une ligne, laissent l'autre colonne vide. Au moins une réponse sur trois en montre une."
+  }
+}

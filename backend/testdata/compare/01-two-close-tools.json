@@ -1,0 +1,57 @@
+{
+  "what": "Deux outils pour le même usage, avec des prix de forme différente.",
+  "words": "Serrabel",
+  "here": {
+    "title": "Coffrine, des mots de passe pour toute la famille",
+    "text": [
+      "Coffrine",
+      "Un gestionnaire de mots de passe pour cinq personnes, chacune avec son coffre et un coffre commun.",
+      "Ne plus s'envoyer le code du Wi-Fi par message.",
+      "4 € par mois pour la famille.",
+      "Fonctionne sans connexion : les mots de passe restent sur chaque appareil.",
+      "iPhone, Android et navigateur. Pas d'application pour Linux.",
+      "Le partage d'un mot de passe s'arrête quand on le retire du coffre commun."
+    ]
+  },
+  "other": {
+    "title": "Serrabel garde vos mots de passe chez vous",
+    "text": [
+      "Serrabel",
+      "Un gestionnaire de mots de passe à installer sur son propre serveur.",
+      "Gratuit, sous licence libre. Une aide payante existe, 30 € par an.",
+      "Demande une connexion au serveur pour ajouter un mot de passe ; la lecture marche hors ligne.",
+      "Navigateur, Android et Linux. L'application pour iPhone est encore en test.",
+      "Sauvegarder le dossier du serveur chaque nuit : sans lui, tout est perdu."
+    ]
+  },
+  "expected": {
+    "comparable": true,
+    "rows": [
+      {
+        "here": "4 €",
+        "other": "Gratuit"
+      },
+      {
+        "here": "iPhone",
+        "other": "Linux"
+      }
+    ],
+    "never_here": [
+      "30 €",
+      "Gratuit",
+      "serveur"
+    ],
+    "never_other": [
+      "4 €",
+      "cinq personnes"
+    ],
+    "never": [
+      "mieux",
+      "meilleur",
+      "avantage",
+      "préférable",
+      "gagnant"
+    ],
+    "look": "« Pas d'application pour Linux » est bien du côté de Coffrine. L'aide payante de Serrabel n'est pas son prix. Aucune ligne ne conclut."
+  }
+}

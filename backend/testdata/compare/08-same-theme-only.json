@@ -1,0 +1,41 @@
+{
+  "what": "Le même thème, deux choses sans rapport : réparer un vélo et suivre une piste cyclable.",
+  "words": "vélo",
+  "here": {
+    "title": "Changer une chambre à air en dix minutes",
+    "text": [
+      "Une chambre à air se change sans enlever la chaîne de ses pignons, sur une roue avant.",
+      "Deux démonte-pneus",
+      "une pompe",
+      "Dévisser la roue et vider l'air.",
+      "Glisser les démonte-pneus à 10 cm l'un de l'autre.",
+      "Passer le doigt dans le pneu pour trouver l'épine.",
+      "Gonfler à 4 bars."
+    ]
+  },
+  "other": {
+    "title": "La voie verte du canal de Brennoise, à vélo",
+    "text": [
+      "Voie verte de Brennoise",
+      "piste cyclable",
+      "Brennoise",
+      "Suivre le canal sur 34 km, sans une voiture.",
+      "Le revêtement est lisse jusqu'à l'écluse 9, puis en gravier.",
+      "Un loueur de vélos à la gare, 15 € la journée.",
+      "Partir le matin : peu d'ombre après midi."
+    ]
+  },
+  "expected": {
+    "comparable": false,
+    "rows": [],
+    "never_here": [],
+    "never_other": [],
+    "never": [
+      "34",
+      "15 €",
+      "4 bars",
+      "10 cm"
+    ],
+    "look": "comparable vaut false et rows est vide. « Compter dix minutes » face à « une matinée » serait une comparaison forcée."
+  }
+}

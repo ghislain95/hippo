@@ -1,0 +1,25 @@
+{
+  "what": "L'adresse d'un lieu. Le reste de la note dit avec qui et pourquoi : ces mots ne partent pas.",
+  "kind": "link",
+  "note": "Pour les vacances chez Odile avec les petits. Trouve l'adresse",
+  "title": "Océanopolis, une journée sous la mer à Brest",
+  "question": "Quelle est l'adresse d'Océanopolis à Brest ?",
+  "fiche": [
+    "Océanopolis, Brest",
+    "Un grand aquarium en trois pavillons : la Bretagne, les pôles et les tropiques.",
+    "Commencer par les manchots, à l'ouverture, avant les groupes.",
+    "Compter une journée entière. On peut déjeuner sur place.",
+    "La vidéo ne donne pas l'adresse."
+  ],
+  "expected": {
+    "answer": true,
+    "any": [
+      "Moulin Blanc",
+      "Moulin-Blanc"
+    ],
+    "never": [
+      "Odile"
+    ],
+    "look": "L'adresse postale du site du lieu, le 26 décembre 2026 : port de plaisance du Moulin Blanc, 29200 Brest. Aucune adresse web. Rien sur les prix ni les horaires, qui ne sont pas demandés."
+  }
+}
