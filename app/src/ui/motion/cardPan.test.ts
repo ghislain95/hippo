@@ -1,5 +1,5 @@
 // What a card let go does (review-deck design D8). A screen 390 points wide: its third is 130.
-import { heldAt, outcomeOf, takenAt, tiltOf } from './cardPan';
+import { heldAt, HOLD, leanTowards, outcomeOf, takenAt, tiltOf } from './cardPan';
 
 const WIDTH = 390;
 
@@ -66,4 +66,46 @@ test('a card turns with the distance, four degrees at most', () => {
   expect(tiltOf(WIDTH / 2, WIDTH)).toBe(2);
   expect(tiltOf(-WIDTH, WIDTH)).toBe(-4);
   expect(tiltOf(WIDTH * 2, WIDTH)).toBe(4);
+});
+
+describe('A card leans towards the finger', () => {
+  const card = { width: 360, height: 500 };
+  const still = { x: 0, y: 0 };
+
+  test.each([
+    ['held in its middle', { x: 0, y: 0 }, { rotateX: 0, rotateY: 0 }],
+    // What is under the finger goes down: the left side for a finger on the left, the top at the top.
+    ['held at its top left corner', { x: -0.5, y: -0.5 }, { rotateX: 6.5, rotateY: -6.5 }],
+    ['held at its bottom right corner', { x: 0.5, y: 0.5 }, { rotateX: -6.5, rotateY: 6.5 }],
+  ])('%s', (_, from, { rotateX, rotateY }) => {
+    const lean = leanTowards(from, still, card);
+    expect(lean.rotateX).toBeCloseTo(rotateX);
+    expect(lean.rotateY).toBeCloseTo(rotateY);
+  });
+
+  test('more as the finger goes on, 16 degrees across and 14 up or down at most', () => {
+    const across = [0, 60, 120, 600].map(
+      (x) => leanTowards({ x: 0.5, y: 0 }, { x, y: 0 }, card).rotateY,
+    );
+    expect(across).toEqual(across.toSorted((a, b) => a - b));
+    expect(across[1]).toBeCloseTo(9.5);
+    expect(across.at(-1)).toBe(16);
+    const small = { width: 200, height: 200 };
+    expect(leanTowards(still, { x: -900, y: 900 }, small)).toEqual({ rotateX: -14, rotateY: -16 });
+  });
+
+  test('A tall card leans less', () => {
+    /** How much nearer its far edge comes, in points. */
+    const nearer = (height: number, y: number) => {
+      const { rotateX } = leanTowards({ x: 0, y: 0.5 }, { x: 0, y }, { width: 360, height });
+      return (height / 2) * Math.sin((Math.abs(rotateX) * Math.PI) / 180);
+    };
+    for (const y of [0, 400]) {
+      expect(nearer(1_600, y)).toBeLessThanOrEqual(HOLD.nearest + 0.01);
+      expect(nearer(1_600, y)).toBeGreaterThan(nearer(500, 0));
+    }
+    expect(
+      leanTowards({ x: 0, y: 0.5 }, still, { width: 360, height: 1_600 }).rotateX,
+    ).toBeGreaterThan(-6.5);
+  });
 });

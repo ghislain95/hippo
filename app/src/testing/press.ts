@@ -33,7 +33,7 @@ const MIDDLE = { x: 150, y: 40 };
 
 const eventOf = (
   { target = viewAt(CONTROL), at = MIDDLE }: Touch,
-  { x, y }: Box = CONTROL,
+  { x, y, width, height }: Box = CONTROL,
 ): object => ({
   nativeEvent: {
     // From the root, which a control never counts from.
@@ -45,7 +45,10 @@ const eventOf = (
     timestamp: 0,
   },
   persist: () => undefined,
-  currentTarget: { measure: () => undefined },
+  currentTarget: {
+    /** Asked as the finger is laid: a finger that leaves it later gives the press up. */
+    measure: (tell: (...frame: number[]) => void) => tell(0, 0, width, height, x, y),
+  },
   target,
 });
 
@@ -79,6 +82,14 @@ export async function touchDown(element: Host, touch: Touch = {}): Promise<void>
       host.props.onTouchStart?.(finger);
     }
   });
+}
+
+/** Moves the finger that is down by as many points. */
+export async function movePress(element: Host, by: { x: number; y: number }): Promise<void> {
+  const { nativeEvent, ...event } = finger as { nativeEvent: { pageX: number; pageY: number } };
+  const [pageX, pageY] = [nativeEvent.pageX + by.x, nativeEvent.pageY + by.y];
+  finger = { ...event, nativeEvent: { ...nativeEvent, pageX, pageY } };
+  await act(async () => pressedHost(element)?.props.onResponderMove(finger));
 }
 
 /** Puts a finger on this control and leaves it there, long enough for the press to show. */

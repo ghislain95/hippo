@@ -13,12 +13,15 @@ import type { components } from '@/api/schema.gen';
 import { filingHref } from '@/features/classification';
 import { onMerged } from '@/features/classification/mergeEvents';
 import { WritePending } from '@/features/classification/WritePending';
+import { ScreenStatusBar } from '@/features/navigation/ScreenStatusBar';
 import { useSeen } from '@/features/navigation/useSeen';
 import type { CategoryNode } from '@/features/offline/categoryTree';
 import type { ReviewEntry } from '@/features/offline/queries';
 import { usePassedCards } from '@/features/offline/usePassedCards';
+import { ON_WATER } from '@/features/today/scene/moments';
 import { Button } from '@/ui/Button';
 import { HeaderButton } from '@/ui/HeaderButton';
+import { useBarTitles } from '@/ui/largeTitle';
 import { Screen } from '@/ui/Screen';
 import { StateMessage } from '@/ui/StateMessage';
 import { useWithoutTabs } from '@/ui/tabBar';
@@ -26,7 +29,7 @@ import { useTheme } from '@/ui/theme/useTheme';
 import { useNow } from '@/ui/useNow';
 
 import { ProposalCard, type ShownProposal } from './ProposalCard';
-import { ReviewDeck, type CardExtras } from './ReviewDeck';
+import { ReviewDeck, type BehindBar, type CardExtras } from './ReviewDeck';
 import { ReviewList } from './ReviewList';
 import {
   categoryLine,
@@ -134,6 +137,9 @@ export function ReviewScreen() {
   const deck = useDeck(review, kept, byId, { isRead, onCards: !listShown });
   // Whatever is shown since: the last page enters once a review.
   const [ended, setEnded] = useState(false);
+  /** The night of the last page is behind the native bar. */
+  const [night, setNight] = useState<BehindBar | null>(null);
+  const { headerTitleStyle } = useBarTitles();
   const proposals = useMemo(
     () => (review === undefined ? [] : proposalsOf(review, categoryPaths ?? {})),
     [review, categoryPaths],
@@ -255,6 +261,7 @@ export function ReviewScreen() {
           router.navigate(filingHref(id));
         }}
         onShowList={() => setListShown(true)}
+        onNight={setNight}
       />
     );
   }
@@ -263,6 +270,14 @@ export function ReviewScreen() {
     <>
       <Stack.Screen
         options={{
+          // Said by the screen, which stays, and each time whole: what a screen was given is kept once
+          // the one that gave it is gone (living-review design D9).
+          headerTitleStyle:
+            night !== null ? { ...headerTitleStyle, color: ON_WATER } : headerTitleStyle,
+          headerTintColor: night !== null ? ON_WATER : undefined,
+          headerUserInterfaceStyle: night !== null ? 'dark' : undefined,
+          // Hidden, the lines of the top would be read through the title as they scroll under it.
+          scrollEdgeEffects: { top: night === 'whole' ? 'hidden' : 'automatic' },
           // Instead of the stack's native items, which a `headerRight` does not replace.
           unstable_headerRightItems: undefined,
           headerRight:
@@ -274,10 +289,12 @@ export function ReviewScreen() {
                     bold
                     disabled={pending}
                     onPress={() => void finish()}
+                    ground={night !== null ? 'dark' : undefined}
                   />
                 ),
         }}
       />
+      {night !== null ? <ScreenStatusBar ground="dark" /> : null}
       {content}
     </>
   );

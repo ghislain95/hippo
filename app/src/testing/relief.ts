@@ -21,6 +21,14 @@ export function levelOf(host: Host, scheme: 'light' | 'dark' = 'light'): ShadowL
     : SHADOW_LEVELS.find((level) => shadows[level].color === shadow.color)!;
 }
 
+/** The part of a normal curve before `x` deviations (Abramowitz and Stegun 7.1.27, to 0.0005). */
+export function normal(x: number): number {
+  const z = Math.abs(x) / Math.SQRT2;
+  const tail =
+    0.5 / (1 + 0.278393 * z + 0.230389 * z ** 2 + 0.000972 * z ** 3 + 0.078108 * z ** 4) ** 4;
+  return x < 0 ? tail : 1 - tail;
+}
+
 /** Every view that casts a shadow, a view or what it holds. */
 export const raisedIn = (root: Host): Host[] =>
   [root, ...root.queryAll(() => true)].filter((host) => layersOf(host).length > 0);

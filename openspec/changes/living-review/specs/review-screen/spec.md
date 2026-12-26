@@ -54,7 +54,7 @@ The place of the card shown SHALL roll to its new number each time the card chan
 - **THEN** its count is 2, whose digit rolls as the card lands and not before
 
 ### Requirement: The night rises at the end of the review
-Once the last card has landed, the last page SHALL rise over the whole screen as a sea at night, from its lower edge: the sky, stars, three waves and the mascot, with what the last page says written on the water, readable at 4.5:1 at least. The native bar, the clock, the count and « Précédente » and « Tout voir » SHALL stay where they are, and turn to the colours of the night as it passes under them. « Précédente », « Tout voir » and « Terminer » SHALL answer all along: « Précédente », pressed at any time, SHALL bring the last card back, the night going down. The night itself MUST NOT take a touch while it moves, its button passing where « Bien rangé » was. Reached for the first time since the review was opened, the mascot SHALL be awake, stretch, then fall asleep; any other time it SHALL be asleep. The night SHALL be there at once when the review opens on its last page or comes back from the list, with VoiceOver on, which goes to « Tout est vu », and with reduced motion, still. It moves for a minute at most, only while it is shown. At the accessibility text sizes the last page SHALL stay a page, without the night. Left by « Tout voir », the bar and the clock SHALL be those of the theme again (RG-71, RG-148, ADR-0051, ADR-0056).
+Once the last card has landed, the last page SHALL rise over the whole screen as a sea at night, from its lower edge: the sky, stars, three waves and the mascot, with what the last page says written on the water, readable at 4.5:1 at least. The native bar, the clock, the count and « Précédente » and « Tout voir » SHALL stay where they are, and turn to the colours of the night as it passes under them. « Précédente », « Tout voir » and « Terminer » SHALL answer all along: « Précédente », pressed at any time, SHALL bring the last card back, the night going down. The night itself MUST NOT take a touch while it moves, nor, with reduced motion, in the half second after the last card was passed: its button may be where « Bien rangé » was. VoiceOver, which touches only what it has reached, does not wait. Reached for the first time since the review was opened, the mascot SHALL be awake, stretch, then fall asleep; any other time it SHALL be asleep. The night SHALL be there at once when the review opens on its last page or comes back from the list, with VoiceOver on, which goes to « Tout est vu », and with reduced motion, still. It moves for a minute at most, only while it is shown. At the accessibility text sizes the last page SHALL stay a page, without the night. Left by « Tout voir », the bar and the clock SHALL be those of the theme again (RG-71, RG-148, ADR-0051, ADR-0056).
 
 #### Scenario: The night rises once the last card has landed
 - **GIVEN** a review of two items, on its last card
@@ -65,6 +65,16 @@ Once the last card has landed, the last page SHALL rise over the whole screen as
 - **GIVEN** a finger that goes on pressing where « Bien rangé » was, as the last card is passed
 - **WHEN** « Terminer la revue » passes under it, the night on its way up, then on its way down
 - **THEN** the server received no completion, and « Terminer la revue » answers once the night is in place
+
+#### Scenario: With reduced motion a second tap on Bien rangé completes nothing
+- **GIVEN** iOS set to reduce motion, and a last page longer than the screen
+- **WHEN** the last card is passed, and « Terminer la revue » pressed at once where « Bien rangé » was
+- **THEN** the server received no completion, and « Terminer la revue » answers half a second later
+
+#### Scenario: The actions of the top answer while the night rises
+- **GIVEN** the night on its way up
+- **WHEN** « Tout voir » is pressed; another time, « Terminer »
+- **THEN** the list is shown in the colours of the theme, without the night; the review is completed
 
 #### Scenario: With VoiceOver on the night is there at once
 - **GIVEN** VoiceOver on
@@ -103,7 +113,7 @@ Once the last card has landed, the last page SHALL rise over the whole screen as
 #### Scenario: A last page longer than the screen scrolls
 - **GIVEN** the largest standard text size and proposals left
 - **WHEN** the last page is shown on a small screen
-- **THEN** the whole of it can be scrolled to, « Terminer la revue » included
+- **THEN** the whole of it can be scrolled to, « Terminer la revue » included, and what goes under the native bar is kept apart from its title
 
 #### Scenario: The night moves for a minute at most
 - **GIVEN** the night at its place
@@ -117,7 +127,7 @@ Once the last card has landed, the last page SHALL rise over the whole screen as
 ## MODIFIED Requirements
 
 ### Requirement: The last page says what is left and completes the review
-After the last card, a page SHALL say « Tout est vu », how many proposals are left untreated (« 2 propositions non traitées reviendront à la prochaine revue. »), nothing when there is none, and « Tout est juste par défaut : corrige seulement ce qui est faux. », with « Terminer la revue », « Précédente » and « Tout voir ». At the standard text sizes « Terminer la revue », once in place, MUST NOT be where « Bien rangé » was. Reached by a card, for the first time since the review was opened, its texts SHALL enter in a cascade, with a single vibration of success; passing a card SHALL give no other vibration than the one of the threshold under the finger. Reaching it MUST NOT complete the review by itself (RG-71, RG-73, RG-148).
+After the last card, a page SHALL say « Tout est vu », how many proposals are left untreated (« 2 propositions non traitées reviendront à la prochaine revue. »), nothing when there is none, and « Tout est juste par défaut : corrige seulement ce qui est faux. », with « Terminer la revue », « Précédente » and « Tout voir ». At the standard text sizes « Terminer la revue », once in place, MUST NOT be where « Bien rangé » was, but on a last page longer than the screen, which scrolls. Reached by a card, for the first time since the review was opened, its texts SHALL enter in a cascade, with a single vibration of success; passing a card SHALL give no other vibration than the one of the threshold under the finger. Reaching it MUST NOT complete the review by itself (RG-71, RG-73, RG-148).
 
 #### Scenario: Reaching the last page completes nothing
 - **GIVEN** a review of two items
@@ -212,7 +222,7 @@ Under the cards, a row SHALL show the root categories that received a card, in t
 #### Scenario: What was alive in the review still is
 - **GIVEN** a review of two items, with the real engine of the movements
 - **WHEN** the first card is taken past the third by the finger and let go, the second filed from its sheet, and the last page reached
-- **THEN** the iPhone vibrated at the threshold, then on the last page, the next card rose with the finger, each card flew to its category, which grew or arrived as it landed, and the mascot is on the last page, awake
+- **THEN** the iPhone vibrated at the threshold, then on the last page, the card held leaned in the light of the finger, the next card rose with it, each card flew to its category, which grew or arrived as it landed, with its ink, the place of the card rolled, and the mascot is on the night of the last page, awake
 
 #### Scenario: With reduced motion a category is there at once
 - **GIVEN** iOS set to reduce motion

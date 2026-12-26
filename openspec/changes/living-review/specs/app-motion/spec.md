@@ -1,12 +1,12 @@
 ## ADDED Requirements
 
 ### Requirement: A number rolls to its new value
-Where the app asks for it, a number that changes under the eye SHALL roll: only its digits that change move, each behind the edges of its line, from below when the number grows and from above otherwise, the units first. The new number SHALL be on the screen, whole and readable by VoiceOver as one text, from the moment it changes, and nothing around it SHALL move while it rolls. It MUST NOT roll when it is first drawn. With reduced motion it SHALL change at once (ADR-0051).
+Where the app asks for it, a number that changes under the eye SHALL roll: only its digits that change move, each behind the edges of its line, from below when the number grows and from above otherwise, the units first. The new number SHALL be on the screen, whole and readable by VoiceOver as one text, from the moment it changes, and nothing around it SHALL move while it rolls. A number that rolls when it changes MUST NOT roll when it is first drawn: there is nothing yet to roll from. With reduced motion it SHALL change at once (ADR-0051).
 
 #### Scenario: Only the digits that change roll
 - **GIVEN** 12 on the screen
 - **WHEN** it becomes 13, then 9
-- **THEN** the 2 left upwards for the 3, the 1 staying still, then the 3 left downwards for the 9, and the 1 with nothing in its place
+- **THEN** the 2 left upwards for the 3, the 1 staying still, then the 3 left downwards for the 9, the 1 gone at once with nothing in its place
 
 #### Scenario: A number is there before it has rolled
 - **WHEN** a number starts to roll

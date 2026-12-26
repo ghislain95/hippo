@@ -47,7 +47,7 @@ None.
 
 - **AI cost, private items, persisted data, migration, API contract, prompt, fiche schemas**: none.
 - **Dependencies**: none, npm or native. The app is not rebuilt natively; no image is added.
-- **New bricks in `ui/motion/`**, usable elsewhere: `RollingNumber`, `InkSpread`, `Tide`.
+- **New bricks in `ui/motion/`**, usable elsewhere: `RollingNumber`, `InkSpread`, `Grown`; `Slide` takes a `pace`, `EntranceScope` a `wait`.
 - **Order of merges**: `news-cards` changes the same requirements of `ink-drawings` and `floating-bars`, for its own cards; the second to be archived takes the other in.
 - **User QA: yes**, by daily use, after one grouped pass on the simulator by the main session.
 

@@ -6,7 +6,7 @@
 - `ReviewDeck.tsx` puts the last page in the deck, in the scroll view, over the row of categories (`CategoryDock`), which then goes down where the buttons were.
 - Mock-up accepted on 25 December 2026: the tab « La revue » of the interactive one. Its numbers are quoted below as « mock-up ».
 
-**Touched**: `app/src/ui/motion/` (`CardDeck`, `useCardPan`, `cardPan`, `movements`, `EntranceScope`, new `held`, `HeldLight`, `pile`, `DeckEdge`, `RollingNumber`, `InkSpread`, `Grown`, `Tide`), `app/src/ui/` (`HeaderButton`, `followSetting`, new `useScreenReader`, `glass/Glass`), `app/src/features/review/`, `features/classification/WritePending.tsx`, `features/covers/CoverImage.tsx`, `features/today/scene/Sky.tsx` (its stars become `Stars`). **No change** to `api/openapi.yaml`, the backend, the schema of the copy, a prompt or a fiche schema; no migration; no dependency; no image. No query is added (`user_id`, RG-90), nothing is sent (RG-12, RG-81), nothing is logged.
+**Touched**: `app/src/ui/motion/` (`CardDeck`, `useCardPan`, `cardPan`, `movements`, `EntranceScope`, new `held`, `HeldLight`, `pile`, `DeckEdge`, `RollingNumber`, `InkSpread`, `Grown`; `Slide`, `Entrance`), `app/src/ui/` (`HeaderButton`, `followSetting`, new `useScreenReader`, `glass/Glass`), `app/src/features/review/`, `features/classification/WritePending.tsx`, `features/covers/CoverImage.tsx`, `features/today/scene/Sky.tsx` (its stars become `Stars`). **No change** to `api/openapi.yaml`, the backend, the schema of the copy, a prompt or a fiche schema; no migration; no dependency; no image. No query is added (`user_id`, RG-90), nothing is sent (RG-12, RG-81), nothing is logged.
 
 Conventions followed: conventions-app, « Routes et navigation » (first child of a screen), « Interface » (Mouvement, Relief, Dessins, L'heure et la batterie, Barres du bas); testing, « Un écran entier avec le vrai moteur ».
 
@@ -70,7 +70,7 @@ With reduced motion the card stays at its level: its grey answers.
 
 Behind the next card, `DeckEdge`: an empty sheet, with the surface and the edge of a card, no content, no shadow, silent. It is there when there is a card after the next one. So three cards at most are still drawn, and one plain view.
 
-Each is 8 points lower than the one before, and 5 % smaller: 8 and 16 points of edge show, the bottom margin of the page. It was 12 for one. The whole pile moves with the finger: `deep = max(0, depth − lift)` for all, where it was `depth × (1 − lift)`, the same thing for a card at depth 1. The next card, once the one in front has gone, comes from the depth its edge had. « Précédente » pushes the pile back the same way.
+Each is 8 points lower than the one before, and 5 % smaller: 8 and 16 points of edge show, the bottom margin of the page. It was 12 for one. The whole pile moves with the finger: `deep = max(0, depth − lift)` for all, where it was `depth × (1 − lift)`, the same thing for a card at depth 1. The next card, once the one in front has gone, comes from the depth its edge had. « Précédente » pushes the pile back the same way: the edge that was there goes one place deeper and fades, for the time of the return. An edge that comes from deeper always comes out of nothing, by an opacity of its own: after a finger took the pile up, it starts in its place already. All are drawn with the size of the deck until iOS tells theirs, so that none is a moment out of its place.
 
 Not with reduced motion (the cards are then exactly one over the other, as today), nor at the accessibility text sizes, where the buttons follow the card closely.
 
@@ -79,7 +79,7 @@ Not with reduced motion (the cards are then exactly one over the other, as today
 `<RollingNumber value={3} after=" sur 12" … />`, with the props of `ThemedText`.
 
 - **One text, always**: « 3 sur 12 », in the flow. It gives the size, and it is what VoiceOver and the tests read. Nothing waits for the roll.
-- **While it rolls**, its digits are transparent and columns of digits are laid over them, each in a frame as high as its line: the old one leaves, the new one comes, up when the number grows, down otherwise. Only the digits that change roll, the units first, 60 ms apart; from 13 to 9, the 1 leaves with nothing in its place. Then the columns are taken away.
+- **While it rolls**, its digits are transparent and columns of digits are laid over them, each in a frame as high as its line: the old one leaves, the new one comes, up when the number grows, down otherwise. Only the digits that change roll, the units first, 60 ms apart. From 10 to 9 the text closes up at once: the 1 goes with its place, and the 0 leaves from where the 9 comes, not over « sur ». Then the columns are taken away.
 - `roll`: 600 ms, `OUT`. The mock-up has 800 and 80: a card can be passed every half second, and the number must be there. A change during a roll starts another one from the number shown last.
 - `wait`: for the tile, `LANDS_MS`, as `Swell` does: it rolls as the card lands.
 - The start of each column comes from a shared value, whose first style is in the first drawing: a CSS animation would show the new digit at its place for an image (`Title`, `Frame`).
@@ -91,7 +91,7 @@ Not with reduced motion (the cards are then exactly one over the other, as today
 
 - **Aimed at**, its plate is drawn at 1.08 (1.1 on the mock-up, whose pills have more room between them), by a transition of `press`. On the plate, inside `dock-swell`: the two sizes multiply, and none is lost.
 - **Receiving**, `InkSpread`: a round of the colour of the category grows from the icon to the corners, under the icon and the number, and fades. It starts as the card lands, lasts `ring` (620 ms), is drawn for that time only. Its strength is 0.5 at most, 0.95 on the mock-up: past 0.52 the number falls under 4.5:1 in the dark theme (computed on the nine colours, both themes, both grounds of a tile; a test keeps it).
-- A finger that aims the next card at another tile takes the ink away at once: under a number that fades, it would cost its contrast.
+- A finger that aims the next card at another tile takes the ink away at once: under a number that fades, it would cost its contrast. « Précédente » takes it away too, before it has spread or while it does.
 - The swell, the arrival, the fading of the others do not change.
 
 ### D7 — The night rises: where it is drawn
@@ -108,7 +108,7 @@ First in the content of the scroll view, before the count and the cards, so unde
 
 What is left of the window is shared in two, over the mascot and over the texts. On a window of 667 points, or with the largest standard texts and proposals left, nothing is left: the night is taller than the window, and scrolls.
 
-- **« Terminer la revue » is not where « Bien rangé » was**, at the standard text sizes, once the night is in place: that room is empty. As the night rises, though, its button passes there: **it takes no touch while it moves**, up or down. A finger that goes on pressing « Bien rangé » meets the floating buttons that leave, then nothing.
+- **« Terminer la revue » is not where « Bien rangé » was**, at the standard text sizes, once the night is in place: that room is empty, when the night fits the window. Taller, it scrolls, and its button may be there from the start. As the night rises, too, its button passes there. So **it takes no touch while it moves**, up or down, **nor for 520 ms when it is there at once** after a card, with reduced motion: a second tap on « Bien rangé » must not complete a review, which never goes back (RG-71). A finger that goes on pressing meets the floating buttons that leave, then nothing.
 - The message of an action (« Rangé dans… · Annuler ») is in that same empty room: `useToastRoom` keeps nothing once the night rises.
 - What is written: « Tout est vu », nothing new or the proposals left, the help, « Terminer la revue ». The texts do not change. « Trois éléments à leur place », on the mock-up, is not taken: an item in À trier has no place, and the count is at the top of the screen.
 - `hundredth-item` will add its line and its button between the title and « Terminer la revue ».
@@ -121,7 +121,7 @@ What is left of the window is shared in two, over the mascot and over the texts.
 
 ### D8 — The night rises: when
 
-`useNightfall` holds the state, by the clock; `Tide` the movement, on the UI thread.
+`useNightfall` holds the state, by the clock; `Slide`, which takes a `pace`, the movement, on the UI thread.
 
 | | After the last card was passed | |
 | --- | --- | --- |
@@ -137,14 +137,14 @@ The moments of `page` and `bar` depend on the height of the window and of the ba
 - **« Tout voir » and « Terminer » of the bar** answer all along too.
 - **Reached by a card**, the night rises each time. **The first time since the review was opened**, its texts also enter in a cascade as it rises, the iPhone vibrates once (at the last card, as today), and the mascot is awake. `EntranceScope` takes a `wait` for that.
 - **Shown at once**, at its place, when the review opens on its last page or comes back from the list.
-- **Reduced motion**: there at once, in a fade (`fade`), the mascot asleep, nothing moves. « Précédente » takes it away at once.
-- **VoiceOver on**: there at once too, at its place, and « Tout est vu » takes the focus. While it waits under the edge its texts are out of the screen, and iOS reads none of them. `useScreenReader` follows the setting, as `useReducedMotion` does (`ui/followSetting`).
+- **Reduced motion**: there at once, in a fade (`fade`), the mascot asleep, nothing moves; it takes a touch 520 ms later (D7). « Précédente » takes it away at once.
+- **VoiceOver on**: there at once too, at its place, and « Tout est vu » takes the focus. It takes a touch from the start: VoiceOver touches only what it has reached, and React Native disables a view that takes none, where a focus could be lost. While it waits under the edge its texts are out of the screen, and iOS reads none of them. `useScreenReader` follows the setting, as `useReducedMotion` does (`ui/followSetting`).
 
 **The mascot falls asleep.** Awake, 1,300 ms after the night starts to rise, it stretches (0.95 wide, 1.1 tall, 10 points up, 3° to the left; `yawn`, 1,100 ms, the curve of the swell), then `asleep` takes its place in a `turn`. Any other time it is asleep from the start. One `useAmbient` for the whole scene, a minute at most, none before the night rises.
 
 ### D9 — The colours of the top belong to the screen
 
-`setOptions` keeps what it is given after the component that gave it is gone. So `ReviewScreen`, which stays, holds `night` and always says every key (`headerTitleStyle` whole, or the title loses its font; `headerTintColor`, `headerUserInterfaceStyle`, `scrollEdgeEffects`); the deck tells it, and takes it back when it is taken away (« Tout voir », « Terminer »). `ScreenStatusBar ground="dark"` as long as it is night.
+`setOptions` keeps what it is given after the component that gave it is gone. So `ReviewScreen`, which stays, holds `night` and always says every key (`headerTitleStyle` whole, or the title loses its font; `headerTintColor`, `headerUserInterfaceStyle`, `scrollEdgeEffects`); the deck tells it, and takes it back when it is taken away (« Tout voir », « Terminer »). It also tells when the night is taller than the window: the lines of the top then scroll under the bar, whose edge effect stays, dark, or they would be read through its title. `ScreenStatusBar ground="dark"` as long as it is night.
 
 What is written at the top takes a `ground`, as `Button` and `Mascot` do: `dark`, the colours of the dark theme, whatever the theme. « Terminer » (`HeaderButton`), the two `TextAction`s, and the count or « Envoi au serveur… » in its place (`WritePending`), which would be at 2.8:1 in the light theme.
 

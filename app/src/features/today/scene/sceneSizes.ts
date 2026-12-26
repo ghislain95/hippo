@@ -20,6 +20,9 @@ export const LEAST_AIR = LARGE_TEXTS + ROOM;
 /** How deep the tail of the mascot goes behind the front wave. */
 export const TAIL = 56;
 
+/** How high the seas behind begin over the front one, at the full size of the scene. */
+export const SEAS = { far: 88, middle: 50 };
+
 /** How far what is behind a wave goes under it: past the hollows of its swell. */
 export const UNDER = 24;
 

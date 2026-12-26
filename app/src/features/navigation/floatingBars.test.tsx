@@ -198,7 +198,12 @@ describe('What floats at the bottom lets the page be read around it', () => {
     expect(pace(fade())).toEqual(pace(styleOf(way())));
     expect(fade().transitionDuration).toBe(280);
 
+    // Once the night has risen, the fade, which is over the page and so over it, comes back only when
+    // that one is down.
+    await settle(600);
     await pressCard('Précédente');
+    expect([down(), fade().transform]).toEqual([[{ translateY: 0 }], [{ translateY: height }]]);
+    await settle(500);
     expect([down(), fade().transform]).toEqual([[{ translateY: 0 }], [{ translateY: 0 }]]);
     expect(way()).toHaveProp('pointerEvents', 'box-none');
     expect(screen.getByRole('button', { name: 'Bien rangé' })).toBeVisible();

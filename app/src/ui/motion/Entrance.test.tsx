@@ -15,7 +15,7 @@ import type { EntranceName } from './movements';
 const OWN = { gap: 4 };
 const line = (name: string) => styleOf(screen.getByTestId(name));
 
-type LinesProps = { names: string[]; plays?: boolean; entrance?: EntranceName };
+type LinesProps = { names: string[]; plays?: boolean; entrance?: EntranceName; wait?: number };
 
 /** Lines entering in their order, as a list draws them. */
 function Lines({ names, ...scope }: LinesProps) {
@@ -67,6 +67,12 @@ describe('Content enters once', () => {
       });
     }
     expect(line('a').animationTimingFunction).toBeDefined();
+  });
+
+  test('brought by something, they all wait for it, one after the other', async () => {
+    await render(<Lines names={['a', 'b']} wait={700} />);
+
+    expect(['a', 'b'].map((name) => line(name).animationDelay)).toEqual([700, 740]);
   });
 
   test('The last lines never wait more than 200 ms', async () => {
