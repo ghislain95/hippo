@@ -4,7 +4,7 @@ Backlog story: **E7-06** (« La note de capture guide l'analyse »), asked and f
 
 Rules: **RG-155 (new: the capture note is an instruction)**; amended: **RG-03, RG-34, RG-39, RG-41, RG-91, RG-145**; also RG-01, RG-04, RG-12, RG-14, RG-26, RG-35, RG-36, RG-37, RG-44, RG-45, RG-53, RG-60, RG-63, RG-75, RG-76, RG-79, RG-80, RG-81, RG-90, RG-92, RG-95, RG-97, RG-106, RG-107, RG-143, RG-144, RG-149 · ADRs: **a new one, ADR-0059 (the capture note commands the analysis, the content never does)**; also ADR-0004, ADR-0005, ADR-0006, ADR-0017, ADR-0023, ADR-0027, ADR-0032, ADR-0035, ADR-0043, ADR-0050, ADR-0055.
 
-Reserved numbers, settled against `main` just before the merge (design, « Numbers to check before the merge »): migration `00039`, contract `0.28.0`, ADR-0059, RG-155, prompt version 14, envelope version 3.
+Reserved numbers, settled against `main` just before the merge (design, « Numbers to check before the merge »): migration `00038`, contract `0.28.0`, ADR-0059, RG-155, prompt version 14, envelope version 3.
 
 ## Why
 
@@ -24,10 +24,10 @@ Ghislain decided on 2026-12-25: his note is an instruction. It may leave a subje
 ## Non-goals
 
 - Nothing retroactive: the fiches of today change only when they are analysed again.
-- Changing the note, or sharing again with a note, still starts no analysis (RG-26, RG-63). A question is with Ghislain (design, Q1).
+- Changing the note, or sharing again with a note, still starts no analysis (RG-26, RG-63). Only an addition that the note no longer says leaves at once (design, D7).
 - An address that only the note gives may still be a link of the fiche: RG-37, agreed with Ghislain on 2026-12-16, does not change.
 - No button to bring back what was left out, no editing of the two texts: a new analysis writes them again (RG-44).
-- No instruction on the form of a fiche (its length, its language, its tone), nor on several items at once (design, Q2).
+- No instruction on the form of a fiche (its length, its language, its tone), nor on several items at once, and no search nor comparison asked by the note: a change of its own (design, Q2).
 - The voice, the choice of the pictures and the reading of the screen of a reel do not get the note (RG-106, RG-107): the transcript and the screen keep everything.
 - The web search and the comparison of two fiches get neither text (RG-143, RG-144).
 
@@ -53,7 +53,7 @@ None.
 - **Private items**: no new path. A private item never leaves, its note included, also when the note comes from sharing the link again; a test proves it byte by byte (RG-12).
 - **Persisted data**: one migration, two nullable columns on `items`, no rewrite and no item synced again. Both are emptied with a deleted item (RG-79).
 - **API contract**: `Item` gains `note_left_out` and `note_added`, text or null. An installed app ignores them.
-- **Prompt and schemas**: prompt version 14, envelope version 3; the eight fiche schemas do not change. The eval set comes first: eleven new cases, five new expected members.
+- **Prompt and schemas**: prompt version 14, envelope version 3; the eight fiche schemas do not change. The eval set comes first: twelve new cases, five new expected members.
 - **Update of the NAS**: a batch sent before the update and applied after it goes back to the queue and is paid twice. To update while no batch is under way.
 - **App**: to reinstall, after the NAS.
 - **User QA: no.** The display was validated on a mockup; Ghislain reports from daily use.

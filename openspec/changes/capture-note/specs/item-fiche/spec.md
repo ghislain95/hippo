@@ -26,7 +26,7 @@ Under the line that says what the AI read, and above the content, the fiche SHAL
 - **THEN** the fiche is shown whole, without « Noté par toi : » nor « Laissé de côté »
 
 ### Requirement: What the note left out is one line after the fiche
-After the last section of the content and before « Lu ✓ », the fiche SHALL show, under a thin rule, « Laissé de côté à ta demande : » and what the capture note left out, then where it still is: « La transcription garde tout. » when the copy holds a transcript of the item, « Ton image garde tout. » for an image, « L'original garde tout. » otherwise. The line SHALL NOT count in the reading position, nor have a line in the « Sommaire » (RG-75, RG-76, RG-149, RG-155).
+After the last section of the content and before « Lu ✓ », the fiche SHALL show, under a thin rule, « Laissé de côté à ta demande : » and what the capture note left out, then where it still is: « La transcription garde tout. » when the copy holds a transcript of the item that its fiche was written from, « Ton image garde tout. » for an image, « L'original garde tout. » otherwise. The line SHALL NOT count in the reading position, nor have a line in the « Sommaire » (RG-75, RG-76, RG-149, RG-155).
 
 #### Scenario: A reel says that its transcript keeps everything
 - **GIVEN** a reel with its transcript and a fiche, whose `note_left_out` is « le bootcamp »
@@ -34,9 +34,9 @@ After the last section of the content and before « Lu ✓ », the fiche SHALL s
 - **THEN** « Laissé de côté à ta demande : le bootcamp. La transcription garde tout. » is visible after its last section and above « Lu ✓ »
 
 #### Scenario: A page and an image say what keeps everything
-- **GIVEN** a link without transcript and an image, each with a fiche and the same `note_left_out`
+- **GIVEN** a link without transcript, a reel listened to only after its fiche was written, and an image, each with a fiche and the same `note_left_out`
 - **WHEN** each is opened
-- **THEN** the first ends with « L'original garde tout. », and the second with « Ton image garde tout. »
+- **THEN** the first two end with « L'original garde tout. », and the image with « Ton image garde tout. »
 
 #### Scenario: A line that was cut has one sign at its end
 - **GIVEN** a link whose `note_left_out` ends with « … »

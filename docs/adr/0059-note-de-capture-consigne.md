@@ -22,7 +22,7 @@ Trois tensions :
 - **Des gardes sans IA, qui ne rejettent jamais une réponse payée.** Sans note de capture, les deux textes sont vidés. L'ajout n'est gardé que si la note, telle qu'elle est au moment d'écrire, le dit : tous ses chiffres, aucune autre adresse, la moitié de ses mots au moins. La ligne « laissé de côté » est toujours gardée, coupée si elle est longue : l'utilisateur doit savoir qu'il manque quelque chose.
 - **La seconde passe est prévenue et contrôlée.** Elle reçoit le sujet écarté, et une seconde fiche qui le nomme de nouveau est refusée.
 - **Une page ne peut plus écrire une balise du message.** Le `<` d'une balise du message devient `‹` partout, sauf dans la note de capture, et Hippo remet le `<` dans la réponse avant tout contrôle : le code d'une fiche reste celui de sa source.
-- **La consigne joue à l'analyse.** Les deux textes changent avec elle, et seulement avec elle.
+- **La consigne joue à l'analyse.** Les deux textes changent avec elle. Une seule exception : un ajout que la note, modifiée, ne dit plus est retiré aussitôt.
 
 ## Conséquences
 

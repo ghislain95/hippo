@@ -69,7 +69,7 @@ The backend SHALL keep `note_left_out` for a link or an image whose request held
 - **THEN** `note_left_out` is null
 
 ### Requirement: What the note adds comes from the note
-The backend SHALL keep `note_added` only when the capture note of the item, as it is when the answer is written, says it: each of its numbers is in the note, it holds no address that the note does not hold, and at least half of its words that tell something are in the note. Otherwise it SHALL be null, and the rest of the answer SHALL be kept. It SHALL be kept on one line of 300 characters at most, cut after a whole word and followed by « … » when it is longer (RG-35, RG-37, RG-145, RG-155).
+The backend SHALL keep `note_added` only when the capture note of the item, as it is when the answer is written, says it: each of its numbers is in the note, it holds no address that the note does not hold, and at least half of its words that tell something are in the note. « Veux », the verb the AI writes for what the note asks, SHALL count neither for nor against, and a text with no such word, no number and no address SHALL NOT be kept. Otherwise it SHALL be null, and the rest of the answer SHALL be kept. It SHALL be kept on one line of 300 characters at most, cut after a whole word and followed by « … » when it is longer (RG-35, RG-37, RG-145, RG-155).
 
 #### Scenario: What the note adds is kept
 - **GIVEN** a link on Fictor with the capture note « déjà testé, trop lent sur mon portable », and a valid response whose `note_added` is « Fictor déjà testé, trop lent sur ton portable. »
@@ -101,18 +101,28 @@ The backend SHALL keep `note_added` only when the capture note of the item, as i
 - **WHEN** the user analyses it now
 - **THEN** `note_added` is one line of 300 characters at most that ends with a whole word followed by « … », and the capture note is unchanged
 
-### Requirement: The two texts follow the analysis and not the note
-Each new analysis SHALL replace both texts, by null when it gives none. Nothing else SHALL change them: neither a change of the capture note, nor a note added by sharing the link again, nor a correction by hand; and none of these SHALL send the item to the AI nor queue it. An analysis that follows the note SHALL NOT count as a correction by hand (RG-26, RG-36, RG-60, RG-63, RG-155).
+### Requirement: The two texts follow the analysis, and an addition leaves with its note
+Each new analysis SHALL replace both texts, by null when it gives none. Outside an analysis, `note_left_out` SHALL NOT change, and `note_added` SHALL only be emptied: at once, by a change of the capture note after which the note no longer says it, as checked when an answer is written. Neither a change of the note, nor a note added by sharing the link again, nor a correction by hand SHALL send the item to the AI nor queue it. An analysis that follows the note SHALL NOT count as a correction by hand (RG-26, RG-36, RG-60, RG-63, RG-145, RG-155).
 
 #### Scenario: A new analysis reads the note of that moment
 - **GIVEN** an `analyzed` link with both texts, whose capture note was then replaced by « sans les tarifs »
 - **WHEN** the user analyses it now, and the AI service answers `note_left_out` « les tarifs » and an empty `note_added`
 - **THEN** its request held « sans les tarifs » and no word of the former note, and the item has this `note_left_out` and `note_added` null
 
-#### Scenario: Changing the note changes neither text
-- **GIVEN** an `analyzed` link with both texts
-- **WHEN** the user changes its capture note, then clears it
-- **THEN** both answers are `200` with the two texts unchanged and status `analyzed`, and the AI service receives nothing
+#### Scenario: An addition erased from the note leaves at once
+- **GIVEN** an `analyzed` link with the capture note « sans le bootcamp, Fictor déjà testé », `note_left_out` « le bootcamp » and `note_added` « Tu as déjà testé Fictor. »
+- **WHEN** the user changes its capture note to « sans le bootcamp »
+- **THEN** the answer is `200` with `note_added` null, and the same `note_left_out`, fiche, title and status, the next sync brings the item, and the AI service receives nothing
+
+#### Scenario: A note that still says the addition keeps it
+- **GIVEN** the same link
+- **WHEN** the user changes its capture note to « Fictor testé en mai, à revoir »
+- **THEN** the answer is `200` with the two texts unchanged
+
+#### Scenario: Clearing the note leaves the line
+- **GIVEN** the same link
+- **WHEN** the user clears its capture note
+- **THEN** the answer is `200` with `note_added` null and the same `note_left_out`
 
 #### Scenario: Sharing again with a note changes neither text
 - **GIVEN** an `analyzed` link with both texts

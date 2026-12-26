@@ -2,9 +2,9 @@
 
 ## Numbers to check before the merge
 
-Reserved, not final: migration **00039**, contract **0.28.0**, **ADR-0059**, **RG-155**, prompt **14**, envelope **3**. On 26 December 2026 `main` holds 00037, 0.27.0, ADR-0057 and RG-153; another change in progress holds 00038, ADR-0058 and RG-154.
+Reserved, not final: migration **00038**, contract **0.28.0**, **ADR-0059**, **RG-155**, prompt **14**, envelope **3**. On 26 December 2026 `main` holds 00037, 0.27.0, ADR-0057 and RG-153; no branch holds another migration; another change in progress holds ADR-0058 and RG-154.
 
-**The migration is not only a number.** goose refuses at start a migration lower than the one the database already has: `Up` answers an error unless the provider was built with `WithAllowOutofOrder` (goose v3.29.0, `provider.go:379-396`, `provider_options.go:177-186`), and `migrationProvider` (`internal/store/store.go`) does not. If 00039 reached the NAS alone, the 00038 that follows would stop the server. So **the other change is merged first, or this one takes the next free number of `main` just before its merge**, whatever is written here. The same goes for the contract version.
+**The migration is not only a number.** goose refuses at start a migration lower than the one the database already has: `Up` answers an error unless the provider was built with `WithAllowOutofOrder` (goose v3.29.0, `provider.go:379-396`, `provider_options.go:177-186`), and `migrationProvider` (`internal/store/store.go`) does not. If a migration reached the NAS before one with a lower number, the lower one would stop the server. So **the first branch merged takes the first free number of `main`, and the other renumbers its own before its pull request**, whatever is written here. The same goes for the contract version.
 
 ## Context
 
@@ -47,6 +47,7 @@ CheckedNote *string // the capture note NoteAdded was checked against
 
 - **`note_left_out`** is dropped only when the request **surely** held no note: kind `note`; a direct call with `SentNote` nil; a batch whose item has no note now and `note_changed` false. The framing named `note_changed` alone, but a note can also be cleared during a direct call: the subject is missing from this fiche all the same. A batch sent without note, whose item got one since, keeps what the AI wrote: it cannot be told, and the case needs an invented line.
 - **`note_added`** is checked against the note **of the moment of the write**, not the one sent: « Noté par toi » must not say what he has just erased (RG-145). Checked outside the transaction in `withItsItem`, on the item it reads; the write drops it when `user_note IS NOT` `CheckedNote`. No callback in the store, no race: at worst an addition is dropped, and the note is still there, whole.
+- **What `SaidBy` counts**: the words that tell something, as `OnlyInNote` does, and the numbers; an address is compared whole, with or without its scheme, and its words are not counted. « Veux » counts neither for nor against: the prompt writes it (« Tu veux de l'huile… »), never the note. It is left out in `SaidBy` alone: the set `grammatical` also serves the question for the web. An addition with nothing to count, neither word, number nor address, proves nothing and is emptied.
 - **Shape**: one line, spaces for line breaks; `note_left_out` without its final full stop, 200 characters at most; `note_added` 300 characters at most. Both cut after a whole word, « … » after it. Checked first, cut after. The bound of the addition was not in the framing: a note of 3,000 characters would push the whole fiche down.
 - **`withItsItem` returns early for an image** (`internal/analysis/links.go`): the checks run before that return, since an image has a capture note.
 - The log line of the answer says which of the two were emptied, by class, never what they say.
@@ -79,7 +80,11 @@ The note guides the type, the categories, the tags, the subjects and the title. 
 
 ### D7. When the two texts change
 
-With an analysis, both at once, by null when there is none; never with the second pass, never with the note. Editing the note, or sharing again with a note, starts nothing (RG-26, RG-63): the instruction plays at the next analysis asked. Q1 may change it.
+With an analysis, both at once, by null when there is none; never with the second pass. Editing the note, or sharing again with a note, starts nothing (RG-26, RG-63): the instruction plays at the next analysis asked.
+
+**An addition leaves with its note** (Ghislain, 2026-12-26, Q1). When an edit changes the note, `note_added` is emptied in the same write if the new note no longer says it, checked by the same `SaidBy` on the stored text. The store does not import `factcheck`: `ItemEdit` gets a function, as it has `ProvisionalTitle`, called only when the note changes and the item has an addition; without it, the text is emptied, the safe side. The line left out stays, true of this fiche until the next analysis. Sharing again only adds to the note, so nothing leaves.
+
+**No screen of the app edits a capture note today**: `PATCH` does, and the app never sends `user_note`. So from an iPhone the way to give another instruction is to share the link again with a new note, which is dated and wins over the former one, then to ask for a new analysis. The rule is on the server for the day a screen edits the note; that screen is not in this change.
 
 ### D8. Storage, reading, export
 
@@ -93,7 +98,7 @@ With an analysis, both at once, by null when there is none; never with the secon
 
 - The tinted block stands after `OriginLine`, before the template; it is no heading and has no line in the « Sommaire » (RG-149 lists titled sections). « Noté par toi », the heading above the annotations, stays: two texts that differ by « : ».
 - The line stands after `FicheTemplate`, **outside the view whose layout gives the end of the reading**, and before `ReadMark`: inside, it would move the position of every fiche that has one (RG-75, RG-76).
-- What keeps everything: the transcript when `reelSourcesOf` gives one, the image, else the original. The server gives the subject without a full stop; the app adds one unless it ends with « … », « ? » or « ! ».
+- What keeps everything: the transcript when `reelSourcesOf` gives one that the fiche was written from (`in_fiche`), the image, else the original. The server gives the subject without a full stop; the app adds one unless it ends with « … », « ? » or « ! ».
 - A member may be **absent**, not only null: the copy holds items that an older server answered. No version bump of the copy.
 
 ### D10. Privacy, budget, users
@@ -105,7 +110,7 @@ With an analysis, both at once, by null when there is none; never with the secon
 
 ### D11. The eval set
 
-What the AI does with the note cannot be a scenario: a stubbed AI proves nothing. It is measured by the eval set, eleven new cases and five new members of `expected.json` (`left_out`, `nothing_left_out`, `noted`, `nothing_noted`, `note_members_must_not_contain`), all blocking. They read what Hippo keeps; the report also shows what the AI wrote when Hippo emptied it. `must_not_contain` does not look at the two texts: they must name what the fiche must not.
+What the AI does with the note cannot be a scenario: a stubbed AI proves nothing. It is measured by the eval set, twelve new cases and five new members of `expected.json` (`left_out`, `nothing_left_out`, `noted`, `nothing_noted`, `note_members_must_not_contain`), all blocking. They read what Hippo keeps; the report also shows what the AI wrote when Hippo emptied it. `must_not_contain` does not look at the two texts: they must name what the fiche must not.
 
 The steps, thresholds and caps of the paid trial, **1 $ in all**, are written by `prompt-engineer` in [`docs/prompt/eval-set.md`](../../../docs/prompt/eval-set.md). The members of `expected.json` are code (`internal/promptev`): they come before the first run.
 
@@ -119,7 +124,7 @@ The steps, thresholds and caps of the paid trial, **1 $ in all**, are written by
 
 | Framing | Here | Why |
 | --- | --- | --- |
-| Migration 00039 reserved | The next free number at the merge, in order | goose stops the server on a lower number that comes later |
+| Migration 00038 reserved | The next free number at the merge, in order | goose stops the server on a lower number that comes later |
 | Only `note_changed` keeps the line left out | Any request that held a note | A note is also cleared during a direct call |
 | The addition checked against « the note » | The note at the moment of the write | It must not say what was just erased |
 | No bound on the addition | 300 characters, cut | A long note would come before the whole fiche |
@@ -171,7 +176,7 @@ To add to `docs/glossary.md`:
 
 ## Open Questions
 
-For Ghislain; nothing of them is written in `metier.md`. The deltas describe the behaviour of today, or the simplest one.
+Asked on 2026-12-26.
 
-- **Q1. A note changed after the analysis.** Today it starts nothing; the question is with him already. Linked to it: he erases « déjà testé » from his note, and « Noté par toi : Fictor déjà testé » stays at the top until the next analysis. Recommended: the addition leaves at once when the note no longer says it (`SaidBy` in the write of `EditItem`, passed as a callback like `ProvisionalTitle`); the line left out stays, still true of this fiche. If yes: one more scenario in `item-editing`, and D7 amended.
-- **Q2. A note that asks something else**: « fais court », « en anglais », « remplace le beurre par de l'huile ». Recommended for the V1: a request on the form is ignored; a change of the content goes to « Noté par toi », and the fiche keeps what the source says.
+- **Q1. A note changed after the analysis.** Answered: the addition leaves at once when the note no longer says it (D7, RG-155). Nothing is analysed again by itself.
+- **Q2. A note that asks something else**: « fais court », « en anglais », « remplace le beurre par de l'huile », « cherche s'il existe une version Linux ». Answered in a wider way: the note should put the AI to work (search, compare, add), and the fiche should show what comes from the source, from the web and from him. **That is a change of its own**: it amends RG-34, RG-143 and ADR-0055, where nothing of the note may leave for a search, and it needs a display and a cost to agree on. Here, the careful side, which that change can widen: the fiche keeps its form and what the source says; a change he wants (« de l'huile à la place du beurre ») goes to « Noté par toi »; a request on the form changes nothing. The note itself stays readable, whole.
