@@ -13,6 +13,7 @@ import { Screen } from '@/ui/Screen';
 import { StateMessage } from '@/ui/StateMessage';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useNow } from '@/ui/useNow';
+import { useStillWhileOpening } from '@/ui/useStillWhileOpening';
 
 import { DiveBar } from './DiveBar';
 import { DiveBottom } from './DiveBottom';
@@ -36,7 +37,7 @@ const keyOf = ({ stop }: ShownStop) => stop.key;
  */
 export function DiveScreen() {
   const now = useNow();
-  const { value, unavailable } = useStops(now);
+  const { value, unavailable } = useStillWhileOpening(useStops(now));
   const gate = useCopyGate(unavailable);
   const free = useAccessibilityTextSize();
 

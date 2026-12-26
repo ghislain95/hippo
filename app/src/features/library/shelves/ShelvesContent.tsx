@@ -16,8 +16,9 @@ import {
   type RowAction,
 } from '@/features/classification/useClassificationActions';
 import { WritePending } from '@/features/classification/WritePending';
+import { useListOpening } from '@/features/library/openLibrary';
 import { scopeTitle, type ListScope } from '@/features/library/scope';
-import { flattenTree } from '@/features/offline/categoryTree';
+import { flattenTree, type CategoryNode } from '@/features/offline/categoryTree';
 import { useShoppingList } from '@/features/offline/useShoppingList';
 import { shoppingRows } from '@/features/shopping/rows';
 import { leftToBuy, listTexts } from '@/features/shopping/texts';
@@ -64,6 +65,13 @@ function useToBuy(): number | null {
   );
 }
 
+const pageOf = ({ id, name, display_color }: CategoryNode): ListScope => ({
+  kind: 'category',
+  id,
+  name,
+  colour: display_color,
+});
+
 /** A gesture as its row's context menu and accessibility actions take it. */
 function menuOf(actions: RowAction[]): MenuAction[] {
   return actions.map(({ run, ...action }) => ({ ...action, onPress: run }));
@@ -78,6 +86,7 @@ export function ShelvesContent({ shelves, folding, onOpen }: Props) {
   const actions = useClassificationActions();
   const reducedMotion = useReducedMotion();
   const router = useRouter();
+  const openingOf = useListOpening();
   const toBuy = useToBuy();
   const { width, fontScale } = useWindowDimensions();
   const large = useAccessibilityTextSize();
@@ -91,8 +100,8 @@ export function ShelvesContent({ shelves, folding, onOpen }: Props) {
   const typesBadge = typesProposal(types, typesUnfolded);
   const all = scopeTitle({ kind: 'all' });
   const gestures: CategoryGestures = {
-    open: ({ id, name, display_color }) =>
-      onOpen({ kind: 'category', id, name, colour: display_color }),
+    open: (category) => onOpen(pageOf(category)),
+    openingOf: (category) => openingOf(pageOf(category)),
     toggle: ({ id }) => toggle(categoryKey(id)),
     actionsOf: (category) => menuOf(actions.categoryActions(category, categories)),
   };

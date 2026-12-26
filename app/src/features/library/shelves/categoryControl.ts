@@ -3,11 +3,14 @@ import { menuTitle, rowLabel } from '@/features/classification/tree/labels';
 import type { CategoryNode } from '@/features/offline/categoryTree';
 import type { MenuAction } from '@/ui/ContextMenu';
 import { itemCount } from '@/ui/itemCount';
+import type { Opening } from '@/ui/zoom';
 
 /** What the shelves do with a category. */
 export type CategoryGestures = {
   /** Opens its page. */
   open: (category: CategoryNode) => void;
+  /** The same page, for the tile it grows from. */
+  openingOf: (category: CategoryNode) => Opening;
   /** Unfolds it in place, or folds it. */
   toggle: (category: CategoryNode) => void;
   /** Its long press. */

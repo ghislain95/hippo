@@ -53,6 +53,7 @@ import { AnchorsContext, useAnchors } from './Anchor';
 import { Annotations } from './Annotations';
 import { annotationsHref } from './AnnotationsSheet';
 import { BarTitle } from './BarTitle';
+import { ClosingWatch } from './ClosingWatch';
 import { countOf } from './contents';
 import { FicheFooter } from './FicheFooter';
 import { FicheMenu, type FicheMenuProps } from './FicheMenu';
@@ -113,7 +114,7 @@ type Props = {
   id: string;
   /** At the bottom of the fiche of an item the copy holds. */
   bar?: ComponentType<FicheBarProps>;
-  /** Opened by the native zoom (`ui/ZoomLink`) without `bar`: pulling the fiche down closes it. */
+  /** It grew from a card (`ui/zoom`): pulling the fiche down closes it. */
   zoomed?: boolean;
 };
 
@@ -127,8 +128,10 @@ type Props = {
  * progress under the native bar.
  */
 export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
+  /** It goes back into its card: what is under it has its tabs. */
+  const [closing, setClosing] = useState(false);
   // One reads here, whatever it then shows.
-  useWithoutTabs(useSeen());
+  useWithoutTabs(useSeen() && !closing);
   const theme = useTheme();
   const fiche = useFicheEntry(id);
   const gate = useCopyGate(fiche.unavailable);
@@ -356,9 +359,9 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
               {/* None in a fiche already read: its sections listen to no scroll. */}
               <RevealScope value={plays === true ? reveals : null}>
                 <StrokeScope page={plays === true ? page : null}>
-                  {/* From the review or a large cover, the zoom of iOS brings the first screen. */}
+                  {/* From the review, the zoom of iOS brings the first screen. */}
                   <EntranceScope
-                    plays={plays === true && Bar === undefined && !zoomed}
+                    plays={plays === true && Bar === undefined}
                     entrance="firstReading"
                   >
                     <FicheContent
@@ -417,6 +420,8 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
           {readingBar}
         </FloatingBar>
       )}
+      {/* Under one from the review, the tabs are away too. */}
+      {zoomed && Bar === undefined ? <ClosingWatch onChange={setClosing} /> : null}
     </>
   );
 }
@@ -436,7 +441,7 @@ type ContentProps = {
   cover: Cover | null;
   /** How far the fiche is from its top. */
   scrolled: ScrollDistance;
-  /** Not in a fiche opened by a zoom, from the review or a large cover: pulling it down closes it. */
+  /** Not in a fiche that grew from a card: pulling it down closes it. */
   coverStretches: boolean;
   offline: boolean;
   actions: FicheActions;

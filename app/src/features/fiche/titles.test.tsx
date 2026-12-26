@@ -27,18 +27,18 @@ import {
 import { setFontScale } from '@/features/library/__fixtures__/entries';
 import type { Item } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
+import { copyWithBlock, itemCard, showReview } from '@/features/review/__fixtures__/review';
 import { writeAnswers } from '@/testing/fakeWrites';
 import {
-  inTab,
   layOutFiche,
   layOutSections,
   press,
-  renderApp,
   scrollFiche,
   settle,
   styleOf,
   type AppOptions,
 } from '@/testing/renderApp';
+import { aReview } from '@/testing/review';
 import * as inkStroke from '@/ui/art/InkStroke';
 import * as stroke from '@/ui/motion/stroke';
 
@@ -196,9 +196,10 @@ describe('The titles of a fiche rise at its first reading', () => {
       await tearDown();
     }
 
-    // By the zoom, which brings the first screen itself; nothing of it was read.
-    await renderApp({ ...accepted, content: { items: [aFiche(inProgress(0))] } });
-    await press(inTab('today').getByRole('button', { name: /^Reprendre la lecture/ }));
+    // From the review, whose zoom brings the first screen itself; nothing of it was read.
+    const item = aFiche();
+    await showReview(aReview({ items: [item] }), { content: copyWithBlock({ items: [item] }) });
+    await press(itemCard()!);
     await settle();
     await layOutParts();
     expect(aroundTitle(itemTitle())).toEqual([]);
