@@ -2,6 +2,7 @@ import { Image, Modal, Pressable, StyleSheet, View, type ImageURISource } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/ui/Icon';
+import { ModalStatusBar } from '@/ui/statusBar';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { imageTexts } from './texts';
@@ -26,6 +27,7 @@ export function ImageViewer({ source, label, visible, onClose }: Props) {
       presentationStyle="fullScreen"
       onRequestClose={onClose}
     >
+      <ModalStatusBar />
       <View style={[styles.viewer, { backgroundColor: theme.colors.background }]}>
         <Image
           testID="item-image-full"
