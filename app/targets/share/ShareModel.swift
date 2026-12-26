@@ -22,6 +22,8 @@ final class ShareModel {
 
   @ObservationIgnored private let directory: URL
   @ObservationIgnored private let sender = CaptureSender()
+  /// For a post of Reddit only (RG-154).
+  @ObservationIgnored private var sharePreview: SharePreviewSender?
   @ObservationIgnored private var task: Task<Void, Never>?
   @ObservationIgnored private var closeTask: Task<Void, Never>?
   /// Closes the sheet: true once the capture is confirmed, false otherwise.
@@ -97,6 +99,11 @@ final class ShareModel {
     }
     if Task.isCancelled { return }
     flow = ShareFlow(choice: choice, image: image, clientId: clientId)
+    if case .link(let url) = choice.form, let page = RedditAddress.page(of: url) {
+      let preview = SharePreviewSender()
+      sharePreview = preview
+      preview.ask(page)
+    }
   }
 
   /// « Enregistrer »: freezes the form and sends, or shows the too-long state.
@@ -135,11 +142,13 @@ final class ShareModel {
     finish(false)
   }
 
-  /// Called once, when the sheet closes: stops everything and removes the temporary files.
+  /// Called once, when the sheet closes: stops everything and removes the temporary files. Only the
+  /// share preview of a saved post goes on, without the sheet.
   func cleanUp() {
     task?.cancel()
     closeTask?.cancel()
     sender.invalidate()
+    sharePreview?.handle(.sheetClosed)
     try? FileManager.default.removeItem(at: directory)
   }
 
@@ -147,6 +156,7 @@ final class ShareModel {
     task = Task {
       guard let answer = await sender.send(request) else { return }
       flow?.receive(answer)
+      if let flow { sharePreview?.handle(.answered(flow.previewTarget)) }
       announce()
       if state.closesBySelf {
         closeTask = Task {

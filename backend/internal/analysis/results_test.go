@@ -131,11 +131,13 @@ func (e *resultsEnv) items(t *testing.T, userID string, n int) []string {
 func (e *resultsEnv) sent(t *testing.T, userID string, nb store.NewBatch, ids ...string) store.Batch {
 	t.Helper()
 	ctx := context.Background()
-	nb.Notes = map[string]string{}
+	nb.Notes, nb.Images = map[string]string{}, map[string]int{}
 	for _, id := range ids {
-		if note := e.item(t, userID, id).UserNote; note != nil {
-			nb.Notes[id] = *note
+		it := e.item(t, userID, id)
+		if it.UserNote != nil {
+			nb.Notes[id] = *it.UserNote
 		}
+		nb.Images[id] = len(it.Assets)
 	}
 	batchID, moved, err := e.st.SubmitBatch(ctx, userID, nb, ids)
 	if err != nil || len(moved) != len(ids) {

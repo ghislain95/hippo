@@ -1,4 +1,4 @@
-import { anItem, genericFiche, type Item } from '@/features/offline/__fixtures__/builders';
+import { anAsset, anItem, genericFiche, type Item } from '@/features/offline/__fixtures__/builders';
 
 import { analysisStateOf, noticesOf } from './notices';
 import { NO_BREAK_SPACE } from './texts';
@@ -47,6 +47,27 @@ describe('noticesOf, the notices above a fiche (design D11)', () => {
       expect(titles(analysed({ ...partial, content_issue: null }))).toEqual([
         ['Contenu partiel', hint, advice],
       ]);
+    });
+
+    test('written from its preview says that Hippo has nothing else', () => {
+      const ofPreview = `Hippo n'a que l'aperçu de cette publication${NO_BREAK_SPACE}: partage une capture d'écran pour une fiche plus complète.`;
+      const analysedAfter = (created_at: string) => (overrides: Partial<Item>) => {
+        const assets = [anAsset('P1', { created_at })];
+        const post = { ...partial, content_issue: null, analyzed_at: '2026-11-20T03:00:00Z' };
+        return titles(analysed({ ...post, assets, ...overrides }))[0];
+      };
+      const read = analysedAfter('2026-11-19T20:00:00Z');
+      const unread = analysedAfter('2026-11-20T20:00:00Z');
+      for (const status of ['analyzed', 'extracted', 'failed'] as const) {
+        expect(read({ status })).toEqual(['Contenu partiel', hint, ofPreview]);
+        expect(unread({ status })).toEqual(['Contenu partiel', hint, advice]);
+      }
+      // Captured before RG-154: told by its preview, once it was read.
+      expect(read({ site_name: 'www.reddit.com' })).toEqual(['Contenu partiel', hint, ofPreview]);
+      expect(unread({ site_name: 'www.reddit.com' })).toEqual(['Contenu partiel', hint]);
+      // A captured image is no preview.
+      const image = { kind: 'image', url: null, site_name: null, extraction_mode: 'none' } as const;
+      expect(read(image)).toEqual(['Contenu partiel', hint]);
     });
 
     test.each<[string, Partial<Item>]>([

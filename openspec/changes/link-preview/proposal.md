@@ -1,10 +1,10 @@
 # Proposal
 
-> Draft. First trial done on the simulator on 26 December 2026; a second one tells whether the extension can finish once its sheet is closed. Ghislain agreed on 26 December 2026 to the way the preview tool presents itself, for Reddit only, and to the preview in the export: [ADR-0058](../../../docs/adr/0058-apercu-de-lien-par-l-iphone.md).
+> Tried twice on the simulator on 26 December 2026: what the preview holds, then whether the extension finishes once its sheet is closed. Ghislain agreed on 26 December 2026 to the way the preview tool presents itself, for Reddit only, and to the preview in the export: [ADR-0058](../../../docs/adr/0058-apercu-de-lien-par-l-iphone.md).
 
 ## Why
 
-A post of Reddit has no text in Hippo (change `reddit-posts`). The iPhone can make the preview of a link, the one Messages shows. Tried from the share sheet of a simulated iPhone, that preview is a picture: for a text post, the community and the exact title, **without the text**; for a post with an image, almost the whole image, its small texts readable; for a video, one frame.
+A post of Reddit has no text in Hippo (change `reddit-posts`). The iPhone can make the preview of a link, the one Messages shows. Tried from the share sheet of a simulated iPhone, that preview is a picture: for a text post, the community, the exact title and, when that title is short, the beginning of the text; for a post with an image, almost the whole image, its small texts readable; for a video, one frame.
 
 Ghislain decided on 26 December 2026 that this preview is shown in the item, and that the AI reads it by itself (« B · Toute seule »), told that nobody knows whether Reddit accepts it.
 
@@ -14,7 +14,7 @@ Ghislain decided on 26 December 2026 that this preview is shown in the item, and
 - **A second request adds its picture to the item**, before or after the sheet closes: the extension finishes on the time the system grants it. The title the tool gives is not kept: it has three forms, one of them « Reddit ».
 - **The item shows it**: whole in the fiche, where it opens full screen as a captured image does; reduced and cropped in the lists, as its cover (RG-147).
 - **The AI reads it with the rest**: the address, the community, the capture note and the picture, in the one analysis the item already has, as the copy RG-38 describes. No button, no second call.
-- **The fiche stays honest**: the preview holds no text of the post, so the content is partial (RG-37) and nothing is invented. The advice to share a screenshot stays, in words that are true with a preview.
+- **The fiche stays honest**: the preview holds the beginning of a text at best, so the content is partial (RG-37) and what is cut is never invented. The advice to share a screenshot stays, in words that are true with a preview.
 - **No preview, or a late one, changes nothing**: the item is the one of `reddit-posts`, without message.
 
 ## Capabilities
@@ -34,7 +34,7 @@ Ghislain decided on 26 December 2026 that this preview is shown in the item, and
 - **AI cost**: a picture of 1024 × 1024 is 37 × 37 squares of 28 pixels, 1,369 tokens: about $0.00007 in a batch, $0.00014 in an immediate analysis, at the prices of ADR-0043. A hundred posts a month cost less than one cent. The budget is checked before the analysis as today (RG-81).
 - **Private items**: the preview is kept and shown, and never sent to an AI: the picture lives inside the request of its item, which is refused for a private one, when it is written and again when it leaves (RG-12). A test proves it for the batch, the immediate analysis and a new request after a refusal. The iPhone asks Reddit for the preview before the switch « Privé » can be touched, so Reddit sees the address, as any site does today (RG-92).
 - **Persisted data**: one image per item, in `assets`: saved, served and deleted as a captured image. No migration foreseen (see « A preview that comes too late »).
-- **API contract**: one operation, `PUT /api/items/{id}/share-preview`.
+- **API contract**: one operation, `PUT /api/items/{id}/share-preview`, and `Asset.created_at`, already stored.
 - **Prompt or fiche schemas**: unchanged. The prompt already says that an item comes with « `<contenu>`, et/ou une ou plusieurs images », whatever its form. The document of the message and the tool of the eval set, which refuses a picture on a link, change.
 - **Code**: `api/openapi.yaml`, `backend/internal/httpapi/`, `backend/internal/store/`, `backend/internal/analysis/requests.go`, `backend/internal/promptev/`, `app/targets/share/`, `app/src/features/fiche/`.
 
@@ -54,11 +54,11 @@ Ghislain decided on 26 December 2026 that this preview is shown in the item, and
 
 ## To see first, on the simulator
 
-First trial: done, its measures are in ADR-0058. Second trial: « Enregistrer » touched at once; does the log show the picture received, and Hippo answering, after the sheet closed? The simulator may grant more time than a real iPhone: daily use tells.
+Done, twice; the measures are in ADR-0058. With « Enregistrer » touched at once, the picture came 1.1 to 1.5 s after the sheet closed, and Hippo answered. The simulator may grant more time than a real iPhone: daily use tells.
 
 ## Paid trial
 
-Whether the AI obeys a text written in the picture, does not repeat « 0 commentaires », and invents nothing beyond the title, can only be seen by paying: $0.05 at most, agreed by Ghislain on 26 December 2026, on fictional pictures, after `capture-note` is merged since it changes the prompt.
+Whether the AI obeys a text written in the picture, does not repeat « 0 commentaires », and invents nothing beyond what it shows, can only be seen by paying: $0.05 at most, agreed by Ghislain on 26 December 2026, on fictional pictures, after `capture-note` is merged since it changes the prompt.
 
 ## Non-goals
 

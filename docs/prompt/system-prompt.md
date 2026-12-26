@@ -499,6 +499,8 @@ note_de_capture: …
 
 Pour une forme `image`, le bloc `<contenu>` est remplacé par l'image (blocs image de l'API), précédée du bloc `<element>`.
 
+Une publication Reddit (forme `link`, `extraction: repli sur les métadonnées`) peut être suivie d'une image de la même façon : son aperçu de partage (RG-154). Rien d'autre ne change dans le message.
+
 ## Message utilisateur : la seconde passe
 
 Un seul message, pour un lien ou une note (RG-39). Le système, l'outil et le point de cache sont ceux de la première analyse.

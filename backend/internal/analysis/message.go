@@ -26,7 +26,8 @@ const noExtraction = "aucune"
 // link with content or for a note, the <contenu> block; then, for a reel whose voice was read, its
 // <transcription> (RG-106); then, for a reel whose screen was read, what is written on it in
 // <ecran_ecrit> and what it shows in <ecran_montre> (RG-107), each only when it holds a text. src are
-// the texts of a link, each nil when it has none; they are not read for a note nor an image.
+// the texts of a link, each nil when it has none; they are not read for a note nor an image. The shared
+// preview of a link follows the text block, which says nothing of it (RG-154).
 //
 //   - link: forme, url (without its user info), site, titre_original (unless it is still one that
 //     Hippo took from the address, RG-26, RG-154), extraction, contenu_tronqué, then the choices of

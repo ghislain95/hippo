@@ -18,7 +18,7 @@ Essai du même jour depuis l'extension de partage, sur un iPhone 18 Pro **simul�
 
 | Publication | Délai | Titre rendu | Image |
 | --- | --- | --- | --- |
-| Texte, adresse longue | 3,6 s | la communauté seule | 1024 × 1024 : communauté, titre exact, votes ; **pas le corps du texte** |
+| Texte, adresse longue | 3,6 s | la communauté seule | 1024 × 1024 : communauté, titre exact, votes ; sous un titre court, le début du texte, environ neuf lignes ; sous un titre de huit lignes, rien du texte |
 | Image | 3,1 s | la communauté et le titre exact | 1024 × 1024 : l'image presque entière, petits textes lisibles |
 | Vidéo | 3,0 s | « Reddit » | 1024 × 576 : une image de la vidéo, sans titre |
 | Texte, adresse courte | 3,5 s | comme la longue | comme la longue |
@@ -33,9 +33,9 @@ Mémoire : 59 Mo au plus. « Enregistrer » touché 1,7 s après l'ouverture : l
 - Un essai par partage, jamais de nouvel essai. Reddit seulement.
 - Partager de nouveau une publication déjà analysée sans aperçu le lui donne, et la remet une seule fois à l'analyse de la nuit : environ 0,001 $.
 - Seule l'image compte. Le titre rendu par l'outil a trois formes, dont « Reddit » : il n'est pas gardé.
-- La feuille se ferme comme aujourd'hui. L'extension finit l'aperçu et son envoi sur le temps que le système lui accorde après la fermeture (`performExpiringActivity`, prévu par Apple pour une extension, sans durée publiée). **À vérifier par un second essai.**
+- La feuille se ferme comme aujourd'hui. L'extension finit l'aperçu et son envoi sur le temps que le système lui accorde après la fermeture (`performExpiringActivity`, prévu par Apple pour une extension, sans durée publiée). Second essai du 26 décembre 2026, simulé aussi : « Enregistrer » touché aussitôt, l'image est arrivée 1,1 et 1,5 s après la fermeture, une fois avec l'écran d'accueil déjà affiché, et Hippo a répondu ensuite. L'appli d'essai demandait ce temps à l'ouverture de la feuille ; la version livrée le demande une fois l'élément connu, la feuille encore ouverte, pour qu'il ne s'épuise pas pendant qu'on écrit une note. Un vrai iPhone, ou un réseau lent, peut laisser moins de temps : seul l'aperçu est alors perdu, jamais la capture.
 
-Ghislain a décidé le 26 décembre 2026, en sachant que personne ne sait si Reddit l'accepte : la lecture automatique par l'IA, l'outil d'Apple tel qu'il se présente (« Accepter pour Reddit »), l'aperçu dans l'export, et la seconde analyse d'une publication partagée de nouveau. Cette dernière réponse est venue après le premier essai, en sachant que l'aperçu d'un texte n'en donne que le titre.
+Ghislain a décidé le 26 décembre 2026, en sachant que personne ne sait si Reddit l'accepte : la lecture automatique par l'IA, l'outil d'Apple tel qu'il se présente (« Accepter pour Reddit »), l'aperçu dans l'export, et la seconde analyse d'une publication partagée de nouveau. Cette dernière réponse est venue après le premier essai.
 
 ## Conséquences
 
@@ -43,7 +43,7 @@ Ghislain a décidé le 26 décembre 2026, en sachant que personne ne sait si Red
 - Le `robots.txt` de Reddit refuse aussi cet usage si on le lit à la lettre, et un texte de Reddit part à l'IA.
 - Reddit peut fermer ces aperçus, ou bloquer l'adresse de la maison ou du téléphone : l'usage normal de Reddit en souffrirait aussi.
 - L'iPhone interroge Reddit dès l'ouverture de la feuille de partage : avant « Enregistrer », même si le partage est annulé, et avant l'interrupteur « Privé ». Pour une adresse courte, le NAS demande aussi sa redirection, sous le nom d'Hippo.
-- Pour une publication de texte, l'aperçu n'apporte que le titre exact : la fiche reste en « contenu partiel », et la capture d'écran reste le conseil.
+- Pour une publication de texte, l'aperçu apporte le titre exact et au mieux le début du texte : la fiche reste en « contenu partiel », et la capture d'écran reste le conseil.
 - Un nombre lu dans l'image peut être faux (« 0 commentaires ») : la fiche ne doit pas le donner pour un fait, à vérifier par l'essai payant.
 - Le texte d'un inconnu arrive à l'IA dans une image : c'est du contenu, jamais une consigne, à vérifier par un essai.
 

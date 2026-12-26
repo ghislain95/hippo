@@ -38,6 +38,19 @@ A preview sent for an `analyzed` item without image SHALL be added to it and SHA
 - **WHEN** its preview is sent, then the nightly pass runs
 - **THEN** the item holds its preview and its former fiche, is `extracted`, and the AI service received nothing
 
+### Requirement: A preview the AI did not read waits for the next night
+A request to the AI made before the preview of its item came SHALL never settle that item as analysed with its preview. An item that got its preview after the night made its request SHALL be left out of the batch, `extracted`, its attempts unchanged. The valid answer of an immediate analysis whose request did not hold the preview SHALL be written, and SHALL leave the item `extracted`, for the next night, once; a private item is `analyzed` as ever (RG-154, RG-12).
+
+#### Scenario: A preview that comes while the night makes its batch
+- **GIVEN** an `extracted` post of Reddit without image and another link, both selected by the pass
+- **WHEN** the preview of the post is kept before the batch is submitted
+- **THEN** the batch holds the other link only, the post is `extracted` with the same attempts, and the request of the next pass holds its picture
+
+#### Scenario: A preview that comes during an immediate analysis
+- **GIVEN** an `extracted` post of Reddit without image, being analysed at once
+- **WHEN** its preview is kept before the answer comes
+- **THEN** the item has the fiche of that answer and is `extracted`, the request of the next pass holds its picture, and the item is then `analyzed`
+
 ### Requirement: A preview is refused where it has no place
 The answer SHALL be `404` for an unknown, deleted or another user's item, and `409` for a private item (`private-item`), an item kept as a link alone (`link-only-item`), one in the batch of the night (`already-submitted`), and any item that is not a post of Reddit (`no-share-preview`). A picture that is not a JPEG, PNG, HEIC or WebP image, recognised by its content, SHALL answer `400` (`unsupported-image`), and one over 20 MB `413` (`image-too-large`). A refusal SHALL change nothing and leave no file (RG-02, RG-12, RG-90, RG-125, RG-154).
 

@@ -8,6 +8,7 @@ export type Item = components['schemas']['Item'];
 export type Category = components['schemas']['Category'];
 export type ContentType = components['schemas']['ContentType'];
 export type Tag = components['schemas']['Tag'];
+export type Asset = components['schemas']['Asset'];
 export type Cover = components['schemas']['Cover'];
 export type WebSupplement = components['schemas']['WebSupplement'];
 export type SyncPage = components['schemas']['SyncPage'];
@@ -89,6 +90,19 @@ export function anItem(overrides: Partial<Item> = {}): Item {
     analyzed_at: null,
     read_at: null,
     read_progress_at: null,
+    ...overrides,
+  };
+}
+
+/** An image of an item: the one captured with it, or the share preview of a post of Reddit (RG-154). */
+export function anAsset(id: string, overrides: Partial<Asset> = {}): Asset {
+  return {
+    id,
+    created_at: '2026-11-01T10:00:00Z',
+    mime_type: 'image/png',
+    width: 800,
+    height: 600,
+    size_bytes: 5_000,
     ...overrides,
   };
 }

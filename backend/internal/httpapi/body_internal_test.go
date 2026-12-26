@@ -59,6 +59,15 @@ func TestBoundTransfers(t *testing.T) {
 		assertTransferDeadline(t, "write", w.write, start)
 	})
 
+	t.Run("a share preview gets 5 minutes to be read and answered", func(t *testing.T) {
+		r := httptest.NewRequest(http.MethodPut, "/api/items/01JB8Z6Q4M1X2Y3Z4A5B6C7D8E/share-preview", strings.NewReader("picture"))
+		r.Pattern = putSharePreviewPattern
+		start := time.Now()
+		w := serve(t, r)
+		assertTransferDeadline(t, "read", w.read, start)
+		assertTransferDeadline(t, "write", w.write, start)
+	})
+
 	t.Run("a download gets 5 minutes to be written", func(t *testing.T) {
 		r := httptest.NewRequest(http.MethodGet, "/api/assets/01JB8Z6Q4M1X2Y3Z4A5B6C7D8E", nil)
 		r.Pattern = getAssetPattern

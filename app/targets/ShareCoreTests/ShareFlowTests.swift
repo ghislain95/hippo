@@ -329,6 +329,15 @@ final class ShareFlowTests {
         isPrivate: true) == .savedPrivate)
   }
 
+  @Test("an item answered without its id is still confirmed as private")
+  func itemWithoutId() throws {
+    // The switch was off: only the answer tells that the item is private.
+    let state = try answered(
+      linkFlow(), .http(status: 201, body: Data(#"{"is_private":true}"#.utf8)))
+
+    #expect(state == .savedPrivate)
+  }
+
   @Test("a duplicate made private still shows « Déjà dans Hippo »")
   func privateDuplicate() throws {
     var flow = linkFlow()

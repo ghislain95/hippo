@@ -1,6 +1,6 @@
 # Design
 
-> 26 December 2026, after the first trial. « Open » marks what the second one still has to show.
+> 26 December 2026, after both trials on the simulator (ADR-0058).
 
 ## Context
 
@@ -32,7 +32,12 @@ In one transaction, for an item without any asset:
 
 One preview per item, so at most one analysis more per item, about $0.001 at the batch price, under the budget as any other (RG-81). RG-61 protects what was corrected by hand; RG-62 puts the reading position back to zero. No migration.
 
-An immediate analysis already running on the item was written without the picture, and its result is kept as it comes: a few seconds at most, between a share and a tap in the app. Accepted.
+A request made before the preview came was written without the picture. Left alone, its fiche would say it comes from a preview the AI never read, and the preview would never be read. As for a capture note changed meanwhile (`NewBatch.Notes`, `Analysis.SentNote`), the request tells how many images it held:
+
+- the night: `SubmitBatch` does not move an item that got its picture since, which waits for the next night;
+- an immediate analysis: its answer is written, and the item is left `extracted` instead of `analyzed`, unless it is private.
+
+Once the picture is received whole, its transaction no longer depends on the connection (`context.WithoutCancel`, 10 s): the system may stop the extension right after the last byte.
 
 ### D3. No title
 
@@ -42,21 +47,22 @@ The title the tool gives is « De la communauté … sur Reddit », the same wit
 
 `Requests.write` sends the assets of an item of kind `image` only. It takes those of a link too. All that protects an image follows: the copy of RG-38 made in a bounded child, no metadata, an unreadable image sent as « without its copy ». The refusal of a private item comes before, for the batch, the immediate analysis and a new request (RG-12); a test proves it for each with a preview.
 
-The message does not change, and neither does the prompt, which already allows an item with « une ou plusieurs images ». **Stop case** if the paid trial shows that one of them must say more: « 0 commentaires » repeated as a fact, a text of the picture obeyed, something invented beyond the title.
+The message does not change, and neither does the prompt, which already allows an item with « une ou plusieurs images ». **Stop case** if the paid trial shows that one of them must say more: « 0 commentaires » repeated as a fact, a text of the picture obeyed, something invented beyond what the picture shows.
 
 There is no second pass (RG-39): it needs a text.
 
 ### D5. The cover is a copy of the preview
 
-The extraction has already settled the cover as `none`, which is final, a few seconds before. Keeping a preview deletes that row, and the worker makes the cover from the asset, as for a captured image. `ImageToCopy` and `NextImageWithoutCover` take a link that has an asset; `LinksWithoutCover` leaves it out, so that no night asks Reddit. The cover itself still never goes to the AI.
+The extraction has already settled the cover as `none`, which is final, a few seconds before. Keeping a preview deletes that row, and the worker makes the cover from the asset, as for a captured image. `NextImageWithoutCover` takes a link that has an asset; `LinksWithoutCover` leaves it out, so that no night asks Reddit. `WriteNoCover` refuses the outcome of a look at the page of a link that got its picture meanwhile. The cover itself still never goes to the AI.
 
-The request wakes the worker, whose pass ends with the previews that have no cover yet, once their item is no longer `queued`. What a stop or a failure leaves is taken by the night, among the captured images.
+The request wakes the worker, whose pass ends with the previews never looked at (`NextPreviewWithoutCover`), even when the network is out: they ask nothing of it. What a stop or a failure leaves is taken by the night, among the captured images. The file of a former cover, which only an old item can have, goes at the next start-up.
 
 ### D6. The fiche
 
-The picture is shown as a captured image is, whole, and opens full screen.
+The picture is shown as a captured image is, whole, and opens full screen. One that a sync brings to a fiche being read waits for its next opening, as a cover does (RG-76).
 
-- Origin: « Écrit par l'IA d'après l'aperçu de la publication Reddit », only once the item is `analyzed` with its preview. While it waits for its second analysis, its fiche still comes from the address and says so. No new field.
+- Origin: « Écrit par l'IA d'après l'aperçu de la publication Reddit », only when the preview came before the analysis that wrote the fiche: `Asset.created_at`, already stored and now in the contract, against `analyzed_at`. The status cannot tell it: an item made private goes back to `analyzed` without having been read again, and one analysed from its preview is `extracted` again when it waits for another analysis. Left aside, both without risk for the user: a preview whose copy failed, and one that came during an immediate analysis, until the next night reads it, or for good if the item is made private before.
+- A post captured before `reddit-posts` has another site name: its shared preview tells it.
 - Partial content: « Hippo n'a que l'aperçu de cette publication : partage une capture d'écran pour une fiche plus complète. »
 
 An item without preview keeps the words of `reddit-posts`.
@@ -68,10 +74,11 @@ Nothing to write: the export takes every asset of an item (RG-91). A test proves
 ### D8. The extension finishes after its sheet
 
 - Asked when the sheet opens, for `RedditAddress.page(of:)` alone, which passes the cases of the backend. One try.
+- The time beyond the sheet is asked once the item is known, the sheet still open for 1.5 s: asked at the opening, it could run out while a note is written.
 - The sheet closes as today, 1.5 s after the confirmation. The preview and its request belong to an object that outlives the sheet, inside `performExpiringActivity`, whose block returns only when the work ends or the system takes the time back. Everything then stops and the item stays as it is.
 - Nothing is sent when the capture failed, when « Annuler » is touched (the request to Reddit is cancelled), or when « Privé » is on, in the form or in the item answered.
 - `Outcome` reads `id` and `is_private` of the answer, a duplicate included.
-- **Open**: seen only by the second trial. If the work does not survive the sheet, the app asks for the preview the next time it opens, for the posts of Reddit that wait without one. That needs a native module in the app, and misses the posts already analysed in the night: to compare with « share it again » before writing it.
+- Seen on the simulator: the picture came 1.1 to 1.5 s after the sheet closed, the home screen already shown once, and Hippo answered. A slow network or a real iPhone may leave less time: only the preview is lost, and sharing the post again gives it. So no preview is asked by the app.
 
 ## Risks
 

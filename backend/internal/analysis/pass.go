@@ -477,7 +477,7 @@ func (p *Pass) submit(ctx context.Context, userID string, reqs *Requests) (batch
 	}
 	return p.cfg.Store.SubmitBatch(ctx, userID, store.NewBatch{
 		Model: p.cfg.Model, PromptVersion: p.cfg.Prompt.Version, EnvelopeVersion: p.cfg.Prompt.EnvelopeVersion,
-		ShownItems: reqs.ShownItems(), Notes: reqs.Notes(),
+		ShownItems: reqs.ShownItems(), Notes: reqs.Notes(), Images: reqs.Images(),
 	}, ids)
 }
 

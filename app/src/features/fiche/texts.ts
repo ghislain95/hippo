@@ -15,8 +15,11 @@ export const noticeTexts = {
   private: "Privé · jamais envoyé à l'IA",
   partial: 'Contenu partiel',
   partialHint: "Ouvre l'original pour la suite.",
-  /** After `partialHint`: a post of Reddit is never opened (RG-154). */
-  redditHint: `Hippo ne lit pas Reddit${NO_BREAK_SPACE}: partage une capture d'écran de la publication pour une fiche plus complète.`,
+  /** After `partialHint`: a post of Reddit is never opened (RG-154, `redditSourceOf`). */
+  redditHint: {
+    address: `Hippo ne lit pas Reddit${NO_BREAK_SPACE}: partage une capture d'écran de la publication pour une fiche plus complète.`,
+    preview: `Hippo n'a que l'aperçu de cette publication${NO_BREAK_SPACE}: partage une capture d'écran pour une fiche plus complète.`,
+  },
   truncated: 'Contenu tronqué',
   truncatedHint: "La page était trop longue : sa fin n'a pas été lue.",
   reanalysis: 'Réanalyse prévue cette nuit',
@@ -455,8 +458,11 @@ export const originTexts = {
   page: 'la page',
   /** The page could not be read (RG-23). */
   pagePreview: "l'aperçu de la page",
-  /** Never opened (RG-154). */
-  redditPost: "l'adresse de la publication Reddit",
+  /** Never opened (RG-154, `redditSourceOf`). */
+  reddit: {
+    address: "l'adresse de la publication Reddit",
+    preview: "l'aperçu de la publication Reddit",
+  },
   /** Its transcript is never read (RG-22). */
   video: 'la description de la vidéo',
   /** Instagram: with the parts read, its caption alone, or nothing of it. */
