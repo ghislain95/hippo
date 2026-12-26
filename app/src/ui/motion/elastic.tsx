@@ -44,10 +44,12 @@ function usePull(distance: ScrollDistance, still: boolean): ScrollDistance {
   useAnimatedReaction(
     () => distance.get(),
     (y) => {
-      if (still) {
+      const [from, time] = [told.get(), Date.now()];
+      if (still || y === from.y) {
+        // Played again, as `still` changes, and not scrolled: where it is, and no moment to count from.
+        told.set({ y, time: 0 });
         return;
       }
-      const [from, time] = [told.get(), Date.now()];
       told.set({ y, time });
       if (time - from.time > SLACK.stopped) {
         // It was at rest: a scroll that starts has no speed yet, and a list sent to its top never has one.
