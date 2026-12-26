@@ -547,6 +547,33 @@ describe('The night rises at the end of the review', () => {
     expect(page.getByRole('button', { name: 'Terminer la revue' })).toBeVisible();
     expect(statusBar()).toBe('dark');
   });
+
+  test.each(['light', 'dark'] as const)(
+    'with large texts the last page has the colours of the %s theme',
+    async (scheme) => {
+      jest.mocked(useColorScheme).mockReturnValue(scheme);
+      const proposed_categories = [aCategory(KUBERNETES, 'Kubernetes', { status: 'proposed' })];
+      await show(['Helm'], { fontScale: 2 }, { proposed_categories });
+      await pressCard('Plus tard');
+      await pressCard('Bien rangé');
+      await rises();
+
+      const { colors, onAction } = themeFor(scheme);
+      const page = within(screen.getByTestId('card-deck'));
+      const written = [/^Tout est vu$/, /non traitée/, /^Tout est juste par défaut/].map((text) => {
+        const { color, textAlign } = styleOf(page.getByText(text));
+        return [color, textAlign];
+      });
+      expect(written).toEqual([
+        [colors.text, undefined],
+        [colors.text, undefined],
+        [colors.textMuted, undefined],
+      ]);
+      const finish = page.getByRole('button', { name: 'Terminer la revue' });
+      expect(styleOf(finish).backgroundColor).toBe(colors.action);
+      expect(styleOf(allTexts(finish)[0]!).color).toBe(onAction);
+    },
+  );
 });
 
 describe('The last page says what is left and completes the review', () => {

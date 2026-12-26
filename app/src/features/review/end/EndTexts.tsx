@@ -27,7 +27,7 @@ type Props = Pick<EndProps, 'nothing' | 'untreated' | 'pending' | 'onFinish'> & 
   /** It just took the place of a card: VoiceOver goes to its title. */
   takesFocus: boolean;
   /** On the water of the night: ivory, in the middle. */
-  onNight?: boolean;
+  onWater?: boolean;
 };
 
 /** After the last card: what is left, and « Terminer la revue ». */
@@ -37,12 +37,12 @@ export function EndTexts({
   pending,
   onFinish,
   takesFocus,
-  onNight = false,
+  onWater = false,
 }: Props) {
   const theme = useTheme();
   const title = useFocusWhen(takesFocus);
   const left = untreatedText(untreated);
-  const written = onNight ? ({ color: ON_WATER, textAlign: 'center' } as const) : null;
+  const written = onWater ? ({ color: ON_WATER, textAlign: 'center' } as const) : null;
   const parts = [
     <View
       key="title"
@@ -73,7 +73,7 @@ export function EndTexts({
       label={deckTexts.finish}
       disabled={pending}
       onPress={onFinish}
-      ground={onNight ? 'dark' : undefined}
+      ground={onWater ? 'dark' : undefined}
     />,
   ].filter((part) => part !== null);
   return (

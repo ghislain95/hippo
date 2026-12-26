@@ -150,7 +150,7 @@ export function Night({
           <Wave sea="near" look={look} moves={moves} />
         </View>
         <EntranceScope plays={celebrates} wait={still ? 0 : RISES_MS + TEXTS_MS}>
-          <EndTexts {...texts} takesFocus={reached} onNight />
+          <EndTexts {...texts} takesFocus={reached} onWater />
         </EntranceScope>
       </View>
     </Slide>

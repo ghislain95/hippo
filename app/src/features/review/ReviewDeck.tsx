@@ -29,6 +29,7 @@ import { useScreenReader } from '@/ui/useScreenReader';
 import { ItemButtons, ProposalButton } from './CardButtons';
 import { CategoryDock } from './CategoryDock';
 import type { DeckCard } from './deck';
+import type { EndProps } from './end/EndTexts';
 import { LastPage } from './end/LastPage';
 import { Night } from './end/Night';
 import { useNightfall } from './end/useNightfall';
@@ -95,6 +96,9 @@ const LINES = 104;
 export function ReviewDeck(props: Props) {
   const { subtitle, cards, front, pending, onNight } = props;
   const { onPass, onBack, onCorrect, onShowList } = props;
+  const { nothing, untreated, ended, onEnd, onFinish } = props;
+  // Named one by one: a prop of the deck that the last page does not read would go down to its texts.
+  const end: EndProps = { nothing, untreated, pending, ended, onEnd, onFinish };
   const theme = useTheme();
   const accessibilitySize = useAccessibilityTextSize();
   const headerHeight = useHeaderHeight();
@@ -161,7 +165,7 @@ export function ReviewDeck(props: Props) {
       >
         {night.drawn ? (
           <Night
-            {...props}
+            {...end}
             nightfall={night}
             still={still}
             headerHeight={headerHeight}
@@ -209,7 +213,7 @@ export function ReviewDeck(props: Props) {
             <Card card={shown} takesFocus={takesFocus} {...props} />
           )}
           renderEnd={(takesFocus) =>
-            accessibilitySize ? <LastPage {...props} takesFocus={takesFocus} /> : null
+            accessibilitySize ? <LastPage {...end} takesFocus={takesFocus} /> : null
           }
         />
         {accessibilitySize && card !== undefined ? <Buttons card={card} {...props} /> : null}
