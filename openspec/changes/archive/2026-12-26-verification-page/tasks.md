@@ -11,5 +11,5 @@ Before starting: read RG-21, RG-23, RG-26, proposal.md and design.md (D1 to D3).
 
 ## 2. Integration
 
-- [x] 2.1 `code-reviewer` on the uncommitted diff, twice: its three findings are fixed (the mark of Reddit, the image, the morning edition). `/opsx:verify`: each of the seven scenarios added has its test. Checks run locally: `check-secrets`, `check-docs`, `check-tooling`, `check-openspec`, `lint-api`, `check-schemas`, `check-backend`, `check-infra`. The app, the Swift code and the generated files are not touched: their checks are left to the CI.
+- [x] 2.1 `code-reviewer` on the uncommitted diff, twice: its three findings are fixed (the mark of Reddit, the image, the morning edition). `/opsx:verify`: each of the six scenarios added has its test. Checks run locally: `check-secrets`, `check-docs`, `check-tooling`, `check-openspec`, `lint-api`, `check-schemas`, `check-backend`, `check-infra`. The app, the Swift code and the generated files are not touched: their checks are left to the CI.
 - [x] 2.2 `/dod-check` passes, with `ci-ok` green on the pull request before the merge.
