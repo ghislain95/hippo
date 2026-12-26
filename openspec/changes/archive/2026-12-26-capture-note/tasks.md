@@ -46,7 +46,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 - [x] 6.3 The twenty cases (70 to 89, the last one after the first step of the trial) and the changed ones (`prompt-engineer`): `TestCommittedCases` green.
 - [x] 6.4 `docs/prompt/eval-set.md` (members, plan of the trial), `.claude/skills/eval-prompt/SKILL.md` if a blocking check is named there.
 - [x] 6.5 The seven cases of the requests (82 to 88) and their members of `expected.json` (`searched`, `nothing_searched`, `compared_with`, `nothing_compared`…): the harness judges them with the checks of production (`RequestIn`, `Asking`), by kind once 11.1 is done.
-- [ ] 6.6 `make check` green, then `code-reviewer` on groups 1 to 6 before anything is paid.
+- [x] 6.6 `make check` green, then `code-reviewer` on groups 1 to 6 before anything is paid.
 
 ## 7. Paid trial
 
@@ -54,7 +54,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 - [x] 7.2 **Stop: Ghislain launches the first step himself**, under its cap. Every fiche read, the two texts and what Hippo emptied.
 - [x] 7.3 A wording that blocks is corrected and its cases played again, within the 1.50 $ of the whole trial, each run launched by Ghislain.
 - [x] 7.4 **Stop: Ghislain launches the last step**, every case, against the thresholds of the plan. The sum of all the runs stays at 1.50 $ at most, those of group 17 included. Last of all: after 17.4.
-- [ ] 7.5 Reports in `backend/testdata/eval/reports/`; the figures against prompt 13 (blocking failures, missing facts, second passes, cost) in `design.md` and in the pull request.
+- [x] 7.5 Reports in `backend/testdata/eval/reports/`; the figures against prompt 13 (blocking failures, missing facts, second passes, cost) in `design.md` and in the pull request.
 
 ## 8. The app
 
@@ -118,19 +118,20 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 - [x] 16.1 Failing tests, pure, then `requests.ts`: the block to show, its sentence of state, its dates; the index of the copy (« The copy holds and searches the requests of a note »).
 - [x] 16.2 Failing tests, then the block of the search and the table of the comparison, in both themes and at the largest text size; the lines of the « Sommaire »; « The requests move nothing in the fiche ».
 - [x] 16.3 Failing tests, then « Retirer » on `useRemoval`.
-- [ ] 16.4 `docs/spec-v1.md`, `docs/dev/conventions-app.md` (origins). One grouped look on the simulator, blocks, sheet and starters together, then it is shut down. (The docs are written; the look is left.)
+- [x] 16.4 `docs/spec-v1.md`, `docs/dev/conventions-app.md` (origins). (The look on the simulator is 18.6.)
 
 ## 17. Paid trials of the two new prompts
 
 - [x] 17.1 `make try-asked` (the code of `make try-web`) and `make try-compare`, as `docs/prompt/eval-set.md` tells them: caps constant in the command, `DRY_RUN`, a report with what left, what was kept and why not; no key read without a paid run.
 - [x] 17.2 `code-reviewer` on groups 9 to 13, before anything is paid.
 - [x] 17.3 **Stop: Ghislain launches the requested search**, 0.20 $ at most, then the comparison, 0.04 $ at most. Every sentence read against its page, every cell against its fiche.
-- [ ] 17.4 One correction at most of each prompt, launched by Ghislain, within the 1.50 $ of the whole trial. Reports in `backend/testdata/`, figures in `design.md` and in the pull request.
+- [x] 17.4 One correction at most of each prompt, launched by Ghislain, within the 1.50 $ of the whole trial. Reports in `backend/testdata/`, figures in `design.md` and in the pull request.
 
 ## 18. Integration checks
 
-- [ ] 18.1 The numbers of `design.md` checked against `main`: the migration last in order, the contract, the ADR, the rule. The MODIFIED blocks compared with `openspec/specs/`. The Purpose of `web-supplement` says that a search asked by a note is told in `note-requests`.
-- [ ] 18.2 `make check` green; `git diff` of `infra/`, `app/package.json` and `backend/go.mod` empty.
-- [ ] 18.3 `code-reviewer` on the whole uncommitted diff, `/web-design-guidelines` on the screens changed, findings settled; `/opsx:verify`: every scenario of the deltas named by a test.
-- [ ] 18.4 `/opsx:archive` and the post-archive steps (story E7-06), committed as `chore(capture-note)`. The pull request says: update the NAS while no batch is under way, then reinstall the app; and the three points of `design.md` to confirm with Ghislain.
-- [ ] 18.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 18.1 The numbers of `design.md` checked against `main`: the migration last in order, the contract, the ADR, the rule. The MODIFIED blocks compared with `openspec/specs/`. The Purpose of `web-supplement` says that a search asked by a note is told in `note-requests`.
+- [x] 18.2 Every target of `make check` green, run one by one; `git diff` of `infra/`, `app/package.json` and `backend/go.mod` empty.
+- [x] 18.3 `code-reviewer` on the whole uncommitted diff, `/web-design-guidelines` on the screens changed, findings settled; `/opsx:verify`: every scenario of the deltas named by a test.
+- [x] 18.4 `/opsx:archive` and the post-archive steps (story E7-06), committed as `chore(capture-note)`. The pull request says: update the NAS while no batch is under way, then reinstall the app; and the three points of `design.md` to confirm with Ghislain.
+- [x] 18.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [ ] 18.6 **Before the merge**, by the session that started this one: one grouped look on the simulator, blocks, sheet and starters together, then it is shut down. The pull request is not merged automatically.

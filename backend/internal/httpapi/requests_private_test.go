@@ -20,7 +20,7 @@ import (
 // What leaves the NAS for the requests of a capture note, and the mandatory tests of RG-12 for them
 // (capture-note design D14, D18, D20): from the capture to an AI service that keeps every byte, the
 // extraction worker, the pass and SQLite being real. One subtest per scenario of
-// openspec/changes/capture-note/specs/note-requests, named after it. Every name, text and address is invented.
+// openspec/specs/note-requests, named after it. Every name, text and address is invented.
 
 // requesting is a fixture whose follow-up answers the requests of the notes, compares the fiches and
 // searches the web for them alone: a question of a content would search too.

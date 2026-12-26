@@ -13,7 +13,7 @@ import (
 )
 
 // What a capture note leaves out of a fiche and adds to it, as the API answers it (RG-155,
-// openspec/changes/capture-note): one subtest per scenario of item-analysis (« The two texts follow the
+// openspec/changes/archive/2026-12-26-capture-note): one subtest per scenario of item-analysis (« The two texts follow the
 // analysis, and an addition leaves with its note »), item-reading and offline-sync, named after it. The
 // checks of the two texts are tested in internal/analysis. Fictor is an invented tool.
 

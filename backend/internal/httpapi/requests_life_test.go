@@ -15,7 +15,7 @@ import (
 )
 
 // The life of the requests of a capture note, from the note to the sync, by the real analysis, the real
-// follow-up and the routes (RG-158): one subtest per scenario of openspec/changes/capture-note/specs, named
+// follow-up and the routes (RG-158): one subtest per scenario of openspec/specs, named
 // after it. How a follow-up answers them is in internal/analysis.
 
 // answeredAt is the date of the answer of kind that the item id has.

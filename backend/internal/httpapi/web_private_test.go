@@ -360,7 +360,7 @@ func TestOnlyTheQuestionAndTheFicheLeave(t *testing.T) {
 		}
 	})
 
-	// openspec/changes/capture-note/specs/web-supplement.
+	// openspec/specs/web-supplement.
 	t.Run("The two texts of the note do not leave for the web", func(t *testing.T) {
 		f := newSearching(t)
 		id := f.analysedAll(t, first)[0]

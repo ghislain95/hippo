@@ -395,7 +395,7 @@ func TestRemovedWhilePrivate(t *testing.T) {
 	}
 }
 
-// Requirement « Deleting an item removes it for good » of openspec/changes/capture-note/specs/item-deletion.
+// Requirement « Deleting an item removes it for good » of openspec/specs/item-deletion.
 func TestRequestsOfADeletedItem(t *testing.T) {
 	t.Parallel()
 	const word = "zanzibar"

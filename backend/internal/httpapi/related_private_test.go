@@ -386,7 +386,7 @@ func TestOnlyTheTwoFichesLeave(t *testing.T) {
 		}
 	})
 
-	// openspec/changes/capture-note/specs/related-items.
+	// openspec/specs/related-items.
 	t.Run("The two texts of the note do not leave for a comparison", func(t *testing.T) {
 		f := newComparing(t)
 		f.links(t, addsNothingCited)

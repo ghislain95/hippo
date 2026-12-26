@@ -13,7 +13,7 @@ import (
 )
 
 // The requests of the capture note as a client sees them (RG-158): one subtest per scenario of
-// openspec/changes/capture-note/specs, named after it. The answers are written by storetest.SetRequest,
+// openspec/specs, named after it. The answers are written by storetest.SetRequest,
 // until an analysis and its follow-up write them. Every name and address is invented.
 
 const fictorPage = "https://fictor.example/tarifs"

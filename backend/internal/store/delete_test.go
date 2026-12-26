@@ -229,7 +229,7 @@ func TestDeleteItem(t *testing.T) {
 	})
 
 	// Requirement « Deleting an item removes it for good » of
-	// openspec/changes/capture-note/specs/item-deletion.
+	// openspec/specs/item-deletion.
 	t.Run("What the note left out and added goes with the item", func(t *testing.T) {
 		e := newEditEnv(t)
 		id := e.aboutSomething(t, "Ostie")
