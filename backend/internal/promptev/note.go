@@ -3,6 +3,7 @@ package promptev
 import (
 	"errors"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis"
 	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
@@ -155,7 +156,7 @@ func checkNote(e Expected, a Answer) []Failure {
 			fail(text.member+" vide", "")
 		}
 		for _, piece := range want.texts {
-			if kept != "" && !strings.Contains(kept, strings.ToLower(piece)) {
+			if kept != "" && !startsWord(kept, strings.ToLower(piece)) {
 				fail("texte absent de "+text.member, piece)
 			}
 		}
@@ -166,6 +167,22 @@ func checkNote(e Expected, a Answer) []Failure {
 		}
 	}
 	return failures
+}
+
+// startsWord tells whether text holds piece at the start of a word: « chat » is in « les chats », not in
+// « achat ».
+func startsWord(text, piece string) bool {
+	for from := 0; ; {
+		i := strings.Index(text[from:], piece)
+		if i < 0 {
+			return false
+		}
+		if before, _ := utf8.DecodeLastRuneInString(text[:from+i]); !inWord(before) {
+			return true
+		}
+		_, size := utf8.DecodeRuneInString(text[from+i:])
+		from += i + size
+	}
 }
 
 // NoteCounts are the figures of one model on the texts of the note, over its valid answers to the cases

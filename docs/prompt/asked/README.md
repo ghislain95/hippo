@@ -32,7 +32,7 @@ Celle du [complément web](../web/README.md#structure-dune-requête), à l'octet
 - **Rien d'autre** : ni la note, ni le passage, ni annotations, ni adresse, ni catégorie, ni tags, ni contenu extrait, ni aucune autre fiche (RG-12, RG-92).
 - **Pour un lien dont le contenu a été lu, ou une image.** Jamais pour un élément de forme `note`, un lien seul, un lien sans contenu lu, ni un élément privé.
 
-**Limite connue** : « cherche un cadeau pour Nino » met le prénom dans le passage. Le code le laisse passer, seul le [prompt d'analyse](../system-prompt.md) l'interdit.
+**Limite connue** : un prénom juste après le mot qui demande, « cherche Maud à la gare », ou écrit sans majuscule, reste dans le passage. Le code le laisse passer, seul le [prompt d'analyse](../system-prompt.md) l'interdit. « Cherche un cadeau pour Nino » ne laisse partir que « Cherche un cadeau ».
 
 ## Contrôles de la réponse
 

@@ -2,6 +2,8 @@ package factcheck
 
 import (
 	"maps"
+	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -33,7 +35,7 @@ func BringsBack(leftOut string, item Item, first, second string) bool {
 	}
 	var naming, others []string
 	for _, text := range []string{item.Source, item.Spoken, item.Screen} {
-		on, rest := partsOn(subject, leftOut, text)
+		on, rest := partsOn(subject, leftOut, item.Title, text)
 		naming, others = append(naming, on...), append(others, rest...)
 	}
 	figures := OnlyInNote(strings.Join(naming, "\n"), append(others, first, item.Title)...)
@@ -44,6 +46,8 @@ func BringsBack(leftOut string, item Item, first, second string) bool {
 const (
 	// maxHeading is the length of the longest heading, in characters.
 	maxHeading = 80
+	// listSigns start a line of a list.
+	listSigns = "-–—•*+·👉➡▶✅"
 	// maxParagraph is the length in bytes over which a paragraph is read by its sentences: what a voice says
 	// is one, whatever it is about.
 	maxParagraph = 1_000
@@ -52,22 +56,31 @@ const (
 // partsOn splits text between its parts that tell of subject, the words of leftOut that a fiche lacks, and
 // the others. A part is a line, which the extraction makes of a paragraph, or what stands under a heading of
 // the subject: down to the next heading when it stands alone, else to the end of its block of lines. Nothing
-// tells the level of a heading, so one of a lower level ends the part too.
-func partsOn(subject Words, leftOut, text string) (naming, others []string) {
+// tells the level of a heading, so one of a lower level ends the part too. The title of the item, which the
+// extraction leaves at the top of the content, is no heading of a subject that it names.
+func partsOn(subject Words, leftOut, title, text string) (naming, others []string) {
 	if len(subject.words) == 0 {
 		return nil, []string{text}
 	}
 	named := tellingForms(leftOut)
-	under := false
+	under, top := noHeading, true // the heading of the subject that a block stands under
 	for block := range blocksOf(text) {
-		heading := isHeading(block[0])
-		about := heading && subject.In(block[0]) && mostly(named, block[0])
-		if heading && len(block) == 1 {
-			under = about
+		form := headingOf(block[0])
+		if top && isTitle(block[0], title) {
+			form = noHeading
+		}
+		top = false
+		about := form != noHeading && subject.In(block[0]) && mostly(named, block[0])
+		switch {
+		case len(block) > 1:
+		case about:
+			under = form
+		case form == plainHeading || form == under:
+			under = noHeading
 		}
 		for _, line := range block {
 			switch {
-			case under || about:
+			case under != noHeading || about:
 				naming = append(naming, line)
 			case len(line) <= maxParagraph:
 				naming, others = sorted(subject, line, naming, others)
@@ -79,6 +92,12 @@ func partsOn(subject Words, leftOut, text string) (naming, others []string) {
 		}
 	}
 	return naming, others
+}
+
+// isTitle tells whether line is title, or a part of it beside the name of its site.
+func isTitle(line, title string) bool {
+	line = wordRun(line)
+	return line == wordRun(title) || slices.ContainsFunc(titleParts.Split(title, -1), func(part string) bool { return line == wordRun(part) })
 }
 
 // sorted adds part to naming when it holds a word of subject, else to others.
@@ -106,13 +125,43 @@ func blocksOf(text string) func(yield func([]string) bool) {
 	}
 }
 
-// isHeading tells whether line is written as one: short, its first word with a capital, « macOS », or after a
-// number, and without the sign that ends a sentence. A command alone on its line has none: « brew install ».
-func isHeading(line string) bool {
-	word, _, _ := strings.Cut(line, " ")
+// headingForm is how a heading is written. A plain one ends the part before it. Another ends only a part
+// that a heading of its own form opens: « Lancez : » and « 🔥 Mixez les piments » go on with a part more often than
+// they start one.
+type headingForm int
+
+const (
+	noHeading     headingForm = iota
+	plainHeading              // « La sauce pimentée »
+	colonHeading              // « La sauce pimentée : »
+	numberHeading             // « 2. La sauce pimentée »
+	signHeading               // « ☕ L'espresso », after a picture or a quotation mark
+)
+
+// numbered starts a heading with its number: « 25 g de sucre » and « 1.5 kg » tell a quantity.
+var numbered = regexp.MustCompile(`^\d+[ \x{a0}]?[.)°][ \x{a0}]*\p{L}`)
+
+// headingOf tells how line is written as a heading, noHeading when it is none: it is short, its first word
+// has a capital, « macOS », or its number comes first (numbered), and no sign ends a sentence. A command
+// alone on its line has no capital: « brew install ». The sign of a list makes none: « - Trois piments ».
+func headingOf(line string) headingForm {
+	first, _ := utf8.DecodeRuneInString(line)
 	last, _ := utf8.DecodeLastRuneInString(line)
-	return utf8.RuneCountInString(line) <= maxHeading && !strings.ContainsRune(".,;:!…", last) &&
-		(strings.ContainsFunc(word, unicode.IsUpper) || unicode.IsDigit(rune(word[0])))
+	if utf8.RuneCountInString(line) > maxHeading || strings.ContainsRune(".,;!…", last) || strings.ContainsRune(listSigns, first) {
+		return noHeading
+	}
+	word, _, _ := strings.Cut(strings.TrimLeftFunc(line, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }), " ")
+	switch {
+	case numbered.MatchString(line):
+		return numberHeading
+	case unicode.IsDigit(first), !strings.ContainsFunc(word, unicode.IsUpper):
+		return noHeading
+	case !unicode.IsLetter(first):
+		return signHeading
+	case last == ':':
+		return colonHeading
+	}
+	return plainHeading
 }
 
 // mostly tells whether named holds at least half of the telling words of heading: the title of a page that

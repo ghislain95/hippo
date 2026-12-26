@@ -1,7 +1,6 @@
 package factcheck
 
 import (
-	"iter"
 	"regexp"
 	"slices"
 	"strings"
@@ -12,50 +11,11 @@ import (
 )
 
 // This file finds what a capture note asks Hippo to search or to compare, and judges the question that may
-// leave for it (RG-158). The AI must agree too: a word found here is not enough to search.
+// leave for it (RG-158). The rule is positive (capture-note design D13): a known form asks, everything else
+// asks nothing, since what is wrongly heard could leave for the internet. The AI must agree too.
 
 // MaxQuestionLength is the longest question that may leave, in characters.
 const MaxQuestionLength = 200
-
-// requestWords ask for something that the content may lack, without their accents.
-var requestWords = wordSet("cherche cherches cherchez chercher recherche recherches recherchez rechercher " +
-	"trouve trouves trouvez trouver verifie verifies verifiez verifier regarde regardes regardez regarder " +
-	"renseigne renseignez renseigner ajoute ajoutes ajoutez ajouter complete completes completez completer " +
-	comparing + " mieux combien")
-
-// comparing are the words of a request that ask for a comparison; « par rapport » is one too, in a question.
-const comparing = "compare compares comparez comparer comparaison comparaisons difference differences"
-
-var (
-	comparingWords = wordSet(comparing)
-	relative       = regexp.MustCompile(`(?i)\bpar\s+rapport\b`)
-	// online says that a comparison is to be made with what the web tells.
-	online = regexp.MustCompile(`(?i)\b(?:internet|web|en\s+ligne)\b`)
-	// lookingWords ask to look at something, perhaps at what is compared: they ask for no search beside a
-	// comparison, « regarde la différence avec Parlotte ».
-	lookingWords = wordSet("regarde regardes regardez regarder")
-)
-
-// A word asks at the head of its clause: first of its sentence, or after one of these.
-var (
-	// clauseMarks end a clause inside a sentence.
-	clauseMarks = ",;:(«“\"/|"
-	linking     = wordSet("et puis")
-	// leads ask politely for the verb after them, or carry a noun: « fais une recherche ».
-	leads = []string{
-		" peux tu ", " tu peux ", " pourrais tu ", " tu pourrais ", " pouvez vous ", " vous pouvez ", " pourriez vous ", " merci de ",
-		" il faudrait ", " faudrait ", " il faut ", " que tu ", " dis moi ", " stp ", " svp ", " fais une ", " fais la ", " faire une ", " quoi la ",
-	}
-	// toDo are the infinitives that ask after « à »: « à regarder » is a plan of the user.
-	toDo = wordSet("comparer chercher rechercher")
-	// whichOne comes before « différence » alone.
-	whichOne = wordSet("quelle quelles")
-	// better comes before « mieux », which tells more often how something or someone is: « Maud va mieux ».
-	better = []string{" y a ", " y a t il "}
-	// toHimself are the pronouns that a finite verb takes after a lead: « Fictor se trouve à Brest » asks
-	// nothing.
-	toHimself = wordSet("me m nous")
-)
 
 // The kinds of a request (RG-158).
 const (
@@ -63,28 +23,92 @@ const (
 	RequestCompare = "compare"
 )
 
-// accentedRequests are those of requestWords that have accents, as they are written: with others, or with
-// some where these have none, the letters tell the past, « trouvé », « vérifié ».
-var accentedRequests = wordSet("vérifie vérifies vérifiez vérifier complète complètes complétez compléter différence différences")
-
-var (
-	// refusing words turn the request after them over, with a pronoun between or not: « ne me cherche ».
-	refusing = wordSet("ne n sans pas jamais")
-	// refused words turn the request before them over: « cherche pas ».
-	refused  = wordSet("pas rien jamais")
-	pronouns = wordSet("me m te t se s le la l les lui leur nous vous y en")
+// The words that ask, without their accents.
+const (
+	seekingWords   = "cherche cherches cherchez chercher"
+	comparingWords = "compare compares comparez comparer comparaison comparaisons difference differences"
+	finding        = "trouve trouves trouvez trouver verifie verifies verifiez verifier regarde regardes regardez regarder " +
+		"ajoute ajoutes ajoutez ajouter complete completes completez completer recherche recherches recherchez rechercher " +
+		"renseigne renseignez renseigner"
+	fewWords = "deux trois quatre cinq six sept huit neuf dix"
 )
 
 var (
+	seeking   = wordSet(seekingWords)   // they ask whatever follows, « Cherche prix », but for companions
+	comparing = wordSet(comparingWords) // they ask for a comparison, as « par rapport »
+	// requestWords add the verbs that ask before a complement alone (opens), and « combien », « y a mieux ».
+	requestWords = wordSet(seekingWords + " " + comparingWords + " " + finding + " mieux combien")
+	// accentedRequests are those that have accents, as they are written: with others, or with some where these
+	// have none, the letters tell the past, « trouvé », « vérifié ».
+	accentedRequests = wordSet("vérifie vérifies vérifiez vérifier complète complètes complétez compléter différence différences")
+)
+
+// What stands before a word that asks: it stands at the head of its clause, or after one of these.
+var (
+	linking = wordSet("et puis")
+	// clauseMark parts two clauses; a comma or a colon inside a number does not.
+	clauseMark = regexp.MustCompile(`[;()«“"/|…]|\.{2,}|[,:](?:[^0-9]|$)`)
+	// leads carry a word that asks, an infinitive too, or « faire une » and a noun. « Il faut » is none: it plans.
+	leads = []string{
+		" dis moi ", " stp ", " svp ", " fais ", " fais moi ", " quoi ", " aimerais que tu ", " voudrais que tu ", " veux que tu ",
+		" peux tu ", " tu peux ", " pourrais tu ", " tu pourrais ", " pouvez vous ", " vous pouvez ", " pourriez vous ", " merci de ",
+	}
+	// better come before « mieux », which tells more often how someone is: « Maud va mieux ».
+	better = []string{" y a ", " y a t il "}
+	// inside may stand between a lead and its word: « tu peux me trouver », « fais une recherche ».
+	inside = wordSet("me m te t se s le la l les lui leur nous vous y en une des quelle quelles")
+	// refusing and refused turn a request over, before and after it: « sans comparer », « cherche pas ».
+	refusing = wordSet("ne n sans pas jamais aucune")
+	refused  = wordSet("pas rien jamais")
+)
+
+// What follows a verb that asks.
+var (
+	// companions bring someone rather than a thing to find, and his tell of the user right after them.
+	companions = wordSet("avec pour chez")
+	his        = wordSet("mon ma mes moi nous notre nos")
+	// hollow words say nothing of what to find: « regarde ça ce soir avec Jeanne ».
+	hollow = wordSet("ca cela le la les l un une du " + fewWords + " tout tous ce cet cette aussi ensemble vite encore plus tard d abord apres temps moment creneau " +
+		"minute minutes soir midi matin aprem week end weekend semaine prochain prochaine demain aujourd hui lundi mardi mercredi jeudi vendredi samedi dimanche")
+	// passing words may stand before the complement: « renseigne-toi sur », « trouve tous les avis ».
+	passing = wordSet("toi moi vous nous aussi plutot donc juste vite tout tous toute toutes")
+	// openers start a complement. The last ones are what pages lack, without its article.
+	openers = wordSet("le la les l un une des du " + fewWords + " son sa ses leur leurs ce cet cette ces quel quelle quels quelles lequel laquelle mieux moins plus sur internet " +
+		"prix tarif tarifs avis date dates version versions alternative alternatives adresse horaires taille poids dimensions duree auteur marque " +
+		"modele modeles notice documentation doc infos")
+	// indirect start a question, which asks nothing about someone: « regarde si Maud vient ».
+	indirect = wordSet("si s qui combien comment pourquoi quand")
+	// governing come before a « c'est » that belongs to the request: « vérifie si c'est fait en Suisse ».
+	governing = wordSet("si que qui ou combien comment pourquoi quand quoi")
+	// figures count what to find: « trouve 3 alternatives ».
+	figures = regexp.MustCompile(`^\s*[0-9]+\s+$`)
+)
+
+// The forms of a question about a thing: « Idée cadeau pour Maman ? » has none.
+var (
+	interrogative = wordSet("quel quelle quels quelles lequel laquelle lesquels lesquelles quoi combien comment pourquoi existe existent")
+	// itself and then ofThing: « ça tient au gel ? », « que vaut ce modèle ? ».
+	itself  = wordSet("ca cela que")
+	ofThing = wordSet("sert marche tient vaut coute fonctionne change contient pese mesure dure")
+	third   = wordSet("il elle ils elles on ce") // after a hyphen: « veux-tu » asks someone
+	// noName have a capital when they open a question, « Vendu où ? », or always, and are no name.
+	noName = wordSet("vendu vendue fabrique fabriquee dispo disponible acheter sorti sortie ouvert compatible livraison web google")
+)
+
+// The marks of a note, and the words that end no sentence.
+var (
+	// aside starts what the user adds to his request: « Cherche le prix, c'est pour Maud ».
+	aside = regexp.MustCompile(`(?i),\s*(?:j['’]|(?:c['’ ]?est|pour|avec|chez|je|on|nous|mon|ma|mes)(?:\P{L}|$))|[\s,](?:car|parce)(?:\P{L}|$)`)
+	// dangling words end a passage that another one follows.
+	dangling = regexp.MustCompile(`(?i)(?:[\s,]+(?:et|puis))+[\s,]*$`)
+	// onWeb says that a comparison is to be made with what the web tells.
+	onWeb    = regexp.MustCompile(`(?i)\s*(?:\bsur\s+(?:le\s+)?)?\b(?:internet|web|en\s+ligne)\b`)
 	noteWord = regexp.MustCompile(`[\p{L}\p{M}]+`)
 	// noteMarks end a sentence of a note, with the quotation marks that close after them. A dash between two
 	// spaces is one: it follows the date of a part of the note (RG-04) too.
 	noteMarks = regexp.MustCompile(`[.!?…;]+(?:[ \x{a0}\x{202f}]?[»”")])*|[\n\x{2028}\x{2029}]|\s[-–—]\s`)
 	// titleParts stand between a title and the name of its site.
 	titleParts = regexp.MustCompile(`\s[|·–—-]\s`)
-)
-
-var (
 	// cutWords are written with a dot that ends no sentence before a number or a small letter: « nov. 2026 ».
 	cutWords = wordSet("janv fevr avr juil sept oct nov dec env")
 	// titles are written with a dot that ends no sentence before a name: « M. Fictor ».
@@ -95,42 +119,60 @@ var (
 const hiddenAddress = "\x00"
 
 // RequestIn returns the passages of note, a capture note, that ask for something, one a line, "" when there
-// is none. A passage goes from the first word of a request, at the head of its clause, to the end of its
-// sentence, or to a semicolon, a parenthesis or a dash before; a question without such a word is one whole.
-// A sentence that sources, the content and the title of the item, hold word for word is none: the share
-// extension may have written it (RG-01).
+// is none. A passage goes from the word that asks to the next one that does, to the end of its sentence, or
+// to what cut leaves out. The questions of the note count when nothing asks to search. sources, the content
+// and the title of the item, tell the sentences copied from the page, which ask nothing (the share extension
+// may have written them, RG-01), and the names that are no secret of the user: never a title that the AI may
+// have written, since it read the note.
 func RequestIn(note string, sources ...string) string {
 	note = visible(note)
-	hidden := withoutAddressWords(note)
 	page := pageOf(sources)
+	request := page.requestsIn(note, false)
+	if RequestOf(RequestWeb, request) == "" {
+		request = page.requestsIn(note, true)
+	}
+	return request
+}
+
+// requestsIn is RequestIn, with the questions of note or without them.
+func (p page) requestsIn(note string, questions bool) string {
+	hidden := withoutAddressWords(note)
 	var passages []string
 	for start, end := 0, 0; start < len(note); start = end {
 		end = noteSentenceEnd(hidden, start)
-		from, to := start, end
-		if at, asks := requestStart(hidden[start:end]); asks {
-			from += at
-			if stop := strings.IndexAny(hidden[from:end], "()"); stop >= 0 {
-				to = from + stop
-			}
-		} else if !isQuestion(hidden[start:end]) {
+		sentence := wordsOf(hidden[start:end])
+		if p.holds(sentence.text) {
 			continue
 		}
-		if !page.holds(hidden[start:end]) && !page.holds(hidden[from:to]) {
-			passages = append(passages, strings.Trim(note[from:to], " \t\r\n\u00a0\u202f\u2028\u2029;-–—"))
+		found := sentence.requests(p)
+		if len(found) == 0 && questions {
+			found = sentence.question(p)
+		}
+		for _, at := range found {
+			if p.holds(sentence.text[at[0]:]) {
+				break // « À lire : trouve le meilleur NAS », the title of the page
+			}
+			passage, kept := note[start+at[0]:start+at[1]], wordsOf(sentence.text[at[0]:at[1]])
+			if p.holds(kept.text) {
+				continue
+			}
+			if kept.compares() && onWeb.MatchString(kept.text) && p.namesIn(kept, 0, len(kept.at)) {
+				passage = onWeb.ReplaceAllString(passage, "") // the name is for the fiches alone
+			}
+			passages = append(passages, strings.Trim(passage, " \t\r\n\u00a0\u202f\u2028\u2029,:;-–—"))
 		}
 	}
 	return strings.Join(passages, "\n")
 }
 
 // RequestOf returns the passages of request, as RequestIn gives them, that ask for a comparison, all of them
-// when none does; or those for the web, "" when there is none: a passage that only compares is not one, so
-// that the name of a fiche to compare, perhaps a private one, is no word of a search. A passage that asks for
-// both, or that names the web, is of both kinds.
+// when none does; or those for the web, "" when there is none: a passage that compares is not one, unless it
+// names the web, so that the name of a fiche to compare, perhaps a private one, is no word of a search.
 func RequestOf(kind, request string) string {
 	var ofKind []string
 	for passage := range strings.SplitSeq(request, "\n") {
-		hidden := withoutAddressWords(passage)
-		if comparison := compares(hidden); comparison == (kind == RequestCompare) || comparison && searches(hidden) {
+		words := wordsOf(withoutAddressWords(passage))
+		if compared := words.compares(); compared == (kind == RequestCompare) || compared && onWeb.MatchString(words.text) {
 			ofKind = append(ofKind, passage)
 		}
 	}
@@ -138,26 +180,6 @@ func RequestOf(kind, request string) string {
 		return request
 	}
 	return strings.Join(ofKind, "\n")
-}
-
-// compares tells whether passage, whose addresses are hidden, names a comparison, wherever it does.
-func compares(passage string) bool {
-	for asked := range asking(passage) {
-		if comparingWords[asked.word] {
-			return true
-		}
-	}
-	return relative.MatchString(passage)
-}
-
-// searches tells whether passage, whose addresses are hidden, asks for a search too, or names the web.
-func searches(passage string) bool {
-	for asked := range asking(passage) {
-		if asked.leads && !comparingWords[asked.word] && !lookingWords[asked.word] {
-			return true
-		}
-	}
-	return online.MatchString(passage)
 }
 
 // Asking is a request of a capture note, to judge the question that the AI wrote for it.
@@ -223,7 +245,7 @@ func noteSentenceEnd(text string, start int) int {
 			return end
 		case marks != "." && saysNothingYet(text[start:from]):
 			continue // « Cherche… le prix »
-		case marks == "." && (startsWord(rest) || endsShortened(text[start:from], rest)):
+		case marks == "." && (rest != "" && strings.TrimLeftFunc(rest, unicode.IsSpace) == rest || endsShortened(text[start:from], rest)):
 			continue // « 3.5 », « nov. 2026 »
 		}
 		return end
@@ -233,22 +255,12 @@ func noteSentenceEnd(text string, start int) int {
 
 // saysNothingYet tells whether sentence, cut by an ellipsis, asks for something without saying what.
 func saysNothingYet(sentence string) bool {
-	at, asks := requestStart(sentence)
-	if !asks {
-		return false
+	words := wordsOf(sentence)
+	last := len(words.at) - 1
+	for last >= 0 && common[words.folded(last)] {
+		last--
 	}
-	for word := range tellingWords(sentence[at:]) {
-		if !requestWords[word] {
-			return false
-		}
-	}
-	return true
-}
-
-// startsWord tells whether rest, after a dot, goes on without a space.
-func startsWord(rest string) bool {
-	r, size := utf8.DecodeRuneInString(rest)
-	return size > 0 && !unicode.IsSpace(r)
+	return last >= 0 && requestWords[words.asking(last)] && words.folded(last) != "mieux"
 }
 
 // endsShortened tells whether the dot between before and rest is that of a shortened word.
@@ -259,70 +271,142 @@ func endsShortened(before, rest string) bool {
 	return cutWords[word] && (unicode.IsDigit(next) || unicode.IsLower(next)) || titles[word] && unicode.IsUpper(next)
 }
 
-// requestStart returns the offset of the first word of sentence that asks for something at the head of its
-// clause.
-func requestStart(sentence string) (int, bool) {
-	for asked := range asking(sentence) {
-		if asked.leads {
-			return asked.start, true
+// sentenceWords are the words of a sentence, or of a part of one, whose addresses are hidden.
+type sentenceWords struct {
+	text string
+	at   [][]int
+}
+
+func wordsOf(text string) sentenceWords {
+	return sentenceWords{text, noteWord.FindAllStringIndex(text, -1)}
+}
+
+// written is the word i in lower case, "" after the last one; folded is without its accents too.
+func (w sentenceWords) written(i int) string {
+	if i >= len(w.at) {
+		return ""
+	}
+	return strings.ToLower(naming.NFC(w.text[w.at[i][0]:w.at[i][1]]))
+}
+
+func (w sentenceWords) folded(i int) string { return naming.CategoryKey(w.written(i)) }
+
+// asking is the word i, folded, when it is one of requestWords, "" otherwise.
+func (w sentenceWords) asking(i int) string {
+	written, folded := w.written(i), w.folded(i)
+	if !requestWords[folded] || written != folded && !accentedRequests[written] {
+		return ""
+	}
+	return folded
+}
+
+// gap is what stands between the words i and i+1; joined tells whether it is an ellipsis or a hyphen at most.
+func (w sentenceWords) gap(i int) string { return w.text[w.at[i][1]:w.at[i+1][0]] }
+
+func (w sentenceWords) joined(i int) bool {
+	return i >= 0 && i+1 < len(w.at) && strings.Trim(w.gap(i), " \t\u00a0\u202f-'’….") == ""
+}
+
+// next is the word after i, folded, "" when something parts them.
+func (w sentenceWords) next(i int) string {
+	if !w.joined(i) {
+		return ""
+	}
+	return w.folded(i + 1)
+}
+
+// landing is the first word from i on that says something, "" without any.
+func (w sentenceWords) landing(i int) string {
+	for hollow[w.folded(i)] {
+		i++
+	}
+	return w.folded(i)
+}
+
+// hyphened tells whether a hyphen joins the words i and i+1.
+func (w sentenceWords) hyphened(i int) bool {
+	return i+1 < len(w.at) && strings.ContainsAny(w.gap(i), "-‐‑")
+}
+
+// clauses are the first word of each clause and the one after its last.
+func (w sentenceWords) clauses() [][2]int {
+	var clauses [][2]int
+	first := 0
+	for i := 1; i <= len(w.at); i++ {
+		if i == len(w.at) || linking[w.folded(i-1)] || clauseMark.MatchString(w.gap(i-1)) {
+			clauses = append(clauses, [2]int{first, i})
+			first = i
 		}
 	}
-	return 0, false
+	return clauses
 }
 
-// askingWord is a word of a sentence that may ask: where it starts, without its case nor its accents, and
-// whether it leads its clause.
-type askingWord struct {
-	start int
-	word  string
-	leads bool
-}
-
-// asking yields the words of sentence that may ask for something and that no negation turns over.
-func asking(sentence string) iter.Seq[askingWord] {
-	words := noteWord.FindAllStringIndex(sentence, -1)
-	word := func(i int) string { return strings.ToLower(naming.NFC(sentence[words[i][0]:words[i][1]])) }
-	joined := func(i int) bool { // words i and i+1, without punctuation between them
-		return i >= 0 && i+1 < len(words) && strings.Trim(sentence[words[i][1]:words[i+1][0]], " \t\u00a0\u202f-'’") == ""
-	}
-	return func(yield func(askingWord) bool) {
-		for i := range words {
-			written := word(i)
-			folded := naming.CategoryKey(written)
-			if !requestWords[folded] || written != folded && !accentedRequests[written] {
+// requests returns where the requests of w, a sentence, stand: one a clause at most.
+func (w sentenceWords) requests(p page) [][2]int {
+	var found [][2]int
+	for _, clause := range w.clauses() {
+		for i := clause[0]; i < clause[1]; i++ {
+			first, asks := w.asks(clause, i, p)
+			if !asks {
 				continue
 			}
-			before, own := i-1, i-1 // the words before its pronouns, and before those of a request
-			for joined(before) && pronouns[word(before)] {
-				before--
+			if n := len(found); n > 0 {
+				found[n-1][1] = w.at[clause[0]][0]
 			}
-			if joined(before) && refusing[word(before)] || joined(i) && refused[word(i+1)] {
-				continue
-			}
-			infinitive := strings.HasSuffix(folded, "er")
-			for joined(own) && (toHimself[word(own)] || infinitive && pronouns[word(own)]) {
-				own--
-			}
-			leads := own < 0 || !joined(own) && strings.ContainsAny(sentence[words[own][1]:words[own+1][0]], clauseMarks)
-			if !leads && joined(own) {
-				leads = leadsTo(folded, wordRun(sentence[:words[own][1]]))
-			}
-			if folded == "mieux" {
-				leads = endsWith(wordRun(sentence[:words[i][0]]), better)
-			}
-			if !yield(askingWord{start: words[i][0], word: folded, leads: leads}) {
-				return
-			}
+			found = append(found, [2]int{w.at[first][0], len(w.text)})
+			break
 		}
 	}
+	for i, at := range found {
+		found[i][1] = at[0] + p.cut(w.text[at[0]:at[1]])
+	}
+	return found
 }
 
-// leadsTo tells whether before, the words that come before word without a mark between them, put it at the
-// head of its clause.
-func leadsTo(word, before string) bool {
-	fields := strings.Fields(before)
-	last := fields[len(fields)-1]
-	return linking[last] || last == "a" && toDo[word] || whichOne[last] && comparingWords[word] || endsWith(before, leads)
+// asks tells whether the word i of clause asks for something, and from which word on.
+func (w sentenceWords) asks(clause [2]int, i int, p page) (first int, asks bool) {
+	word := w.asking(i)
+	switch {
+	case w.relates(i):
+		return clause[0], true
+	case word == "" || w.negated(i):
+		return i, false
+	case comparing[word] && strings.Contains(w.text, "?"):
+		return clause[0], true
+	case word == "mieux":
+		return i, endsWith(w.run(clause[0], i), better)
+	case !w.leads(clause[0], i):
+		return i, false
+	case isNoun(word):
+		return clause[0], true
+	case seeking[word]:
+		return i, !companions[w.landing(i+1)]
+	case word == "combien":
+		return i, !p.namesIn(w, i, clause[1]) // « Combien je dois à Marc ? »
+	}
+	return i, comparing[word] || w.opens(i, clause[1], p)
+}
+
+// isNoun tells whether word, one of comparing, is a noun, which an article may precede.
+func isNoun(word string) bool { return comparing[word] && !strings.HasPrefix(word, "compare") }
+
+// leads tells whether the word i stands at the head of its clause, or after a lead. An infinitive but
+// « chercher » and « comparer » only plans there: « trouver un moment avec Jeanne ».
+func (w sentenceWords) leads(clause, i int) bool {
+	own, word := i, w.folded(i)
+	for own > clause && inside[w.folded(own-1)] {
+		own--
+	}
+	switch toDo := seeking[word] || comparing[word]; {
+	case i == clause && (toDo || !strings.HasSuffix(word, "er")), own == clause && isNoun(word), toDo && i == clause+1 && w.folded(clause) == "a":
+		return true
+	}
+	return endsWith(strings.TrimSuffix(w.run(clause, own), "faire "), leads)
+}
+
+// run is the wordRun of the words from first to the one before end.
+func (w sentenceWords) run(first, end int) string {
+	return wordRun(w.text[w.at[first][0]:w.at[end][0]])
 }
 
 // endsWith tells whether run, as wordRun gives it, ends with one of ends.
@@ -330,11 +414,152 @@ func endsWith(run string, ends []string) bool {
 	return slices.ContainsFunc(ends, func(end string) bool { return strings.HasSuffix(run, end) })
 }
 
-// isQuestion tells whether sentence, whose addresses are hidden, is a question: the « ? » inside an address
-// makes none.
-func isQuestion(sentence string) bool {
-	before, _, found := strings.Cut(sentence, "?")
-	return found && noteWord.MatchString(before)
+// opens tells whether a complement follows the verb i, « le prix », « s'il existe », and not only a moment.
+// The clause of the verb ends before the word end.
+func (w sentenceWords) opens(i, end int, p page) bool {
+	finds := strings.HasPrefix(w.folded(i), "trouve")
+	for passing[w.next(i)] {
+		i++
+	}
+	word, after, landing := w.next(i), w.next(i+1), w.landing(i+1)
+	switch {
+	case landing == "" || companions[landing]:
+		return false
+	case itself[word] || inside[word] && w.hyphened(i): // « trouve-le moins cher »
+		return after == "moins" || after == "plus" || after == "ailleurs" || after == "en" && (finds || w.next(i+2) == "ligne") ||
+			word == "en" && (after == "un" || after == "une")
+	case word == "en", word == "d":
+		return after == "ligne" || after == "autre" || after == "autres"
+	case word == "ou":
+		return w.written(i+1) == "où"
+	case word == "combien":
+		return !p.namesIn(w, i+2, end)
+	case indirect[word]:
+		return !p.unknown(w, i+2)
+	}
+	return openers[word] || word == "quelque" && after == "chose" || figures.MatchString(w.gap(i))
+}
+
+// negated tells whether the word i is turned over: « sans le comparer ».
+func (w sentenceWords) negated(i int) bool {
+	before := i - 1
+	for w.joined(before) && inside[w.folded(before)] {
+		before--
+	}
+	return w.joined(before) && refusing[w.folded(before)] || refused[w.next(i)]
+}
+
+func (w sentenceWords) relates(i int) bool { return w.folded(i) == "par" && w.next(i) == "rapport" }
+
+// compares tells whether w names a comparison, wherever it does.
+func (w sentenceWords) compares() bool {
+	for i := range w.at {
+		if w.relates(i) || comparing[w.asking(i)] && !w.negated(i) {
+			return true
+		}
+	}
+	return false
+}
+
+// question returns where the question of w, a sentence, stands: from the start of its last clause that has
+// the form of one, so that its verb may leave, to its mark. One that names someone asks nothing.
+func (w sentenceWords) question(p page) [][2]int {
+	mark := strings.IndexByte(w.text, '?')
+	for _, clause := range slices.Backward(w.clauses()) {
+		for i := clause[0]; mark >= 0 && i < clause[1]; i++ {
+			first := clause[0]
+			if !w.questions(first, i) {
+				continue
+			}
+			if i == 1 && !w.hyphened(1) && p.unknown(w, 0) {
+				first = 1 // « Maud quelle taille ? »: the capital of a first word tells nothing, it stays out
+			}
+			from := w.at[first][0]
+			passage, _, _ := strings.Cut(w.text[from:mark+1], "(")
+			asked := wordsOf(w.text[:from+len(passage)])
+			// The verb of an inversion may open the sentence: « Coupe-t-il bien ? ».
+			if w.folded(first) == "pourquoi" && w.next(first) == "pas" || p.namesIn(asked, max(first, 1-i), len(asked.at)) {
+				return nil
+			}
+			return [][2]int{{from, from + p.cut(passage)}}
+		}
+	}
+	return nil
+}
+
+// questions tells whether the word i makes a question of the clause that starts at the word clause.
+func (w sentenceWords) questions(clause, i int) bool {
+	word, next := w.folded(i), w.next(i)
+	switch {
+	case interrogative[word], w.written(i) == "où", itself[word] && ofThing[next], word == "y" && next == "a",
+		word == "est" && next == "ce" && strings.HasPrefix(w.next(i+1), "qu"):
+		return true
+	case word == "c" && next == "est" && i == clause: // « C'est pour Maud ? » tells for whom
+		landing := w.landing(i + 2)
+		return landing != "" && !companions[landing]
+	}
+	return w.hyphened(i) && (third[w.folded(i+1)] || w.folded(i+1) == "t" && w.hyphened(i+1) && third[w.folded(i+2)])
+}
+
+// cut returns the length of what a passage keeps: neither what a parenthesis adds, nor what tells of the user
+// (aside), nor, but in a comparison, a clause after the first that names someone, « et envoie-le à Marc »,
+// nor for whom or with whom it is, « cherche un vélo pour Nino ».
+func (p page) cut(passage string) int {
+	if at := strings.IndexAny(passage, "()"); at >= 0 {
+		passage = passage[:at]
+	}
+	if at := aside.FindStringIndex(passage); at != nil {
+		passage = passage[:at[0]]
+	}
+	words := wordsOf(passage)
+	if !words.compares() {
+		passage = passage[:p.nameless(words)]
+	}
+	return len(dangling.ReplaceAllString(passage, ""))
+}
+
+// nameless returns the length of what comes in w before what names someone.
+func (p page) nameless(w sentenceWords) int {
+	for n, clause := range w.clauses() {
+		if n > 0 && p.namesIn(w, clause[0], clause[1]) {
+			return w.at[clause[0]][0]
+		}
+		adds := -1 // the word that starts what the clause adds
+		for i := clause[0]; i < clause[1]; i++ {
+			switch word := w.folded(i); {
+			case word == "c" && w.next(i) == "est" && i > clause[0] && !governing[w.folded(i-1)]:
+				adds = i // « Cherche le prix c'est l'anniv de Léa »
+			case companions[word] && (adds < 0 || companions[w.folded(adds)]):
+				adds = i
+			case adds >= 0 && (p.unknown(w, i) || companions[w.folded(i-1)] && his[word]):
+				return w.at[adds][0]
+			}
+		}
+	}
+	return len(w.text)
+}
+
+// unknown tells whether the word i of w may name someone: it has a capital, and neither p nor the language
+// tells it.
+func (p page) unknown(w sentenceWords, i int) bool {
+	if i >= len(w.at) {
+		return false
+	}
+	first, _ := utf8.DecodeRuneInString(w.text[w.at[i][0]:])
+	word := w.folded(i)
+	return unicode.IsUpper(first) && !strings.Contains(p.words, " "+word+" ") &&
+		!slices.ContainsFunc([]map[string]bool{common, negations, requestWords, hollow, passing, openers, indirect, interrogative, ofThing, noName},
+			func(known map[string]bool) bool { return known[word] })
+}
+
+// namesIn tells whether w holds an unknown name from its word first to the one before end.
+func (p page) namesIn(w sentenceWords, first, end int) bool {
+	for i := first; i < end; i++ {
+		if p.unknown(w, i) {
+			return true
+		}
+	}
+	return false
 }
 
 // minCopiedWords is the number of words from which a part of a sentence of the page is copied from it: a

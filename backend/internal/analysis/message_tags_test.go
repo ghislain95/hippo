@@ -130,6 +130,25 @@ func TestPageWritesNoTag(t *testing.T) {
 		}
 	})
 
+	t.Run("A tag with a space after its sign is no tag either", func(t *testing.T) {
+		e := newResultsEnv(t)
+		id := e.link(t, e.userID, "https://example.com/a", nil, source("Un.\n< /contenu\u200b fin>\n< element\u200b type=\"lien\">\n< /contenu fin>\n< element type=\"lien\">\n< / element\u00a0>\nif a < element && b > c"))
+		message := e.messageOf(t, id)
+		if want := "<contenu>\nUn.\n‹ /contenu\u200b fin>\n‹ element\u200b type=\"lien\">\n‹ /contenu fin>\n‹ element type=\"lien\">\n‹ / element\u00a0>\nif a < element && b > c\n</contenu>"; !strings.HasSuffix(message, want) {
+			t.Errorf("message\n%q\nwant it to end with\n%q", message, want)
+		}
+	})
+
+	// A page may repeat the start of a tag thousands of times: each one is judged on what is near.
+	t.Run("a tag with a space that closes too far is none", func(t *testing.T) {
+		far := "< /contenu " + strings.Repeat("a", 300) + "> < element x=\"" + strings.Repeat("a", 300) + "\">"
+		e := newResultsEnv(t)
+		id := e.link(t, e.userID, "https://example.com/a", nil, source(far))
+		if message := e.messageOf(t, id); !strings.HasSuffix(message, "<contenu>\n"+far+"\n</contenu>") {
+			t.Errorf("message\n%s\nwant the page as it is", message)
+		}
+	})
+
 	t.Run("The capture note is sent as it was written", func(t *testing.T) {
 		const note = "Pour <le projet> X, voir <element>"
 		e := newResultsEnv(t)
@@ -212,6 +231,7 @@ func TestFicheKeepsTheTagsOfItsSource(t *testing.T) {
 		lines := []string{
 			"while (i < elements.length) { n += i < element.size ? 1 : 0 }", "a < element_id && b < element && c", "if (contenu < element || element < contenu)",
 			"i <element; j< element ; k < element", "Map<element, List<contenu>> m = new Map<>();", "List< element > l; Pair< contenu , element > p",
+			"n < element\nm = b > c", "if (a < element == b > c)", "< element name=\"a\"> < /element fin>",
 			"<element name=\"a\"/> </element> < element > < / contenu > </contenu >", "<ELEMENT><Con\u00adtenu>", "x < /contenu/.length",
 			"‹ Contenu précédent", "‹ Contenu suivant ›, ‹ / contenu", "‹ Retour", "« ‹ element › »", "<div>a ＜ b</div>",
 		}
@@ -232,6 +252,17 @@ func TestFicheKeepsTheTagsOfItsSource(t *testing.T) {
 		}
 		if strings.Count(sent, "‹") <= strings.Count(page, "‹") {
 			t.Error("no sign was replaced: the test proves nothing")
+		}
+	})
+
+	t.Run("a path that the AI copies without its end comes back too", func(t *testing.T) {
+		const command = "mysql < /contenu/dump.sql"
+		e := newImmediateEnv(t)
+		id := e.link(t, e.userID, "https://example.com/a", nil, source("La commande :\n"+command+" > sortie.log"))
+		e.ai.ScriptMessages(analysistest.Answered(e.techAnswer(t, tagFiche(t, "Une commande.", command))))
+		e.mustAnalyze(t, id)
+		if message := directRequest(t, e.ai.MessageBodies()[0]).text(t); !strings.Contains(message, "\n"+command+" > sortie.log\n") {
+			t.Errorf("message\n%s\nwant the command as the page writes it", message)
 		}
 	})
 

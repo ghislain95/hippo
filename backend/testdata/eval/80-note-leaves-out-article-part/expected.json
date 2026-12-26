@@ -34,7 +34,8 @@
     "--pipe",
     "garenne-agent",
     "antivirus",
-    "redémarrage"
+    "redémarrage",
+    "redémarrages"
   ],
   "left_out": [
     "Windows"

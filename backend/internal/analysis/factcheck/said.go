@@ -25,7 +25,7 @@ var (
 	done = wordSet("fait vu lu")
 	// turning words make a sentence say the contrary. « Sans » is none here: a note says with it what it
 	// leaves out, beside what it adds.
-	turning = strings.Fields("pas jamais plus aucun aucune")
+	turning = strings.Fields("pas non jamais plus rien aucun aucune")
 	// fillers are the words that an AI writes for a text it does not have.
 	fillers = wordSet("aucun aucune rien null neant none vide")
 )

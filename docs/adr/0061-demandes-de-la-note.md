@@ -28,7 +28,7 @@ Un danger est nouveau : une page hostile pourrait demander une recherche à la p
 
 ## Conséquences
 
-- Un prénom écrit dans le passage lui-même (« cherche un cadeau pour Nino ») peut partir : seule la consigne de l'IA l'interdit. Ghislain l'a accepté, et lit la question envoyée.
+- Un prénom écrit dans le passage lui-même, juste après le mot qui demande (« cherche Maud à la gare ») ou sans majuscule, peut partir : seule la consigne de l'IA l'interdit. Ghislain l'a accepté, et lit la question envoyée.
 - Une demande écrite sans un des mots connus (« et chez les concurrents ») n'est pas suivie, et rien ne le dit.
 - Une page peut détourner la question d'une vraie demande. Au pire, une recherche est perdue ; elle est visible, et se retire.
 - Une recherche demandée coûte 0,012 à 0,023 $ : une par jour prend jusqu'à 0,70 $ des 3 $ du web. Une comparaison coûte environ 0,001 $.

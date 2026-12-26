@@ -3,6 +3,7 @@ package analysis
 import (
 	"bytes"
 	"encoding/json"
+	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -17,11 +18,21 @@ var messageTags = []string{
 	"element", "contenu", "transcription", "ecran_ecrit", "ecran_montre", "fiche_actuelle", "passages_manquants", "referentiel",
 }
 
+// What follows the name of a block in a tag whose sign has a space after it, down to its « > » in any
+// writing: nothing in an opening tag, or an attribute on its line; in a closing one, what a space separates
+// from the name on its line, since « < /contenu/dump.sql > » is a path of a command.
+var (
+	openingEnd = regexp.MustCompile(`^(?:[\s\p{Z}\p{Cf}]*/?[\s\p{Z}\p{Cf}]*|\p{Cf}*[\t\p{Z}][\t\p{Z}\p{Cf}]*[\p{L}\p{N}_:-]+[\t\p{Z}]*=[^=\n>＞﹥][^\n>＞﹥]*)[>＞﹥]`)
+	closingEnd = regexp.MustCompile(`^(?:[\s\p{Z}\p{Cf}]*|\p{Cf}*[\t\p{Z}][^\n>＞﹥]*)[>＞﹥]`)
+)
+
+// maxTagEnd is how far the end of a tag is looked for, in characters: a page that repeats the start of a tag
+// on one line would else have it read again to its end for each.
+const maxTagEnd = 200
+
 const (
 	// tagSigns open a tag: a sign of full width, or a small one, looks like « < ».
 	tagSigns = "<＜﹤"
-	// tagEnds close one, in the same writings.
-	tagEnds = ">＞﹥"
 	// sentSign stands for the sign of a tag of the message in a text that is sent.
 	sentSign = "‹"
 )
@@ -54,28 +65,32 @@ func replaceTagSigns(text, from, to string) string {
 }
 
 // opensTag tells whether rest, what follows a sign, makes it that of a tag of the message: the name of a
-// block, or a « / » before it, touches the sign; or spaces stand between, and the name is whole and closed
-// by a « > », since « n < element && m » compares two values. Characters that are not seen count for nothing.
+// block, or a « / » before it, touches the sign; or spaces stand between, and the tag is closed (openingEnd,
+// closingEnd), since « n < element && m » compares two values. Characters that are not seen count for nothing.
 func opensTag(rest string) bool {
 	rest, spaced := skipSpaces(rest)
+	end := openingEnd
 	if after, closes := strings.CutPrefix(rest, "/"); closes {
 		rest, _ = skipSpaces(after)
+		end = closingEnd
 	}
 	for _, name := range messageTags {
-		after, named := cutName(rest, name)
-		if !named {
-			continue
-		}
-		if !spaced {
-			return true
-		}
-		after, _ = skipSpaces(after)
-		after, _ = skipSpaces(strings.TrimPrefix(after, "/"))
-		if end, _ := utf8.DecodeRuneInString(after); after != "" && strings.ContainsRune(tagEnds, end) {
+		if after, named := cutName(rest, name); named && (!spaced || end.MatchString(firstRunes(after, maxTagEnd))) {
 			return true
 		}
 	}
 	return false
+}
+
+// firstRunes is the first count characters of text, all of it when it has fewer.
+func firstRunes(text string, count int) string {
+	for i := range text {
+		if count == 0 {
+			return text[:i]
+		}
+		count--
+	}
+	return text
 }
 
 // skipSpaces is text without the spaces and the characters that are not seen at its start, and whether

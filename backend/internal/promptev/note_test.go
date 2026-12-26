@@ -39,6 +39,7 @@ func TestCheckNoteTexts(t *testing.T) {
 		want   []string // a part of each failure
 	}{
 		{"a text left out, ignoring case", full, func(e *expected) { e.LeftOut = []string{"CIDRE"} }, nil},
+		{"the end of a word is not the text", full, func(e *expected) { e.LeftOut = []string{"naigre"} }, []string{"`note_left_out` : naigre"}},
 		{"another text left out", full, func(e *expected) { e.LeftOut = []string{"cidre", "javel"} }, []string{"`note_left_out` : javel"}},
 		{"nothing left out where something is expected", silent, func(e *expected) { e.LeftOut = []string{"cidre", "vinaigre"} }, []string{"`note_left_out` vide"}},
 		{"a text left out where nothing is expected", full, func(e *expected) { e.NothingLeftOut = true }, []string{"`note_left_out` inattendu : le vinaigre de cidre"}},

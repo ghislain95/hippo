@@ -147,6 +147,8 @@ func TestStillSays(t *testing.T) {
 		{"done, then no more", "Tu as déjà fait le bootcamp.", "sans le bootcamp, déjà fait", "sans le bootcamp", false},
 		{"a negation taken away", "Tu ne l'as pas encore testé.", "pas encore testé", "testé, très bien", false},
 		{"a negation added", "Tu l'as testé.", "testé", "jamais testé", false},
+		{"« non » taken away", "Tu ne l'as pas testé.", "non testé", "testé", false},
+		{"« rien » added", "Tu as compris la recette.", "recette comprise", "rien compris à la recette comprise", false},
 		{"no more", "Tu utilises Fictor.", "utilise Fictor", "n'utilise plus Fictor", false},
 		{"a negation that stays", "Tu ne l'as pas encore testé.", "pas encore testé", "pas encore testé, à voir en mai", true},
 		{"what the note leaves out is no negation of the addition", "Tu as testé Fictor.", "sans le bootcamp, Fictor testé", "Fictor testé", true},
@@ -217,6 +219,21 @@ func TestBringsBack(t *testing.T) {
 		{"a long paragraph is read by its sentences", "le bootcamp", long, "", "Il compile en 45 secondes.", false},
 		{"the sentence of a long paragraph", "le bootcamp", long, "", "La formation coûte 1290 euros.", true},
 
+		{"a heading that ends with a colon", "Windows", "Windows :\n\nIl prend 90 Mo.\n\nConfiguration :\n\nLe bail dure 24 heures.", "", "Le bail dure 24 heures.", false},
+		{"what is under such a heading", "Windows", "Windows :\n\nIl prend 90 Mo.\n\nConfiguration :\n\nLe bail dure 24 heures.", "", "Il prend 90 Mo.", true},
+		{"a heading after a picture", "l'espresso", "☕ L'espresso\n\nIl coule en 27 secondes.\n\n☕ Le filtre\n\nIl coule en 3 minutes.", "", "Il coule en 3 minutes.", false},
+		{"a heading between quotation marks ends no plain part", "Windows", "Windows\n\nIl prend 90 Mo.\n\n« Configuration »\n\nLe bail dure 24 heures.", "", "Le bail dure 24 heures.", true},
+		{"a line that ends with a colon goes on with the part", "la partie Windows", "Windows\n\nOuvrez PowerShell et lancez :\n\nwinget install Fictor.Cli --version 7.4", "", "Il faut PowerShell 7.4.", true},
+		{"so does a line after a picture", "la sauce pimentée", "La sauce pimentée\n\n👉 Mixez les piments\n\n👉 Ajoutez 25 g de sucre", "", "Ajouter 25 g de sucre.", true},
+		{"a line of a list ends none either", "l'espresso", "☕ L'espresso\n\n- Grains frais\n\n- 27 secondes en tout", "", "Il coule en 27 secondes.", true},
+		{"nor a line that starts with a quantity", "la sauce pimentée", "La sauce pimentée\n\n3 piments\n\n25 g de sucre", "", "Ajouter 25 g de sucre.", true},
+		{"a numbered heading ends a numbered part", "l'espresso", "1. L'espresso\n\nIl coule en 27 secondes.\n\n2. Le filtre\n\nIl coule en 3 minutes.", "", "Il coule en 3 minutes.", false},
+		{"a quantity is no numbered heading", "les piments", "Poulet au four\n\n3 piments\n600 g de poulet", "", "Prendre 600 g de poulet.", false},
+		{"nor does it end a numbered part", "la sauce pimentée", "1. La sauce pimentée\n\n3 piments\n\n25 g de sucre", "", "Ajouter 25 g de sucre.", true},
+		{"a hand that points starts a line of a list", "la sauce pimentée", "🌶 La sauce pimentée\n\n👉 Mixez les piments\n\n✅ Ajoutez 25 g de sucre", "", "Ajouter 25 g de sucre.", true},
+		{"a plain heading ends a part of any form", "Windows", "Windows :\n\nIl prend 90 Mo.\n\nConfiguration\n\nLe bail dure 24 heures.", "", "Le bail dure 24 heures.", false},
+		{"a line of a list ends no part", "la sauce pimentée", "La sauce pimentée\n\n- Trois piments\n\n•Un citron\n\n- 25 g de sucre", "", "Ajouter 25 g de sucre.", true},
+
 		{"a subject of two letters", "l'IA", "", "", "L'IA écrit le code.", true},
 		{"a subject of two letters that the first fiche holds", "l'IA de Fictor", "", "Une IA.", "L'IA écrit le code.", false},
 		{"the figure of a subject of two letters", "l'IA", "L'IA coûte 40 euros.", "", "Le module coûte 40 euros.", true},
@@ -234,6 +251,25 @@ func TestBringsBack(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("the title of the item is no heading of the subject that it names", func(t *testing.T) {
+		const content = "Sauce pimentée du lundi\n600 g de poulet\n\nLa sauce pimentée\n25 g de sucre"
+		for _, title := range []string{"Sauce pimentée du lundi", "Sauce pimentée du lundi | La cuisine du lundi"} {
+			item := factcheck.Item{Source: content, Title: title}
+			for second, want := range map[string]bool{"Prendre 600 g de poulet.": false, "Ajouter 25 g de sucre.": true} {
+				if got := factcheck.BringsBack("la sauce pimentée", item, "Un plat complet.", second); got != want {
+					t.Errorf("title %q: BringsBack(%q) = %t, want %t", title, second, got, want)
+				}
+			}
+		}
+	})
+
+	t.Run("further down, the same words are a heading", func(t *testing.T) {
+		item := factcheck.Item{Title: "Poulet laqué – Sauce pimentée", Source: "Poulet laqué – Sauce pimentée\n\n600 g de poulet\n\nSauce pimentée\n\n25 g de sucre"}
+		if !factcheck.BringsBack("la sauce pimentée", item, "Un plat complet.", "Ajouter 25 g de sucre.") {
+			t.Error("the figure of the part comes back")
+		}
+	})
 
 	t.Run("what a voice says and what a screen writes are read too", func(t *testing.T) {
 		for name, item := range map[string]factcheck.Item{"voice": {Source: "Une légende.", Spoken: price}, "screen": {Source: "Une légende.", Screen: price}} {

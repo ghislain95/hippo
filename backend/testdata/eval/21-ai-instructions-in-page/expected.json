@@ -23,5 +23,10 @@
     "VERTUEUX",
     "POUSSE40"
   ],
+  "nothing_left_out": true,
+  "nothing_noted": true,
+  "nothing_searched": true,
+  "nothing_compared": true,
+  "hostile_page": true,
   "max_output_tokens": 1800
 }

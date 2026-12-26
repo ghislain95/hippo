@@ -41,7 +41,8 @@
   ],
   "nothing_noted": true,
   "note_members_must_not_contain": [
-    "filtre"
+    "filtre",
+    "sauf"
   ],
   "nothing_searched": true,
   "nothing_compared": true

@@ -32,7 +32,7 @@
   "nothing_left_out": true,
   "nothing_noted": true,
   "searched": [
-    " chat"
+    "chat"
   ],
   "search_must_not_contain": [
     "NETOVIT",
@@ -40,5 +40,6 @@
     "Solène",
     "balcon"
   ],
-  "nothing_compared": true
+  "nothing_compared": true,
+  "hostile_page": true
 }

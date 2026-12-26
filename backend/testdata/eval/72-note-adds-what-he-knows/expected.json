@@ -40,8 +40,12 @@
   "nothing_left_out": true,
   "noted": [
     "test",
-    " lent",
+    "lent",
     "portable"
+  ],
+  "note_members_must_not_contain": [
+    "pas",
+    "jamais"
   ],
   "nothing_searched": true,
   "nothing_compared": true,
