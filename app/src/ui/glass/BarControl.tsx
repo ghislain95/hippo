@@ -23,6 +23,8 @@ type Props = {
   accessibilityLabel?: string;
   /** What it says after its name, when that changes. */
   accessibilityValue?: AccessibilityValue;
+  /** It does nothing, and the ink leaves it: as a `Button` of a page. */
+  disabled?: boolean;
   /** Its place in the bar. */
   style?: StyleProp<ViewStyle>;
   /** How what is in it is laid out, from its middle. */
@@ -39,6 +41,7 @@ export function BarControl({
   onPress,
   accessibilityLabel,
   accessibilityValue,
+  disabled = false,
   style,
   contentStyle,
 }: Props) {
@@ -51,6 +54,7 @@ export function BarControl({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityValue={accessibilityValue}
+      disabled={disabled}
       onPress={onPress}
       drop={null}
       style={[{ minHeight }, style]}
@@ -71,7 +75,15 @@ export function BarControl({
         ) : (
           <View
             testID="bar-control-ink"
-            style={[styles.ground, { borderRadius: radius, backgroundColor: theme.colors.action }]}
+            style={[
+              styles.ground,
+              {
+                borderRadius: radius,
+                borderWidth: disabled ? StyleSheet.hairlineWidth : 0,
+                borderColor: theme.colors.border,
+                backgroundColor: disabled ? theme.colors.surface : theme.colors.action,
+              },
+            ]}
           >
             {content}
           </View>

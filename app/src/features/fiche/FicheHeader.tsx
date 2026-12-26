@@ -2,7 +2,7 @@ import type { Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
-import { alsoIn, alsoInLabel, filingHref, itemTypeHref } from '@/features/classification';
+import { alsoIn, alsoInLabel, filingHref } from '@/features/classification';
 import { categoryPath, metaParts, standingOf } from '@/features/library/itemText';
 import type { FicheEntry } from '@/features/offline/queries';
 import { Badge } from '@/ui/Badge';
@@ -31,8 +31,8 @@ type Props = {
 /**
  * What the item is (E1): category path, or « À trier » as its card says (G3, RG-13), and the other
  * categories, title, « site · type · N min », pin and lock, tags, all as they stand with the pending
- * writes (RG-11, RG-50, RG-59, RG-77, RG-102). A touch on the categories opens « Ranger », one on the
- * line of the type the choice of the type (secondary-categories design D8).
+ * writes (RG-11, RG-50, RG-59, RG-77, RG-102). A touch on the categories opens « Ranger » on them, one
+ * on the line of the type opens it on the types (filing-sheet design D1).
  */
 export function FicheHeader({ entry, showPending, percent, onOpenSheet, onLayout }: Props) {
   const theme = useTheme();
@@ -43,7 +43,7 @@ export function FicheHeader({ entry, showPending, percent, onOpenSheet, onLayout
   const meta = metaParts(item, entry.contentTypeName).join(' · ');
   const typeless = item.content_type === null;
   const typeLabel = [headerTexts.type, typeless ? `${meta} · ${headerTexts.chooseType}` : meta];
-  const chooseType = () => onOpenSheet(itemTypeHref(item.id));
+  const chooseType = () => onOpenSheet(filingHref(item.id, 'type'));
   const typeText = (
     <ThemedText size="callout" color="textMuted">
       {meta}

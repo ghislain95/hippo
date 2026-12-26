@@ -4,6 +4,11 @@ import { act, screen } from 'expo-router/testing-library';
 import { router } from 'expo-router';
 import { Dimensions } from 'react-native';
 
+import {
+  category,
+  typeText,
+  unfold,
+} from '@/features/classification/sheet/__fixtures__/filingSheet';
 import { aCategory, anItem, type Category } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
@@ -128,22 +133,15 @@ describe('The icon of a category is shown wherever the category is', () => {
     expect(listed()).toEqual(expected);
     await act(async () => router.back());
 
-    await act(async () => router.push(`/correct/${item.id}`));
-    await settle();
-    await press(screen.getByRole('button', { name: 'Catégorie, Photo' }));
-    const unfolded = async (testID: string) => {
-      const tree = within(screen.getByTestId(testID));
-      // The icon is in the row of a category that unfolds, its box beside.
-      const row = (name: string) => tree.getByRole('button', { name: new RegExp(`^${name}, `) });
-      await press(row('Tech'));
-      return ['Tech', 'Dev'].map((name) => categoryIconIn(row(name)));
-    };
-    expect(await unfolded('correct-sheet')).toEqual(expected);
-    await act(async () => router.back());
-
     await act(async () => router.push(`/filing/${item.id}`));
     await settle();
-    expect(await unfolded('filing-sheet')).toEqual(expected);
+    await unfold('Tech');
+    expect(['Tech', 'Dev'].map((name) => categoryIconIn(category(name)))).toEqual(expected);
+    // Out of the tree, what the field finds has the same ones.
+    for (const [index, name] of ['Tech', 'Dev'].entries()) {
+      await typeText(name);
+      expect(categoryIconIn(category(name))).toEqual(expected[index]);
+    }
   });
 
   test('The category of an item is shown with its icon', async () => {

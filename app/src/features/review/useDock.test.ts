@@ -51,10 +51,23 @@ const TILE = 56;
 const VISIBLE = 663;
 const BOX = { y: 100, width: 358, height: 400 };
 
-async function dockAt(front: number, layout: Partial<Parameters<typeof useDock>[1]> = {}) {
+type Layout = Parameters<typeof useDock>[1];
+
+/** `aiming`: the item whose card would go to its tile, let go now. */
+async function dockAt(
+  front: number,
+  { aiming, ...layout }: Partial<Layout> & { aiming?: string } = {},
+  shown: readonly DeckCard[] = cards,
+) {
   const { result } = await renderHook(() =>
     useDock(
-      { cards, front, entries, roots },
+      {
+        cards: shown,
+        front,
+        entries,
+        roots,
+        aiming: aiming === undefined ? null : `item:${aiming}`,
+      },
       { box: BOX, headerHeight: HEADER, visibleHeight: VISIBLE, barHeight: BUTTONS, ...layout },
     ),
   );
@@ -65,20 +78,34 @@ async function dockAt(front: number, layout: Partial<Parameters<typeof useDock>[
 const middleOf = (goal: { y: number; scale: number }) =>
   HEADER + BOX.y + goal.y + (goal.scale * BOX.height) / 2;
 
-test('a card ends in the middle of its tile, above the buttons', async () => {
+const idsOf = ({ tiles }: Awaited<ReturnType<typeof dockAt>>) => tiles.map(({ id }) => id);
+
+test('a card ends in the middle of its tile, above the buttons, shown or not yet', async () => {
   const dock = await dockAt(0);
   const goal = dock.goalOf(cards[0]!)!;
 
   expect([dock.size, dock.bottom, dock.lowered]).toEqual([TILE, 83 + BAR, 0]);
   expect(dock.height).toBe(BAR + TILE);
-  expect(goal.x).toBe(-TILE / 2);
+  expect(idsOf(dock)).toEqual([]);
+  // Alone in the row once it is there.
+  expect(goal.x).toBe(0);
   expect(middleOf(goal)).toBeCloseTo(844 - 83 - BAR - TILE / 2);
   expect(dock.goalOf(cards[1]!)).toBeNull();
 });
 
+test('a card goes where its tile is once it is passed, and comes back from there', async () => {
+  const [before, after] = [await dockAt(2), await dockAt(3)];
+  const goal = before.goalOf(cards[2]!)!;
+
+  expect(idsOf(before)).toEqual([TECH]);
+  expect(idsOf(after)).toEqual([TECH, CUISINE]);
+  // The second of two.
+  expect(goal.x).toBe(TILE / 2);
+  expect(after.goalOf(cards[2]!)).toEqual(goal);
+});
+
 test('the last card ends lower: the row goes down with it, where the buttons were', async () => {
   const goal = (await dockAt(2)).goalOf(cards[2]!)!;
-  expect(goal.x).toBe(TILE / 2);
   expect(middleOf(goal)).toBeCloseTo(844 - 83 - TILE / 2);
 
   expect(await dockAt(3)).toMatchObject({ bottom: 83 + BAR, lowered: BAR, height: TILE });
@@ -90,25 +117,54 @@ test('the row goes when it would leave less than 320 points to the card', async 
   const y = VISIBLE - 16 - TILE - BAR - 320;
 
   expect(left(y)).toBe(320);
-  expect((await dockAt(0, { box: { ...BOX, y } })).tiles).toHaveLength(2);
-  expect((await dockAt(0, { box: { ...BOX, y: y + 1 } })).tiles).toHaveLength(0);
+  expect((await dockAt(3, { box: { ...BOX, y } })).present).toBe(true);
+  const without = await dockAt(3, { box: { ...BOX, y: y + 1 } });
+  expect([without.present, without.tiles, without.goalOf(cards[0]!)]).toEqual([false, [], null]);
 });
 
 test('nothing is said of the row before the screen is measured', async () => {
-  expect((await dockAt(0, { box: { y: 0, width: 0, height: 0 } })).tiles).toHaveLength(0);
+  expect((await dockAt(3, { box: { y: 0, width: 0, height: 0 } })).present).toBe(false);
+});
+
+test('its room is the same whatever it shows, and there is none for proposals alone', async () => {
+  const roomOf = ({ present, size, bottom, height }: Awaited<ReturnType<typeof dockAt>>) => ({
+    present,
+    size,
+    bottom,
+    height,
+  });
+  const empty = await dockAt(0);
+
+  expect(empty).toMatchObject({ present: true, tiles: [] });
+  expect(roomOf(await dockAt(1))).toEqual(roomOf(empty));
+  expect(roomOf(await dockAt(0, { aiming: 'helm' }))).toEqual(roomOf(empty));
+  // An item of À trier may be given a category from its card: its row has its room already.
+  expect(roomOf(await dockAt(0, {}, [cards[1]!]))).toEqual(roomOf(empty));
+  expect((await dockAt(0, {}, [{ kind: 'proposal', key: 'category:7' }])).present).toBe(false);
 });
 
 test('the tiles follow the text size, as many as the width takes', async () => {
   await setWindow({ width: 130, fontScale: 1.2 });
-  const dock = await dockAt(0);
+  const dock = await dockAt(3);
 
   expect(dock.size).toBeCloseTo(TILE * 1.2);
   expect(dock.tiles).toHaveLength(1);
 });
 
-test('a card aims at the tile of its root category', async () => {
-  const dock = await dockAt(0);
+test('a card aims at the tile of its root category, which comes for it', async () => {
+  const aimedBy = async (aiming?: string) => {
+    const dock = await dockAt(0, { aiming });
+    return [dock.aimed, idsOf(dock)];
+  };
 
-  expect(cards.map(({ key }) => dock.tileOf(key))).toEqual([TECH, null, CUISINE]);
-  expect([dock.tileOf(null), dock.tileOf('category:7')]).toEqual([null, null]);
+  expect(await aimedBy('helm')).toEqual([TECH, [TECH]]);
+  expect(await aimedBy('tatin')).toEqual([CUISINE, [CUISINE]]);
+  expect(await aimedBy('note')).toEqual([null, []]);
+  expect(await aimedBy()).toEqual([null, []]);
+});
+
+test('where the card in front goes does not change as it aims: its finger holds it', async () => {
+  const goal = (await dockAt(2)).goalOf(cards[2]!);
+
+  expect((await dockAt(2, { aiming: 'tatin' })).goalOf(cards[2]!)).toEqual(goal);
 });

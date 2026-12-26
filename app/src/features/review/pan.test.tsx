@@ -80,7 +80,7 @@ describe('A card follows the finger and a gesture never writes', () => {
     await takeCard(-0.34);
     await letGo();
     await settle();
-    expect(app.pathname()).toMatch(/^\/correct\//);
+    expect(app.pathname()).toMatch(/^\/filing\//);
     await press(screen.getByRole('button', { name: 'Annuler' }));
     await settle();
 

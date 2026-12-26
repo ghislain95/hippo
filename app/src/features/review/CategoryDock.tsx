@@ -1,13 +1,15 @@
+import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { CategoryIcon } from '@/ui/CategoryIcon';
+import { Arrival } from '@/ui/motion/Arrival';
 import { Dimmed } from '@/ui/motion/Dimmed';
 import { Slide } from '@/ui/motion/Slide';
 import { Swell } from '@/ui/motion/Swell';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import type { DockTile } from './dock';
+import { acrossOf, type DockTile } from './dock';
 
 type Props = {
   tiles: readonly DockTile[];
@@ -17,19 +19,34 @@ type Props = {
   bottom: number;
   /** How much lower it goes, once the buttons under it are gone. */
   lowered: number;
-  /** The tile where the card under the finger would go, let go now; null without any. */
+  /** The category where the card under the finger would go, let go now; null without any. */
   aimed: number | null;
+  /** How many cards were passed. */
+  front: number;
 };
 
 /**
- * Under the cards, the root categories this review files items in, each with how many of its cards
- * were passed (RG-148, review-deck design D10): where a card passed goes. It has no ground of its own
- * but that of each tile: the page fades behind it (`PageFade`). The tile it would go to stands out from
- * the others, whose numbers stay legible. A picture: silent for VoiceOver and never touched, the cards
- * say it all.
+ * Under the cards, the root categories that received one, each with how many (RG-148, review-deck design
+ * D10, filing-sheet design D8): where a card passed goes. A category comes with its first card, or as a
+ * finger is about to send it one, and the others make room for it. It has no ground of its own but that
+ * of each tile: the page fades behind it (`PageFade`). The tile a card would go to stands out from the
+ * others, whose numbers stay legible. A picture: silent for VoiceOver and never touched, the cards say it
+ * all.
  */
-export function CategoryDock({ tiles, size, bottom, lowered, aimed }: Props) {
+export function CategoryDock({ tiles, size, bottom, lowered, aimed, front }: Props) {
   const theme = useTheme();
+  /** How many cards were passed when it was last drawn; null the first time. */
+  const before = useRef<number | null>(null);
+  useEffect(() => {
+    before.current = front;
+  }, [front]);
+  // What is in it when it is first drawn does not come: a review started again, or back from the list.
+  const wasDrawn = () => before.current !== null;
+  /**
+   * A card has just been passed: what comes then is where it flies. A category that comes back to the
+   * row, for a finger or in the place of another, does not wait for anything.
+   */
+  const receives = () => before.current !== null && front > before.current;
   return (
     <Slide
       testID="category-dock"
@@ -39,38 +56,46 @@ export function CategoryDock({ tiles, size, bottom, lowered, aimed }: Props) {
       importantForAccessibility="no-hide-descendants"
       style={[styles.dock, { bottom, height: size }]}
     >
-      {tiles.map(({ id, display_icon: icon, display_color: colour, passed }) => (
-        <Swell
+      {tiles.map(({ id, display_icon: icon, display_color: colour, passed }, index) => (
+        <Slide
           key={id}
           testID={`dock-tile:${id}`}
-          count={passed}
-          style={[styles.tile, { width: size, padding: theme.spacing.xxs }]}
+          across={acrossOf(index, { count: tiles.length, size })}
+          style={[styles.tile, { width: size, marginLeft: -size / 2 }]}
         >
-          <View
-            testID="dock-plate"
-            style={[
-              styles.plate,
-              {
-                gap: theme.spacing.xxs,
-                borderRadius: theme.radius.control,
-                borderColor: id === aimed ? theme.colors.accent : theme.colors.background,
-                backgroundColor: id === aimed ? theme.colors.surface : theme.colors.background,
-              },
-            ]}
-          >
-            <Dimmed testID="dock-icon" dimmed={aimed !== null && id !== aimed}>
-              <CategoryIcon icon={icon} colour={colour} depth={0} />
-            </Dimmed>
-            <ThemedText
-              size="caption"
-              weight="semibold"
-              color={id === aimed || (aimed === null && passed > 0) ? 'text' : 'textMuted'}
-              style={styles.count}
+          <Arrival testID="dock-arrival" plays={wasDrawn} lands={receives} style={styles.fill}>
+            <Swell
+              testID="dock-swell"
+              count={passed}
+              style={[styles.fill, { padding: theme.spacing.xxs }]}
             >
-              {passed}
-            </ThemedText>
-          </View>
-        </Swell>
+              <View
+                testID="dock-plate"
+                style={[
+                  styles.plate,
+                  {
+                    gap: theme.spacing.xxs,
+                    borderRadius: theme.radius.control,
+                    borderColor: id === aimed ? theme.colors.accent : theme.colors.background,
+                    backgroundColor: id === aimed ? theme.colors.surface : theme.colors.background,
+                  },
+                ]}
+              >
+                <Dimmed testID="dock-icon" dimmed={aimed !== null && id !== aimed}>
+                  <CategoryIcon icon={icon} colour={colour} depth={0} />
+                </Dimmed>
+                <ThemedText
+                  size="caption"
+                  weight="semibold"
+                  color={aimed === null || id === aimed ? 'text' : 'textMuted'}
+                  style={styles.count}
+                >
+                  {passed}
+                </ThemedText>
+              </View>
+            </Swell>
+          </Arrival>
+        </Slide>
       ))}
     </Slide>
   );
@@ -78,14 +103,19 @@ export function CategoryDock({ tiles, size, bottom, lowered, aimed }: Props) {
 
 const styles = StyleSheet.create({
   dock: {
-    flexDirection: 'row',
-    justifyContent: 'center',
     left: 0,
     position: 'absolute',
     right: 0,
   },
+  // In the middle of the row, then `across` from there: its place is the one the cards go to.
   tile: {
-    alignItems: 'stretch',
+    bottom: 0,
+    left: '50%',
+    position: 'absolute',
+    top: 0,
+  },
+  fill: {
+    flexGrow: 1,
   },
   plate: {
     alignItems: 'center',

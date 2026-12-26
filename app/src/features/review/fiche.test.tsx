@@ -16,6 +16,7 @@ import {
   tipExample,
   tutorialFiche,
 } from '@/features/fiche/__fixtures__/fiche';
+import { check, giveType, save } from '@/features/classification/sheet/__fixtures__/filingSheet';
 import { toastBottom, toastText } from '@/features/edition/__fixtures__/edition';
 import {
   aCategory,
@@ -193,16 +194,9 @@ describe('A fiche opened from a card of the review can be settled there', () => 
     await openCard();
 
     await pressBar('Corriger');
-    expect(app.pathname()).toBe(`/correct/${helm.id}`);
-    const sheet = within(screen.getByTestId('correct-sheet'));
-    await press(sheet.getByRole('button', { name: /^Type, / }));
-    await press(
-      within(screen.getByTestId('type-choices')).getByRole('button', {
-        name: /^Article technique, /,
-      }),
-    );
-    await press(screen.getByRole('button', { name: 'OK' }));
-    await settle();
+    expect(app.pathname()).toBe(`/filing/${helm.id}`);
+    await giveType('Article technique');
+    await save();
 
     expect(app.pathname()).toBe(`/item/${helm.id}`);
     expect(within(screen.getByTestId('fiche-header')).getByText(/Article technique/)).toBeVisible();
@@ -224,7 +218,7 @@ describe('A fiche opened from a card of the review can be settled there', () => 
 
     await press(pass);
     await settle();
-    expect(app.pathname()).toBe(`/correct/${helm.id}`);
+    expect(app.pathname()).toBe(`/filing/${helm.id}`);
     await press(screen.getByRole('button', { name: 'Annuler' }));
     await settle();
     expect(app.pathname()).toBe(`/item/${helm.id}`);
@@ -240,7 +234,7 @@ describe('A fiche opened from a card of the review can be settled there', () => 
 
     await pressTwice(today().getByRole('button', { name: 'Corriger' }));
     await settle();
-    expect(app.pathname()).toBe(`/correct/${helm.id}`);
+    expect(app.pathname()).toBe(`/filing/${helm.id}`);
     await press(screen.getByRole('button', { name: 'Annuler' }));
     await settle();
     expect(app.pathname()).toBe('/review');
@@ -248,7 +242,7 @@ describe('A fiche opened from a card of the review can be settled there', () => 
     await openCard();
     await pressTwice(barButton('Corriger'));
     await settle();
-    expect(app.pathname()).toBe(`/correct/${helm.id}`);
+    expect(app.pathname()).toBe(`/filing/${helm.id}`);
     await press(screen.getByRole('button', { name: 'Annuler' }));
     await settle();
     expect(app.pathname()).toBe(`/item/${helm.id}`);
@@ -578,10 +572,8 @@ describe('A fiche opened from a card of the review can be settled there', () => 
     await layOut(screen.getByTestId('fiche-footer'), 44);
     await press(screen.getByRole('button', { name: /^Ranger, / }));
     await settle();
-    await press(screen.getByRole('checkbox', { name: /^Cuisine/ }));
-    await settle();
-    await press(screen.getByRole('button', { name: 'OK' }));
-    await settle();
+    await check('Cuisine');
+    await save('Mettre dans À trier');
 
     // The bar, then « Reprendre » with its gap; no room for the tabs, which are not there.
     const usual = 34 + tokens.spacing.sm;

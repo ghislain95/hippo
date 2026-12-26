@@ -1,23 +1,14 @@
 // The only entry of `features/classification` other features import for an item (item-fiche
-// design D16): its sheets, opened by an item id. Corriger from the fiche and from the review,
-// « Ranger » and the choice of the type from the header of the fiche.
+// design D16): « Ranger », the one sheet that files it, opened by its id (filing-sheet design D1).
 import type { Href } from 'expo-router';
 
-export { CorrectSheet } from './CorrectSheet';
-export { FilingSheet, ItemTypeSheet } from './FilingSheet';
+import type { FilingKind } from './sheet/FilingKinds';
+
+export { FilingSheet } from './sheet/FilingSheet';
 export { alsoIn, alsoInLabel } from './filingTexts';
 
-/** The route of the Corriger sheet of an item: `/correct/<id>`, a formSheet above the tabs. */
-export function correctionHref(itemId: string): Href {
-  return `/correct/${encodeURIComponent(itemId)}`;
-}
-
-/** The route of « Ranger », the categories and the type of an item: `/filing/<id>`. */
-export function filingHref(itemId: string): Href {
-  return `/filing/${encodeURIComponent(itemId)}`;
-}
-
-/** The route of the choice of its type alone: `/item-type/<id>`. */
-export function itemTypeHref(itemId: string): Href {
-  return `/item-type/${encodeURIComponent(itemId)}`;
+/** The route of « Ranger » for an item, a formSheet above the tabs: on its categories, or on `kind`. */
+export function filingHref(itemId: string, kind?: FilingKind): Href {
+  const path = `/filing/${encodeURIComponent(itemId)}` as const;
+  return kind === undefined ? path : `${path}?kind=${kind}`;
 }

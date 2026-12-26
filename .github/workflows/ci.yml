@@ -73,6 +73,9 @@ jobs:
               - backend/internal/store/testdata/shopping-changes.json
               # offline/normalizeUrl.test.ts passes the cases of the Go normalisation.
               - backend/internal/capture/testdata/normalize.json
+              - backend/internal/capture/testdata/instagram.json
+              # classification/arrange/categoryKey.test.ts passes those of the normalised name.
+              - backend/internal/naming/testdata/category_keys.json
             # Not under *ci: the SDK version check compares with what the Expo API lists that day, so
             # it runs only when the app dependencies change (see doctor-app-versions in the Makefile).
             app_deps:

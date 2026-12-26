@@ -9,7 +9,7 @@ import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import type { DeckCard } from './deck';
-import { dockOf, goalIn, MOST_TILES, rootOf, type DockTile } from './dock';
+import { dockOf, goalIn, MOST_TILES, rootOfCard, type DockTile } from './dock';
 
 /** The least height a card keeps above the row, in points: the row goes first. */
 const LEAST_CARD = 320;
@@ -19,6 +19,8 @@ type Deck = {
   front: number;
   entries: ReadonlyMap<string, ReviewEntry>;
   roots: readonly CategoryNode[];
+  /** The key of the card that would go to its tile, let go now, or is on its way; null without any. */
+  aiming: string | null;
 };
 
 type Layout = {
@@ -32,7 +34,9 @@ type Layout = {
 };
 
 export type Dock = {
-  /** None: there is no row. */
+  /** It has its room under the cards, whatever it shows: nothing moves when a category comes. */
+  present: boolean;
+  /** None until a card is passed to a category, or about to be. */
   tiles: readonly DockTile[];
   /** The height of the row, and the side of a tile. */
   size: number;
@@ -42,19 +46,20 @@ export type Dock = {
   height: number;
   /** How much lower it is on the last page, where the floating buttons are gone. */
   lowered: number;
-  /** Where this card ends once passed; null: it has no tile. */
+  /** Where this card ends once passed, its category shown yet or not; null: it goes to none. */
   goalOf: (card: DeckCard) => CardGoal | null;
-  /** The tile of the card of this key; null without any. */
-  tileOf: (key: string | null) => number | null;
+  /** The category the card that aims would go to; null without any. */
+  aimed: number | null;
 };
 
 /**
- * The row of categories under the cards (review-deck design D10): its tiles, its place, and where in
- * it each card goes. Absent at the accessibility text sizes and when it would leave too little to the
- * card. What decides never depends on the row itself: it cannot come and go.
+ * The row of categories under the cards (review-deck design D10, filing-sheet design D8): its tiles,
+ * its place, and where in it each card goes. Absent at the accessibility text sizes, when it would leave
+ * too little to the card, and for proposals alone, which go to no category. What decides never depends on
+ * what the row shows, nor on where the items are filed: it cannot come and go.
  */
 export function useDock(
-  { cards, front, entries, roots }: Deck,
+  { cards, front, entries, roots, aiming }: Deck,
   { box, headerHeight, visibleHeight, barHeight }: Layout,
 ): Dock {
   const { sizes, spacing } = useTheme();
@@ -66,34 +71,41 @@ export function useDock(
   const accessibilitySize = useAccessibilityTextSize();
   const size = sizes.dockTile * fontScale;
   const room = visibleHeight - box.y - spacing.lg - (above - inset) - size;
-  const absent = accessibilitySize || box.width === 0 || room < LEAST_CARD;
+  const present =
+    !accessibilitySize &&
+    box.width > 0 &&
+    room >= LEAST_CARD &&
+    cards.some(({ kind }) => kind === 'item');
   const most = Math.min(MOST_TILES, Math.floor((width - 2 * spacing.lg) / size));
-  const tiles = absent ? [] : dockOf(cards, front, entries, roots, most);
+  const rowWith = (coming?: DeckCard) =>
+    present ? dockOf(cards, front, entries, roots, most, coming) : [];
 
-  const indexOf = (card: DeckCard | undefined) => {
-    const entry = card?.kind === 'item' ? entries.get(card.id) : undefined;
-    const root = entry === undefined ? null : rootOf(entry);
-    return tiles.findIndex(({ id }) => id === root);
-  };
+  const aims = aiming === null ? undefined : cards.find(({ key }) => key === aiming);
+  const tiles = rowWith(aims);
   const goalOf = (card: DeckCard) => {
-    const index = indexOf(card);
+    // The row with this card in it: one thrown before it aimed has no tile yet, and one that comes
+    // back has just lost its own.
+    const landed = rowWith(card);
+    const root = rootOfCard(card, entries);
+    const index = landed.findIndex(({ id }) => id === root);
     if (index === -1) {
       return null;
     }
     // The last card ends where the row will be then.
     const under = card === cards.at(-1) ? alone : above;
-    const row = { count: tiles.length, size, rowTop: height - under - size };
+    const row = { count: landed.length, size, rowTop: height - under - size };
     return goalIn(index, row, box, headerHeight + box.y);
   };
   const ended = front === cards.length;
+  const aimed = aims === undefined ? null : rootOfCard(aims, entries);
   return {
+    present,
     tiles,
     size,
     bottom: above,
     height: (ended ? alone : above) - inset + size,
     lowered: ended ? above - alone : 0,
     goalOf,
-    tileOf: (key) =>
-      key === null ? null : (tiles[indexOf(cards.find((card) => card.key === key))]?.id ?? null),
+    aimed: tiles.some(({ id }) => id === aimed) ? aimed : null,
   };
 }

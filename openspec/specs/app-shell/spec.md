@@ -240,7 +240,7 @@ The app SHALL draw a category colour in the tones of the art direction, without 
 - **THEN** what is written on it has a contrast of 4.5:1 at least, in ink on the ochre and in white on every other
 
 ### Requirement: The icon of a category is shown wherever the category is
-Wherever the app lists categories (the shelves of the library, « Ranger » and the category step of « Corriger », the filter « Catégorie », the targets of a merge, the places of « Déplacer vers… », « Organiser ») and wherever it shows the main category of an item (its row in a list of the library, its card, its fiche, the review, « Échecs » of Réglages), it SHALL draw the icon the category displays, in the colour the category displays, or, on a surface filled with that colour (its tile, the header of its page), in the colour written on it, in place of a coloured dot (RG-59, RG-130).
+Wherever the app lists categories (the shelves of the library, « Ranger », in its tree and in what its field finds, the filter « Catégorie », the targets of a merge, the places of « Déplacer vers… », « Organiser ») and wherever it shows the main category of an item (its row in a list of the library, its card, its fiche, the review, « Échecs » of Réglages), it SHALL draw the icon the category displays, in the colour the category displays, or, on a surface filled with that colour (its tile, the header of its page), in the colour written on it, in place of a coloured dot (RG-59, RG-130).
 
 #### Scenario: The shelves show the icon of each category
 - **GIVEN** a copy holding Tech with the icon `computer`, Dev under it with `code`, Go under Dev without icon, and a root Photo without icon
@@ -249,8 +249,8 @@ Wherever the app lists categories (the shelves of the library, « Ranger » and 
 
 #### Scenario: Every list of categories shows the same icons
 - **GIVEN** the same copy, with an item in Photo
-- **WHEN** « Ranger » and the category step of « Corriger », Tech unfolded in each, the filter « Catégorie », the targets of the merge of Photo, the places where Photo can be moved, and « Organiser » with Tech unfolded, are shown
-- **THEN** in each, Tech has the computer in a tinted square and Dev the code icon, bare and smaller, both in the colour of their category
+- **WHEN** « Ranger » with Tech unfolded, then with « dev » typed, the filter « Catégorie », the targets of the merge of Photo, the places where Photo can be moved, and « Organiser » with Tech unfolded, are shown
+- **THEN** wherever each is, Tech has the computer in a tinted square and Dev the code icon, bare and smaller, both in the colour of their category
 
 #### Scenario: The category of an item is shown with its icon
 - **GIVEN** an item in Dev, with the icon `code`, shown by Aujourd'hui, a list of the library and the review, and a failed item in Dev

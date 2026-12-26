@@ -18,6 +18,7 @@ import {
   alertsShown,
   chooseAction,
   chooseInMenu,
+  goBack,
   inTab,
   menuDisabledLabelled,
   menuTitlesLabelled,
@@ -287,9 +288,24 @@ describe('Each action of a card does what its name says', () => {
     expect(underSwipe()).toEqual({ word: 'Corriger', colour: light.textMuted });
     await releaseSwipe();
 
-    expect(app.pathname()).toBe(`/correct/${item!.id}`);
+    expect(app.pathname()).toBe(`/filing/${item!.id}`);
     expect(toastText()).toBeNull();
     expect(await queued(app)).toEqual([]);
+  });
+
+  test.each([
+    ['Annoter', 'annotations'],
+    ['Corriger…', 'filing'],
+  ])('« %s » touched twice in the menu opens one sheet', async (title, sheet) => {
+    const [item] = items(1);
+    const app = await renderApp({ content: { items: [item!] }, ...offline });
+
+    await chooseInMenu('Élément 1,', title);
+    await chooseInMenu('Élément 1,', title);
+    expect(app.pathname()).toBe(`/${sheet}/${item!.id}`);
+    await goBack();
+
+    expect(app.pathname()).toBe('/');
   });
 
   test('Read and pin work without network', async () => {

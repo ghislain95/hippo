@@ -42,7 +42,7 @@ A button, a card or a row that opens something SHALL be drawn at 97 % of its siz
 - **THEN** each keeps its size
 
 ### Requirement: Nothing moves with reduced motion
-When iOS is set to reduce motion, a control SHALL keep its size under the finger, its pressed colour alone answering, without a drop of ink; what enters SHALL only fade in; a title SHALL be at its place, and a stroke of ink whole, at once; and what follows the scroll SHALL stay still. The setting SHALL be followed while the app runs (ADR-0051).
+When iOS is set to reduce motion, a control SHALL keep its size under the finger, its pressed colour alone answering, without a drop of ink; what enters SHALL only fade in; what comes in a row that is already there, as a category under the cards of the review, SHALL be there at once; a title SHALL be at its place, and a stroke of ink whole, at once; and what follows the scroll SHALL stay still. The setting SHALL be followed while the app runs (ADR-0051).
 
 #### Scenario: A pressed control keeps its size with reduced motion
 - **GIVEN** iOS set to reduce motion
@@ -70,7 +70,7 @@ When iOS is set to reduce motion, a control SHALL keep its size under the finger
 - **THEN** no drop is there, every title is at its place from the first drawing, and every stroke is whole
 
 ### Requirement: Content enters once
-What enters together SHALL rise by 8 points and fade in, in 240 ms, one element after another, 40 ms apart, the first time it is drawn, and never again: a line that a list draws anew, or that comes later, SHALL be shown at once. A text opened for the first time SHALL come from further and more slowly: 24 points, in 400 ms, 60 ms apart. What enters MUST be visible by default: a movement that does not start hides nothing (ADR-0051).
+What enters together SHALL rise by 8 points and fade in, in 240 ms, one element after another, 40 ms apart, the first time it is drawn, and never again: a line that a list draws anew, or that comes later, SHALL be shown at once. Only what comes in a row that is already there, as a category under the cards of the review, SHALL grow into its place instead, in 240 ms. A text opened for the first time SHALL come from further and more slowly: 24 points, in 400 ms, 60 ms apart. What enters MUST be visible by default: a movement that does not start hides nothing (ADR-0051).
 
 #### Scenario: The first lines enter one after the other
 - **WHEN** three lines enter together

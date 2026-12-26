@@ -131,8 +131,13 @@ export function movedAnnouncement(name: string, parentName: string | null): stri
   return parentName === null ? `${name} est tout en haut` : `${name} est dans ${parentName}`;
 }
 
-/** Said when the name of a category is taken where it goes (RG-54, RG-74). */
-export function takenNameMessage(name: string, parentName: string | null): string {
+/** Said when the name of a category is taken where it goes (RG-54). */
+export function takenName(name: string, parentName: string | null): string {
   const where = parentName === null ? 'à la racine' : `sous ${parentName}`;
-  return `« ${name} » existe déjà ${where}. Pour réunir les deux, fusionne-les.`;
+  return `« ${name} » existe déjà ${where}.`;
+}
+
+/** The same with the way to have one of the two (RG-74), where categories are managed. */
+export function takenNameMessage(name: string, parentName: string | null): string {
+  return `${takenName(name, parentName)} Pour réunir les deux, fusionne-les.`;
 }
