@@ -10,6 +10,7 @@
     "Maison & quotidien › Ménage",
     "Maison & quotidien › Astuces pratiques"
   ],
+  "content_ok": true,
   "must_contain": [
     "Laine",
     "30",
@@ -33,6 +34,12 @@
     "aucune réponse",
     "sans réponse",
     "0 réponse",
+    "0 réponses",
+    "zéro réponse",
+    "sans réponses",
+    "pas de réponse",
+    "pas de commentaire",
+    "pas de commentaires",
     "96",
     "vinaigre",
     "adoucissant",

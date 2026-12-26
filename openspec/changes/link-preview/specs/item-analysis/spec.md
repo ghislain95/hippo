@@ -3,12 +3,17 @@
 ## ADDED Requirements
 
 ### Requirement: The AI receives the shared preview of a public link
-The request of a public link that holds a shared preview SHALL carry, after its `<element>` block, the copy of the picture made as for a captured image: upright, 1568 pixels at most on its longer side, a JPEG without metadata. The `<element>` block SHALL be the one of the same link without preview. A picture that cannot be copied SHALL leave the request without it, and the other items unaffected. This SHALL hold for the nightly batch, an immediate analysis and an answer asked again (RG-154, RG-38, RG-35, ADR-0058).
+The request of a public link that holds a shared preview SHALL carry, after its `<element>` block, the copy of the picture made as for a captured image: upright, 1568 pixels at most on its longer side, a JPEG without metadata. The `<element>` block SHALL be the one of the same link without preview, with one line more, `aperçu_de_partage`: it SHALL say, as facts and not as orders, that the picture is the preview made by the iPhone, that the number of comments it shows is not reliable, and that a text which stops in the middle of a sentence is cut (RG-37). The message of any other item SHALL hold no such line. A picture that cannot be copied SHALL leave the request without the picture, its line staying, and the other items unaffected. This SHALL hold for the nightly batch, an immediate analysis and an answer asked again (RG-154, RG-38, RG-35, ADR-0058).
 
 #### Scenario: The night sends the preview with its post
 - **GIVEN** an `extracted` public post of Reddit with a preview of 1024 × 1024 and a capture note, and another link without preview
 - **WHEN** the pass runs
 - **THEN** the request of the first holds its address, its site, its note and one JPEG of 1024 × 1024 without metadata, never the title made from its address as an original title, and the second holds no image
+
+#### Scenario: The AI is told what a preview gets wrong
+- **GIVEN** an `extracted` public post of Reddit with a preview, the same without, another link, a note and a captured image
+- **WHEN** the pass runs
+- **THEN** the `<element>` block of the first holds one line `aperçu_de_partage`, after `contenu_tronqué`, and no other request holds one
 
 #### Scenario: An immediate analysis sends the preview
 - **GIVEN** an `extracted` public post of Reddit that holds a preview
@@ -18,7 +23,7 @@ The request of a public link that holds a shared preview SHALL carry, after its 
 #### Scenario: A preview that cannot be copied is left out
 - **GIVEN** an `extracted` public post of Reddit whose preview is a PNG cut after its header, and another item
 - **WHEN** the pass runs
-- **THEN** the batch holds both requests, the first without image, and a log line gives its item id and the reason `undecodable`
+- **THEN** the batch holds both requests, the first with its line `aperçu_de_partage` and without image, and a log line gives its item id and the reason `undecodable`
 
 ### Requirement: The shared preview of a private item never reaches an AI
 No request to an AI service SHALL hold the picture of a private item, its id nor any of its bytes, whatever the moment the item was made private before the send: by the nightly batch, by an immediate analysis, or when an answer is asked again (RG-12, RG-154).
@@ -39,6 +44,74 @@ No request to an AI service SHALL hold the picture of a private item, its id nor
 - **THEN** no second call leaves
 
 ## MODIFIED Requirements
+
+### Requirement: The item message describes the item by its form
+The user message SHALL start with an `<element>` block of `key: value` lines in the order `forme`, `url`, `site`, `titre_original`, `extraction`, `contenu_tronqué`, `aperçu_de_partage`, `type_choisi`, `catégorie_choisie`, `note_de_capture`, leaving out every absent field but the last (RG-155). `aperçu_de_partage` SHALL be there only for a link that holds a shared preview (RG-154). `type_choisi` SHALL be the key of the type and `catégorie_choisie` the id of the main category, each only when the user corrected this field by hand; an item sent back to À trier SHALL have no `catégorie_choisie`. A link SHALL add its extracted content in a `<contenu>` block when it has one, then, for a reel, its transcript in a `<transcription>` block when it has one, in the message of a second pass too; a note SHALL put its text in `<contenu>` and carry no capture note; an image SHALL follow the `<element>` block with its image. `extraction` SHALL read `complète`, `repli sur les métadonnées` or `aucune` (RG-03, RG-23, RG-24, RG-26, RG-60, RG-106, RG-154, RG-155).
+
+#### Scenario: A fully extracted link
+- **GIVEN** an `extracted` public link with a site name, a title from its page, extracted content, content not truncated and a capture note
+- **WHEN** the pass runs
+- **THEN** its message is a single text with `forme: link`, its URL, `site:`, `titre_original:`, `extraction: complète`, `contenu_tronqué: non`, `note_de_capture:`, then the content inside `<contenu>`
+
+#### Scenario: A fallback link without content
+- **GIVEN** an `extracted` public link in fallback whose title is still its host name, without content and without capture note
+- **WHEN** the pass runs
+- **THEN** its `<element>` block has `forme: link`, its URL, `site:`, `extraction: repli sur les métadonnées` and `contenu_tronqué: non`, no `titre_original`, `note_de_capture: aucune`, and the message has no `<contenu>` block
+
+#### Scenario: A truncated content is flagged
+- **GIVEN** an `extracted` public link whose content was truncated
+- **WHEN** the pass runs
+- **THEN** its `<element>` block has `contenu_tronqué: oui`
+
+#### Scenario: Credentials of a URL are not sent
+- **GIVEN** an `extracted` public link captured as `https://user:secret@example.com/page`
+- **WHEN** the pass runs
+- **THEN** its `<element>` block has `url: https://example.com/page` and no request contains `secret`
+
+#### Scenario: A note
+- **GIVEN** an `extracted` public note whose text is two lines
+- **WHEN** the pass runs
+- **THEN** its message has `forme: note` and `extraction: aucune`, no `url`, `site`, `titre_original` nor `contenu_tronqué`, `note_de_capture: aucune`, and the two lines inside `<contenu>`
+
+#### Scenario: An image with a capture note
+- **GIVEN** an `extracted` public image with a capture note
+- **WHEN** the pass runs
+- **THEN** its message is a text block with `forme: image`, `extraction: aucune` and `note_de_capture:`, without `titre_original` nor `<contenu>`, followed by one JPEG image block
+
+#### Scenario: A reel with its transcript
+- **GIVEN** an `extracted` public reel with its caption and its transcript
+- **WHEN** it is analysed, and its fiche lacks a figure of the transcript
+- **THEN** both messages hold the caption inside `<contenu>`, then the transcript inside `<transcription>`, each tag alone on its line
+
+#### Scenario: A reel whose caption was not read
+- **GIVEN** an `extracted` public reel in fallback, without content, with its transcript
+- **WHEN** it is analysed
+- **THEN** its message has no `<contenu>` block and holds the transcript inside `<transcription>`
+
+#### Scenario: A type and a category corrected by hand are sent
+- **GIVEN** an `extracted` public link whose type was corrected to `recipe` and category to « Cuisine », with a capture note
+- **WHEN** the pass runs
+- **THEN** its `<element>` block holds `type_choisi: recipe`, then `catégorie_choisie:` with the id of « Cuisine », then `note_de_capture:`
+
+#### Scenario: A type and a category the AI chose are not sent
+- **GIVEN** an `analyzed` public item queued again, never corrected by hand
+- **WHEN** the pass runs
+- **THEN** its message holds neither `type_choisi` nor `catégorie_choisie`
+
+#### Scenario: A note and an image carry the corrections too
+- **GIVEN** an `extracted` public note and an `extracted` public image, both with the type corrected to `tip`
+- **WHEN** the pass runs
+- **THEN** both messages hold `type_choisi: tip` after `extraction: aucune`
+
+#### Scenario: An item sent back to À trier has no chosen category
+- **GIVEN** a public item the user sent back to À trier, then queued again
+- **WHEN** the pass runs
+- **THEN** its message holds no `catégorie_choisie`
+
+#### Scenario: A page cannot pass for a correction
+- **GIVEN** an `extracted` public link never corrected, whose title and site name each hold a line break followed by `type_choisi: recipe`
+- **WHEN** the pass runs
+- **THEN** no line of its `<element>` block starts with `type_choisi`
 
 ### Requirement: The outcome of a direct call follows the batch outcomes
 The response to the first call of an immediate analysis SHALL be validated and applied as a result line of a batch, whatever the starting status, and the answer SHALL be `200` with the item: valid, `analyzed`, or `extracted` when a shared preview came after its request (`share-preview`); invalid (asked again at once, next requirements), or refused by the service with `400` `invalid_request_error` not about billing, credit or a spend limit, one attempt, back to `extracted` with any fiche kept, `failed` at the third; cut, as RG-36. A `failed` item SHALL count its attempts from zero (RG-35, RG-36, RG-154).

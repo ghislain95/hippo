@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis"
@@ -79,6 +80,9 @@ func wantPicture(t *testing.T, r request, width, height int) {
 	}
 }
 
+// previewLine is what the message says of a shared preview (docs/prompt/system-prompt.md).
+const previewLine = "aperçu_de_partage: l'image jointe est l'aperçu fait par l'iPhone. Le nombre de commentaires qu'elle affiche n'est pas fiable : il ne dit rien de la publication, pas même qu'elle est sans réponse. Elle coupe un texte sans le signaler : un texte arrêté en cours de phrase est incomplet."
+
 func TestSharePreviewSent(t *testing.T) {
 	t.Parallel()
 
@@ -95,14 +99,36 @@ func TestSharePreviewSent(t *testing.T) {
 		}
 		parsed := parseBody(t, requests[0].Raw)
 		wantPicture(t, parsed.of(t, post), 1024, 1024)
-		// The block of the same link without preview, whose title is the one Hippo made from the address.
+		// Without the title, which Hippo made from the address.
 		want := "<element>\nforme: link\nurl: https://www.reddit.com/r/example/comments/abc1/heron_lantern/\nsite: Reddit · r/example\n" +
-			"extraction: repli sur les métadonnées\ncontenu_tronqué: non\nnote_de_capture: Pour la lampe du salon\n</element>"
+			"extraction: repli sur les métadonnées\ncontenu_tronqué: non\n" + previewLine + "\nnote_de_capture: Pour la lampe du salon\n</element>"
 		if got := parsed.of(t, post).text(t); got != want {
 			t.Errorf("message =\n%s\nwant\n%s", got, want)
 		}
 		if n := len(parsed.of(t, other).images(t)); n != 0 {
 			t.Errorf("the other link left with %d images, want none", n)
+		}
+	})
+
+	t.Run("The AI is told what a preview gets wrong", func(t *testing.T) {
+		e := newPassEnv(t)
+		userID := e.user(t, "owner")
+		post := e.post(t, userID, 1, nil, imagetest.PNG(1024, 1024))
+		captured, _ := e.image(t, userID, imagetest.PNG(640, 480), "image/png", nil)
+		others := []string{
+			e.barePost(t, userID, 2, nil), e.link(t, userID, "https://example.com/other", nil, full),
+			e.note(t, userID, "Arroser le héron"), captured,
+		}
+		e.run(t, e.passConfig(t))
+
+		parsed := parseBody(t, e.ai.Bodies()[0].Raw)
+		if got := parsed.of(t, post).text(t); !strings.Contains(got, "\ncontenu_tronqué: non\n"+previewLine+"\nnote_de_capture: aucune\n") {
+			t.Errorf("the message does not say what a preview gets wrong:\n%s", got)
+		}
+		for _, id := range others {
+			if got := parsed.of(t, id).text(t); strings.Contains(got, "aperçu_de_partage") {
+				t.Errorf("an item without shared preview says it has one:\n%s", got)
+			}
 		}
 	})
 
@@ -136,6 +162,9 @@ func TestSharePreviewSent(t *testing.T) {
 		parsed := parseBody(t, bodies[0].Raw)
 		if n := len(parsed.of(t, cut).images(t)); n != 0 {
 			t.Errorf("%d images for the cut preview, want none", n)
+		}
+		if got := parsed.of(t, cut).text(t); !strings.Contains(got, "\n"+previewLine+"\n") {
+			t.Errorf("the message of the cut preview does not say that there was one:\n%s", got)
 		}
 		wantPicture(t, parsed.of(t, other), 640, 480)
 		e.wantLog(t, map[string]string{"item_id": cut, "reason": "undecodable"})

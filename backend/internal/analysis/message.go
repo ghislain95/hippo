@@ -24,17 +24,25 @@ const noExtraction = "aucune"
 // noNote is what the message says of the capture note of an item that has none.
 const noNote = "aucune"
 
+// sharedPreview is the line of a link that holds its shared preview (RG-154): the picture may show « 0
+// commentaires » for a post that has some, and cuts its text without a sign. It gives facts, not orders: the
+// prompt lets three lines only of <element> command. It is written before the picture is copied, so also for
+// one that cannot be.
+const sharedPreview = "l'image jointe est l'aperçu fait par l'iPhone. " +
+	"Le nombre de commentaires qu'elle affiche n'est pas fiable : il ne dit rien de la publication, pas même qu'elle est sans réponse. " +
+	"Elle coupe un texte sans le signaler : un texte arrêté en cours de phrase est incomplet."
+
 // elementText returns the text block of the user message of item (design.md D5): the <element>
 // block, its lines in the order of the prompt contract, absent fields left out; then, for a
 // link with content or for a note, the <contenu> block; then, for a reel whose voice was read, its
 // <transcription> (RG-106); then, for a reel whose screen was read, what is written on it in
 // <ecran_ecrit> and what it shows in <ecran_montre> (RG-107), each only when it holds a text. src are
 // the texts of a link, each nil when it has none; they are not read for a note nor an image. The shared
-// preview of a link follows the text block, which says nothing of it (RG-154).
+// preview of a link follows the text block (RG-154).
 //
 //   - link: forme, url (without its user info), site, titre_original (unless it is still one that
-//     Hippo took from the address, RG-26, RG-154), extraction, contenu_tronqué, then the choices of
-//     the user and note_de_capture;
+//     Hippo took from the address, RG-26, RG-154), extraction, contenu_tronqué, aperçu_de_partage when
+//     it holds its shared preview, then the choices of the user and note_de_capture;
 //   - note: forme, extraction "aucune", the choices of the user, note_de_capture, which it never has; the
 //     note text is the content;
 //   - image: forme, extraction "aucune", the choices of the user, note_de_capture; its image
@@ -93,6 +101,9 @@ func elementText(item store.AnalysisQueueItem, src store.ItemSources) (string, e
 			}
 		}
 		line("contenu_tronqué", map[bool]string{true: "oui", false: "non"}[item.ContentTruncated])
+		if len(item.Assets) > 0 {
+			line("aperçu_de_partage", sharedPreview)
+		}
 		chosen()
 		captureNote(item.UserNote)
 		body, spoken, written, shown = src.Content, src.Transcript, src.ScreenText, src.ScreenShown

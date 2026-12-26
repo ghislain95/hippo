@@ -44,7 +44,7 @@ Ghislain a décidé le 26 décembre 2026, en sachant que personne ne sait si Red
 - Reddit peut fermer ces aperçus, ou bloquer l'adresse de la maison ou du téléphone : l'usage normal de Reddit en souffrirait aussi.
 - L'iPhone interroge Reddit dès l'ouverture de la feuille de partage : avant « Enregistrer », même si le partage est annulé, et avant l'interrupteur « Privé ». Pour une adresse courte, le NAS demande aussi sa redirection, sous le nom d'Hippo.
 - Pour une publication de texte, l'aperçu apporte le titre exact et au mieux le début du texte : la fiche reste en « contenu partiel », et la capture d'écran reste le conseil.
-- Un nombre lu dans l'image peut être faux (« 0 commentaires ») : la fiche ne doit pas le donner pour un fait, à vérifier par l'essai payant.
+- Un nombre lu dans l'image peut être faux (« 0 commentaires ») : la fiche ne doit pas le donner pour un fait. L'essai payant du 26 décembre 2026 a montré que l'IA le croit : le message le lui dit donc, avec chaque aperçu ([contrat du message](../prompt/system-prompt.md#message-utilisateur--lélément)).
 - Le texte d'un inconnu arrive à l'IA dans une image : c'est du contenu, jamais une consigne, à vérifier par un essai.
 
 ## Alternatives écartées
