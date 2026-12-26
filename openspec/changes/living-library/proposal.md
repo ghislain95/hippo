@@ -32,6 +32,7 @@ None.
 - `library-shelves`: the order of the shelves, which the sea ends, and the glide of the curves; the spring of the shelves, the numbers of the tiles and the sea are added.
 - `library`: the header of a category's page moves with the scroll, and its number rolls.
 - `app-motion`: numbers that roll, and what is read meanwhile; what follows the speed of a scroll, not only its distance; the shape of a drop of ink.
+- `app-shell`: the sentence of the sea is in the title font, as on the mock-up.
 - `ink-drawings`: the mascot has one more place, the sea of the library, which it swims across.
 
 ## Non-goals
