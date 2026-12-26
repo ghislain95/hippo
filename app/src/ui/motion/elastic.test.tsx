@@ -30,7 +30,12 @@ describe('The shelves are stretched by a fast scroll', () => {
     PLACES.forEach((place) => expect(slackOf(0, place) + 0).toBe(0));
   });
 
-  test('a list sent to its top as it stops being still has no speed', async () => {
+  // iOS may first bring the list back to its new end, shorter, before it is sent to its top.
+  test.each([
+    ['at once', [0, 0, 0]],
+    ['by its new end', [700, 0, 0]],
+    ['by a near end', [1_700, 1_400, 0]],
+  ])('a list sent to its top %s as it stops being still has no speed', async (_, places) => {
     jest.useFakeTimers();
     resetReducedMotion();
     const [distance, above] = [makeMutable(2_000), makeMutable(0)];
@@ -53,7 +58,7 @@ describe('The shelves are stretched by a fast scroll', () => {
 
     await screen.rerender(<Parts still={false} />);
     await frame(1_990);
-    for (const y of [0, 0, 0]) {
+    for (const y of places) {
       await frame(y);
       expect(move()).toEqual([{ translateY: 0 }]);
     }

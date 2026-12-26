@@ -230,6 +230,8 @@ describe('The library ends in the sea', () => {
     expect(words().props.accessibilityLabel).toBe('2 choses dorment là-dessous.');
     const [word] = within(words()).getAllByText(/dessous/, hidden);
     expect(word!.props.numberOfLines).toBeUndefined();
+    // Wider than an iPhone at the largest size: on two lines, in the middle too.
+    expect(styleOf(word!).textAlign).toBe('center');
     expect(within(shore()).getByRole('button', { name: 'Plonger dans ta mémoire' })).toBeVisible();
   });
 });

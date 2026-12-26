@@ -217,6 +217,8 @@ const styles = StyleSheet.create({
   },
   words: {
     color: ON_WATER,
+    // A word alone may take two lines, at the largest text size.
+    textAlign: 'center',
   },
   centred: {
     justifyContent: 'center',

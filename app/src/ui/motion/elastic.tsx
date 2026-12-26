@@ -18,9 +18,18 @@ import { useLaidOut, type LaidOut, type ScrollDistance } from './scroll';
  * How a list is stretched by the speed of its scroll (living-library design D2): how far a part goes at
  * most (points), and from what speed (points a second); how fast the pull follows a scroll that speeds up,
  * and one that slows down (a second); the shortest time between two places of the scroll, which iOS may
- * tell at almost the same moment, and the longest before it has stopped (ms).
+ * tell at almost the same moment, and the longest before it has stopped (ms); how far no finger throws a
+ * list between two of them (points).
  */
-const SLACK = { most: 34, fastest: 2_600, takes: 15, loses: 6.5, shortest: 8, stopped: 50 };
+const SLACK = {
+  most: 34,
+  fastest: 2_600,
+  takes: 15,
+  loses: 6.5,
+  shortest: 8,
+  stopped: 50,
+  jump: 200,
+};
 
 const SLACKENS = timingOf('slack');
 
@@ -45,8 +54,9 @@ function usePull(distance: ScrollDistance, still: boolean): ScrollDistance {
     () => distance.get(),
     (y) => {
       const [from, time] = [told.get(), Date.now()];
-      if (still || y === from.y) {
-        // Played again, as `still` changes, and not scrolled: where it is, and no moment to count from.
+      if (still || y === from.y || Math.abs(y - from.y) > SLACK.jump) {
+        // Played again, as `still` changes, or sent somewhere, and not scrolled: where it is, and no moment
+        // to count from.
         told.set({ y, time: 0 });
         return;
       }
