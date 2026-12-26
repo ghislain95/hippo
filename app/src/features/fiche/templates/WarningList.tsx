@@ -1,6 +1,6 @@
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { tint } from '@/ui/colour';
+import { markedCard } from '@/ui/colour';
 import { Icon } from '@/ui/Icon';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -12,12 +12,12 @@ type Props = {
 };
 
 /**
- * The warnings of a tip and the pitfalls of an article (H1, E1): each text in its own warning-tinted
- * box, in its order.
+ * The warnings of a tip and the pitfalls of an article (H1, E1): each text in its own box, tinted and
+ * edged with the warning colour, in its order.
  */
 export function WarningList({ items }: Props) {
   const theme = useTheme();
-  const background = tint(theme.colors.warning, theme.colors.surface);
+  const { ground, edge } = markedCard(theme.colors.warning, theme.colors.surface);
   return (
     <View style={{ gap: theme.spacing.sm }}>
       {items.map((item, index) => (
@@ -29,7 +29,9 @@ export function WarningList({ items }: Props) {
             paddingVertical: theme.spacing.md,
             paddingHorizontal: theme.spacing.lg,
             borderRadius: theme.radius.card,
-            backgroundColor: background,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: edge,
+            backgroundColor: ground,
           }}
         >
           <FicheText text={item} size="callout" />

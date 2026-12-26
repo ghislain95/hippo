@@ -83,6 +83,14 @@ export type CardColours = { ground: string; edge: string };
 /** How much of its colour the edge of a tinted card takes: seen at a glance, quieter than a text. */
 const EDGE = 0.4;
 
+/**
+ * A card marked with a colour that reads on `surface`. On the page of the light theme its ground alone
+ * is not seen, 1.00:1 for a warning: its edge shows it.
+ */
+export function markedCard(mark: string, surface: string): CardColours {
+  return { ground: tint(mark, surface), edge: mix(surface, mark, EDGE) };
+}
+
 /** A card in a colour of the palette, light enough for every text of the theme. */
 export function tintedCard(
   name: (typeof CATEGORY_PALETTE)[number]['name'],
@@ -90,8 +98,7 @@ export function tintedCard(
 ): CardColours {
   const { surface, accent } = tokens.colors[scheme];
   const stored = CATEGORY_PALETTE.find((swatch) => swatch.name === name)?.stored;
-  const mark = categoryColour(stored, scheme, accent);
-  return { ground: tint(mark, surface), edge: mix(surface, mark, EDGE) };
+  return markedCard(categoryColour(stored, scheme, accent), surface);
 }
 
 /**
