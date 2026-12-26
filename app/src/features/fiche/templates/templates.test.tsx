@@ -35,6 +35,7 @@ import {
   styleOf,
   textOf,
 } from '@/testing/renderApp';
+import { contrast } from '@/ui/colour';
 import { themeFor } from '@/ui/theme/theme';
 
 /** Compares a text as stored: spaces, tabs and line breaks kept. */
@@ -142,6 +143,30 @@ describe('The tech_article template shows every part of its fiche', () => {
     expect(screen.queryByText('Pièges')).toBeNull();
     expect(screen.queryByText('Liens')).toBeNull();
   });
+});
+
+describe('The warnings of a tip and the pitfalls of an article stand out', () => {
+  test.each(['light', 'dark'] as const)(
+    'each warning is in a box seen on the page, its text readable, in %s',
+    async (scheme) => {
+      const { background, text } = themeFor(scheme).colors;
+      for (const [fiche, count] of [
+        [tipExample(), tipExample().warnings.length],
+        [techArticleFiche(), techArticleFiche().pitfalls.length],
+      ] as const) {
+        await openFiche([anAnalysedItem(fiche)], { themeChoice: scheme });
+
+        const boxes = screen.getAllByTestId('fiche-warning');
+        expect(boxes).toHaveLength(count);
+        for (const box of boxes) {
+          const { backgroundColor, borderColor, borderWidth } = styleOf(box);
+          expect(Number(borderWidth)).toBeGreaterThan(0);
+          expect(contrast(String(borderColor), background)).toBeGreaterThanOrEqual(1.5);
+          expect(contrast(text, String(backgroundColor))).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    },
+  );
 });
 
 describe('The tutorial template shows every part of its fiche', () => {
