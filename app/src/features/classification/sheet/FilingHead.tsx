@@ -10,8 +10,8 @@ import { EDGE } from './FilingKinds';
 const LINE = 1.2;
 
 /**
- * How much of the list the head covers under the bar of the sheet, and what it tells it to: until it is
- * laid out, nearly what it is known to be, so that the list does not jump then.
+ * How much of the list the head covers under the bar of the sheet, its fade included, and what it tells
+ * it to: until it is laid out, nearly what it is known to be, so that the list does not jump then.
  */
 export function useHeadHeight(): [height: number, onHeight: (height: number) => void] {
   const { spacing, sizes, textSizes } = useTheme();
@@ -23,8 +23,8 @@ export function useHeadHeight(): [height: number, onHeight: (height: number) => 
     spacing.xxs +
     2 * (spacing.md + EDGE);
   const field = sizes.target + 2 * EDGE;
-  const known = spacing.sm + kinds + spacing.md + field + spacing.sm;
-  return [told === null ? known : told - barHeight, setTold];
+  const known = spacing.sm + kinds + spacing.md + field;
+  return [(told === null ? known : told - barHeight) + spacing.md, setTold];
 }
 
 type Props = { children: ReactNode; onHeight: (height: number) => void };
@@ -41,18 +41,19 @@ export function FilingHead({ children, onHeight }: Props) {
     <View
       testID="filing-head"
       onLayout={({ nativeEvent }) => onHeight(nativeEvent.layout.height)}
-      style={[
-        styles.head,
-        {
+      style={[styles.head, { backgroundColor: colors.background }]}
+    >
+      <View
+        // Not on the head itself: the fade is placed from its height, which React Native counts
+        // without the padding.
+        style={{
           gap: spacing.md,
           paddingTop: barHeight + spacing.sm,
-          paddingBottom: spacing.sm,
           paddingHorizontal: spacing.lg,
-          backgroundColor: colors.background,
-        },
-      ]}
-    >
-      {children}
+        }}
+      >
+        {children}
+      </View>
       <View
         testID="filing-head-fade"
         pointerEvents="none"

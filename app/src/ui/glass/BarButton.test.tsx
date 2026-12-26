@@ -5,9 +5,11 @@ import { AccessibilityInfo, Dimensions, StyleSheet } from 'react-native';
 import { holdPress, liftPress, wait } from '@/testing/press';
 import { contrast } from '@/ui/colour';
 import { themeFor } from '@/ui/theme/theme';
+import tokens from '@/ui/theme/tokens.json';
 
 import { BarButton } from './BarButton';
 
+const { spacing } = tokens;
 const window = Dimensions.get('window');
 const setFontScale = (fontScale: number) =>
   act(async () => Dimensions.set({ window: { ...window, fontScale } }));
@@ -101,6 +103,19 @@ test('two buttons side by side have the width of their text, or the same one', a
   expect(basis()).toEqual([undefined, undefined]);
   await screen.rerender(<>{two(true)}</>);
   expect(basis()).toEqual([0, 0]);
+});
+
+test('one that is alone keeps a text on two lines clear of its rounded ends', async () => {
+  const side = () => styleOf(screen.getByTestId('bar-control-content')).paddingHorizontal;
+  const one = (alone: boolean) => (
+    <BarButton kind="ink" icon="checkmark" label="Ranger" alone={alone} onPress={jest.fn()} />
+  );
+  await render(one(true));
+  expect(side()).toBe(spacing.lg);
+
+  // Beside another one, its text needs the room.
+  await screen.rerender(one(false));
+  expect(side()).toBe(spacing.sm);
 });
 
 test.each(['glass', 'ink'] as const)('one that is disabled is muted (%s)', async (kind) => {

@@ -89,11 +89,13 @@ describe('The sheet is usable with the keyboard', () => {
     for (const over of [kind('Catégorie'), field(), button('Ranger dans Rayon 01')]) {
       expect(list().queryByLabelText(String(over.props.accessibilityLabel))).toBeNull();
     }
-    expect(room().top).toBe(140);
+    // Below its fade: at rest, the first line is as readable as the others.
+    const fade = screen.getByTestId('filing-head-fade', { includeHiddenElements: true });
+    expect(room().top).toBe(140 + Number(styleOf(fade).height));
     // As high as the button, above the home indicator, which iOS keeps by itself.
     expect(room().bottom).toBe(56 + spacing.lg);
     // What scrolls is shown between the two.
-    expect(scroll().props.scrollIndicatorInsets).toEqual({ top: 140, bottom: 56 });
+    expect(scroll().props.scrollIndicatorInsets).toEqual({ top: 140 + spacing.md, bottom: 56 });
 
     await moveKeyboard(336);
     expect(room().bottom).toBe(336 + spacing.lg);
@@ -115,11 +117,16 @@ describe('The sheet is usable with the keyboard', () => {
     expect(shown.map((sheet) => sheet.props.sheetAllowedDetents)).toEqual([[1]]);
   });
 
-  test('the fade under the head lets the touches through to the list', async () => {
+  test('the fade is right under the head, and lets the touches through to the list', async () => {
     await showSheet(anItemIn(1), { categories: THIRTY });
 
     const fade = screen.getByTestId('filing-head-fade', { includeHiddenElements: true });
     expect(fade.props.pointerEvents).toBe('none');
+    // Right under the head: `100%` of React Native is that of its parent without its padding, and the
+    // fade would be drawn over the kinds.
+    expect(styleOf(fade).top).toBe('100%');
+    const around = Object.keys(styleOf(fade.parent!));
+    expect(around.filter((name) => name.startsWith('padding'))).toEqual([]);
   });
 
   test('a scroll closes the keyboard, a touch on a row does not wait for it', async () => {
@@ -188,8 +195,35 @@ describe('A category chosen in what the field finds is shown in its place', () =
 
     await move('Rayon 20');
 
-    // Seen from 210, under the head, to 818, over the button.
-    expect(scrollCommands()).toEqual([{ y: 1_500 - 210 - (818 - 210) / 3, animated: false }]);
+    // Seen from 222, under the head and its fade, to 768, over the button and the home indicator.
+    expect(scrollCommands()).toEqual([{ y: 1_500 - 222 - (768 - 222) / 3, animated: false }]);
+  });
+
+  test('a row half behind the button is not in sight', async () => {
+    await showSheet(anItemIn(1), { categories: THIRTY });
+    await layOutSheet();
+    await typeText('rayon 13');
+    // At the top of the list, it goes from 750 to 798, and the button starts at 784.
+    placeRows({ 'Rayon 13': 680 }, 0);
+    scrollCommands();
+
+    await move('Rayon 13');
+
+    expect(scrollCommands()).toEqual([{ y: 680 - 222 - (768 - 222) / 3, animated: false }]);
+  });
+
+  test('the last one stops above the button too', async () => {
+    await showSheet(anItemIn(1), { categories: THIRTY });
+    await layOutSheet();
+    await typeText('rayon 30');
+    // The content ends at 3000, its last margin (56 + 16) included.
+    placeRows({ 'Rayon 30': 3_000 - 72 - 48 }, 0);
+    scrollCommands();
+
+    await move('Rayon 30');
+
+    // At the end iOS allows, the home indicator included: its bottom is at 768, above the button.
+    expect(scrollCommands()).toEqual([{ y: 3_000 + 34 - 874, animated: false }]);
   });
 
   test('once the keyboard has left, with the room it had under the list', async () => {

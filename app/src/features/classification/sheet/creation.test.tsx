@@ -11,13 +11,16 @@ import { answers, TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer'
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { captureConsole } from '@/testing/captureConsole';
 import { writeAnswers } from '@/testing/fakeWrites';
+import { resetReducedMotion } from '@/testing/motion';
 import {
   alertsShown,
   goBack,
   headerTitles,
   inLibraryList,
+  moveKeyboard,
   press,
   setHeaderHeight,
+  setSafeArea,
   scrollCommands,
   settle,
   styleOf,
@@ -111,7 +114,10 @@ async function createdElectricite(): Promise<App> {
 }
 
 // The size of jest is an accessibility one, where the button is in the bar (`layout.test.tsx`).
-beforeEach(() => setFontScale(1));
+beforeEach(async () => {
+  resetReducedMotion();
+  await setFontScale(1);
+});
 
 afterEach(async () => {
   jest.restoreAllMocks();
@@ -475,11 +481,13 @@ describe('The block is where the eye and VoiceOver are', () => {
   test('asked by its row, it is brought in sight and read', async () => {
     const focused = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation();
     await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
+    await setSafeArea({ bottom: 34, height: 800 });
     await setHeaderHeight(70);
     const scroll = () => screen.getByTestId('filing-sheet');
     await fireEvent(scroll(), 'layout', {
       nativeEvent: { layout: { x: 0, y: 0, width: 402, height: 800 } },
     });
+    await moveKeyboard(336);
     await typeText('cui');
     focused.mockClear();
     scrollCommands();
@@ -487,7 +495,7 @@ describe('The block is where the eye and VoiceOver are', () => {
     await create('cui');
     await fireEvent(scroll(), 'contentSizeChange', 402, 1_100);
 
-    // The end of the list, whose last margin is as high as the keyboard.
+    // The end of the list, whose last margin is as high as the keyboard, home indicator included.
     expect(scrollCommands()).toEqual([{ y: 300, animated: true }]);
     expect(focused.mock.calls.map(([, event]) => event)).toEqual(['focus']);
 
@@ -517,6 +525,8 @@ describe('The block is where the eye and VoiceOver are', () => {
   test('back from every place, it is in sight and read again', async () => {
     const focused = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation();
     await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
+    await setSafeArea({ bottom: 34, height: 800 });
+    await setHeaderHeight(70);
     await typeText('Électricité');
     await choosePlace('Ailleurs…');
     focused.mockClear();
@@ -526,11 +536,17 @@ describe('The block is where the eye and VoiceOver are', () => {
       within(screen.getByTestId('place-picker')).getByRole('button', { name: 'Dev, dans Tech' }),
     );
     await settle();
-    await fireEvent(screen.getByTestId('filing-sheet'), 'contentSizeChange', 402, 900);
+    // The list is drawn again: iOS says its height, then the one of what is in it.
+    const scroll = screen.getByTestId('filing-sheet');
+    await fireEvent(scroll, 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 402, height: 800 } },
+    });
+    await fireEvent(scroll, 'contentSizeChange', 402, 900);
 
     expect(places()[0]).toBe('Dans Tech › Dev*');
     expect(focused.mock.calls.map(([, event]) => event)).toEqual(['focus']);
-    expect(scrollCommands()).toHaveLength(1);
+    // The keyboard is down: iOS adds the home indicator under the end of the list.
+    expect(scrollCommands()).toEqual([{ y: 900 + 34 - 800, animated: true }]);
   });
 
   test('there at once, it takes no focus from the field', async () => {

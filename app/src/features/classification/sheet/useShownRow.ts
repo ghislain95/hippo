@@ -2,6 +2,8 @@ import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { LayoutChangeEvent, ScrollViewInstance, ViewInstance } from 'react-native';
 
+import { useBottomInset } from '@/ui/tabBar';
+import { useTheme } from '@/ui/theme/useTheme';
 import { focusLater } from '@/ui/useFocusWhen';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
@@ -14,7 +16,7 @@ type Props = {
   row: RefObject<ViewInstance | null>;
   /** What is laid over the top of the list, under the bar; 0 when it scrolls with it. */
   headHeight: number;
-  /** What covers its bottom at rest. */
+  /** What floats over its bottom at rest, above the home indicator. */
   bottom: number;
   /** The keyboard, whose room under the content leaves with it. */
   keyboardHeight: number;
@@ -25,7 +27,11 @@ type Props = {
  * focus, whose row is gone (filing-sheet design D4). At once: the list is another one.
  */
 export function useShownRow({ scroll, content, row, headHeight, bottom, keyboardHeight }: Props) {
+  const { spacing } = useTheme();
   const barHeight = useHeaderHeight();
+  const homeIndicator = useBottomInset();
+  // iOS adds it under the content; the room for the keyboard already counts it.
+  const inset = keyboardHeight > 0 ? 0 : homeIndicator;
   const height = useRef(0);
   /** A new one each time: the same category may be asked again. */
   const [asked, setAsked] = useState<{ id: number } | null>(null);
@@ -51,13 +57,13 @@ export function useShownRow({ scroll, content, row, headHeight, bottom, keyboard
         barHeight,
         headHeight,
         height: height.current,
-        covered: bottom,
-        contentHeight: inner.height,
+        covered: inset + bottom + spacing.lg,
+        contentHeight: inner.height + inset,
       }),
       animated: false,
     });
     return focusLater(() => row.current);
-  }, [asked, barHeight, bottom, content, headHeight, keyboardHeight, row, scroll]);
+  }, [asked, barHeight, bottom, content, headHeight, inset, keyboardHeight, row, scroll, spacing]);
 
   return {
     shown: asked?.id ?? null,
@@ -82,12 +88,12 @@ export function useShownRow({ scroll, content, row, headHeight, bottom, keyboard
         ending.current = false;
         if (goes) {
           // Not `scrollToEnd`: with `scrollToOverflowEnabled`, a short list would go under the bar.
-          const y = Math.max(-barHeight, contentHeight - height.current);
+          const y = Math.max(-barHeight, contentHeight + inset - height.current);
           scroll.current?.scrollTo({ y, animated: !reducedMotion });
         }
         return goes;
       },
-      [barHeight, reducedMotion, scroll],
+      [barHeight, inset, reducedMotion, scroll],
     ),
     onLayout: useCallback((event: LayoutChangeEvent) => {
       height.current = event.nativeEvent.layout.height;

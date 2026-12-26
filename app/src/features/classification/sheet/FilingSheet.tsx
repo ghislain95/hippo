@@ -217,6 +217,7 @@ export function FilingSheet({ itemId, opensOn }: Props) {
               kind="ink"
               icon="checkmark"
               label={saveLabel(nameOf(tree, draft.filing.main), opened.filing.main === null)}
+              alone
               disabled={inactive}
               onPress={item.save}
             />

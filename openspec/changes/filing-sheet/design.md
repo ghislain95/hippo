@@ -104,7 +104,12 @@ The list is the first child of the screen (conventions-app). The three kinds and
 
 *Rejected*: a sticky header, whose place counts only the `contentInset` prop and not what iOS adds under a translucent bar (`react-native/Libraries/Components/ScrollView/ScrollView.js:849`, `:911-918`): it would hide under it. The native footer of a sheet: Android only (`react-native-screens/src/types.tsx:699`). The native search bar (`MergeTargetSheet`): it goes above the kinds it depends on.
 
-**Unverified** until the simulator: the height of the bar of a sheet as `useHeaderHeight` gives it, and `FloatingBar` in a sheet.
+**Seen on the simulator** (26 December 2026): the height of the bar of a sheet as `useHeaderHeight` gives it and `FloatingBar` in a sheet are right. Four things were not, and are corrected:
+
+- the fade under the head was drawn over the kinds: `top: '100%'` counts the height of the parent without its padding, so the padding is on a view inside the head;
+- it made the first line of the list pale at rest: the list starts under the fade, which counts in the height of the head;
+- a category just created stayed half behind the button: what covers the bottom counts the home indicator, and the space kept above the button;
+- the label of the button on two lines reached its round ends: a `BarButton` that is `alone` in its bar has wider sides.
 
 ### D7 — The card leaves by itself
 
@@ -166,6 +171,8 @@ One test holds the list with the real engine: « What was alive in the review st
   6. the order in which VoiceOver reads the sheet: the kinds and the field are drawn after the list, and may be read after it;
   7. VoiceOver, a card filed from « Corriger »: « Rangé dans… » is not cut by the focus given to the next card 420 ms later;
   8. a review all in À trier: the fade and the room of the row, empty, on « Tout est vu ».
+
+Done on 26 December 2026: 1 to 5 and 8 are right, after the corrections of D6. 6 and 7 could not be heard, the simulator having no VoiceOver. For 6, the accessibility tree gives the list before the kinds and the field; every control is there, with its name and its state. Accepted: the list has to stay the first child of the screen.
 
 ## Risks / Trade-offs
 

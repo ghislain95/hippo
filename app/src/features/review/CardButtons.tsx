@@ -56,9 +56,9 @@ export function ProposalButton({ treated, onPass }: ProposalProps) {
     return <Button label={label} kind={treated ? 'primary' : 'secondary'} onPress={onPass} />;
   }
   return treated ? (
-    <BarButton kind="ink" icon="arrow.right" label={label} onPress={onPass} />
+    <BarButton kind="ink" icon="arrow.right" label={label} alone onPress={onPass} />
   ) : (
-    <BarButton kind="glass" icon="clock" label={label} onPress={onPass} />
+    <BarButton kind="glass" icon="clock" label={label} alone onPress={onPass} />
   );
 }
 

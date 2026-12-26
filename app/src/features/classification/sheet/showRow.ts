@@ -10,8 +10,9 @@ export type Place = {
   headHeight: number;
   /** The whole list, what covers it included. */
   height: number;
-  /** What covers its bottom. */
+  /** What covers its bottom, and the space kept above it. */
   covered: number;
+  /** What iOS keeps under it included. */
   contentHeight: number;
 };
 
