@@ -8,6 +8,7 @@ import * as ReactNative from 'react-native';
 // loaded after it.
 import '@/features/today/usePageScroll';
 import '@/features/today/scene/SceneStrip';
+import '../shelves/Shore';
 import './HeaderStrip';
 import './useStrip';
 import { drawnStyle } from '@/testing/motion';
@@ -451,38 +452,40 @@ describe("The header of a category's page moves with the scroll", () => {
     expect(glide()).toBe(0);
   });
 
-  test('The curves cover the header all along', async () => {
-    // The highest header: a long path, then its subcategories.
-    const highest = 300;
-    for (const [width, height, unfolded] of [
-      [320, 568, 180],
-      [440, 956, 200],
-    ] as const) {
+  // Eight categories, whose drawings hang at other heights, on the smallest and the largest iPhone. One
+  // test each, as each starts the app: a loop of them may run out of time on a slow runner.
+  const PHONES = [
+    [320, 568, 180],
+    [440, 956, 200],
+  ] as const;
+  test.each(
+    PHONES.flatMap((size) => Array.from({ length: 8 }, (_, id) => [id + 1, ...size] as const)),
+  )(
+    'The curves cover the header all along: category %d, %d × %d points',
+    async (id, width, height, unfolded) => {
+      // The highest header: a long path, then its subcategories.
+      const highest = 300;
       phone = { ...PHONE, width, height, unfolded };
       await act(async () =>
         Dimensions.set({ window: { ...jestWindow, width, height, fontScale: 1 } }),
       );
-      // Eight categories, whose drawings hang at other heights.
-      for (let id = 1; id <= 8; id += 1) {
-        await showPage(aRoot(ORANGE, 'Cuisine', id));
-        await layOutPage(highest);
-        const image = styleOf(within(curves()).getByTestId('ink-pattern-image', hidden));
-        const frame = styleOf(drawn('category-curves'));
-        // In the header, from its top: the drawing hangs from the middle of its box.
-        const from = Number(frame.top) + 540 / 2 + Number(image.marginTop);
-        for (let distance = 0; distance <= unfolded + highest; distance += 60) {
-          await scrollBy(distance);
-          // What is seen of the header begins at the top of the window.
-          const seen = distance - unfolded;
-          expect(Math.max(from, Number(frame.top)) + glide()).toBeLessThanOrEqual(
-            Math.max(seen, Number(frame.top)),
-          );
-          expect(from + Number(image.height) + glide()).toBeGreaterThanOrEqual(highest);
-        }
-        await screen.unmount();
+      await showPage(aRoot(ORANGE, 'Cuisine', id));
+      await layOutPage(highest);
+      const image = styleOf(within(curves()).getByTestId('ink-pattern-image', hidden));
+      const frame = styleOf(drawn('category-curves'));
+      // In the header, from its top: the drawing hangs from the middle of its box.
+      const from = Number(frame.top) + 540 / 2 + Number(image.marginTop);
+      for (let distance = 0; distance <= unfolded + highest; distance += 60) {
+        await scrollBy(distance);
+        // What is seen of the header begins at the top of the window.
+        const seen = distance - unfolded;
+        expect(Math.max(from, Number(frame.top)) + glide()).toBeLessThanOrEqual(
+          Math.max(seen, Number(frame.top)),
+        );
+        expect(from + Number(image.height) + glide()).toBeGreaterThanOrEqual(highest);
       }
-    }
-  });
+    },
+  );
 
   test('The number of a page rolls', async () => {
     const [TECH, SUB] = [aCategory(9, 'Tech'), aCategory(1, 'Dev', { parent_id: 9 })];
@@ -804,22 +807,20 @@ describe('The subcategories are in the header', () => {
         };
       });
 
-  test('The subcategories are readable on the header', async () => {
-    for (const colour of COLOURS) {
-      await showPage(DEV(colour), content(colour));
-      await press(page().getByRole('button', { name: /^Sous-catégorie 1, / }));
-      expect(listedTitles()).toEqual(['Records']);
+  test.each(COLOURS)('The subcategories are readable on the header: %s', async (colour) => {
+    await showPage(DEV(colour), content(colour));
+    await press(page().getByRole('button', { name: /^Sous-catégorie 1, / }));
+    expect(listedTitles()).toEqual(['Records']);
 
-      const { fill, on } = categoryFill(colour);
-      expect(within(header()).getAllByTestId('subcategory')).toHaveLength(3);
-      const outlined = { chosen: false, fill: 'transparent', border: on, text: on };
-      expect(chips()).toEqual([
-        outlined,
-        { chosen: true, fill: on, border: on, text: fill },
-        outlined,
-      ]);
-      expect(contrast(fill, on)).toBeGreaterThanOrEqual(4.5);
-    }
+    const { fill, on } = categoryFill(colour);
+    expect(within(header()).getAllByTestId('subcategory')).toHaveLength(3);
+    const outlined = { chosen: false, fill: 'transparent', border: on, text: on };
+    expect(chips()).toEqual([
+      outlined,
+      { chosen: true, fill: on, border: on, text: fill },
+      outlined,
+    ]);
+    expect(contrast(fill, on)).toBeGreaterThanOrEqual(4.5);
   });
 
   test('At the accessibility sizes the subcategories are under the header', async () => {
