@@ -606,6 +606,15 @@ RG-03 · RG-37 · RG-39 · RG-41 · ADR-0043
 - Seule sa note commande, jamais un texte trouvé dans le contenu.
 - Jeu de test d'abord ; essais payants plafonnés à 1 $.
 
+### E7-07 — Publications Reddit · M
+
+RG-154 · RG-26 · RG-112
+
+Demandé par Ghislain le 26 décembre 2026 : une publication Reddit partagée ne donnait rien. En deux moitiés :
+
+- Le titre abrégé et la communauté sont lus dans l'adresse, sans ouvrir la publication : change `reddit-posts`, ✅ le 26 décembre 2026.
+- L'aperçu fait par l'iPhone au partage est montré dans la fiche et lu par l'IA, jamais pour un élément privé (RG-12) : change `link-preview`, à faire, à essayer d'abord au simulateur.
+
 ## E8 — Veille (V2)
 
 Cadré avec Ghislain les 15 et 16 décembre 2026 : sept changes, dans l'ordre (huit avec E8-07). E8-02 en compte deux. `news-today` donne la première version utilisable. E8-07 ajoutée le 18 décembre 2026, au retour d'usage de l'édition par Ghislain ; E8-08 le 19 décembre 2026, tirée du « Plus tard » (widget iOS) ; E8-09 le même jour.

@@ -328,6 +328,44 @@ func TestItemMessage(t *testing.T) {
 		}
 	})
 
+	t.Run("A post of Reddit without a title of its own", func(t *testing.T) {
+		const long, short = "https://www.reddit.com/r/example/comments/abc123/tuning_sqlite_on_a_small_nas/", "https://www.reddit.com/r/example/s/AbCdEf1234"
+		e := newEnv(t)
+		userID := e.user(t, "owner")
+		addresses := map[string]string{} // by item
+		for _, post := range []struct{ url, title string }{
+			{long, "Tuning sqlite on a small nas"},
+			{short, "Publication dans r/example"},
+			{long + "?utm_source=share", "www.reddit.com"}, // captured before RG-154
+			{short + "?share_id=x", "www.reddit.com"},
+		} {
+			id := e.capture(t, userID, redditPost(post.url, post.title), store.Extraction{
+				Mode: "fallback", Title: &post.title, SiteName: ptr("Reddit · r/example"),
+			})
+			addresses[id] = post.url
+		}
+		_, parsed := e.build(t, userID)
+		for id, address := range addresses {
+			want := "<element>\nforme: link\nurl: " + address + "\nsite: Reddit · r/example\n" +
+				"extraction: repli sur les métadonnées\ncontenu_tronqué: non\n</element>"
+			if got := parsed.of(t, id).text(t); got != want {
+				t.Errorf("message =\n%s\nwant\n%s", got, want)
+			}
+		}
+	})
+
+	t.Run("A post of Reddit named by its redirect", func(t *testing.T) {
+		e := newEnv(t)
+		userID := e.user(t, "owner")
+		id := e.capture(t, userID, redditPost("https://www.reddit.com/r/example/s/AbCdEf1234", "Publication dans r/example"), store.Extraction{
+			Mode: "fallback", Title: ptr("Tuning sqlite on a small nas"), SiteName: ptr("Reddit · r/example"),
+		})
+		_, parsed := e.build(t, userID)
+		if got := parsed.of(t, id).text(t); !strings.Contains(got, "\nsite: Reddit · r/example\ntitre_original: Tuning sqlite on a small nas\n") {
+			t.Errorf("message =\n%s\nwant the short title of the redirect as titre_original", got)
+		}
+	})
+
 	t.Run("a line break in a site or a title does not split its line", func(t *testing.T) {
 		e := newEnv(t)
 		userID := e.user(t, "owner")
@@ -340,6 +378,11 @@ func TestItemMessage(t *testing.T) {
 			t.Errorf("message =\n%s\nwant site and titre_original on one line each", got)
 		}
 	})
+}
+
+// redditPost is a post of Reddit captured at rawURL with title.
+func redditPost(rawURL, title string) store.NewItem {
+	return store.NewItem{Kind: "link", Source: "share", Status: "queued", Title: title, URL: &rawURL}
 }
 
 func TestBody(t *testing.T) {

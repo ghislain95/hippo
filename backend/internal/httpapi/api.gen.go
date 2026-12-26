@@ -2062,8 +2062,10 @@ type Item struct {
 	SchemaVersion nullable.Nullable[int] `json:"schema_version"`
 
 	// SecondaryCategoryIds The other categories of the item, ascending, never the main one; empty without any, as in À trier (RG-50).
-	SecondaryCategoryIds []int64                   `json:"secondary_category_ids"`
-	SiteName             nullable.Nullable[string] `json:"site_name"`
+	SecondaryCategoryIds []int64 `json:"secondary_category_ids"`
+
+	// SiteName Name of the site of a link. `Reddit · r/<community>`, `Reddit · u/<name>` or `Reddit · publication`, in `fallback`, says that a post of Reddit was named by an address and never opened (RG-154).
+	SiteName nullable.Nullable[string] `json:"site_name"`
 
 	// Source Where the capture comes from; `rss` is an article kept from a morning edition (RG-125).
 	Source CaptureSource `json:"source"`
