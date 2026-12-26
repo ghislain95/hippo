@@ -68,6 +68,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-background-task',
     '@bacons/apple-targets',
     './plugins/with-share-config',
+    './plugins/with-ink-under-sheets',
   ],
   experiments: {
     typedRoutes: true,
