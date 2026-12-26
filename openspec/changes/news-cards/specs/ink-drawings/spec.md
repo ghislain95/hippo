@@ -1,11 +1,11 @@
 ## MODIFIED Requirements
 
 ### Requirement: The mascot keeps to a few places
-Outside the launch screen, Aujourd'hui, « Plonger » and the cards of an edition, the mascot SHALL be shown in four places only: awake over a library that holds nothing yet and at the end of a review, asleep over a review with nothing new, diving over a search or filters that find nothing. In Aujourd'hui it SHALL be in the scene and, small, at the tip of the ink thread (`today-thread`). In « Plonger » it SHALL dive along its line, then sleep at its bottom (RG-152). In the cards of an edition it SHALL read at the foot of the event in front, under what is written, and on the last card, where it sleeps once the edition is read; as a card is swiped away its mascot goes under the water before another comes out of it (`story-screen`). It MUST NOT be shown with an error, a refusal or a wait, nor be seen twice at once on one screen, but for the moment it falls asleep in « Plonger ». At the accessibility text sizes these four places, the thread, « Plonger » and the cards of an edition SHALL do without it: the text takes its room.
+Outside the launch screen, Aujourd'hui, « Plonger », the cards of an edition and the sea of the library, the mascot SHALL be shown in four places only: awake over a library that holds nothing yet, asleep over a review with nothing new and at the end of a review, where it is awake first when its last card has just been passed (`review-screen`), diving over a search or filters that find nothing. In Aujourd'hui it SHALL be in the scene and, small, at the tip of the ink thread (`today-thread`). In the sea that ends the library it SHALL swim across, behind the near wave (`library-shelves`). In « Plonger » it SHALL dive along its line, then sleep at its bottom (RG-152). In the cards of an edition it SHALL read at the foot of the event in front, under what is written, and on the last card, where it sleeps once the edition is read; as a card is swiped away its mascot goes under the water before another comes out of it (`story-screen`). It MUST NOT be shown with an error, a refusal or a wait, nor be seen twice at once on one screen, but for the moment it falls asleep, in « Plonger » or at the end of a review. At the accessibility text sizes these four places, the thread, the sea, « Plonger » and the cards of an edition SHALL do without it: the text takes its room.
 
 #### Scenario: The mascot is in its four places
-- **WHEN** « Encore rien à ranger », « Tout est vu », « Rien de neuf » and « Aucun résultat » are shown
-- **THEN** the mascot is awake, awake, asleep, then diving, once on each screen
+- **WHEN** « Encore rien à ranger », « Tout est vu » on a review opened there, « Rien de neuf » and « Aucun résultat » are shown
+- **THEN** the mascot is awake, asleep, asleep, then diving, once on each screen
 
 #### Scenario: No error shows the mascot
 - **WHEN** the library without any copy, the review, « Ta veille » and the shopping list are shown with a server that does not answer, then with a refused access
@@ -43,3 +43,13 @@ Outside the launch screen, Aujourd'hui, « Plonger » and the cards of an editio
 #### Scenario: The cards at the largest texts have no mascot
 - **WHEN** an event, then the last card, is shown at an accessibility text size
 - **THEN** neither shows the mascot, and their texts and buttons are whole
+
+#### Scenario: The library has one mascot, in its sea
+- **GIVEN** a library with fiches
+- **WHEN** the shelves are shown, then a text that nothing contains is searched
+- **THEN** the mascot is swimming in the sea, alone, then diving over « Aucun résultat », alone
+
+#### Scenario: The mascot swims only while the sea is seen
+- **GIVEN** the shelves at their top
+- **WHEN** they are scrolled to the sea, a minute goes by, then they are scrolled back and to the sea again
+- **THEN** the mascot and the waves were still, then moved for a minute at most, then rest, the mascot where it started, then are still again, then move from the same place

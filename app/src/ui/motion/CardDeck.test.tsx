@@ -1,13 +1,14 @@
 // The cards that follow a finger and leave (review-deck design D8, D9, D12), on the real engine of
 // Reanimated: what each one looks like at each moment. jest's window is 750 points wide.
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { impactAsync } from 'expo-haptics';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Dimensions, StyleSheet, Text } from 'react-native';
 import { getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
-import { drawnStyle } from '@/testing/motion';
-import { letGo, moveCard, takeCard, touchCard } from '@/testing/pan';
+import { drawnStyle, resetReducedMotion } from '@/testing/motion';
+import { interruptCard, leaveCard, letGo, moveCard, takeCard, touchCard } from '@/testing/pan';
+import { layersOf, levelOf } from '@/testing/relief';
 import { themeFor } from '@/ui/theme/theme';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
@@ -78,12 +79,16 @@ const advance = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
 const slot = (key: string) => screen.queryByTestId(`card:${key}`, hidden);
 const drawn = () => screen.queryAllByTestId(/^card:/, hidden).map((node) => node.props.testID);
 
-/** Where a card is, from its transform: what each step moves, turns or shrinks, summed. */
+/** The empty sheet behind the next card, over the one that leaves if any; null without any. */
+const edge = () => screen.queryAllByTestId('deck-edge', hidden).at(-1) ?? null;
+
+/** Where a card is, or the `edge`, from its transform: what each step moves, turns or shrinks, summed. */
 function look(key: string) {
-  const { opacity, transform = [] } = drawnStyle(slot(key)!);
+  const { opacity, transform = [] } = drawnStyle(key === 'edge' ? edge()! : slot(key)!);
   const sum = (name: string) =>
     transform.reduce((total, step) => total + (parseFloat(String(step[name] ?? 0)) || 0), 0);
-  const scale = transform.reduce((product, step) => product * (step.scale ?? 1), 1);
+  const product = transform.reduce((all, step) => all * (step.scale ?? 1), 1);
+  const scale = Math.round(product * 1e9) / 1e9;
   return {
     x: sum('translateX'),
     y: sum('translateY'),
@@ -95,7 +100,7 @@ function look(key: string) {
 const AT_REST = { x: 0, y: 0, turn: 0, scale: 1, opacity: 1 };
 
 const layOut = async (key: string, height = HEIGHT) => {
-  await fireEvent(slot(key)!, 'layout', {
+  await fireEvent(key === 'edge' ? edge()! : slot(key)!, 'layout', {
     nativeEvent: { layout: { x: 0, y: 0, width: WIDTH - 32, height } },
   });
 };
@@ -106,11 +111,16 @@ async function show(props: Props) {
   return { to: (next: Props) => view.rerender(<Deck {...next} />) };
 }
 
+const window = Dimensions.get('window');
+
 const reduceMotion = (reduced: boolean) =>
   jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(reduced);
 
 beforeEach(() => {
   jest.useFakeTimers();
+  resetReducedMotion();
+  // jest starts at an accessibility text size, where the pile shows no edge.
+  Dimensions.set({ window: { ...window, fontScale: 1 } });
   onRight.mockClear();
   onLeft.mockClear();
   onAim.mockClear();
@@ -207,7 +217,7 @@ describe('A card follows the finger', () => {
       failOffsetYStart: -12,
       failOffsetYEnd: 12,
     });
-    for (const name of ['onActivate', 'onUpdate', 'onDeactivate']) {
+    for (const name of ['onBegin', 'onActivate', 'onUpdate', 'onDeactivate', 'onFinalize']) {
       expect((config[name] as { __workletHash?: number }).__workletHash).toEqual(
         expect.any(Number),
       );
@@ -222,11 +232,11 @@ describe('A card follows the finger', () => {
       const { y, scale } = look('b');
       return [Number((1 - scale).toFixed(4)), Math.round(y + scale * HEIGHT - HEIGHT)];
     };
-    expect(behind()).toEqual([0.05, 12]);
+    expect(behind()).toEqual([0.05, 8]);
 
     await takeCard(1 / 6);
     await advance(16);
-    expect(behind()).toEqual([0.025, 6]);
+    expect(behind()).toEqual([0.025, 4]);
     await moveCard(0.5);
     await advance(16);
     expect(behind()).toEqual([0, 0]);
@@ -235,12 +245,12 @@ describe('A card follows the finger', () => {
     expect(behind()[0]).toBeCloseTo(0.035);
     await letGo();
     await advance(1_000);
-    expect(behind()).toEqual([0.05, 12]);
+    expect(behind()).toEqual([0.05, 8]);
 
     // « Corriger » shows no other card.
     await takeCard(-0.3);
     await advance(16);
-    expect(behind()).toEqual([0.05, 12]);
+    expect(behind()).toEqual([0.05, 8]);
   });
 
   test('a light tap answers each time a third is crossed, never more', async () => {
@@ -372,16 +382,327 @@ describe('A card follows the finger', () => {
   });
 });
 
+/** How the card in front leans, in degrees, and how large it is; flat, it has no perspective left. */
+function lean() {
+  const [view] = screen.getAllByTestId('card-lean', hidden).slice(-1);
+  const steps = Object.assign({}, ...(drawnStyle(view!).transform ?? [])) as Record<
+    string,
+    unknown
+  >;
+  const angle = (name: string) => Math.round(parseFloat(String(steps[name] ?? 0)) * 100) / 100 + 0;
+  return {
+    top: angle('rotateX'),
+    right: angle('rotateY'),
+    scale: Number(steps.scale),
+    eye: steps.perspective ?? null,
+  };
+}
+const FLAT = { top: 0, right: 0, scale: 1, eye: null };
+/** How much of the shadow of what is held is seen. */
+const heldShadow = () =>
+  drawnStyle(screen.getAllByTestId('card-shadow-held', hidden).at(-1)!).opacity;
+
+describe('The card held leans towards the finger', () => {
+  // jest's window is wide: a card of the size the deck gives it, 500 points high.
+  const [LEFT, TOP] = [
+    { x: 0, y: HEIGHT / 2 },
+    { x: (WIDTH - 32) / 2, y: 0 },
+  ];
+  const showCard = async (props: Partial<Props> = {}) => {
+    const deck = await show({ front: 0, ...props });
+    await layOut('a');
+    return deck;
+  };
+
+  test('The card leans towards the corner that is held', async () => {
+    await showCard();
+    expect([lean(), heldShadow()]).toEqual([FLAT, 0]);
+
+    await touchCard({ x: 0, y: 0 });
+    await advance(600);
+    // The top goes away from the eye, and so does the left: what is under the finger goes down.
+    expect(lean()).toEqual({ top: 6.5, right: -6.5, scale: 1.025, eye: 900 });
+    expect(heldShadow()).toBe(1);
+    // The card itself has not moved: it leans in its place.
+    expect(look('a')).toEqual(AT_REST);
+
+    await leaveCard();
+    await advance(100);
+    expect(lean().top).toBeGreaterThan(0);
+    expect(lean().top).toBeLessThan(3);
+    await advance(300);
+    expect([lean(), heldShadow()]).toEqual([FLAT, 0]);
+  });
+
+  test('A scroll that starts on the card does not make it lean', async () => {
+    await showCard();
+    await touchCard();
+
+    await advance(100);
+    expect(lean()).toEqual(FLAT);
+    await leaveCard();
+
+    for (let ms = 0; ms < 400; ms += 40) {
+      await advance(40);
+      expect([lean(), heldShadow()]).toEqual([FLAT, 0]);
+    }
+  });
+
+  test('A card taken sideways leans on with the finger', async () => {
+    await showCard();
+    await takeCard(0, LEFT);
+    await advance(300);
+    const leans = [lean().right];
+    for (const share of [0.1, 0.2, 0.3]) {
+      await moveCard(share);
+      await advance(16);
+      leans.push(lean().right);
+    }
+    expect(leans[0]).toBe(-6.5);
+    expect(leans).toEqual(leans.toSorted((a, b) => a - b));
+    expect(leans.at(-1)).toBeCloseTo(0.05 * 0.3 * WIDTH - 6.5);
+    await moveCard(0.95, 200);
+    await advance(16);
+    // Its edge would come too near on a card so wide; `cardPan.test.ts` has the 16 degrees.
+    expect(lean().right).toBeLessThanOrEqual(16);
+    expect(lean().top).toBe(-8);
+
+    await moveCard(0.2);
+    await letGo();
+    await advance(1_000);
+    expect([lean(), look('a')]).toEqual([FLAT, AT_REST]);
+  });
+
+  test('taken at once, it leans without waiting', async () => {
+    await showCard();
+    await takeCard(0.05, TOP);
+    await advance(60);
+    expect(lean().top).toBeGreaterThan(1);
+  });
+
+  test('taken away by iOS, or sent away, it is flat again', async () => {
+    const { to } = await showCard();
+    await takeCard(0.1, TOP);
+    await advance(300);
+    await interruptCard();
+    await advance(400);
+    expect(lean()).toEqual(FLAT);
+
+    await takeCard(0.4, TOP);
+    await advance(300);
+    expect(lean().top).toBe(6.5);
+    await letGo(900);
+    await to({ front: 1 });
+    await advance(240);
+    expect(lean()).toEqual(FLAT);
+  });
+
+  test('held again on its way back to flat, it does not jump', async () => {
+    await showCard();
+    await touchCard({ x: 0, y: 0 });
+    await advance(600);
+    await leaveCard();
+    await advance(48);
+    const { top } = lean();
+
+    await touchCard({ x: 0, y: HEIGHT });
+    await advance(16);
+    expect(Math.abs(lean().top - top)).toBeLessThan(2.5);
+    await advance(600);
+    expect(lean().top).toBe(-6.5);
+  });
+
+  test('before it is measured, a card held stays flat', async () => {
+    await show({ front: 0 });
+    await touchCard({ x: 40, y: 40 });
+    await advance(600);
+    expect(lean()).toMatchObject({ top: 0, right: 0 });
+  });
+
+  test('The card of the review goes up under the finger', async () => {
+    await showCard();
+    const shadows = () => {
+      const [card] = screen.getAllByTestId('card-shadow', hidden).slice(-1);
+      const [above] = screen.getAllByTestId('card-shadow-held', hidden).slice(-1);
+      return [card!, above!].map((view) => [levelOf(view), layersOf(view)]);
+    };
+    const before = shadows();
+    expect(before.map(([level, layers]) => [level, (layers as unknown[]).length])).toEqual([
+      ['card', 1],
+      ['held', 1],
+    ]);
+
+    await touchCard();
+    const seen = [heldShadow()];
+    for (let ms = 0; ms < 400; ms += 40) {
+      await advance(40);
+      seen.push(heldShadow());
+      expect(shadows()).toEqual(before);
+    }
+    expect([seen[0], seen.at(-1)]).toEqual([0, 1]);
+    expect(seen.some((part) => part! > 0 && part! < 1)).toBe(true);
+    // Its own never changes.
+    expect(screen.getAllByTestId('card-shadow', hidden).at(-1)!.props.jestAnimatedStyle).toBe(
+      undefined,
+    );
+    await leaveCard();
+  });
+
+  test('sent behind by a button, a finger still on it, it is flat again', async () => {
+    const { to } = await show({ front: 1 });
+    await layOut('b');
+    await touchCard({ x: WIDTH - 32, y: 0 });
+    await advance(600);
+    const leans = () => {
+      const [step] = drawnStyle(within(slot('b')!).getByTestId('card-lean', hidden)).transform!;
+      return 'perspective' in step!;
+    };
+    expect(leans()).toBe(true);
+
+    // « Précédente », by another finger: iOS has not told the first one is given up.
+    await to({ front: 0 });
+    await advance(400);
+
+    expect(leans()).toBe(false);
+    await leaveCard();
+  });
+});
+
+describe('The rest of the pile shows', () => {
+  /** How much of it shows under the card in front, in points. */
+  const shows = (key: string) => {
+    const { y, scale } = look(key);
+    return Math.round((y + scale * HEIGHT - HEIGHT) * 10) / 10;
+  };
+
+  test('The rest of the pile shows by its edge', async () => {
+    const cards = cardsOf(3);
+    const { to } = await show({ front: 0, cards });
+    for (const key of ['b', 'edge']) {
+      await layOut(key);
+    }
+    expect([shows('b'), shows('edge')]).toEqual([8, 16]);
+
+    // The whole pile goes up by one place, however far the finger goes.
+    await takeCard(1 / 6);
+    await advance(16);
+    expect([shows('b'), shows('edge')]).toEqual([4, 12]);
+    await moveCard(0.5);
+    await advance(16);
+    expect([shows('b'), shows('edge')]).toEqual([0, 8]);
+    await moveCard(0.1);
+    await letGo();
+    await advance(1_000);
+    expect([shows('b'), shows('edge')]).toEqual([8, 16]);
+
+    await to({ front: 1, cards });
+    await advance(400);
+    await layOut('c');
+    expect([shows('c'), edge()]).toEqual([8, null]);
+  });
+
+  test('let go past the third, the pile goes on from where the finger had it', async () => {
+    const { to } = await show({ front: 0 });
+    for (const key of ['b', 'edge']) {
+      await layOut(key);
+    }
+    await takeCard(0.4);
+    await advance(16);
+    expect(shows('edge')).toBe(8);
+    await letGo(900);
+    await advance(16);
+
+    // « c » takes the place of the edge, which is then the one of « d ».
+    await to({ front: 1 });
+    const sizes = [look('c').scale];
+    for (let frame = 0; frame < 20; frame += 1) {
+      await advance(16);
+      sizes.push(look('c').scale);
+      expect(look('c').opacity).toBe(1);
+    }
+    expect(sizes.map((size) => Number(size.toFixed(3)))).toEqual(sizes.map(() => 0.95));
+    expect(look('edge')).toMatchObject({ opacity: 1, scale: 0.9 });
+  });
+
+  test('let go past the third, the new edge comes out of nothing too', async () => {
+    const { to } = await show({ front: 0 });
+    await takeCard(0.4);
+    await letGo(900);
+    await advance(16);
+    await to({ front: 1 });
+
+    // In its place already, the finger having taken the pile up: unseen there.
+    const seen = [look('edge').opacity];
+    for (let frame = 0; frame < 16; frame += 1) {
+      await advance(16);
+      seen.push(look('edge').opacity);
+    }
+    expect([seen[0], seen.at(-1)]).toEqual([0, 1]);
+    expect(seen[2]).toBeGreaterThan(0);
+    expect(seen[2]).toBeLessThan(1);
+  });
+
+  test('a card behind is at its place from its first image, before iOS tells its size', async () => {
+    const { to } = await show({ front: 0 });
+    await fireEvent(screen.getByTestId('card-deck'), 'layout', {
+      nativeEvent: { layout: { x: 16, y: 100, width: WIDTH - 32, height: HEIGHT } },
+    });
+
+    await to({ front: 1 });
+    // From the place of the edge, and the edge from one place deeper.
+    expect([shows('c'), shows('edge')]).toEqual([16, 24]);
+    await advance(400);
+    expect([shows('c'), shows('edge')]).toEqual([8, 16]);
+
+    await to({ front: 0 });
+    expect(shows('edge')).toBe(8);
+  });
+
+  test('« Précédente » pushes the pile back', async () => {
+    const { to } = await show({ front: 1 });
+    expect(look('edge').scale).toBe(0.9);
+
+    await to({ front: 0 });
+    /** The edge that was there, then the new one: where the next card was, behind the one that comes. */
+    const edges = () =>
+      screen.getAllByTestId('deck-edge', hidden).map((host) => drawnStyle(host).opacity);
+    expect(edges()).toEqual([1, 1]);
+    await advance(100);
+    const [old, now] = edges() as [number, number];
+    expect(old).toBeGreaterThan(0);
+    expect(old).toBeLessThan(1);
+    expect(now).toBe(1);
+    await advance(300);
+    expect(edges()).toEqual([1]);
+    expect([look('b').scale, look('edge').scale]).toEqual([0.95, 0.9]);
+  });
+
+  test('The edge of the pile is silent and leaves its room to large texts', async () => {
+    await show({ front: 0 });
+    expect(edge()).toHaveProp('accessibilityElementsHidden', true);
+    expect(edge()).toHaveProp('pointerEvents', 'none');
+    expect(edge()!.children).toEqual([]);
+    expect(layersOf(edge()!)).toEqual([]);
+    await screen.unmount();
+
+    await act(async () => Dimensions.set({ window: { ...window, fontScale: 2 } }));
+    await show({ front: 0 });
+    expect(edge()).toBeNull();
+    // The card after the next then comes out of nothing, as nothing was there.
+    expect(look('b')).toMatchObject({ opacity: 1, scale: 0.95 });
+  });
+});
+
 describe('A card passed leaves over the next one', () => {
   test('the next card waits behind, smaller and lower, silent, without touch', async () => {
     await show({ front: 0 });
     await layOut('b');
     await advance(400);
 
-    // Its lower edge is 12 points under the one of the card in front.
+    // Its lower edge is 8 points under the one of the card in front.
     const { y, scale, opacity } = look('b');
     expect([scale, opacity]).toEqual([0.95, 1]);
-    expect(y + scale * HEIGHT).toBeCloseTo(HEIGHT + 12);
+    expect(y + scale * HEIGHT).toBeCloseTo(HEIGHT + 8);
     expect(slot('b')).toHaveProp('pointerEvents', 'none');
     expect(slot('b')).toHaveProp('accessibilityElementsHidden', true);
     expect(slot('a')).toHaveProp('pointerEvents', 'auto');
@@ -504,7 +825,7 @@ describe('A card passed leaves over the next one', () => {
     await advance(400);
 
     const { y, scale } = look('b');
-    expect(y + scale * HEIGHT).toBeCloseTo(HEIGHT + 12);
+    expect(y + scale * HEIGHT).toBeCloseTo(HEIGHT + 8);
   });
 
   test('it tells the screen of now, and the word it left with is gone when it comes back', async () => {
@@ -582,14 +903,18 @@ describe('A card passed leaves over the next one', () => {
     expect(look('a').x).toBeCloseTo(-200, 0);
   });
 
-  test('the card after comes out of the shadow, never at once', async () => {
+  test('the card after takes the place of the edge that showed, and its own from there', async () => {
     const { to } = await show({ front: 0 });
+    const edge = look('edge');
+    expect(edge).toMatchObject({ opacity: 1, scale: 0.9 });
 
     await to({ front: 1 });
-    await advance(16);
-    expect(look('c').opacity).toBeLessThan(0.3);
+    expect(look('c')).toMatchObject({ opacity: 1, scale: 0.9 });
+    // Another edge comes out of nothing behind it.
+    expect(look('edge').opacity).toBe(0);
     await advance(400);
     expect(look('c')).toMatchObject({ opacity: 1, scale: 0.95 });
+    expect(look('edge')).toEqual(edge);
   });
 
   test('a second pass removes the card that was leaving at once', async () => {
@@ -699,6 +1024,7 @@ describe('Whatever the number of cards', () => {
     }
 
     expect(Math.max(...counts)).toBe(3);
+    expect(screen.getAllByTestId('deck-edge', hidden)).toHaveLength(1);
   });
 
   test('another review starts without anything leaving', async () => {
@@ -740,6 +1066,20 @@ describe('With reduced motion', () => {
     await advance(80);
     expect(look('b')).toMatchObject({ x: 300, y: 0, turn: 0, scale: 1 });
     expect(look('b').opacity).toBeLessThan(1);
+  });
+
+  test('With reduced motion the held card stays flat', async () => {
+    await show({ front: 0 });
+    await layOut('a');
+    expect(edge()).toBeNull();
+    await touchCard();
+    await advance(600);
+    expect([lean(), heldShadow()]).toEqual([FLAT, 0]);
+    await leaveCard();
+    await takeCard(0.2);
+    await advance(300);
+    expect([lean(), heldShadow()]).toEqual([FLAT, 0]);
+    await letGo();
   });
 
   test('a card let go too early is at its place at once', async () => {

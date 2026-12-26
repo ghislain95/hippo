@@ -51,6 +51,17 @@ test('what changes place slides there, and what fades back does it little by lit
     transitionProperty: 'transform',
     transitionDuration: 280,
   });
+  // A large surface, at its own pace.
+  const night = (
+    <Slide testID="it" down={0} pace="tide">
+      <Text>Tout est vu</Text>
+    </Slide>
+  );
+  expect(await drawn(night)).toMatchObject({
+    transform: [{ translateY: 0 }],
+    transitionProperty: 'transform',
+    transitionDuration: 760,
+  });
   expect(await drawn(dimmed)).toMatchObject({
     opacity: 0.5,
     transitionProperty: 'opacity',

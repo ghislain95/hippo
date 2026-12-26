@@ -2,6 +2,7 @@ import type { components } from '@/api/schema.gen';
 import { oneLine } from '@/features/classification/names';
 import { pathOf } from '@/features/offline/categoryTree';
 import type { LibraryEntry } from '@/features/offline/queries';
+import { isRead, placeKept } from '@/features/offline/reading';
 import type { IconName } from '@/ui/Icon';
 
 type ItemSummary = components['schemas']['ItemSummary'];
@@ -78,16 +79,17 @@ export function percentText(summary: Pick<ItemSummary, 'read_progress'>): string
   return `${percentRead(summary)}${NO_BREAK_SPACE}%`;
 }
 
-/** Where the reading stands, in words: « À lire », « En cours, 45 % », « Lu ». */
+/** The place a fiche was left at (RG-75), in a sentence or a label: « laissé à 45 % ». */
+export function placeText(summary: Pick<ItemSummary, 'read_progress'>): string {
+  return `laissé à ${percentText(summary)}`;
+}
+
+/** Where the reading stands, in words: « À lire », « Lu », « Lu, laissé à 45 % » while its place is kept. */
 export function readingText(summary: ItemSummary): string {
-  switch (summary.read_status) {
-    case 'to_read':
-      return 'À lire';
-    case 'in_progress':
-      return `En cours, ${percentText(summary)}`;
-    case 'read':
-      return 'Lu';
+  if (!isRead(summary)) {
+    return 'À lire';
   }
+  return placeKept(summary) ? `Lu, ${placeText(summary)}` : 'Lu';
 }
 
 /**
@@ -151,8 +153,7 @@ function labelOf(entry: LibraryEntry, reading?: string): string {
   const { summary } = entry;
   const states = [
     ...stateLabels(summary),
-    summary.read_status === 'read' && 'lu',
-    summary.read_status === 'in_progress' && `en cours, ${percentRead(summary)} %`,
+    isRead(summary) && readingText(summary).toLowerCase(),
     reading,
   ];
   return [

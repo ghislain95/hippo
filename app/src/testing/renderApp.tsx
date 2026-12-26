@@ -757,6 +757,14 @@ export function listedTitles(): string[] {
   return hosts((node) => node.props.testID === 'item-row', shownList()).map(titleOfRow);
 }
 
+/** What the list shown in the library lists under a reading status of its sheet, by title. */
+export async function listedUnder(status: 'À lire' | 'En cours' | 'Lu'): Promise<string[]> {
+  await press(inTop('library').getAllByRole('button', { name: 'Filtrer' })[0]!);
+  await press(screen.getByRole('button', { name: status }));
+  await press(screen.getByRole('button', { name: 'OK' }));
+  return listedTitles().sort((a, b) => a.localeCompare(b, 'fr'));
+}
+
 export type ShownBand = { title: string; count: number; items: string[] };
 
 /** The bands of the list shown, in order, each with its number and the items listed under it. */
@@ -969,6 +977,22 @@ export function categoryIconIn(root: Host): DrawnIcon | null {
 export function allTexts(root: Host | null = screen.root): Host[] {
   return hosts((node) => node.type === 'Text', root);
 }
+
+/**
+ * What the eye reads under `root`, in order, for `textOf`: every text, one whose number rolls
+ * (`OdometerText`) as the single one it is read as.
+ */
+export function readTexts(root: Host | null = screen.root): Host[] {
+  const rolling = hosts(isRolling, root).map((whole) => ({
+    whole,
+    parts: new Set(allTexts(whole)),
+  }));
+  return hosts((node) => node.type === 'Text' || isRolling(node), root).filter((node) =>
+    rolling.every(({ parts }) => !parts.has(node)),
+  );
+}
+
+const isRolling = (node: Host) => node.props.testID === 'odometer-text';
 
 /** The titles of the native headers drawn, in order. */
 export function headerTitles(): unknown[] {
@@ -1310,7 +1334,15 @@ export function keepAwakeCalls(): { call: 'activate' | 'deactivate'; tag: unknow
 
 /** The text content of a drawn text, its nested texts included. */
 export function textOf(node: Host | string): string {
-  return typeof node === 'string' ? node : node.children.map(textOf).join('');
+  if (typeof node === 'string') {
+    return node;
+  }
+  // The ten digits that turn over each digit of a number (`Odometer`).
+  if (node.props.testID === 'odometer-strip') {
+    return '';
+  }
+  const text = node.children.map(textOf).join('');
+  return isRolling(node) ? text.replaceAll('\u00a0', ' ') : text;
 }
 
 /** Every text the app draws, or draws under `root`, one per line: what a reader can see. */

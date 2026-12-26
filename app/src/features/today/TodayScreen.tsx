@@ -26,7 +26,7 @@ import { useStillWhileOpening } from '@/ui/useStillWhileOpening';
 import { CAPTURE_EXPLANATION } from './captureExplanation';
 import { ForgottenBlock } from './ForgottenBlock';
 import { ReadingBlock } from './ReadingBlock';
-import { ResumeCard } from './ResumeCard';
+import { ResumeBlock } from './ResumeBlock';
 import { SceneClock } from './scene/SceneClock';
 import { SceneStrip } from './scene/SceneStrip';
 import { sceneText } from './scene/sceneText';
@@ -46,8 +46,8 @@ import { useToday } from './useToday';
  */
 export function TodayScreen() {
   const now = useNow();
-  // An item touched is « En cours » before its fiche covers the page, an event is read: a card would go,
-  // and the line of the event turn grey, as they grow.
+  // An item and an event are read before what they open covers the page: a card would go, and the line
+  // of the event turn grey, as they grow.
   const today = useStillWhileOpening(useToday(now));
   const editions = useStillWhileOpening(useEditionOfDay(parisTime(now).date));
   const gate = useCopyGate(today.unavailable);
@@ -103,18 +103,7 @@ export function TodayScreen() {
                       bring={bring}
                     />
                   ) : null}
-                  {today.value?.resume ? (
-                    <>
-                      <ThreadGap gap="lg" />
-                      <Reveal testID="today-resume">
-                        {/* Keyed: a fiche never goes back into the card of another item. */}
-                        <ResumeCard
-                          key={today.value.resume.summary.id}
-                          entry={today.value.resume}
-                        />
-                      </Reveal>
-                    </>
-                  ) : null}
+                  <ResumeBlock entry={today.value?.resume ?? null} />
                   {today.value && today.value.reading.length > 0 ? (
                     <>
                       <ThreadGap gap="lg" />

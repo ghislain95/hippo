@@ -41,6 +41,7 @@ import {
   type App,
 } from '@/testing/renderApp';
 import { aReview, type Review } from '@/testing/review';
+import { resetSettings } from '@/testing/settings';
 import { PATTERN, patternOf } from '@/ui/art/patternOf';
 import tokens from '@/ui/theme/tokens.json';
 
@@ -66,6 +67,7 @@ import {
   showReview,
   today,
 } from './__fixtures__/review';
+import { RISES_MS } from './end/useNightfall';
 
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(async () => undefined),
@@ -77,6 +79,8 @@ jest.mock('expo-haptics', () => ({
 const window = Dimensions.get('window');
 const setFontScale = (fontScale: number) =>
   act(async () => Dimensions.set({ window: { ...window, fontScale } }));
+
+beforeEach(resetSettings);
 
 afterEach(async () => {
   await act(async () => Dimensions.set({ window }));
@@ -545,66 +549,76 @@ describe('The card before comes back', () => {
   });
 });
 
-describe('The last page says what is left and completes the review', () => {
-  const HELP = 'Tout est juste par défaut : corrige seulement ce qui est faux.';
+/** The last page in the page, then on the night (`end/night.test.tsx`). */
+const LAST_PAGES = [
+  ['at an accessibility text size', 2],
+  ['on the night', 1],
+] as const;
 
-  test('Reaching the last page completes nothing', async () => {
-    const app = await showItems([helm(), tatin()]);
-    await pressCard('Bien rangé');
-    expect(inReview().queryByText('Tout est vu')).toBeNull();
-    expect(bottomDone()).toBeNull();
+describe.each(LAST_PAGES)(
+  'The last page says what is left and completes the review, %s',
+  (_, size) => {
+    beforeEach(() => setFontScale(size));
+    const HELP = 'Tout est juste par défaut : corrige seulement ce qui est faux.';
 
-    await pressCard('Bien rangé');
-    await settle();
+    test('Reaching the last page completes nothing', async () => {
+      const app = await showItems([helm(), tatin()]);
+      await pressCard('Bien rangé');
+      expect(inReview().queryByText('Tout est vu')).toBeNull();
+      expect(bottomDone()).toBeNull();
 
-    expect(inReview().getByText('Tout est vu')).toBeVisible();
-    expect(inReview().getByText(HELP)).toBeVisible();
-    expect(inReview().queryByText(/non traitée/)).toBeNull();
-    expect(bottomDone()).toBeVisible();
-    expect(headerDone()).not.toBeNull();
-    expect(button('Précédente')).toBeEnabled();
-    expect(button('Tout voir')).toBeVisible();
-    expect(place()).toBeNull();
-    expect(sentWrites(app)).toEqual([]);
-  });
+      await pressCard('Bien rangé');
+      await settle();
 
-  test('The proposals left are counted', async () => {
-    const jardin = aCategory(12, 'Jardin', proposed);
-    const app = await showItems([helm()], {
-      proposed_categories: [kubernetes(), jardin],
-      proposed_content_types: [aContentType('video_guide', 'Guide vidéo', proposed)],
+      expect(inReview().getByText('Tout est vu')).toBeVisible();
+      expect(inReview().getByText(HELP)).toBeVisible();
+      expect(inReview().queryByText(/non traitée/)).toBeNull();
+      expect(bottomDone()).toBeVisible();
+      expect(headerDone()).not.toBeNull();
+      expect(button('Précédente')).toBeEnabled();
+      expect(button('Tout voir')).toBeVisible();
+      expect(place()).toBeNull();
+      expect(sentWrites(app)).toEqual([]);
     });
-    app.writes.answer(
-      writeAnswers.ok(kubernetes({ status: 'active' })),
-      writeAnswers.ok({ ...jardin, status: 'active' }),
-    );
-    await press(button('Accepter Kubernetes'));
-    await settle();
-    await pressCard('Suivante');
-    await passAll();
-    expect(
-      inReview().getByText('2 propositions non traitées reviendront à la prochaine revue.'),
-    ).toBeVisible();
 
-    await showAll();
-    await press(button('Accepter Jardin'));
-    await settle();
-    await showCards();
+    test('The proposals left are counted', async () => {
+      const jardin = aCategory(12, 'Jardin', proposed);
+      const app = await showItems([helm()], {
+        proposed_categories: [kubernetes(), jardin],
+        proposed_content_types: [aContentType('video_guide', 'Guide vidéo', proposed)],
+      });
+      app.writes.answer(
+        writeAnswers.ok(kubernetes({ status: 'active' })),
+        writeAnswers.ok({ ...jardin, status: 'active' }),
+      );
+      await press(button('Accepter Kubernetes'));
+      await settle();
+      await pressCard('Suivante');
+      await passAll();
+      expect(
+        inReview().getByText('2 propositions non traitées reviendront à la prochaine revue.'),
+      ).toBeVisible();
 
-    expect(
-      inReview().getByText('1 proposition non traitée reviendra à la prochaine revue.'),
-    ).toBeVisible();
-  });
+      await showAll();
+      await press(button('Accepter Jardin'));
+      await settle();
+      await showCards();
 
-  test('The last card comes back from the last page', async () => {
-    await showItems([helm(), tatin()]);
-    await passAll();
+      expect(
+        inReview().getByText('1 proposition non traitée reviendra à la prochaine revue.'),
+      ).toBeVisible();
+    });
 
-    await pressCard('Précédente');
+    test('The last card comes back from the last page', async () => {
+      await showItems([helm(), tatin()]);
+      await passAll();
 
-    expect([cardShown(), place()]).toEqual(['Tarte tatin', '2 sur 2']);
-  });
-});
+      await pressCard('Précédente');
+
+      expect([cardShown(), place()]).toEqual(['Tarte tatin', '2 sur 2']);
+    });
+  },
+);
 
 describe('The whole review can be seen as a list', () => {
   test('Tout voir shows everything and En cartes comes back to the card', async () => {
@@ -752,7 +766,9 @@ describe('The cards are usable with large texts, VoiceOver and reduced motion', 
     expect(itemCard()).toHaveAccessibilityValue({ text: '2 sur 2' });
   });
 
-  test('VoiceOver follows the card shown', async () => {
+  test.each(LAST_PAGES)('VoiceOver follows the card shown, %s', async (_, size) => {
+    jest.mocked(AccessibilityInfo.isScreenReaderEnabled).mockResolvedValue(true);
+    await setFontScale(size);
     focused();
     await showItems([filed('A'), filed('B')]);
     await settle();
@@ -775,7 +791,9 @@ describe('The cards are usable with large texts, VoiceOver and reduced motion', 
   });
 });
 
-describe('Tout est vu enters once, with a single vibration', () => {
+describe.each(LAST_PAGES)('Tout est vu enters once, with a single vibration, %s', (_, size) => {
+  /** When the first of it enters: the night rises first. */
+  const starts = size === 1 ? RISES_MS + 160 : 0;
   const success = () => jest.mocked(notificationAsync).mock.calls.length;
   const ticks = () => jest.mocked(impactAsync).mock.calls.length;
   /**
@@ -790,7 +808,8 @@ describe('Tout est vu enters once, with a single vibration', () => {
       return rise === undefined ? null : [rise.translateY, animationDuration, animationDelay];
     });
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    await setFontScale(size);
     jest.mocked(notificationAsync).mockClear();
     jest.mocked(impactAsync).mockClear();
   });
@@ -805,7 +824,7 @@ describe('Tout est vu enters once, with a single vibration', () => {
     // The whole page, in turn, by the movement of the app.
     const turns = entering();
     expect(turns.length).toBeGreaterThan(2);
-    expect(turns).toEqual(turns.map((_, order) => [8, 240, order * 40]));
+    expect(turns).toEqual(turns.map((_turn, order) => [8, 240, starts + order * 40]));
 
     // The same review again: back and forth, then by the list.
     await pressCard('Précédente');

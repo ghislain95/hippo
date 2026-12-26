@@ -256,24 +256,43 @@ func trim(value *string) *string {
 }
 
 // ProvisionalTitle checks that rawURL is an absolute http or https URL with a host (RG-02) and
-// returns its host name, in lower case and without port: the title of a link until extraction
-// (RG-26). The analysis compares a link's title with it, so that a title that is still the
-// host is not sent as the original title. The error of url.Parse is dropped on purpose: it
-// prints the URL.
+// returns the title of its link until extraction (RG-26): its host name, in lower case and without
+// port, or for a post of Reddit what its address says (RG-154).
 func ProvisionalTitle(rawURL string) (string, bool) {
+	u, ok := webAddress(rawURL)
+	if !ok {
+		return "", false
+	}
+	if post, ok := RedditPostOf(u.Hostname(), u.Path); ok {
+		return post.Name(), true
+	}
+	return strings.ToLower(u.Hostname()), true
+}
+
+// IsProvisionalTitle tells whether title is one that Hippo gave to the link rawURL from its address
+// alone: its provisional title, or its host name, which the posts of Reddit captured before RG-154
+// have. The analysis does not send such a title as the original one.
+func IsProvisionalTitle(rawURL, title string) bool {
+	provisional, ok := ProvisionalTitle(rawURL)
+	if !ok {
+		return false
+	}
+	u, _ := webAddress(rawURL) // ProvisionalTitle read it
+	return title == provisional || title == strings.ToLower(u.Hostname())
+}
+
+// webAddress parses rawURL, an absolute http or https URL with a host. The error of url.Parse is
+// dropped on purpose: it prints the URL.
+func webAddress(rawURL string) (*url.URL, bool) {
 	u, err := url.Parse(rawURL)
 	if err != nil {
-		return "", false
+		return nil, false
 	}
 	// url.Parse lower-cases the scheme. An opaque URL (https:example.com) has no host.
-	if u.Scheme != "http" && u.Scheme != "https" {
-		return "", false
+	if u.Scheme != "http" && u.Scheme != "https" || u.Hostname() == "" {
+		return nil, false
 	}
-	host := u.Hostname()
-	if host == "" {
-		return "", false
-	}
-	return strings.ToLower(host), true
+	return u, true
 }
 
 // maxNoteTitle is the length of the provisional title of a note, in Unicode code points (RG-26).

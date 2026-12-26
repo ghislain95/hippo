@@ -133,6 +133,17 @@ func TestCoverOfANewLink(t *testing.T) {
 			h.wantAsked("blog.example.com/a", "img.example.com/a.jpg")
 		})
 
+		t.Run("Verification page that passes on the image of the page", func(t *testing.T) {
+			h := newHarness(t)
+			passedOn := []byte(`<meta property="og:image" content="` + coverImage + `"></head>`)
+			h.web.page(coverPage, "text/html", bytes.Replace(fixture(t, "verification-anubis.html"), []byte("</head>"), passedOn, 1))
+			h.web.image(coverImage, photo)
+			item := h.extractLink(coverPage)
+			assertFallback(t, h, item, "blog.example.com")
+			assertVerification(t, h)
+			h.wantCover(item.ID, 640, 480)
+		})
+
 		t.Run("The Twitter image serves without og:image", func(t *testing.T) {
 			h := newHarness(t)
 			h.web.page(coverPage, "text/html", metas("twitter:image", coverImage))

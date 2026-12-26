@@ -19,10 +19,11 @@ import {
   type Harness,
 } from '@/features/offline/__fixtures__/harness';
 import { createItemWrites, type ItemWrites } from '@/features/offline/itemWrites';
-import { getItem, listItems } from '@/features/offline/queries';
+import { getItem, itemToResume, listItems } from '@/features/offline/queries';
 import type { Refusal } from '@/features/offline/replay';
 import { captureConsole } from '@/testing/captureConsole';
 import { writeAnswers } from '@/testing/fakeWrites';
+import { readingServer } from '@/testing/readingServer';
 
 afterEach(async () => {
   jest.useRealTimers();
@@ -487,6 +488,120 @@ describe('A position measured on a fiche replaced meanwhile is dropped', () => {
     await backOnline(h);
 
     expect(progressBodies(h)).toEqual([{ read_status: 'read' }]);
+  });
+});
+
+describe('« Annuler » gives back the place of the fiche to resume', () => {
+  const left = () =>
+    anItem({
+      fiche: genericFiche('Avant.'),
+      analyzed_at: FICHE_AT,
+      read_status: 'in_progress',
+      read_progress: 0.45,
+      read_progress_at: '2026-12-01T08:00:00Z',
+    });
+
+  test('A replay cut in the middle of Annuler loses no place', async () => {
+    const held = readingServer(left());
+    const { id } = held.item();
+    const h = await offlineCopyWith({ items: [held.item()] });
+    held.options.server(h.server);
+    held.options.writes(h.writes);
+    h.writes.networkOff = false;
+    const place = await h.itemWrites.placeOf(id);
+    await h.itemWrites.forceReadStatus(id, 'read');
+    await h.engine.idle();
+    expect(held.item().read_status).toBe('read');
+
+    const shown: Promise<unknown>[] = [];
+    h.engine.onApplied(() =>
+      shown.push(
+        Promise.all([itemToResume(h.db), listItems(h.db, { readStatus: 'to_read' })]).then(
+          ([resume, toRead]) => [resume?.summary.read_progress, toRead.length],
+        ),
+      ),
+    );
+    h.writes.fallback = (seen) => {
+      // It accepts « Non lu », then stops answering.
+      h.writes.networkOff = true;
+      return held.answer(seen);
+    };
+    await h.itemWrites.restorePlace(id, place!);
+    await h.engine.idle();
+    // What another iPhone then receives, and what this one brings back from a sync.
+    expect(held.item().read_status).toBe('to_read');
+    await h.engine.sync();
+    await h.engine.idle();
+
+    held.options.writes(h.writes);
+    await backOnline(h);
+
+    expect(held.item()).toMatchObject({
+      read_status: 'in_progress',
+      read_progress: 0.45,
+      read_at: null,
+    });
+    expect(await h.queue.pending()).toEqual([]);
+    // Told once at « Annuler », then by each sync.
+    expect(shown.length).toBeGreaterThan(2);
+    expect(new Set((await Promise.all(shown)).map((one) => JSON.stringify(one)))).toEqual(
+      new Set(['[0.45,0]']),
+    );
+  });
+
+  test('Annuler does not give an old place to a new fiche', async () => {
+    const held = readingServer(left());
+    const { id } = held.item();
+    const h = await offlineCopyWith({ items: [held.item()] });
+    held.options.server(h.server);
+    held.options.writes(h.writes);
+    h.writes.networkOff = false;
+    const place = await h.itemWrites.placeOf(id);
+    await h.itemWrites.forceReadStatus(id, 'read');
+    await h.engine.idle();
+
+    held.holds({
+      ...held.item(),
+      fiche: genericFiche('Après.'),
+      analyzed_at: NEW_FICHE_AT,
+      read_progress: 0,
+    });
+    await h.engine.sync();
+    await h.itemWrites.restorePlace(id, place!);
+    await h.engine.idle();
+
+    expect(progressBodies(h)).toEqual([{ read_status: 'read' }, { read_status: 'read' }]);
+    expect(await itemToResume(h.db)).toBeNull();
+    expect((await listItems(h.db, { readStatus: 'read' })).map((e) => e.summary.id)).toEqual([id]);
+    expect(h.refusals).toEqual([]);
+    expect(await h.queue.pending()).toEqual([]);
+  });
+
+  test('a new analysis that comes before « Annuler » is replayed leaves the item to read', async () => {
+    const held = readingServer(left());
+    const { id } = held.item();
+    const h = await offlineCopyWith({ items: [held.item()] });
+    held.options.server(h.server);
+    held.options.writes(h.writes);
+    const place = await h.itemWrites.placeOf(id);
+    await h.itemWrites.forceReadStatus(id, 'read');
+    await h.itemWrites.restorePlace(id, place!);
+    await h.engine.idle();
+
+    held.holds({ ...held.item(), analyzed_at: NEW_FICHE_AT, read_progress: 0 });
+    await h.engine.sync();
+    await h.engine.idle();
+    const before = progressBodies(h).length;
+    h.writes.networkOff = false;
+    h.engine.requestReplay();
+    await h.engine.idle();
+
+    expect(progressBodies(h).slice(before)).toEqual([{ read_status: 'to_read' }]);
+    expect(await itemToResume(h.db)).toBeNull();
+    expect((await listItems(h.db, { readStatus: 'to_read' })).map((e) => e.summary.id)).toEqual([
+      id,
+    ]);
+    expect(await h.queue.pending()).toEqual([]);
   });
 });
 

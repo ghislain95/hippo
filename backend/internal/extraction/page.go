@@ -33,7 +33,9 @@ const (
 	reasonBlocked       = "blocked"
 	reasonShort         = "short"
 	reasonCrashedBefore = "crashed_before"
-	reasonNetwork       = "network"
+	// reasonVerification: the site answered with the page that checks for robots, not the one asked.
+	reasonVerification = "verification"
+	reasonNetwork      = "network"
 	// reasonLinkOnly: the site of an article kept from an edition refuses the AI (RG-125).
 	reasonLinkOnly = "link_only"
 	// reasonUnreachable: the site failed before answering (refused connection, TLS error, host
@@ -64,6 +66,7 @@ type response struct {
 	Video       *tempFile // of modeVideo
 	TooLarge    bool
 	URL         *url.URL // the final URL, after redirects; the last one asked when none answered
+	Location    *url.URL // where a redirect that was not followed leads; nil without any
 	// ETag and LastModified are the validators the site gave, "" when absent.
 	ETag, LastModified string
 }
@@ -98,7 +101,7 @@ type outcome struct {
 
 // link is what an extraction keeps of a link whose page gives nothing better: its current
 // title, the provisional one (RG-26), and its host name in the same form (lower case, no
-// port), "" when the URL has none.
+// port), "" when the URL has none. The host of a post of Reddit names its community (redditLink).
 type link struct {
 	title, host string
 }
@@ -191,6 +194,10 @@ func readPage(body []byte, contentType string, pageURL *url.URL, l link) (out ou
 		return fallback(reasonNotHTML, l)
 	}
 	meta := readMeta(doc, pageURL)
+	if meta.verification {
+		meta.title = "" // it names the verification, not the page asked
+		return meta.fallback(reasonVerification, "", l)
+	}
 
 	parser := readability.NewParser()
 	parser.MaxElemsToParse = MaxElements
@@ -230,6 +237,9 @@ func readPage(body []byte, contentType string, pageURL *url.URL, l link) (out ou
 type pageMeta struct {
 	ogTitle, ogDescription, siteName, title string
 	covers                                  coverImages // the images it declares (RG-147)
+	// verification: the page is the one a site answers to a client it takes for a robot. What it
+	// declares as og:* may be of the page asked, its <title> and its text never are.
+	verification bool
 }
 
 // fallback is the outcome of a page read with a success status whose content is missing:
@@ -249,8 +259,22 @@ func (m pageMeta) fallback(reason, siteName string, l link) outcome {
 	}}
 }
 
+// isVerificationMark tells whether n is an element of a known verification page: the version in the
+// page of Anubis, or the token in the one of Reddit, whose other field, js_challenge, also serves in
+// ordinary forms. An article that quotes them holds their text, not the elements.
+func isVerificationMark(n *html.Node) bool {
+	for _, attr := range n.Attr {
+		switch {
+		case n.Data == "script" && attr.Key == "id" && attr.Val == "anubis_version",
+			n.Data == "input" && attr.Key == "name" && attr.Val == "jsc_token":
+			return true
+		}
+	}
+	return false
+}
+
 // readMeta reads og:title, og:description, og:site_name, the images and the first <title> of doc, the
-// page served from pageURL.
+// page served from pageURL, and tells whether it is a verification page.
 func readMeta(doc *html.Node, pageURL *url.URL) pageMeta {
 	var meta pageMeta
 	var walk func(*html.Node)
@@ -272,6 +296,8 @@ func readMeta(doc *html.Node, pageURL *url.URL) pageMeta {
 				if meta.title == "" {
 					meta.title = clean(textOf(n))
 				}
+			case "script", "input":
+				meta.verification = meta.verification || isVerificationMark(n)
 			}
 		}
 		for child := n.FirstChild; child != nil; child = child.NextSibling {

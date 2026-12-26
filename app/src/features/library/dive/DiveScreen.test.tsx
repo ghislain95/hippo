@@ -273,14 +273,16 @@ describe('A card shows the item and opens its fiche', () => {
     });
 
     expect(writtenOn(cardNamed('Les ponts'))).toBe('Architecture · À lireLes ponts');
-    expect(writtenOn(cardNamed('Les voûtes'))).toBe('Architecture · En cours, 45\u00a0%Les voûtes');
+    expect(writtenOn(cardNamed('Les voûtes'))).toBe(
+      'Architecture · Lu, laissé à 45\u00a0%Les voûtes',
+    );
     expect(writtenOn(cardNamed('Les dômes'))).toBe('Architecture · LuLes dômes');
     const pinned = (title: string) =>
       within(cardNamed(title)).queryAllByLabelText('Épinglé', hidden).length;
     expect(['Les ponts', 'Les voûtes', 'Les dômes'].map(pinned)).toEqual([0, 0, 1]);
     expect(drawnStops()[0]?.cards).toEqual([
       'Les ponts, Architecture, à lire',
-      'Les voûtes, Architecture, en cours, 45 %',
+      'Les voûtes, Architecture, lu, laissé à 45 %',
       'Les dômes, Architecture, épinglé, lu',
     ]);
   });

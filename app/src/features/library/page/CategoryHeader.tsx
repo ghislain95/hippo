@@ -6,6 +6,7 @@ import { INK_LINE, InkLine } from '@/ui/art/InkLine';
 import { InkPattern } from '@/ui/art/InkPattern';
 import { categoryPattern } from '@/ui/art/patternOf';
 import type { CategoryFill } from '@/ui/colour';
+import { useGlide, useLaidOut, type Glide } from '@/ui/motion/scroll';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -17,6 +18,12 @@ import { useListAround } from '../followedList';
  * there they come out of the fill.
  */
 const CURVES = { scale: 1.35, above: 200, height: 540, start: 48 };
+
+/**
+ * They leave slower than the header (living-library design D3): what they uncover, where they start, is
+ * under the strip of the bar by then, or above the window.
+ */
+const GLIDE: Glide = { share: 0.3, most: 120 };
 
 type Props = {
   /** The category, whose curves it has. */
@@ -36,16 +43,20 @@ export function CategoryHeader({ id, colours: { fill, curves }, children }: Prop
   const theme = useTheme();
   const { width, height } = useWindowDimensions();
   const large = useAccessibilityTextSize();
-  const { opening } = useListAround();
+  const { opening, distance, bar } = useListAround();
+  const place = useLaidOut(bar);
+  const glide = useGlide(distance, place, GLIDE);
   const lineUnit = width / INK_LINE.width;
 
   return (
     <View
       testID="category-header"
       // Its colour ends with the ink line, a little before its own end.
-      onLayout={({ nativeEvent: { layout } }) =>
-        opening.set(layout.y + layout.height - (INK_LINE.height - INK_LINE.lowest) * lineUnit)
-      }
+      onLayout={(event) => {
+        const { y, height: tall } = event.nativeEvent.layout;
+        opening.set(y + tall - (INK_LINE.height - INK_LINE.lowest) * lineUnit);
+        place.onLayout(event);
+      }}
       // What it says ends where the ink line begins.
       style={{ gap: theme.spacing.sm, paddingBottom: INK_LINE.height * lineUnit }}
     >
@@ -57,7 +68,7 @@ export function CategoryHeader({ id, colours: { fill, curves }, children }: Prop
       {large ? null : (
         <View {...DECORATION} testID="category-curves" style={[styles.behind, styles.curves]}>
           <View style={styles.drawing}>
-            <InkPattern {...categoryPattern(id)} on={curves} scale={CURVES.scale} />
+            <InkPattern {...categoryPattern(id)} on={curves} scale={CURVES.scale} glide={glide} />
           </View>
           <View
             testID="category-curves-start"

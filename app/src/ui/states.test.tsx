@@ -107,13 +107,16 @@ const showNothingNew = async () => {
   await showReview(aReview());
   return inReview();
 };
-/** The last page of the cards of a review of one item. */
+/** The last page of the cards of a review of one item, its mascot asleep. */
 const showLastPage = async () => {
   await showReview(
     aReview({ items: [anItem({ title: 'Tarte', analyzed_at: '2026-12-07T02:00:00Z' })] }),
   );
   await pressCard('Bien rangé');
-  await settle();
+  // One second at a time: each step of the night starts once React has drawn the one before.
+  for (let second = 0; second < 5; second += 1) {
+    await settle(1_000);
+  }
   return inReview();
 };
 
@@ -129,8 +132,9 @@ const PLACES = [
   },
   {
     show: showLastPage,
-    pose: 'awake',
-    height: 112,
+    pose: 'asleep',
+    // The one of the night, on the window of jest.
+    height: 208,
     title: 'Tout est vu',
     texts: ['Tout est juste par défaut : corrige seulement ce qui est faux.'],
     button: 'Terminer la revue',
@@ -315,13 +319,6 @@ describe('The mascot keeps to a few places', () => {
       expect(shown.getByText(title)).toBeVisible();
       expect(mascotsIn(shown)).toEqual([{ pose, height }]);
     }
-  });
-
-  test('the mascot is the first of what enters on the last page of the review', async () => {
-    const entering = (await showLastPage())
-      .getAllByTestId(/^end:/)
-      .map(({ props }) => props.testID);
-    expect(entering.slice(0, 2)).toEqual(['end:mascot', 'end:title']);
   });
 
   test("Aujourd'hui has one mascot", async () => {

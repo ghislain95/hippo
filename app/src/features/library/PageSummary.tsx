@@ -5,6 +5,7 @@ import { pathOf } from '@/features/offline/categoryTree';
 import { CategoryIcon } from '@/ui/CategoryIcon';
 import type { CategoryFill } from '@/ui/colour';
 import { itemCount } from '@/ui/itemCount';
+import { OdometerText } from '@/ui/motion/OdometerText';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -18,6 +19,9 @@ type Props = {
   /** The colour written on the header, which bears it. */
   on: CategoryFill['on'];
 };
+
+/** How long the page has to come before its number rolls (ms). */
+const ROLL_WAIT = 260;
 
 /**
  * In the header of a category's page, under its title, its icon, the path above it and the number of
@@ -53,9 +57,17 @@ export function PageSummary({ list, read, on }: Props) {
           on={on}
         />
       )}
-      <ThemedText size="callout" style={[styles.text, { color: on }]}>
-        {[...path, narrowed ? resultCount(count) : itemCount(count)].join(' · ')}
-      </ThemedText>
+      <OdometerText
+        text={[...path, narrowed ? resultCount(count) : itemCount(count)].join(' · ')}
+        number={count}
+        wait={ROLL_WAIT}
+        write={(text, style) => (
+          <ThemedText size="callout" style={[style, { color: on }]}>
+            {text}
+          </ThemedText>
+        )}
+        style={styles.text}
+      />
     </View>
   );
 }

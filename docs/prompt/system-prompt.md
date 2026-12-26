@@ -489,6 +489,8 @@ note_de_capture: …
 </ecran_montre>
 ```
 
+`titre_original` manque tant que le titre est le titre provisoire, l'hôte ou ce que dit l'adresse d'une publication Reddit (RG-26, RG-154) : `url` et `site` le disent déjà.
+
 `type_choisi` (une clé) et `catégorie_choisie` (un id) ne sont là que si l'utilisateur a corrigé ce champ à la main (RG-60) ; un élément renvoyé dans « À trier » n'a pas de `catégorie_choisie`. Une note et une image les portent aussi, après `extraction`. La note de capture reste la dernière ligne : elle peut en tenir plusieurs.
 
 `<transcription>` vient juste après `<contenu>`, seulement pour un reel ou une publication Instagram dont la voix a été lue (RG-106) : 20 000 caractères au plus, rien n'est échappé. Sans légende lue, le message peut avoir une `<transcription>` et pas de `<contenu>`. Tout autre message n'a pas ce bloc.

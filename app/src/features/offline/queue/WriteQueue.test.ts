@@ -2,6 +2,7 @@ import { join } from 'node:path';
 
 import { TEST_SERVER_URL, TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
 import { QUEUE_FILE, tearDown, tempFolder } from '@/features/offline/__fixtures__/harness';
+import type { CacheDb } from '@/features/offline/db/CacheDb';
 import { copyFingerprint } from '@/features/offline/schema';
 import { openNodeCacheDb } from '@/features/offline/testing/nodeCacheDb';
 
@@ -125,6 +126,61 @@ describe('WriteQueue, the queuing rules (design D3)', () => {
       ['A', 'unread', { read_status: 'to_read' }],
       ['A', 'reading', { read_progress: 0 }],
     ]);
+  });
+
+  test.each([
+    ['taken out', 'read'],
+    ['marked as unread', 'to_read'],
+  ] as const)('a place given back replaces every reading row: %s', async (_, status) => {
+    const queue = await newQueue();
+    await queue.recordPosition(A, 0.45, FICHE_AT, 1);
+    await queue.setPinned(A, true, 2);
+    await queue.recordPosition(B, 0.2, FICHE_AT, 3);
+    await queue.forceReadStatus(A, status, 4);
+
+    await queue.restorePlace(A, { progress: 0.45, analyzedAt: FICHE_AT }, 5);
+
+    expect(await rows(queue)).toEqual([
+      ['A', 'pin', { is_pinned: true }],
+      ['B', 'reading', { read_progress: 0.2 }],
+      ['A', 'unread', { read_status: 'to_read' }],
+      ['A', 'reading', { read_progress: 0.45 }],
+    ]);
+    expect((await queue.pendingFor(A)).slice(1)).toMatchObject([
+      { analyzedAt: null, writtenMs: 5, acceptedMs: null },
+      { analyzedAt: FICHE_AT, writtenMs: 5, acceptedMs: null },
+    ]);
+  });
+
+  test('a place is given back in one transaction, or not at all', async () => {
+    const inner = openNodeCacheDb(join(tempFolder(), QUEUE_FILE));
+    closing.push(() => inner.close());
+    await openQueue(inner, copyFingerprint(TEST_SERVER_URL, TEST_TOKEN));
+    await new WriteQueue(inner).forceReadStatus(A, 'read', 1);
+    // The phone has no room left for the second row.
+    let inserts = 0;
+    const full: CacheDb = {
+      ...inner,
+      write: (task) =>
+        inner.write((tx) =>
+          task({
+            ...tx,
+            run: async (sql, params) => {
+              if (sql.startsWith('INSERT') && ++inserts === 2) {
+                throw new Error('Injected failure');
+              }
+              await tx.run(sql, params);
+            },
+          }),
+        ),
+    };
+    const queue = new WriteQueue(full);
+
+    await expect(
+      queue.restorePlace(A, { progress: 0.45, analyzedAt: FICHE_AT }, 2),
+    ).rejects.toThrow('Injected failure');
+
+    expect(await rows(queue)).toEqual([['A', 'reading', { read_status: 'read' }]]);
   });
 
   test('a fiche opened to read starts at 0', async () => {

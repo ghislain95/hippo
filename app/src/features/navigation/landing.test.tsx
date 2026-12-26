@@ -163,7 +163,7 @@ describe('A card settles when its screen is back in it', () => {
     await expectSettled(resumeCard, `/item/${ITEMS[0]!.id}`);
     await pressTab('library');
     await expectSettled(() => tile('Cuisine'), '/list');
-    await press(inPage('library', /^Plonger dans ta mémoire/));
+    await press(inPage('library', /^Plonger dans ta mémoire, /));
     await settle();
     // Its outline is seen on the water.
     await expectSettled(() => inPage('library', /^Élément 1, /), `/item/${ITEMS[2]!.id}`, ON_DIVE);
@@ -269,6 +269,11 @@ describe('What did not come back settles nothing', () => {
 
     await open(itemCard()!);
     expect(grownScreens()).toEqual([`/item/${item.id}`]);
+    // Its place kept, it has a card in « Reprendre la lecture », which got nothing back.
+    await layOutFiche({ templateBottom: 3_000 });
+    await scrollFiche(440);
+    await settle();
+    expect(resumeCard()).toBeTruthy();
     await close();
 
     expectNothing();

@@ -6,7 +6,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 
 import { drawnStyle, swingAt } from '@/testing/motion';
 
-import { ambientOf, driftOf, settleSpring } from './movements';
+import { ambientOf, driftOf, settleSpring, whenOf, yawnOf } from './movements';
 
 jest.unmock('react-native-reanimated');
 
@@ -52,6 +52,28 @@ test.each([
   const over = Number(count) * duration + Number(delay);
   expect(over).toBeLessThanOrEqual(59_000);
   expect(over).toBeGreaterThan(50_000);
+});
+
+test('the moment a movement has done a part of its way is read on its curve', () => {
+  // The curve of a large surface goes fast first: half of its way is done early.
+  const moments = [0, 0.25, 0.5, 0.75, 1].map((part) => whenOf('sheet', part));
+  expect(moments).toEqual(moments.toSorted((a, b) => a - b));
+  expect([moments[0], moments[4]].map((ms) => Math.round(ms!))).toEqual([0, 420]);
+  expect(moments[2]).toBeLessThan(140);
+});
+
+test('the mascot that stretches starts and ends as it is', () => {
+  const { animationName, animationDelay, animationDuration } = yawnOf(1_820);
+  const { from, to, '50%': half } = animationName as Record<string, { transform: object[] }>;
+  const still = [{ scaleX: 1 }, { scaleY: 1 }, { translateY: 0 }, { rotate: '0deg' }];
+  expect([from!.transform, to!.transform]).toEqual([still, still]);
+  expect(half!.transform).toEqual([
+    { scaleX: 0.95 },
+    { scaleY: 1.1 },
+    { translateY: -10 },
+    { rotate: '-3deg' },
+  ]);
+  expect([animationDelay, animationDuration]).toEqual([1_820, 1_100]);
 });
 
 test('what drifts goes by one period without end, at an even pace, from its own place', () => {

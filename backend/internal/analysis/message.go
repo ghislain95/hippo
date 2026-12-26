@@ -28,9 +28,9 @@ const noExtraction = "aucune"
 // <ecran_ecrit> and what it shows in <ecran_montre> (RG-107), each only when it holds a text. src are
 // the texts of a link, each nil when it has none; they are not read for a note nor an image.
 //
-//   - link: forme, url (without its user info), site, titre_original (unless it is still the
-//     provisional title, the host, RG-26), extraction, contenu_tronqué, then the choices of the
-//     user and note_de_capture;
+//   - link: forme, url (without its user info), site, titre_original (unless it is still one that
+//     Hippo took from the address, RG-26, RG-154), extraction, contenu_tronqué, then the choices of
+//     the user and note_de_capture;
 //   - note: forme, extraction "aucune", the choices of the user; the note text is the content;
 //   - image: forme, extraction "aucune", the choices of the user, note_de_capture; its image
 //     follows the text block.
@@ -143,17 +143,13 @@ func completionText(item store.CompletionItem, passages []string) (string, error
 	return b.String(), nil
 }
 
-// originalTitle tells whether the title of a link is worth sending: not empty, and no longer
-// its provisional title, the host of its URL (RG-26).
+// originalTitle tells whether the title of a link is worth sending: not empty, and no longer one
+// that its captured address gave, which url and site already say (RG-26, RG-154).
 func originalTitle(item store.AnalysisQueueItem) bool {
 	if strings.TrimSpace(item.Title) == "" {
 		return false
 	}
-	if item.URL == nil {
-		return true
-	}
-	provisional, ok := capture.ProvisionalTitle(*item.URL)
-	return !ok || item.Title != provisional
+	return item.URL == nil || !capture.IsProvisionalTitle(*item.URL, item.Title)
 }
 
 // withoutUserInfo returns the captured URL rawURL without its user info (user:password@), as

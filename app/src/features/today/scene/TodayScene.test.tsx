@@ -555,7 +555,7 @@ describe('The scene leaves room for what follows, at any text size', () => {
   });
 });
 
-describe('The scene says the date and one thing to do', () => {
+describe('The scene says the date and at most one thing to do', () => {
   /** A copy that opens when it is told. */
   const lateCopy = () => {
     let open = () => {};

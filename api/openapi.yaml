@@ -153,8 +153,8 @@ paths:
         `client_id` creates a new item with `201`. A JSON body holds exactly one of `url` and `note`; a note capture holds
         no `user_note` (RG-07). Surrounding whitespace is trimmed from `url`, `note` and
         `user_note`, inner whitespace kept, and a blank `user_note` counts as absent (RG-09).
-        Until extraction runs, the title of a link is the host name of its URL; until analysis
-        runs, the title of a note is its first non-empty line, cut after 80 characters (Unicode
+        Until extraction runs, the title of a link is the host name of its URL, or for a post of
+        Reddit what its address says of it (RG-154); until analysis runs, the title of a note is its first non-empty line, cut after 80 characters (Unicode
         code points) and followed by `…` when longer (RG-26). The text of a note is stored as
         its `user_note`; a note is never a duplicate (RG-04). `source` defaults to `share`.
 
@@ -2751,6 +2751,7 @@ components:
           description: Original URL, as captured (link items).
         site_name:
           type: [string, "null"]
+          description: Name of the site of a link. `Reddit · r/<community>`, `Reddit · u/<name>` or `Reddit · publication`, in `fallback`, says that a post of Reddit was named by an address and never opened (RG-154).
         user_note:
           type: [string, "null"]
           description: Capture note; the content itself for a note item (RG-03).

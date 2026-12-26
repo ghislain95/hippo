@@ -403,6 +403,7 @@ func TestSiteReaderText(t *testing.T) {
 	})
 
 	t.Run("a page whose whole text cannot be read gives nothing", func(t *testing.T) {
+		verification := fixture(t, "verification-anubis.html")
 		for name, handler := range map[string]http.HandlerFunc{
 			"403": func(rw http.ResponseWriter, _ *http.Request) {
 				rw.Header().Set("Content-Type", "text/html")
@@ -411,6 +412,10 @@ func TestSiteReaderText(t *testing.T) {
 			},
 			"a shell without article": func(rw http.ResponseWriter, _ *http.Request) {
 				_, _ = rw.Write(pagestest.MetaOnly("Un titre", strings.Repeat("Une description. ", 50)))
+			},
+			"a verification page": func(rw http.ResponseWriter, _ *http.Request) {
+				rw.Header().Set("Content-Type", "text/html; charset=utf-8")
+				_, _ = rw.Write(verification)
 			},
 			"a PDF": func(rw http.ResponseWriter, _ *http.Request) {
 				rw.Header().Set("Content-Type", "application/pdf")

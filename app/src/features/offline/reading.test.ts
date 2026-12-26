@@ -1,6 +1,15 @@
 // Recopies every subtest of TestNextReading (backend/internal/editing/progress_test.go) under the
-// same names (item-fiche design D4): the code review checks that both tables match.
-import { nextReading, READ_THRESHOLD, type ReadingState, type ReadingWrite } from './reading';
+// same names (item-fiche design D4): the code review checks that both tables match. Then what the app
+// alone says of a reading (fiche-read design D2).
+import {
+  isRead,
+  nextReading,
+  PLACE_THRESHOLD,
+  placeKept,
+  READ_THRESHOLD,
+  type ReadingState,
+  type ReadingWrite,
+} from './reading';
 
 const readingNow = Date.parse('2026-12-02T08:00:00Z');
 const firstReadAt = '2026-11-01T09:00:00.000Z';
@@ -115,5 +124,36 @@ describe('TestNextReading', () => {
 
   test('forced to_read on an unread item changes nothing', () => {
     expect(nextReading(toRead, forced('to_read'), readingNow)).toEqual(toRead);
+  });
+});
+
+describe('What « read » and « a place is kept » mean', () => {
+  test('an item is read once opened, its end reached or not', () => {
+    expect(
+      (['to_read', 'in_progress', 'read'] as const).map((read_status) => isRead({ read_status })),
+    ).toEqual([false, true, true]);
+  });
+
+  test('a place is kept in an item opened, its end not reached, from what rounds to 1 %', () => {
+    const kept = (read_status: ReadingState['status']) =>
+      [0, 0.004, 0.005, 0.45].map((read_progress) => placeKept({ read_status, read_progress }));
+
+    expect(kept('to_read')).toEqual([false, false, false, false]);
+    expect(kept('in_progress')).toEqual([false, false, true, true]);
+    expect(kept('read')).toEqual([false, false, false, false]);
+  });
+
+  test('the threshold says the same as the rounded percentage', () => {
+    // The last double before 0.005.
+    const below = 0.005 - Number.EPSILON / 256;
+    expect(below).toBeLessThan(0.005);
+    const thousandths = Array.from({ length: 1_001 }, (_, n) => n / 1_000);
+
+    for (const progress of [...thousandths, below]) {
+      expect([progress, progress >= PLACE_THRESHOLD]).toEqual([
+        progress,
+        Math.round(progress * 100) >= 1,
+      ]);
+    }
   });
 });

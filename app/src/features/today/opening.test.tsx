@@ -90,7 +90,7 @@ async function close(): Promise<void> {
   await settle();
 }
 
-/** Reads the fiche shown up to `progress`: kept when it is left, at once from 95 %. */
+/** Reads the fiche shown up to `progress`: kept at once from its top, or from 95 %, else when it is left. */
 async function readTo(progress: number): Promise<void> {
   await layOutFiche({ templateBottom: 3_000 });
   await scrollFiche(progress * (3_000 - 800));
@@ -135,6 +135,7 @@ describe('A card opens by growing from its place', () => {
 
     await open(cardOf('Élément 1'));
     expect(app.pathname()).toBe(pathOf(item));
+    await readTo(0.2);
     await close();
 
     // The same for the card it is on now.
@@ -156,9 +157,27 @@ describe('A screen goes back into its own card or into none', () => {
     expect(closesInto()).toMatch(/^Reprendre la lecture, Les marées, /);
     await close();
 
-    expect(labelOf(resumeCard())).toMatch(/^Reprendre la lecture, Les marées, .*en cours, 40 %$/);
+    expect(labelOf(resumeCard())).toMatch(/^Reprendre la lecture, Les marées, .*laissé à 40 %$/);
     // It is still what the fiche grew from.
     expect(closesInto()).toBe(labelOf(resumeCard()));
+  });
+
+  test('Scrolled from its top again, a fiche still goes back into its card', async () => {
+    const item = started('Les marées', 0.45, 15);
+    const app = await show([item]);
+    const card = resumeCard()!;
+    await open(card);
+
+    // Its first screen, read before going on.
+    await readTo(0.003);
+    await settle(10_000);
+    expect(await queued(app)).toEqual([]);
+    await readTo(0.3);
+    expect(closesInto()).toMatch(/^Reprendre la lecture, Les marées, /);
+    await close();
+
+    expect(labelOf(resumeCard())).toMatch(/laissé à 30 %$/);
+    expect(resumeCard()).toBe(card);
   });
 
   test('A fiche never goes back into the card of another item', async () => {
@@ -185,29 +204,46 @@ describe('A screen goes back into its own card or into none', () => {
     expect(labelOf(forgottenCard()).split(', ')[0]).toBe(other?.title);
   });
 
-  test("Aujourd'hui is up to date before the fiche closes", async () => {
-    const app = await show(toRead(3));
+  describe("Aujourd'hui is up to date before the fiche closes", () => {
+    /** The fiche closes to the middle, its card gone, over a page that no longer moves. */
+    const expectStillPage = async (app: App) => {
+      expect(closesInto()).toBeNull();
+      const under = screenText(page());
+      const cards = () => [resumeCard(), cardOf('Élément 2'), cardOf('Élément 3')];
+      const before = cards();
 
-    await open(cardOf('Élément 1'));
+      await close();
 
-    expect(readingTitles()).toEqual(['Élément 2', 'Élément 3']);
-    expect(labelOf(resumeCard())).toMatch(/^Reprendre la lecture, Élément 1, /);
-    // Its card has gone: the fiche closes to the middle, over a page that no longer moves.
-    expect(closesInto()).toBeNull();
-    const under = screenText(page());
-    const cards = () => [resumeCard(), cardOf('Élément 2'), cardOf('Élément 3')];
-    const before = cards();
+      expect(app.pathname()).toBe('/');
+      expect(screenText(page())).toBe(under);
+      // The very same cards, none drawn anew.
+      cards().forEach((card, index) => expect(card).toBe(before[index]));
+    };
 
-    await close();
+    test('without a scroll, there is nothing to resume', async () => {
+      const app = await show(toRead(3));
 
-    expect(app.pathname()).toBe('/');
-    expect(screenText(page())).toBe(under);
-    // The very same cards, none drawn anew.
-    cards().forEach((card, index) => expect(card).toBe(before[index]));
+      await open(cardOf('Élément 1'));
+
+      expect(readingTitles()).toEqual(['Élément 2', 'Élément 3']);
+      expect(resumeCard()).toBeNull();
+      await expectStillPage(app);
+    });
+
+    test('scrolled to 20 %, « Reprendre la lecture » is under it', async () => {
+      const app = await show(toRead(3));
+
+      await open(cardOf('Élément 1'));
+      await readTo(0.2);
+
+      expect(readingTitles()).toEqual(['Élément 2', 'Élément 3']);
+      expect(labelOf(resumeCard())).toMatch(/^Reprendre la lecture, Élément 1, .*laissé à 20 %$/);
+      await expectStillPage(app);
+    });
   });
 
   describe('The page keeps still while a card grows', () => {
-    /** Touches the first card, its item « En cours » in the copy before its fiche covers the page. */
+    /** Touches the first card, its item read in the copy before its fiche covers the page. */
     const touchFirst = async () => {
       const [first, ...others] = toRead(3);
       const app = await show([first!, ...others]);
@@ -227,7 +263,7 @@ describe('A screen goes back into its own card or into none', () => {
     };
     const expectUpToDate = () => {
       expect(readingTitles()).toEqual(['Élément 2', 'Élément 3']);
-      expect(labelOf(resumeCard())).toMatch(/^Reprendre la lecture, Élément 1, /);
+      expect(resumeCard()).toBeNull();
     };
 
     test('it is up to date once the fiche covers it', async () => {

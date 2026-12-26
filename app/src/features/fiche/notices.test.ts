@@ -1,6 +1,7 @@
 import { anItem, genericFiche, type Item } from '@/features/offline/__fixtures__/builders';
 
 import { analysisStateOf, noticesOf } from './notices';
+import { NO_BREAK_SPACE } from './texts';
 
 const fiche = genericFiche('Résumé.');
 const analysed = (overrides: Partial<Item> = {}) =>
@@ -28,6 +29,39 @@ describe('noticesOf, the notices above a fiche (design D11)', () => {
     expect(titles(analysed({ content_ok: false, content_issue: null }))).toEqual([
       ['Contenu partiel', "Ouvre l'original pour la suite."],
     ]);
+  });
+
+  describe('a partial post of Reddit', () => {
+    const hint = "Ouvre l'original pour la suite.";
+    const advice = `Hippo ne lit pas Reddit${NO_BREAK_SPACE}: partage une capture d'écran de la publication pour une fiche plus complète.`;
+    const partial = {
+      site_name: 'Reddit · r/example',
+      extraction_mode: 'fallback',
+      content_ok: false,
+    } as const;
+
+    test('advises a screenshot last, with a reason or without', () => {
+      expect(titles(analysed({ ...partial, content_issue: 'Texte absent.' }))).toEqual([
+        ['Contenu partiel', 'Texte absent.', hint, advice],
+      ]);
+      expect(titles(analysed({ ...partial, content_issue: null }))).toEqual([
+        ['Contenu partiel', hint, advice],
+      ]);
+    });
+
+    test.each<[string, Partial<Item>]>([
+      ['read whole', { extraction_mode: 'full' }],
+      ['whose page was asked, before RG-154', { site_name: 'www.reddit.com' }],
+      ['without site', { site_name: null }],
+    ])('is not one %s: no advice', (_name, overrides) => {
+      expect(titles(analysed({ ...partial, content_issue: null, ...overrides }))).toEqual([
+        ['Contenu partiel', hint],
+      ]);
+    });
+
+    test('whose content is enough has no notice', () => {
+      expect(noticesOf(analysed({ ...partial, content_ok: true }))).toEqual([]);
+    });
   });
 
   test('a truncated content is said', () => {
