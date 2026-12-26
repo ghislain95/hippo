@@ -225,13 +225,20 @@ export function relayOf(part: 'comes' | 'leaves', way: 1 | -1 | 0): CSSAnimation
 /**
  * A drop of ink (`InkDrop`, touch-and-depth design D1): from a point under the finger, where it is dark,
  * to the whole of its circle, light, then gone. Its strength is the one that leaves what is under it
- * readable, whatever its colour. Never with reduced motion: the caller leaves it out.
+ * readable, whatever its colour. Reanimated plays the curve at each step, and not once over them all:
+ * it spreads at an even pace in a quarter of the time, where one curve over the whole would have it,
+ * and only fades after that (living-library design D6). Never with reduced motion: the caller leaves it
+ * out.
  */
 export function dropOf(): CSSAnimationProperties {
   const { duration, curve } = movement('drop');
   const at = (scale: number, opacity: number) => ({ opacity, transform: [{ scale }] });
   return {
-    animationName: { from: at(0.05, 0.28), '60%': at(1, 0.12), to: at(1, 0) },
+    animationName: {
+      from: { ...at(0.05, 0.28), animationTimingFunction: 'linear' },
+      '25%': at(1, 0.12),
+      to: at(1, 0),
+    },
     animationDuration: duration,
     animationTimingFunction: cubicBezier(...curve),
     animationFillMode: 'both',
