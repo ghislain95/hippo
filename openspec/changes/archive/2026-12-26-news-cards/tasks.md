@@ -71,8 +71,8 @@ The words of the rules come first (2.1): they are in `design.md`, « Rules to wr
 
 ## 9. Integration checks
 
-- [ ] 9.1 `make check` is green.
-- [ ] 9.2 `code-reviewer` on the uncommitted diff, `/web-design-guidelines` and `/review-animations`, findings settled.
-- [ ] 9.3 One pass on the simulator, iPhone 18 Pro, both themes, then it is shut down: the line that becomes the head, and the line of the event that leads; the pull that closes, on a short card and on a long one scrolled then back at its top; the left edge on a card in the middle; a quick swipe passes one card, two quick ones two; the first card pulled to the right; the bar over a text, its four words from the smallest to the largest standard size, done and not, one muted; the place at the top, its menu; « Pas pour moi », the next card, « Annuler »; the return after a swipe, over the right line, from Aujourd'hui and from a previous morning, then after a swipe and back; the height of the bar at the top as the screen opens; the last card and « J'ai terminé »; the largest texts; reduced motion. What fails takes the way back of `design.md`, « Risks », and the design says so.
-- [ ] 9.4 `/opsx:verify`: every scenario of the deltas named by a test. For the post-archive: the « Purpose » of `follow-screens`, which says « under « Garder » ».
-- [ ] 9.5 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 9.1 `make check` is green.
+- [x] 9.2 `code-reviewer` on the uncommitted diff, `/web-design-guidelines` and `/review-animations`, findings settled.
+- [x] 9.3 One pass on the simulator, iPhone 18 Pro, both themes, then it is shut down: the line that becomes the head, and the line of the event that leads; the pull that closes, on a short card and on a long one scrolled then back at its top; the left edge on a card in the middle; a quick swipe passes one card, two quick ones two; the first card pulled to the right; the bar over a text, its four words from the smallest to the largest standard size, done and not, one muted; the place at the top, its menu; « Pas pour moi », the next card, « Annuler »; the return after a swipe, over the right line, from Aujourd'hui and from a previous morning, then after a swipe and back; the height of the bar at the top as the screen opens; the last card and « J'ai terminé »; the largest texts; reduced motion. What fails takes the way back of `design.md`, « Risks », and the design says so.
+- [x] 9.4 `/opsx:verify`: every scenario of the deltas named by a test. For the post-archive: the « Purpose » of `follow-screens`, which says « under « Garder » ».
+- [x] 9.5 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)

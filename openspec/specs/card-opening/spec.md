@@ -6,7 +6,7 @@ How a card opens what it shows: its screen grows out of it by the native zoom of
 ## Requirements
 
 ### Requirement: A card opens by growing from its place
-A card of « À lire », « Remonté à la surface », « Reprendre la lecture », « Plonger » and the review, and the tile of a category that opens its page, SHALL open their screen by the zoom of iOS, which grows from them (iOS 18 and later; an ordinary push before, and with reduced motion). A row of a list, an access, « Ouvrir » of a menu and a link SHALL keep the push. The screen, its tab and the touch that opens it MUST be the same either way (RG-75, RG-100, RG-101, RG-131, RG-151, RG-152, ADR-0051).
+A card of « À lire », « Remonté à la surface », « Reprendre la lecture », « Plonger » and the review, the tile of a category that opens its page, and the line of an event of an edition, SHALL open their screen by the zoom of iOS, which grows from them (iOS 18 and later; an ordinary push before, and with reduced motion). Any other row of a list, an access, « Ouvrir » of a menu and a link SHALL keep the push. The screen, its tab and the touch that opens it MUST be the same either way (RG-75, RG-100, RG-101, RG-122, RG-131, RG-151, RG-152, ADR-0051).
 
 #### Scenario: Each card opens its screen by growing from itself
 - **GIVEN** an item in progress, two to read, a forgotten one, « Plonger », and Cuisine, a category without subcategory
@@ -32,8 +32,18 @@ A card of « À lire », « Remonté à la surface », « Reprendre la lecture �
 - **WHEN** a card of « À lire » is touched
 - **THEN** its fiche opens by a push
 
+#### Scenario: The line of an event grows into its card
+- **GIVEN** the edition of the day and the one of a previous morning
+- **WHEN** the line of an event of each is touched
+- **THEN** its card is shown in the tab it was touched in, and grew from that line
+
+#### Scenario: A line that grows keeps its gestures
+- **GIVEN** the line of an unread event
+- **WHEN** it is swiped beyond a third, then « Suivre » chosen in its menu, then « Ouvrir »
+- **THEN** the first two actions were done without opening anything, and « Ouvrir » opened the event by a push
+
 ### Requirement: A screen goes back into its own card or into none
-Closed by the back button, from the left edge or by a pull, a screen SHALL go back into the card it was opened from while that card shows the same thing, and MUST NOT go into the card of another. When its card has gone, as that of an item to read once opened, it SHALL close to the middle of the screen, over a page already up to date. While a card grows, the page it is on SHALL keep what it shows, and take what changed once the screen covers it, or 1.5 s later at the latest (RG-75, RG-100, RG-101, RG-151).
+Closed by the back button, from the left edge or by a pull, a screen SHALL go back into the card it was opened from while that card shows the same thing, and MUST NOT go into the card of another. When its card has gone, as that of an item to read once opened, it SHALL close to the middle of the screen, over a page already up to date. The cards of an edition SHALL go back into the line touched while its event is the one in front; from any other card, they SHALL close to the middle, over the list brought to the line of the event read last (`edition-screen`), and into no line. While a card grows, the page it is on SHALL keep what it shows, and take what changed once the screen covers it, or 1.5 s later at the latest (RG-75, RG-100, RG-101, RG-122, RG-151).
 
 #### Scenario: The card of an item read further takes its fiche back
 - **GIVEN** « Reprendre la lecture » on an item at 20 %
@@ -55,8 +65,23 @@ Closed by the back button, from the left edge or by a pull, a screen SHALL go ba
 - **WHEN** the first card of « À lire » is touched, and its fiche is not over the page yet
 - **THEN** Aujourd'hui still shows the three cards at their places, without « Reprendre la lecture »; it is up to date once the fiche covers it, and 1.5 s after the touch even if iOS tells nothing
 
+#### Scenario: The cards never go back into the line of another event
+- **GIVEN** an edition of three events
+- **WHEN** the first is touched and closed; then touched, the second brought in front, and closed; then touched, the second brought in front, then the first again, and closed
+- **THEN** the screen went back into the line of the first, into none, then into the line of the first
+
+#### Scenario: A dismissed event takes its card back into no line
+- **GIVEN** the card of an event, opened from its line
+- **WHEN** « Pas pour moi » is touched, its card brought back in front, and the screen closed
+- **THEN** the screen went back into no line, and the list is shown without that event
+
+#### Scenario: The edition keeps still while a line grows
+- **GIVEN** an unread event
+- **WHEN** its line is touched, and its card is not over the page yet
+- **THEN** the line still has its dot, and « 3 non lues » is still written; both are up to date once the card covers the page
+
 ### Requirement: A touch right after a return is not lost
-A card, or a tile that opens its page, touched while iOS has not yet told that the screen before has gone SHALL open as soon as it has, by a push. The last touch alone SHALL count, and none SHALL be kept once another screen is open, nor more than 1.5 s (RG-75, RG-131).
+What opens by growing, touched while iOS has not yet told that the screen before has gone SHALL open as soon as it has, by a push. The last touch alone SHALL count, and none SHALL be kept once another screen is open, nor more than 1.5 s (RG-75, RG-122, RG-131).
 
 #### Scenario: A card touched at the end of a return opens
 - **GIVEN** a fiche closed with the finger, whose end iOS has not told
@@ -73,8 +98,13 @@ A card, or a tile that opens its page, touched while iOS has not yet told that t
 - **WHEN** both are left a minute later
 - **THEN** Aujourd'hui is there, and no fiche opens by itself
 
+#### Scenario: A line touched at the end of a return opens
+- **GIVEN** the cards of an edition closed with the finger, whose end iOS has not told
+- **WHEN** another line is touched, and iOS tells the end
+- **THEN** the card of that event is open, once
+
 ### Requirement: A card settles when its screen is back in it
-« Reprendre la lecture », a card of « Plonger » and a tile SHALL settle once the screen they opened is back in them: down to 98 % of their size and back in 300 ms, while one outline of ink, ivory on the water of « Plonger », leaves their edge and fades in 620 ms. It SHALL hold nothing. A card that has gone, one of the review and any card with reduced motion MUST NOT settle. After an opening that grew from the card, VoiceOver SHALL be on it again once iOS tells the end of the return; it SHALL never meet the outline (RG-101, RG-131, RG-152, ADR-0051).
+« Reprendre la lecture », a card of « Plonger », a tile, and the line of the event read last SHALL settle once the screen that grew has closed on them: down to 98 % of their size and back in 300 ms, while one outline of ink, ivory on the water of « Plonger », leaves their edge and fades in 620 ms. It SHALL hold nothing. A card that has gone, one of the review and any card with reduced motion MUST NOT settle. After an opening that grew from the card, VoiceOver SHALL be on it once iOS tells the end of the return; it SHALL never meet the outline (RG-101, RG-122, RG-131, RG-152, ADR-0051).
 
 #### Scenario: A card settles once
 - **GIVEN** « Reprendre la lecture », a card of « Plonger » and the tile of Cuisine, each opened
@@ -98,3 +128,13 @@ A card, or a tile that opens its page, touched while iOS has not yet told that t
 #### Scenario: VoiceOver is on the card again
 - **WHEN** the fiche of « Reprendre la lecture » is closed, and iOS tells the end
 - **THEN** VoiceOver is on that card, reads it as before, and the outline is not read
+
+#### Scenario: The line of the event read last settles
+- **GIVEN** an edition of three events
+- **WHEN** the first is touched, the third brought in front, and the screen closed
+- **THEN** the line of the third settles once, alone, and VoiceOver is on it
+
+#### Scenario: The cards closed on no event settle nothing
+- **GIVEN** the cards of an edition
+- **WHEN** they are closed on the last card, then, opened again, on an event dismissed there, then, opened by « Ouvrir » of a menu, on another event
+- **THEN** no line settles, and no outline is drawn
