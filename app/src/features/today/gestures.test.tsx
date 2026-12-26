@@ -6,13 +6,14 @@ import { AccessibilityInfo, Animated } from 'react-native';
 
 import { focused, pressUndo, toastText } from '@/features/edition/__fixtures__/edition';
 import { anAnalysedItem, techArticleFiche } from '@/features/fiche/__fixtures__/fiche';
-import { anItem, lastPage, type Item } from '@/features/offline/__fixtures__/builders';
+import { anItem, type Item } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { faultyDb } from '@/features/offline/__fixtures__/faultyDb';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import type { CacheDb } from '@/features/offline/db/CacheDb';
 import { heldCopy } from '@/features/library/__fixtures__/heldCopy';
 import { writeAnswers } from '@/testing/fakeWrites';
+import { readingServer } from '@/testing/readingServer';
 import {
   actionsOf,
   alertsShown,
@@ -79,47 +80,6 @@ const progressBodies = (app: App, item: Item) =>
   app.writes.requests
     .filter(({ method, path }) => method === 'PUT' && path === `/api/items/${item.id}/progress`)
     .map(({ body }) => body);
-
-/**
- * A server that holds `held` and applies to it the reading writes it receives, as the contract
- * says (`editing.UpdateReading`): « Lu » reads it, « Non lu » brings it back to read with nothing
- * of its reading. Each sync answers it as it is.
- */
-function followingServer(held: Item) {
-  let item = held;
-  const options: Pick<AppOptions, 'server' | 'writes'> = {
-    server: (server) => {
-      server.fallback = () => answers.page(lastPage({ items: [item] }, 'T3'));
-    },
-    writes: (writes) => {
-      writes.fallback = ({ method, path, body }) => {
-        if (method === 'PUT' && path === `/api/items/${item.id}/progress`) {
-          const status = (body as { read_status?: string }).read_status;
-          if (status === 'read') {
-            const now = '2026-12-03T09:05:00Z';
-            item = {
-              ...item,
-              read_status: 'read',
-              read_progress: 1,
-              read_at: now,
-              read_progress_at: now,
-            };
-          } else if (status === 'to_read') {
-            item = {
-              ...item,
-              read_status: 'to_read',
-              read_progress: 0,
-              read_at: null,
-              read_progress_at: null,
-            };
-          }
-        }
-        return writeAnswers.ok(item);
-      };
-    },
-  };
-  return { options, item: () => item };
-}
 
 /** Swipes the card of this item and lets go; false when the card did not take the touch. */
 async function swipeCard(title: string, side: 'right' | 'left', share = 0.5): Promise<boolean> {
@@ -326,7 +286,7 @@ describe('Each action of a card does what its name says', () => {
 
 describe('Read and pin say what they did, with « Annuler »', () => {
   test('A read is undone', async () => {
-    const server = followingServer(anItem({ title: 'Élément 1' }));
+    const server = readingServer(anItem({ title: 'Élément 1' }));
     const app = await renderApp({ content: { items: [server.item()] }, ...server.options });
 
     await swipeCard('Élément 1', 'right');
@@ -615,31 +575,9 @@ describe('A card swipes at any text size and with reduced motion', () => {
   });
 });
 
-describe('Swipes are offered on the cards of « À lire » only', () => {
-  test('Reprendre la lecture has no swipe', async () => {
-    const app = await renderApp({
-      content: {
-        items: [
-          anItem({
-            title: 'Élément en cours',
-            read_status: 'in_progress',
-            read_progress: 0.45,
-            read_progress_at: '2026-12-02T20:00:00Z',
-          }),
-        ],
-      },
-      ...offline,
-    });
-    const resume = today().getByRole('button', { name: /^Reprendre la lecture/ });
-
-    expect(await startSwipe(resume, 'right', 0.5)).toBe(false);
-    expect(await queued(app)).toEqual([]);
-  });
-});
-
 describe('A private item is dealt with like the others', () => {
   test('A private item swiped read sends only its reading write', async () => {
-    const server = followingServer(anItem({ title: 'Élément privé', is_private: true }));
+    const server = readingServer(anItem({ title: 'Élément privé', is_private: true }));
     const app = await renderApp({ content: { items: [server.item()] }, ...server.options });
     const id = server.item().id;
 

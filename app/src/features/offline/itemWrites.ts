@@ -1,4 +1,6 @@
 import type { Filing } from '@/features/offline/itemCategories';
+import { analysisDateOf, keptPlace } from '@/features/offline/queries';
+import type { KeptPlace } from '@/features/offline/reading';
 import type { SyncEngine } from '@/features/offline/sync';
 
 export type ForcedReadStatus = 'read' | 'to_read';
@@ -30,7 +32,20 @@ export type ItemWrites = {
     analyzedAt: string,
     options: { notify: boolean },
   ): Promise<void>;
+  /** Tells the screens around of the positions recorded with `notify: false`. */
+  tellScreens(): void;
   forceReadStatus(itemId: string, status: ForcedReadStatus): Promise<void>;
+  /**
+   * The place of an item, for a gesture that takes it away (fiche-read design D6): read before that
+   * gesture, never at its « Annuler », or a reanalysis in between would date it on a new fiche (RG-62).
+   * Null without a place, or without an analysis it was measured on.
+   */
+  placeOf(itemId: string): Promise<KeptPlace | null>;
+  /**
+   * « Annuler » of that gesture: the item has its place again, never shown to read on the way. Analysed
+   * again since, it is read without a place: a new fiche leaves the reading status as it was (RG-62).
+   */
+  restorePlace(itemId: string, place: KeptPlace): Promise<void>;
   /** After an immediate analysis that succeeded: its pending positions are dropped (RG-62). */
   dropPositions(itemId: string): Promise<void>;
   /** After a deletion that succeeded: its writes dropped, the item removed from the copy. */
@@ -61,8 +76,24 @@ export function createItemWrites(engine: SyncEngine): ItemWrites {
         (queue, ms) => queue.recordPosition(itemId, position, analyzedAt, ms),
         options,
       ),
+    tellScreens: () => engine.tellScreens(),
     forceReadStatus: (itemId, status) =>
       engine.writeItem(itemId, (queue, ms) => queue.forceReadStatus(itemId, status, ms), notified),
+    placeOf: async (itemId) => {
+      const stores = await engine.stores();
+      return stores === null ? null : keptPlace(stores.db, itemId);
+    },
+    restorePlace: async (itemId, place) => {
+      const stores = await engine.stores();
+      const same =
+        stores === null || (await analysisDateOf(stores.db, itemId)) === place.analyzedAt;
+      await engine.writeItem(
+        itemId,
+        (queue, ms) =>
+          same ? queue.restorePlace(itemId, place, ms) : queue.forceReadStatus(itemId, 'read', ms),
+        notified,
+      );
+    },
     dropPositions: (itemId) =>
       engine.writeItem(itemId, (queue) => queue.dropPositions(itemId), notified),
     forgetItem: (itemId) => engine.forgetItem(itemId),

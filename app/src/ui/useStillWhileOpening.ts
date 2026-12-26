@@ -10,7 +10,7 @@ const LONGEST_MS = 1_500;
 /**
  * What a page shows, kept as it was from the touch that opens a screen over it until that screen covers
  * it (cards-that-open design D3). A card still see-through as it grows would otherwise show the page
- * changing under it, for what the opening itself changed: the item is « En cours », its card has gone.
+ * changing under it, for what the opening itself changed: the item is read, its card has gone.
  * Only the drawing waits, nothing that is read or written. Another tab or a sheet holds nothing: no
  * screen grows from the page, and it would say what is no longer true.
  */

@@ -106,6 +106,7 @@ describe('A row tells what the item is', () => {
       anItem({ title: 'Terminée', read_status: 'read' }),
       anItem({ title: 'Épingle', is_pinned: true }),
       anItem({ title: 'Réservée', is_private: true }),
+      anItem({ title: 'Ouverte', read_status: 'in_progress', read_progress: 0 }),
     ]);
 
     const marks = (title: string) =>
@@ -113,14 +114,22 @@ describe('A row tells what the item is', () => {
         (mark) => within(entryOf(title)).queryByLabelText(mark) !== null,
       );
     expect(marks('Nouvelle')).toEqual(['À lire']);
-    expect(marks('Commencée')).toEqual([]);
-    expect(textsOf('Commencée')).toContain('45 %');
+    expect(marks('Commencée')).toEqual(['Lu']);
+    // The percentage, then the check.
+    const progress = within(entryOf('Commencée')).getByText('45 %');
+    expect(progress.parent?.children.indexOf(progress)).toBe(0);
+    expect(within(progress.parent!).getByLabelText('Lu')).toBeTruthy();
     expect(marks('Terminée')).toEqual(['Lu']);
+    // Opened, left at its very top: as one read to its end.
+    expect(marks('Ouverte')).toEqual(['Lu']);
+    expect(textsOf('Ouverte')).toEqual(['Ouverte', ...textsOf('Terminée').slice(1)]);
     expect(marks('Épingle')).toEqual(['À lire', 'Épinglé']);
     expect(marks('Réservée')).toEqual(['À lire', 'Privé']);
 
     const titleColour = (title: string) => styleOf(within(entryOf(title)).getByText(title)).color;
-    expect(titleColour('Terminée')).toBe(colors.light.textMuted);
+    for (const read of ['Commencée', 'Terminée', 'Ouverte']) {
+      expect(titleColour(read)).toBe(colors.light.textMuted);
+    }
     expect(titleColour('Nouvelle')).toBe(colors.light.text);
   });
 
@@ -247,7 +256,7 @@ describe('A row is one accessible button', () => {
         '4 min',
         'épinglé',
         'privé',
-        'en cours, 45 %',
+        'lu, laissé à 45 %',
       ].join(', '),
     );
     expect(entryOf('Une idée').props.accessibilityLabel).toBe('Une idée, Note, en attente, à lire');

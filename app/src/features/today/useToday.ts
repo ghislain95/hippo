@@ -22,7 +22,7 @@ export type Today = {
    * while the copy does not know its date (review design D4, D5).
    */
   review: ReviewCounts | null;
-  /** The item read last, if one is in progress (RG-101). */
+  /** The item read last among those whose place is kept, if there is any (RG-101). */
   resume: LibraryEntry | null;
   /** The newest items to read that have a fiche. */
   reading: LibraryEntry[];

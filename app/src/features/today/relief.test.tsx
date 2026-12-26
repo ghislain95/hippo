@@ -145,8 +145,9 @@ describe('Three levels of ink raise what opens on a page', () => {
   test('What opens on a page is raised at its level', async () => {
     await showWhole();
     expect(relief()).toEqual([
-      ['Reprendre la lecture', 'card'],
-      ...Array<unknown>(5).fill(['swipe-row', 'card']),
+      // « Reprendre la lecture », then the five of « À lire »: what holds a card that swipes casts its
+      // shadow.
+      ...Array<unknown>(6).fill(['swipe-row', 'card']),
       ['forgotten-card', 'card'],
     ]);
 

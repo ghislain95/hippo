@@ -11,11 +11,10 @@ import {
   unfoldedCategories,
   type useUnfolded,
 } from '@/features/classification/tree/useUnfolded';
-import {
+import type {
+  RowAction,
   useClassificationActions,
-  type RowAction,
 } from '@/features/classification/useClassificationActions';
-import { WritePending } from '@/features/classification/WritePending';
 import { useListOpening } from '@/features/library/openLibrary';
 import { scopeTitle, type ListScope } from '@/features/library/scope';
 import { flattenTree, type CategoryNode } from '@/features/offline/categoryTree';
@@ -35,8 +34,9 @@ import type { CategoryGestures } from './categoryControl';
 import { CategoryRows } from './CategoryRows';
 import { CategoryTiles } from './CategoryTiles';
 import { columnsFor } from './columnsFor';
+import { ShelfPart } from './ElasticShelves';
 import { ShelfSection } from './ShelfSection';
-import { Shortcuts } from './Shortcuts';
+import { DIVE, Shore } from './Shore';
 import { TagList } from './TagList';
 import { TypeList } from './TypeList';
 import type { Shelves } from './useShelves';
@@ -45,11 +45,12 @@ type Props = {
   shelves: Shelves;
   /** What is unfolded: held by the screen, so that a search leaves it as it is. */
   folding: ReturnType<typeof useUnfolded>;
+  actions: ReturnType<typeof useClassificationActions>;
+  /** The words of the sea have been in sight: its number has rolled. */
+  seaRead: boolean;
+  onSeaRead: () => void;
   onOpen: (scope: ListScope) => void;
 };
-
-/** The way to « Plonger » (RG-152). */
-const DIVE = 'Plonger dans ta mémoire';
 
 /** « 1 type », « 7 types »: read by VoiceOver, the number alone is drawn. */
 function countOf(count: number, what: 'type' | 'tag'): string {
@@ -78,12 +79,11 @@ function menuOf(actions: RowAction[]): MenuAction[] {
 }
 
 /**
- * The shelves themselves, from the copy only: the shortcuts, « Plonger », the shopping list, the
- * categories, the types and the tags (RG-131). A touch unfolds a tile or a row, or opens its list; a
- * long press, its management gestures.
+ * The shelves under the shortcuts, from the copy only: « Plonger », the shopping list, the categories, the
+ * types and the tags (RG-131), then the sea. A touch unfolds a tile or a row, or opens its list; a long
+ * press, its management gestures. Each block is a `ShelfPart`, which a fast scroll moves with the others.
  */
-export function ShelvesContent({ shelves, folding, onOpen }: Props) {
-  const actions = useClassificationActions();
+export function ShelvesContent({ shelves, folding, actions, seaRead, onSeaRead, onOpen }: Props) {
   const reducedMotion = useReducedMotion();
   const router = useRouter();
   const openingOf = useListOpening();
@@ -99,6 +99,7 @@ export function ShelvesContent({ shelves, folding, onOpen }: Props) {
   const tagsUnfolded = unfolded.has('tags');
   const typesBadge = typesProposal(types, typesUnfolded);
   const all = scopeTitle({ kind: 'all' });
+  const dive = () => router.navigate('/dive');
   const gestures: CategoryGestures = {
     open: (category) => onOpen(pageOf(category)),
     openingOf: (category) => openingOf(pageOf(category)),
@@ -130,34 +131,34 @@ export function ShelvesContent({ shelves, folding, onOpen }: Props) {
 
   return (
     <>
-      <WritePending pending={actions.pending} />
-      <Shortcuts counts={counts} onOpen={(kind) => onOpen({ kind })} />
-      <ShelfSection>
-        <ShelfRow
-          name={all}
-          count={counts.all}
-          label={rowLabel([all, itemCount(counts.all)])}
-          leading={<Icon name="books.vertical" size="body" color="accent" />}
-          first
-          onPress={() => onOpen({ kind: 'all' })}
-        />
-        {dives ? (
+      <ShelfPart>
+        <ShelfSection>
           <ShelfRow
-            name={DIVE}
-            count={null}
-            label={rowLabel([DIVE, 'du plus récent au plus ancien'])}
-            leading={<Icon name="water.waves" size="body" color="accent" />}
-            onPress={() => router.navigate('/dive')}
+            name={all}
+            count={counts.all}
+            label={rowLabel([all, itemCount(counts.all)])}
+            leading={<Icon name="books.vertical" size="body" color="accent" />}
+            first
+            onPress={() => onOpen({ kind: 'all' })}
           />
-        ) : null}
-        <ShelfRow
-          name={listTexts.row}
-          count={toBuy}
-          label={rowLabel([listTexts.row, toBuy === null ? null : leftToBuy(toBuy)])}
-          leading={<Icon name="cart" size="body" color="accent" />}
-          onPress={() => router.navigate('/shopping')}
-        />
-      </ShelfSection>
+          {dives ? (
+            <ShelfRow
+              name={DIVE}
+              count={null}
+              label={rowLabel([DIVE, 'du plus récent au plus ancien'])}
+              leading={<Icon name="water.waves" size="body" color="accent" />}
+              onPress={dive}
+            />
+          ) : null}
+          <ShelfRow
+            name={listTexts.row}
+            count={toBuy}
+            label={rowLabel([listTexts.row, toBuy === null ? null : leftToBuy(toBuy)])}
+            leading={<Icon name="cart" size="body" color="accent" />}
+            onPress={() => router.navigate('/shopping')}
+          />
+        </ShelfSection>
+      </ShelfPart>
       {inTiles ? (
         <>
           <CategoryTiles
@@ -167,66 +168,75 @@ export function ShelvesContent({ shelves, folding, onOpen }: Props) {
             gestures={gestures}
             reducedMotion={reducedMotion}
           />
-          <ShelfSection>{creation}</ShelfSection>
+          <ShelfPart>
+            <ShelfSection>{creation}</ShelfSection>
+          </ShelfPart>
         </>
       ) : (
-        <ShelfSection heading={heading}>
-          <CategoryRows rows={rows} gestures={gestures} reducedMotion={reducedMotion} />
-          {creation}
-        </ShelfSection>
+        <ShelfPart>
+          <ShelfSection heading={heading}>
+            <CategoryRows rows={rows} gestures={gestures} reducedMotion={reducedMotion} />
+            {creation}
+          </ShelfSection>
+        </ShelfPart>
       )}
       {types.length + carried.length === 0 ? null : (
-        <ShelfSection>
-          {types.length === 0 ? null : (
-            <>
-              <ShelfRow
-                name="Types"
-                count={types.length}
-                label={rowLabel(['Types', typesBadge, countOf(types.length, 'type')])}
-                badge={typesBadge}
-                first
-                expanded={typesUnfolded}
-                reducedMotion={reducedMotion}
-                onPress={() => toggle('types')}
-              />
-              {typesUnfolded ? (
-                <TypeList
-                  types={types}
-                  actionsOf={(type) => menuOf(actions.typeActions(type, types))}
-                  onOpen={({ key, name }) => onOpen({ kind: 'type', id: key, name })}
-                  onNew={actions.newType}
+        <ShelfPart>
+          <ShelfSection>
+            {types.length === 0 ? null : (
+              <>
+                <ShelfRow
+                  name="Types"
+                  count={types.length}
+                  label={rowLabel(['Types', typesBadge, countOf(types.length, 'type')])}
+                  badge={typesBadge}
+                  first
+                  expanded={typesUnfolded}
+                  reducedMotion={reducedMotion}
+                  onPress={() => toggle('types')}
                 />
-              ) : null}
-            </>
-          )}
-          {carried.length === 0 ? null : (
-            <>
-              <ShelfRow
-                name="Tags"
-                count={carried.length}
-                label={rowLabel(['Tags', countOf(carried.length, 'tag')])}
-                first={types.length === 0}
-                expanded={tagsUnfolded}
-                reducedMotion={reducedMotion}
-                onPress={() => toggle('tags')}
-              />
-              {tagsUnfolded ? (
-                <TagList
-                  tags={carried}
-                  actionsOf={(tag) => menuOf(actions.tagActions(tag, tags))}
-                  onOpen={({ id, name }) => onOpen({ kind: 'tag', id, name })}
+                {typesUnfolded ? (
+                  <TypeList
+                    types={types}
+                    actionsOf={(type) => menuOf(actions.typeActions(type, types))}
+                    onOpen={({ key, name }) => onOpen({ kind: 'type', id: key, name })}
+                    onNew={actions.newType}
+                  />
+                ) : null}
+              </>
+            )}
+            {carried.length === 0 ? null : (
+              <>
+                <ShelfRow
+                  name="Tags"
+                  count={carried.length}
+                  label={rowLabel(['Tags', countOf(carried.length, 'tag')])}
+                  first={types.length === 0}
+                  expanded={tagsUnfolded}
+                  reducedMotion={reducedMotion}
+                  onPress={() => toggle('tags')}
                 />
-              ) : null}
-            </>
-          )}
-        </ShelfSection>
+                {tagsUnfolded ? (
+                  <TagList
+                    tags={carried}
+                    actionsOf={(tag) => menuOf(actions.tagActions(tag, tags))}
+                    onOpen={({ id, name }) => onOpen({ kind: 'tag', id, name })}
+                  />
+                ) : null}
+              </>
+            )}
+          </ShelfSection>
+        </ShelfPart>
       )}
       {/* Every row has gestures: the help line comes with the first one. */}
       {categories.length + types.length + carried.length === 0 ? null : (
-        <ThemedText size="caption" color="textMuted" style={{ textAlign: 'center' }}>
-          Appui long sur une catégorie, un type ou un tag pour le gérer.
-        </ThemedText>
+        <ShelfPart>
+          <ThemedText size="caption" color="textMuted" style={{ textAlign: 'center' }}>
+            Appui long sur une catégorie, un type ou un tag pour le gérer.
+          </ThemedText>
+        </ShelfPart>
       )}
+      {dives ? <Shore count={counts.all} held={!seaRead} onRead={onSeaRead} onDive={dive} /> : null}
     </>
   );
 }

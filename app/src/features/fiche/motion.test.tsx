@@ -312,7 +312,7 @@ describe('The first screen of a fiche arrives once', () => {
     expectStillSections();
   });
 
-  test('A fiche opened a moment ago, and left unread, does not arrive again', async () => {
+  test('A fiche already read does not arrive again: left at once a moment ago', async () => {
     await openFiche([aFiche(sixSections())], accepted);
     expect(arrivalOf('fiche-header')).toBe(0);
     await goBack();
@@ -325,8 +325,14 @@ describe('The first screen of a fiche arrives once', () => {
     expectStillSections();
   });
 
+  // Opened before the app started and left at its top: read, but nothing of it is known.
+  test('a fiche opened before, never scrolled, arrives', async () => {
+    await openFiche([aFiche(sixSections(), inProgress(0))], accepted);
+
+    expect(ARRIVING.map(arrivalOf)).toEqual([0, 0, 60]);
+  });
+
   test('A fiche never read arrives as its card grows', async () => {
-    const started = aFiche(sixSections(), inProgress(0));
     const [newest, ...recent] = [5, 4, 3, 2, 1].map((day) =>
       aFiche(sixSections(), { title: `Élément ${day}`, created_at: `2026-12-0${day}T07:00:00Z` }),
     );
@@ -337,11 +343,10 @@ describe('The first screen of a fiche arrives once', () => {
     await renderApp({
       ...accepted,
       now: '2026-12-07T09:00:00+01:00',
-      content: { items: [started, newest!, ...recent, forgotten] },
+      content: { items: [newest!, ...recent, forgotten] },
     });
     const today = () => inTab('today');
     const opened = [
-      [TITLE, () => today().getByRole('button', { name: /^Reprendre la lecture/ })],
       ['Le vocabulaire des nuages', () => today().getByTestId('forgotten-card')],
       ['Élément 5', () => today().getByRole('button', { name: /^Élément 5, / })],
     ] as const;
@@ -358,7 +363,7 @@ describe('The first screen of a fiche arrives once', () => {
       expect(waiting()).toEqual([600, 1_200, 1_800, 2_400, 3_000]);
       await goBack();
     }
-    expect(grownScreens()).toHaveLength(3);
+    expect(grownScreens()).toHaveLength(2);
     await tearDown();
 
     await openFromTheReview(aFiche(sixSections()));

@@ -22,7 +22,7 @@ The app SHALL draw its mascot in the pose it is asked for: awake, asleep, readin
 - **THEN** its drawing is the one without edge, then the one edged in slate
 
 ### Requirement: The mascot moves only while it is seen
-Shown on a screen, the mascot SHALL move slowly in its place: awake it rises, sinks and undulates, asleep it breathes, reading it sways and undulates less, diving it undulates; where the scroll alone moves it, it goes only where its screen takes it. With its eyes open it SHALL blink from time to time. It SHALL come to rest, and cost nothing, when its screen is no longer the one shown, when the app leaves the foreground, when it is scrolled out of sight, and after one minute; it moves again when it is next shown. With reduced motion it MUST NOT move nor blink.
+Shown on a screen, the mascot SHALL move slowly in its place: awake it rises, sinks and undulates, asleep it breathes, reading it sways and undulates less, diving it undulates; where the scroll alone moves it, it goes only where its screen takes it. In the sea of the library it swims across the window, from its left to its right, and again. With its eyes open it SHALL blink from time to time. It SHALL come to rest, and cost nothing, when its screen is no longer the one shown, when the app leaves the foreground, when it is scrolled out of sight, and after one minute; it moves again when it is next shown. With reduced motion it MUST NOT move nor blink.
 
 #### Scenario: The awake mascot moves and blinks
 - **GIVEN** the mascot awake on the screen shown
@@ -102,7 +102,7 @@ The app SHALL draw for a category a pattern of ink curves that depends on its id
 - **THEN** the curves cover the whole frame
 
 ### Requirement: The mascot keeps to a few places
-Outside the launch screen, Aujourd'hui and « Plonger », the mascot SHALL be shown in four places only: awake over a library that holds nothing yet, asleep over a review with nothing new and at the end of a review, where it is awake first when its last card has just been passed (`review-screen`), diving over a search or filters that find nothing. In Aujourd'hui it SHALL be in the scene and, small, at the tip of the ink thread (`today-thread`). In « Plonger » it SHALL dive along its line, then sleep at its bottom (RG-152). It MUST NOT be shown with an error, a refusal or a wait, nor be seen twice at once on one screen, but for the moment it falls asleep, in « Plonger » or at the end of a review. At the accessibility text sizes these four places, the thread and « Plonger » SHALL do without it: the text takes its room.
+Outside the launch screen, Aujourd'hui, « Plonger » and the sea of the library, the mascot SHALL be shown in four places only: awake over a library that holds nothing yet, asleep over a review with nothing new and at the end of a review, where it is awake first when its last card has just been passed (`review-screen`), diving over a search or filters that find nothing. In Aujourd'hui it SHALL be in the scene and, small, at the tip of the ink thread (`today-thread`). In the sea that ends the library it SHALL swim across, behind the near wave (`library-shelves`). In « Plonger » it SHALL dive along its line, then sleep at its bottom (RG-152). It MUST NOT be shown with an error, a refusal or a wait, nor be seen twice at once on one screen, but for the moment it falls asleep, in « Plonger » or at the end of a review. At the accessibility text sizes these four places, the thread, the sea and « Plonger » SHALL do without it: the text takes its room.
 
 #### Scenario: The mascot is in its four places
 - **WHEN** « Encore rien à ranger », « Tout est vu » on a review opened there, « Rien de neuf » and « Aucun résultat » are shown
@@ -130,6 +130,16 @@ Outside the launch screen, Aujourd'hui and « Plonger », the mascot SHALL be sh
 - **GIVEN** a copy with fiches from several months
 - **WHEN** « Plonger » is shown at its top, then at its bottom, then on a copy without any fiche
 - **THEN** the mascot is diving, then asleep, alone each time, then is not there
+
+#### Scenario: The library has one mascot, in its sea
+- **GIVEN** a library with fiches
+- **WHEN** the shelves are shown, then a text that nothing contains is searched
+- **THEN** the mascot is swimming in the sea, alone, then diving over « Aucun résultat », alone
+
+#### Scenario: The mascot swims only while the sea is seen
+- **GIVEN** the shelves at their top
+- **WHEN** they are scrolled to the sea, a minute goes by, then they are scrolled back and to the sea again
+- **THEN** the mascot and the waves were still, then moved for a minute at most, then rest, the mascot where it started, then are still again, then move from the same place
 
 ### Requirement: The body of the mascot undulates as one drawing
 Awake, reading or diving, wherever it moves by itself, the mascot SHALL undulate from the neck to the tail, the more the nearer to the tail, its head keeping its shape; asleep it SHALL not, nor on the line of « Plonger », which the scroll alone moves. It MUST look like one drawing at every moment: no part missing, no step in its outline. At rest its body SHALL have the shape it has at the start and at the end of a movement, so that it neither starts nor stops with a jump (ADR-0051, ADR-0056).

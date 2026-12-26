@@ -32,6 +32,7 @@ import {
   pressAlertButton,
   pressTab,
   pullLibrary,
+  readTexts,
   renderApp,
   scrollCommands,
   scrollDown,
@@ -72,6 +73,8 @@ const button = (name: string | RegExp) => shelves().getByRole('button', { name }
 const row = (name: string) => button(new RegExp(`^${name}, `));
 const SHORTCUTS = ['À lire', 'En cours', 'Épinglés', 'À trier', 'Tous les éléments'];
 const HELP = 'Appui long sur une catégorie, un type ou un tag pour le gérer.';
+/** The sea a library with one item, which has its fiche, ends in. */
+const SEA = ['1 chose dort là-dessous.', 'Plonger dans ta mémoire'];
 
 async function showShelves(options: AppOptions): Promise<App> {
   const app = await renderApp(options);
@@ -88,7 +91,7 @@ async function unfold(...names: string[]): Promise<void> {
 
 /** Every text seen on the shelves, in order. */
 const texts = () =>
-  allTexts(inTop('library').getByTestId('library-list'))
+  readTexts(inTop('library').getByTestId('library-list'))
     .filter((text) => !isHiddenFromAccessibility(text))
     .map(textOf);
 
@@ -141,6 +144,7 @@ describe('The library opens on its shelves', () => {
       ...['Cuisine', '0', 'Tech', '1', 'Nouvelle catégorie'],
       ...['Types', '1', 'Tags', '1'],
       HELP,
+      ...SEA,
     ]);
   });
 
@@ -234,7 +238,14 @@ describe('A shortcut counts what its list holds', () => {
         items: [
           ...items(60, { category_id: 3 }),
           ...items(2, { status: 'queued', content_ok: null }),
-          ...items(3, { read_status: 'in_progress', category_id: 3, is_private: true }),
+          ...items(3, {
+            read_status: 'in_progress',
+            read_progress: 0.45,
+            category_id: 3,
+            is_private: true,
+          }),
+          // Opened, left at its top: read, without a place to go back to.
+          anItem({ read_status: 'in_progress', read_progress: 0, category_id: 3 }),
           ...items(4, { read_status: 'read', category_id: 3 }),
           ...items(2, { is_pinned: true, read_status: 'read', is_private: true }),
           anItem({ status: 'failed', content_ok: null }),
@@ -246,7 +257,7 @@ describe('A shortcut counts what its list holds', () => {
       'En cours': 3,
       Épinglés: 2,
       'À trier': 5,
-      'Tous les éléments': 72,
+      'Tous les éléments': 73,
     };
 
     for (const [name, count] of Object.entries(expected)) {
@@ -1295,7 +1306,7 @@ describe.each(SHOWN)(
       });
       await unfoldAll();
       expect(texts()).toEqual(expect.arrayContaining(['Cuisine', 'Recette', 'pain']));
-      expect(texts().at(-1)).toBe(HELP);
+      expect(texts().slice(-3)).toEqual([HELP, ...SEA]);
 
       await showShelves({ content: {} });
       expect(button('Nouvelle catégorie')).toBeVisible();

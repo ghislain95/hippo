@@ -221,6 +221,27 @@ describe('Filters select items and combine', () => {
     expect(await ids(h, { unsorted: true, categoryId: 3 })).toEqual([]);
   });
 
+  test('What is in progress is read too', async () => {
+    const toRead = anItem({ read_status: 'to_read' });
+    const [middle, first, under, top] = [0.45, 0.005, 0.004, 0].map((read_progress) =>
+      anItem({ read_status: 'in_progress', read_progress }),
+    );
+    const read = anItem({ read_status: 'read', read_progress: 0.3 });
+    const h = await copyWith({ items: [toRead, middle!, first!, under!, top!, read] });
+
+    for (const [readStatus, held] of [
+      ['to_read', [toRead]],
+      ['in_progress', [middle!, first!]],
+      ['read', [middle!, first!, under!, top!, read]],
+    ] as const) {
+      expect([readStatus, (await ids(h, { readStatus })).sort()]).toEqual([
+        readStatus,
+        held.map(({ id }) => id).sort(),
+      ]);
+      expect(await countItems(h.db, { readStatus })).toBe(held.length);
+    }
+  });
+
   test('a filter on a type or a tag absent from the copy answers an empty list', async () => {
     const h = await copyWith({ items: [anItem({ content_type: 'wine', tag_ids: [9] })] });
 
@@ -245,7 +266,12 @@ describe('The copy counts the items of a list', () => {
     const items = [
       anItem({ title: 'Tarte tatin', content_type: 'recipe', category_id: 3, tag_ids: [1, 2] }),
       anItem({ title: 'Tarte au citron', content_type: 'recipe', category_id: 3, tag_ids: [1] }),
-      anItem({ title: 'Tarte aux poires', is_pinned: true, read_status: 'in_progress' }),
+      anItem({
+        title: 'Tarte aux poires',
+        is_pinned: true,
+        read_status: 'in_progress',
+        read_progress: 0.4,
+      }),
       anItem({ title: 'Spring Boot', category_id: 2, read_status: 'read', is_pinned: true }),
       anItem({ title: 'Go', category_id: 1, status: 'queued', content_ok: null }),
     ];
@@ -267,6 +293,8 @@ describe('The copy counts the items of a list', () => {
       [{ tagIds: [1] }, 2],
       [{ tagIds: [1, 2] }, 1],
       [{ readStatus: 'to_read' }, 3],
+      [{ readStatus: 'in_progress' }, 1],
+      [{ readStatus: 'read' }, 2],
       [{ pinned: true }, 2],
       [{ unsorted: true }, 1],
       [{ unsorted: true, categoryId: 3 }, 0],
@@ -290,12 +318,14 @@ describe('The item to resume is the one read last', () => {
   test('The item read last is the one to resume', async () => {
     const later = anItem({
       read_status: 'in_progress',
+      read_progress: 0.4,
       read_progress_at: '2026-12-03T10:00:05.5Z',
       created_at: '2026-11-01T09:00:00Z',
     });
     // As text, « 05Z » comes after « 05.5Z ».
     const earlier = anItem({
       read_status: 'in_progress',
+      read_progress: 0.4,
       read_progress_at: '2026-12-03T10:00:05Z',
       created_at: '2026-11-05T09:00:00Z',
     });
@@ -308,23 +338,30 @@ describe('The item to resume is the one read last', () => {
   test('An item in progress without a date comes last', async () => {
     const dated = anItem({
       read_status: 'in_progress',
+      read_progress: 0.4,
       read_progress_at: '2026-11-10T10:00:00Z',
       created_at: '2026-11-03T09:00:00Z',
     });
     // A row answered before the contract had the date: the member is absent, not null.
     const { read_progress_at: _, ...undated } = anItem({
       read_status: 'in_progress',
+      read_progress: 0.4,
       created_at: '2026-12-03T09:00:00Z',
     });
-    const unreadable = anItem({ read_status: 'in_progress', read_progress_at: 'hier' });
+    const unreadable = anItem({
+      read_status: 'in_progress',
+      read_progress: 0.4,
+      read_progress_at: 'hier',
+    });
     const h = await copyWith({ items: [undated as Item, unreadable, dated] });
 
     expect((await itemToResume(h.db))?.summary.id).toBe(dated.id);
   });
 
   test('without any date, the newest capture is the one to resume', async () => {
-    const older = anItem({ read_status: 'in_progress', created_at: '2026-11-01T09:00:00Z' });
-    const newer = anItem({ read_status: 'in_progress', created_at: '2026-11-02T09:00:00Z' });
+    const started = { read_status: 'in_progress', read_progress: 0.4 } as const;
+    const older = anItem({ ...started, created_at: '2026-11-01T09:00:00Z' });
+    const newer = anItem({ ...started, created_at: '2026-11-02T09:00:00Z' });
     const h = await copyWith({ items: [newer, older] });
 
     expect((await itemToResume(h.db))?.summary.id).toBe(newer.id);
@@ -339,6 +376,22 @@ describe('The item to resume is the one read last', () => {
     });
 
     expect(await itemToResume(h.db)).toBeNull();
+  });
+
+  test('An item opened without being scrolled is not the one to resume', async () => {
+    const opened = anItem({
+      read_status: 'in_progress',
+      read_progress: 0,
+      read_progress_at: '2026-12-03T10:00:00Z',
+    });
+    const left = anItem({
+      read_status: 'in_progress',
+      read_progress: 0.2,
+      read_progress_at: '2026-12-02T10:00:00Z',
+    });
+    const h = await copyWith({ items: [opened, left] });
+
+    expect((await itemToResume(h.db))?.summary.id).toBe(left.id);
   });
 });
 

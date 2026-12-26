@@ -43,7 +43,7 @@ export function ForgottenBlock({ entry, now }: Props) {
 
 /**
  * One button, from which its fiche grows, and nothing else: neither swipe, menu nor buttons under it.
- * Once opened, its item is « En cours » and another one is here: the fiche closes to the middle of the
+ * Once opened, its item is read and another one is here: the fiche closes to the middle of the
  * screen (cards-that-open design D3).
  */
 function ForgottenCard({ entry, now }: Props) {

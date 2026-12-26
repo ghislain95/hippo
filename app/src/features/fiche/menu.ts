@@ -1,4 +1,5 @@
 import type { components } from '@/api/schema.gen';
+import { isRead, placeKept } from '@/features/offline/reading';
 import type { IconName } from '@/ui/Icon';
 
 import { menuTexts } from './texts';
@@ -6,7 +7,7 @@ import { menuTexts } from './texts';
 type Item = components['schemas']['Item'];
 
 export type FicheActionKey =
-  'pin' | 'annotate' | 'read' | 'correct' | 'retry' | 'analyze' | 'delete';
+  'pin' | 'annotate' | 'read' | 'stopResuming' | 'correct' | 'retry' | 'analyze' | 'delete';
 
 /** An action of the fiche's « ⋯ » menu; `FicheMenu` gives it its handler. */
 export type FicheAction = {
@@ -19,14 +20,15 @@ export type FicheAction = {
 };
 
 type MenuInput = {
-  item: Pick<Item, 'status' | 'is_private' | 'is_pinned' | 'read_status'>;
+  item: Pick<Item, 'status' | 'is_private' | 'is_pinned' | 'read_status' | 'read_progress'>;
   /** The sync state is « offline ». */
   offline: boolean;
 };
 
 /**
  * The ordered actions of the fiche's menu (design D13): every write of RG-102 always, enabled
- * offline; the reanalyses only for an analysed public item (RG-12, RG-14, RG-33, RG-36); the
+ * offline, « Ne plus reprendre » while there is a place to go back to (RG-75, fiche-read design D7);
+ * the reanalyses only for an analysed public item (RG-12, RG-14, RG-33, RG-36); the
  * actions that need the network greyed offline with their reason. Decides nothing else.
  */
 export function ficheActions({ item, offline }: MenuInput): FicheAction[] {
@@ -46,15 +48,17 @@ export function ficheActions({ item, offline }: MenuInput): FicheAction[] {
       disabled: greyed,
     };
   };
-  const read = item.read_status === 'read';
   const actions = [
     item.is_pinned
       ? action('pin', menuTexts.unpin, 'pin.slash')
       : action('pin', menuTexts.pin, 'pin'),
     action('annotate', menuTexts.annotate, 'square.and.pencil'),
-    read
+    isRead(item)
       ? action('read', menuTexts.markUnread, 'circle')
       : action('read', menuTexts.markRead, 'checkmark.circle'),
+    ...(placeKept(item)
+      ? [action('stopResuming', menuTexts.stopResuming, 'clock.badge.xmark')]
+      : []),
     action('correct', menuTexts.correct, 'slider.horizontal.3'),
   ];
   if (item.status === 'analyzed' && !item.is_private) {

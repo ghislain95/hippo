@@ -372,6 +372,11 @@ export class SyncEngine {
     this.requestReplay();
   }
 
+  /** The screens told of the writes made with `notify: false`. */
+  tellScreens(): void {
+    this.applied();
+  }
+
   /**
    * An item the server deleted (item-fiche design D7): its rows of the queue dropped, then the
    * item removed from the copy as its tombstone will, and from the next copy of a full sync
