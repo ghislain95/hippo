@@ -16,6 +16,7 @@ import {
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import {
+  actionsOf,
   allTexts,
   goBack,
   inTab,
@@ -28,10 +29,10 @@ import {
   type App,
   type AppOptions,
 } from '@/testing/renderApp';
-import { startSwipe } from '@/testing/swipe';
+import { offsetOf, startSwipe } from '@/testing/swipe';
 import tokens from '@/ui/theme/tokens.json';
 
-import { readingTitles } from './__fixtures__/reading';
+import { queued, readingTitles } from './__fixtures__/reading';
 
 const NOW = '2026-12-16T09:00:00+01:00';
 const DAY_MS = 86_400_000;
@@ -112,9 +113,9 @@ describe('An item forgotten comes back up', () => {
     await goBack();
 
     expect(shownTitle()).toBe(other);
-    expect(
-      today().getByRole('button', { name: new RegExp(`^Reprendre la lecture, ${first}, `) }),
-    ).toBeVisible();
+    // Read, without a place to go back to: it is nowhere on the page.
+    expect(readingTitles()).not.toContain(first);
+    expect(today().queryByRole('button', { name: /^Reprendre la lecture/ })).toBeNull();
     expect(readingTitles()).not.toContain(other);
 
     await press(card());
@@ -246,7 +247,9 @@ describe("The card of the forgotten item is one of Aujourd'hui", () => {
     expect(within(card()).queryByTestId('cover', hidden)).toBeNull();
     expect(label().startsWith(`${title}, `)).toBe(true);
   });
+});
 
+describe('Swipes are offered on « À lire » and « Reprendre la lecture » only', () => {
   test('Neither the reading to resume nor the forgotten item has a button', async () => {
     const resumed = anItem({
       title: 'Spring Boot',
@@ -264,9 +267,17 @@ describe("The card of the forgotten item is one of Aujourd'hui", () => {
       const part = within(today().getByTestId(block));
       expect(part.getAllByRole('button', hidden)).toEqual([only]);
       expect(part.queryByTestId('card-buttons', hidden)).toBeNull();
-      expect(only.props.accessibilityActions ?? []).toEqual([]);
     }
-    // Nor a swipe.
+    // Its actions are in its menu; the other one has none.
+    expect(actionsOf(resume)).toContain('Ne plus reprendre');
+    expect(card().props.accessibilityActions ?? []).toEqual([]);
+  });
+
+  test('The item that comes back up has no swipe', async () => {
+    const app = await show([...recent(), captured(40)]);
+
     expect(await startSwipe(card(), 'right', 0.5)).toBe(false);
+    expect(offsetOf(card())).toBe(0);
+    expect(await queued(app)).toEqual([]);
   });
 });

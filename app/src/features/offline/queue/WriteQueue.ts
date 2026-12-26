@@ -1,6 +1,7 @@
 import type { components } from '@/api/schema.gen';
 import type { CacheDb, CacheExecutor, SqlValue } from '@/features/offline/db/CacheDb';
 import type { Filing } from '@/features/offline/itemCategories';
+import type { KeptPlace } from '@/features/offline/reading';
 
 type ItemPatch = components['schemas']['ItemPatch'];
 type ReadingProgress = components['schemas']['ReadingProgress'];
@@ -100,9 +101,7 @@ export class WriteQueue {
   forceReadStatus(itemId: string, status: ForcedReadStatus, writtenMs: number): Promise<void> {
     return this.db.write(async (tx) => {
       if (status === 'to_read') {
-        await tx.run("DELETE FROM writes WHERE item_id = ? AND kind IN ('unread', 'reading')", [
-          itemId,
-        ]);
+        await dropReading(tx, itemId);
         await insert(tx, itemId, 'unread', { read_status: 'to_read' }, null, writtenMs);
         return;
       }
@@ -145,6 +144,20 @@ export class WriteQueue {
       if (!isKnown) {
         await writePosition(tx, { itemId, position: 0, analyzedAt, writtenMs, current });
       }
+    });
+  }
+
+  /**
+   * A place given back (« Annuler », fiche-read design D6): « Non lu » then the position, the only way
+   * back to it for the server, in place of every reading write of the item, accepted or not. In one
+   * transaction: between the two, the item would be to read.
+   */
+  restorePlace(itemId: string, place: KeptPlace, writtenMs: number): Promise<void> {
+    return this.db.write(async (tx) => {
+      await dropReading(tx, itemId);
+      await insert(tx, itemId, 'unread', { read_status: 'to_read' }, null, writtenMs);
+      const body = { read_progress: place.progress };
+      await insert(tx, itemId, 'reading', body, place.analyzedAt, writtenMs);
     });
   }
 
@@ -271,6 +284,11 @@ async function insert(
     'INSERT INTO writes (item_id, kind, body, analyzed_at, written_ms) VALUES (?, ?, ?, ?, ?)',
     values,
   );
+}
+
+/** Removes every reading row of an item, accepted ones too. */
+function dropReading(tx: CacheExecutor, itemId: string): Promise<void> {
+  return tx.run("DELETE FROM writes WHERE item_id = ? AND kind IN ('unread', 'reading')", [itemId]);
 }
 
 async function readingRow(

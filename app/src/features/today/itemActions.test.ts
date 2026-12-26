@@ -7,6 +7,9 @@ import { actionFor, itemActions, itemActionTexts, itemDoneTexts } from './itemAc
 
 const item = (overrides: Partial<Item> = {}) => anItem({ title: 'Le Phare du Nord', ...overrides });
 
+/** Left in the middle: its place is kept. */
+const LEFT = { read_status: 'in_progress', read_progress: 0.45 } as const;
+
 const shown = (overrides: Partial<Item> = {}) =>
   itemActions(item(overrides)).map(({ key, gesture, title, word, icon, colour, leaves }) => ({
     key,
@@ -84,10 +87,40 @@ describe('The actions of an item', () => {
     });
   });
 
+  test('nor does one opened and left at its very top, which has no place either', () => {
+    const opened = shown({ read_status: 'in_progress', read_progress: 0.004 });
+
+    expect(opened.map(({ key }) => key)).toEqual(['pin', 'annotate', 'unread', 'correct']);
+    expect(opened[2]).toMatchObject({ key: 'unread', leaves: false });
+  });
+
+  test('an item whose place is kept offers to stop resuming it, by no side of the setting', () => {
+    const actions = shown(LEFT);
+
+    expect(actions.map(({ key }) => key)).toEqual([
+      'pin',
+      'annotate',
+      'unread',
+      'stopResuming',
+      'correct',
+    ]);
+    expect(actions[3]).toEqual({
+      key: 'stopResuming',
+      gesture: null,
+      title: 'Ne plus reprendre',
+      word: 'Ne plus reprendre',
+      icon: 'clock.badge.xmark',
+      colour: 'accent',
+      leaves: true,
+    });
+    // Marked as unread, it leaves « Reprendre la lecture » too.
+    expect(actions[2]).toMatchObject({ key: 'unread', gesture: 'read', leaves: true });
+  });
+
   test('titles, icons and order are those of the fiche menu', () => {
-    for (const overrides of [{}, { is_pinned: true }, { read_status: 'read' as const }]) {
+    for (const overrides of [{}, { is_pinned: true }, { read_status: 'read' as const }, LEFT]) {
       const fiche = ficheActions({ item: item(overrides), offline: false })
-        .filter(({ key }) => ['pin', 'annotate', 'read', 'correct'].includes(key))
+        .filter(({ key }) => ['pin', 'annotate', 'read', 'stopResuming', 'correct'].includes(key))
         .map(({ title, icon }) => ({ title, icon }));
       expect(itemActions(item(overrides)).map(({ title, icon }) => ({ title, icon }))).toEqual(
         fiche,
@@ -124,6 +157,7 @@ describe('The action of a side', () => {
 
   test('none does nothing', () => {
     expect(actionFor(itemActions(item()), 'none')).toBeNull();
+    expect(actionFor(itemActions(item(LEFT)), 'none')).toBeNull();
   });
 });
 
@@ -134,6 +168,7 @@ describe('The texts of the actions', () => {
       unread: 'Non lu.',
       pinned: 'Épinglé.',
       unpinned: 'Plus épinglé.',
+      stopped: 'Plus à reprendre.',
     });
   });
 

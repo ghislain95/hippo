@@ -13,6 +13,7 @@ import {
 } from '@/features/library/itemText';
 import { StandingBadges } from '@/features/library/StandingBadges';
 import type { LibraryEntry } from '@/features/offline/queries';
+import { isRead, placeKept } from '@/features/offline/reading';
 import { CategoryIcon } from '@/ui/CategoryIcon';
 import { Icon } from '@/ui/Icon';
 import { useAccessibilityTextSize } from '@/ui/textScale';
@@ -37,12 +38,7 @@ export function SmallCard({
       <FilingLine entry={entry} />
       <View style={[styles.beside, { gap: theme.spacing.md }]}>
         <View style={[styles.texts, { gap: theme.spacing.xs }]}>
-          <HighlightedTitle
-            title={summary.title}
-            q=""
-            lines={3}
-            muted={summary.read_status === 'read'}
-          />
+          <HighlightedTitle title={summary.title} q="" lines={3} muted={isRead(summary)} />
           {children}
           <NatureLine entry={entry} />
         </View>
@@ -65,7 +61,7 @@ export function SmallCard({
 export function FilingLine({ entry: { summary, category } }: Props) {
   const theme = useTheme();
   const path = categoryPath(category);
-  const read = summary.read_status === 'read';
+  const read = isRead(summary);
   return (
     <View style={[styles.row, { columnGap: theme.spacing.sm, rowGap: theme.spacing.xs }]}>
       {category === null ? null : <CategoryIcon icon={category.icon} colour={category.color} />}
@@ -96,11 +92,11 @@ export function FilingLine({ entry: { summary, category } }: Props) {
   );
 }
 
-/** The kind of the item, its site, its type, its minutes, and how much of it is read. */
+/** The kind of the item, its site, its type, its minutes, and the place it was left at. */
 export function NatureLine({ entry: { summary, contentTypeName } }: Props) {
   const theme = useTheme();
   const meta = metaParts(summary, contentTypeName);
-  if (summary.read_status === 'in_progress') {
+  if (placeKept(summary)) {
     meta.push(percentText(summary));
   }
   return (

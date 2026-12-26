@@ -12,6 +12,7 @@ import type { CacheExecutor, SqlValue } from '@/features/offline/db/CacheDb';
 import { otherCategoryIds } from '@/features/offline/itemCategories';
 import { overlayItem, tagIdsByName } from '@/features/offline/overlay';
 import type { QueuedWrite } from '@/features/offline/queue/WriteQueue';
+import { PLACE_THRESHOLD, type KeptPlace } from '@/features/offline/reading';
 import { relatedTitlesOf } from '@/features/offline/relatedItems';
 import { isBlank, matchExpression, searchWords } from '@/features/offline/searchQuery';
 import { startOfDay } from '@/ui/dates';
@@ -33,6 +34,7 @@ export type ItemFilters = {
   categoryId?: number;
   /** Every tag is required. */
   tagIds?: number[];
+  /** As the user reads it: `read` is every item opened, `in_progress` those whose place is kept. */
   readStatus?: ReadStatus;
   pinned?: boolean;
   /** À trier: the items without category (RG-13). */
@@ -95,6 +97,11 @@ export const DEFAULT_LIST_LIMIT = 50;
 /** Written with the fiche, cleared only by a deletion: kept while a new analysis is queued. */
 const HAS_FICHE = "json_extract(items.summary, '$.content_ok') IS NOT NULL";
 
+/** What `isRead` and `placeKept` say (`reading.ts`); the parameter is `PLACE_THRESHOLD`. */
+const IS_READ = "items.read_status <> 'to_read'";
+const PLACE_KEPT =
+  "items.read_status = 'in_progress' AND json_extract(items.summary, '$.read_progress') >= ?";
+
 /** The rows a list holds; null when its filters and search can match none. */
 type Selection = { from: string; where: string; params: SqlValue[]; searching: boolean };
 
@@ -137,9 +144,13 @@ function selectionOf(filters: ItemFilters): Selection | null {
       WHERE it.item_id = items.id AND it.tag_id = ?)`);
     params.push(tagId);
   }
-  if (filters.readStatus !== undefined) {
-    where.push('items.read_status = ?');
-    params.push(filters.readStatus);
+  if (filters.readStatus === 'read') {
+    where.push(IS_READ);
+  } else if (filters.readStatus === 'in_progress') {
+    where.push(PLACE_KEPT);
+    params.push(PLACE_THRESHOLD);
+  } else if (filters.readStatus === 'to_read') {
+    where.push("items.read_status = 'to_read'");
   }
   if (filters.pinned) {
     where.push('items.is_pinned = 1');
@@ -260,16 +271,17 @@ export function rankOn(now: number, id: string): number {
 }
 
 /**
- * The item in progress read last (RG-101), null when none is, with its pending reading writes
- * (its summary carries them, item-fiche design D5). Its date is compared as an instant, not as
- * text: RFC 3339 without trailing zeros does not sort as text. A date missing or unreadable
- * comes last, then the newest capture.
+ * The item read last among those whose place is kept (RG-101), null without any, with its pending
+ * reading writes (its summary carries them, item-fiche design D5). Its date is compared as an
+ * instant, not as text: RFC 3339 without trailing zeros does not sort as text. A date missing or
+ * unreadable comes last, then the newest capture.
  */
 export async function itemToResume(db: CacheExecutor): Promise<LibraryEntry | null> {
   const rows = await db.all<{ id: string; read_at: string | null; created_ms: number }>(
     `SELECT id, json_extract(summary, '$.read_progress_at') AS read_at, created_ms
-     FROM items WHERE read_status = 'in_progress'
+     FROM items WHERE ${PLACE_KEPT}
      ORDER BY created_ms DESC, id DESC`,
+    [PLACE_THRESHOLD],
   );
   const instantOf = (date: string | null) => {
     const ms = date === null ? NaN : Date.parse(date);
@@ -283,6 +295,36 @@ export async function itemToResume(db: CacheExecutor): Promise<LibraryEntry | nu
     }
   }
   return latest === null ? null : summaryEntry(db, latest.id);
+}
+
+/** The analysis date of an item, as the server wrote it: the fiche a position is measured on (RG-62). */
+const ANALYZED_AT = "json_extract(items.item, '$.analyzed_at')";
+
+/** The analysis date of the copy's item: null when never analysed, undefined when absent. */
+export async function analysisDateOf(
+  db: CacheExecutor,
+  itemId: string,
+): Promise<string | null | undefined> {
+  const row = await db.first<{ analyzed_at: string | null }>(
+    `SELECT ${ANALYZED_AT} AS analyzed_at FROM items WHERE id = ?`,
+    [itemId],
+  );
+  return row === null ? undefined : row.analyzed_at;
+}
+
+/**
+ * The place an item keeps (RG-75), with its pending writes, and the analysis it was measured on; null
+ * without a place, or when the item was never analysed.
+ */
+export async function keptPlace(db: CacheExecutor, itemId: string): Promise<KeptPlace | null> {
+  const row = await db.first<{ progress: number; analyzed_at: string | null }>(
+    `SELECT json_extract(summary, '$.read_progress') AS progress, ${ANALYZED_AT} AS analyzed_at
+     FROM items WHERE id = ? AND ${PLACE_KEPT}`,
+    [itemId, PLACE_THRESHOLD],
+  );
+  return row === null || row.analyzed_at === null
+    ? null
+    : { progress: row.progress, analyzedAt: row.analyzed_at };
 }
 
 /** An item is forgotten once it was captured more days ago than these (RG-151). */

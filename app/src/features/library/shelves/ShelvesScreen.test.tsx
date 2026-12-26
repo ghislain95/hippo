@@ -238,7 +238,14 @@ describe('A shortcut counts what its list holds', () => {
         items: [
           ...items(60, { category_id: 3 }),
           ...items(2, { status: 'queued', content_ok: null }),
-          ...items(3, { read_status: 'in_progress', category_id: 3, is_private: true }),
+          ...items(3, {
+            read_status: 'in_progress',
+            read_progress: 0.45,
+            category_id: 3,
+            is_private: true,
+          }),
+          // Opened, left at its top: read, without a place to go back to.
+          anItem({ read_status: 'in_progress', read_progress: 0, category_id: 3 }),
           ...items(4, { read_status: 'read', category_id: 3 }),
           ...items(2, { is_pinned: true, read_status: 'read', is_private: true }),
           anItem({ status: 'failed', content_ok: null }),
@@ -250,7 +257,7 @@ describe('A shortcut counts what its list holds', () => {
       'En cours': 3,
       Épinglés: 2,
       'À trier': 5,
-      'Tous les éléments': 72,
+      'Tous les éléments': 73,
     };
 
     for (const [name, count] of Object.entries(expected)) {

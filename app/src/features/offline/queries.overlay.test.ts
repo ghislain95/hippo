@@ -266,7 +266,10 @@ describe('The item to resume follows the pending reading writes', () => {
 
     await h.itemWrites.recordPosition(toRead.id, 0, '2026-11-21T03:00:00Z', { notify: true });
     await rest(h);
+    expect((await itemToResume(h.db))?.summary.id).toBe(inProgress.id);
 
+    await h.itemWrites.recordPosition(toRead.id, 0.2, '2026-11-21T03:00:00Z', { notify: true });
+    await rest(h);
     expect((await itemToResume(h.db))?.summary.id).toBe(toRead.id);
   });
 });

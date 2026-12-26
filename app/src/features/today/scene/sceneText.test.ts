@@ -18,7 +18,7 @@ const inProgress = (overrides: Partial<Item> = {}) => ({
   ),
 });
 
-describe('The scene says the date and one thing to do', () => {
+describe('The scene says the date and at most one thing to do', () => {
   test('a review that waits, before an item in progress', () => {
     const review = { items: 6, categories: 1, types: 1 };
 
@@ -54,29 +54,23 @@ describe('The scene says the date and one thing to do', () => {
       detail: null,
       action: {
         label: 'Reprendre',
-        accessibilityLabel: 'Reprendre, Spring Boot, en cours, 42 %',
+        accessibilityLabel: 'Reprendre, Spring Boot, laissé à 42 %',
         opens: { pathname: '/item/[id]', params: { id: '01SPRING' } },
       },
     });
   });
 
-  test('an item just begun, without its 0 %', () => {
-    // Up to half a percent: the share is written whole.
-    for (const read_progress of [0, 0.004]) {
-      const said = sceneText({ review: null, resume: inProgress({ read_progress }) });
+  test('the least place kept is said 1 %', () => {
+    const said = sceneText({ review: null, resume: inProgress({ read_progress: 0.005 }) });
 
-      expect(said?.sentence).toBe(`Tu as commencé «${NBSP}Spring Boot${NBSP}».`);
-      expect(said?.action.accessibilityLabel).toBe('Reprendre, Spring Boot, en cours');
-    }
-    const further = sceneText({ review: null, resume: inProgress({ read_progress: 0.005 }) });
-    expect(further?.sentence).toContain(`Tu en étais à 1${NBSP}%`);
+    expect(said?.sentence).toContain(`Tu en étais à 1${NBSP}%`);
   });
 
   test('a private item is said private', () => {
     const said = sceneText({ review: null, resume: inProgress({ is_private: true }) });
 
     expect(said?.isPrivate).toBe(true);
-    expect(said?.action.accessibilityLabel).toBe('Reprendre, Spring Boot, privé, en cours, 42 %');
+    expect(said?.action.accessibilityLabel).toBe('Reprendre, Spring Boot, privé, laissé à 42 %');
   });
 
   test('nothing otherwise, and not known while the copy has not answered', () => {

@@ -110,7 +110,22 @@ describe('Going to a section is not reading', () => {
 
     expect(progressBodies(app)).toEqual([]);
     const row = inLibraryList().getByRole('button', { name: /^Conférence Go, / });
-    expect(row.props.accessibilityLabel).toMatch(/en cours, 30 %/);
+    expect(row.props.accessibilityLabel).toMatch(/lu, laissé à 30 %$/);
+  });
+
+  test('a fiche taken to its start, then pulled down, keeps its place', async () => {
+    const app = await open(reading(0.3));
+
+    const top = await goTo('Début de la fiche');
+    await scrollFiche(top - 90);
+    await scrollFiche(top, { drag: false });
+    await openContents();
+    expect(back()).toEqual(['Revenir à 30 %']);
+    await goBack();
+    await goBack();
+    await settle();
+
+    expect(progressBodies(app)).toEqual([]);
   });
 
   test('Reading from the section chosen counts again', async () => {
@@ -308,12 +323,12 @@ describe('The place read before a jump can be found again', () => {
     expect(titles()[0]).toBe('Revenir à 42 %');
   });
 
-  test('marking the fiche as read between two jumps keeps the place', async () => {
+  test('taking the fiche out of the reading between two jumps keeps the place', async () => {
     const app = await open(reading(0.42));
     await goTo('Pièges');
     // Still waiting in the queue: the copy shows it as read.
     app.writes.networkOff = true;
-    await chooseFromMenu('Marquer comme lu');
+    await chooseFromMenu('Ne plus reprendre');
     await settle();
     expect(screen.getByText('Lu ✓')).toBeVisible();
     await goTo('Liens');

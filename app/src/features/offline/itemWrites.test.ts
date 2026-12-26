@@ -5,11 +5,12 @@ import {
   genericFiche,
   lastPage,
   middlePage,
+  type Item,
 } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { setUp, syncLast, tearDown } from '@/features/offline/__fixtures__/harness';
 import { createItemWrites } from '@/features/offline/itemWrites';
-import { listItems } from '@/features/offline/queries';
+import { itemToResume, listItems } from '@/features/offline/queries';
 
 afterEach(tearDown);
 
@@ -118,6 +119,79 @@ describe('The reading writes of an item keep their meaning', () => {
     expect(shown.get(toRead.id)).toEqual(['read', 0.97]);
     expect(shown.get(inProgress.id)).toEqual(['in_progress', 0.2]);
     expect(shown.get(read.id)).toEqual(['read', 0.3]);
-    expect(await listItems(h.db, { readStatus: 'read' })).toHaveLength(2);
+    // Opened, its end not reached: read too.
+    expect(await listItems(h.db, { readStatus: 'read' })).toHaveLength(3);
   });
+});
+
+describe('A place taken away can be given back', () => {
+  /** A fiche left at 45 %. */
+  const leftInTheMiddle = (overrides: Partial<Item> = {}) =>
+    anItem({
+      fiche: genericFiche('Résumé.'),
+      analyzed_at: FICHE_AT,
+      read_status: 'in_progress',
+      read_progress: 0.45,
+      read_progress_at: '2026-12-01T08:00:00Z',
+      ...overrides,
+    });
+
+  test('the place of a fiche is what the copy shows, with the analysis it was measured on', async () => {
+    const left = leftInTheMiddle();
+    const none = [
+      leftInTheMiddle({ read_status: 'to_read', read_progress: 0 }),
+      leftInTheMiddle({ read_status: 'read' }),
+      // Opened, and left at its very top.
+      leftInTheMiddle({ read_progress: 0.004 }),
+      // Measured on nothing that can be named: no path of the app makes one (RG-76).
+      leftInTheMiddle({ analyzed_at: null }),
+    ];
+    const h = await setUp();
+    await syncLast(h, { items: [left, ...none] }, 'T1');
+    h.writes.networkOff = true;
+    const writes = createItemWrites(h.engine);
+
+    expect(await writes.placeOf(left.id)).toEqual({ progress: 0.45, analyzedAt: FICHE_AT });
+    for (const { id } of none) {
+      expect(await writes.placeOf(id)).toBeNull();
+    }
+    expect(await writes.placeOf('01JB8Z6Q4M1X2Y3Z4ZZZZZZZZZ')).toBeNull();
+
+    // With what waits in the queue.
+    await writes.recordPosition(left.id, 0.6, FICHE_AT, { notify: false });
+    expect(await writes.placeOf(left.id)).toEqual({ progress: 0.6, analyzedAt: FICHE_AT });
+  });
+
+  test.each(['read', 'to_read'] as const)(
+    'a place is given back at once, the item never shown to read on the way: %s',
+    async (status) => {
+      const item = leftInTheMiddle();
+      const h = await setUp();
+      await syncLast(h, { items: [item] }, 'T1');
+      h.writes.networkOff = true;
+      const writes = createItemWrites(h.engine);
+      const place = await writes.placeOf(item.id);
+      await writes.forceReadStatus(item.id, status);
+      await h.engine.idle();
+      expect(await itemToResume(h.db)).toBeNull();
+      const told: Promise<unknown>[] = [];
+      h.engine.onApplied(() =>
+        told.push(listItems(h.db).then(([entry]) => entry?.summary.read_status)),
+      );
+
+      await writes.restorePlace(item.id, place!);
+
+      expect(await Promise.all(told)).toEqual(['in_progress']);
+      expect((await itemToResume(h.db))?.summary).toMatchObject({
+        id: item.id,
+        read_status: 'in_progress',
+        read_progress: 0.45,
+      });
+      await h.engine.idle();
+      expect((await h.queue.pendingFor(item.id)).map(({ body }) => body)).toEqual([
+        { read_status: 'to_read' },
+        { read_progress: 0.45 },
+      ]);
+    },
+  );
 });

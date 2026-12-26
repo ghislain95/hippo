@@ -21,7 +21,7 @@ Aujourd'hui SHALL show the local date in French, its first letter capital, recom
 - **THEN** « Vendredi 4 décembre », then « Samedi 5 décembre », are visible
 
 ### Requirement: « Reprendre la lecture » shows the item read last
-Aujourd'hui SHALL show the item to resume with its title, category path, type, remaining time when known (reading time of the original times what is left, rounded up, 1 at least) and progress, on one large card absent when there is none; pressing it SHALL open the item (RG-25, RG-101).
+Aujourd'hui SHALL show the item to resume with its title, category path, type, remaining time when known (reading time of the original times what is left, rounded up, 1 at least) and progress, on one large card absent when there is none; pressing it SHALL open the item. Only an item whose place is kept SHALL be there: opened, its end not reached, and read up to a percentage that rounds to 1 % or more (RG-25, RG-75, RG-101).
 
 #### Scenario: The item to resume is shown with what is left
 - **GIVEN** an item in progress at 45 % with a reading time of 11 minutes
@@ -42,6 +42,11 @@ Aujourd'hui SHALL show the item to resume with its title, category path, type, r
 - **GIVEN** an item in progress with the cover C1, and one item to read
 - **WHEN** Aujourd'hui is shown
 - **THEN** the card of « Reprendre la lecture » shows the image C1 over the whole width, its title on it, and its progress under it
+
+#### Scenario: A fiche left at its very top is not to resume
+- **GIVEN** an item in progress at 0 % read last, and another in progress at 20 % read the day before
+- **WHEN** Aujourd'hui is shown, then the second one is finished
+- **THEN** « Reprendre la lecture » shows the second, then is absent
 
 ### Requirement: « À lire » shows the newest items ready to read
 Aujourd'hui SHALL show the items to read that have a fiche, newest capture first, five at most, in a block absent when there is none, with « Tout voir (n) », n being the number of items to read of the library, pending items included (RG-100).
@@ -124,7 +129,7 @@ When Aujourd'hui is shown it SHALL read `GET /api/stats` and, while the last ans
 - **THEN** Réglages is shown
 
 ### Requirement: A card tells what the item is
-A card of Aujourd'hui SHALL show the title, the kind, the site, the type name and the reading time when known, without an orphan separator; the icon of its category (`app-shell`) and the whole path of its category, from the root down (« Racine › Sous-catégorie »), never cut, when the copy holds the category; a pin when pinned, a lock when private, « Lu » when read, and the progress in percent when in progress (RG-11, RG-59, RG-75, RG-77, RG-130).
+A card of Aujourd'hui SHALL show the title, the kind, the site, the type name and the reading time when known, without an orphan separator; the icon of its category (`app-shell`) and the whole path of its category, from the root down (« Racine › Sous-catégorie »), never cut, when the copy holds the category; a pin when pinned, a lock when private, « Lu » when read, which an item is once opened, and beside it the progress in percent when its place is kept (RG-11, RG-59, RG-75, RG-77, RG-130).
 
 #### Scenario: A card shows its category, type and time
 - **GIVEN** a link of spring.io in Dev › Java & Spring, of type Article technique, 8 minutes
@@ -139,7 +144,7 @@ A card of Aujourd'hui SHALL show the title, the kind, the site, the type name an
 #### Scenario: A card shows pin, lock, read and progress
 - **GIVEN** a pinned item, a private item, a read item and an item in progress at 45 %
 - **WHEN** their cards are shown
-- **THEN** they tell « Épinglé », « Privé », « Lu » and « 45 % »
+- **THEN** they tell « Épinglé », « Privé », « Lu », and « Lu » with « 45 % »
 
 #### Scenario: An invalid category colour falls back to the theme
 - **GIVEN** a category whose `display_color` is not a colour
@@ -175,7 +180,7 @@ A card of Aujourd'hui SHALL be one button whose label holds the whole title, the
 #### Scenario: A card is read as one button
 - **GIVEN** a pinned private item in progress
 - **WHEN** its card is shown
-- **THEN** it is one button whose label holds its title, path, type, « épinglé », « privé » and « en cours, 45 % »
+- **THEN** it is one button whose label holds its title, path, type, « épinglé », « privé » and « lu, laissé à 45 % »
 
 #### Scenario: A title is never cut at accessibility sizes
 - **WHEN** a card is shown at the standard text size, then at an accessibility size
@@ -193,44 +198,6 @@ Pressing a card of Aujourd'hui SHALL open the fiche of its item (`item-fiche`) i
 - **GIVEN** « À lire » showing a link with the `tech_article` example fiche
 - **WHEN** its card is pressed, then the back button
 - **THEN** the TL;DR of its fiche was visible in the tab Aujourd'hui, and Aujourd'hui is shown
-
-### Requirement: The scene says the date and one thing to do
-The scene of Aujourd'hui (`today-scene`) SHALL say the date of the day and one thing to do at most, whatever the hour: the review of the night when one waits; else, when an item is in progress, « Tu en étais à N % de « <title> ». » with « Reprendre », which opens it, for the item of « Reprendre la lecture »; else nothing, the date being then its title. While the share read rounds to 0 % it SHALL say « Tu as commencé « <title> ». », without a share. A private item SHALL have its lock beside the sentence, and « privé » in the label of « Reprendre ». It SHALL be read from the copy only, and say the date alone while there is no copy; until the copy answers, the date SHALL be where it is with something to do, over the room of a sentence and its button (RG-70, RG-97, RG-100, RG-101).
-
-#### Scenario: A review that waits comes first
-- **GIVEN** a copy with an item analysed since the review, and an item in progress
-- **WHEN** Aujourd'hui is shown at 09:00, then at 15:00
-- **THEN** the scene offers « Faire la revue » both times and not « Reprendre », and the item in progress is in « Reprendre la lecture » below
-
-#### Scenario: Without a review the reading is offered
-- **GIVEN** a copy without any review to do, and « Spring Boot » in progress at 42 %
-- **WHEN** « Reprendre » is pressed in the scene
-- **THEN** it said « Tu en étais à 42 % de « Spring Boot ». », and the fiche of that item is shown in the tab Aujourd'hui
-
-#### Scenario: An item just begun is said without a share
-- **GIVEN** a copy without any review to do, and « Spring Boot » opened, then left at its first lines
-- **WHEN** Aujourd'hui is shown
-- **THEN** the scene says « Tu as commencé « Spring Boot ». », and its button is read « Reprendre, Spring Boot, en cours »
-
-#### Scenario: A private item in progress has its lock
-- **GIVEN** a copy without any review to do, and a private item in progress at 42 %
-- **WHEN** Aujourd'hui is shown
-- **THEN** a lock is beside the sentence, hidden from VoiceOver, and the button is read « Reprendre, Spring Boot, privé, en cours, 42 % »
-
-#### Scenario: The scene does not move as the copy opens
-- **GIVEN** a copy with a review to do, which takes a moment to open
-- **WHEN** the app is launched
-- **THEN** the date is in the sky from the first drawing, and still there once the review is said
-
-#### Scenario: With nothing to do the date is the title
-- **GIVEN** a copy without any review to do nor item in progress, on Thursday 3 December 2026
-- **WHEN** Aujourd'hui is shown
-- **THEN** « Jeudi 3 décembre » is the header of the scene, once, and the scene has no button
-
-#### Scenario: Before the first sync the scene says the date only
-- **GIVEN** an app never synced and a server that does not answer
-- **WHEN** Aujourd'hui is shown
-- **THEN** the scene says the date without a button, above the reason why the screen is empty
 
 ### Requirement: The scene tells what the AI filed since the last review
 The scene SHALL say « Revue de la nuit », « J'ai rangé N éléments. » and, when there are some, the proposed categories and types, read from the copy only, when at least one item of the copy was analysed after the review date of the copy, or any item was analysed when that date is null. It SHALL count those items and the proposed categories and types of the copy; it MUST say none of it when no such item exists, even with proposals left, and while the copy does not know the review date (RG-70, RG-73, RG-97, RG-100).
@@ -388,7 +355,7 @@ Aujourd'hui SHALL show last, under « Remonté à la surface », one item to rea
 #### Scenario: An item opened gives its place
 - **GIVEN** two items captured more than 30 days ago, one of them shown
 - **WHEN** the one shown is opened, then closed
-- **THEN** the other one is shown, and the first is in « Reprendre la lecture »
+- **THEN** the other one is shown, and the first, read, is in neither « À lire » nor « Reprendre la lecture »
 
 #### Scenario: What À lire shows does not come back up
 - **GIVEN** three items to read, all captured more than 30 days ago
@@ -409,3 +376,41 @@ Aujourd'hui SHALL show last, under « Remonté à la surface », one item to rea
 - **GIVEN** five recent items to read, and a private one with a fiche captured 40 days ago
 - **WHEN** Aujourd'hui is shown
 - **THEN** it is shown with its lock, and the server received no request about it but the one for its cover, when it has one
+
+### Requirement: The scene says the date and at most one thing to do
+The scene of Aujourd'hui (`today-scene`) SHALL say the date of the day and one thing to do at most, whatever the hour: the review of the night when one waits; else, when a fiche is to resume, « Tu en étais à N % de « <title> ». » with « Reprendre », which opens it, for the item of « Reprendre la lecture »; else nothing, the date being then its title. A private item SHALL have its lock beside the sentence, and « privé » in the label of « Reprendre ». It SHALL be read from the copy only, and say the date alone while there is no copy; until the copy answers, the date SHALL be where it is with something to do, over the room of a sentence and its button (RG-70, RG-97, RG-100, RG-101).
+
+#### Scenario: A review that waits comes first
+- **GIVEN** a copy with an item analysed since the review, and an item in progress
+- **WHEN** Aujourd'hui is shown at 09:00, then at 15:00
+- **THEN** the scene offers « Faire la revue » both times and not « Reprendre », and the item in progress is in « Reprendre la lecture » below
+
+#### Scenario: Without a review the reading is offered
+- **GIVEN** a copy without any review to do, and « Spring Boot » in progress at 42 %
+- **WHEN** « Reprendre » is pressed in the scene
+- **THEN** it said « Tu en étais à 42 % de « Spring Boot ». », and the fiche of that item is shown in the tab Aujourd'hui
+
+#### Scenario: A private item in progress has its lock
+- **GIVEN** a copy without any review to do, and a private item in progress at 42 %
+- **WHEN** Aujourd'hui is shown
+- **THEN** a lock is beside the sentence, hidden from VoiceOver, and the button is read « Reprendre, Spring Boot, privé, laissé à 42 % »
+
+#### Scenario: The scene does not move as the copy opens
+- **GIVEN** a copy with a review to do, which takes a moment to open
+- **WHEN** the app is launched
+- **THEN** the date is in the sky from the first drawing, and still there once the review is said
+
+#### Scenario: With nothing to do the date is the title
+- **GIVEN** a copy without any review to do nor item in progress, on Thursday 3 December 2026
+- **WHEN** Aujourd'hui is shown
+- **THEN** « Jeudi 3 décembre » is the header of the scene, once, and the scene has no button
+
+#### Scenario: Before the first sync the scene says the date only
+- **GIVEN** an app never synced and a server that does not answer
+- **WHEN** Aujourd'hui is shown
+- **THEN** the scene says the date without a button, above the reason why the screen is empty
+
+#### Scenario: A fiche left at its very top is not offered
+- **GIVEN** a copy without any review to do, and « Spring Boot » opened, then left without a scroll
+- **WHEN** Aujourd'hui is shown
+- **THEN** the date is the header of the scene, which has no button

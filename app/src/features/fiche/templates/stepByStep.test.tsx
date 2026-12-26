@@ -476,6 +476,6 @@ describe('Pas à pas opens again where it was left', () => {
     expect(
       inTab('library').getByRole('button', { name: new RegExp(`^${TITLE}`) }).props
         .accessibilityLabel,
-    ).toMatch(/en cours, 10 %/);
+    ).toMatch(/lu, laissé à 10 %$/);
   });
 });

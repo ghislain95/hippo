@@ -40,7 +40,7 @@ const showAll = () =>
   showEntries({ items: [anItem({ title: 'Le pain au levain' })] }, (entry) => (
     <>
       <ItemCard entry={entry} gestures={DEFAULT_GESTURES.item} reducedMotion={false} />
-      <ResumeCard entry={entry} />
+      <ResumeCard entry={entry} reducedMotion={false} />
       <ForgottenBlock entry={entry} now={Date.parse('2026-12-07T10:00:00Z')} />
       <CategoryTile
         testID="tile"
@@ -58,11 +58,14 @@ const showAll = () =>
     </>
   ));
 
+/** What holds a card that swipes: that of « À lire », then « Reprendre la lecture ». */
+const swipeRows = () => screen.getAllByTestId('swipe-row');
+
 /** What is pressed, by what casts its shadow, and its level. */
 const surfaces = () =>
   [
-    [screen.getByTestId('reading-card'), screen.getByTestId('swipe-row'), 'card'],
-    [screen.getByRole('button', { name: /^Reprendre la lecture/ }), null, 'card'],
+    [screen.getByTestId('reading-card'), swipeRows()[0]!, 'card'],
+    [screen.getByRole('button', { name: /^Reprendre la lecture/ }), swipeRows()[1]!, 'card'],
     [screen.getByTestId('forgotten-card'), null, 'card'],
     [screen.getByTestId('tile'), null, 'card'],
     [screen.getByRole('button', { name: /^À lire, / }), null, 'row'],

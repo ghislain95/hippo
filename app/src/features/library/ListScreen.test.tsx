@@ -134,7 +134,12 @@ describe('A list is a page named by what it was opened on', () => {
         items: [
           anItem({ title: 'Nouveau', category_id: 1 }),
           anItem({ title: 'En file', ...pending }),
-          anItem({ title: 'Commencé', category_id: 2, read_status: 'in_progress' }),
+          anItem({
+            title: 'Commencé',
+            category_id: 2,
+            read_status: 'in_progress',
+            read_progress: 0.4,
+          }),
           anItem({ title: 'Lu', category_id: 1, read_status: 'read' }),
           anItem({ title: 'Épingle', category_id: 1, read_status: 'read', is_pinned: true }),
           anItem({ title: 'Réservé', is_private: true, is_pinned: true }),
@@ -699,7 +704,7 @@ describe("A row opens the item's fiche", () => {
     expect(app.pathname()).toBe('/list');
     expect(title()).toBe('Tous les éléments');
     expect(
-      inLibraryList().getByRole('button', { name: /^Virtual threads, .*en cours, 0 %$/ }),
+      inLibraryList().getByRole('button', { name: /^Virtual threads, .*, lu$/ }),
     ).toBeVisible();
   });
 });
@@ -838,7 +843,7 @@ describe('The filters are in one sheet and combine', () => {
       content: {
         items: [
           anItem({ title: 'Tarte' }),
-          anItem({ title: 'Soupe', read_status: 'in_progress' }),
+          anItem({ title: 'Soupe', read_status: 'in_progress', read_progress: 0.4 }),
           anItem({ title: 'Pain', read_status: 'read' }),
         ],
       },
@@ -860,6 +865,26 @@ describe('The filters are in one sheet and combine', () => {
     await closeFilters();
     expect(activeFilters()).toEqual([]);
     expect(listedTitles()).toHaveLength(3);
+  });
+
+  test('Lu holds the fiches left in the middle too', async () => {
+    await showList({
+      content: {
+        items: [
+          anItem({ title: 'Tarte' }),
+          anItem({ title: 'Soupe', read_status: 'in_progress', read_progress: 0.45 }),
+          anItem({ title: 'Riz', read_status: 'in_progress', read_progress: 0 }),
+          anItem({ title: 'Pain', read_status: 'read', read_progress: 1 }),
+        ],
+      },
+    });
+    const listed = () => listedTitles().sort((a, b) => a.localeCompare(b, 'fr'));
+
+    await toggle('Lu');
+    expect(listed()).toEqual(['Pain', 'Riz', 'Soupe']);
+
+    await toggle('En cours');
+    expect(listed()).toEqual(['Soupe']);
   });
 
   test('A category includes its subcategories', async () => {

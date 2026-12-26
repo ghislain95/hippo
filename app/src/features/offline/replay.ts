@@ -1,6 +1,6 @@
 import { CaptureReplay, type CaptureReplayDeps } from '@/features/offline/captureReplay';
 import { boundedRequest } from '@/features/offline/boundedRequest';
-import type { CacheExecutor } from '@/features/offline/db/CacheDb';
+import { analysisDateOf } from '@/features/offline/queries';
 import type { EditionReads } from '@/features/offline/queue/EditionReads';
 import type { FollowWrites, QueuedFollowWrite } from '@/features/offline/queue/FollowWrites';
 import type { QueuedStoryMark, StoryMarks } from '@/features/offline/queue/StoryMarks';
@@ -414,18 +414,6 @@ function byStory(marks: readonly QueuedStoryMark[]): QueuedStoryMark[][] {
     }
   }
   return [...groups.values()];
-}
-
-/** The analysis date of the copy's item: null when never analysed, undefined when absent. */
-async function analysisDateOf(
-  db: CacheExecutor,
-  itemId: string,
-): Promise<string | null | undefined> {
-  const row = await db.first<{ analyzed_at: string | null }>(
-    "SELECT json_extract(item, '$.analyzed_at') AS analyzed_at FROM items WHERE id = ?",
-    [itemId],
-  );
-  return row === null ? undefined : row.analyzed_at;
 }
 
 function problemTypeOf(error: unknown): string {

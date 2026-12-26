@@ -754,6 +754,14 @@ export function listedTitles(): string[] {
   return hosts((node) => node.props.testID === 'item-row', shownList()).map(titleOfRow);
 }
 
+/** What the list shown in the library lists under a reading status of its sheet, by title. */
+export async function listedUnder(status: 'À lire' | 'En cours' | 'Lu'): Promise<string[]> {
+  await press(inTop('library').getAllByRole('button', { name: 'Filtrer' })[0]!);
+  await press(screen.getByRole('button', { name: status }));
+  await press(screen.getByRole('button', { name: 'OK' }));
+  return listedTitles().sort((a, b) => a.localeCompare(b, 'fr'));
+}
+
 export type ShownBand = { title: string; count: number; items: string[] };
 
 /** The bands of the list shown, in order, each with its number and the items listed under it. */

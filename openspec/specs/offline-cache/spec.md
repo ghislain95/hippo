@@ -239,7 +239,7 @@ The copy SHALL list its items newest capture first (`created_at`, then `id`, bot
 - **THEN** it holds the items of 2026-11-03, 2026-11-02 and 2026-11-01, in that order, and no request was sent
 
 ### Requirement: Filters select items and combine
-The list SHALL filter by content type key, by category with every category below it, an item being in each of its categories, by tags (every one required), by read status, by pinned, by « has a fiche » and by À trier (no category); filters SHALL combine with each other and with the search. A filter on a type, category or tag absent from the copy SHALL answer an empty list (RG-13, RG-50, RG-51, RG-96).
+The list SHALL filter by content type key, by category with every category below it, an item being in each of its categories, by tags (every one required), by read status, by pinned, by « has a fiche » and by À trier (no category); filters SHALL combine with each other and with the search. By read status, « to read » SHALL give the items never opened, « read » all the others, and « in progress » those of them whose place is kept: opened, their end not reached, their position rounding to 1 % or more. A filter on a type, category or tag absent from the copy SHALL answer an empty list (RG-13, RG-50, RG-51, RG-75, RG-96).
 
 #### Scenario: A category filter includes its subcategories
 - **GIVEN** an item in root category Dev, one in its subcategory Java & Spring and one in Cuisine
@@ -289,6 +289,11 @@ The list SHALL filter by content type key, by category with every category below
 - **GIVEN** Tech with Infra under it, an item in IA and in Infra as another category, and an item in IA only
 - **WHEN** the list is filtered on Infra, on Tech, then on IA
 - **THEN** it holds the first item, once, with the category IA; the same; then both
+
+#### Scenario: What is in progress is read too
+- **GIVEN** items `to_read`, `in_progress` at 0.45, at 0.005, at 0.004 and at 0, and `read` at 0.3
+- **WHEN** the list is filtered on each read status
+- **THEN** « to read » holds the first, « in progress » the second and the third, and « read » all but the first, each count being the length of its list
 
 ### Requirement: The search matches every word from its start, ignoring case and accents
 A search SHALL find the items where each word of the query appears in the title, the fiche, the capture note, the annotations or the tag names, as a whole word or as the start of a word, ignoring case and accents; private items SHALL be found (RG-11, RG-78, RG-95, RG-97).
@@ -523,7 +528,7 @@ The copy SHALL give the number of items a list would hold with the same filters 
 - **THEN** each count is the length of its list
 
 ### Requirement: The item to resume is the one read last
-The copy SHALL give as the item to resume the item in progress whose `read_progress_at` is the latest, compared as instants; a missing or null date comes last, then the newest capture; none when no item is in progress (RG-97, RG-101).
+The copy SHALL give as the item to resume, among the items whose place is kept, as the filter « in progress » lists them, the one whose `read_progress_at` is the latest, compared as instants; a missing or null date comes last, then the newest capture; none when no place is kept (RG-75, RG-97, RG-101).
 
 #### Scenario: The item read last is the one to resume
 - **GIVEN** two items in progress with `read_progress_at` `2026-12-03T10:00:05Z` and `2026-12-03T10:00:05.5Z`, and an item read later
@@ -539,6 +544,11 @@ The copy SHALL give as the item to resume the item in progress whose `read_progr
 - **GIVEN** items to read and read only
 - **WHEN** the item to resume is read
 - **THEN** there is none
+
+#### Scenario: An item opened without being scrolled is not the one to resume
+- **GIVEN** an item `in_progress` at 0 read today, and one `in_progress` at 0.2 read yesterday
+- **WHEN** the item to resume is read
+- **THEN** it is the second
 
 ### Requirement: An item is read with the names the copy holds
 The copy SHALL give an item by its id with its main category (name, those above it, colour, icon), the names of its other categories in the order of the tree, its content type name and its tags as the list gives them, and nothing for an id it does not hold (RG-50, RG-130, ADR-0035).
@@ -685,8 +695,8 @@ The item to resume SHALL take into account the pending reading writes, dated whe
 
 #### Scenario: A fiche opened without network becomes the item to resume
 - **GIVEN** a copy holding an item in progress read yesterday and an item to read with a fiche
-- **WHEN** the second is opened without network
-- **THEN** it is the item to resume
+- **WHEN** the second is opened without network, then scrolled to 20 %
+- **THEN** the item to resume is still the first, then the second
 
 ### Requirement: A category's icon is its own, else that of the nearest category above
 The copy SHALL give each category the icon to show: its own icon; else that of the nearest category above it in the copy that has one; else the `display_icon` the server sent for the highest category above it in the copy, itself when there is none; else `folder`. A category stored before the server had icons SHALL be given by the same rule, without a new full sync and without dropping the copy (RG-97, RG-130).
