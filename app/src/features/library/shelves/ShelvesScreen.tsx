@@ -1,9 +1,11 @@
 import { Stack } from 'expo-router';
-import { useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { ToSendBlock } from '@/features/capture/ToSendBlock';
 import { useUnfolded } from '@/features/classification/tree/useUnfolded';
+import { useClassificationActions } from '@/features/classification/useClassificationActions';
+import { WritePending } from '@/features/classification/WritePending';
 import { ActiveFilters } from '@/features/library/ActiveFilters';
 import { hasFilter, hasSearch } from '@/features/library/filters';
 import { ItemList } from '@/features/library/ItemList';
@@ -17,10 +19,13 @@ import { useList } from '@/features/library/useList';
 import { ResyncNotice } from '@/features/offline/ResyncNotice';
 import { SyncLine } from '@/features/offline/SyncLine';
 import { useCopyGate } from '@/features/offline/useCopyGate';
+import { EntranceScope } from '@/ui/motion/EntranceScope';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
+import { ElasticShelves, ShelfPart } from './ElasticShelves';
 import { ShelvesContent } from './ShelvesContent';
+import { Shortcuts } from './Shortcuts';
 import { useLeavingSearchBar } from './useLeavingSearchBar';
 import { useShelves } from './useShelves';
 
@@ -42,6 +47,12 @@ export function ShelvesScreen() {
   const bar = useLeavingSearchBar();
   const gate = useCopyGate(shelves.unavailable || (searching && found.unavailable));
   const content = gate === 'content';
+  const shown = content && !searching ? shelves.value : undefined;
+  const actions = useClassificationActions();
+  // Kept by the screen: its number rolls once, whatever is searched after.
+  const [seaRead, setSeaRead] = useState(false);
+  const onSeaRead = useCallback(() => setSeaRead(true), []);
+  const gap = searching ? theme.spacing.sm : theme.spacing.lg;
 
   return (
     <>
@@ -60,16 +71,34 @@ export function ShelvesScreen() {
         gate={gate}
         of={filters}
         header={
-          <View
-            style={{
-              gap: searching ? theme.spacing.sm : theme.spacing.lg,
-              paddingHorizontal: theme.spacing.lg,
-            }}
-          >
-            <SyncLine />
-            {content ? <ResyncNotice /> : null}
-            {/* Outside the gate: a capture made before the first sync is shown too. */}
-            {searching ? null : <ToSendBlock />}
+          <View style={{ gap, paddingHorizontal: theme.spacing.lg }}>
+            {/* The numbers of the tiles roll as these first come. */}
+            <EntranceScope>
+              <ElasticShelves still={searching}>
+                <ShelfPart testID="shelves-top" style={{ gap }}>
+                  <SyncLine />
+                  {content ? <ResyncNotice /> : null}
+                  {/* Outside the gate: a capture made before the first sync is shown too. */}
+                  {searching ? null : <ToSendBlock />}
+                  {shown === undefined ? null : (
+                    <>
+                      <WritePending pending={actions.pending} />
+                      <Shortcuts counts={shown.counts} onOpen={(kind) => openLibrary({ kind })} />
+                    </>
+                  )}
+                </ShelfPart>
+                {shown === undefined ? null : (
+                  <ShelvesContent
+                    shelves={shown}
+                    folding={folding}
+                    actions={actions}
+                    seaRead={seaRead}
+                    onSeaRead={onSeaRead}
+                    onOpen={openLibrary}
+                  />
+                )}
+              </ElasticShelves>
+            </EntranceScope>
             {content && searching ? (
               <>
                 <ActiveFilters of="search" withButton />
@@ -80,9 +109,6 @@ export function ShelvesScreen() {
                   </ThemedText>
                 ) : null}
               </>
-            ) : null}
-            {content && !searching && shelves.value !== undefined ? (
-              <ShelvesContent shelves={shelves.value} folding={folding} onOpen={openLibrary} />
             ) : null}
           </View>
         }

@@ -44,6 +44,11 @@ afterEach(async () => {
   await tearDown();
 });
 
+/** The mascot that swims in the sea of the shelves dives too. */
+const forgetTheSea = () => {
+  mockMounts.count = 0;
+};
+
 /** Types these texts one after another, the copy answering each. */
 async function type(...texts: string[]): Promise<void> {
   for (const text of texts) {
@@ -57,8 +62,12 @@ const PLACES = [
   ['the shelves', () => pressTab('library')],
 ] as const;
 
-describe.each(PLACES)('In %s', (_place, open) => {
+describe.each(PLACES)('In %s', (_place, show) => {
   const texts = () => inTab('library');
+  const open = async () => {
+    await show();
+    forgetTheSea();
+  };
 
   test('a search typed letter by letter without result keeps its drawing', async () => {
     await renderApp({ content: { items: [anItem({ title: 'Tarte' })] } });
@@ -131,6 +140,7 @@ test('the first letter in an empty category says nothing before the copy answers
   });
   await openList({ kind: 'category', id: 3, name: 'Cuisine', colour: '#3A5BC7' });
   expect(inTab('library').getByText('Rien ici')).toBeVisible();
+  forgetTheSea();
 
   copy.hold();
   await type('z');
@@ -145,6 +155,7 @@ test('the first letter in an empty category says nothing before the copy answers
 test('from a filter without result to another, the drawing stays', async () => {
   await renderApp({ content: { items: [anItem({ title: 'Tarte' })] } });
   await openList({ kind: 'all' });
+  forgetTheSea();
   for (const filter of ['Épinglés', 'À lire']) {
     const [open] = inTab('library').getAllByRole('button', { name: 'Filtrer' });
     await press(open!);

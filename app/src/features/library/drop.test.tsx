@@ -275,7 +275,7 @@ describe('What opens something answers with a drop of ink', () => {
     // Each gives way: what is read is the pressed control.
     expect(Object.values(left).every((part) => part > 0 && part < 1)).toBe(true);
 
-    const { opacity } = (dropOf().animationName as Record<string, { opacity: number }>)['60%']!;
+    const { opacity } = (dropOf().animationName as Record<string, { opacity: number }>)['25%']!;
     /** What is seen where `colour` is drawn, under a drop of `ink`. */
     const under = (ink: string, colour: string) => blend(ink, colour, opacity);
     const TEXTS = ['text', 'textMuted', 'accent', 'success', 'warning', 'danger'] as const;

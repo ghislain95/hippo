@@ -1,5 +1,5 @@
-// The curves of the tiles follow the scroll of the shelves (library-tiles design D3 and D5), on the
-// app's real routes, with the real engine of Reanimated for what follows the scroll.
+// The curves of the tiles follow the scroll of the shelves (library-tiles design D3 and D5, living-library
+// design D3), on the app's real routes, with the real engine of Reanimated for what follows the scroll.
 import { AccessibilityInfo, Dimensions } from 'react-native';
 
 import { drawnStyle } from '@/testing/motion';
@@ -93,7 +93,7 @@ describe('The curves of the tiles glide with the scroll', () => {
 
     await scrollBy(200);
 
-    expect([0, 1, 2].map(glideOf)).toEqual([4, 4, 4]);
+    expect([0, 1, 2].map(glideOf)).toEqual([12, 12, 12]);
     // The tiles only follow the list, as any row: neither they nor their frame move by themselves.
     const [tile] = within(line(0)).getAllByTestId('category');
     expect(styleOf(tile!).transform).toEqual([{ scale: 1 }]);
@@ -111,13 +111,13 @@ describe('The curves of the tiles glide with the scroll', () => {
   test('the title that folds during the scroll makes no jump', async () => {
     await showShelves();
     await scrollBy(200);
-    expect(glideOf(0)).toBe(4);
+    expect(glideOf(0)).toBe(12);
 
     // iOS tells a shorter bar: the shelves are no less far from their top.
     await setHeaderHeight(HEADER - 52);
-    expect(glideOf(0)).toBe(4);
+    expect(glideOf(0)).toBe(12);
     await scrollBy(210);
-    expect(glideOf(0)).toBeCloseTo(4.2);
+    expect(glideOf(0)).toBeCloseTo(12.6);
 
     await scrollBy(0);
     await setHeaderHeight(HEADER);
@@ -145,7 +145,7 @@ describe('The curves of the tiles glide with the scroll', () => {
         const from = Number(image.marginTop) + glide;
         expect(from).toBeLessThanOrEqual(-highest / 2);
         expect(from + Number(image.height)).toBeGreaterThanOrEqual(highest / 2);
-        expect(glide).toBeLessThanOrEqual(24);
+        expect(glide).toBeLessThanOrEqual(52);
         if (distance <= enters) {
           expect(glide).toBe(0);
         }
@@ -156,7 +156,7 @@ describe('The curves of the tiles glide with the scroll', () => {
       const over = seen.slice(Math.ceil(leaves / 50));
       expect(over.length).toBeGreaterThan(5);
       expect(new Set(over).size).toBe(1);
-      expect(over[0]).toBeGreaterThan(15);
+      expect(over[0]).toBeGreaterThan(45);
       await screen.unmount();
     }
   });
@@ -199,11 +199,11 @@ describe('The curves of the tiles glide with the scroll', () => {
     await scrollBy(enters);
     expect(glideOf(6)).toBe(0);
     await scrollBy(enters + 100);
-    expect(glideOf(6)).toBeCloseTo(2);
+    expect(glideOf(6)).toBeCloseTo(6);
 
     // A block comes above the categories, « À envoyer »: the line is lower by as much.
     await layOut(shelves().getByTestId('tiles-section'), SECTION + 60, 4000);
     await scrollBy(enters + 160);
-    expect(glideOf(6)).toBeCloseTo(2);
+    expect(glideOf(6)).toBeCloseTo(6);
   });
 });
