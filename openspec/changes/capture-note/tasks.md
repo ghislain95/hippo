@@ -123,8 +123,8 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 ## 17. Paid trials of the two new prompts
 
 - [x] 17.1 `make try-asked` (the code of `make try-web`) and `make try-compare`, as `docs/prompt/eval-set.md` tells them: caps constant in the command, `DRY_RUN`, a report with what left, what was kept and why not; no key read without a paid run.
-- [ ] 17.2 `code-reviewer` on groups 9 to 13, before anything is paid.
-- [ ] 17.3 **Stop: Ghislain launches the requested search**, 0.20 $ at most, then the comparison, 0.04 $ at most. Every sentence read against its page, every cell against its fiche.
+- [x] 17.2 `code-reviewer` on groups 9 to 13, before anything is paid.
+- [x] 17.3 **Stop: Ghislain launches the requested search**, 0.20 $ at most, then the comparison, 0.04 $ at most. Every sentence read against its page, every cell against its fiche.
 - [ ] 17.4 One correction at most of each prompt, launched by Ghislain, within the 1.50 $ of the whole trial. Reports in `backend/testdata/`, figures in `design.md` and in the pull request.
 
 ## 18. Integration checks

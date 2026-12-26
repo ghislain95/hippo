@@ -271,6 +271,8 @@ The comparison of RG-144 says whether two fiches speak of the same thing, and an
 - The answers of a request, three at most, are written together: a restart in between pays them again, 0.003 $ at most; the end of the window does not (D18).
 - **Two calls, never one**: the call that has the web never sees another fiche, the one that sees two fiches has no tool. A trapped fiche cannot send another one out.
 
+**Trial of 2026-12-26** ([report](../../../backend/testdata/compare/reports/2026-12-26-compare-v1.md)): 0.0126 $, 0.4225 $ in all. One threshold missed, one value in the wrong column of 118 rows, « sans levure » for a recipe that does not speak of yeast; the checks refused the row (`OfTheOther`), and the threshold counts it all the same. The single correction is of the prompt, version 2: an absence is written only when the fiche writes it. The ten pairs are to be played again.
+
 ### D21. The capture note is changed from the app
 
 - **The sheet « Ma note »** (`features/fiche/NoteSheet`, route `note/[id]`) is the annotations sheet with another text, and reads by `useOpenedItem`. What the two share is taken out, not copied.

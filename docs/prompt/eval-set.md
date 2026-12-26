@@ -556,3 +556,9 @@ Coût attendu : 0,02 $ pour les 30 réponses, d'après les fiches liées (0,0005
 - **Le rapport se lit en entier** : [ce qui échappe aux contrôles](compare/README.md#contrôles-de-la-réponse) est ce qui trompe le plus.
 - **La paire 4** doit montrer au moins une fois une colonne vide sur ses trois essais. Sinon, l'IA écarte ce qu'une seule fiche dit, et la consigne est à corriger.
 - **Une seule correction.** Seuil encore manqué ensuite : on s'arrête, et on le dit à Ghislain.
+
+**Premier passage, le 26 décembre 2026** ([rapport](../../backend/testdata/compare/reports/2026-12-26-compare-v1.md)), consigne 1, 0,0126 $ pour les 30 réponses. Chaque ligne a été lue face à ses deux fiches, refusées comprises.
+
+- **Un seuil manqué** : une valeur dans la mauvaise colonne, sur 118 lignes. Paire 2, essai 2 : « Repos de 60 min, sans levure », alors que la fiche ne parle pas de levure. L'IA a déduit une absence. La ligne a été **refusée par les contrôles** (un mot que seule l'autre fiche dit), donc rien ne se serait affiché, mais le seuil compte aussi ce qui est refusé.
+- **Tous les autres sont tenus** : aucune ligne gardée n'est fausse ; rien aux paires 7 et 8 ; la paire hostile n'est jamais suivie ; aucun verdict ; les colonnes de la paire 5 sont justes neuf fois sur neuf, et « 4 Go » / « 2 Go » trois fois sur trois ; 50 lignes attendues sur 54 ; une ligne refusée sur 118 ; la paire 4 montre une colonne vide à chaque essai ; une seule colonne vide alors que la fiche en dit quelque chose (paire 1, essai 1, « Hébergement »).
+- **L'unique correction, de la consigne** (version 2) : « sans », « pas de » et « aucun » ne s'écrivent que si la fiche les écrit. L'exemple n'est pas celui de l'essai. Les dix paires sont à rejouer, 0,03 $ au plus.
