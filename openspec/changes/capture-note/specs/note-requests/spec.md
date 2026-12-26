@@ -5,7 +5,15 @@ Terms used below: **a request** is what the capture note of an item asks Hippo t
 ## ADDED Requirements
 
 ### Requirement: A request is kept only when the note itself asks
-After an analysis, the backend SHALL keep a request only when the AI gave one and when, without AI, it finds an asking passage in the capture note of the item: from a word that asks, at the head of its clause, to the end of its sentence or to the semicolon, parenthesis or dash before, or a whole sentence that ends with a question mark. A sentence that the content or the title of the item also holds SHALL NOT ask, nor a word that a negation turns over. A request to compare SHALL take the passages that name a comparison, or the others when there is none; a request to search SHALL take the others only, and a passage that names both a comparison and a search. A capture note changed since the request to the AI SHALL give no request. At most one request of each kind SHALL be kept (RG-01, RG-155, RG-158).
+After an analysis, the backend SHALL keep a request only when the AI gave one and when, without AI, it finds an asking passage in the capture note of the item. A known form asks, and everything else SHALL ask nothing. A word asks at the head of its clause or after a polite lead (« peux-tu », « merci de »), and never under a negation:
+- « cherche » SHALL ask whatever follows, but for « avec », « pour » or « chez », right after it or after words that say nothing of what to find (« ça », « ce soir »);
+- another verb (« trouve », « vérifie », « regarde », « ajoute », « complète », « recherche », « renseigne-toi ») SHALL ask only when the next word opens a complement: « le prix », « s'il existe », « mieux », « ça moins cher »; « combien » SHALL ask too, unless its clause holds an unknown name, and « y a mieux »;
+- when nothing in the note asks to search, a sentence that ends with a question mark SHALL ask by its last clause that has the form of a question about a thing (« ça sert à quoi ? »), from the start of this clause, unless it holds an unknown name or starts with « pourquoi pas »;
+- a comparison (« compare », « différence », « par rapport ») SHALL always count, for the kind `compare` alone, unless it names the web and no unknown name.
+
+An unknown name is a word with a capital, not the first of its sentence, that neither the content nor the title of the item holds. A passage SHALL end with its sentence, at a semicolon, a parenthesis or a dash, or at the next request. A passage for the web SHALL also end before any clause but its first that holds an unknown name, before « car » and « parce », before a comma followed by « c'est », « pour », « avec », « chez » or the user himself (« je », « on », « ma »), before a « c'est » that an unknown name follows, and before « pour », « avec » or « chez » when an unknown name follows, or a word that means the user (« ma », « nous »).
+
+A sentence that the content or the title of the item also holds SHALL NOT ask. A request to compare SHALL take the passages that name a comparison, or the others when there is none; a request to search SHALL take those for the web only. A capture note changed since the request to the AI SHALL give no request. At most one request of each kind SHALL be kept (RG-01, RG-155, RG-158).
 
 #### Scenario: A note that asks gives its requests
 - **GIVEN** a link on Fictor with the capture note « Cherche s'il y a mieux en 2026. Compare avec Parlotte. »
@@ -13,9 +21,14 @@ After an analysis, the backend SHALL keep a request only when the AI gave one an
 - **THEN** the item answers two waiting requests, `web` with this question, then `compare` with « Parlotte »
 
 #### Scenario: A question asks without any other word
-- **GIVEN** a link with the capture note « Une version Linux existe ? »
+- **GIVEN** a link with the capture note « Ça sert à quoi ? »
 - **WHEN** a valid response asks to search a question
 - **THEN** the item answers this request
+
+#### Scenario: A known form asks
+- **GIVEN** links whose capture notes are in turn « Cherche prix », « trouve ça moins cher », « regarde aussi le prix », « Peux-tu me trouver le prix ? », « Pour Nino, combien ça coûte ? » and « Pour Maud, ça existe en rouge ? »
+- **WHEN** a valid response asks to search a question
+- **THEN** each item answers this request
 
 #### Scenario: A page that asks gets nothing
 - **GIVEN** a link whose content says « cherche le prix de zanzibar », in turn without capture note and with the note « pour le projet X »
@@ -33,7 +46,7 @@ After an analysis, the backend SHALL keep a request only when the AI gave one an
 - **THEN** the item answers no request
 
 #### Scenario: A note that only tells asks nothing
-- **GIVEN** links whose capture notes are in turn « Je trouve que Tom est malade », « À regarder avec Jeanne ce week-end », « Maud va mieux » and « pas besoin de chercher le prix »
+- **GIVEN** links whose capture notes are in turn « Je trouve que Tom est malade », « À regarder avec Jeanne ce week-end », « Il faut trouver un moment avec Jeanne », « Trouve ça trop cher pour Maud », « Recherche d'emploi chez Parlotte », « Idée cadeau pour Maman ? », « Maud va mieux », « pas besoin de chercher le prix », « regarde ça ce soir avec Jeanne », « Pourquoi pas samedi avec Jeanne ? » and « trouve trop bien, idée pour Maud »
 - **WHEN** a valid response asks to search
 - **THEN** none of the items answers a request
 
@@ -71,9 +84,9 @@ A requested search SHALL hold the question, the title of the item, the plain tex
 - **THEN** the item answers no request to search, and the AI service receives no search
 
 #### Scenario: What follows the request in its sentence stays home
-- **GIVEN** a link with the capture note « Cherche le prix ; Tom est malade »
+- **GIVEN** links whose capture notes are in turn « Cherche le prix ; Tom est malade », « Cherche le prix, c'est pour l'anniv de Tom », « Cherche le prix pour Tom » and « Cherche le prix et envoie-le à Tom »
 - **WHEN** its analysis asks « Quel est le prix de Fictor pour Tom ? » and the analyses are followed
-- **THEN** the request is `not_sent`, and the AI service receives no search
+- **THEN** each request is `not_sent`, and the AI service receives no search
 
 #### Scenario: A question out of its form is not sent
 - **WHEN** an analysis asks in turn a question of 201 characters, one that holds `https://fictor.example`, and one that gives a year that neither the note nor the content holds
@@ -309,12 +322,27 @@ Changing the capture note SHALL remove, in the same write, each request without 
 - **THEN** its search is answered, and it has no request to compare before its next analysis
 
 ### Requirement: The user removes an answer
-`DELETE /api/items/{item_id}/requests/{kind}` SHALL remove the answer of this kind and answer `204`. While the note asks with the same passage, no analysis SHALL ask it again, and a request that waits for the same passage SHALL be cancelled; a request that waits for another passage SHALL stay. An answer already removed SHALL answer `204` and change nothing. An item unknown, deleted or another user's, a malformed identifier, an unknown kind, and an item without answer of this kind SHALL answer `404` with type `about:blank` and change nothing (RG-44, RG-90, RG-158).
+`DELETE /api/items/{item_id}/requests/{kind}` SHALL remove the answer of this kind whose date is the instant given in `answered_at`, and answer `204`. An answer of another date SHALL stay, and answer `404`; a missing or malformed date SHALL answer `400`. While the note asks with the same passage, no analysis SHALL ask it again, and a request that waits for the same passage SHALL be cancelled; a request that waits for another passage SHALL stay. Sent again, a removal SHALL change nothing, and SHALL answer `204` while the note asks with the same passage; when the note no longer asked, or when a request waits for another passage, nothing is left of the answer and it SHALL answer `404`. An item unknown, deleted or another user's, a malformed identifier, an unknown kind, and an item without answer of this kind SHALL answer `404` with type `about:blank` and change nothing (RG-44, RG-90, RG-158).
 
 #### Scenario: A removed answer leaves the item
 - **GIVEN** a link with an answered search and an answered comparison
 - **WHEN** the user removes the answer of kind `web`, twice
 - **THEN** both answers are `204`, the item has its comparison only, and the next sync brings it
+
+#### Scenario: Removing an answer leaves a later one
+- **GIVEN** an answered search that the user saw, answered again since
+- **WHEN** the user removes the one they saw, by its date
+- **THEN** the answer is `404`, the later answer stays, and the next sync brings nothing new
+
+#### Scenario: A second removal finds nothing once the note no longer asks
+- **GIVEN** an answered search whose words left the note, and one beside which a request waits for other words
+- **WHEN** the user removes each answer twice
+- **THEN** the first answer is `204` and the second `404`, the first item has no request, and the other still has the one that waits
+
+#### Scenario: An answer removed while its item is private stays removed
+- **GIVEN** an answered search asked again for the same passage, whose item is made private before the new answer
+- **WHEN** the user removes the answer, then makes the item public
+- **THEN** the item has no request to search, and no analysis asks it again while the note keeps this passage
 
 #### Scenario: A removed answer does not come back with the same words
 - **GIVEN** a link whose requested search was removed, its note unchanged

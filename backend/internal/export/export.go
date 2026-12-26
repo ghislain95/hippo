@@ -1,9 +1,9 @@
 // Package export writes the Markdown export of GET /api/export (E4-10, RG-91, RG-92, ADR-0007):
 // a zip archive of every live item of a user, private ones included, one Markdown file per item
 // in the folder of its category, with its front matter, capture note and what the fiche made of it,
-// fiche, web supplement, links, annotations and images, readable in Obsidian. The archive is written
-// as a stream to the writer it is given: items read by short pages, one image file copied at a time,
-// nothing written to disk.
+// fiche, answers to the requests of the note, web supplement, links, annotations and images, readable in
+// Obsidian. The archive is written as a stream to the writer it is given: items read by short pages, one
+// image file copied at a time, nothing written to disk.
 //
 // It works in two phases (markdown-export design D1), so that a failure before the first byte
 // can still answer an error: Prepare reads the category tree and the first page; Run.Write
@@ -17,6 +17,7 @@ package export
 
 import (
 	"archive/zip"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -316,8 +317,8 @@ func (r *Run) otherPaths(ctx context.Context, ids []int64) ([]string, error) {
 }
 
 // markdown writes the item's file (design D5): front matter, title, images, capture note or text,
-// what the note adds, fiche, what the note left out, what was found on the web, links with other fiches,
-// annotations.
+// what the note adds, fiche, what the note left out, the answers to what it asks, what was found on the web,
+// links with other fiches, annotations.
 func (r *Run) markdown(item store.ExportItem, categoryPath, otherPaths []string, depth int, images []openImage) string {
 	m := meta{
 		Title: item.Title, URL: item.URL, Type: item.TypeName, TypeKey: item.TypeKey, Category: categoryPath,
@@ -360,6 +361,7 @@ func (r *Run) markdown(item store.ExportItem, categoryPath, otherPaths []string,
 	if item.NoteLeftOut != nil {
 		parts = append(parts, "Laissé de côté à ta demande : "+closed(aiInline(*item.NoteLeftOut)))
 	}
+	parts = append(parts, r.requestParts(item.Requests)...)
 	parts = append(parts, r.webParts(item.WebSupplement)...)
 	parts = append(parts, linkParts(item.Links)...)
 	if item.Annotations != nil && strings.TrimSpace(*item.Annotations) != "" {
@@ -378,17 +380,26 @@ func closed(s string) string {
 }
 
 // webParts writes what the AI found on the web about an item (RG-143, web-supplement design D14), nothing
-// without any: the words that say the AI searched and wrote it, with the date (RG-145), then each
-// sentence, as text, and under it its sites, each a link to its page.
+// without any: the words that say the AI searched and wrote it, with the date (RG-145), then its sentences.
 func (r *Run) webParts(found *store.WebSupplement) []string {
 	if found == nil {
 		return nil
 	}
 	parts := []string{
 		"## Trouvé sur le web",
-		"Recherché et écrit par l'IA le " + capture.FrenchDay(found.SearchedAt.In(r.svc.cfg.Location)),
+		"Recherché et écrit par l'IA le " + r.day(found.SearchedAt),
 	}
-	for _, sentence := range found.Sentences {
+	return append(parts, sentenceParts(found.Sentences)...)
+}
+
+// day is the day of at for the user, « 22 décembre 2026 ».
+func (r *Run) day(at time.Time) string { return capture.FrenchDay(at.In(r.svc.cfg.Location)) }
+
+// sentenceParts writes sentences found on the web, each as text, and under it its sites, each a link to its
+// page.
+func sentenceParts(sentences []store.WebSentence) []string {
+	parts := make([]string, 0, 2*len(sentences))
+	for _, sentence := range sentences {
 		sites := make([]string, len(sentence.Sources))
 		for i, page := range sentence.Sources {
 			sites[i] = link(page.Site, page.URL)
@@ -397,6 +408,42 @@ func (r *Run) webParts(found *store.WebSupplement) []string {
 	}
 	return parts
 }
+
+// requestParts writes the answers to what the capture note asks (RG-158, capture-note design D22), nothing
+// for a request without answer: what this answer answers, the words that say the AI wrote it, with the date
+// (RG-145), then the sentences found, or a table for each fiche compared.
+func (r *Run) requestParts(requests []store.NoteRequest) []string {
+	var parts []string
+	for _, request := range requests {
+		answer := request.Answer
+		switch {
+		case answer == nil:
+			continue
+		case request.Kind == store.RequestCompare:
+			parts = append(parts, "## Comparé à ta demande", aiLine(answer.Asked), "Écrit par l'IA d'après tes fiches, le "+r.day(answer.AnsweredAt))
+			for _, fiche := range answer.Compared {
+				parts = append(parts, comparedTable(fiche))
+			}
+		default:
+			parts = append(parts, "## Cherché à ta demande", aiLine(answer.Asked), "Recherché et écrit par l'IA le "+r.day(answer.AnsweredAt))
+			parts = append(parts, sentenceParts(answer.Sentences)...)
+		}
+	}
+	return parts
+}
+
+// comparedTable writes what the item and another fiche say of the same points, a row each. The title of the
+// other one is no link, as in linkParts.
+func comparedTable(fiche store.FicheRows) string {
+	const unsaid = "Ne le dit pas"
+	rows := []string{tableRow("", "Ici", cmp.Or(tableCell(fiche.Title), untitledItem)), tableRow("---", "---", "---")}
+	for _, row := range fiche.Rows {
+		rows = append(rows, tableRow(tableCell(row.Aspect), cmp.Or(tableCell(row.Here), unsaid), cmp.Or(tableCell(row.Other), unsaid)))
+	}
+	return strings.Join(rows, "\n")
+}
+
+func tableRow(cells ...string) string { return "| " + strings.Join(cells, " | ") + " |" }
 
 // linkParts writes the links of an item with other fiches (RG-144, related-items design D12), nothing
 // without any: the words that say the AI wrote them (RG-145), then the sentence of each and the title of

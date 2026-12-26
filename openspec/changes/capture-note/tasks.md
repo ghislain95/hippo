@@ -68,8 +68,8 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 10. Contract and migration of the requests
 
-- [ ] 10.1 Once the first part is committed: `api/openapi.yaml` (D23), still 0.28.0, then `make generate`. The handler answers `501` until 13.2; its entries in the list of operations and in the isolation sweep; the builders of an `Item` in the app get `requests: []`.
-- [ ] 10.2 Failing tests, then the migration 00038 completed (D15): every item kept with its `change_seq` and its search, the calls of before read as not asked, « The update of the requests brings no item again »; the constants of the tests of the former migrations.
+- [x] 10.1 Once the first part is committed: `api/openapi.yaml` (D23), still 0.28.0, then `make generate`. The handler answers `501` until 13.2; its entries in the list of operations and in the isolation sweep; the builders of an `Item` in the app get `requests: []`.
+- [x] 10.2 Failing tests, then the migration 00038 completed (D15): every item kept with its `change_seq` and its search, the calls of before read as not asked, « The update of the requests brings no item again »; the constants of the tests of the former migrations.
 
 ## 11. The backend finds a request, and keeps it
 
@@ -90,34 +90,34 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 13. The backend shows, removes and exports
 
-- [ ] 13.1 Failing tests, then `Item.requests` in every read of an item, in bulk as the links; the scenarios of `item-reading` and `offline-sync`; one writer of `web_text` (D15).
-- [ ] 13.2 Failing tests, then the route of « The user removes an answer » (D17).
-- [ ] 13.3 Failing tests, then « What a fiche gave to a comparison leaves with it » and « The requests and what they gave go with the item », in `madePrivate` and beside `dropRelations`; the purge.
-- [ ] 13.4 Failing tests, then the export: the three scenarios of `markdown-export`.
-- [ ] 13.5 Failing tests, pure, then `user_note_base` (D21): the six scenarios of `item-editing`, and the table of the merge, each case sent twice.
-- [ ] 13.6 `docs/spec-v1.md` (`Item`, `PATCH`, the route, deletion, export).
+- [x] 13.1 Failing tests, then `Item.requests` in every read of an item, in bulk as the links; the scenarios of `item-reading` and `offline-sync`; one writer of `web_text` (D15).
+- [x] 13.2 Failing tests, then the route of « The user removes an answer » (D17).
+- [x] 13.3 Failing tests, then « What a fiche gave to a comparison leaves with it » and « The requests and what they gave go with the item », in `madePrivate` and beside `dropRelations`; the purge.
+- [x] 13.4 Failing tests, then the export: the three scenarios of `markdown-export`.
+- [x] 13.5 Failing tests, pure, then `user_note_bases` (D21): the scenarios of `item-editing` on the bases, and the tables of the choice and of the merge, each case sent twice.
+- [x] 13.6 `docs/spec-v1.md` (`Item`, `PATCH`, the route, deletion, export).
 
 ## 14. The app changes a note
 
 - [x] 14.1 Failing tests on a full queue of version 6 and on each older one, then entry 7 (D21): « A full queue of the former version loses nothing ». Before anything else of this group.
-- [ ] 14.2 Failing tests, then the field `user_note` in the queue, the overlay, `itemWrites` and the replay, its base with 10.1.
-- [ ] 14.3 Failing tests, then the wait of « An analysis waits for the changes of its item », for the menu of the fiche and every other place that sends `retry` or `analyze`.
-- [ ] 14.4 Failing tests, then the sheet « Ma note », its route, « Modifier » and the menu: « The capture note is changed from the fiche ».
-- [ ] 14.5 Failing tests, then « A changed note offers a new analysis, and starts none ».
-- [ ] 14.6 `docs/dev/conventions-app.md` (writes of RG-102, routes, queue), `docs/spec-v1.md` (the fiche).
+- [x] 14.2 Failing tests, then the field `user_note` in the queue, the overlay, `itemWrites` and the replay, its base with 10.1.
+- [x] 14.3 Failing tests, then the wait of « An analysis waits for the changes of its item », for the menu of the fiche and every other place that sends `retry` or `analyze`.
+- [x] 14.4 Failing tests, then the sheet « Ma note », its route, « Modifier » and the menu: « The capture note is changed from the fiche ».
+- [x] 14.5 Failing tests, then « A changed note offers a new analysis, and starts none ».
+- [x] 14.6 `docs/dev/conventions-app.md` (writes of RG-102, routes, queue), `docs/spec-v1.md` (the fiche).
 
 ## 15. The starters
 
-- [ ] 15.1 Failing tests, then the starters of the app, in `CaptureNoteField` and in the sheet « Ma note »: the scenarios of `capture-screen` but the last, which is 11.1 and 11.3.
+- [x] 15.1 Failing tests, then the starters of the app, in `CaptureNoteField` and in the sheet « Ma note »: the scenarios of `capture-screen` but the last, which is 11.1 and 11.3.
 - [x] 15.2 Failing tests in `ShareCoreTests`, then the starters of the share sheet: the scenarios of `share-extension`; `make check-swift`.
-- [ ] 15.3 `docs/spec-v1.md` (capture, share sheet).
+- [x] 15.3 `docs/spec-v1.md` (capture, share sheet).
 
 ## 16. The app shows the requests
 
-- [ ] 16.1 Failing tests, pure, then `requests.ts`: the block to show, its sentence of state, its dates; the index of the copy (« The copy holds and searches the requests of a note »).
-- [ ] 16.2 Failing tests, then the block of the search and the table of the comparison, in both themes and at the largest text size; the lines of the « Sommaire »; « The requests move nothing in the fiche ».
-- [ ] 16.3 Failing tests, then « Retirer » on `useRemoval`.
-- [ ] 16.4 `docs/spec-v1.md`, `docs/dev/conventions-app.md` (origins). One grouped look on the simulator, blocks, sheet and starters together, then it is shut down.
+- [x] 16.1 Failing tests, pure, then `requests.ts`: the block to show, its sentence of state, its dates; the index of the copy (« The copy holds and searches the requests of a note »).
+- [x] 16.2 Failing tests, then the block of the search and the table of the comparison, in both themes and at the largest text size; the lines of the « Sommaire »; « The requests move nothing in the fiche ».
+- [x] 16.3 Failing tests, then « Retirer » on `useRemoval`.
+- [ ] 16.4 `docs/spec-v1.md`, `docs/dev/conventions-app.md` (origins). One grouped look on the simulator, blocks, sheet and starters together, then it is shut down. (The docs are written; the look is left.)
 
 ## 17. Paid trials of the two new prompts
 

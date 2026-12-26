@@ -132,9 +132,21 @@ func PublicHost(address string) (host string, ok bool) {
 	return u.Host, !slices.ContainsFunc(localNames, func(end string) bool { return strings.HasSuffix(u.Host, end) })
 }
 
-// storedSupplement is the JSON of items.web_supplement.
+// storedSupplement is the JSON of items.web_supplement, and of item_requests.sentences.
 type storedSupplement struct {
 	Sentences []WebSentence `json:"sentences"`
+}
+
+// storedSentences are the sentences of a storedSupplement stored as raw, nil without any.
+func storedSentences(raw sql.Null[string]) ([]WebSentence, error) {
+	if !raw.Valid {
+		return nil, nil
+	}
+	var stored storedSupplement
+	if err := json.Unmarshal([]byte(raw.V), &stored); err != nil {
+		return nil, err
+	}
+	return stored.Sentences, nil
 }
 
 // readSupplement is the supplement stored as raw and searchedAt, nil without any.
@@ -142,15 +154,15 @@ func readSupplement(raw, searchedAt sql.Null[string]) (*WebSupplement, error) {
 	if !raw.Valid {
 		return nil, nil
 	}
-	var stored storedSupplement
-	if err := json.Unmarshal([]byte(raw.V), &stored); err != nil {
+	sentences, err := storedSentences(raw)
+	if err != nil {
 		return nil, fmt.Errorf("web_supplement: %w", err)
 	}
 	searched, err := parseTime(searchedAt.V)
 	if err != nil {
 		return nil, fmt.Errorf("web_searched_at: %w", err)
 	}
-	return &WebSupplement{SearchedAt: searched, Sentences: stored.Sentences}, nil
+	return &WebSupplement{SearchedAt: searched, Sentences: sentences}, nil
 }
 
 // WriteWebSupplement writes what a web search about an item of userID found, dated by the clock of the
@@ -194,21 +206,19 @@ func (s *Store) writeSearched(ctx context.Context, tx *sql.Tx, userID string, r 
 	if err != nil {
 		return err
 	}
-	texts := make([]string, len(r.Sentences))
-	for i, sentence := range r.Sentences {
-		texts[i] = sentence.Text
-	}
 	seq, err := nextChangeSeq(ctx, tx)
 	if err != nil {
 		return err
 	}
 	date := s.now().UTC().Format(TimeLayout)
-	_, err = tx.ExecContext(ctx,
-		`UPDATE items SET web_supplement = ?, web_text = ?, web_searched_at = ?, web_model = ?, web_prompt_version = ?,
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE items SET web_supplement = ?, web_searched_at = ?, web_model = ?, web_prompt_version = ?,
 		        web_analyzed_at = analyzed_at, updated_at = ?, change_seq = ?
 		 WHERE user_id = ? AND id = ?`,
-		string(stored), strings.Join(texts, " "), date, r.Model, r.PromptVersion, date, seq, userID, r.ItemID)
-	return err
+		string(stored), date, r.Model, r.PromptVersion, date, seq, userID, r.ItemID); err != nil {
+		return err
+	}
+	return writeWebText(ctx, tx, userID, r.ItemID)
 }
 
 // asked is what an analysed link asks the web, as stored.
@@ -285,11 +295,14 @@ func (s *Store) RemoveWebSupplement(ctx context.Context, userID, itemID string) 
 		return fmt.Errorf("remove web supplement: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE items SET web_supplement = NULL, web_text = '', web_searched_at = NULL, web_model = NULL, web_prompt_version = NULL,
+		`UPDATE items SET web_supplement = NULL, web_searched_at = NULL, web_model = NULL, web_prompt_version = NULL,
 		        web_removed = 1, updated_at = ?, change_seq = ?
 		 WHERE user_id = ? AND id = ?`,
 		s.now().UTC().Format(TimeLayout), seq, userID, itemID); err != nil {
 		return fmt.Errorf("remove web supplement of item %s: %w", itemID, err)
+	}
+	if err := writeWebText(ctx, tx, userID, itemID); err != nil {
+		return fmt.Errorf("remove web supplement: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("remove web supplement: %w", err)

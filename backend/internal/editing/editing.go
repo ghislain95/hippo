@@ -46,6 +46,7 @@ type Store interface {
 	DeleteItem(ctx context.Context, userID, itemID string) (store.DeletedItem, error)
 	RemoveRelation(ctx context.Context, userID, itemID, otherID string) error
 	RemoveWebSupplement(ctx context.Context, userID, itemID string) error
+	RemoveRequestAnswer(ctx context.Context, userID, itemID, kind string, answeredAt time.Time) error
 }
 
 // Service applies the edits of the items of a user.

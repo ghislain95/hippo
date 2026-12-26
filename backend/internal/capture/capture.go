@@ -216,7 +216,7 @@ func (s *Service) noteMerge(userNote *string) store.NoteMerge {
 		if userNote == nil {
 			return existing, false
 		}
-		return MergeNote(existing, *userNote, dayIn(now, s.paris))
+		return MergeNote(existing, *userNote, DayIn(now, s.paris))
 	}
 }
 

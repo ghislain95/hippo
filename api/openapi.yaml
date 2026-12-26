@@ -391,7 +391,14 @@ paths:
         whitespace kept; blank clears them. For a `note` item, `user_note` is its text: blank or
         `null` answers `empty-note` (RG-02). Until the item is first analysed, a new `user_note`
         recomputes its provisional title as a capture does (RG-26); a link's title never
-        follows its note. Nothing is reanalysed.
+        follows its note. Nothing is reanalysed. `user_note_bases` are the notes the change may have
+        started from, several when the client does not know which of its former changes the server
+        accepted: what sharing the link again added since (RG-04) is then kept after the new note,
+        and the same body sent twice applies once; a note changed
+        otherwise since is replaced, or left when `user_note` clears it: the user did not see it.
+        Without `user_note`, empty or longer than 20, they answer `400 about:blank`. A request that
+        the new note no longer makes leaves `requests` when it has no answer; an answer stays until
+        `removeRequestAnswer` (RG-158).
 
         **Privacy**: changing the private flag never changes the processing status (RG-14).
         Unchecking private puts an item without fiche back in the analysis queue: an
@@ -400,7 +407,8 @@ paths:
         `failed` item waits for « Relancer » (RG-35). Checking private keeps the status and the
         fiche, cancels a queued reanalysis, keeps the item from the AI (RG-12), and removes its
         links with other items, on both sides; making it public again brings none back by itself
-        (RG-144).
+        (RG-144). It also cancels the requests of its note that wait, and takes what its fiche gave
+        out of the comparisons of the other items; the answers of its own requests stay (RG-158).
       tags: [items]
       requestBody:
         required: true
@@ -520,6 +528,46 @@ paths:
       responses:
         "204":
           description: Removed, now or before.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/items/{item_id}/requests/{kind}:
+    parameters:
+      - $ref: "#/components/parameters/ItemId"
+      - $ref: "#/components/parameters/NoteRequestKindPath"
+    delete:
+      operationId: removeRequestAnswer
+      summary: Remove the answer to a request of the capture note
+      description: |
+        Removes what Hippo found or compared at the request of the capture note (RG-158), and the next
+        sync brings the item. `answered_at` names the answer the user saw: one that came since, which
+        they never read, answers `404` and stays. No analysis asks it again while the note asks with
+        the same words; a request that waits for these words is cancelled, one that waits for others
+        stays. The fiche, the web supplement and the links do not change. Sent again, a removal answers
+        `204` and changes nothing while the note still asks with these words; when the note no longer
+        asked, or when a request waits for other words, nothing is left of the answer and it answers
+        `404`. An unknown, deleted, another user's (RG-90) or malformed `item_id`, an unknown `kind`,
+        and an item without answer of this kind, even when its request waits, answer `404` too. The app
+        sends it online only (RG-102).
+      tags: [items]
+      parameters:
+        - name: answered_at
+          in: query
+          required: true
+          description: >-
+            `answered_at` of the answer to remove, as `NoteRequestAnswer` gives it; the same instant
+            written otherwise names it too. Missing or malformed, it answers `400 about:blank`; a day alone
+            is read as its midnight UTC.
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "204":
+          description: Removed, now or before.
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -2286,6 +2334,13 @@ components:
       description: The other item of a link (`RelatedItem.item_id`).
       schema:
         $ref: "#/components/schemas/Ulid"
+    NoteRequestKindPath:
+      name: kind
+      in: path
+      required: true
+      description: The kind of a request (`NoteRequest.kind`).
+      schema:
+        $ref: "#/components/schemas/NoteRequestKind"
     AssetId:
       name: asset_id
       in: path
@@ -2624,7 +2679,7 @@ components:
 
     WebSentence:
       type: object
-      description: A sentence of a web supplement, with the pages it cites.
+      description: A sentence of a web supplement or of a search that a note asked for, with the pages it cites.
       required: [text, sources]
       properties:
         text:
@@ -2642,7 +2697,7 @@ components:
 
     WebSource:
       type: object
-      description: A page cited by a sentence of a web supplement. Its address comes from the citation of the search service, never from the text of the AI.
+      description: A page cited by a sentence found on the web. Its address comes from the citation of the search service, never from the text of the AI.
       required: [site, url]
       properties:
         site:
@@ -2655,6 +2710,107 @@ components:
           minLength: 1
           maxLength: 2000
           description: The address of the page, `http` or `https`, without credentials nor port.
+
+    NoteRequest:
+      type: object
+      description: |
+        What the capture note of an item asks Hippo to search on the web or to compare with other
+        fiches (RG-158). Kept by an analysis, and answered shortly after it; a note that changes makes
+        none by itself. A new request may wait beside the answer of a former one.
+      required: [kind, state, state_at, asked, answer]
+      properties:
+        kind:
+          $ref: "#/components/schemas/NoteRequestKind"
+        state:
+          $ref: "#/components/schemas/NoteRequestState"
+        state_at:
+          type: string
+          format: date-time
+          description: When this state began.
+        asked:
+          type: [string, "null"]
+          description: The question to search or the words to compare with, worded by the AI from the sentences of the note that ask; null once the note no longer asks.
+        answer:
+          description: The last answer, kept until the user removes it or another replaces it; null without any.
+          anyOf:
+            - $ref: "#/components/schemas/NoteRequestAnswer"
+            - type: "null"
+
+    NoteRequestKind:
+      type: string
+      description: "`web`: a search on the web; `compare`: a comparison with other fiches."
+      enum: [web, compare]
+
+    NoteRequestState:
+      type: string
+      description: |
+        `waiting`: it is asked shortly after the analysis; `postponed`: it waits for the budget or for
+        the cap of the web; `nothing`: nothing sure was found, or the fiches have nothing to compare;
+        `no_fiche`: no other fiche has these words; `not_sent`: it could not be asked; `answered`: see
+        `answer`.
+      enum: [waiting, postponed, nothing, no_fiche, not_sent, answered]
+
+    NoteRequestAnswer:
+      type: object
+      description: What was found or compared for a request (RG-158), with what was asked then. Written by the AI (RG-145).
+      required: [asked, answered_at, sentences, compared]
+      properties:
+        asked:
+          type: string
+          description: The question that left, or the words looked for in the other fiches.
+        answered_at:
+          type: string
+          format: date-time
+          description: When it was answered, shown with the answer; nothing refreshes it by itself.
+        sentences:
+          type: array
+          maxItems: 6
+          description: What was found on the web, the most useful first; empty for `compare`.
+          items:
+            $ref: "#/components/schemas/WebSentence"
+        compared:
+          type: array
+          maxItems: 3
+          description: The fiches compared; empty for `web`.
+          items:
+            $ref: "#/components/schemas/ComparedFiche"
+
+    ComparedFiche:
+      type: object
+      description: |
+        Another fiche set beside that of the item. Its title is not repeated here: the app reads it in
+        its copy, and shows no comparison with an item the copy does not hold.
+      required: [item_id, rows]
+      properties:
+        item_id:
+          description: The other item.
+          $ref: "#/components/schemas/Ulid"
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 5
+          description: In the order of the AI, the most useful to choose first.
+          items:
+            $ref: "#/components/schemas/ComparedRow"
+
+    ComparedRow:
+      type: object
+      description: What each of two fiches says of the same point, on one line each; one side at least is filled.
+      required: [aspect, here, other]
+      properties:
+        aspect:
+          type: string
+          minLength: 1
+          maxLength: 40
+          description: The point compared.
+        here:
+          type: string
+          maxLength: 150
+          description: What the fiche of the item says of it; empty when it says nothing.
+        other:
+          type: string
+          maxLength: 150
+          description: What the other fiche says of it; empty when it says nothing.
 
     ItemSummary:
       type: object
@@ -2735,7 +2891,7 @@ components:
     Item:
       type: object
       description: An item with everything shown on its fiche screen and kept in the offline cache. Never carries the extracted content; the transcript of a reel, which is not part of it, is in `reel_sources`.
-      required: [id, kind, source, title, url, site_name, user_note, is_private, link_only, status, extraction_mode, content_truncated, reading_minutes, content_type, category_id, secondary_category_ids, tag_ids, content_ok, content_issue, language, freshness, model, prompt_version, schema_version, user_edited, annotations, is_pinned, read_status, read_progress, read_progress_at, attempts, last_error, analysis_cost_micro_usd, reel_sources, assets, cover, related, web_supplement, note_left_out, note_added, created_at, updated_at, extracted_at, analyzed_at, read_at]
+      required: [id, kind, source, title, url, site_name, user_note, is_private, link_only, status, extraction_mode, content_truncated, reading_minutes, content_type, category_id, secondary_category_ids, tag_ids, content_ok, content_issue, language, freshness, model, prompt_version, schema_version, user_edited, annotations, is_pinned, read_status, read_progress, read_progress_at, attempts, last_error, analysis_cost_micro_usd, reel_sources, assets, cover, related, web_supplement, note_left_out, note_added, requests, created_at, updated_at, extracted_at, analyzed_at, read_at]
       properties:
         id:
           $ref: "#/components/schemas/Ulid"
@@ -2874,6 +3030,12 @@ components:
         note_added:
           type: [string, "null"]
           description: What its capture note adds to its content, worded by the AI from this note only (RG-155); null when it adds nothing.
+        requests:
+          type: array
+          maxItems: 2
+          description: What its capture note asks to search and to compare (RG-158), one of each kind at most, `web` first; empty without any. An answer the user removed is not told.
+          items:
+            $ref: "#/components/schemas/NoteRequest"
         created_at:
           type: string
           format: date-time
@@ -3000,6 +3162,15 @@ components:
           type: [string, "null"]
         user_note:
           type: [string, "null"]
+        user_note_bases:
+          type: array
+          minItems: 1
+          maxItems: 20
+          description: >-
+            The notes that `user_note` may have been written from, in the order of the changes, null when
+            there was none; refused without `user_note`.
+          items:
+            type: [string, "null"]
         is_private:
           type: boolean
 

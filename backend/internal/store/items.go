@@ -131,6 +131,9 @@ type Item struct {
 	// WebSupplement is what the AI found on the web about it (RG-143), nil without any. The review, which
 	// shows none, does not read it.
 	WebSupplement *WebSupplement
+	// Requests are what its capture note asks to search or to compare, with the answers (RG-158), the search
+	// first, nil without any. The list and the review, which answer none, leave it nil.
+	Requests []NoteRequest
 }
 
 // CaptureItem stores a capture of userID, in one write transaction (RG-04, RG-08, RG-90):
@@ -477,8 +480,8 @@ func itemByNormalizedURL(ctx context.Context, db querier, userID, normalizedURL 
 	return withParts(ctx, db, row)
 }
 
-// withParts reads the item of row, its assets, its tags, its other categories, its cover and its links
-// with other items, so that every item read back carries them.
+// withParts reads the item of row, its assets, its tags, its other categories, its cover, its links with
+// other items and the requests of its note, so that every item read back carries them.
 func withParts(ctx context.Context, db querier, row *sql.Row) (Item, error) {
 	item, err := scanItem(row.Scan)
 	if err != nil {
@@ -498,6 +501,9 @@ func withParts(ctx context.Context, db querier, row *sql.Row) (Item, error) {
 		return Item{}, fmt.Errorf("read item %s: %w", item.ID, err)
 	}
 	if err := loadLinks(ctx, db, item.UserID, one); err != nil {
+		return Item{}, fmt.Errorf("read item %s: %w", item.ID, err)
+	}
+	if err := loadRequests(ctx, db, item.UserID, one); err != nil {
 		return Item{}, fmt.Errorf("read item %s: %w", item.ID, err)
 	}
 	return one[0], nil

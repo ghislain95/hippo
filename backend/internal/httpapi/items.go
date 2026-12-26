@@ -240,6 +240,7 @@ func itemFromStore(item store.Item) (Item, error) {
 		Cover:                nullableOf(coverFromStore(item.Cover)),
 		Related:              relatedFromStore(item.Related),
 		WebSupplement:        nullableOf(supplementFromStore(item.WebSupplement)),
+		Requests:             requestsFromStore(item.Requests),
 		CreatedAt:            item.CreatedAt,
 		UpdatedAt:            item.UpdatedAt,
 		ExtractedAt:          nullableOf(item.ExtractedAt),

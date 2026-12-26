@@ -47,6 +47,9 @@ type ExportItem struct {
 	Links []ExportLink
 	// WebSupplement is what the AI found on the web about it (RG-143), nil without any.
 	WebSupplement *WebSupplement
+	// Requests are what its capture note asks to search or to compare, with the answers (RG-158); nil without
+	// any.
+	Requests []NoteRequest
 	// NoteLeftOut is what its capture note left out of its fiche, NoteAdded what it adds (RG-155), nil for
 	// nothing.
 	NoteLeftOut, NoteAdded *string
@@ -170,8 +173,8 @@ func scanExportItem(scan func(dest ...any) error) (ExportItem, error) {
 	return item, nil
 }
 
-// exportParts reads the live tag names, the other categories, the images and the links of items in one
-// query per table, filtered by userID (RG-90), and sets them on each item.
+// exportParts reads the live tag names, the other categories, the images, the links and the requests of
+// items in one query per table, filtered by userID (RG-90), and sets them on each item.
 func exportParts(ctx context.Context, db querier, userID string, items []ExportItem) error {
 	if len(items) == 0 {
 		return nil
@@ -241,6 +244,14 @@ func exportParts(ctx context.Context, db querier, userID string, items []ExportI
 		items[i].Links = append(items[i].Links, ExportLink{RelatedItem: link, Title: title})
 	}); err != nil {
 		return fmt.Errorf("export page: %w", err)
+	}
+
+	requests, err := bulkRequests(ctx, db, in, args)
+	if err != nil {
+		return fmt.Errorf("export page: %w", err)
+	}
+	for itemID, of := range requests {
+		items[index[itemID]].Requests = of
 	}
 	return nil
 }

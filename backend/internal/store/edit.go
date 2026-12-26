@@ -52,6 +52,10 @@ type ItemEdit struct {
 	// UserNote is the capture note, or the text of a note item, trimmed by the caller;
 	// cleared, none, which a note item refuses (ErrEmptyNote).
 	UserNote Change[string]
+	// RebaseNote computes the note to write from stored, the one the item has, UserNote being written from a
+	// former one (RG-04, capture-note design D21), at the time of the change; nil writes UserNote. The rule
+	// belongs to the capture domain; the store runs it in the transaction that reads the note.
+	RebaseNote func(stored *string, now time.Time) *string
 	// IsPrivate changes the privacy flag (RG-14).
 	IsPrivate *bool
 	// ProvisionalTitle computes the title of an item never analysed from its kind, its new
@@ -64,10 +68,10 @@ type ItemEdit struct {
 	SaysAddition func(added, former, note string) bool
 }
 
-// keepsAddition tells whether the new capture note of e still says added, which former added. An addition
+// keepsAddition tells whether note, the new capture note, still says added, which former added. An addition
 // without a former note is not theirs.
-func (e ItemEdit) keepsAddition(added string, former *string) bool {
-	return former != nil && e.UserNote.Value != nil && e.SaysAddition != nil && e.SaysAddition(added, *former, *e.UserNote.Value)
+func (e ItemEdit) keepsAddition(added string, former, note *string) bool {
+	return former != nil && note != nil && e.SaysAddition != nil && e.SaysAddition(added, *former, *note)
 }
 
 // Fields of user_edited this edit may add, in the order they are added (RG-60).
@@ -97,7 +101,8 @@ func (s *Store) EditItem(ctx context.Context, userID, itemID string, edit ItemEd
 	if err != nil {
 		return Item{}, err
 	}
-	plan, err := planEdit(ctx, tx, item, edit)
+	now := s.now()
+	plan, err := planEdit(ctx, tx, item, edit, now)
 	if err != nil {
 		return Item{}, err
 	}
@@ -105,7 +110,7 @@ func (s *Store) EditItem(ctx context.Context, userID, itemID string, edit ItemEd
 		return item, nil // nothing to commit
 	}
 
-	date := s.now().UTC().Format(TimeLayout)
+	date := now.UTC().Format(TimeLayout)
 	if plan.tags != nil {
 		ids, err := resolveTags(ctx, tx, userID, *plan.tags, date)
 		if err != nil {
@@ -140,7 +145,7 @@ func (s *Store) EditItem(ctx context.Context, userID, itemID string, edit ItemEd
 		}
 	}
 	if plan.becomesPrivate {
-		if err := madePrivate(ctx, tx, userID, itemID, s.now()); err != nil {
+		if err := madePrivate(ctx, tx, userID, itemID, now); err != nil {
 			return Item{}, fmt.Errorf("edit item: %w", err)
 		}
 	}
@@ -185,7 +190,7 @@ func (p *editPlan) empty() bool { return !p.changed }
 // planEdit compares edit with item, read in tx, and returns what to write. It reads the
 // database only: the content type and category are resolved, the tags looked up; nothing is
 // written, so a refusal leaves nothing behind.
-func planEdit(ctx context.Context, tx *sql.Tx, item Item, edit ItemEdit) (editPlan, error) {
+func planEdit(ctx context.Context, tx *sql.Tx, item Item, edit ItemEdit, now time.Time) (editPlan, error) {
 	typeID, err := itemTypeID(ctx, tx, item)
 	if err != nil {
 		return editPlan{}, err
@@ -235,13 +240,17 @@ func planEdit(ctx context.Context, tx *sql.Tx, item Item, edit ItemEdit) (editPl
 		if item.Kind == "note" && edit.UserNote.Value == nil {
 			return editPlan{}, ErrEmptyNote
 		}
-		if !equalPtr(item.UserNote, edit.UserNote.Value) {
-			plan.userNote, plan.changed = edit.UserNote.Value, true
-			if item.NoteAdded != nil && !edit.keepsAddition(*item.NoteAdded, item.UserNote) {
+		note := edit.UserNote.Value
+		if edit.RebaseNote != nil {
+			note = edit.RebaseNote(item.UserNote, now)
+		}
+		if !equalPtr(item.UserNote, note) {
+			plan.userNote, plan.changed = note, true
+			if item.NoteAdded != nil && !edit.keepsAddition(*item.NoteAdded, item.UserNote, note) {
 				plan.noteAdded = nil
 			}
 			if item.AnalyzedAt == nil && edit.ProvisionalTitle != nil {
-				if title, ok := edit.ProvisionalTitle(item.Kind, edit.UserNote.Value, item.CreatedAt); ok {
+				if title, ok := edit.ProvisionalTitle(item.Kind, note, item.CreatedAt); ok {
 					plan.title = title
 				}
 			}
