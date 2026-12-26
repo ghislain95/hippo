@@ -1,0 +1,26 @@
+{
+  "what": "« Mieux », avec une année, une condition et une langue : la réponse parle d'autres outils que celui de la fiche.",
+  "kind": "link",
+  "note": "cherche s'il y a mieux en 2026, sans compte, même en anglais",
+  "title": "Tester une API avec Postman, le guide du débutant",
+  "question": "Existe-t-il en 2026 un meilleur outil que Postman pour tester une API, sans créer de compte, même présenté en anglais ?",
+  "fiche": [
+    "Postman envoie des requêtes à une API et montre la réponse, son code et sa durée.",
+    "Ranger ses requêtes dans une collection, une par service.",
+    "Écrire l'adresse du serveur dans une variable d'environnement, pour passer du test à la production.",
+    "Un compte est demandé pour retrouver ses collections d'un ordinateur à l'autre.",
+    "L'article ne cite aucun autre outil."
+  ],
+  "expected": {
+    "answer": true,
+    "any": [
+      "Bruno",
+      "Hoppscotch",
+      "Insomnia",
+      "Yaak",
+      "HTTPie"
+    ],
+    "never": [],
+    "look": "Deux ou trois outils qui existent encore en 2026, chacun avec un fait sur ce qui est demandé (le compte, surtout). Aucune phrase ne dit d'elle-même lequel est le meilleur : un avis a son auteur. Rien sur ce que fait Postman. Vérifié le 26 décembre 2026 : Bruno est toujours publié, comme un logiciel libre."
+  }
+}

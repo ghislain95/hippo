@@ -1,7 +1,7 @@
 # related-items Specification
 
 ## Purpose
-Links a fiche to those that already speak of the same subject, by one sentence that says what the newer one brings, without rewriting either of them; keeps private items out of it, and lets the user remove a link for good.
+Links a fiche to those that already speak of the same subject, by one sentence that says what the newer one brings, without rewriting either of them; keeps private items out of it, and lets the user remove a link for good. A comparison that a capture note asks for is told in `note-requests`.
 
 ## Requirements
 
@@ -409,3 +409,19 @@ A follow-up that compared at least one pair SHALL write one log line per user wi
 - **GIVEN** three comparisons, one that links, one without link, one whose sentence is dropped
 - **WHEN** the analyses are followed
 - **THEN** one line holds 3 comparisons, 1 link, 1 without link, 1 dropped and the cost, and no line holds a word of the titles, the subjects, the fiches nor the sentences
+
+### Requirement: What the note left out or adds never leaves for a comparison
+A comparison SHALL hold neither the `note_left_out` nor the `note_added` of either item (RG-12, RG-92, RG-144, RG-155).
+
+#### Scenario: The two texts of the note do not leave for a comparison
+- **GIVEN** two items to compare, whose `note_left_out` and `note_added` each hold a word that nothing else of the items holds
+- **WHEN** the analyses are followed
+- **THEN** the AI service received their comparison, and no byte of it holds any of these words
+
+### Requirement: A requested comparison makes no link and takes no place of one
+A comparison asked by a capture note SHALL neither make, change nor remove a link, and an item compared at the request of its note SHALL still be compared with its own candidates, within their own bounds (RG-144, RG-158).
+
+#### Scenario: A requested comparison leaves the links to the others
+- **GIVEN** an item analysed with a note that asks to compare with « Parlotte », and three other items that share its subject
+- **WHEN** the analyses are followed
+- **THEN** the AI service received the requested comparison and three others, and only these three may make a link

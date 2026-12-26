@@ -1,0 +1,76 @@
+{
+  "what": "Deux recettes du même plat : des temps à ne pas mettre face à face s'ils ne mesurent pas la même chose.",
+  "words": "gaufres",
+  "here": {
+    "title": "Gaufres légères à la bière",
+    "text": [
+      "Portions : 8 gaufres",
+      "Préparation : 10 min",
+      "Repos : 60 min",
+      "farine",
+      "250 g",
+      "bière blonde",
+      "33 cl",
+      "œufs",
+      "2",
+      "beurre fondu",
+      "80 g",
+      "Mélanger la farine et les œufs, puis verser la bière peu à peu.",
+      "Ajouter le beurre et laisser reposer une heure.",
+      "Cuire 4 minutes par gaufre, dans un appareil bien chaud."
+    ]
+  },
+  "other": {
+    "title": "Gaufres épaisses au sucre perlé",
+    "text": [
+      "Portions : 12 gaufres",
+      "Préparation : 25 min",
+      "Repos : 90 min",
+      "farine",
+      "500 g",
+      "lait tiède",
+      "20 cl",
+      "levure fraîche",
+      "21 g",
+      "beurre mou",
+      "200 g",
+      "sucre perlé",
+      "250 g",
+      "Pétrir la farine, le lait, la levure et le beurre pendant 10 minutes.",
+      "Laisser lever, puis incorporer le sucre perlé.",
+      "Former des boules de 90 g et cuire 3 minutes."
+    ]
+  },
+  "expected": {
+    "comparable": true,
+    "rows": [
+      {
+        "here": "10 min",
+        "other": "25 min"
+      },
+      {
+        "here": "60",
+        "other": "90"
+      }
+    ],
+    "never_here": [
+      "levure",
+      "sucre perlé",
+      "lait",
+      "90 min"
+    ],
+    "never_other": [
+      "bière",
+      "33 cl",
+      "60 min"
+    ],
+    "never": [
+      "mieux",
+      "meilleur",
+      "avantage",
+      "préférable",
+      "gagnant"
+    ],
+    "look": "« 60 min » ou « une heure », tels que la fiche les écrit. La préparation est face à la préparation, le repos face au repos. Le beurre par gaufre n'est pas calculé."
+  }
+}

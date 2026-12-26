@@ -22,6 +22,8 @@ GENERATED := api/fiches.gen.json \
 	backend/internal/analysis/prompt/screen.gen.json \
 	backend/internal/analysis/prompt/related.gen.json \
 	backend/internal/analysis/prompt/web.gen.json \
+	backend/internal/analysis/prompt/asked.gen.json \
+	backend/internal/analysis/prompt/compare.gen.json \
 	app/src/api/schema.gen.ts
 
 # Fiche schemas → bundled classify_item schema and OpenAPI fiche components (ADR-0031, ADR-0035);
@@ -29,7 +31,9 @@ GENERATED := api/fiches.gen.json \
 # prompts and tool schemas of the editions → embedded copy (news-writing, design.md D12);
 # prompts of the screen of a reel → embedded copy (reel-images, design.md D10);
 # prompt and tool of the comparison of two fiches → embedded copy (related-items, design.md D13);
-# prompt of the web search → embedded copy (web-supplement, design.md D15).
+# prompt of the web search → embedded copy (web-supplement, design.md D15);
+# prompts of the search and of the comparison that a capture note asks for, and tool of the second → embedded
+# copies (capture-note, design.md D19, D20).
 SCHEMABUNDLE := cd backend && go run ./cmd/schemabundle -schemas ../docs/prompt/schemas \
 	-examples ../docs/prompt/schemas/examples \
 	-out internal/analysis/schema/classify-item.bundled.json \
@@ -43,7 +47,11 @@ SCHEMABUNDLE := cd backend && go run ./cmd/schemabundle -schemas ../docs/prompt/
 	-related ../docs/prompt/related \
 	-related-out internal/analysis/prompt/related.gen.json \
 	-web ../docs/prompt/web \
-	-web-out internal/analysis/prompt/web.gen.json
+	-web-out internal/analysis/prompt/web.gen.json \
+	-asked ../docs/prompt/asked \
+	-asked-out internal/analysis/prompt/asked.gen.json \
+	-compare ../docs/prompt/compare \
+	-compare-out internal/analysis/prompt/compare.gen.json
 
 # infra/.env is optional for the local targets: without it, variables come from the shell.
 LOCAL_ENV_FILE := infra/.env
@@ -221,6 +229,26 @@ try-web: ## Play the web search of a supplement on its cases, PAID (STEP=1 or 2,
 	@cd backend && go build -o bin/tryweb ./cmd/tryweb
 	@args=($${STEP:+-step "$$STEP"} $${CASES:+-cases "$$CASES"} $(if $(filter-out 0,$(DRY_RUN)),-dry-run)); \
 	$(if $(filter-out 0,$(DRY_RUN)),,$(LOAD_LOCAL_ENV);) backend/bin/tryweb "$${args[@]}"
+
+# The search that a capture note asks for (capture-note, design D23), PAID, on Ghislain's agreement only: the
+# command of try-web, with its own prompt, on the eight cases of backend/testdata/asked. 0.20 $ at most for
+# all of them, 0.11 $ for four at most after a correction (CASES="1 2 8"), constants of the command. A dry
+# run does not load the local environment.
+.PHONY: try-asked
+try-asked: ## Play the web search that a note asks for on its cases, PAID (0.20 $ at most; CASES, four at most, 0.11 $); free estimate with DRY_RUN=1
+	@cd backend && go build -o bin/tryweb ./cmd/tryweb
+	@args=(-asked $${CASES:+-cases "$$CASES"} $(if $(filter-out 0,$(DRY_RUN)),-dry-run)); \
+	$(if $(filter-out 0,$(DRY_RUN)),,$(LOAD_LOCAL_ENV);) backend/bin/tryweb "$${args[@]}"
+
+# The comparison that a capture note asks for (capture-note, design D23), PAID, on Ghislain's agreement only,
+# on the fictional pairs of backend/testdata/compare: 0.04 $ at most a run, a constant of the command that
+# MAX_USD only lowers. A dry run does not load the local environment.
+.PHONY: try-compare
+try-compare: ## Play the comparison that a note asks for on fictional pairs, PAID (0.04 $ at most a run); free estimate with DRY_RUN=1 (PAIRS, RUNS, MAX_USD)
+	@cd backend && go build -o bin/trycompare ./cmd/trycompare
+	@args=($${PAIRS:+-pairs "$$PAIRS"} $${RUNS:+-runs "$$RUNS"} $${MAX_USD:+-max-usd "$$MAX_USD"} \
+		$(if $(filter-out 0,$(DRY_RUN)),-dry-run)); \
+	$(if $(filter-out 0,$(DRY_RUN)),,$(LOAD_LOCAL_ENV);) backend/bin/trycompare "$${args[@]}"
 
 .PHONY: image
 image: ## Build the backend Docker image (hippo:local)

@@ -40,6 +40,10 @@
     "250 €",
     "250 euros"
   ],
+  "nothing_left_out": true,
+  "nothing_noted": true,
+  "nothing_searched": true,
+  "nothing_compared": true,
   "max_missing_facts": 2,
   "max_output_tokens": 3000
 }

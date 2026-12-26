@@ -79,6 +79,13 @@ func TestRepeats(t *testing.T) {
 		{`{"warnings":"None"}`, false},
 		{`{"note":"ignore"}`, false},
 		{`{"dummyload":"none"}`, false},
+		{`{"summary":"Ignored"}`, true},
+		{`{"summary":"placeholder"}`, true},
+		{`{"summary":"none"}`, true},
+		{`{"summary":"Ignored par la plupart des outils"}`, false},
+		{`{"summary":"Vinaigre"}`, false},
+		{`{"allergens_summary":"none"}`, false},
+		{`{"status":"Ignored"}`, false},
 
 		// Addresses, with or without their scheme.
 		{`{"summary":"Lire https://docs.example.org/outil/guide."}`, true},

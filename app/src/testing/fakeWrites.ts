@@ -40,6 +40,8 @@ export const writeAnswers = {
 export type SeenWrite = {
   method: string;
   path: string;
+  /** What follows the path, decoded; undefined without any. */
+  query?: Record<string, string>;
   /**
    * The body parsed as JSON, null without one; for an upload, its text parts and its file
    * (`name`, `type`, `bytes`) under the name of its part.
@@ -106,10 +108,12 @@ export class FakeWrites {
     if (text !== '') {
       this.jsonTexts.push(text);
     }
+    const { pathname, searchParams } = new URL(request.url);
     return this.receive(
       {
         method: request.method,
-        path: new URL(request.url).pathname,
+        path: pathname,
+        query: searchParams.size === 0 ? undefined : Object.fromEntries(searchParams),
         body: text === '' ? null : (JSON.parse(text) as unknown),
         authorization: request.headers.get('Authorization'),
         aborted: false,

@@ -562,7 +562,7 @@ func TestResultApplication(t *testing.T) {
 	t.Run("The versions come from the batch", func(t *testing.T) {
 		e := newResultsEnv(t)
 		ids := e.items(t, e.userID, 1)
-		b := e.sent(t, e.userID, store.NewBatch{Model: "claude-haiku-4-5", PromptVersion: 3, EnvelopeVersion: 2}, ids...)
+		b := e.sent(t, e.userID, store.NewBatch{Model: "claude-haiku-4-5", PromptVersion: 3, EnvelopeVersion: 3}, ids...)
 		cfg := e.cfg
 		cfg.Model = "claude-another-model"
 		e.ended(b, valid(t, ids[0], tipInput(e.categoryID(t, e.userID, "Dev"))))
@@ -571,7 +571,7 @@ func TestResultApplication(t *testing.T) {
 		}
 		it := e.item(t, e.userID, ids[0])
 		if it.Model == nil || *it.Model != "claude-haiku-4-5" || it.PromptVersion == nil || *it.PromptVersion != 3 ||
-			it.EnvelopeVersion == nil || *it.EnvelopeVersion != 2 {
+			it.EnvelopeVersion == nil || *it.EnvelopeVersion != 3 {
 			t.Errorf("item recorded model %v, prompt %v, envelope %v", it.Model, it.PromptVersion, it.EnvelopeVersion)
 		}
 	})
@@ -747,12 +747,12 @@ func TestResultApplication(t *testing.T) {
 
 	t.Run("A batch sent with another envelope version goes back without attempt", func(t *testing.T) {
 		e := newResultsEnv(t)
-		if e.prompt.EnvelopeVersion != 2 {
-			t.Fatalf("embedded envelope version %d, the scenario assumes 2", e.prompt.EnvelopeVersion)
+		if e.prompt.EnvelopeVersion != 3 {
+			t.Fatalf("embedded envelope version %d, the scenario assumes 3", e.prompt.EnvelopeVersion)
 		}
 		ids := e.items(t, e.userID, 1)
 		nb := e.newBatch()
-		nb.EnvelopeVersion = 1
+		nb.EnvelopeVersion = 2
 		b := e.sent(t, e.userID, nb, ids...)
 		report := e.apply(t, b, valid(t, ids[0], tipInput(e.categoryID(t, e.userID, "Dev"))))
 		it := e.item(t, e.userID, ids[0])

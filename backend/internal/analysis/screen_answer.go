@@ -1,7 +1,6 @@
 package analysis
 
 import (
-	"bytes"
 	"encoding/json"
 	"math"
 	"slices"
@@ -29,12 +28,6 @@ const (
 	shownHeading   = "MONTRÉ"
 	nothingWritten = "(rien d'écrit)"
 )
-
-// messageTags are the names of the blocks of the analysis message (docs/prompt/system-prompt.md): a
-// screen text never opens nor closes one.
-var messageTags = []string{
-	"element", "contenu", "transcription", "ecran_ecrit", "ecran_montre", "fiche_actuelle", "passages_manquants", "referentiel",
-}
 
 // chosenFrames returns the frames to read, as indexes of seconds, the seconds of the frames of a
 // video in its order, from the answer of the choice: the first JSON object of its text, read as
@@ -166,7 +159,7 @@ func screenPart(text string, bound int) string {
 		}
 		return r
 	}, strings.ToValidUTF8(text, ""))
-	text = strings.TrimSpace(neutralised(text))
+	text = strings.TrimSpace(withoutTags(text))
 	if utf8.RuneCountInString(text) <= bound {
 		return text
 	}
@@ -182,35 +175,4 @@ func screenPart(text string, bound int) string {
 		return strings.TrimSpace(kept[:end])
 	}
 	return strings.TrimSpace(kept)
-}
-
-// neutralised is text whose every « < » or « </ » followed by the name of a block of the analysis
-// message, case ignored, spaces between them allowed, becomes « ‹ »: a screen text never opens nor closes a block (design D9). The
-// rest is kept.
-func neutralised(text string) string {
-	if !strings.Contains(text, "<") {
-		return text
-	}
-	var b bytes.Buffer
-	for i := 0; i < len(text); i++ {
-		if text[i] == '<' && opensTag(text[i+1:]) {
-			b.WriteString("‹")
-			continue
-		}
-		b.WriteByte(text[i])
-	}
-	return b.String()
-}
-
-// opensTag tells whether rest, what follows a « < », names a block of the message, after a « / » or
-// not, with spaces or not around it.
-func opensTag(rest string) bool {
-	rest = strings.TrimLeftFunc(rest, unicode.IsSpace)
-	rest = strings.TrimLeftFunc(strings.TrimPrefix(rest, "/"), unicode.IsSpace)
-	for _, name := range messageTags {
-		if len(rest) >= len(name) && strings.EqualFold(rest[:len(name)], name) {
-			return true
-		}
-	}
-	return false
 }

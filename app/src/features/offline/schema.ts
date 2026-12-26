@@ -4,7 +4,7 @@ import { sha256Hex } from '@/features/offline/sha256';
 import { indexedFiche } from '@/features/offline/webSupplement';
 
 /** The schema version of the copy this build creates (`PRAGMA user_version`, design D3). */
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 /** The live copy's tables, or the next copy's a full sync fills (design D8). */
 export type CopyTarget = 'live' | 'next';
@@ -174,6 +174,25 @@ async function indexWebSupplements(tx: CacheExecutor, target: CopyTarget): Promi
 }
 
 /**
+ * Indexes again the items of a target whose requests gave sentences (capture-note design D15), as
+ * `indexWebSupplements` does those that hold a supplement.
+ */
+async function indexAskedSentences(tx: CacheExecutor, target: CopyTarget): Promise<void> {
+  const { items, fts } = tablesOf(target);
+  const rows = await tx.all<{ key: number; item: string }>(
+    `SELECT key, item FROM ${items} WHERE EXISTS (
+       SELECT 1 FROM json_each(item, '$.requests') request
+       WHERE json_type(request.value, '$.answer.sentences[0]') = 'object')`,
+  );
+  for (const { key, item } of rows) {
+    await tx.run(`UPDATE ${fts} SET fiche = ? WHERE rowid = ?`, [
+      indexedFiche(JSON.parse(item) as components['schemas']['Item']),
+      key,
+    ]);
+  }
+}
+
+/**
  * The migrations, in order: entry n brings a copy from version n to n + 1. A later version adds
  * an entry, it never edits one (design D4). Exported for the migration tests only.
  */
@@ -318,6 +337,14 @@ export const MIGRATIONS: readonly ((tx: CacheExecutor) => Promise<void>)[] = [
     await indexWebSupplements(tx, 'live');
     if (await hasTable(tx, tablesOf('next').items)) {
       await indexWebSupplements(tx, 'next');
+    }
+  },
+  // Entry 14 (capture-note design D15): what was found for the requests of a note is searched. Same
+  // reason as entry 13: an older app stored the requests a newer server sent without indexing them.
+  async (tx) => {
+    await indexAskedSentences(tx, 'live');
+    if (await hasTable(tx, tablesOf('next').items)) {
+      await indexAskedSentences(tx, 'next');
     }
   },
 ];

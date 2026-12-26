@@ -1,5 +1,6 @@
 import type { Filing } from '@/features/offline/itemCategories';
 import { analysisDateOf, keptPlace } from '@/features/offline/queries';
+import type { NoteChange } from '@/features/offline/queue/WriteQueue';
 import type { KeptPlace } from '@/features/offline/reading';
 import type { SyncEngine } from '@/features/offline/sync';
 
@@ -14,6 +15,11 @@ export type ItemWrites = {
   setPinned(itemId: string, pinned: boolean): Promise<void>;
   /** Trimmed at its edges (RG-09); a blank text clears the annotations. */
   setAnnotations(itemId: string, text: string): Promise<void>;
+  /**
+   * The capture note, or the text of a note, and the one the sheet started from (capture-note design
+   * D21); a blank text clears it, which the server refuses for a note item (RG-02).
+   */
+  setUserNote(itemId: string, change: NoteChange): Promise<void>;
   /** Every category of the item, always together (RG-50); no main one moves it to À trier. */
   setFiling(itemId: string, filing: Filing): Promise<void>;
   setContentType(itemId: string, key: string): Promise<void>;
@@ -52,7 +58,25 @@ export type ItemWrites = {
   forgetItem(itemId: string): Promise<void>;
   /** The writes of the item the server has not accepted yet. */
   pendingCount(itemId: string): Promise<number>;
+  /** How many changes of the item were refused since the launch, for `settleChanges`. */
+  refusedChanges(itemId: string): number;
+  /**
+   * Asks the replay to send the changes of the item, its reading apart, and waits for them 10 seconds
+   * at most: an analysis paid before them would be made without them (capture-note design D21).
+   * `refusedBefore` was read at the gesture that needs them, before any question.
+   */
+  settleChanges(itemId: string, refusedBefore: number): Promise<ChangesOutcome>;
 };
+
+/**
+ * What became of the changes of an item: none waits any more; some still wait, or may, in a queue
+ * that cannot be opened; or the server refused one meanwhile, which `ReplayRefusals` says.
+ */
+export type ChangesOutcome = 'sent' | 'waiting' | 'refused';
+
+/** How long an analysis waits for the changes of its item, and how often the queue is read. */
+const CHANGES_WAIT_MS = 10_000;
+const CHANGES_READ_MS = 200;
 
 /** The item writes of an engine: its queue, its copy and its replay. */
 export function createItemWrites(engine: SyncEngine): ItemWrites {
@@ -62,6 +86,8 @@ export function createItemWrites(engine: SyncEngine): ItemWrites {
       engine.writeItem(itemId, (queue, ms) => queue.setPinned(itemId, pinned, ms), notified),
     setAnnotations: (itemId, text) =>
       engine.writeItem(itemId, (queue, ms) => queue.setAnnotations(itemId, text, ms), notified),
+    setUserNote: (itemId, change) =>
+      engine.writeItem(itemId, (queue, ms) => queue.setUserNote(itemId, change, ms), notified),
     setFiling: (itemId, filing) =>
       engine.writeItem(itemId, (queue, ms) => queue.setFiling(itemId, filing, ms), notified),
     setContentType: (itemId, key) =>
@@ -100,6 +126,32 @@ export function createItemWrites(engine: SyncEngine): ItemWrites {
     pendingCount: async (itemId) => {
       const stores = await engine.stores();
       return stores === null ? 0 : stores.queue.pendingCount(itemId);
+    },
+    refusedChanges: (itemId) => engine.refusedChangesOf(itemId),
+    settleChanges: async (itemId, refusedBefore) => {
+      const stores = await engine.stores();
+      if (stores === null) {
+        return 'waiting';
+      }
+      const read = async (): Promise<ChangesOutcome> => {
+        const waiting = await stores.queue.changesToSend(itemId);
+        // After the rows: a refusal is counted before its row leaves.
+        if (engine.refusedChangesOf(itemId) > refusedBefore) {
+          return 'refused';
+        }
+        return waiting === 0 ? 'sent' : 'waiting';
+      };
+      let outcome = await read();
+      if (outcome === 'waiting') {
+        engine.requestReplay();
+      }
+      // By the clock: iOS stops the timers of an app that is left.
+      const until = Date.now() + CHANGES_WAIT_MS;
+      while (outcome === 'waiting' && Date.now() < until) {
+        await new Promise((resolve) => setTimeout(resolve, CHANGES_READ_MS));
+        outcome = await read();
+      }
+      return outcome;
     },
   };
 }

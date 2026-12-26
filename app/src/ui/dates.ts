@@ -146,6 +146,12 @@ export function formatNextMonthStart(now: number): string {
   return format(next, { day: 'numeric', month: 'long', timeZone: 'UTC' });
 }
 
+/** Whether the month in Paris is, at `now`, a later one than at `since`: the day named above has come. */
+export function isPastMonthOf(since: number, now: number): boolean {
+  const [from, to] = [inParis(since), inParis(now)];
+  return to.year * 12 + to.month > from.year * 12 + from.month;
+}
+
 /** The hour in Paris from which the edition of the day is awaited (news-today design D7). */
 const EDITION_HOUR = 5;
 

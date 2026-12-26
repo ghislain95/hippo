@@ -40,8 +40,11 @@ var (
 	// lineEnd is what may stand between a sentence and the passage after it, spaces aside: a dash, the sign
 	// that opens a quotation or a bracket.
 	lineEnd = regexp.MustCompile(`(?:[\s\p{Zs}]+[—–\-«“„"(\[]+)*[\s\p{Zs}]*$`)
-	// unfinished is a line whose last word calls for what follows: « publié sous », « d' ».
-	unfinished = regexp.MustCompile(`(?i)(?:^|[^\p{L}])(?:a|à|au|aux|avec|chez|comme|dans|de|des|du|en|entre|est|et|la|le|les|ne|ou|par|pour|que|qui|sans|se|sont|sous|sur|un|une|vers|[dlnsq]u?['’])$`)
+	// unfinished is a line whose last word calls for what follows: « publié sous », « d' ». Not SI, the units.
+	unfinished = regexp.MustCompile(`(?i)(?:^|[^\p{L}])(?:a|à|au|aux|avec|chez|comme|dans|de|des|dont|du|en|entre|est|et|la|le|les|lorsque|mais|ne|ou|malgré|par|pour|puisque|que|qui|sans|sauf|se|selon|(?-i:si)|sont|sous|sur|un|une|vers|d['’]après|(?:[dlns]|qu|jusqu|lorsqu|puisqu|quoiqu)['’])$`)
+	// conditional is one whose last word may end a sentence, « sans dire quand », or call for a condition, before
+	// a dash too.
+	conditional = regexp.MustCompile(`(?i)(?:^|[^\p{L}])(?:où|pendant|quand)[^\p{L}\d]*$`)
 	// abbreviation ends a text whose next point does not end a sentence: « M. », « Inc. », an initial.
 	abbreviation = regexp.MustCompile(`(?:^|[^\p{L}\d])(?:\p{Lu}|Mr|Mrs|Dr|St|Ste|Inc|Ltd|Corp|Co|No|env|av|ex|vs|p|art|vol)$`)
 )
@@ -61,8 +64,8 @@ func (l webLine) carrying(block TextBlock, ownLine bool) (sentence webPart, ok b
 	}
 	if l.carried() {
 		sentence = l[0]
-	} else if sentence.Text, ok = finished(l.joined(), passage); !ok {
-		return webPart{}, false
+	} else if sentence.Text, ok = finished(l.joined(), passage); !ok || conditional.MatchString(l.String()) && isFrench(passage) {
+		return webPart{}, false // after « quand », what is French is the condition of l
 	}
 	sentence.unproved = sentence.unproved || len(sentence.Text) > maxLine || isSeveral(sentence.Text) ||
 		!factcheck.Shares(sentence.Text, passage+"\n"+page.PageTitle)

@@ -66,7 +66,7 @@ func TestCompletionRequest(t *testing.T) {
 		item := completionItem()
 		item.Kind, item.URL, item.SiteName, item.ExtractionMode, item.Content = "note", nil, nil, ptr("none"), nil
 		item.UserNote, item.CategoryID, item.Tags = ptr("Le pool passe à 35"), nil, []string{"go"}
-		want := "<element>\nforme: note\nextraction: aucune\n</element>\n<contenu>\nLe pool passe à 35\n</contenu>\n" +
+		want := "<element>\nforme: note\nextraction: aucune\nnote_de_capture: aucune\n</element>\n<contenu>\nLe pool passe à 35\n</contenu>\n" +
 			"<fiche_actuelle>\ntype: tech_article\ntitre: Une file de jobs\n" + `fiche: {"template":"tech_article","tldr":"a < b"}` +
 			"\n</fiche_actuelle>\n<passages_manquants>\n- Le pool passe à 35\n</passages_manquants>"
 		if got := completionCall(t, e, e.user(t, "owner"), item, []string{"Le pool passe à 35"}).content(t)[0].Text; got != want {

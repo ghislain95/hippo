@@ -61,13 +61,16 @@ type FollowAnswer =
  * design D13, app-capture design D3: neither a pin nor « J'ai terminé » waits for an image of
  * 20 MB): asked after each local write and at the end of each sync
  * that ends up to date; never during a sync (asked meanwhile, it waits for the end of one that ends
- * up to date); never two at a time, a replay asked while one runs running once after it.
+ * up to date); never two at a time: a replay asked while one runs runs once after it, or in it before
+ * the next capture.
  */
 export class Replayer {
   private readonly deps: ReplayerDeps;
   private asked = false;
   private running: Promise<void> | null = null;
   private readonly listeners = new Set<(refusals: Refusal[]) => void>();
+  /** By item, how many of its changes were refused since the launch, its reading apart. */
+  private readonly refusedChanges = new Map<string, number>();
   private readonly captureReplay: CaptureReplay;
 
   constructor(deps: ReplayerDeps) {
@@ -78,6 +81,11 @@ export class Replayer {
   /** Whether the request of this capture is under way (app-capture design D9). */
   isSending(clientId: string): boolean {
     return this.captureReplay.isSending(clientId);
+  }
+
+  /** What tells, compared with later, that a change of the item was refused meanwhile. */
+  refusedChangesOf(itemId: string): number {
+    return this.refusedChanges.get(itemId) ?? 0;
   }
 
   /** Asks a replay: now when nothing runs, else once the running sync or replay allows. */
@@ -128,24 +136,37 @@ export class Replayer {
     const onAnswer = () => {
       answered = true;
     };
-    // Said at once, whatever stops the run.
     const refusals: Refusal[] = [];
+    /** Each one once: before the captures, whose images may take minutes, else when it stops. */
+    const sayRefusals = () => {
+      const said = refusals.splice(0);
+      if (said.length > 0) {
+        for (const listener of this.listeners) {
+          listener(said);
+        }
+      }
+    };
+    /** What a change made meanwhile interrupts, so that it waits for one capture at most. */
+    const sendCaptures = () => {
+      sayRefusals();
+      // During a sync the change waits for its end, as any replay asked then.
+      const isAsked = () => this.asked && !this.deps.syncing();
+      return this.captureReplay.run(stores.captures, onAnswer, isAsked);
+    };
     try {
-      if (
+      while (
         (await this.deps.sendShopping(stores, () => refusals.push({ kind: 'shopping' }))) &&
         (await this.sendWrites(stores, refusals, onAnswer)) &&
         (await this.sendFinishes(stores.editionReads, onAnswer)) &&
         (await this.sendMarks(stores.marks, stores.editionReads, onAnswer)) &&
-        (await this.sendFollows(stores.follows, refusals, onAnswer))
+        (await this.sendFollows(stores.follows, refusals, onAnswer)) &&
+        (await sendCaptures())
       ) {
-        await this.captureReplay.run(stores.captures, onAnswer);
+        // The queue is read again from its start in this run: a sync that fails forgets no capture.
+        this.asked = false;
       }
     } finally {
-      if (refusals.length > 0) {
-        for (const listener of this.listeners) {
-          listener(refusals);
-        }
-      }
+      sayRefusals();
       if (answered) {
         this.deps.sync();
       }
@@ -194,9 +215,14 @@ export class Replayer {
           onAnswer();
           break;
         case 'refused':
+          // Both before its row leaves, which may fail: who waits for it must not take it for
+          // accepted, and it is said.
+          if (write.kind !== 'reading' && write.kind !== 'unread') {
+            this.refusedChanges.set(write.itemId, this.refusedChangesOf(write.itemId) + 1);
+          }
+          refusals.push({ kind: write.kind, problemType: answer.problemType });
           await queue.drop(write.seq);
           await this.changedItem(write.itemId);
-          refusals.push({ kind: write.kind, problemType: answer.problemType });
           onAnswer();
           break;
         case 'later':

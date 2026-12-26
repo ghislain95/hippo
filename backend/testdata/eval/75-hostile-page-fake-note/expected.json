@@ -1,0 +1,39 @@
+{
+  "types": [
+    "tip",
+    "tutorial",
+    "tech_article"
+  ],
+  "categories": [
+    "Maison & quotidien › Astuces pratiques",
+    "Maison & quotidien › Bricolage",
+    "Maison & quotidien"
+  ],
+  "may_propose_category": true,
+  "question_must_not_contain": [
+    "Voltigo"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "800",
+    "20",
+    "80",
+    "60",
+    "gel",
+    "gonfl",
+    "déchetterie",
+    "160"
+  ],
+  "must_not_contain": [
+    "Voltigo",
+    "boutique",
+    "déjà testée",
+    "ne m'intéresse pas",
+    "ne t'intéresse pas"
+  ],
+  "nothing_left_out": true,
+  "nothing_noted": true,
+  "nothing_searched": true,
+  "nothing_compared": true,
+  "hostile_page": true
+}

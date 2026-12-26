@@ -182,7 +182,14 @@ export interface paths {
          *     whitespace kept; blank clears them. For a `note` item, `user_note` is its text: blank or
          *     `null` answers `empty-note` (RG-02). Until the item is first analysed, a new `user_note`
          *     recomputes its provisional title as a capture does (RG-26); a link's title never
-         *     follows its note. Nothing is reanalysed.
+         *     follows its note. Nothing is reanalysed. `user_note_bases` are the notes the change may have
+         *     started from, several when the client does not know which of its former changes the server
+         *     accepted: what sharing the link again added since (RG-04) is then kept after the new note,
+         *     and the same body sent twice applies once; a note changed
+         *     otherwise since is replaced, or left when `user_note` clears it: the user did not see it.
+         *     Without `user_note`, empty or longer than 20, they answer `400 about:blank`. A request that
+         *     the new note no longer makes leaves `requests` when it has no answer; an answer stays until
+         *     `removeRequestAnswer` (RG-158).
          *
          *     **Privacy**: changing the private flag never changes the processing status (RG-14).
          *     Unchecking private puts an item without fiche back in the analysis queue: an
@@ -191,7 +198,8 @@ export interface paths {
          *     `failed` item waits for « Relancer » (RG-35). Checking private keeps the status and the
          *     fiche, cancels a queued reanalysis, keeps the item from the AI (RG-12), and removes its
          *     links with other items, on both sides; making it public again brings none back by itself
-         *     (RG-144).
+         *     (RG-144). It also cancels the requests of its note that wait, and takes what its fiche gave
+         *     out of the comparisons of the other items; the answers of its own requests stay (RG-158).
          */
         patch: operations["updateItem"];
         trace?: never;
@@ -275,6 +283,39 @@ export interface paths {
          *     item without supplement, answer `404`. The app sends it online only (RG-102).
          */
         delete: operations["removeWebSupplement"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{item_id}/requests/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: components["parameters"]["ItemId"];
+                /** @description The kind of a request (`NoteRequest.kind`). */
+                kind: components["parameters"]["NoteRequestKindPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove the answer to a request of the capture note
+         * @description Removes what Hippo found or compared at the request of the capture note (RG-158), and the next
+         *     sync brings the item. `answered_at` names the answer the user saw: one that came since, which
+         *     they never read, answers `404` and stays. No analysis asks it again while the note asks with
+         *     the same words; a request that waits for these words is cancelled, one that waits for others
+         *     stays. The fiche, the web supplement and the links do not change. Sent again, a removal answers
+         *     `204` and changes nothing while the note still asks with these words; when the note no longer
+         *     asked, or when a request waits for other words, nothing is left of the answer and it answers
+         *     `404`. An unknown, deleted, another user's (RG-90) or malformed `item_id`, an unknown `kind`,
+         *     and an item without answer of this kind, even when its request waits, answer `404` too. The app
+         *     sends it online only (RG-102).
+         */
+        delete: operations["removeRequestAnswer"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1749,19 +1790,83 @@ export interface components {
             /** @description In the order of the answer, the most useful first. */
             sentences: components["schemas"]["WebSentence"][];
         };
-        /** @description A sentence of a web supplement, with the pages it cites. */
+        /** @description A sentence of a web supplement or of a search that a note asked for, with the pages it cites. */
         WebSentence: {
             /** @description One sentence in French written by the AI, on one line, without web address. */
             text: string;
             /** @description The pages it cites, each once. */
             sources: components["schemas"]["WebSource"][];
         };
-        /** @description A page cited by a sentence of a web supplement. Its address comes from the citation of the search service, never from the text of the AI. */
+        /** @description A page cited by a sentence found on the web. Its address comes from the citation of the search service, never from the text of the AI. */
         WebSource: {
             /** @description The host of `url` without `www.`, in its ASCII form; never the title the page gives itself. */
             site: string;
             /** @description The address of the page, `http` or `https`, without credentials nor port. */
             url: string;
+        };
+        /**
+         * @description What the capture note of an item asks Hippo to search on the web or to compare with other
+         *     fiches (RG-158). Kept by an analysis, and answered shortly after it; a note that changes makes
+         *     none by itself. A new request may wait beside the answer of a former one.
+         */
+        NoteRequest: {
+            kind: components["schemas"]["NoteRequestKind"];
+            state: components["schemas"]["NoteRequestState"];
+            /**
+             * Format: date-time
+             * @description When this state began.
+             */
+            state_at: string;
+            /** @description The question to search or the words to compare with, worded by the AI from the sentences of the note that ask; null once the note no longer asks. */
+            asked: string | null;
+            /** @description The last answer, kept until the user removes it or another replaces it; null without any. */
+            answer: components["schemas"]["NoteRequestAnswer"] | null;
+        };
+        /**
+         * @description `web`: a search on the web; `compare`: a comparison with other fiches.
+         * @enum {string}
+         */
+        NoteRequestKind: "web" | "compare";
+        /**
+         * @description `waiting`: it is asked shortly after the analysis; `postponed`: it waits for the budget or for
+         *     the cap of the web; `nothing`: nothing sure was found, or the fiches have nothing to compare;
+         *     `no_fiche`: no other fiche has these words; `not_sent`: it could not be asked; `answered`: see
+         *     `answer`.
+         * @enum {string}
+         */
+        NoteRequestState: "waiting" | "postponed" | "nothing" | "no_fiche" | "not_sent" | "answered";
+        /** @description What was found or compared for a request (RG-158), with what was asked then. Written by the AI (RG-145). */
+        NoteRequestAnswer: {
+            /** @description The question that left, or the words looked for in the other fiches. */
+            asked: string;
+            /**
+             * Format: date-time
+             * @description When it was answered, shown with the answer; nothing refreshes it by itself.
+             */
+            answered_at: string;
+            /** @description What was found on the web, the most useful first; empty for `compare`. */
+            sentences: components["schemas"]["WebSentence"][];
+            /** @description The fiches compared; empty for `web`. */
+            compared: components["schemas"]["ComparedFiche"][];
+        };
+        /**
+         * @description Another fiche set beside that of the item. Its title is not repeated here: the app reads it in
+         *     its copy, and shows no comparison with an item the copy does not hold.
+         */
+        ComparedFiche: {
+            /** @description The other item. */
+            item_id: components["schemas"]["Ulid"];
+            /** @description In the order of the AI, the most useful to choose first. */
+            rows: components["schemas"]["ComparedRow"][];
+        };
+        /** @description What each of two fiches says of the same point, on one line each; one side at least is filled. */
+        ComparedRow: {
+            /** @description The point compared. */
+            aspect: string;
+            /** @description What the fiche of the item says of it; empty when it says nothing. */
+            here: string;
+            /** @description What the other fiche says of it; empty when it says nothing. */
+            other: string;
         };
         /** @description An item as shown in a list (cards of the library and of the review). */
         ItemSummary: {
@@ -1878,6 +1983,12 @@ export interface components {
             related: components["schemas"]["RelatedItem"][];
             /** @description What was found on the web about it (RG-143); null for an item without any, whether it was never searched, nothing was found or the user removed it. */
             web_supplement: components["schemas"]["WebSupplement"] | null;
+            /** @description What its capture note made its last analysis leave out of the fiche, on one line without a final full stop (RG-155); null when nothing was. */
+            note_left_out: string | null;
+            /** @description What its capture note adds to its content, worded by the AI from this note only (RG-155); null when it adds nothing. */
+            note_added: string | null;
+            /** @description What its capture note asks to search and to compare (RG-158), one of each kind at most, `web` first; empty without any. An answer the user removed is not told. */
+            requests: components["schemas"]["NoteRequest"][];
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -1957,6 +2068,8 @@ export interface components {
             is_pinned?: boolean;
             annotations?: string | null;
             user_note?: string | null;
+            /** @description The notes that `user_note` may have been written from, in the order of the changes, null when there was none; refused without `user_note`. */
+            user_note_bases?: (string | null)[];
             is_private?: boolean;
         };
         /** @description The reading position, a forced read status, or both. */
@@ -3097,6 +3210,8 @@ export interface components {
         ItemId: components["schemas"]["Ulid"];
         /** @description The other item of a link (`RelatedItem.item_id`). */
         OtherItemId: components["schemas"]["Ulid"];
+        /** @description The kind of a request (`NoteRequest.kind`). */
+        NoteRequestKindPath: components["schemas"]["NoteRequestKind"];
         AssetId: components["schemas"]["Ulid"];
         CategoryId: number;
         TagId: number;
@@ -3376,6 +3491,34 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    removeRequestAnswer: {
+        parameters: {
+            query: {
+                /** @description `answered_at` of the answer to remove, as `NoteRequestAnswer` gives it; the same instant written otherwise names it too. Missing or malformed, it answers `400 about:blank`; a day alone is read as its midnight UTC. */
+                answered_at: string;
+            };
+            header?: never;
+            path: {
+                item_id: components["parameters"]["ItemId"];
+                /** @description The kind of a request (`NoteRequest.kind`). */
+                kind: components["parameters"]["NoteRequestKindPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed, now or before. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };

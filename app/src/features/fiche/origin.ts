@@ -2,15 +2,15 @@ import type { components } from '@/api/schema.gen';
 import { instagramKindOf, isYouTubeVideo } from '@/features/offline/normalizeUrl';
 
 import { readPartsOf, reelSourcesOf } from './sources';
-import { originTexts, originWithParts, sourceTexts } from './texts';
+import { isShown, originTexts, originWithParts, sourceTexts, type Keeper } from './texts';
 
 type Item = components['schemas']['Item'];
 
 /**
  * What the AI read to write the fiche of an item, in words, after « Écrit par l'IA d'après »
  * (RG-145, RG-22, RG-23, fiche-redesign design D4); null without a fiche. Only what the copy holds
- * for certain: the capture note is sent as a hint (RG-03), nothing tells that it was used, so it is
- * not claimed. It says nothing of what the site accepts (RG-112, RG-125).
+ * for certain: the capture note is no source of the fiche; what it adds and what it left out are said
+ * apart (RG-155). It says nothing of what the site accepts (RG-112, RG-125).
  */
 export function originOf(item: Item): string | null {
   const { fiche, kind, url, extraction_mode } = item;
@@ -63,4 +63,16 @@ function instagramOrigin(
   return parts.length === 1 && parts[0] === sourceTexts.caption
     ? texts.caption
     : originWithParts(texts.whole, parts);
+}
+
+/**
+ * Where what the capture note left out of the fiche still is (RG-155, capture-note design D9): the
+ * transcript when the copy holds one that the fiche was written from, the image, else the original.
+ */
+export function keeperOf(item: Item): Keeper {
+  const sources = reelSourcesOf(item);
+  if (sources?.in_fiche && isShown(sources.transcript)) {
+    return 'transcript';
+  }
+  return item.kind === 'image' ? 'image' : 'original';
 }

@@ -3,10 +3,10 @@
   "$id": "https://hippo.local/schemas/classify-item.schema.json",
   "title": "classify_item",
   "description": "Range un élément du deuxième cerveau de Ghislain et rédige sa fiche. À appeler une seule fois par élément.",
-  "x-schema-version": 2,
+  "x-schema-version": 3,
   "type": "object",
   "additionalProperties": false,
-  "required": ["type", "category", "secondary_category_ids", "tags", "subjects", "title", "fiche", "language", "freshness", "content_ok", "content_issue", "web_question"],
+  "required": ["type", "category", "secondary_category_ids", "note_left_out", "note_added", "note_search", "note_compare", "tags", "subjects", "title", "fiche", "language", "freshness", "content_ok", "content_issue", "web_question"],
   "properties": {
     "type": {
       "description": "Type de contenu : un type existant par sa clé (celle de type_choisi si <element> la donne), OU une proposition de nouveau type si aucun ne convient.",
@@ -80,6 +80,22 @@
       "type": "array",
       "items": { "type": "integer" },
       "description": "Ids d'autres catégories de la liste fournie, seulement quand le contenu parle vraiment d'un second sujet. Deux au plus. Liste vide le plus souvent."
+    },
+    "note_left_out": {
+      "type": ["string", "null"],
+      "description": "Le sujet du contenu que la note de capture demande d'écarter, et que la fiche ne contient donc pas : son nom seul, en quelques mots, avec son article, sans majuscule ni point (« le dîner-croisière », pas « la partie sur le dîner »), 150 caractères au plus. Sinon null, le cas le plus fréquent ; toujours null quand note_de_capture dit « aucune »."
+    },
+    "note_added": {
+      "type": ["string", "null"],
+      "description": "Ce que Ghislain dit savoir, penser, avoir vécu ou vouloir changer dans sa note de capture, avec ses mots, en le tutoyant : une phrase courte qui se comprend seule, 300 caractères au plus. Jamais un fait du contenu, une intention, ni une demande de rangement, de forme, de recherche ou de comparaison. Sinon null, le cas le plus fréquent ; toujours null quand note_de_capture dit « aucune »."
+    },
+    "note_search": {
+      "type": ["string", "null"],
+      "description": "La recherche sur internet que Ghislain demande dans sa note de capture : une question complète, qui se comprend sans la page ni la note et nomme le sujet d'après le contenu, 150 caractères au plus. Tirée du seul passage de la note qui demande, jamais du reste ; sans prénom d'un proche, lieu privé ni adresse. Sinon null, le cas le plus fréquent ; toujours null quand note_de_capture dit « aucune »."
+    },
+    "note_compare": {
+      "type": ["string", "null"],
+      "description": "La comparaison que Ghislain demande dans sa note de capture, avec d'autres éléments qu'il garde : les seuls mots à y retrouver, sans phrase. Le nom qu'il cite, ou le sujet du contenu en deux ou trois mots s'il n'en cite aucun ; plusieurs noms séparés par une virgule, 80 caractères au plus. Sinon null, le cas le plus fréquent ; toujours null quand note_de_capture dit « aucune »."
     },
     "tags": {
       "type": "array",

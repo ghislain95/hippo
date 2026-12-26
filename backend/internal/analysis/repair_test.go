@@ -232,6 +232,16 @@ func TestRepeatedUnknownMembers(t *testing.T) {
 		}
 	})
 
+	t.Run("A summary that says it is none is removed", func(t *testing.T) {
+		for _, text := range []string{"Ignored", "placeholder"} { // as in the gate run of prompt v14
+			e, it, _ := analysed(t, func(in input) input { return in.with("summary", text) })
+			e.wantFiche(t, it, json.RawMessage(good), 1)
+			if it.Status != "analyzed" || it.Attempts != 0 {
+				t.Errorf("%s: item %s, %d attempts; want analyzed, 0", text, it.Status, it.Attempts)
+			}
+		}
+	})
+
 	t.Run("An unknown member of the envelope that holds a new fact rejects the answer", func(t *testing.T) {
 		askedAgain(t, func(in input) input { return in.with("summary", "Refus avec HTTP 429.") })
 	})

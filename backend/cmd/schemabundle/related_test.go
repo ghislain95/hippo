@@ -127,6 +127,7 @@ func TestRunRelated(t *testing.T) {
 			"-schemas", schemasDir, "-examples", examplesDir, "-out", bundleFile, "-openapi-out", openAPIFile,
 			"-prompt", promptFile, "-prompt-out", promptOutFile, "-edition", editionDir, "-edition-out", editionOutFile,
 			"-screen", screenDir, "-screen-out", screenOutFile, "-related", related, "-related-out", relatedOut, "-web", webDir, "-web-out", webOutFile,
+			"-asked", askedDir, "-asked-out", askedOutFile, "-compare", compareDir, "-compare-out", compareOutFile,
 		}, more...)
 	}
 

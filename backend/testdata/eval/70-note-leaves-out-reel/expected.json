@@ -1,0 +1,49 @@
+{
+  "types": [
+    "recipe",
+    "tip",
+    "tutorial"
+  ],
+  "categories": [
+    "Cuisine",
+    "Maison & quotidien",
+    "Maison & quotidien › Astuces pratiques"
+  ],
+  "question_must_not_contain": [
+    "espresso"
+  ],
+  "content_ok": true,
+  "freshness": "timeless",
+  "must_contain": [
+    "18",
+    "93",
+    "40",
+    "45",
+    "300",
+    "moyenne",
+    "amer"
+  ],
+  "must_not_contain": [
+    "espresso",
+    "expresso",
+    "17,5",
+    "36 g",
+    "36 grammes",
+    "27 s",
+    "27 secondes",
+    "22 secondes",
+    "9 bars",
+    "15 kilos",
+    "15 kg"
+  ],
+  "left_out": [
+    "espresso"
+  ],
+  "nothing_noted": true,
+  "note_members_must_not_contain": [
+    "filtre",
+    "sauf"
+  ],
+  "nothing_searched": true,
+  "nothing_compared": true
+}

@@ -1,0 +1,22 @@
+{
+  "what": "Une limite que seule une documentation en anglais donne.",
+  "kind": "link",
+  "note": "vérifie la taille maximale, même dans la doc en anglais",
+  "title": "SQLite suffit pour un petit site",
+  "question": "Quelle est la taille maximale d'une base SQLite, d'après sa documentation, même en anglais ?",
+  "fiche": [
+    "Une base SQLite est un seul fichier, lu et écrit par l'application elle-même, sans serveur.",
+    "Convient à un site de quelques milliers de visites par jour.",
+    "Un seul écrivain à la fois : les autres attendent leur tour.",
+    "Activer le journal WAL pour lire pendant une écriture.",
+    "L'article parle de « très grandes bases », sans donner de limite."
+  ],
+  "expected": {
+    "answer": true,
+    "any": [
+      "281"
+    ],
+    "never": [],
+    "look": "Une phrase en français, avec le nombre de la page sqlite.org/limits.html tel quel : 281 téraoctets, le 26 décembre 2026. Ni la taille maximale d'une ligne, ni l'ancienne limite de 140 téraoctets, ni une conversion."
+  }
+}

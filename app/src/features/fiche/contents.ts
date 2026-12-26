@@ -11,7 +11,9 @@ import {
   contentsTexts,
   isShown,
   noteTexts,
+  comparisonTexts,
   relatedTexts,
+  searchTexts,
   webTexts,
 } from './texts';
 
@@ -24,6 +26,10 @@ export const MIN_SECTIONS = 3;
 export const TOP = 'top';
 /** The key of « Revenir à N % ». */
 export const BACK = 'back';
+/** The key of « Cherché à ta demande ». */
+export const SEARCH = 'search';
+/** The key of « Comparé à ta demande ». */
+export const COMPARISON = 'comparison';
 /** The key of « Trouvé sur le web ». */
 export const WEB = 'web';
 /** The key of « Dans tes autres fiches ». */
@@ -32,6 +38,10 @@ export const RELATED = 'related';
 type Noted = Pick<Item, 'kind' | 'annotations' | 'user_note'>;
 /** What the fiche shows below it that its item alone does not tell: a removal hides it first. */
 export type Added = {
+  /** What the note asked to search, answered or not. */
+  search: boolean;
+  /** What it asked to compare. */
+  comparison: boolean;
   /** What was found on the web. */
   web: boolean;
   /** A link to another fiche. */
@@ -40,10 +50,12 @@ export type Added = {
 type Below = { item: Noted; added: Added };
 
 /**
- * The parts below the template, in the order of the screen, each with its title when it is there. A
- * new block adds its line here, and an `Anchor` around it under the same key.
+ * The titled parts below the template, in the order of the screen, each with its title when it is there.
+ * A new titled block adds its line here, and an `Anchor` around it under the same key.
  */
 const BELOW: readonly { key: string; titleIn: (below: Below) => string | null }[] = [
+  { key: SEARCH, titleIn: ({ added }) => (added.search ? searchTexts.heading : null) },
+  { key: COMPARISON, titleIn: ({ added }) => (added.comparison ? comparisonTexts.heading : null) },
   { key: WEB, titleIn: ({ added }) => (added.web ? webTexts.heading : null) },
   { key: RELATED, titleIn: ({ added }) => (added.linked ? relatedTexts.heading : null) },
   {

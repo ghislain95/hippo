@@ -1,0 +1,10 @@
+{
+  "kind": "link",
+  "url": "https://docs.garenne.example/installation",
+  "site_name": "Garenne",
+  "title": "Garenne : les clés SSH d'une équipe dans un coffre",
+  "extraction": "full",
+  "truncated": false,
+  "content": "Garenne : les clés SSH d'une équipe dans un coffre\n\nGarenne garde les clés SSH d'une équipe dans un coffre partagé et les prête pour 8 heures. La version 2.4 demande OpenSSH 9.0 ou plus récent.\n\nmacOS\n\nbrew install garenne\ngarenne init --vault equipe\nLa clé d'accès reste dans le trousseau du système.\n\nLinux\n\nsudo apt install garenne\ngarenne init --vault equipe --socket /run/garenne.sock\nIl faut systemd 250 au moins.\n\nWindows\n\nwinget install Garenne.Cli\ngarenne init --vault equipe --pipe garenne-agent\nLe service demande PowerShell 7.4 et deux redémarrages. L'antivirus bloque parfois garenne.exe : ajoutez une exception.\n\nConfiguration\n\nLe fichier garenne.toml est le même sur les trois systèmes. lease_hours règle la durée du prêt, de 1 à 24. audit = true garde une trace de chaque prêt pendant 90 jours.\n\nLimite : 40 clés par coffre.",
+  "user_note": "pas la partie Windows"
+}

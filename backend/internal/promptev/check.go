@@ -33,11 +33,14 @@ type Answer struct {
 	// WebQuestion is the question to search that Hippo kept, WrittenQuestion the one the AI wrote, which
 	// Hippo may have dropped (RG-34); empty for none.
 	WebQuestion, WrittenQuestion string
-	Fiche                        json.RawMessage
-	ContentOK                    bool
-	ContentIssue                 string
-	Freshness                    string
-	OutputTokens                 int64
+	// Note are the texts drawn from the capture note as Hippo keeps them, WrittenNote as the AI wrote them
+	// (RG-155, RG-158).
+	Note, WrittenNote NoteTexts
+	Fiche             json.RawMessage
+	ContentOK         bool
+	ContentIssue      string
+	Freshness         string
+	OutputTokens      int64
 }
 
 // Failure is a check an answer did not pass. A blocking one is a regression: the prompt does not
@@ -80,6 +83,7 @@ func Check(e Expected, a Answer) []Failure {
 		fail(false, "`freshness` inattendu", a.Freshness)
 	}
 	failures = append(failures, checkBeside(e, a)...)
+	failures = append(failures, checkNote(e, a)...)
 
 	flat, err := analysis.SearchText(a.Fiche)
 	var fiche map[string]any
@@ -121,7 +125,9 @@ func Check(e Expected, a Answer) []Failure {
 
 // placesOf says, in French, where a states the words unwanted: everything the AI writes is looked up,
 // not only its title and its fiche, in lower case in text. The question is not: it may well ask what
-// the source leaves out, and QuestionMustNotContain is its own list.
+// the source leaves out, and QuestionMustNotContain is its own list. Nor are the texts drawn from the
+// capture note, which name what the fiche must not (NoteMembersMustNotContain, SearchMustNotContain,
+// ComparedMustNotContain).
 func (a Answer) placesOf(unwanted, text string) []string {
 	var proposedType, proposedCategory string
 	if a.TypeProposed {
@@ -156,10 +162,11 @@ func CheckMissing(e Expected, missing factcheck.Missing) []Failure {
 	}}
 }
 
-// inputItem is the input of c as the texts that a fiche may come from; an image has none.
+// inputItem is the input of c as the texts that a fiche may come from; an image has none. The capture note
+// is not one of them: what it alone says goes to note_added (RG-155).
 func inputItem(c Case) factcheck.Item {
 	in, item := c.Input, sourceOf(c)
-	item.Note, item.URL = strings.Join([]string{in.UserNote, in.Title, in.SiteName}, "\n"), in.URL
+	item.Note, item.URL = in.Title+"\n"+in.SiteName, in.URL
 	return item
 }
 
@@ -182,7 +189,8 @@ func CheckLinks(c Case, a Answer) []Failure {
 		return nil
 	}
 	item := inputItem(c)
-	item.Note += "\n" + c.Input.ScreenText // a text of the screen tells which addresses a text may hold
+	// The capture note may give an address, and a text of the screen tells which ones a text may hold.
+	item.Note += "\n" + c.Input.UserNote + "\n" + c.Input.ScreenText
 	unknown, err := factcheck.UnknownLinks(item, a.Fiche)
 	if err != nil {
 		return nil // Check says so

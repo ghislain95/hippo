@@ -18,6 +18,8 @@ type Props = {
   note: string;
   onChangeNote: (note: string) => void;
   noteError: string | null;
+  /** Whether the starters of the capture note are offered. */
+  starters: boolean;
   /** The capture is being kept. */
   disabled: boolean;
 };
@@ -31,6 +33,7 @@ export function ImageForm({
   note,
   onChangeNote,
   noteError,
+  starters,
   disabled,
 }: Props) {
   const theme = useTheme();
@@ -65,8 +68,11 @@ export function ImageForm({
       <CaptureNoteField
         value={note}
         onChangeText={onChangeNote}
-        placeholder={captureTexts.imageNotePlaceholder}
+        placeholder={
+          starters ? captureTexts.imageNotePlaceholder : captureTexts.privateImageNotePlaceholder
+        }
         error={noteError}
+        starters={starters}
         disabled={disabled}
       />
     </FormSection>

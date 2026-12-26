@@ -144,7 +144,8 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 	}
 
 	// The fixed part of the prompt and the classify_item tool are embedded, as the prompts of the
-	// comparison of two fiches and of the web search: an unreadable copy is a broken build, which must not start.
+	// comparison of two fiches and of the web search, and those of what a capture note asks: an unreadable copy
+	// is a broken build, which must not start.
 	analysisPrompt, err := prompt.Load()
 	if err != nil {
 		return err
@@ -154,6 +155,14 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 		return err
 	}
 	webPrompt, err := prompt.LoadWeb()
+	if err != nil {
+		return err
+	}
+	askedPrompt, err := prompt.LoadAsked()
+	if err != nil {
+		return err
+	}
+	comparePrompt, err := prompt.LoadCompare()
 	if err != nil {
 		return err
 	}
@@ -270,6 +279,8 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 		Prompt:    analysisPrompt,
 		Related:   relatedPrompt,
 		Web:       webPrompt,
+		Asked:     askedPrompt,
+		Compare:   comparePrompt,
 		BudgetUSD: cfg.MonthlyBudgetUSD,
 		Prices:    analysis.Prices(cfg.Prices),
 		Schedule:  cfg.BatchSchedule,

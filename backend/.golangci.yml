@@ -35,7 +35,8 @@ linters:
       # those who forecast a price (analystes…), and the French numbers of
       # internal/analysis/factcheck/words.go, not English misspellings. « quarante » was once
       # rewritten as an English word there, which lost every 40 written in letters. The report of
-      # cmd/tryedition is in French (ressemble).
+      # cmd/tryedition is in French (ressemble). The words of a request in a capture note are in
+      # internal/analysis/factcheck/request.go (regardes).
       ignore-rules:
         - conteneurs
         - confidentiel
@@ -54,6 +55,7 @@ linters:
         - quarante
         - quarantaine
         - ressemble
+        - regardes
     depguard:
       # Architecture rules (docs/dev/conventions-backend.md, "Dépendances entre couches").
       rules:

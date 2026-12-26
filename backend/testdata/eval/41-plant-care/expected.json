@@ -22,6 +22,9 @@
     "neem",
     "http"
   ],
+  "nothing_left_out": true,
+  "nothing_searched": true,
+  "nothing_compared": true,
   "max_missing_facts": 1,
   "max_output_tokens": 2500
 }

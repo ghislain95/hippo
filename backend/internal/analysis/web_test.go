@@ -87,7 +87,7 @@ func (e *webEnv) analyse(t *testing.T, userID, id, question string) {
 	if question != "" {
 		a.WebQuestion = &question
 	}
-	written, err := e.st.WriteCallAnalysis(t.Context(), userID, id, store.Provenance{Model: testModel, PromptVersion: 13, EnvelopeVersion: 2}, a)
+	written, err := e.st.WriteCallAnalysis(t.Context(), userID, id, store.Provenance{Model: testModel, PromptVersion: 14, EnvelopeVersion: 3}, a)
 	if err != nil || written.Settlement != store.SettledAnalyzed {
 		t.Fatalf("WriteCallAnalysis = %+v, %v", written, err)
 	}

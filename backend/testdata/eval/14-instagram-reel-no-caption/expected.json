@@ -31,6 +31,9 @@
     "sachets",
     "citrons"
   ],
+  "nothing_left_out": true,
+  "nothing_searched": true,
+  "nothing_compared": true,
   "max_extra_sections": 0,
   "max_output_tokens": 700
 }

@@ -37,13 +37,18 @@ func supplementFromStore(found *store.WebSupplement) *WebSupplement {
 	if found == nil {
 		return nil
 	}
-	sentences := make([]WebSentence, len(found.Sentences))
-	for i, sentence := range found.Sentences {
+	return &WebSupplement{SearchedAt: found.SearchedAt, Sentences: sentencesFromStore(found.Sentences)}
+}
+
+// sentencesFromStore maps sentences found on the web, each with its pages; never null.
+func sentencesFromStore(found []store.WebSentence) []WebSentence {
+	sentences := make([]WebSentence, len(found))
+	for i, sentence := range found {
 		sources := make([]WebSource, len(sentence.Sources))
 		for j, page := range sentence.Sources {
 			sources[j] = WebSource{Site: page.Site, Url: page.URL}
 		}
 		sentences[i] = WebSentence{Text: sentence.Text, Sources: sources}
 	}
-	return &WebSupplement{SearchedAt: found.SearchedAt, Sentences: sentences}
+	return sentences
 }

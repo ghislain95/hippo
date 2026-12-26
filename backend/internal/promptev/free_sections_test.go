@@ -2,6 +2,7 @@ package promptev_test
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -130,10 +131,10 @@ func TestUnknownFacts(t *testing.T) {
 		wantAll(t, report(t, run, cases[0].Folder), "- Chiffres et mots de code absents de la source, à vérifier : `douche.max-temp`, `70`")
 	})
 
-	t.Run("a fact of the note, the title or the address of the case is known", func(t *testing.T) {
+	t.Run("a fact of the title or the address of the case is known", func(t *testing.T) {
 		t.Parallel()
 		folder := t.TempDir()
-		writeCase(t, folder, "01-link", linkInput.with("user_note", "Pas plus de 70 degrés.").with("title", "Régler douche.max-temp"), linkExpected, nil)
+		writeCase(t, folder, "01-link", linkInput.with("url", "https://example.com/douche/70").with("title", "Régler douche.max-temp"), linkExpected, nil)
 		service := analysistest.New(nil)
 		service.ScriptMessages(analysistest.Answered(answered(t, tipAnswer().with("fiche", told))))
 		run := play(t, service, load(t, folder), nil)
@@ -141,6 +142,16 @@ func TestUnknownFacts(t *testing.T) {
 			t.Errorf("unknown facts %q, want none", r.UnknownFacts)
 		}
 		wantAll(t, report(t, run, folder), "- Chiffres et mots de code absents de la source, à vérifier : aucun")
+	})
+
+	// What the note alone says goes to note_added, not to the fiche (RG-155).
+	t.Run("a number that only the capture note says is given, an address of it is not invented", func(t *testing.T) {
+		t.Parallel()
+		cited := fiche.with("extra_sections", []object{section("Réglage", "Régler sur 70 degrés, voir https://fictor.example/douche.")})
+		result, _ := playOne(t, linkInput.with("user_note", "Pas plus de 70 degrés, voir https://fictor.example/douche"), linkExpected, tipAnswer().with("fiche", cited))
+		if len(result.Failures) != 0 || !slices.Contains(result.UnknownFacts, "70") {
+			t.Errorf("failures %+v, unknown facts %q; want no failure, and 70", result.Failures, result.UnknownFacts)
+		}
 	})
 
 	t.Run("an image has no text to compare with", func(t *testing.T) {

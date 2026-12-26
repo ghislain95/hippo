@@ -102,7 +102,7 @@ func TestChosenTypeAndCategoryInTheMessage(t *testing.T) {
 		image, _ := e.image(t, e.userID, imagetest.JPEG(64, 48), "image/jpeg", ptr("À garder"))
 		e.chooseType(t, note, "tip")
 		e.chooseType(t, image, "tip")
-		if got, want := elementLines(t, e.nextMessage(t, note)), []string{"forme: note", "extraction: aucune", "type_choisi: tip"}; !slices.Equal(got, want) {
+		if got, want := elementLines(t, e.nextMessage(t, note)), []string{"forme: note", "extraction: aucune", "type_choisi: tip", "note_de_capture: aucune"}; !slices.Equal(got, want) {
 			t.Errorf("note: %v, want %v", got, want)
 		}
 		want := []string{"forme: image", "extraction: aucune", "type_choisi: tip", "note_de_capture: À garder"}

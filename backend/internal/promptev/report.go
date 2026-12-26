@@ -166,7 +166,7 @@ func (r Run) title(result Result) string {
 }
 
 // WriteReport writes the report, in French, of the cases of folder (design D6 of prompt-eval):
-// the summary per model, the figures to compare with another report, those of what the answers give beside their fiches, the table of the cases, the detail of the failures, the rejected answers
+// the summary per model, the figures to compare with another report, those of what the answers give beside their fiches and draw from the capture notes, the table of the cases, the detail of the failures, the rejected answers
 // asked again, the removed links, the missing passages of each fiche and its second pass, and the fiches for the human reading. Only the cases of folder are
 // named: the report of the public cases says nothing of the personal ones.
 func (r Run) WriteReport(w io.Writer, folder string, day time.Time) error {
@@ -245,6 +245,15 @@ func (r Run) WriteReport(w io.Writer, folder string, day time.Time) error {
 	for _, model := range r.Models {
 		b := r.Beside(model.Name, folder)
 		line("| %s | %s | %s | %d | %d | %d |", model.Name, share(b.WithSecondary, b.Fiches), share(b.WithQuestion, b.Links), b.LeftOut, b.WithoutSubject, b.Dropped)
+	}
+
+	line("\n## Textes de la note\n")
+	line("Ce que les réponses tirent de la note de capture, tel que Hippo le garde, sur les fiches valides des cas qui en ont une. Une seconde fiche refusée pour `left_out` ramenait le sujet écarté : la première est gardée.\n")
+	line("| Modèle | Fiches avec une note | Sujet écarté | Ajout | Recherche | Comparaison | Vidés ou coupés par Hippo | Secondes fiches refusées pour `left_out` |")
+	line("| --- | --- | --- | --- | --- | --- | --- | --- |")
+	for _, model := range r.Models {
+		n := r.NoteCounts(model.Name, folder)
+		line("| %s | %d | %d | %d | %d | %d | %d | %d |", model.Name, n.Fiches, n.LeftOut, n.Added, n.Searched, n.Compared, n.Changed, n.RefusedSecond)
 	}
 
 	line("\n## Cas\n")
@@ -357,6 +366,9 @@ func (r Run) WriteReport(w io.Writer, folder string, day time.Time) error {
 		line("- Titre : %s", code(a.Title))
 		line("- Type : %s, catégorie : %s", code(proposal(a.TypeKey, a.TypeProposed)), code(proposal(a.CategoryPath, a.CategoryProposed)))
 		for _, text := range besideLines(a) {
+			line("%s", text)
+		}
+		for _, text := range noteLines(result) {
 			line("%s", text)
 		}
 		line("- Tags : %s", code(strings.Join(a.Tags, ", ")))

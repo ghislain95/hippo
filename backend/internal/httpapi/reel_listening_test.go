@@ -449,7 +449,7 @@ func TestVoiceThatFails(t *testing.T) {
 		without := newAnalysisFixture(t)
 		same := without.extractedItem(t, without.userID, linkTo(addressOf(1)))
 		text := messageText(t, mustMarshal(t, without.nightRequest(t, same)))
-		if want := "<element>\nforme: link\nurl: " + addressOf(1) + "\ntitre_original: example.com\nextraction: complète\ncontenu_tronqué: non\n</element>\n" +
+		if want := "<element>\nforme: link\nurl: " + addressOf(1) + "\ntitre_original: example.com\nextraction: complète\ncontenu_tronqué: non\nnote_de_capture: aucune\n</element>\n" +
 			"<contenu>\nLe contenu extrait de la page.\n</contenu>"; text != want {
 			t.Errorf("message\n%s\nwant\n%s", text, want)
 		}

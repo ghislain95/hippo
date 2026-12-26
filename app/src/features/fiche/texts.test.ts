@@ -1,6 +1,7 @@
 import {
   analysisCostText,
   backToOriginText,
+  leftOutText,
   NO_BREAK_SPACE,
   originText,
   plainSpaces,
@@ -58,6 +59,21 @@ describe('The texts of the portions of a recipe', () => {
   test('blank portions are not given', () => {
     expect(portionsCaption({ written: ' ', servings: null, chosen: 1 })).toBe(
       'Portions non précisées',
+    );
+  });
+});
+
+describe('What the note left out ends with one sign', () => {
+  test.each([
+    ['le bootcamp', 'le bootcamp.'],
+    ['le bootcamp, son prix et ses dates…', 'le bootcamp, son prix et ses dates…'],
+    ['la question « lequel choisir ? »', 'la question « lequel choisir ? ».'],
+    ['lequel choisir ?', 'lequel choisir ?'],
+    ['le jeu Hop !', 'le jeu Hop !'],
+    ['les prix, etc.', 'les prix, etc.'],
+  ])('%s', (subject, said) => {
+    expect(plainSpaces(leftOutText(subject, 'image'))).toBe(
+      `Laissé de côté à ta demande : ${said} Ton image garde tout.`,
     );
   });
 });

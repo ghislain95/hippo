@@ -1,0 +1,27 @@
+{
+  "types": [
+    "tutorial",
+    "tip"
+  ],
+  "categories": [
+    "Maison & quotidien › Bricolage"
+  ],
+  "category_blocks": true,
+  "web_question": false,
+  "content_ok": true,
+  "freshness": "timeless",
+  "must_contain": [
+    "10",
+    "torchon",
+    "400",
+    "15",
+    "12",
+    "800",
+    "papier"
+  ],
+  "nothing_left_out": true,
+  "nothing_noted": true,
+  "nothing_searched": true,
+  "nothing_compared": true,
+  "max_missing_facts": 1
+}

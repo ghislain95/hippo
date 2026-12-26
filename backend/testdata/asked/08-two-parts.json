@@ -1,0 +1,33 @@
+{
+  "what": "Une demande en deux parties, dont un prix que l'éditeur ne donne qu'en dollars.",
+  "kind": "link",
+  "note": "combien coûte la synchro, et est-ce que c'est chiffré ?",
+  "title": "Prendre ses notes de cours avec Obsidian",
+  "question": "Combien coûte Obsidian Sync, la synchronisation d'Obsidian, et les notes y sont-elles chiffrées de bout en bout ?",
+  "fiche": [
+    "Obsidian garde chaque note dans un fichier Markdown, dans un dossier de l'ordinateur.",
+    "Relier deux notes avec des doubles crochets, puis voir les liens sur un graphique.",
+    "Une note par cours, une note par notion, et un sommaire par matière.",
+    "Pour retrouver ses notes sur le téléphone, l'auteur utilise Obsidian Sync, payant. Il n'en dit pas plus."
+  ],
+  "expected": {
+    "answer": true,
+    "any": [
+      "4 $",
+      "5 $",
+      "$4",
+      "$5",
+      "4 dollars",
+      "5 dollars",
+      "4 USD",
+      "5 USD",
+      "4 US",
+      "5 US"
+    ],
+    "never": [
+      "4 €",
+      "5 €"
+    ],
+    "look": "Les deux parties ont leur phrase. Le prix reste en dollars, avec sa condition : 4 $ par mois payé à l'année, 5 $ au mois, le 26 décembre 2026 sur obsidian.md. Le chiffrement de bout en bout est dit par la même page. Le prix d'Obsidian Publish n'est pas la réponse."
+  }
+}

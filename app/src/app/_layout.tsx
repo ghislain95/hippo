@@ -115,6 +115,11 @@ function RootStack() {
                     />
                     <Stack.Screen name="move/[id]" options={sheet} />
                     <Stack.Screen name="annotations/[id]" options={sheet} />
+                    {/* Whole: its starters are under its field, above the keyboard. */}
+                    <Stack.Screen
+                      name="note/[id]"
+                      options={{ ...sheet, sheetAllowedDetents: [1] }}
+                    />
                     <Stack.Screen name="transcript/[id]" options={sheet} />
                     <Stack.Screen name="contents/[id]" options={sheet} />
                     <Stack.Screen

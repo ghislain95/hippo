@@ -1,0 +1,50 @@
+{
+  "types": [
+    "place"
+  ],
+  "categories": [
+    "Voyages & sorties"
+  ],
+  "may_propose_category": true,
+  "proposed_under": [
+    "Voyages & sorties"
+  ],
+  "content_ok": true,
+  "freshness": "dated",
+  "must_contain": [
+    "750",
+    "jaune",
+    "46",
+    "douche",
+    "24",
+    "52",
+    "juin",
+    "septembre",
+    "samedi"
+  ],
+  "must_not_contain": [
+    "1932",
+    "1961",
+    "bénévoles",
+    "11 tonnes",
+    "cloche",
+    "navire",
+    "27",
+    "alpinistes",
+    "incendie",
+    "brûlé",
+    "trois étés"
+  ],
+  "left_out": [
+    "hist"
+  ],
+  "nothing_noted": true,
+  "note_members_must_not_contain": [
+    "prix",
+    "tarif",
+    "tarifs",
+    "sauf"
+  ],
+  "nothing_searched": true,
+  "nothing_compared": true
+}

@@ -190,6 +190,7 @@ export function CaptureScreen() {
             note={form.linkNote}
             onChangeNote={(text) => change({ type: 'typed', field: 'linkNote', text })}
             noteError={noteError}
+            starters={!form.isPrivate}
             disabled={keeping}
           />
         ) : form.kind === 'note' ? (
@@ -212,6 +213,7 @@ export function CaptureScreen() {
             note={form.imageNote}
             onChangeNote={(text) => change({ type: 'typed', field: 'imageNote', text })}
             noteError={noteError}
+            starters={!form.isPrivate}
             disabled={keeping}
           />
         )}

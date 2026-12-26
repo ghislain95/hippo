@@ -69,11 +69,16 @@ func webQuestion(question *string, item store.AnalysisQueueItem, src store.ItemS
 // neither the texts of the item nor the name of its site hold them. Its title and its fiche are never among
 // these texts, since the AI wrote them after reading the note.
 func onlyPersonal(personal string, site *string, src store.ItemSources) factcheck.Words {
+	return factcheck.OnlyInNote(personal, textsOf(site, src)...)
+}
+
+// textsOf are the texts of an item that the AI did not write.
+func textsOf(site *string, src store.ItemSources) []string {
 	var texts []string
 	for _, text := range []*string{src.Content, src.Transcript, src.ScreenText, site} {
 		if text != nil {
 			texts = append(texts, *text)
 		}
 	}
-	return factcheck.OnlyInNote(personal, texts...)
+	return texts
 }

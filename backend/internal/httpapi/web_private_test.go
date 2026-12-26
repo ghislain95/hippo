@@ -31,15 +31,15 @@ type searching struct{ *comparing }
 // foundCost is the cost of an answer of finds, at 1 and 5 dollars per million.
 const foundCost = 0.031
 
-func newSearching(t *testing.T) *searching {
+func newSearching(t *testing.T, configure ...func(*analysis.PassConfig)) *searching {
 	t.Helper()
-	f := &searching{newComparing(t, func(cfg *analysis.PassConfig) {
+	f := &searching{newComparing(t, append([]func(*analysis.PassConfig){func(cfg *analysis.PassConfig) {
 		web, err := prompt.LoadWeb()
 		if err != nil {
 			t.Fatal(err)
 		}
 		cfg.Web, cfg.BudgetUSD = &web, 7
-	})}
+	}}, configure...)...)}
 	f.finds(foundSentence)
 	return f
 }
@@ -358,6 +358,19 @@ func TestOnlyTheQuestionAndTheFicheLeave(t *testing.T) {
 		if !bytes.Contains(sent[0], []byte("puis lire.")) || !bytes.Contains(sent[0], []byte("albatrostitre")) {
 			t.Errorf("the web search lacks the other line of the fiche, or its title:\n%s", sent[0])
 		}
+	})
+
+	// openspec/specs/web-supplement.
+	t.Run("The two texts of the note do not leave for the web", func(t *testing.T) {
+		f := newSearching(t)
+		id := f.analysedAll(t, first)[0]
+		storetest.SetNoteTexts(t, f.dbPath, f.userID, id, "le zanzibar", "Tu as vu le pangolin.")
+		f.searched(t, 1)
+		sent := f.searches.MessageBodies()
+		if !bytes.Contains(sent[0], []byte("albatrosquestion")) {
+			t.Errorf("the search does not hold the question: the test proves nothing\n%s", sent[0])
+		}
+		wantNoWord(t, sent, "zanzibar", "pangolin")
 	})
 
 	t.Run("the search of one user holds nothing of another's", func(t *testing.T) {

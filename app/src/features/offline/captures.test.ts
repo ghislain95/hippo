@@ -255,6 +255,58 @@ describe('The captures are sent after the item writes, in their order', () => {
   });
 });
 
+describe('A change made while the captures leave waits for one of them at most', () => {
+  /** Two images leaving, the first one held by the server; `release` lets it be accepted. */
+  async function sendingImages() {
+    const item = anItem();
+    const h = await offline([item]);
+    await h.engine.capture(anImage(false, 'a.png'));
+    await h.engine.capture(anImage(false, 'b.png'));
+    await h.engine.idle();
+    const image = h.writes.hold();
+    h.writes.networkOff = false;
+    h.writes.answer(image.answer);
+    h.engine.requestReplay();
+    await h.writes.receivedRequests(1);
+    const release = () => image.release(writeAnswers.created(anItem()));
+    return { h, item, release };
+  }
+  const paths = (h: Harness) => h.writes.requests.map(({ method, path }) => `${method} ${path}`);
+
+  test('A change made while images leave goes before the next one', async () => {
+    const { h, item, release } = await sendingImages();
+    const [first, second] = (await h.captures.all()).map(({ clientId }) => clientId);
+    h.server.fallback = () => answers.noAnswer();
+
+    await createItemWrites(h.engine).setPinned(item.id, true);
+    release();
+    await h.engine.idle();
+
+    expect(paths(h)).toEqual(['POST /api/items', `PATCH /api/items/${item.id}`, 'POST /api/items']);
+    expect([bodies(h)[0], bodies(h)[2]]).toEqual([
+      expect.objectContaining({ client_id: first }),
+      expect.objectContaining({ client_id: second }),
+    ]);
+  });
+
+  test('during a sync it waits for its end, the captures going on', async () => {
+    const { h, item, release } = await sendingImages();
+    const page = h.server.hold();
+    h.server.answer(page.answer);
+    const synced = h.engine.sync();
+
+    await createItemWrites(h.engine).setPinned(item.id, true);
+    release();
+    await h.writes.receivedRequests(2);
+    expect(paths(h)).toEqual(['POST /api/items', 'POST /api/items']);
+
+    page.release(answers.page(lastPage({}, 'T3')));
+    await synced;
+    await h.engine.idle();
+    expect(paths(h).slice(2)).toEqual([`PATCH /api/items/${item.id}`]);
+  });
+});
+
 describe('A capture sent twice makes one item', () => {
   test('A lost answer is sent again unchanged', async () => {
     const h = await offline();
@@ -623,6 +675,42 @@ describe('The images of the queue live with it and leave with it', () => {
 
     expect(listening(h).notices).toEqual([{ kind: 'imageLost' }]);
     expect(listening(h).notices).toEqual([]);
+  });
+});
+
+describe('A refused write is said once', () => {
+  test('before the images leave, which may take minutes', async () => {
+    const item = anItem();
+    const h = await offline([item]);
+    await createItemWrites(h.engine).setPinned(item.id, true);
+    await h.engine.capture(anImage());
+    await h.engine.idle();
+    const image = h.writes.hold();
+    h.writes.networkOff = false;
+    h.writes.answer(writeAnswers.problem(400), image.answer);
+
+    await h.engine.sync();
+    await h.writes.receivedRequests(2);
+    expect(h.refusals).toEqual([[{ kind: 'pin', problemType: 'about:blank' }]]);
+
+    image.release(writeAnswers.created(anItem()));
+    await h.engine.idle();
+    expect(h.refusals).toHaveLength(1);
+  });
+
+  test('even when its row cannot be deleted', async () => {
+    const item = anItem();
+    const h = onFaultyQueue(await offline([item]));
+    await createItemWrites(h.engine).setPinned(item.id, true);
+    await h.engine.idle();
+    h.faults.beforeWrite = h.fail;
+    h.writes.networkOff = false;
+    h.writes.answer(writeAnswers.problem(400));
+
+    h.engine.requestReplay();
+    await h.engine.idle();
+
+    expect(h.refusals).toEqual([[{ kind: 'pin', problemType: 'about:blank' }]]);
   });
 });
 

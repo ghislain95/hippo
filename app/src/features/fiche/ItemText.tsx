@@ -1,21 +1,31 @@
+import { StyleSheet, View } from 'react-native';
+
 import type { components } from '@/api/schema.gen';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { Anchor, useAnchorTitle } from './Anchor';
+import { EditLink } from './EditLink';
 import { isShown, noteTexts } from './texts';
 
 type Item = components['schemas']['Item'];
 
+type Props = {
+  item: Pick<Item, 'kind' | 'user_note'>;
+  onEdit: () => void;
+};
+
 /**
  * The capture note of an item, or the text of a note item (RG-03), whole and selectable: the
- * fiche never cuts it (RG-45).
+ * fiche never cuts it (RG-45). « Modifier » opens the sheet « Ma note »; without a note, the menu
+ * does.
  */
-export function ItemText({ item }: { item: Pick<Item, 'kind' | 'user_note'> }) {
+export function ItemText({ item, onEdit }: Props) {
   const theme = useTheme();
   if (!isShown(item.user_note)) {
     return null;
   }
+  const isNote = item.kind === 'note';
   return (
     <Anchor
       id="note"
@@ -26,7 +36,10 @@ export function ItemText({ item }: { item: Pick<Item, 'kind' | 'user_note'> }) {
         backgroundColor: theme.colors.surface,
       }}
     >
-      <Heading title={item.kind === 'note' ? noteTexts.note : noteTexts.capture} />
+      <View style={[styles.row, { gap: theme.spacing.sm }]}>
+        <Heading title={isNote ? noteTexts.note : noteTexts.capture} />
+        <EditLink label={isNote ? noteTexts.editNote : noteTexts.editCapture} onPress={onEdit} />
+      </View>
       <ThemedText selectable>{item.user_note}</ThemedText>
     </Anchor>
   );
@@ -35,8 +48,24 @@ export function ItemText({ item }: { item: Pick<Item, 'kind' | 'user_note'> }) {
 /** Its own component: the « Sommaire » finds it through the anchor around it. */
 function Heading({ title }: { title: string }) {
   return (
-    <ThemedText ref={useAnchorTitle()} size="callout" weight="semibold" accessibilityRole="header">
+    <ThemedText
+      ref={useAnchorTitle()}
+      size="callout"
+      weight="semibold"
+      accessibilityRole="header"
+      style={styles.heading}
+    >
       {title}
     </ThemedText>
   );
 }
+
+const styles = StyleSheet.create({
+  row: {
+    alignItems: 'center',
+    flexDirection: 'row',
+  },
+  heading: {
+    flex: 1,
+  },
+});

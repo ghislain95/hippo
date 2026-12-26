@@ -47,9 +47,9 @@ func sourceOf(item store.AnalysisQueueItem, src store.ItemSources) (source factc
 }
 
 // withItsItem returns a, the valid analysis of the item itemID of userID, without what its item does
-// not allow: the links of its fiche that the item does not hold, whose number it returns, and the
-// question to search (webQuestion). An item that is gone is left to the write, which writes nothing on
-// it.
+// not allow: the links of its fiche that the item does not hold, whose number it returns, the
+// question to search (webQuestion), and the two texts and the two requests of the capture note
+// (withNoteTexts, noteAsks), which an image has too. An item that is gone is left to the write, which writes nothing on it.
 func (p *Pass) withItsItem(ctx context.Context, userID, itemID string, a store.Analysis) (store.Analysis, int, error) {
 	item, err := p.cfg.Store.ItemForAnalysis(ctx, userID, itemID)
 	var sources store.ItemSources
@@ -62,7 +62,9 @@ func (p *Pass) withItsItem(ctx context.Context, userID, itemID string, a store.A
 	case err != nil:
 		return store.Analysis{}, 0, fmt.Errorf("links of item %s: %w", itemID, err)
 	}
+	a = withNoteTexts(a, item, sources)
 	a.WebQuestion = webQuestion(a.WebQuestion, item, sources)
+	a.Asks = noteAsks(a, item, sources)
 	source, ok := sourceOf(item, sources)
 	if !ok {
 		return a, 0, nil

@@ -60,6 +60,8 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0052](0052-categories-secondaires.md) | Une catégorie principale, et d'autres catégories autour | Accepté | Données, métier |
 | [0053](0053-relier-deux-fiches.md) | Relier deux fiches par une phrase, sans en réécrire aucune | Accepté | IA, données |
 | [0054](0054-couverture-d-un-element.md) | La couverture d'un élément : une petite copie de l'image de sa page | Accepté | Données, backend, appli |
-| [0055](0055-complement-web-a-part.md) | Compléter une fiche par une recherche sur internet, à part | Accepté, amende 0021 | IA, données |
+| [0055](0055-complement-web-a-part.md) | Compléter une fiche par une recherche sur internet, à part | Accepté, amende 0021, amendé par 0061 | IA, données |
 | [0056](0056-dessins-en-images-preparees.md) | Les dessins de l'appli sont des images préparées à l'avance | Accepté | Appli |
 | [0057](0057-barres-flottantes-en-verre.md) | Une seule barre en bas, en verre, et les onglets s'effacent pour lire ou trier | Accepté | Appli |
+| [0059](0059-note-de-capture-consigne.md) | La note de capture commande l'analyse, le contenu jamais | Accepté | IA, données |
+| [0061](0061-demandes-de-la-note.md) | Une note peut demander une recherche ou une comparaison ; seul le passage qui demande peut partir | Accepté, amende 0055 | IA, données |

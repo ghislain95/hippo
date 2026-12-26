@@ -599,12 +599,14 @@ Cadrée avec Ghislain le 17 décembre 2026, en deux moitiés :
 
 RG-03 · RG-37 · RG-39 · RG-41 · ADR-0043
 
-À faire. Demandé et cadré par Ghislain le 25 décembre 2026 : la note écrite au partage est une consigne pour l'IA. Elle peut écarter un sujet, insister sur un autre, ajouter ce que Ghislain sait déjà.
+✅ Terminé le 26 décembre 2026 par le change `capture-note` ([archive](../openspec/changes/archive/2026-12-26-capture-note/proposal.md)) ; règles RG-155 et RG-158, [ADR-0059](adr/0059-note-de-capture-consigne.md) et [ADR-0061](adr/0061-demandes-de-la-note.md). Le NAS se met à jour d'abord, sans batch en cours, puis l'appli se réinstalle. Demandé et cadré par Ghislain le 25 décembre 2026 : la note écrite au partage est une consigne pour l'IA. Elle peut écarter un sujet, insister sur un autre, ajouter ce que Ghislain sait déjà.
 
 - Ce qui est écarté tient en une ligne dans la fiche et reste dans la transcription ; la seconde passe ne le ramène pas.
 - Ce que Ghislain ajoute est marqué « Noté par toi ».
 - Seule sa note commande, jamais un texte trouvé dans le contenu.
-- Jeu de test d'abord ; essais payants plafonnés à 1 $.
+- Élargi par Ghislain le 26 décembre 2026 : la note peut aussi demander une recherche sur internet ou une comparaison avec d'autres fiches, et elle se modifie depuis la fiche. Chaque origine (la source, internet, ses autres fiches, sa note) se voit dans la fiche.
+- Jeu de test d'abord ; essais payants : 0,80 $ sur 1,50 $ accordés.
+- Reste pour la prochaine version du prompt : un résumé en trop à la fin de certaines recettes, et une perte vue dans un essai sur trois du cas 10 ([jeu de test](prompt/eval-set.md#lessai-de-la-note-de-capture)).
 
 ### E7-07 — Publications Reddit · M
 
@@ -614,6 +616,15 @@ Demandé par Ghislain le 26 décembre 2026 : une publication Reddit partagée ne
 
 - Le titre abrégé et la communauté sont lus dans l'adresse, sans ouvrir la publication : change `reddit-posts`, ✅ le 26 décembre 2026.
 - L'aperçu fait par l'iPhone au partage est montré dans la fiche et lu par l'IA, jamais pour un élément privé (RG-12) : change `link-preview`, à faire, à essayer d'abord au simulateur.
+
+### E7-08 — Personnaliser une fiche · à estimer
+
+RG-03 · RG-41 · RG-60 · RG-63 · RG-78 · RG-145
+
+À cadrer. Idée de Ghislain, 26 décembre 2026 : modifier une fiche, modifier son titre, l'annoter, et plus largement personnaliser ce que l'IA a écrit.
+
+- Déjà possible : corriger le type, les catégories et les tags (RG-60), écrire des annotations (RG-78).
+- À trancher avec Ghislain : ce que devient un texte modifié à la main quand l'élément est réanalysé, comment la fiche montre ce qui vient de Ghislain et non de l'IA, si une annotation peut s'accrocher à un passage, et ce que « personnaliser » couvre d'autre.
 
 ## E8 — Veille (V2)
 

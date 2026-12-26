@@ -72,6 +72,14 @@ func newAnalysisEnv(t *testing.T) *analysisEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
+	asked, err := prompt.LoadAsked()
+	if err != nil {
+		t.Fatal(err)
+	}
+	compare, err := prompt.LoadCompare()
+	if err != nil {
+		t.Fatal(err)
+	}
 	paris, err := capture.LoadParis()
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +98,7 @@ func newAnalysisEnv(t *testing.T) *analysisEnv {
 	return &analysisEnv{
 		st: st, path: path, clock: clock, follow: follow, ai: ai, userID: userID, logs: logs,
 		opts: analysisOptions{
-			Store: st, Analyzer: ai, Model: "claude-haiku-5-5", Prompt: p, Related: related, Web: web, BudgetUSD: 5,
+			Store: st, Analyzer: ai, Model: "claude-haiku-5-5", Prompt: p, Related: related, Web: web, Asked: asked, Compare: compare, BudgetUSD: 5,
 			Prices:   analysis.Prices{InputPerMTok: 1, OutputPerMTok: 5},
 			Schedule: daily, Location: paris, Assets: assets, Temp: tmp,
 			Copier: newHeavyTurn().copier(imagecopy.NewCopier([]string{os.Args[0], imagecopy.ChildCommand}, imagecopy.DefaultLimits())),
@@ -345,6 +353,31 @@ func TestStartFollowUp(t *testing.T) {
 		item, err := e.st.Item(t.Context(), e.userID, id)
 		if err != nil || item.WebSupplement == nil || item.WebSupplement.Sentences[0].Text != "Orane est libre." {
 			t.Errorf("supplement %+v, %v; want the sentence found\n%s", item.WebSupplement, err, e.logs)
+		}
+	})
+
+	t.Run("the follow-up searches the web for what a capture note asks", func(t *testing.T) {
+		e := newAnalysisEnv(t)
+		id, note := e.waiting(t), "Cherche le prix"
+		if _, err := e.st.EditItem(t.Context(), e.userID, id, store.ItemEdit{UserNote: store.Change[string]{Set: true, Value: &note}}); err != nil {
+			t.Fatal(err)
+		}
+		result := e.validResult(t, id)
+		result.ToolCalls[0].Input = bytes.Replace(result.ToolCalls[0].Input, []byte(`"note_search":null`), []byte(`"note_search":"Quel est le prix d'Orane ?"`), 1)
+		e.ai.ScriptMessages(analysistest.Answered(result), analysistest.Answered(analysis.Result{
+			StopReason: "end_turn", Usage: analysis.Usage{Input: 100, Output: 10, WebSearches: 1},
+			Blocks: []analysis.TextBlock{{Text: "Orane est gratuit.", Citations: []analysis.Citation{{URL: "https://orane.example/prix", CitedText: "Orane est gratuit"}}}},
+		}))
+		pass, _ := e.startPass(t)
+		e.follow.Wait(t)
+		if _, err := pass.Analyze(t.Context(), e.userID, id); err != nil {
+			t.Fatal(err)
+		}
+		e.follow.Fire()
+		e.follow.Wait(t)
+		item, err := e.st.Item(t.Context(), e.userID, id)
+		if err != nil || len(item.Requests) != 1 || item.Requests[0].State != store.RequestAnswered {
+			t.Errorf("requests %+v, %v; want the search answered\n%s", item.Requests, err, e.logs)
 		}
 	})
 

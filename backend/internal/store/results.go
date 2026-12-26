@@ -132,8 +132,16 @@ type Analysis struct {
 	// WebQuestion is what to search on the internet to complete the fiche, nil for nothing (RG-34). It
 	// is left out when the capture note is no longer the one of the request: SentNote for a direct call,
 	// nil for none; NewBatch.Notes told that of a batch.
-	WebQuestion   *string
-	SentNote      *string
+	WebQuestion *string
+	SentNote    *string
+	// NoteLeftOut is what the capture note made the AI leave out of the fiche, NoteAdded what the note adds
+	// to the content (RG-155), each on one line, nil for nothing. CheckedNote is the capture note that
+	// NoteAdded was checked against, nil for none.
+	NoteLeftOut, NoteAdded *string
+	CheckedNote            *string
+	// Asks are what the capture note asks to search and to compare, one of each kind at most (RG-158): the
+	// analysis found their passages in CheckedNote. A search among them takes the place of WebQuestion.
+	Asks          []NoteAsk
 	Title         string
 	FicheJSON     json.RawMessage
 	SearchText    string // the fiche flattened (ADR-0007)
@@ -153,6 +161,10 @@ type AnalysisWrite struct {
 	// LeftOutCategories is the number of other categories of the response that were left out, 0 when
 	// the user's own were kept.
 	LeftOutCategories int
+	// NoteLeftOut and NoteAdded tell which of the two texts of the capture note the item now has.
+	NoteLeftOut, NoteAdded bool
+	// Asked are the kinds of the requests of the response that the item now has, sent or not (RG-158).
+	Asked []string
 }
 
 // resultTarget is where a result comes from, and so which items it may be written on (design
@@ -206,6 +218,7 @@ func (r resultTarget) clearArg() any { return boolInt(r.direct) }
 
 // lockedItem is the state of an item read under the write transaction of its result.
 type lockedItem struct {
+	kind       string
 	attempts   int64
 	lastError  sql.Null[string]
 	retried    bool
@@ -227,6 +240,26 @@ func (i lockedItem) readAnotherNote(target resultTarget, a Analysis) bool {
 	return i.note.Valid != (a.SentNote != nil) || i.note.Valid && i.note.V != *a.SentNote
 }
 
+// sentNoNote tells whether the request that a answers for target surely held no capture note: nothing was
+// left out for one then. The text of an item of kind note is its content. A batch keeps no note: that of
+// an item which got one since is not known.
+func (i lockedItem) sentNoNote(target resultTarget, a Analysis) bool {
+	switch {
+	case i.kind == "note":
+		return true
+	case target.direct:
+		return a.SentNote == nil
+	default:
+		return !i.note.Valid && !i.noteChanged
+	}
+}
+
+// isCheckedNote tells whether the capture note of i is still the one that a.NoteAdded was checked against,
+// and where the passages of a.Asks were found.
+func (i lockedItem) isCheckedNote(a Analysis) bool {
+	return i.kind != "note" && i.note.Valid && a.CheckedNote != nil && i.note.V == *a.CheckedNote
+}
+
 // corrected tells whether the user corrected field, one of the edited* fields, by hand (RG-60).
 func (i lockedItem) corrected(field string) bool { return slices.Contains(i.userEdited, field) }
 
@@ -243,10 +276,10 @@ func lockItem(ctx context.Context, tx *sql.Tx, userID, itemID string, target res
 	)
 	err := tx.QueryRowContext(ctx,
 		`SELECT `+inTarget+`, deleted_at IS NOT NULL, status = 'failed', attempts, last_error, incomplete_retried, type_id,
-		   category_id, user_edited, is_private, user_note, note_changed
+		   category_id, user_edited, is_private, user_note, note_changed, kind
 		 FROM items WHERE user_id = ? AND id = ?`, append(target.targetArgs(), userID, itemID)...).Scan(
 		&matches, &deleted, &failed, &item.attempts, &item.lastError, &item.retried, &item.typeID, &item.categoryID, &userEdited, &item.private,
-		&item.note, &item.noteChanged)
+		&item.note, &item.noteChanged, &item.kind)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return lockedItem{}, SettledNotSubmitted, nil
@@ -428,7 +461,9 @@ type Provenance struct {
 // proposed category's parent corrected and its normalised name matched or created (RG-53 to
 // RG-57, RG-59), the other categories resolved on the final main one (suitingCategories, RG-50), the
 // subjects replaced and the question too, none when the capture note is no longer the one of the request
-// (RG-34), the tags reused or created (RG-58), each new row with its own change_seq;
+// (RG-34), the two texts of the note replaced, by null when there is none (RG-155): what it left out is
+// dropped when the request surely held no note, what it adds when the note is no longer CheckedNote, its
+// requests written as writeAsks says (RG-158), the tags reused or created (RG-58), each new row with its own change_seq;
 // nothing existing is changed (RG-56). A field of user_edited keeps its value and proposes
 // nothing (RG-61). The item gets status analyzed, the model, prompt and envelope versions of
 // its batch row (RG-64), and its failure counters reset. When it already had a fiche, its
@@ -533,6 +568,21 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, itemID st
 	if item.readAnotherNote(target, a) {
 		a.WebQuestion = nil
 	}
+	if item.sentNoNote(target, a) {
+		a.NoteLeftOut = nil
+	}
+	if !item.isCheckedNote(a) {
+		a.NoteAdded = nil
+	}
+	var asked []string
+	if asks, change := item.asksOf(target, a); change {
+		if asked, err = writeAsks(ctx, tx, userID, itemID, asks, now); err != nil {
+			return AnalysisWrite{}, err
+		}
+		if slices.Contains(asked, RequestWeb) {
+			a.WebQuestion = nil // one analysis brings one search at most
+		}
+	}
 	if err := replaceSubjects(ctx, tx, userID, itemID, a.Subjects); err != nil {
 		return AnalysisWrite{}, err
 	}
@@ -563,13 +613,13 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, itemID st
 	result, err := tx.ExecContext(ctx,
 		`UPDATE items SET status = 'analyzed', `+clearBatch+`type_id = ?, category_id = ?, title = ?, fiche_json = ?,
 		   search_text = ?, language = ?, freshness = ?, content_ok = ?, content_issue = ?, model = ?, prompt_version = ?,
-		   envelope_version = ?, schema_version = ?, web_question = ?, analyzed_at = ?, updated_at = ?, attempts = 0, last_error = NULL,
+		   envelope_version = ?, schema_version = ?, web_question = ?, note_left_out = ?, note_added = ?, analyzed_at = ?, updated_at = ?, attempts = 0, last_error = NULL,
 		   incomplete_retried = 0, read_progress = CASE WHEN fiche_json IS NULL THEN read_progress ELSE 0 END,
 		   change_seq = ?`+targetWhere,
 		append([]any{
 			target.clearArg(), typeID, categoryID, a.Title, string(a.FicheJSON), a.SearchText, a.Language, a.Freshness,
 			boolInt(a.ContentOK), a.ContentIssue, p.Model, p.PromptVersion, p.EnvelopeVersion, a.SchemaVersion,
-			a.WebQuestion, analyzedAt, date, seq,
+			a.WebQuestion, a.NoteLeftOut, a.NoteAdded, analyzedAt, date, seq,
 		}, target.whereArgs(userID, itemID)...)...)
 	if err != nil {
 		return AnalysisWrite{}, fmt.Errorf("write item: %w", err)
@@ -585,7 +635,10 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, itemID st
 	if _, err := raiseItemCost(ctx, tx, userID, itemID, target.costUSD); err != nil {
 		return AnalysisWrite{}, err
 	}
-	return AnalysisWrite{Settlement: SettledAnalyzed, LeftOutCategories: leftOut}, nil
+	return AnalysisWrite{
+		Settlement: SettledAnalyzed, LeftOutCategories: leftOut, NoteLeftOut: a.NoteLeftOut != nil, NoteAdded: a.NoteAdded != nil,
+		Asked: asked,
+	}, nil
 }
 
 // latestAnalysisQuery reads the latest analysis date of a user, tombstones included, from the

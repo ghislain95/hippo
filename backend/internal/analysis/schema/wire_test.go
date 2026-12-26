@@ -213,8 +213,8 @@ func TestWireDescriptions(t *testing.T) {
 			t.Errorf("%s: type %v, description %q; want a string that may be empty", path, described[path]["type"], description)
 		}
 	})
-	if nullable < 14 {
-		t.Errorf("%d strings or null, want 14 at least", nullable)
+	if nullable < 18 {
+		t.Errorf("%d strings or null, want 18 at least", nullable)
 	}
 	for path, want := range map[string]string{
 		"/title":         "Titre clair et informatif, en français sauf nom propre ou titre officiel. Pas de titre racoleur. Jamais vide. 160 caractères au plus.",
@@ -244,8 +244,8 @@ func TestWireOrder(t *testing.T) {
 	raw := string(wire(t))
 	for _, members := range [][]string{
 		{
-			"type", "category", "secondary_category_ids", "tags", "subjects", "title", "fiche", "language", "freshness", "content_ok",
-			"content_issue", "web_question",
+			"type", "category", "secondary_category_ids", "note_left_out", "note_added", "note_search", "note_compare", "tags", "subjects",
+			"title", "fiche", "language", "freshness", "content_ok", "content_issue", "web_question",
 		},
 		{"template", "tldr", "key_changes", "details", "versions", "pitfalls", "links"},
 		{"heading", "code", "body"},

@@ -1,4 +1,5 @@
-import { TextInput } from 'react-native';
+import type { Ref } from 'react';
+import { TextInput, type TextInputInstance } from 'react-native';
 
 import { useTheme } from './theme/useTheme';
 
@@ -18,6 +19,8 @@ type Props = {
   autoFocus?: boolean;
   /** Keeps its text, which cannot be changed (a capture being kept). */
   disabled: boolean;
+  /** To give it the focus, or to place its cursor. */
+  ref?: Ref<TextInputInstance>;
 };
 
 /** A text of several lines of a sheet, written or dictated with the iOS keyboard. */
@@ -30,10 +33,12 @@ export function TextArea({
   rows: [min, max],
   autoFocus = false,
   disabled,
+  ref,
 }: Props) {
   const theme = useTheme();
   return (
     <TextInput
+      ref={ref}
       accessibilityLabel={label}
       accessibilityHint={error ?? undefined}
       value={value}

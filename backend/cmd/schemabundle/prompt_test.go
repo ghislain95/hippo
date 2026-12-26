@@ -58,8 +58,8 @@ func TestPromptCopy(t *testing.T) {
 			t.Errorf("fixed part does not span the whole fence: starts %.30q, ends %.30q",
 				copied.Fixed, copied.Fixed[max(0, len(copied.Fixed)-30):])
 		}
-		if copied.PromptVersion != 13 {
-			t.Errorf("prompt_version = %d, want 13", copied.PromptVersion)
+		if copied.PromptVersion != 14 {
+			t.Errorf("prompt_version = %d, want 14", copied.PromptVersion)
 		}
 	})
 
@@ -102,13 +102,13 @@ func TestPromptCopy(t *testing.T) {
 	}{
 		{
 			name:    "a missing version fails",
-			mutate:  func(s string) string { return strings.Replace(s, "`prompt_version = 13`", "`version 4`", 1) },
+			mutate:  func(s string) string { return strings.Replace(s, "`prompt_version = 14`", "`version 4`", 1) },
 			message: "prompt_version",
 		},
 		{
 			name: "two versions fail",
 			mutate: func(s string) string {
-				return strings.Replace(s, "- **Modèle**", "- `prompt_version = 13`\n- **Modèle**", 1)
+				return strings.Replace(s, "- **Modèle**", "- `prompt_version = 14`\n- **Modèle**", 1)
 			},
 			message: "prompt_version",
 		},
@@ -163,7 +163,8 @@ func TestRunPromptCheck(t *testing.T) {
 			"-schemas", schemasDir, "-examples", examplesDir, "-out", bundleFile, "-openapi-out", openAPIFile,
 			"-prompt", promptFile, "-prompt-out", promptOut, "-edition", editionDir, "-edition-out", editionOutFile,
 			"-screen", screenDir, "-screen-out", screenOutFile,
-			"-related", relatedDir, "-related-out", relatedOutFile, "-web", webDir, "-web-out", webOutFile, "-check",
+			"-related", relatedDir, "-related-out", relatedOutFile, "-web", webDir, "-web-out", webOutFile,
+			"-asked", askedDir, "-asked-out", askedOutFile, "-compare", compareDir, "-compare-out", compareOutFile, "-check",
 		}
 	}
 
@@ -193,6 +194,7 @@ func TestRunPromptCheck(t *testing.T) {
 			"-prompt", promptFile, "-prompt-out", out, "-edition", editionDir, "-edition-out", filepath.Join(dir, "edition.json"),
 			"-screen", screenDir, "-screen-out", filepath.Join(dir, "screen.json"),
 			"-related", relatedDir, "-related-out", filepath.Join(dir, "related.json"), "-web", webDir, "-web-out", filepath.Join(dir, "web.json"),
+			"-asked", askedDir, "-asked-out", filepath.Join(dir, "asked.json"), "-compare", compareDir, "-compare-out", filepath.Join(dir, "compare.json"),
 		}, &bytes.Buffer{})
 		if err != nil {
 			t.Fatalf("run: %v", err)

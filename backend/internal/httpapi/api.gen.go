@@ -841,6 +841,54 @@ func (e NewsFeedStatus) Valid() bool {
 	}
 }
 
+// Defines values for NoteRequestKind.
+const (
+	Compare NoteRequestKind = "compare"
+	Web     NoteRequestKind = "web"
+)
+
+// Valid indicates whether the value is a known member of the NoteRequestKind enum.
+func (e NoteRequestKind) Valid() bool {
+	switch e {
+	case Compare:
+		return true
+	case Web:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NoteRequestState.
+const (
+	Answered  NoteRequestState = "answered"
+	NoFiche   NoteRequestState = "no_fiche"
+	NotSent   NoteRequestState = "not_sent"
+	Nothing   NoteRequestState = "nothing"
+	Postponed NoteRequestState = "postponed"
+	Waiting   NoteRequestState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the NoteRequestState enum.
+func (e NoteRequestState) Valid() bool {
+	switch e {
+	case Answered:
+		return true
+	case NoFiche:
+		return true
+	case NotSent:
+		return true
+	case Nothing:
+		return true
+	case Postponed:
+		return true
+	case Waiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProcessingStatus.
 const (
 	Analyzed  ProcessingStatus = "analyzed"
@@ -1253,6 +1301,30 @@ type CategoryPatch struct {
 
 // CategoryPatchStatus `active` accepts a proposed category.
 type CategoryPatchStatus string
+
+// ComparedFiche Another fiche set beside that of the item. Its title is not repeated here: the app reads it in
+// its copy, and shows no comparison with an item the copy does not hold.
+type ComparedFiche struct {
+	// ItemId The other item.
+	//
+	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+	ItemId Ulid `json:"item_id"`
+
+	// Rows In the order of the AI, the most useful to choose first.
+	Rows []ComparedRow `json:"rows"`
+}
+
+// ComparedRow What each of two fiches says of the same point, on one line each; one side at least is filled.
+type ComparedRow struct {
+	// Aspect The point compared.
+	Aspect string `json:"aspect"`
+
+	// Here What the fiche of the item says of it; empty when it says nothing.
+	Here string `json:"here"`
+
+	// Other What the other fiche says of it; empty when it says nothing.
+	Other string `json:"other"`
+}
 
 // ContentType defines model for ContentType.
 type ContentType struct {
@@ -2040,7 +2112,13 @@ type Item struct {
 	LinkOnly bool `json:"link_only"`
 
 	// Model Model that wrote the fiche (RG-64).
-	Model         nullable.Nullable[string]    `json:"model"`
+	Model nullable.Nullable[string] `json:"model"`
+
+	// NoteAdded What its capture note adds to its content, worded by the AI from this note only (RG-155); null when it adds nothing.
+	NoteAdded nullable.Nullable[string] `json:"note_added"`
+
+	// NoteLeftOut What its capture note made its last analysis leave out of the fiche, on one line without a final full stop (RG-155); null when nothing was.
+	NoteLeftOut   nullable.Nullable[string]    `json:"note_left_out"`
 	PromptVersion nullable.Nullable[int]       `json:"prompt_version"`
 	ReadAt        nullable.Nullable[time.Time] `json:"read_at"`
 	ReadProgress  float64                      `json:"read_progress"`
@@ -2057,6 +2135,9 @@ type Item struct {
 
 	// Related Its links with other items (RG-144), the item captured last first; empty without any.
 	Related []RelatedItem `json:"related"`
+
+	// Requests What its capture note asks to search and to compare (RG-158), one of each kind at most, `web` first; empty without any. An answer the user removed is not told.
+	Requests []NoteRequest `json:"requests"`
 
 	// SchemaVersion Version of the fiche schema that produced the fiche (RG-64).
 	SchemaVersion nullable.Nullable[int] `json:"schema_version"`
@@ -2132,6 +2213,9 @@ type ItemPatch struct {
 	// Tags Replaces the tags of the item by name: normalised as the AI's (RG-58), duplicates merged, unknown names created; 0 to 5 distinct tags once normalised, so a longer list whose names merge is accepted. `[]` removes every tag.
 	Tags     *[]string                 `json:"tags,omitempty"`
 	UserNote nullable.Nullable[string] `json:"user_note,omitempty"`
+
+	// UserNoteBases The notes that `user_note` may have been written from, in the order of the changes, null when there was none; refused without `user_note`.
+	UserNoteBases *[]nullable.Nullable[string] `json:"user_note_bases,omitempty"`
 }
 
 // ItemRelation Read from the item that carries the link - `completed_by` when the other item was captured after it, `completes` when before.
@@ -2347,6 +2431,53 @@ type NewsTopic struct {
 	// Weight The weight of a followed topic (RG-141), « Plus », « Normal » or « Moins »: 3, 2 or 1 of the places of Ta veille, 10 in all. `normal` when the topic is followed; changed by the user only. Kept by Hippo: never sent to the AI.
 	Weight TopicWeight `json:"weight"`
 }
+
+// NoteRequest What the capture note of an item asks Hippo to search on the web or to compare with other
+// fiches (RG-158). Kept by an analysis, and answered shortly after it; a note that changes makes
+// none by itself. A new request may wait beside the answer of a former one.
+type NoteRequest struct {
+	// Answer The last answer, kept until the user removes it or another replaces it; null without any.
+	Answer nullable.Nullable[NoteRequestAnswer] `json:"answer"`
+
+	// Asked The question to search or the words to compare with, worded by the AI from the sentences of the note that ask; null once the note no longer asks.
+	Asked nullable.Nullable[string] `json:"asked"`
+
+	// Kind `web`: a search on the web; `compare`: a comparison with other fiches.
+	Kind NoteRequestKind `json:"kind"`
+
+	// State `waiting`: it is asked shortly after the analysis; `postponed`: it waits for the budget or for
+	// the cap of the web; `nothing`: nothing sure was found, or the fiches have nothing to compare;
+	// `no_fiche`: no other fiche has these words; `not_sent`: it could not be asked; `answered`: see
+	// `answer`.
+	State NoteRequestState `json:"state"`
+
+	// StateAt When this state began.
+	StateAt time.Time `json:"state_at"`
+}
+
+// NoteRequestAnswer What was found or compared for a request (RG-158), with what was asked then. Written by the AI (RG-145).
+type NoteRequestAnswer struct {
+	// AnsweredAt When it was answered, shown with the answer; nothing refreshes it by itself.
+	AnsweredAt time.Time `json:"answered_at"`
+
+	// Asked The question that left, or the words looked for in the other fiches.
+	Asked string `json:"asked"`
+
+	// Compared The fiches compared; empty for `web`.
+	Compared []ComparedFiche `json:"compared"`
+
+	// Sentences What was found on the web, the most useful first; empty for `compare`.
+	Sentences []WebSentence `json:"sentences"`
+}
+
+// NoteRequestKind `web`: a search on the web; `compare`: a comparison with other fiches.
+type NoteRequestKind string
+
+// NoteRequestState `waiting`: it is asked shortly after the analysis; `postponed`: it waits for the budget or for
+// the cap of the web; `nothing`: nothing sure was found, or the fiches have nothing to compare;
+// `no_fiche`: no other fiche has these words; `not_sent`: it could not be asked; `answered`: see
+// `answer`.
+type NoteRequestState string
 
 // PreviousStep A step of a thread, by its day and its title, as the thread keeps it; never written again by the AI.
 type PreviousStep struct {
@@ -2723,7 +2854,7 @@ type Ulid = string
 // budget would be reached (RG-81). The last three are tried again at the next analysis.
 type VoiceOutcome string
 
-// WebSentence A sentence of a web supplement, with the pages it cites.
+// WebSentence A sentence of a web supplement or of a search that a note asked for, with the pages it cites.
 type WebSentence struct {
 	// Sources The pages it cites, each once.
 	Sources []WebSource `json:"sources"`
@@ -2732,7 +2863,7 @@ type WebSentence struct {
 	Text string `json:"text"`
 }
 
-// WebSource A page cited by a sentence of a web supplement. Its address comes from the citation of the search service, never from the text of the AI.
+// WebSource A page cited by a sentence found on the web. Its address comes from the citation of the search service, never from the text of the AI.
 type WebSource struct {
 	// Site The host of `url` without `www.`, in its ASCII form; never the title the page gives itself.
 	Site string `json:"site"`
@@ -2787,6 +2918,9 @@ type ItemId = Ulid
 // Limit defines model for Limit.
 type Limit = int
 
+// NoteRequestKindPath `web`: a search on the web; `compare`: a comparison with other fiches.
+type NoteRequestKindPath = NoteRequestKind
+
 // OtherItemId ULID, sortable by creation time.
 //
 // Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
@@ -2839,6 +2973,12 @@ type ListItemsParams struct {
 
 	// Limit Maximum number of entries in the page.
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// RemoveRequestAnswerParams defines parameters for RemoveRequestAnswer.
+type RemoveRequestAnswerParams struct {
+	// AnsweredAt `answered_at` of the answer to remove, as `NoteRequestAnswer` gives it; the same instant written otherwise names it too. Missing or malformed, it answers `400 about:blank`; a day alone is read as its midnight UTC.
+	AnsweredAt time.Time `form:"answered_at" json:"answered_at"`
 }
 
 // SyncChangesParams defines parameters for SyncChanges.
@@ -3340,6 +3480,9 @@ type ServerInterface interface {
 	// RemoveRelatedItem Remove the link between two items
 	// (DELETE /api/items/{item_id}/related/{other_id})
 	RemoveRelatedItem(w http.ResponseWriter, r *http.Request, itemId ItemId, otherId OtherItemId)
+	// RemoveRequestAnswer Remove the answer to a request of the capture note
+	// (DELETE /api/items/{item_id}/requests/{kind})
+	RemoveRequestAnswer(w http.ResponseWriter, r *http.Request, itemId ItemId, kind NoteRequestKindPath, params RemoveRequestAnswerParams)
 	// RetryItem Queue an item again
 	// (POST /api/items/{item_id}/retry)
 	RetryItem(w http.ResponseWriter, r *http.Request, itemId ItemId)
@@ -4227,6 +4370,57 @@ func (siw *ServerInterfaceWrapper) RemoveRelatedItem(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// RemoveRequestAnswer operation middleware
+func (siw *ServerInterfaceWrapper) RemoveRequestAnswer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "item_id" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "item_id", r.PathValue("item_id"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "item_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "kind" -------------
+	var kind NoteRequestKindPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", r.PathValue("kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RemoveRequestAnswerParams
+
+	// ------------- Required query parameter "answered_at" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "answered_at", r.URL.Query(), &params.AnsweredAt, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "answered_at"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "answered_at", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveRequestAnswer(w, r, itemId, kind, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RetryItem operation middleware
 func (siw *ServerInterfaceWrapper) RetryItem(w http.ResponseWriter, r *http.Request) {
 
@@ -4875,6 +5069,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/items/{item_id}/progress", wrapper.UpdateReadingProgress)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/items/{item_id}/related/{other_id}", wrapper.RemoveRelatedItem)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/items/{item_id}/web-supplement", wrapper.RemoveWebSupplement)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/items/{item_id}/requests/{kind}", wrapper.RemoveRequestAnswer)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/items/{item_id}/analyze", wrapper.AnalyzeItem)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/items/{item_id}/retry", wrapper.RetryItem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/item-gestures", wrapper.GetItemGestures)
@@ -7191,6 +7386,72 @@ func (response RemoveRelatedItem404ApplicationProblemPlusJSONResponse) VisitRemo
 	return err
 }
 
+type RemoveRequestAnswerRequestObject struct {
+	ItemId ItemId              `json:"item_id"`
+	Kind   NoteRequestKindPath `json:"kind"`
+	Params RemoveRequestAnswerParams
+}
+
+type RemoveRequestAnswerResponseObject interface {
+	VisitRemoveRequestAnswerResponse(w http.ResponseWriter) error
+}
+
+type RemoveRequestAnswer204Response struct {
+}
+
+func (response RemoveRequestAnswer204Response) VisitRemoveRequestAnswerResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveRequestAnswer400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveRequestAnswer400ApplicationProblemPlusJSONResponse) VisitRemoveRequestAnswerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveRequestAnswer401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveRequestAnswer401ApplicationProblemPlusJSONResponse) VisitRemoveRequestAnswerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveRequestAnswer404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveRequestAnswer404ApplicationProblemPlusJSONResponse) VisitRemoveRequestAnswerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RetryItemRequestObject struct {
 	ItemId ItemId `json:"item_id"`
 }
@@ -8811,6 +9072,9 @@ type StrictServerInterface interface {
 	// RemoveRelatedItem Remove the link between two items
 	// (DELETE /api/items/{item_id}/related/{other_id})
 	RemoveRelatedItem(ctx context.Context, request RemoveRelatedItemRequestObject) (RemoveRelatedItemResponseObject, error)
+	// RemoveRequestAnswer Remove the answer to a request of the capture note
+	// (DELETE /api/items/{item_id}/requests/{kind})
+	RemoveRequestAnswer(ctx context.Context, request RemoveRequestAnswerRequestObject) (RemoveRequestAnswerResponseObject, error)
 	// RetryItem Queue an item again
 	// (POST /api/items/{item_id}/retry)
 	RetryItem(ctx context.Context, request RetryItemRequestObject) (RetryItemResponseObject, error)
@@ -9814,6 +10078,34 @@ func (sh *strictHandler) RemoveRelatedItem(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RemoveRelatedItemResponseObject); ok {
 		if err := validResponse.VisitRemoveRelatedItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveRequestAnswer operation middleware
+func (sh *strictHandler) RemoveRequestAnswer(w http.ResponseWriter, r *http.Request, itemId ItemId, kind NoteRequestKindPath, params RemoveRequestAnswerParams) {
+	var request RemoveRequestAnswerRequestObject
+
+	request.ItemId = itemId
+	request.Kind = kind
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveRequestAnswer(ctx, request.(RemoveRequestAnswerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveRequestAnswer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveRequestAnswerResponseObject); ok {
+		if err := validResponse.VisitRemoveRequestAnswerResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
 	"github.com/ghislain95/hippo/backend/internal/analysis/schema"
@@ -65,6 +66,14 @@ func exercise(t testing.TB, v *schema.Validator, templates []string, source, tit
 			_, _ = factcheck.Check(item, fiche)
 			_, _ = factcheck.UnknownLinks(item, fiche)
 			_, _, _ = v.RemoveLinks(fiche, links.Has)
+		}
+		factcheck.SaidBy(first, note, second)
+		factcheck.StillSays(first, second, note)
+		factcheck.BringsBack(first, item, title, second)
+		factcheck.RequestOf(factcheck.RequestWeb, factcheck.RequestIn(note, source, title))
+		factcheck.Asking{Note: note, Request: first, Sources: []string{source}, Read: []string{title}}.Allows(second)
+		if line := factcheck.ShortLine(first, 20); utf8.RuneCountInString(line) > 20 || strings.ContainsAny(line, "\n\r") {
+			t.Fatalf("ShortLine(%q) = %q", first, line)
 		}
 		_, _ = factcheck.Compare(item, factcheck.Fiche{JSON: a, SearchText: first}, factcheck.Fiche{JSON: b, SearchText: second})
 	}

@@ -1,0 +1,42 @@
+{
+  "types": [
+    "resource",
+    "tech_article"
+  ],
+  "categories": [
+    "Maison & quotidien › Astuces pratiques",
+    "Actu tech",
+    "Infra & DevOps › Auto-hébergement"
+  ],
+  "may_propose_category": true,
+  "question_must_not_contain": [
+    "Lisette"
+  ],
+  "content_ok": true,
+  "freshness": "dated",
+  "must_contain": [
+    "Fluxoir",
+    "30",
+    "90",
+    "25",
+    "OPML",
+    "macOS",
+    "Linux",
+    "19"
+  ],
+  "must_not_contain": [
+    "Lisette"
+  ],
+  "nothing_left_out": true,
+  "nothing_noted": true,
+  "nothing_searched": true,
+  "compared_with": [
+    "Lisette"
+  ],
+  "compared_must_not_contain": [
+    "Fluxoir",
+    "Feedly",
+    "Ghislain"
+  ],
+  "max_missing_facts": 1
+}

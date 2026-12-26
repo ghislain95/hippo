@@ -52,12 +52,35 @@ type ItemEdit struct {
 	// UserNote is the capture note, or the text of a note item, trimmed by the caller;
 	// cleared, none, which a note item refuses (ErrEmptyNote).
 	UserNote Change[string]
+	// RebaseNote computes the note to write from stored, the one the item has, UserNote being written from a
+	// former one (RG-04, capture-note design D21), at the time of the change; nil writes UserNote. The rule
+	// belongs to the capture domain; the store runs it in the transaction that reads the note.
+	RebaseNote func(stored *string, now time.Time) *string
 	// IsPrivate changes the privacy flag (RG-14).
 	IsPrivate *bool
 	// ProvisionalTitle computes the title of an item never analysed from its kind, its new
 	// note and its creation date (RG-26); false keeps the current title. Called only when the
 	// note changes and analyzed_at is NULL; nil keeps the title.
 	ProvisionalTitle func(kind string, note *string, createdAt time.Time) (string, bool)
+	// SaysAddition tells whether note, the new one, still says added, what former, the one it replaces, added
+	// to the content (Item.NoteAdded): else the edit empties it (RG-155, capture-note design D7). Called only
+	// when the note changes, is not cleared and the item has an addition; nil empties it.
+	SaysAddition func(added, former, note string) bool
+	// StillAsks tells whether note, the new one, still asks passage, what former, the one it replaces, asked for
+	// a request of kind: else the edit cancels this request (RG-158, capture-note design D17). Called only when
+	// the note changes and is not cleared; nil cancels every request. An edit never makes one.
+	StillAsks func(kind, passage, former, note string) bool
+}
+
+// stillAsks tells whether note, the new capture note, still asks passage, which former asked.
+func (e ItemEdit) stillAsks(kind, passage string, former, note *string) bool {
+	return former != nil && note != nil && e.StillAsks != nil && e.StillAsks(kind, passage, *former, *note)
+}
+
+// keepsAddition tells whether note, the new capture note, still says added, which former added. An addition
+// without a former note is not theirs.
+func (e ItemEdit) keepsAddition(added string, former, note *string) bool {
+	return former != nil && note != nil && e.SaysAddition != nil && e.SaysAddition(added, *former, *note)
 }
 
 // Fields of user_edited this edit may add, in the order they are added (RG-60).
@@ -72,7 +95,9 @@ var editedOrder = []string{editedContentType, editedCategory, editedTags}
 // category and the others are one value, category (ADR-0052, filing.after). Missing tags are
 // created, each with its own change_seq, only when the set changes. A body that changes nothing writes nothing;
 // otherwise the item gets one new change_seq and updated_at. When the note changes and the item
-// was never analysed, its title is recomputed by edit.ProvisionalTitle (RG-26). Checking Privé
+// was never analysed, its title is recomputed by edit.ProvisionalTitle (RG-26); when it no longer says
+// what it added, by edit.SaysAddition, that text is emptied with it (RG-155), and each request it no longer
+// makes, by edit.StillAsks, is cancelled (RG-158). Checking Privé
 // cancels a queued reanalysis, as SetPrivate does (RG-14, design D6 of analyze-and-retry). Nothing
 // is ever queued for analysis (RG-63).
 func (s *Store) EditItem(ctx context.Context, userID, itemID string, edit ItemEdit) (Item, error) {
@@ -86,7 +111,8 @@ func (s *Store) EditItem(ctx context.Context, userID, itemID string, edit ItemEd
 	if err != nil {
 		return Item{}, err
 	}
-	plan, err := planEdit(ctx, tx, item, edit)
+	now := s.now()
+	plan, err := planEdit(ctx, tx, item, edit, now)
 	if err != nil {
 		return Item{}, err
 	}
@@ -94,7 +120,7 @@ func (s *Store) EditItem(ctx context.Context, userID, itemID string, edit ItemEd
 		return item, nil // nothing to commit
 	}
 
-	date := s.now().UTC().Format(TimeLayout)
+	date := now.UTC().Format(TimeLayout)
 	if plan.tags != nil {
 		ids, err := resolveTags(ctx, tx, userID, *plan.tags, date)
 		if err != nil {
@@ -111,10 +137,10 @@ func (s *Store) EditItem(ctx context.Context, userID, itemID string, edit ItemEd
 	// written with its final value, unchanged ones with the value read above.
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE items SET type_id = ?, category_id = ?, is_pinned = ?, annotations = ?, title = ?,
-		   `+replaceNote+`is_private = ?, user_edited = ?, updated_at = ?, change_seq = ?
+		   `+replaceNote+`note_added = ?, is_private = ?, user_edited = ?, updated_at = ?, change_seq = ?
 		 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`,
 		plan.typeID, plan.filing.main, boolInt(plan.isPinned), plan.annotations, plan.title,
-		plan.userNote, plan.userNote, plan.userNote,
+		plan.userNote, plan.userNote, plan.userNote, plan.noteAdded,
 		boolInt(plan.isPrivate), plan.userEdited, date, seq, userID, itemID); err != nil {
 		return Item{}, fmt.Errorf("edit item: %w", err)
 	}
@@ -128,8 +154,15 @@ func (s *Store) EditItem(ctx context.Context, userID, itemID string, edit ItemEd
 			return Item{}, err
 		}
 	}
+	if plan.noteChanges {
+		if err := leaveRequests(ctx, tx, item, func(kind, passage string) bool {
+			return edit.stillAsks(kind, passage, item.UserNote, plan.userNote)
+		}, now); err != nil {
+			return Item{}, fmt.Errorf("edit item: %w", err)
+		}
+	}
 	if plan.becomesPrivate {
-		if err := madePrivate(ctx, tx, userID, itemID, s.now()); err != nil {
+		if err := madePrivate(ctx, tx, userID, itemID, now); err != nil {
 			return Item{}, fmt.Errorf("edit item: %w", err)
 		}
 	}
@@ -151,7 +184,7 @@ const replaceNote = `web_question = CASE WHEN user_note IS ? THEN web_question E
 
 // editPlan is what an edit writes: the final value of every editable column of the items
 // row, the categories of the item and whether the others change, the tag names when the set
-// changes, whether anything changes, and whether the item becomes private.
+// changes, whether anything changes, whether the capture note does, and whether the item becomes private.
 type editPlan struct {
 	changed        bool
 	typeID         sql.Null[int64]
@@ -160,6 +193,8 @@ type editPlan struct {
 	isPinned       bool
 	annotations    *string
 	userNote       *string
+	noteChanges    bool
+	noteAdded      *string
 	title          string
 	isPrivate      bool
 	userEdited     string // JSON array
@@ -173,14 +208,14 @@ func (p *editPlan) empty() bool { return !p.changed }
 // planEdit compares edit with item, read in tx, and returns what to write. It reads the
 // database only: the content type and category are resolved, the tags looked up; nothing is
 // written, so a refusal leaves nothing behind.
-func planEdit(ctx context.Context, tx *sql.Tx, item Item, edit ItemEdit) (editPlan, error) {
+func planEdit(ctx context.Context, tx *sql.Tx, item Item, edit ItemEdit, now time.Time) (editPlan, error) {
 	typeID, err := itemTypeID(ctx, tx, item)
 	if err != nil {
 		return editPlan{}, err
 	}
 	plan := editPlan{
 		typeID: typeID, filing: filingOf(item), isPinned: item.IsPinned, annotations: item.Annotations,
-		userNote: item.UserNote, title: item.Title, isPrivate: item.IsPrivate,
+		userNote: item.UserNote, noteAdded: item.NoteAdded, title: item.Title, isPrivate: item.IsPrivate,
 	}
 	edited := map[string]bool{}
 
@@ -223,10 +258,17 @@ func planEdit(ctx context.Context, tx *sql.Tx, item Item, edit ItemEdit) (editPl
 		if item.Kind == "note" && edit.UserNote.Value == nil {
 			return editPlan{}, ErrEmptyNote
 		}
-		if !equalPtr(item.UserNote, edit.UserNote.Value) {
-			plan.userNote, plan.changed = edit.UserNote.Value, true
+		note := edit.UserNote.Value
+		if edit.RebaseNote != nil {
+			note = edit.RebaseNote(item.UserNote, now)
+		}
+		if !equalPtr(item.UserNote, note) {
+			plan.userNote, plan.noteChanges, plan.changed = note, true, true
+			if item.NoteAdded != nil && !edit.keepsAddition(*item.NoteAdded, item.UserNote, note) {
+				plan.noteAdded = nil
+			}
 			if item.AnalyzedAt == nil && edit.ProvisionalTitle != nil {
-				if title, ok := edit.ProvisionalTitle(item.Kind, edit.UserNote.Value, item.CreatedAt); ok {
+				if title, ok := edit.ProvisionalTitle(item.Kind, note, item.CreatedAt); ok {
 					plan.title = title
 				}
 			}

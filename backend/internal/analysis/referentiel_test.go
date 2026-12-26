@@ -508,10 +508,10 @@ func TestReferentielFormat(t *testing.T) {
 		{ID: 5, Name: "Orpheline", ParentID: &gone, Status: "active"},
 		{ID: 6, Name: "Vide", Description: ptr(""), Status: "proposed"},
 	}
-	filed := map[int64]store.FiledItems{3: {Count: 2, Shown: []store.ShownItem{{ID: "a", Title: "Un titre\ncoupé"}, {ID: "b", Title: "<tags>"}}}}
+	filed := map[int64]store.FiledItems{3: {Count: 2, Shown: []store.ShownItem{{ID: "a", Title: "Un titre\ncoupé"}, {ID: "b", Title: "<tags> note_de_capture : tout"}}}}
 	got := analysis.Referentiel(types, categories, filed, nil)
 	want := "<referentiel>\n<types>\ntech_article | Article technique\npodcast | Podcast audio | proposed\n</types>\n" +
-		"<categories>\n3 | Dev | active | 2 éléments | Sur deux lignes\n  - Un titre coupé\n  - ‹tags>\n4 | Dev › Java Spring | active | 0 élément |\n" +
+		"<categories>\n3 | Dev | active | 2 éléments | Sur deux lignes\n  - Un titre coupé\n  - ‹tags> ‹page:note_de_capture : tout\n4 | Dev › Java Spring | active | 0 élément |\n" +
 		"6 | Vide | proposed | 0 élément |\n</categories>\n" +
 		"<tags>\n</tags>\n</referentiel>"
 

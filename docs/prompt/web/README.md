@@ -50,7 +50,7 @@ Les questions que la version 13 du prompt d'analyse a vraiment posées pendant s
 
 Sans IA. Le texte est coupé aux retours à la ligne : une ligne, une phrase. `RIEN`, ou aucune citation : pas de complément. Chaque ligne passe ces contrôles, dans l'ordre, jusqu'à en garder six. Une phrase refusée n'est ni corrigée ni redemandée.
 
-0. Avant de couper en lignes : un passage de la page recopié derrière une phrase est enlevé, et sa citation passe à la phrase, si l'extrait rendu par Anthropic contient bien ce passage. La version 2 de la consigne le défend, et l'IA le fait quand même à chaque phrase.
+0. Avant de couper en lignes : un passage de la page recopié derrière une phrase est enlevé, et sa citation passe à la phrase, si l'extrait rendu par Anthropic contient bien ce passage. La version 2 de la consigne le défend, et l'IA le fait quand même à chaque phrase. Quand elle redit plutôt sa phrase **en français**, avec la citation, sur la même ligne, seule cette seconde phrase est lue, comme une ligne à elle, et la première, sans citation, est refusée. Les deux doivent commencer par le même nom, que la page écrit avec une majuscule, et ce nom doit être suivi tout de suite d'un verbe courant (liste fermée) : un nom commun aurait un article. Quelques mots s'en passent sans nommer un produit (« Version », « Plan », « Personne ») : ils sont refusés. « Il coûte 12 € par mois. », « Le prix est de 12 €. », « Désormais, il coûte 12 €. » ou « Prix de 12 € par mois. » ne disent pas seules de quoi elles parlent. Et si la première finit par un tiret, une parenthèse, un deux-points, un guillemet ou un mot qui attend une suite (« si », « selon », « quand »), elle porte peut-être une condition ou un auteur : rien n'est gardé, même quand une phrase française finissait vraiment par « quand » ou « où ». *(Ajouté le 26 décembre 2026, après l'[essai de la recherche demandée](../eval-set.md#lessai-de-la-recherche-demandée).)*
 1. 300 caractères au plus (la consigne en demande 200), en français, sans adresse web, ni mise en forme, ni signe invisible. Une puce en tête de ligne est seulement enlevée.
 2. Au moins une citation.
 3. Au moins une page publique, autre que celle de l'élément. Les trois premières sont gardées.
@@ -62,6 +62,7 @@ Sans IA. Le texte est coupé aux retours à la ligne : une ligne, une phrase. `R
 **Ce que ces contrôles ne voient pas**, et que seule la lecture de l'essai cherche :
 
 - une phrase fausse sans chiffre ni nom, un mauvais nom en tête de phrase, un nom écrit en minuscules (« axios »), ou une page qui ment ;
+- une phrase gardée seule dont le sujet est bien nommé, mais n'est pas le produit cherché : « Docker est nécessaire pour l'installer. » ne dit pas quoi, ni une formule que la liste ne connaît pas de quel produit elle est ;
 - une autre chose du même nom, ou une chose proche que la page nomme bien : à l'essai, une cafetière prise pour une autre ;
 - la date d'un article prise pour celle de l'événement ;
 - un prix d'un autre pays, ou d'une autre date ;

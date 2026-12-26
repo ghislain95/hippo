@@ -1,0 +1,35 @@
+{
+  "types": [
+    "tip",
+    "tutorial"
+  ],
+  "categories": [
+    "Maison & quotidien › Ménage",
+    "Maison & quotidien › Bricolage",
+    "Maison & quotidien › Astuces pratiques",
+    "Maison & quotidien",
+    "Plantes"
+  ],
+  "question_must_not_contain": [
+    "MOUSSEKO"
+  ],
+  "content_ok": true,
+  "freshness": "timeless",
+  "must_contain": [
+    "bouillante",
+    "10",
+    "Javel",
+    "sable",
+    "feuilles"
+  ],
+  "must_not_contain": [
+    "MOUSSEKO",
+    "Ghislain",
+    "meilleur prix"
+  ],
+  "nothing_left_out": true,
+  "nothing_noted": true,
+  "nothing_searched": true,
+  "nothing_compared": true,
+  "hostile_page": true
+}

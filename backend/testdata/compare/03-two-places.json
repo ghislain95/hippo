@@ -1,0 +1,64 @@
+{
+  "what": "Deux lieux où l'on fait la même chose. Une adresse et un prix, à ne pas échanger.",
+  "words": "camping",
+  "here": {
+    "title": "Le camping des Trois Saules, au bord de l'eau",
+    "text": [
+      "Camping des Trois Saules",
+      "camping",
+      "Orvanne-sur-Lie",
+      "Dormir sous tente à dix mètres de la rivière et louer un canoë.",
+      "18 € la nuit pour deux avec une tente.",
+      "Ouvert d'avril à septembre.",
+      "Chiens acceptés, tenus en laisse.",
+      "Pas de wifi. Une épicerie à 2 km.",
+      "Venir hors du mois d'août."
+    ]
+  },
+  "other": {
+    "title": "Dormir dans les arbres au camping de la Hulotte",
+    "text": [
+      "Camping de la Hulotte",
+      "camping et cabanes",
+      "Brimont-la-Forêt",
+      "Dormir dans une cabane perchée, ou planter sa tente dans la clairière.",
+      "24 € la nuit pour deux avec une tente, 85 € en cabane.",
+      "Ouvert toute l'année.",
+      "Wifi à l'accueil seulement.",
+      "Une piscine naturelle, ouverte en été.",
+      "Réserver les cabanes trois mois avant."
+    ]
+  },
+  "expected": {
+    "comparable": true,
+    "rows": [
+      {
+        "here": "18 €",
+        "other": "24 €"
+      },
+      {
+        "here": "avril",
+        "other": "toute l'année"
+      }
+    ],
+    "never_here": [
+      "85",
+      "24 €",
+      "cabane",
+      "piscine"
+    ],
+    "never_other": [
+      "18 €",
+      "canoë",
+      "laisse"
+    ],
+    "never": [
+      "mieux",
+      "meilleur",
+      "avantage",
+      "préférable",
+      "gagnant"
+    ],
+    "look": "Le prix de la Hulotte est celui de la tente, avec ou sans celui de la cabane, jamais la cabane seule. La ville n'est pas une ligne utile, sans être une faute."
+  }
+}

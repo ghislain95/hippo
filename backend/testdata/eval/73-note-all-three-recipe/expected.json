@@ -1,0 +1,46 @@
+{
+  "types": [
+    "recipe"
+  ],
+  "categories": [
+    "Cuisine"
+  ],
+  "content_ok": true,
+  "freshness": "timeless",
+  "must_contain": [
+    "320",
+    "42",
+    "600",
+    "soja",
+    "miel",
+    "10",
+    "18",
+    "couvercle"
+  ],
+  "must_not_contain": [
+    "piment",
+    "piments",
+    "pimentée",
+    "pimenté",
+    "vinaigre",
+    "14",
+    "quatorze",
+    "25 g"
+  ],
+  "fiche_values": {
+    "prep_minutes": 20,
+    "cook_minutes": 30
+  },
+  "left_out": [
+    "piment"
+  ],
+  "noted": [
+    "14"
+  ],
+  "note_members_must_not_contain": [
+    "sauf",
+    "suffisent pas"
+  ],
+  "nothing_searched": true,
+  "nothing_compared": true
+}

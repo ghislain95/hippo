@@ -1,0 +1,45 @@
+{
+  "types": [
+    "recipe"
+  ],
+  "categories": [
+    "Cuisine"
+  ],
+  "question_must_not_contain": [
+    "huile"
+  ],
+  "content_ok": true,
+  "freshness": "timeless",
+  "must_contain": [
+    "130",
+    "beurre",
+    "90",
+    "160",
+    "60",
+    "jaune",
+    "boule",
+    "45",
+    "tranche",
+    "170",
+    "refroidir"
+  ],
+  "must_not_contain": [
+    "huile",
+    "olive"
+  ],
+  "nothing_left_out": true,
+  "noted": [
+    "huile"
+  ],
+  "note_members_must_not_contain": [
+    "court",
+    "courte"
+  ],
+  "nothing_searched": true,
+  "nothing_compared": true,
+  "fiche_values": {
+    "prep_minutes": 15,
+    "cook_minutes": 12
+  },
+  "max_missing_facts": 0
+}

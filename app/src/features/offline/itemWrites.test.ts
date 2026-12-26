@@ -8,9 +8,11 @@ import {
   type Item,
 } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
-import { setUp, syncLast, tearDown } from '@/features/offline/__fixtures__/harness';
+import { imageOptions, setUp, syncLast, tearDown } from '@/features/offline/__fixtures__/harness';
 import { createItemWrites } from '@/features/offline/itemWrites';
 import { itemToResume, listItems } from '@/features/offline/queries';
+import { createSyncEngine } from '@/features/offline/sync';
+import { writeAnswers } from '@/testing/fakeWrites';
 
 afterEach(tearDown);
 
@@ -51,6 +53,59 @@ describe('The item writes of RG-102 are queued and shown at once', () => {
     expect((await listItems(h.db, { pinned: true })).map((entry) => entry.summary.id)).toEqual([
       item.id,
     ]);
+  });
+});
+
+describe('An analysis waits for the changes of its item', () => {
+  test('a change the server accepted holds nothing back, though no sync brought it yet', async () => {
+    const [item, other] = [anItem(), anItem()];
+    const h = await setUp();
+    await syncLast(h, { items: [item, other] }, 'T1');
+    h.server.fallback = () => answers.noAnswer();
+    h.writes.answer(writeAnswers.ok(item));
+    h.writes.fallback = () => writeAnswers.problem(503);
+    const writes = createItemWrites(h.engine);
+    await writes.setPinned(item.id, true);
+    // Of another item, still to send.
+    await writes.setPinned(other.id, true);
+    await h.engine.idle();
+    expect((await h.queue.pending()).map(({ acceptedMs }) => acceptedMs === null)).toEqual([
+      false,
+      true,
+    ]);
+
+    expect(await writes.settleChanges(item.id, 0)).toBe('sent');
+  });
+
+  test('a queue that cannot be opened may hold one: it waits', async () => {
+    const h = await setUp();
+    const engine = createSyncEngine({
+      openDb: async () => h.db,
+      openQueue: async () => null,
+      client: h.server.client,
+      writeClient: h.writes.client,
+      ...imageOptions(),
+    });
+
+    expect(await createItemWrites(engine).settleChanges(anItem().id, 0)).toBe('waiting');
+  });
+
+  test('a reading the server refuses meanwhile holds nothing back', async () => {
+    const item = anItem();
+    const h = await setUp();
+    await syncLast(h, { items: [item] }, 'T1');
+    h.server.fallback = () => answers.page(lastPage({}, 'T2'));
+    h.writes.networkOff = true;
+    const writes = createItemWrites(h.engine);
+    await writes.forceReadStatus(item.id, 'to_read');
+    await writes.setPinned(item.id, true);
+    await h.engine.idle();
+    h.writes.networkOff = false;
+    h.writes.answer(writeAnswers.problem(400), writeAnswers.ok(item));
+
+    expect(await writes.settleChanges(item.id, 0)).toBe('sent');
+    expect(h.writes.requests.map(({ method }) => method)).toEqual(['PUT', 'PATCH']);
+    await h.engine.idle();
   });
 });
 

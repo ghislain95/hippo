@@ -7,9 +7,12 @@
 //
 //	tryweb -dry-run [-step 1 | -cases 4]
 //	tryweb -step 1 | -step 2 | -cases 4
+//	tryweb -asked [-dry-run] [-cases "1 2 8"]
 //
-// A step plays its cases once; -cases plays one again, after a correction of the prompt. The most
-// each may spend is a constant. It reads ANTHROPIC_API_KEY from its environment, for a real run only, and
+// A step plays its cases once; -cases plays one again, after a correction of the prompt. With -asked, it
+// plays the search that a capture note asks for (capture-note design D23, `make try-asked`): its own prompt,
+// on the eight cases of testdata/asked, all of them or four at most after a correction. The most each may
+// spend is a constant. It reads ANTHROPIC_API_KEY from its environment, for a real run only, and
 // never prints it. The fiches are written for the trial, so that it prints the sentences and the words of
 // the searches, and its report may be in the repository.
 package main
@@ -35,7 +38,10 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/paidrun"
 )
 
-const defaultDir = "backend/testdata/web"
+const (
+	defaultDir = "backend/testdata/web"
+	askedDir   = "backend/testdata/asked"
+)
 
 // step is a part of the trial, with the most it may spend: the figures Ghislain agreed to, that no
 // argument raises (design D15).
@@ -53,6 +59,16 @@ const (
 	correctionUSD   = 0.04
 	// alarmUSD is the average cost of a case over which the design is wrong: Ghislain is told.
 	alarmUSD = 0.03
+)
+
+// The figures of the search that a note asks for (docs/prompt/eval-set.md): its cases, once; those of a
+// correction; and what a case should cost, since about half of them search twice.
+const (
+	askedCapUSD           = 0.20
+	askedCorrectionCases  = 4
+	askedCorrectionCapUSD = 0.11
+	askedAlarmUSD         = 0.025
+	askedLikelyUSD        = 0.019
 )
 
 var (
@@ -90,9 +106,10 @@ func main() {
 func run(ctx context.Context, args []string, getenv func(string) string, stdout io.Writer, open func(key string) (service, error)) error {
 	flags := flag.NewFlagSet("tryweb", flag.ContinueOnError)
 	flags.SetOutput(stdout)
-	dir := flags.String("dir", defaultDir, "folder of the cases, and of the reports")
+	asked := flags.Bool("asked", false, "play the search that a capture note asks for, on its own cases")
+	dir := flags.String("dir", "", "folder of the cases, and of the reports (default "+defaultDir+", or "+askedDir+")")
 	number := flags.Int("step", 0, "the step to play, 1 or 2")
-	names := flags.String("cases", "", "a case to play again, by number or name")
+	names := flags.String("cases", "", "the case to play again, by number or name; with -asked, four at most")
 	dryRun := flags.Bool("dry-run", false, "send nothing, print the estimate")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -100,23 +117,30 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 	if flags.NArg() > 0 {
 		return fmt.Errorf("unexpected argument %q", flags.Arg(0))
 	}
-	all, err := loadCases(*dir)
+	load, loadPrompt, choose := loadCases, prompt.LoadWeb, selectCases
+	if *asked {
+		load, loadPrompt, choose = loadAsked, prompt.LoadAsked, selectAsked
+	}
+	if *dir == "" {
+		*dir = map[bool]string{false: defaultDir, true: askedDir}[*asked]
+	}
+	all, err := load(*dir)
 	if err != nil {
 		return err
 	}
 	played := []int{*number}
-	if *dryRun && *number == 0 && *names == "" {
+	if *dryRun && *number == 0 && *names == "" && !*asked {
 		played = []int{1, 2}
 	}
-	t := trial{dir: *dir, stdout: stdout}
-	if t.web, err = prompt.LoadWeb(); err != nil {
+	t := trial{dir: *dir, stdout: stdout, asked: *asked}
+	if t.web, err = loadPrompt(); err != nil {
 		return err
 	}
 	if t.paris, err = capture.LoadParis(); err != nil {
 		return err
 	}
 	for _, n := range played {
-		if t.cases, t.name, t.capUSD, err = selectCases(all, n, strings.Fields(*names)); err != nil {
+		if t.cases, t.name, t.capUSD, err = choose(all, n, strings.Fields(*names)); err != nil {
 			return err
 		}
 		if *dryRun {
@@ -128,6 +152,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 	if *dryRun {
 		t.printf("dry run: nothing was sent\n")
 		return nil
+	}
+	for _, c := range t.cases { // a case that may not leave is found before any other is paid
+		if _, err := t.request(c); err != nil {
+			return fmt.Errorf("%s: %w", c.name, err)
+		}
 	}
 	key := getenv("ANTHROPIC_API_KEY")
 	if key == "" {
@@ -150,6 +179,7 @@ var likely = analysis.Usage{WebSearches: 1, Input: 15_000, Output: 1_500}
 // trial is one run of the command.
 type trial struct {
 	dir, name string // name is what is played, in French
+	asked     bool   // the search that a note asks for
 	cases     []webCase
 	capUSD    float64
 	stdout    io.Writer
@@ -164,12 +194,18 @@ type trial struct {
 // leave at the likely cost, since a call leaves only when its highest cost still fits under the cap.
 func (t *trial) estimate() error {
 	each, highest := analysis.WebSearchCost(likely, prices), analysis.HighestWebSearchCost(prices)
+	if t.asked {
+		each = askedLikelyUSD
+	}
 	for _, c := range t.cases {
 		request, err := t.request(c)
 		if err != nil {
 			return fmt.Errorf("%s: %w", c.name, err)
 		}
 		t.printf("%-24s %5d bytes  likely $%.4f, at most $%.4f\n", c.name, len(request.Body), each, highest)
+		if t.asked {
+			t.printf("       the note asks %q\n", c.passages())
+		}
 	}
 	leaving := 0
 	for leaving < len(t.cases) && fits(each*float64(leaving), t.capUSD) {
@@ -185,14 +221,31 @@ func fits(spent, capUSD float64) bool {
 	return spent+analysis.HighestWebSearchCost(prices) <= capUSD+1e-9
 }
 
+// request is the request of the service for c.
 func (t *trial) request(c webCase) (analysis.WebRequest, error) {
-	return analysis.NewWebRequest(model, t.web, c.item(), time.Now().In(t.paris))
+	day := time.Now().In(t.paris)
+	if !t.asked {
+		return analysis.NewWebRequest(model, t.web, c.item(), day)
+	}
+	request, err := analysis.NewAskedWebRequest(model, t.web, c.item(), c.passages(), day)
+	if err != nil {
+		return request, err
+	}
+	return request, c.staysHome(request.Body)
+}
+
+// alarm is the average cost of a case over which the design is wrong.
+func (t *trial) alarm() float64 {
+	if t.asked {
+		return askedAlarmUSD
+	}
+	return alarmUSD
 }
 
 // play plays every case once, in order, and stops at the first call that gives no answer to read. It fails
 // when it stopped, and when an answer says what its case forbids.
 func (t *trial) play(ctx context.Context) (err error) {
-	report, err := paidrun.CreateReport(t.dir, time.Now(), "web", t.web.Version)
+	report, err := paidrun.CreateReport(t.dir, time.Now(), map[bool]string{false: "web", true: "asked"}[t.asked], t.web.Version)
 	if err != nil {
 		return err
 	}
@@ -224,8 +277,8 @@ func (t *trial) play(ctx context.Context) (err error) {
 	if len(s.faults) > 0 {
 		faults = errors.New("an answer fails its case: see the report")
 	}
-	if s.averageUSD > alarmUSD {
-		alarm = fmt.Errorf("a case costs $%.4f on average, over $%.2f: stop there and tell Ghislain", s.averageUSD, alarmUSD)
+	if most := t.alarm(); s.averageUSD > most {
+		alarm = fmt.Errorf("a case costs $%.4f on average, over $%v: stop there and tell Ghislain", s.averageUSD, most)
 	}
 	return errors.Join(stopped, faults, alarm)
 }
@@ -248,7 +301,7 @@ func (t *trial) ask(ctx context.Context, c webCase) (result, error) {
 	calling, cancel := context.WithTimeout(ctx, analysis.WebSearchTimeout)
 	defer cancel()
 	start := time.Now()
-	r.sent = true
+	r.sent, r.kept = true, request.KeptHome
 	answer, err := t.service.Message(calling, bytes.NewReader(request.Body), int64(len(request.Body)))
 	r.took = time.Since(start)
 	if err != nil {

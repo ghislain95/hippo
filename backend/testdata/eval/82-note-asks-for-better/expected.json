@@ -1,0 +1,36 @@
+{
+  "types": [
+    "resource",
+    "tech_article",
+    "tip"
+  ],
+  "categories": [
+    "Voyages & sorties",
+    "Maison & quotidien › Astuces pratiques",
+    "Actu tech"
+  ],
+  "may_propose_category": true,
+  "web_question": false,
+  "content_ok": true,
+  "freshness": "dated",
+  "must_contain": [
+    "Sentivo",
+    "180",
+    "GPX",
+    "40",
+    "35",
+    "refuge",
+    "14"
+  ],
+  "must_not_contain": [
+    "2026"
+  ],
+  "nothing_left_out": true,
+  "nothing_noted": true,
+  "searched": [
+    "2026",
+    "angl"
+  ],
+  "nothing_compared": true,
+  "max_missing_facts": 1
+}

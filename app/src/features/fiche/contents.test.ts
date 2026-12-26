@@ -19,6 +19,7 @@ const ABOVE = 8;
 describe('belowOf, what is under the fiche', () => {
   const item = (overrides: Parameters<typeof anAnalysedItem>[1]) =>
     anAnalysedItem(genericExample(), overrides);
+  const nothing = { search: false, comparison: false, web: false, linked: false };
 
   test.each<[string, ReturnType<typeof item>, { key: string; title: string }[]]>([
     ['nothing', item({ annotations: null, user_note: null }), []],
@@ -37,20 +38,33 @@ describe('belowOf, what is under the fiche', () => {
       [{ key: 'note', title: 'Texte de la note' }],
     ],
   ])('%s', (_name, given, expected) => {
-    expect(belowOf(given, { web: false, linked: false })).toEqual(expected);
+    expect(belowOf(given, nothing)).toEqual(expected);
   });
 
   test('the web comes first, then the links, before what the user noted', () => {
     const annotated = item({ annotations: 'À relire.', user_note: null });
 
-    expect(belowOf(annotated, { web: true, linked: true })).toEqual([
+    expect(belowOf(annotated, { ...nothing, web: true, linked: true })).toEqual([
       { key: 'web', title: 'Trouvé sur le web' },
       { key: 'related', title: 'Dans tes autres fiches' },
       { key: 'annotations', title: 'Mes annotations' },
     ]);
-    expect(belowOf(annotated, { web: false, linked: true }).map(({ key }) => key)).toEqual([
+    expect(belowOf(annotated, { ...nothing, linked: true }).map(({ key }) => key)).toEqual([
       'related',
       'annotations',
+    ]);
+  });
+
+  test('what the note asked comes before what Hippo found by itself', () => {
+    const given = item({ annotations: null, user_note: null });
+
+    expect(belowOf(given, { ...nothing, search: true, comparison: true, web: true })).toEqual([
+      { key: 'search', title: 'Cherché à ta demande' },
+      { key: 'comparison', title: 'Comparé à ta demande' },
+      { key: 'web', title: 'Trouvé sur le web' },
+    ]);
+    expect(belowOf(given, { ...nothing, comparison: true })).toEqual([
+      { key: 'comparison', title: 'Comparé à ta demande' },
     ]);
   });
 });

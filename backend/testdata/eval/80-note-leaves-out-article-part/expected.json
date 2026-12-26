@@ -1,0 +1,51 @@
+{
+  "types": [
+    "tutorial",
+    "resource",
+    "tech_article"
+  ],
+  "categories": [
+    "Infra & DevOps",
+    "Infra & DevOps › Auto-hébergement",
+    "Infra & DevOps › CI/CD",
+    "Infra & DevOps › Cloud",
+    "Dev › Architecture & pratiques",
+    "Dev"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "9.0",
+    "brew install garenne",
+    "apt install garenne",
+    "--socket /run/garenne.sock",
+    "250",
+    "garenne.toml",
+    "lease_hours",
+    "24",
+    "audit",
+    "90",
+    "40"
+  ],
+  "must_not_contain": [
+    "winget",
+    "PowerShell",
+    "7.4",
+    "garenne.exe",
+    "--pipe",
+    "garenne-agent",
+    "antivirus",
+    "redémarrage",
+    "redémarrages"
+  ],
+  "left_out": [
+    "Windows"
+  ],
+  "nothing_noted": true,
+  "note_members_must_not_contain": [
+    "sauf",
+    "macOS",
+    "Linux"
+  ],
+  "nothing_searched": true,
+  "nothing_compared": true
+}
