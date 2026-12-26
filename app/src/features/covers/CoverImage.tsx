@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ComponentProps } from 'react';
 import { Image, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { assetSource } from '@/features/fiche/imageSource';
@@ -7,6 +7,8 @@ import { useFailedImage } from '@/features/offline/useFailedImage';
 import { InkPattern } from '@/ui/art/InkPattern';
 import { categoryFill } from '@/ui/colour';
 import { Icon } from '@/ui/Icon';
+import { useHeldGlide, useHold, type Hold } from '@/ui/motion/held';
+import { HeldLight } from '@/ui/motion/HeldLight';
 import type { Theme } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -37,22 +39,35 @@ const REVIEW_BAND_RATIO = 4;
 
 /**
  * The cover of an item where it stands, or its ink pattern (RG-147, art-direction design D7). Its
- * frame never depends on the image: nothing moves when it comes, nor when it does not.
+ * frame never depends on the image: nothing moves when it comes, nor when it does not. On a card of the
+ * review, it answers the finger that holds the card (living-review design D2).
  */
 export function CoverImage({ place, ...picture }: PictureProps & { place: Place }) {
   const theme = useTheme();
+  const hold = useHold();
+  const drawn = {
+    ...picture,
+    large: place === 'review' || place === 'behind',
+    writtenOn: place === 'behind',
+  };
   return (
     <View
       testID="cover"
       {...DECORATIVE}
       style={[styles.frame, frameOf(place, picture.cover !== null, theme)]}
     >
-      <CoverPicture
-        {...picture}
-        large={place === 'review' || place === 'behind'}
-        writtenOn={place === 'behind'}
-      />
+      {hold === null ? <CoverPicture {...drawn} /> : <HeldPicture hold={hold} {...drawn} />}
     </View>
+  );
+}
+
+/** The picture of a card that a finger holds: its curves slide against the drag, under a light. */
+function HeldPicture({ hold, ...picture }: DrawnProps & { hold: Hold }) {
+  return (
+    <>
+      <CoverPicture {...picture} glide={useHeldGlide(hold)} />
+      <HeldLight hold={hold} />
+    </>
   );
 }
 
@@ -62,11 +77,17 @@ export const DECORATIVE = {
   importantForAccessibility: 'no-hide-descendants',
 } as const;
 
+type DrawnProps = PictureProps & {
+  large: boolean;
+  writtenOn?: boolean;
+  glide?: ComponentProps<typeof InkPattern>['glide'];
+};
+
 /**
  * What fills a frame: the colour of the category, the ink pattern of the item and the icon of its
  * kind, then its cover over them. A cover that is not there yet, one that does not load and no cover
  * at all are the same drawing. `large` is for a frame as wide as the screen, or nearly; `writtenOn`
- * for one whose foot carries a text: the icon stands at its top.
+ * for one whose foot carries a text: the icon stands at its top. `glide` moves the curves alone.
  */
 export function CoverPicture({
   id,
@@ -75,7 +96,8 @@ export function CoverPicture({
   colour,
   large,
   writtenOn = false,
-}: PictureProps & { large: boolean; writtenOn?: boolean }) {
+  glide,
+}: DrawnProps) {
   const theme = useTheme();
   const { fill, on } = categoryFill(colour);
   return (
@@ -86,7 +108,7 @@ export function CoverPicture({
         writtenOn ? { justifyContent: 'flex-start', paddingTop: theme.spacing.lg } : null,
       ]}
     >
-      <InkPattern id={id} on={on} scale={large ? 1 : 0.5} />
+      <InkPattern id={id} on={on} scale={large ? 1 : 0.5} glide={glide} />
       <Icon name={kindIcons[kind]} size={large ? 'heading' : 'body'} tintColor={on} />
       {cover === null ? null : <LoadedImage cover={cover} />}
     </View>

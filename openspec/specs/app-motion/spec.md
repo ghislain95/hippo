@@ -1,12 +1,12 @@
 # app-motion Specification
 
 ## Purpose
-Says what moves in the app and what does not: a control that gives way under the finger and answers with a drop of ink, content that enters once, at the opening or when it first comes into view, a title that rises from behind its line, a drawing that follows the scroll, a number whose digits turn to its value, and how each behaves when iOS is set to reduce motion. No information is carried by a movement alone. Every scenario runs in jest; what only a device can show is listed in the design of the change.
+Says what moves in the app and what does not: a control that gives way under the finger and answers with a drop of ink, content that enters once, at the opening or when it first comes into view, a title that rises from behind its line, a drawing that follows the scroll, a number that rolls to its new value, one whose digits all turn as it comes with its screen, and how each behaves when iOS is set to reduce motion. No information is carried by a movement alone. Every scenario runs in jest; what only a device can show is listed in the design of the change.
 
 ## Requirements
 
 ### Requirement: What is pressed gives way under the finger
-A button, a card or a row that opens something SHALL be drawn at 97 % of its size while a finger holds it, and come back to its size once let go (ADR-0051). The press SHALL show 130 ms after the touch, in size and in colour, so that a scroll which takes the touch before then shows nothing, that of a thumb that rests a moment before it moves included; a shorter tap SHALL still be seen, as the finger is lifted. A touch that follows another at once SHALL let the control go first, whatever becomes of it. A disabled control, and one that is ticked or touched many times in a row (a tick, a choice of a sheet, a switch, a segmented choice, a swatch), MUST NOT move.
+A button, a card or a row that opens something SHALL be drawn at 97 % of its size while a finger holds it, and come back to its size once let go (ADR-0051). A card of the review, held as a sheet, SHALL lean instead (`review-screen`). The press SHALL show 130 ms after the touch, in size and in colour, so that a scroll which takes the touch before then shows nothing, that of a thumb that rests a moment before it moves included; a shorter tap SHALL still be seen, as the finger is lifted. A touch that follows another at once SHALL let the control go first, whatever becomes of it. A disabled control, and one that is ticked or touched many times in a row (a tick, a choice of a sheet, a switch, a segmented choice, a swatch), MUST NOT move.
 
 #### Scenario: A button gives way under the finger
 - **WHEN** a finger holds a button, then lets it go
@@ -40,6 +40,10 @@ A button, a card or a row that opens something SHALL be drawn at 97 % of its siz
 #### Scenario: What is ticked does not move
 - **WHEN** a finger holds a row to tick of the shopping list, a choice of a sheet, and an option of a group
 - **THEN** each keeps its size
+
+#### Scenario: A card of the review keeps its size under the finger
+- **WHEN** a finger holds the card of an item in the review
+- **THEN** the card is not drawn at 97 % of its size nor turned grey: it leans, and a drop of ink spreads in it
 
 ### Requirement: Nothing moves with reduced motion
 When iOS is set to reduce motion, a control SHALL keep its size under the finger, its pressed colour alone answering, without a drop of ink; what enters SHALL only fade in; what comes in a row that is already there, as a category under the cards of the review, SHALL be there at once; a title SHALL be at its place, and a stroke of ink whole, at once; a number SHALL be there without rolling; and what follows the scroll SHALL stay still. The setting SHALL be followed while the app runs (ADR-0051).
@@ -156,7 +160,7 @@ In a screen that asks for it, a part laid out below the visible area at the open
 - **THEN** every part whose top is above the lower edge of the visible area is at its place, fully visible
 
 ### Requirement: What opens something answers with a drop of ink
-When a finger holds a control that gives way and has a surface, or is a row, a drop of ink SHALL spread from where it is touched to the furthest corner, darkest under the finger and lighter as it spreads, whole in 120 ms, then only fade, all in less than half a second. It SHALL stay within the control and its corners, be of the ink of the theme, or of the colour written on a filled surface, and wait for nothing nor hold anything. It SHALL be there from the touch only: nothing of it is mounted before, nor after. A control that answers by fading (a text alone, an icon alone, a row without a pressed colour) and one of a bar on glass MUST NOT have one (ADR-0051, ADR-0057).
+When a finger holds a control that gives way and has a surface, or is a row, or the card of the review, which leans, a drop of ink SHALL spread from where it is touched to the furthest corner, darkest under the finger and lighter as it spreads, whole in 120 ms, then only fade, all in less than half a second. It SHALL stay within the control and its corners, be of the ink of the theme, or of the colour written on a filled surface, and wait for nothing nor hold anything. It SHALL be there from the touch only: nothing of it is mounted before, nor after. A control that answers by fading (a text alone, an icon alone, a row without a pressed colour) and one of a bar on glass MUST NOT have one (ADR-0051, ADR-0057).
 
 #### Scenario: A drop spreads from the finger
 - **WHEN** a finger is held near a corner of a card, then of a button
@@ -223,6 +227,27 @@ Where a part enters as the scroll reaches it, its title SHALL rise from behind t
 - **GIVEN** the title « À lire », at the standard text size then at the largest
 - **WHEN** it has risen
 - **THEN** the frame that hid it is as high as the text with the room of its accents, and the title is where one that does not rise would be
+
+### Requirement: A number rolls to its new value
+Where the app asks for it, a number that changes under the eye SHALL roll: only its digits that change move, each behind the edges of its line, from below when the number grows and from above otherwise, the units first. The new number SHALL be on the screen, whole and readable by VoiceOver as one text, from the moment it changes, and nothing around it SHALL move while it rolls. A number that rolls when it changes MUST NOT roll when it is first drawn: there is nothing yet to roll from. With reduced motion it SHALL change at once (ADR-0051).
+
+#### Scenario: Only the digits that change roll
+- **GIVEN** 12 on the screen
+- **WHEN** it becomes 13, then 9
+- **THEN** the 2 left upwards for the 3, the 1 staying still, then the 3 left downwards for the 9, the 1 gone at once with nothing in its place
+
+#### Scenario: A number is there before it has rolled
+- **WHEN** a number starts to roll
+- **THEN** its new value is one text on the screen, read once, and its old digits are hidden from VoiceOver
+
+#### Scenario: A number that changes while it rolls ends at the last value
+- **WHEN** a number goes from 3 to 4, then to 5 before the end of the first roll
+- **THEN** 5 is on the screen at once, and nothing is left of the 3 nor of the 4 at the end
+
+#### Scenario: With reduced motion a number changes at once
+- **GIVEN** iOS set to reduce motion
+- **WHEN** a number changes
+- **THEN** no digit moves
 
 ### Requirement: A number that lives rolls
 Where a screen asks for it, a number SHALL roll to its value, each digit in its own column, in 800 ms, the one to its right 80 ms later: from 0 when it is first drawn with its screen, from its last value when it changes. It SHALL have at rest the shape its text has anywhere else, at every text size. VoiceOver MUST read the sentence it is in as one text, with its true value, whatever moves (ADR-0051).

@@ -1,5 +1,6 @@
 import type { components } from '@/api/schema.gen';
 
+import { isUnopenedRedditPost } from './origin';
 import { analysisTexts, failureReasons, menuTexts, noticeTexts } from './texts';
 
 type Item = components['schemas']['Item'];
@@ -32,6 +33,8 @@ export type AnalysisStateView = {
 
 type ItemFacts = Pick<
   Item,
+  | 'site_name'
+  | 'extraction_mode'
   | 'fiche'
   | 'status'
   | 'is_private'
@@ -48,8 +51,9 @@ function hasFiche(item: ItemFacts): boolean {
 
 /**
  * The notices above a fiche, in order (design D11): private (RG-12), partial content with the
- * AI's reason (RG-37), truncated content (RG-24), a new analysis queued (RG-36). An item without
- * fiche has none: `analysisStateOf` says why.
+ * AI's reason (RG-37) and, for a post of Reddit, the advice to share a screenshot (RG-154),
+ * truncated content (RG-24), a new analysis queued (RG-36). An item without fiche has none:
+ * `analysisStateOf` says why.
  */
 export function noticesOf(item: ItemFacts): Notice[] {
   if (!hasFiche(item)) {
@@ -61,11 +65,11 @@ export function noticesOf(item: ItemFacts): Notice[] {
   }
   if (item.content_ok === false) {
     const reason = item.content_issue?.trim();
-    notices.push({
-      key: 'partial',
-      title: noticeTexts.partial,
-      lines: reason ? [reason, noticeTexts.partialHint] : [noticeTexts.partialHint],
-    });
+    const lines: string[] = reason ? [reason, noticeTexts.partialHint] : [noticeTexts.partialHint];
+    if (isUnopenedRedditPost(item)) {
+      lines.push(noticeTexts.redditHint);
+    }
+    notices.push({ key: 'partial', title: noticeTexts.partial, lines });
   }
   if (item.content_truncated) {
     notices.push({

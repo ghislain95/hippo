@@ -42,7 +42,7 @@ import (
 const waitLimit = 20 * time.Second
 
 // web is a fictional web served over TLS by one httptest server: every host of example.com,
-// youtube.com, youtu.be and instagram.com resolves to it through the test resolver, so that no
+// youtube.com, youtu.be, instagram.com and reddit.com resolves to it through the test resolver, so that no
 // test touches the network.
 type web struct {
 	server   *httptest.Server
@@ -83,7 +83,7 @@ func newWeb(t *testing.T) *web {
 		w.dispatch(w.oembeds, page.Query().Get("v"), rw, r)
 	})
 	cert, roots := pagestest.Certificate(t, "example.com", "*.example.com", "youtube.com", "*.youtube.com", "youtu.be",
-		"instagram.com", "*.instagram.com", "www.instagram.com.example.com", "*.reddit.com")
+		"instagram.com", "*.instagram.com", "www.instagram.com.example.com", "reddit.com", "*.reddit.com")
 	w.roots = roots
 	w.server = httptest.NewUnstartedServer(http.HandlerFunc(w.serve))
 	w.server.TLS = &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
@@ -382,7 +382,7 @@ func newHarness(t *testing.T) *harness {
 	h.capture = capture.NewService(st, h.relay, paris, slog.New(slog.NewJSONHandler(h.logs, nil)))
 	t.Cleanup(func() {
 		// Whatever the test, the logs never name a site or an address (RG-90, ADR-0027).
-		for _, secret := range []string{"example.com", "youtube.com", "youtu.be", "instagram.com", "127.0.0.1", "localhost", "192.168.", "10.0.0.5", "Tuning SQLite", h.tmpPath, ".pdf"} {
+		for _, secret := range []string{"example.com", "youtube.com", "youtu.be", "instagram.com", "reddit.com", "r/example", "127.0.0.1", "localhost", "192.168.", "10.0.0.5", "Tuning SQLite", "uning sqlite", h.tmpPath, ".pdf"} {
 			if strings.Contains(h.logs.String(), secret) {
 				t.Errorf("logs contain %q:\n%s", secret, h.logs.String())
 			}
@@ -1131,7 +1131,7 @@ func TestExtractionWorker(t *testing.T) {
 
 	t.Run("Verification page without text", func(t *testing.T) {
 		h := newHarness(t)
-		const link = "https://www.reddit.com/r/example/comments/abc123/a_post/"
+		const link = "https://www.reddit.com/r/example/" // a post is never asked (RG-154)
 		h.web.page(link, "text/html", fixture(t, "verification-reddit.html"))
 		item := h.extractLink(link)
 		assertFallback(t, h, item, "www.reddit.com")

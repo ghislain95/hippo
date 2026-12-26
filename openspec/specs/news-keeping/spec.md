@@ -6,7 +6,7 @@ What the API does with an article of the morning edition that the user keeps (RG
 ## Requirements
 
 ### Requirement: A kept article becomes an ordinary item
-A link captured with the source `rss` SHALL become an item like any other link, extracted at once and analysed in the next nightly batch. Until its extraction its title SHALL be the one of the article in the user's editions, or its host name when none holds that page. The edition SHALL NOT change (RG-26, RG-30, RG-113, RG-125).
+A link captured with the source `rss` SHALL become an item like any other link, extracted at once and analysed in the next nightly batch. Until its extraction its title SHALL be the one of the article in the user's editions, or the provisional title of any link when none holds that page. The edition SHALL NOT change (RG-26, RG-30, RG-113, RG-125).
 
 #### Scenario: An article kept from the edition gets its fiche the next night
 - **GIVEN** an edition of the user with the article « Le marais gagne du terrain », whose site has no `robots.txt` and serves its page

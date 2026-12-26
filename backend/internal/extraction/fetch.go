@@ -65,6 +65,9 @@ const (
 	modeVideo
 	// modeCover is modeVideo up to MaxCoverSize: the cover of a reel without video (reel.go).
 	modeCover
+	// modeRedirect reads no body and follows no redirect, whatever the status: the first answer comes
+	// back, the target of a redirect in Location. The short address of a post of Reddit (reddit.go).
+	modeRedirect
 )
 
 // fetchRequest are the options of one download.
@@ -190,9 +193,10 @@ func (f *fetcher) dial(ctx context.Context, network, addr string) (net.Conn, err
 	return nil, errors.Join(errs...)
 }
 
-// fetch downloads target within req.Timeout of ctx, reading its body as req.Mode says. In
-// modePage, an HTML page is read in memory, up to MaxBodySize; a PDF is streamed to a temporary
-// file without name, up to MaxPDFSize, which the caller closes (response.PDF). The response
+// fetch downloads target within req.Timeout of ctx, reading its body as req.Mode says, none of it in
+// modeRedirect. A redirect to a post of Reddit is never followed, whatever the mode: its answer comes back,
+// with its target. In modePage, an HTML page is read in memory, up to MaxBodySize; a PDF is streamed to a
+// temporary file without name, up to MaxPDFSize, which the caller closes (response.PDF). The response
 // keeps its format and final URL along with an error of the body, so that a PDF that fails
 // falls back with its file name. Without any answer, its URL is the last address asked: it is never
 // nil. A body that ends once the call is over is such an error, of the context: none of it is kept.
@@ -227,6 +231,9 @@ func (f *fetcher) fetch(ctx context.Context, target *url.URL, req fetchRequest) 
 	}
 	last := httpReq.URL
 	client := &http.Client{Transport: f.transport, Jar: jar, CheckRedirect: func(next *http.Request, via []*http.Request) error {
+		if _, isPost := redditPostAt(next.URL); isPost || req.Mode == modeRedirect {
+			return http.ErrUseLastResponse // a post of Reddit is never opened, wherever the link starts (RG-154)
+		}
 		if err := checkRedirect(next, via); err != nil {
 			return err
 		}
@@ -246,7 +253,10 @@ func (f *fetcher) fetch(ctx context.Context, target *url.URL, req fetchRequest) 
 		Status: resp.StatusCode, ContentType: resp.Header.Get("Content-Type"), URL: resp.Request.URL,
 		ETag: resp.Header.Get("ETag"), LastModified: resp.Header.Get("Last-Modified"),
 	}
-	if out.Status < 200 || out.Status > 299 {
+	if out.Status >= 300 && out.Status <= 399 {
+		out.Location, _ = resp.Location() // nil without any
+	}
+	if req.Mode == modeRedirect || !isSuccess(out.Status) {
 		return out, nil
 	}
 	out, err = f.readBody(resp, req.Mode, out)

@@ -176,6 +176,40 @@ func TestItemCapture(t *testing.T) {
 			_, item := capturedItem(t, f.capture(t, testToken, `{"url": "https://Blog.Example.com:8443/posts/1?x=1"}`), http.StatusCreated)
 			assertMembers(t, item, map[string]any{"title": "blog.example.com"})
 		})
+
+		// titleOf captures address and returns the title of its item.
+		titleOf := func(t *testing.T, f fixture, address string) any {
+			t.Helper()
+			_, item := capturedItem(t, f.capture(t, testToken, `{"url": "`+address+`"}`), http.StatusCreated)
+			return item["title"]
+		}
+
+		t.Run("Title of a post of Reddit", func(t *testing.T) {
+			got := titleOf(t, newFixture(t), "https://www.reddit.com/r/example/comments/abc123/tuning_sqlite_on_a_small_nas/?utm_source=share")
+			if want := "Tuning sqlite on a small nas"; got != want {
+				t.Errorf("title = %v, want %s", got, want)
+			}
+		})
+
+		t.Run("Title of a post of Reddit without a short title", func(t *testing.T) {
+			f := newFixture(t)
+			for address, want := range map[string]string{
+				"https://www.reddit.com/r/example/s/AbCdEf1234":     "Publication dans r/example",
+				"https://www.reddit.com/r/example/comments/abc123/": "Publication dans r/example",
+				"https://www.reddit.com/u/example/s/AbCdEf1234":     "Publication de u/example",
+				"https://redd.it/abc123":                            "Publication Reddit",
+			} {
+				if got := titleOf(t, f, address); got != want {
+					t.Errorf("title of %s = %v, want %s", address, got, want)
+				}
+			}
+		})
+
+		t.Run("Another page of Reddit", func(t *testing.T) {
+			if got, want := titleOf(t, newFixture(t), "https://www.reddit.com/r/example/"), "www.reddit.com"; got != want {
+				t.Errorf("title = %v, want %s", got, want)
+			}
+		})
 	})
 
 	t.Run("The capture note, privacy and source are recorded", func(t *testing.T) {

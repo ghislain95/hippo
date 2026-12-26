@@ -2,6 +2,7 @@ import { Pressable, StyleSheet } from 'react-native';
 
 import { Icon } from '@/ui/Icon';
 import { ThemedText } from '@/ui/ThemedText';
+import { themeFor } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
 
 type Props = {
@@ -11,12 +12,15 @@ type Props = {
   back?: boolean;
   /** Muted, and does nothing: there is nothing before the first card. */
   disabled?: boolean;
+  /** What it is on, when that is not the page: a night sky is dark in the light theme too. */
+  ground?: 'light' | 'dark';
 };
 
 /** A gesture of the review written as a text, its touch area 44 points at least. */
-export function TextAction({ label, onPress, back = false, disabled = false }: Props) {
+export function TextAction({ label, onPress, back = false, disabled = false, ground }: Props) {
   const theme = useTheme();
-  const color = disabled ? 'textMuted' : 'accent';
+  const { colors } = ground === undefined ? theme : themeFor(ground);
+  const colour = disabled ? colors.textMuted : colors.accent;
   return (
     <Pressable
       accessibilityRole="button"
@@ -33,8 +37,8 @@ export function TextAction({ label, onPress, back = false, disabled = false }: P
         },
       ]}
     >
-      {back ? <Icon name="chevron.left" size="callout" color={color} /> : null}
-      <ThemedText size="callout" color={color} style={styles.label}>
+      {back ? <Icon name="chevron.left" size="callout" tintColor={colour} /> : null}
+      <ThemedText size="callout" style={[styles.label, { color: colour }]}>
         {label}
       </ThemedText>
     </Pressable>

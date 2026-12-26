@@ -2,11 +2,15 @@ import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { CategoryIcon } from '@/ui/CategoryIcon';
+import { categoryColour } from '@/ui/colour';
 import { Arrival } from '@/ui/motion/Arrival';
 import { Dimmed } from '@/ui/motion/Dimmed';
+import { Grown } from '@/ui/motion/Grown';
+import { InkSpread } from '@/ui/motion/InkSpread';
+import { LANDS_MS } from '@/ui/motion/movements';
+import { RollingNumber } from '@/ui/motion/RollingNumber';
 import { Slide } from '@/ui/motion/Slide';
 import { Swell } from '@/ui/motion/Swell';
-import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { acrossOf, type DockTile } from './dock';
@@ -30,8 +34,9 @@ type Props = {
  * D10, filing-sheet design D8): where a card passed goes. A category comes with its first card, or as a
  * finger is about to send it one, and the others make room for it. It has no ground of its own but that
  * of each tile: the page fades behind it (`PageFade`). The tile a card would go to stands out from the
- * others, whose numbers stay legible. A picture: silent for VoiceOver and never touched, the cards say it
- * all.
+ * others, a little larger; their numbers stay legible. As a card lands, the ink of its category spreads
+ * in its tile and its number rolls (living-review design D6). A picture: silent for VoiceOver and never
+ * touched, the cards say it all.
  */
 export function CategoryDock({ tiles, size, bottom, lowered, aimed, front }: Props) {
   const theme = useTheme();
@@ -69,8 +74,9 @@ export function CategoryDock({ tiles, size, bottom, lowered, aimed, front }: Pro
               count={passed}
               style={[styles.fill, { padding: theme.spacing.xxs }]}
             >
-              <View
+              <Grown
                 testID="dock-plate"
+                grown={id === aimed}
                 style={[
                   styles.plate,
                   {
@@ -81,18 +87,31 @@ export function CategoryDock({ tiles, size, bottom, lowered, aimed, front }: Pro
                   },
                 ]}
               >
+                {/* Not under a number that fades: it would lose its contrast. */}
+                {aimed === null || id === aimed ? (
+                  <InkSpread
+                    count={passed}
+                    lands={receives}
+                    colour={categoryColour(colour, theme.scheme, theme.colors.accent)}
+                    size={size}
+                    corner={theme.radius.control - PLATE_EDGE}
+                  />
+                ) : null}
                 <Dimmed testID="dock-icon" dimmed={aimed !== null && id !== aimed}>
                   <CategoryIcon icon={icon} colour={colour} depth={0} />
                 </Dimmed>
-                <ThemedText
-                  size="caption"
-                  weight="semibold"
-                  color={aimed === null || id === aimed ? 'text' : 'textMuted'}
-                  style={styles.count}
-                >
-                  {passed}
-                </ThemedText>
-              </View>
+                <View style={styles.count}>
+                  <RollingNumber
+                    testID="dock-count"
+                    value={passed}
+                    wait={LANDS_MS}
+                    size="caption"
+                    weight="semibold"
+                    color={aimed === null || id === aimed ? 'text' : 'textMuted'}
+                    style={styles.figures}
+                  />
+                </View>
+              </Grown>
             </Swell>
           </Arrival>
         </Slide>
@@ -100,6 +119,9 @@ export function CategoryDock({ tiles, size, bottom, lowered, aimed, front }: Pro
     </Slide>
   );
 }
+
+/** The edge of a tile, in points: that of the one a card would go to is seen. */
+const PLATE_EDGE = 2;
 
 const styles = StyleSheet.create({
   dock: {
@@ -119,11 +141,15 @@ const styles = StyleSheet.create({
   },
   plate: {
     alignItems: 'center',
-    borderWidth: 2,
+    borderWidth: PLATE_EDGE,
     flexGrow: 1,
     justifyContent: 'center',
   },
+  // The width of the plate: a number that loses a digit still has its room while it rolls.
   count: {
-    fontVariant: ['tabular-nums'],
+    alignSelf: 'stretch',
+  },
+  figures: {
+    textAlign: 'center',
   },
 });

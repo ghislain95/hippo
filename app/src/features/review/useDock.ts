@@ -31,6 +31,8 @@ type Layout = {
   visibleHeight: number;
   /** The one of the floating buttons (`useBarHeight`). */
   barHeight: number;
+  /** The night rises, or is there: the row has left. */
+  night: boolean;
 };
 
 export type Dock = {
@@ -44,7 +46,10 @@ export type Dock = {
   bottom: number;
   /** How high the row and what is under it are, over what iOS keeps at the bottom of the screen. */
   height: number;
-  /** How much lower it is on the last page, where the floating buttons are gone. */
+  /**
+   * How much lower it is: in the place of the floating buttons as the last card lands in it, then under the
+   * edge of the screen, once the night rises.
+   */
   lowered: number;
   /** Where this card ends once passed, its category shown yet or not; null: it goes to none. */
   goalOf: (card: DeckCard) => CardGoal | null;
@@ -60,7 +65,7 @@ export type Dock = {
  */
 export function useDock(
   { cards, front, entries, roots, aiming }: Deck,
-  { box, headerHeight, visibleHeight, barHeight }: Layout,
+  { box, headerHeight, visibleHeight, barHeight, night }: Layout,
 ): Dock {
   const { sizes, spacing } = useTheme();
   const { width, height, fontScale } = useWindowDimensions();
@@ -91,7 +96,7 @@ export function useDock(
     if (index === -1) {
       return null;
     }
-    // The last card ends where the row will be then.
+    // The last card ends where the row is by then.
     const under = card === cards.at(-1) ? alone : above;
     const row = { count: landed.length, size, rowTop: height - under - size };
     return goalIn(index, row, box, headerHeight + box.y);
@@ -104,7 +109,8 @@ export function useDock(
     size,
     bottom: above,
     height: (ended ? alone : above) - inset + size,
-    lowered: ended ? above - alone : 0,
+    // Clear of the edge: a tile that has just received a card is a little larger.
+    lowered: night ? above + size + spacing.sm : ended ? above - alone : 0,
     goalOf,
     aimed: tiles.some(({ id }) => id === aimed) ? aimed : null,
   };

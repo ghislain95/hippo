@@ -14,6 +14,8 @@ export type Curve = readonly [number, number, number, number];
 
 /** Leaves at once and lands softly: what answers the user or comes in. */
 export const OUT: Curve = [0.23, 1, 0.32, 1];
+/** Goes and comes like the swell: soft at both ends. */
+export const SWELL: Curve = [0.45, 0, 0.55, 1];
 
 /**
  * The movements of the app: one curve and one duration (ms) for each use (motion-foundation design
@@ -37,6 +39,11 @@ export const movements = {
    * nothing.
    */
   titleRise: { duration: 520, curve: OUT },
+  /**
+   * A digit that gives its place to another (`RollingNumber`): long enough to be seen to turn, and it
+   * holds nothing, the number being there from the start.
+   */
+  roll: { duration: 600, curve: OUT },
   /** What goes from a place on screen to another. */
   move: { duration: 280, curve: [0.77, 0, 0.175, 1] },
   /** What a control sends away: gone at once, where `move` would hesitate. */
@@ -45,6 +52,13 @@ export const movements = {
   turn: { duration: 200, curve: OUT },
   /** A large surface. */
   sheet: { duration: 420, curve: [0.32, 0.72, 0, 1] },
+  /**
+   * The night that rises over the whole screen at the end of a review (`features/review/end`): the way is
+   * long, and it is seen once a day.
+   */
+  tide: { duration: 760, curve: [0.32, 0.72, 0, 1] },
+  /** The mascot that stretches before it falls asleep, there and back. */
+  yawn: { duration: 1_100, curve: SWELL },
   /** The neighbours of a tile that make room as its page grows from it, and that come back with it. */
   aside: { duration: 460, curve: OUT },
   /** The blocks of a list that a fast scroll spread, back at their place once it stops. */
@@ -66,6 +80,27 @@ export type Movement = keyof typeof movements;
 
 /** The curve and the duration of a movement. */
 const movement = (name: Movement): { duration: number; curve: Curve } => movements[name];
+
+/** How long after its start (ms) a movement has done this `part` of its way, from 0 to 1. */
+export function whenOf(name: Movement, part: number): number {
+  const {
+    duration,
+    curve: [x1, y1, x2, y2],
+  } = movement(name);
+  const at = (one: number, two: number, step: number) =>
+    3 * one * step * (1 - step) ** 2 + 3 * two * step ** 2 * (1 - step) + step ** 3;
+  let [low, high] = [0, 1];
+  // Its way only grows with the step: halved twenty times, it is there to a millionth.
+  for (let turn = 0; turn < 20; turn += 1) {
+    const half = (low + high) / 2;
+    if (at(y1, y2, half) < part) {
+      low = half;
+    } else {
+      high = half;
+    }
+  }
+  return duration * at(x1, x2, high);
+}
 
 /**
  * How what comes in does: in which movement, from how far below its place (points), and with which
@@ -117,13 +152,14 @@ export function transitionOf(
 /**
  * The entrance of the element of rank `order`, played by Reanimated alone, without any drawing nor
  * effect of React: the style of the element stays the one it has once there, so that nothing is missing
- * if it is not played. With reduced motion, which CSS animations ignore, it only fades in, without
- * waiting for its turn.
+ * if it is not played. `wait`: how long all of them wait first (ms), for what brings them. With reduced
+ * motion, which CSS animations ignore, it only fades in, without waiting for anything.
  */
 export function entranceOf(
   name: EntranceName,
   order: number,
   reducedMotion: boolean,
+  wait = 0,
 ): CSSAnimationProperties {
   const { rise, step, movement: full } = entrances[name];
   const { duration, curve } = movement(reducedMotion ? 'fade' : full);
@@ -133,7 +169,7 @@ export function entranceOf(
     animationName: { from: at(0, rise), to: at(1, 0) },
     animationDuration: duration,
     animationTimingFunction: cubicBezier(...curve),
-    animationDelay: reducedMotion ? 0 : Math.min(order, MOST_WAITS) * step,
+    animationDelay: reducedMotion ? 0 : wait + Math.min(order, MOST_WAITS) * step,
     animationFillMode: 'backwards',
   };
 }
@@ -187,6 +223,9 @@ export function titleBelowOf(entered: number): number {
 
 /** When what receives something starts to answer it, which goes there with `leave` (ms): just before. */
 export const LANDS_MS = movements.leave.duration - movements.press.duration;
+
+/** How long a digit that rolls waits for the one on its right (ms). */
+export const ROLL_STEP_MS = 60;
 
 /** Half its size: that of the card that ends in the middle of its tile (`goalIn`, the review). */
 const ARRIVES_FROM = 0.5;
@@ -300,11 +339,56 @@ export function ringOf({
   };
 }
 
+/**
+ * The mascot stretches, `wait` ms later, before it falls asleep: longer, thinner, a little up and to the
+ * left, then back. Never with reduced motion: the caller leaves it out.
+ */
+export function yawnOf(wait: number): CSSAnimationProperties {
+  const { duration, curve } = movement('yawn');
+  const at = (scaleX: number, scaleY: number, translateY: number, rotate: string) => ({
+    transform: [{ scaleX }, { scaleY }, { translateY }, { rotate }],
+  });
+  return {
+    animationName: {
+      from: at(1, 1, 0, '0deg'),
+      '50%': at(0.95, 1.1, -10, '-3deg'),
+      to: at(1, 1, 0, '0deg'),
+    },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...curve),
+    animationDelay: wait,
+  };
+}
+
 /** How long a decoration moves at most before it rests (ms, art-direction design D6). */
 export const AMBIENT_MS = 60_000;
 
-/** Goes and comes like the swell: soft at both ends. */
-export const SWELL: Curve = [0.45, 0, 0.55, 1];
+/**
+ * How strong the ink of a category is at most in its tile: beyond, the number over it falls under 4.5:1
+ * in the dark theme (living-review design D6).
+ */
+export const SPREAD_INK = 0.5;
+
+/**
+ * The ink of what a tile has just received (`InkSpread`), once it is there (`LANDS_MS`): from a point
+ * under its icon to its corners, then gone. Unseen before and after. Never with reduced motion: the
+ * caller leaves it out.
+ */
+export function spreadOf(): CSSAnimationProperties {
+  const { duration, curve } = movement('ring');
+  const at = (scale: number, opacity: number) => ({ opacity, transform: [{ scale }] });
+  return {
+    animationName: {
+      from: at(0.05, SPREAD_INK),
+      '50%': at(1, 0.6 * SPREAD_INK),
+      to: at(1.05, 0),
+    },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...curve),
+    animationDelay: LANDS_MS,
+    animationFillMode: 'forwards',
+  };
+}
 
 /** One step of a transform. */
 type Step = { translateY: number } | { scale: number } | { rotate: string };

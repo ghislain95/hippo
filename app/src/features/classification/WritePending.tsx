@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent } from 'react';
 import { AccessibilityInfo, ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/ui/ThemedText';
+import { themeFor } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
 
 type Props = {
@@ -10,6 +11,8 @@ type Props = {
   text?: string;
   /** A second line, under it. */
   hint?: string | null;
+  /** What it is on, when that is not the page: a night sky is dark in the light theme too. */
+  ground?: 'light' | 'dark';
 };
 
 export const SENDING = 'Envoi au serveur…';
@@ -19,8 +22,9 @@ export const SENDING = 'Envoi au serveur…';
  * announced by VoiceOver (a live region is Android only): once for one wait, with the hint, even
  * when a sync changes the hint meanwhile.
  */
-export function WritePending({ pending, text = SENDING, hint = null }: Props) {
+export function WritePending({ pending, text = SENDING, hint = null, ground }: Props) {
   const theme = useTheme();
+  const { textMuted: color } = (ground === undefined ? theme : themeFor(ground)).colors;
   const label = hint === null ? text : `${text} ${hint}`;
   const announce = useEffectEvent(() => AccessibilityInfo.announceForAccessibility(label));
   useEffect(() => {
@@ -39,13 +43,13 @@ export function WritePending({ pending, text = SENDING, hint = null }: Props) {
       accessibilityLabel={label}
       style={[styles.line, { gap: theme.spacing.sm }]}
     >
-      <ActivityIndicator size="small" color={theme.colors.textMuted} />
+      <ActivityIndicator size="small" color={color} />
       <View style={styles.texts}>
-        <ThemedText size="caption" color="textMuted">
+        <ThemedText size="caption" style={{ color }}>
           {text}
         </ThemedText>
         {hint === null ? null : (
-          <ThemedText size="caption" color="textMuted">
+          <ThemedText size="caption" style={{ color }}>
             {hint}
           </ThemedText>
         )}

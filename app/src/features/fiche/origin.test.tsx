@@ -25,6 +25,8 @@ const FAILED = "Impossible d'ouvrir l'original.";
 
 const REEL = 'https://www.instagram.com/reel/FICTIF00001/';
 const POST = 'https://www.instagram.com/p/FICTIF00002/';
+const REDDIT_POST = 'https://www.reddit.com/r/example/comments/abc123/tuning_sqlite/';
+const unopened = { extraction_mode: 'fallback', site_name: 'Reddit · r/example' } as const;
 
 const read = { read_status: 'read', read_progress: 1, read_at: '2026-11-25T08:00:00Z' } as const;
 const aLink = (fiche: unknown, overrides: Partial<Item> = {}) =>
@@ -143,6 +145,34 @@ describe('what the AI read to write a fiche', () => {
       "l'aperçu de la publication",
     ],
     [
+      'a post of Reddit',
+      aLink(resource, { url: REDDIT_POST, ...unopened }),
+      "l'adresse de la publication Reddit",
+    ],
+    [
+      'an article posted on a profile of Reddit, by a link that leads to it',
+      aLink(techArticleFiche(), {
+        url: 'https://go.example.com/a',
+        extraction_mode: 'fallback',
+        site_name: 'Reddit · u/example',
+      }),
+      "l'adresse de la publication Reddit",
+    ],
+    [
+      'an article of Reddit whose community is unknown',
+      aLink(techArticleFiche(), { ...unopened, site_name: 'Reddit · publication' }),
+      "l'adresse de la publication Reddit",
+    ],
+    [
+      'a post of Reddit whose page was asked, before RG-154',
+      aLink(resource, {
+        url: REDDIT_POST,
+        extraction_mode: 'fallback',
+        site_name: 'www.reddit.com',
+      }),
+      "l'aperçu de la page",
+    ],
+    [
       'a note',
       aLink(noteExample(), { kind: 'note', url: null, extraction_mode: 'none' }),
       'ta note',
@@ -218,6 +248,17 @@ describe('The fiche says in words where each thing comes from', () => {
     ]);
 
     expect(line()).toBe("Écrit par l'IA d'après l'aperçu de la page");
+  });
+
+  test('A post of Reddit says it was written from its address', async () => {
+    for (const url of [REDDIT_POST, 'https://www.reddit.com/r/example/s/AbCdEf1234']) {
+      await openFiche([aLink(resourceExample(), { url, ...unopened })]);
+
+      expect(screen.getByTestId('fiche-origin')).toBeVisible();
+      expect(line()).toBe("Écrit par l'IA d'après l'adresse de la publication Reddit");
+      expect(screen.queryByText(/l'aperçu de la page/)).toBeNull();
+      await tearDown();
+    }
   });
 
   test('A link that cannot be opened is not a button', async () => {
