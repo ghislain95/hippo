@@ -190,16 +190,60 @@ func holdsName(words []nameWord, other string) bool {
 		names[word.key] = true
 	}
 	return slices.ContainsFunc(words, func(word nameWord) bool {
-		return strings.ContainsFunc(word.text, unicode.IsUpper) && !grammatical[word.key] && names[word.key]
+		return hasCapital(word.text) && !grammatical[word.key] && names[word.key]
 	})
 }
 
-// SameSubject tells whether two sentences start by the same name, of three letters or more, that page holds.
+// SameSubject tells whether two sentences start by the same name, of three letters or more, that page writes
+// with a capital, and whether that name is the subject of other: its verb comes right after it.
 func SameSubject(sentence, other, page string) bool {
 	first, second := nameWords(sentence), nameWords(other)
 	return len(first) > 0 && len(second) > 0 && first[0].key == second[0].key && second[0].before == "" &&
-		utf8.RuneCountInString(first[0].key) > 2 && holdsName(second[:1], page)
+		utf8.RuneCountInString(first[0].key) > 2 && !grammatical[second[0].key] && startsByName(second) &&
+		slices.ContainsFunc(nameWords(page), func(word nameWord) bool {
+			return word.key == second[0].key && hasCapital(word.text)
+		})
 }
+
+// verbs are words that follow a subject, as they are written: French gives an article to a noun that is one,
+// so what stands bare before them is a name, but for unnamed. None is a noun after an adjective, as « offre »
+// may be, nor the verb of several things, « deux ont ». A verb left out loses a sentence, and proves nothing.
+var verbs = wordSet("est a n ne s se peut reste coûte fonctionne tourne propose permet stocke inclut comprend contient " +
+	"existe prend utilise exige nécessite sert gère garde conserve enregistre fournit accepte dispose appartient " +
+	"remplace ouvre devient pèse vient vend")
+
+// unnamed are words that start a sentence without an article and name no product: « Plan Pro coûte 12 € » does
+// not tell whose plan, « Personne ne paie », « Installer ne prend que dix minutes ».
+var unnamed = wordSet("version edition plan offre essai formule forfait abonnement licence option mode compte module extension " +
+	"application appli logiciel outil service site prix tarif " +
+	"personne nul nulle seul seule gratuit gratuite payant payante libre " +
+	"installer migrer heberger utiliser passer payer creer ajouter changer partager exporter importer synchroniser")
+
+// levels are the names of offers: alone before the verb, they do not tell of which product. Standard Notes
+// is one.
+var levels = wordSet("pro premium standard plus entreprise enterprise business team famille family basic")
+
+// startsByName tells whether words start by a name, with its other capitals and its version, then a verb.
+func startsByName(words []nameWord) bool {
+	if unnamed[words[0].key] || levels[words[0].key] && len(words) > 1 && verbs[words[1].text] {
+		return false
+	}
+	for i := 1; i < len(words); i++ {
+		word := words[i]
+		switch {
+		case word.before == ".": // one name or one version in two words: Node.js, 3.2
+		case !word.follows():
+			return false
+		case verbs[word.text]:
+			return true
+		case !isDigit(word.key[0]) && !hasCapital(word.text):
+			return false
+		}
+	}
+	return false
+}
+
+func hasCapital(word string) bool { return strings.ContainsFunc(word, unicode.IsUpper) }
 
 // sharedLetters is how many first letters two words share when they tell that two texts speak of the same
 // thing: destructifs and destructive.

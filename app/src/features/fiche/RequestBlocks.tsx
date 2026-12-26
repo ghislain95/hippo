@@ -108,7 +108,7 @@ function Waiting({ standing }: { standing: Standing }) {
   return <Asked question={standing.question} said={standingText(standing, now)} />;
 }
 
-/** What the note asked, in its words, over what is said of it. */
+/** What the note asked, as the AI worded it, over what is said of it. */
 function Asked({ question, said }: { question: string | null; said: string }) {
   const theme = useTheme();
   return (

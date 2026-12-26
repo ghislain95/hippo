@@ -10,6 +10,18 @@ export function noteRequestsOf(item: { requests?: NoteRequest[] }): NoteRequest[
   return item.requests ?? [];
 }
 
+/**
+ * The requests of an item whose note asks nothing more: each answer alone, as it was given, since it
+ * stays until « Retirer » (RG-158).
+ */
+export function answeredAlone(requests: readonly NoteRequest[]): NoteRequest[] {
+  return requests.flatMap(({ kind, answer }) =>
+    answer === null
+      ? []
+      : [{ kind, state: 'answered', state_at: answer.answered_at, asked: answer.asked, answer }],
+  );
+}
+
 /** The items that the answers of an item set beside it. */
 export function comparedIdsOf(item: { requests?: NoteRequest[] }): string[] {
   return noteRequestsOf(item).flatMap(

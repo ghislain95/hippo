@@ -80,8 +80,9 @@ export function requestsOf(
   const web = requestOf('web');
   const compare = requestOf('compare');
   return {
-    web: web && blockOf(web, searchAnswerOf(web.answer)),
-    compare: compare && blockOf(compare, comparisonAnswerOf(compare.answer, otherTitles)),
+    web: web && blockOf(web, searchAnswerOf(web.answer), item.is_private),
+    compare:
+      compare && blockOf(compare, comparisonAnswerOf(compare.answer, otherTitles), item.is_private),
   };
 }
 
@@ -93,8 +94,11 @@ function withoutAnswer(request: NoteRequest): NoteRequest | null {
 function blockOf<Answer extends Answered>(
   request: NoteRequest,
   answer: Answer | null,
+  isPrivate: boolean,
 ): RequestBlock<Answer> | null {
-  const standing = standingOf(request, answer?.asked ?? null);
+  // Nothing of a private item leaves (RG-12): what waits, or could be asked again, is not said.
+  const isHushed = isPrivate && !FOUND_NOTHING.has(request.state);
+  const standing = isHushed ? null : standingOf(request, answer?.asked ?? null);
   return answer === null && standing === null ? null : { answer, standing };
 }
 
@@ -117,6 +121,9 @@ function standingOf(
     question: isSaid || written === above ? null : written,
   };
 }
+
+/** The states of a request that was done, without an answer. */
+const FOUND_NOTHING: ReadonlySet<string> = new Set(['nothing', 'no_fiche']);
 
 const isStanding = (state: string): state is StandingState => Object.hasOwn(standingTexts, state);
 

@@ -114,7 +114,9 @@ export function LinkForm({
       <CaptureNoteField
         value={note}
         onChangeText={onChangeNote}
-        placeholder={captureTexts.linkNotePlaceholder}
+        placeholder={
+          starters ? captureTexts.linkNotePlaceholder : captureTexts.privateLinkNotePlaceholder
+        }
         error={noteError}
         starters={starters}
         disabled={disabled}

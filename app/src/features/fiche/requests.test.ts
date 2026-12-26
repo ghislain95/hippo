@@ -189,6 +189,27 @@ describe('An answer removed leaves the fiche', () => {
   });
 });
 
+describe('A private item says of no request that it leaves (RG-12)', () => {
+  const states = (state: NoteRequest['state']) =>
+    shown([aSearch({ state, answer: null })], { is_private: true }).web?.standing?.state ?? null;
+
+  test.each(['waiting', 'postponed', 'not_sent'] as const)('%s is not shown', (state) => {
+    expect(states(state)).toBeNull();
+  });
+
+  test.each(['nothing', 'no_fiche'] as const)('%s, found before, stays', (state) => {
+    expect(states(state)).toBe(state);
+  });
+
+  test('an answer stays, without what was asked since', () => {
+    const { web } = shown([aSearch({ state: 'waiting', asked: 'Et son prix ?' })], {
+      is_private: true,
+    });
+
+    expect(web).toMatchObject({ answer: { asked: QUESTION }, standing: null });
+  });
+});
+
 describe('A request without answer says where it stands', () => {
   const MINUTE = 60_000;
   const standing = (

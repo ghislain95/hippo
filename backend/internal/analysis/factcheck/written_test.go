@@ -126,7 +126,9 @@ func TestInventsVersionOfTheRequest(t *testing.T) {
 
 func TestSameSubject(t *testing.T) {
 	t.Parallel()
-	const page = "Tyl is an open source tool. On Tyl, depuis 2026. Le Vesta."
+	// Each of the French words below stands in the page too, with a capital.
+	const page = "Tyl is an open source tool. On Tyl, depuis 2026. Le Vesta. Visual Studio Code. Désormais à 12 €. " +
+		"Prix : 12 €. Deux offres. Version payante. Gratuit. Attention. Nouvelle offre. Tyl.js. Plan Pro. Offre Pro. Premium. Personne. Nul. Installer. Team. Essai Pro. Migrer. Standard Notes. dorvik"
 	for _, tc := range []struct {
 		name, sentence, other string
 		want                  bool
@@ -134,11 +136,39 @@ func TestSameSubject(t *testing.T) {
 		{"the same name", "Tyl garde ses copies", "Tyl est libre.", true},
 		{"in another case", "TYL garde ses copies", "Tyl est libre.", true},
 		{"another name", "Dorvik garde ses copies", "Tyl est libre.", false},
-		{"a name that the page does not hold", "Dorvik garde ses copies", "Dorvik est libre.", false},
+		{"a name that the page does not hold", "Orane garde ses copies", "Orane est libre.", false},
 		{"the same article", "Le Vesta garde ses copies", "Le Vesta est libre.", false},
 		{"a pronoun", "On garde ses copies", "On paie 12 €.", false},
 		{"a word of time", "Depuis 2026, Tyl est payant", "Depuis 2026, il coûte 12 €.", false},
 		{"in brackets", "Tyl garde ses copies", "(Tyl est libre.)", false},
+		{"a name of several words", "Visual Studio Code a des modules", "Visual Studio Code est libre.", true},
+		{"a name and its version", "Tyl garde ses copies", "Tyl 3.2 est libre.", true},
+		{"a name with a point", "Tyl.js garde ses copies", "Tyl.js est libre.", true},
+		{"another verb", "Tyl garde ses copies", "Tyl nécessite un serveur.", true},
+		{"a verb denied", "Tyl garde ses copies", "Tyl n'est plus développé.", true},
+		{"a verb with its pronoun", "Tyl garde ses copies", "Tyl se lance dans un onglet.", true},
+		// A French noun has an article before a verb: a word without one, or without the verb, names nothing.
+		{"an adverb before a pronoun", "Désormais Dorvik a un concurrent", "Désormais, il coûte 12 €.", false},
+		{"a noun without its verb", "Prix en hausse chez Dorvik", "Prix de 12 € par mois.", false},
+		{"a number", "Deux outils se ressemblent", "Deux offres existent, à 12 € et à 20 €.", false},
+		{"a noun before a preposition written as a verb", "Version récente de Dorvik", "Version à 12 € par mois.", false},
+		{"a noun written as a verb", "Nouvelle version de Dorvik", "Nouvelle offre à 12 € par mois.", false},
+		{"an adjective", "Gratuit chez Dorvik", "Gratuit pour les associations.", false},
+		{"what stands before a colon", "Attention à Dorvik", "Attention : 12 € par mois.", false},
+		{"what goes on after a comma", "Tyl garde ses copies", "Tyl, est-il dit, coûte 12 €.", false},
+		{"nobody", "Personne ne connaît Dorvik", "Personne ne paie 12 €.", false},
+		{"a plan of an unknown thing", "Plan Pro de Dorvik", "Plan Pro coûte 12 € par mois.", false},
+		{"an offer of an unknown thing", "Offre Pro de Dorvik", "Offre Pro coûte 12 € par mois.", false},
+		{"a level alone", "Premium chez Dorvik", "Premium coûte 12 € par mois.", false},
+		{"another level alone", "Team chez Dorvik", "Team coûte 12 € par mois.", false},
+		{"a trial of an unknown thing", "Essai Pro de Dorvik", "Essai Pro est offert un mois.", false},
+		{"another thing one does", "Migrer vers Dorvik demande du temps", "Migrer ne prend que dix minutes.", false},
+		{"a name that starts by a level", "Standard Notes garde ses copies", "Standard Notes est un outil libre.", true},
+		{"a version of an unknown thing", "Version 3.2 de Dorvik", "Version 3.2 est la plus récente.", false},
+		{"nobody, in another word", "Nul ne connaît Dorvik", "Nul ne peut lire vos notes sans la clé.", false},
+		{"what one does", "Installer Dorvik demande du temps", "Installer ne prend que dix minutes.", false},
+		{"an adjective before a verb", "Gratuit chez Dorvik", "Gratuit ne veut pas dire libre.", false},
+		{"a name that the page writes without its capital", "Dorvik garde ses copies", "Dorvik est libre.", false},
 		{"nothing", "", "", false},
 	} {
 		if got := factcheck.SameSubject(tc.sentence, tc.other, page); got != tc.want {

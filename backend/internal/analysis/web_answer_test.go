@@ -142,6 +142,56 @@ func TestWebAnswer(t *testing.T) {
 			dropped: []string{analysis.WebOutside},
 		},
 		{
+			name:    "A cited sentence that does not name its subject is left out",
+			answer:  found(plain("Désormais Dorvik a un concurrent payant assez connu "), citing("Désormais, il coûte 12 € par mois.", "Désormais à 12 € par mois", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor when it starts by a noun alone",
+			answer:  found(plain("Prix en hausse chez Dorvik cette année "), citing("Prix de 12 € par mois pour une personne.", "Prix : 12 € par mois pour une personne", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor when what stands before calls for a condition",
+			answer:  found(plain("Tyl reste gratuit pour tous uniquement si "), citing("Tyl est installé sur le serveur de son éditeur.", "Tyl est installé sur le serveur de son éditeur", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor when what stands before ends by « quand »",
+			answer:  found(plain("Tyl reste gratuit pour tous uniquement quand "), citing("Tyl est installé sur le serveur de son éditeur.", "Tyl est installé sur le serveur de son éditeur", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor when it ends by an elided word",
+			answer:  found(plain("Tyl reste gratuit pour tous uniquement lorsqu'"), citing("Tyl est installé sur le serveur de son éditeur.", "Tyl est installé sur le serveur de son éditeur", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor when a dash follows « quand »",
+			answer:  found(plain("Tyl reste gratuit pour tous uniquement quand — "), citing("Tyl est installé sur le serveur de son éditeur.", "Tyl est installé sur le serveur de son éditeur", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor when its condition has no final point",
+			answer:  found(plain("Orane 3 reste gratuit pour tous uniquement quand "), citing("Orane 3 est installé sur son serveur", "Orane 3 est installé sur son serveur", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:   "« quand » may end a sentence whose passage is copied after it",
+			answer: found(plain("Une version 4 d'Orane est annoncée, sans dire quand "), citing("Orane version 4 is announced, no date given", "Orane version 4 is announced, no date given", licencePage)),
+			kept:   []string{"Une version 4 d'Orane est annoncée, sans dire quand."},
+		},
+		{
+			name:   "and so does « SI », which is no condition",
+			answer: found(plain("Orane affiche ses mesures dans les unités du SI "), citing("Orane shows its measures in SI units", "Orane shows its measures in SI units", licencePage)),
+			kept:   []string{"Orane affiche ses mesures dans les unités du SI."},
+		},
+		{
+			name:    "nor when it calls for the one who says it",
+			answer:  found(plain("Tyl a été jugé trop cher selon "), citing("Tyl est un outil cher pour une personne.", "Tyl est un outil cher pour une personne", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
 			name:    "nor in brackets",
 			answer:  found(plain("Dorvik est un concurrent plus récent. "), citing("(Il coûte 12 € par mois.)", "12 € par mois", licencePage)),
 			dropped: []string{analysis.WebOutside},

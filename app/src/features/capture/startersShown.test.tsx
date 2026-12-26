@@ -102,9 +102,13 @@ describe('Four starters help to write the capture note', () => {
       }
       await typeIn(CAPTURE_NOTE_FIELD, 'Cherche le prix');
       expect(shownStarters()).toEqual(LABELS);
+      const hint = field(CAPTURE_NOTE_FIELD).props.placeholder;
+      expect(hint).toMatch(/^Pourquoi tu l[ea] gardes \? L'IA en tient compte dans la fiche\.$/);
 
       await turnPrivateOn();
       expect(shownStarters()).toEqual([]);
+      // No AI reads it (RG-12): nothing says that one does.
+      expect(field(CAPTURE_NOTE_FIELD).props.placeholder).toBe(hint.split(' L')[0]);
       expect(field(CAPTURE_NOTE_FIELD)).toHaveDisplayValue('Cherche le prix');
 
       await fireEvent(privateSwitch(), 'valueChange', false);

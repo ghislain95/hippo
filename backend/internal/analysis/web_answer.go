@@ -156,9 +156,9 @@ func webLines(blocks []TextBlock) []webLine {
 
 // restated cuts l between a sentence that cites nothing and the whole French sentence that says it again
 // after it, on the same line, with its citation: the AI wrote its sentence, then the passage in French. That
-// one is a sentence of the answer as any other. Both start by the same name, which the page holds, so that the
-// second is understood alone, and the first ends by a word or a final point: a dash, a bracket or a colon may
-// hold a condition of the second. ok is false when l is no such line.
+// one is a sentence of the answer as any other. Both start by the same name, which the page writes and which is
+// the subject of the second, understood alone. The first ends by a word or a final point: a dash, a bracket or
+// a colon may hold a condition of the second. ok is false when l is no such line.
 func (l webLine) restated() (before, own webLine, ok bool) {
 	at := slices.IndexFunc(l, func(part webPart) bool { return len(part.Citations) > 0 })
 	if at < 1 {
@@ -177,7 +177,7 @@ func (l webLine) restated() (before, own webLine, ok bool) {
 		}
 	}
 	_, ok = finished(first, second)
-	return before, own, ok && factcheck.SameSubject(first, second, strings.Join(page, "\n"))
+	return before, own, ok && !conditional.MatchString(first) && factcheck.SameSubject(first, second, strings.Join(page, "\n"))
 }
 
 func saysSomething(text string) bool {

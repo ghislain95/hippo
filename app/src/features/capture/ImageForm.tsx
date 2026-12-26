@@ -68,7 +68,9 @@ export function ImageForm({
       <CaptureNoteField
         value={note}
         onChangeText={onChangeNote}
-        placeholder={captureTexts.imageNotePlaceholder}
+        placeholder={
+          starters ? captureTexts.imageNotePlaceholder : captureTexts.privateImageNotePlaceholder
+        }
         error={noteError}
         starters={starters}
         disabled={disabled}

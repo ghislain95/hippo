@@ -98,12 +98,22 @@ After the requested search, the fiche SHALL show, in a violet block, the heading
 - **THEN** only the other table is shown
 
 ### Requirement: A request without answer says where it stands
-The block of a request SHALL say its state in words, with its question or its words to compare: « Hippo cherche. Réponse dans le quart d'heure. », or « La réponse arrivera dès que possible. » once it has waited more than 30 minutes; « Budget du mois atteint. Hippo cherchera le 1er … » with the next month, or, once this month has come, the sentence of a request that has waited more than 30 minutes; « Rien de sûr trouvé le … »; « Aucune de tes fiches publiques ne parle de … »; « Cette demande n'a pas pu partir. Tu peux l'écrire autrement dans ta note. ». A comparison SHALL say « compare » and « comparera ». No colour SHALL be the only sign of a state (RG-81, RG-158).
+The block of a request SHALL say its state in words, with its question or its words to compare: « Hippo cherche. Réponse dans le quart d'heure. », or « La réponse arrivera dès que possible. » once it has waited more than 30 minutes; « Budget du mois atteint. Hippo cherchera le 1er … » with the next month, or, once this month has come, the sentence of a request that has waited more than 30 minutes; « Rien de sûr trouvé le … »; « Aucune de tes fiches publiques ne parle de … »; « Cette demande n'a pas pu partir. Tu peux l'écrire autrement dans ta note. ». A comparison SHALL say « compare » and « comparera ». No colour SHALL be the only sign of a state (RG-81, RG-158). A private item SHALL show no request that waits, is put off or could not leave, since nothing of it leaves (RG-12). While a cleared note waits for the server, the requests without answer SHALL no longer show; the answers stay. A note changed otherwise keeps them as they were until the next sync: only the server knows what it still asks.
 
 #### Scenario: Each state has its words
 - **GIVEN** in turn a request to search and one to compare with « Parlotte », in each state that has no answer, begun on 26 December 2026
 - **WHEN** the fiche is opened five minutes later
 - **THEN** the sentence of the state is visible under the heading of its kind, with « le 1er janvier » for a postponed one
+
+#### Scenario: A private item says of no request that it leaves
+- **GIVEN** a private item whose request, in turn, waits, is put off, could not leave, and found nothing
+- **WHEN** the fiche is opened
+- **THEN** only « Rien de sûr trouvé le … » is shown
+
+#### Scenario: A note cleared takes its requests without answer with it
+- **GIVEN** an item with a search that waits and an answered comparison, the network off
+- **WHEN** its note is cleared
+- **THEN** the search no longer shows, and the comparison stays
 
 #### Scenario: A request that waits for long does not promise a quarter of an hour
 - **GIVEN** a request that waits since 31 minutes, the sync state offline

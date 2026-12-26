@@ -61,7 +61,8 @@ type FollowAnswer =
  * design D13, app-capture design D3: neither a pin nor « J'ai terminé » waits for an image of
  * 20 MB): asked after each local write and at the end of each sync
  * that ends up to date; never during a sync (asked meanwhile, it waits for the end of one that ends
- * up to date); never two at a time, a replay asked while one runs running once after it.
+ * up to date); never two at a time: a replay asked while one runs runs once after it, or in it before
+ * the next capture.
  */
 export class Replayer {
   private readonly deps: ReplayerDeps;

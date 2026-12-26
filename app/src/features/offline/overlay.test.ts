@@ -1,5 +1,5 @@
 import type { components } from '@/api/schema.gen';
-import { anItem, type Item } from '@/features/offline/__fixtures__/builders';
+import { aComparison, anItem, aSearch, type Item } from '@/features/offline/__fixtures__/builders';
 import type { QueuedWrite } from '@/features/offline/queue/WriteQueue';
 
 import { overlayItem } from './overlay';
@@ -129,6 +129,36 @@ describe('overlayItem, the item as the copy shows it (design D5)', () => {
       const writes = [write(noted, { kind: 'pin', body: { is_pinned: true } })];
 
       expect(overlayItem(noted, writes, TAGS).shown.note_added).toBe(added.note_added);
+    });
+  });
+
+  // The server cancels them with the note (RG-158); an answer stays until « Retirer ».
+  describe('A note cleared takes its requests without answer with it', () => {
+    const waiting = aSearch({ state: 'waiting', asked: 'Quel est le prix ?', answer: null });
+    const answered = aComparison([]);
+    const again = { ...answered, state: 'waiting', asked: 'Dicto' } as const;
+    const requestsWith = (...notes: (string | null)[]) => {
+      const noted = { ...item, user_note: 'Cherche le prix.', requests: [waiting, again] };
+      const writes = notes.map((user_note) =>
+        write(noted, { kind: 'user_note', body: { user_note } }),
+      );
+      return overlayItem(noted, writes, TAGS).shown.requests;
+    };
+
+    test('the answer stays, as it was given', () => {
+      expect(requestsWith(null)).toEqual([answered]);
+    });
+
+    test('another note keeps them: only the server knows what it still asks', () => {
+      expect(requestsWith('Autre chose.')).toEqual([waiting, again]);
+      expect(requestsWith(null, 'Autre chose.')).toEqual([waiting, again]);
+    });
+
+    test('an item of an older server has none', () => {
+      const { requests: _, ...older } = item;
+      const writes = [write(item, { kind: 'user_note', body: { user_note: null } })];
+
+      expect(overlayItem(older as Item, writes, TAGS).shown).not.toHaveProperty('requests');
     });
   });
 

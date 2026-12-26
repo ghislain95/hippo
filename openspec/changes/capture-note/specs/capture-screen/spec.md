@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Four starters help to write the capture note
-Under « Note (facultative) », « Lien » and « Image » SHALL offer « Cherche… », « Compare avec… », « Surtout… » and « Sans… ». Touching one SHALL add « Cherche », « Compare avec », « Surtout » or « Sans » and a space at the end of the note, on a new line when it holds a text already, and put the cursor there; the note stays free. The starters SHALL be hidden while « Privé » is on, nothing of the note being taken away. « Note » SHALL offer none (RG-03, RG-07, RG-12, RG-158).
+Under « Note (facultative) », « Lien » and « Image » SHALL offer « Cherche… », « Compare avec… », « Surtout… » and « Sans… ». Touching one SHALL add « Cherche », « Compare avec », « Surtout » or « Sans » and a space at the end of the note, on a new line when it holds a text already, and put the cursor there; the note stays free. The starters SHALL be hidden while « Privé » is on, nothing of the note being taken away. The empty field SHALL ask why the item is kept, and say that the AI takes the note into account only while « Privé » is off. « Note » SHALL offer none (RG-03, RG-07, RG-12, RG-158).
 
 #### Scenario: A starter begins the note
 - **GIVEN** the form of a link with an empty note
@@ -18,7 +18,7 @@ Under « Note (facultative) », « Lien » and « Image » SHALL offer « Cherch
 #### Scenario: A private capture offers no starter
 - **GIVEN** the form of a link with the note « Cherche le prix »
 - **WHEN** « Privé » is switched on, then off
-- **THEN** the starters are hidden, then shown, and the note is unchanged
+- **THEN** the starters are hidden, then shown, and the note is unchanged; the empty field says that the AI takes the note into account only while the starters show
 
 #### Scenario: A note offers no starter
 - **WHEN** « Note » is chosen

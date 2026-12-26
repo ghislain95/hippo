@@ -125,11 +125,11 @@ type Props = {
 /**
  * The fiche of an item (E1 to G6, design D9): one scroll view, with its image, its cover or its ink
  * pattern, the header, where the fiche comes from, what the capture note adds, the notices, the template
- * (or why there is none), what the note left out, « Lu ✓ », what was found on the web, the user's other
- * fiches, what they noted, the original, the transcript and the sources of a reel, and the cost. Floating
- * at its bottom: the reading bar, or `bar` with it, round, beside its buttons, and above them the offer
- * to resume. With large texts `bar` ends the fiche instead, and the reading bar is round in a corner. A
- * fiche without a reading bar has its progress under the native bar.
+ * (or why there is none), what the note left out, « Lu ✓ », what the note asked to search and to compare,
+ * what was found on the web, the user's other fiches, what they noted, the original, the transcript and the
+ * sources of a reel, and the cost. Floating at its bottom: the reading bar, or `bar` with it, round, beside
+ * its buttons, and above them the offer to resume. With large texts `bar` ends the fiche instead, and the
+ * reading bar is round in a corner. A fiche without a reading bar has its progress under the native bar.
  */
 export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
   /** It goes back into its card: what is under it has its tabs. */

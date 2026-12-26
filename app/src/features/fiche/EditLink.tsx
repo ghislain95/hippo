@@ -1,5 +1,4 @@
-import { Pressable } from 'react-native';
-
+import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -11,6 +10,7 @@ export function EditLink({ label, onPress }: { label: string; onPress: () => voi
   return (
     <Pressable
       accessibilityRole="button"
+      drop={null}
       accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed }) => ({

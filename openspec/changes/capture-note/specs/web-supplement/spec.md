@@ -69,7 +69,7 @@ Before a web search for a question of the content leaves, the question SHALL be 
 - **THEN** nothing leaves, no cost is recorded, and the item is prepared again at the next follow-up
 
 ### Requirement: A sentence is kept only when it cites its page
-The supplement SHALL keep at most six sentences, of 300 characters at most, in the order of the answer. A sentence SHALL be kept only when the AI service gave it at least one citation, when what it says outside its citations holds no fact, and when each figure, version, date, command and name it writes is in a cited passage, the title or the site of a cited page, the question, the title or the fiche, an amount of money in its page only. A passage of the page copied after a sentence SHALL be taken away, and its citation SHALL carry the sentence, only when the extract given by the AI service shows that passage. When a sentence without citation is followed, on its line, by a whole French sentence that cites its page and starts by the same name, which the page holds, that one SHALL be kept as a line of its own, under the same checks, and the first left out. A first sentence that ends by a dash, a bracket, a colon or a quotation mark SHALL leave both out. A sentence that writes a web address, or that cites only the page of the item itself, SHALL be left out. Nothing SHALL be corrected nor asked again (RG-37, RG-143).
+The supplement SHALL keep at most six sentences, of 300 characters at most, in the order of the answer. A sentence SHALL be kept only when the AI service gave it at least one citation, when what it says outside its citations holds no fact, and when each figure, version, date, command and name it writes is in a cited passage, the title or the site of a cited page, the question, the title or the fiche, an amount of money in its page only. A passage of the page copied after a sentence SHALL be taken away, and its citation SHALL carry the sentence, only when the extract given by the AI service shows that passage. When a sentence without citation is followed, on its line, by a whole French sentence that cites its page and starts by the same name, which the page writes with a capital, followed at once by one of the usual verbs that Hippo knows, that one SHALL be kept as a line of its own, under the same checks, and the first left out. A word that names no product, « Version », « Plan » or « Personne », SHALL be no such name. A first sentence that ends by a dash, a bracket, a colon, a quotation mark or a word that calls for what follows, « si » or « selon », SHALL leave both out. A sentence that writes a web address, or that cites only the page of the item itself, SHALL be left out. Nothing SHALL be corrected nor asked again (RG-37, RG-143).
 
 #### Scenario: A sentence without citation is left out
 - **GIVEN** an answer of two sentences, one of which cites a page
@@ -91,6 +91,12 @@ The supplement SHALL keep at most six sentences, of 300 characters at most, in t
 - **WHEN** the analyses are followed
 - **THEN** the supplement holds the second sentence with its page, and nothing of the first
 - **AND** after the same first sentence, « Il coûte 12 € par mois. » or « Le prix est de 12 € par mois. » is not kept, though it cites its page
+
+#### Scenario: A cited sentence that does not name its subject is left out
+- **GIVEN** a line « Désormais Dorvik a un concurrent payant assez connu » without citation, then « Désormais, il coûte 12 € par mois. », which cites its page
+- **WHEN** the answer is read
+- **THEN** neither is kept
+- **AND** nor are « Prix en hausse chez Dorvik cette année », then « Prix de 12 € par mois pour une personne. »
 
 #### Scenario: A copied passage without a final point is taken away too
 
