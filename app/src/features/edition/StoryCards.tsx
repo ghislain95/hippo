@@ -1,8 +1,6 @@
-import { Stack, useRouter, type NativeStackHeaderItemButton } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react';
 import {
-  ScrollView,
   StyleSheet,
   useWindowDimensions,
   type NativeScrollEvent,
@@ -10,7 +8,9 @@ import {
   type ScrollViewInstance,
   type ViewInstance,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 
+import { useSeen } from '@/features/navigation/useSeen';
 import {
   markedStory,
   stateOf,
@@ -20,25 +20,28 @@ import {
 import { useKeptPages } from '@/features/offline/useKept';
 import { useBarHeight } from '@/ui/glass/measures';
 import { PageFade } from '@/ui/glass/PageFade';
-import { headerIcon } from '@/ui/headerIcon';
+import { tick } from '@/ui/haptics';
 import { centreOf, placeOf } from '@/ui/motion/drawnPages';
+import { useFollowedCards } from '@/ui/motion/useCardPlace';
+import { KEEPS } from '@/ui/motion/useCrossed';
 import { useStackNavigation } from '@/ui/stackNavigation';
 import { useAccessibilityTextSize } from '@/ui/textScale';
-import type { Theme } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
 import { focusLater } from '@/ui/useFocusWhen';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
-import { layOf, passedBetween, walkAt } from './cards';
-import { storyOfKey } from './navigation';
-import type { EditionStory } from './stories';
-import type { StoryAction } from './storyActions';
-import { CardPlace, StoryCard } from './StoryCard';
-import { StoryPager } from './StoryPager';
-import { controlLabel, storyTexts } from './texts';
-import { useStoryActions, type StoryActions } from './useStoryActions';
+import { ActionBar } from './ActionBar';
+import { cardsAt } from './cardInFront';
+import { headOf } from './cardLook';
+import { CardPlace } from './CardPlace';
+import { layOf, passedBetween } from './cards';
+import { EndCard } from './EndCard';
+import { sectionOf, storyOfKey } from './navigation';
+import { StoryCard } from './StoryCard';
+import { StoryPlace } from './StoryPlace';
+import { useCardBar } from './useCardBar';
 
-/** The longest the neighbours wait (ms): iOS may never tell that the screen is open. */
+/** The longest one waits (ms) for what iOS may never tell: that the screen is open, that the cards stopped. */
 const LONGEST_MS = 1_500;
 
 type Props = {
@@ -51,6 +54,8 @@ type Props = {
   settled: boolean;
   /** They took the place of others while the screen was open, and VoiceOver was on one of those. */
   again: boolean;
+  /** The event the screen opened on, whose line grew into its card; null when it is of another edition. */
+  openedOn: string | null;
   /** The events stopped at or passed before the copy was read: kept by the screen, for the next cards. */
   waitingRef: RefObject<Waiting>;
 };
@@ -65,14 +70,19 @@ export type Waiting = { madeAt: string; keys: readonly string[] };
 const waitedOf = (waiting: Waiting, madeAt: string) =>
   waiting.madeAt === madeAt ? waiting.keys : [];
 
-/** Where the cards stopped: the last one, and the events stopped at or passed on the way. */
+/** Where the cards last stopped, and the events stopped at or passed on the way. */
 type Stops = { card: number; passed: readonly string[] };
 
+/** The card that a control sent the cards to, and whether « Pas pour moi » did. */
+type Sent = { card: number; dismissed: boolean };
+
 /**
- * The events of an edition, as cards side by side (RG-122, RG-123, news-cards design D1 to D5, D14). The
- * one **in front** is the nearest to its place: the bars act on it, a finger and VoiceOver reach it. The
- * one **stopped** at is where iOS tells that the cards rest: the route names it, and the events since the
- * last stop are read. Three cards at most are drawn whole, only the one touched while the screen opens.
+ * The events of an edition, as cards side by side, then its end (RG-122, RG-123, news-cards design D1 to
+ * D8, D14). The one **in front** is the nearest to its place: the bars act on it, a finger and VoiceOver
+ * reach it. The one **stopped** at is where iOS tells that the cards rest: the route names it, and the
+ * events since the last stop are read. The last card is no event: it leaves the route as it is, and reads
+ * nothing. Three cards at most are drawn whole, only the one touched while the screen opens. What moves
+ * with the finger follows it on the UI thread, by `useFollowedCards` (D13).
  */
 export function StoryCards({
   shown,
@@ -80,17 +90,18 @@ export function StoryCards({
   storyKey: key,
   settled,
   again,
+  openedOn,
   waitingRef,
 }: Props) {
   const { edition, states } = shown;
   const theme = useTheme();
-  const router = useRouter();
   const navigation = useStackNavigation<{ story: { story: string } }>();
   const { width } = useWindowDimensions();
   const large = useAccessibilityTextSize();
   const reducedMotion = useReducedMotion();
   const headerHeight = useHeaderHeight();
-  const [pagerHeight, setPagerHeight] = useBarHeight();
+  const [barHeight, setBarHeight] = useBarHeight();
+  const seen = useSeen();
   const pages = useKeptPages(edition);
   // The same one from a drawing to the next: the empty places are not drawn again (`CardPlace`).
   const lay = useMemo(
@@ -103,25 +114,38 @@ export function StoryCards({
     () => keys.flatMap((one) => storyOfKey(edition, one) ?? []),
     [edition, keys],
   );
-  const last = cards.length - 1;
+  /** The last card, after the events. */
+  const end = cards.length;
 
   const pager = useRef<ScrollViewInstance>(null);
   const title = useRef<ViewInstance>(null);
   const [opened] = useState(() => ({ card: Math.max(keys.indexOf(key), 0), interval }));
   // Given to iOS with the first drawing, and never changed after, which would scroll there again.
   const [opensAt] = useState(() => ({ x: opened.card * interval, y: 0 }));
+  const { ref, place: moving } = useFollowedCards(pager, {
+    first: opened.card,
+    last: end,
+    interval,
+  });
   const [front, setFront] = useState(opened.card);
   /** Where the cards are, half way when they are between two. */
   const [place, setPlace] = useState(opened.card);
-  const [stops, setStops] = useState<Stops>({ card: opened.card, passed: [key] });
+  const [opening] = useState<Stops>({ card: opened.card, passed: [key] });
+  const [stops, setStops] = useState(opening);
   /** The last card put in front without a movement, and for which width. */
   const [put, setPut] = useState(opened);
+  /** Until the cards stop, a finger takes them, or `LONGEST_MS`. */
+  const [sent, setSent] = useState<Sent | null>(null);
   const [open, setOpen] = useOpen();
+  /** Whether a finger moves the cards, or did last; and the last one that was felt in front. */
+  const byFinger = useRef(false);
+  const felt = useRef(opened.card);
 
   /** `jumped`: the cards between are not passed. */
   const stopAt = (card: number, jumped = false) => {
     setFront(card);
     setPlace(card);
+    setSent(null);
     setStops((was) => {
       if (was.card === card) {
         return was;
@@ -131,6 +155,12 @@ export function StoryCards({
     });
   };
 
+  /** Puts a card in front at once; those between are not passed. */
+  const jumpTo = (card: number) => {
+    stopAt(card, true);
+    setPut({ card, interval });
+  };
+
   const [named, setNamed] = useState(key);
   if (named !== key) {
     // Set while drawing, as React advises for a value that follows a prop.
@@ -138,8 +168,7 @@ export function StoryCards({
     const asked = keys.indexOf(key);
     if (asked !== -1 && asked !== stops.card) {
       // The cards did not tell the route: a link did.
-      stopAt(asked, true);
-      setPut({ card: asked, interval });
+      jumpTo(asked);
     }
   }
   if (put.interval !== interval) {
@@ -147,6 +176,7 @@ export function StoryCards({
   }
   useEffect(() => {
     if (put !== opened) {
+      byFinger.current = false;
       pager.current?.scrollTo({ x: put.card * put.interval, animated: false });
     }
   }, [opened, put]);
@@ -158,10 +188,14 @@ export function StoryCards({
       navigation.setParams({ story: stoppedKey });
     }
   }, [key, navigation, stoppedKey]);
+  const frontKey = keys[front];
+  useEffect(() => {
+    cardsAt(edition.made_at, { front: frontKey ?? null, stopped: stoppedKey ?? null });
+  }, [edition.made_at, frontKey, stoppedKey]);
   // Also after a swipe: VoiceOver was on a card that has just been hidden.
   useEffect(
-    () => (stops.passed.length === 1 && !again ? undefined : focusLater(() => title.current)),
-    [again, stops],
+    () => (stops === opening && !again ? undefined : focusLater(() => title.current)),
+    [again, opening, stops],
   );
   useReadWhenPassed({
     shown,
@@ -171,23 +205,47 @@ export function StoryCards({
     waitingRef,
   });
 
-  const bring = (card: number) => {
+  useEffect(() => {
+    if (sent === null) {
+      return;
+    }
+    const longest = setTimeout(() => setSent(null), LONGEST_MS);
+    return () => clearTimeout(longest);
+  }, [sent]);
+  const bring = (card: number, dismissed = false) => {
     setOpen(true);
     if (reducedMotion) {
       stopAt(card);
       setPut({ card, interval });
       return;
     }
+    byFinger.current = false;
+    setSent({ card, dismissed });
     pager.current?.scrollTo({ x: card * interval, animated: true });
+  };
+  /** From the card already asked for, when the cards are on their way to it. */
+  const step = (by: 1 | -1) => {
+    const card = (sent?.card ?? front) + by;
+    if (card >= 0 && card <= end) {
+      bring(card);
+    }
   };
 
   type Scrolled = NativeSyntheticEvent<NativeScrollEvent>;
   const positionOf = ({ nativeEvent }: Scrolled) =>
-    Math.min(Math.max(nativeEvent.contentOffset.x / interval, 0), last);
+    Math.min(Math.max(nativeEvent.contentOffset.x / interval, 0), end);
   const follow = (event: Scrolled) => {
     const position = positionOf(event);
-    setFront(Math.round(position));
+    const nearest = Math.round(position);
+    setFront(nearest);
     setPlace(placeOf(position));
+    // A little past half way: a finger that trembles there feels it once.
+    if (nearest !== felt.current && Math.abs(position - nearest) <= 0.5 - KEEPS / interval) {
+      felt.current = nearest;
+      if (byFinger.current) {
+        tick();
+      }
+    }
   };
   const stop = (event: Scrolled) => stopAt(Math.round(positionOf(event)));
   const letGo = (event: Scrolled) => {
@@ -201,39 +259,45 @@ export function StoryCards({
     }
   };
 
-  const story = cards[front]!;
-  const { actions, run } = useStoryActions({
-    story,
-    edition,
-    state: stateOf(states, story),
+  // At the accessibility text sizes the actions are in the card, which keeps them until it has left.
+  // Under the last card, where there is nothing to do, the bar goes down with those of the last event.
+  const acted = Math.min(large ? stops.card : front, end - 1);
+  const gone = front === end;
+  const { actions, acting, toldOf, choose } = useCardBar({
+    shown,
     pages,
-    onDismissed: () => router.back(),
+    story: cards[acted]!,
+    storyKey: keys[acted]!,
+    stopped: acted === stops.card,
+    waits: sent?.dismissed === true && stops.card !== sent.card,
+    onDismissed: () => bring(acted + 1, true),
+    onUndone: (undone) => {
+      const card = keys.indexOf(undone);
+      if (card !== -1) {
+        jumpTo(card);
+      }
+    },
   });
-  const toggle = actions.find((action) => action.key === 'read' || action.key === 'unread');
-  const dismiss = actions.find((action) => action.key === 'dismiss');
-  const walk = walkAt(cards, front);
-  const ways = [
-    ...(walk.next === null
-      ? []
-      : [{ key: 'next', title: storyTexts.next, onPress: () => bring(front + 1) }]),
-    ...(walk.previous === null
-      ? []
-      : [{ key: 'previous', title: storyTexts.previous, onPress: () => bring(front - 1) }]),
-  ];
+  const bar = (
+    <ActionBar
+      actions={actions}
+      counts={acting.counts}
+      onPress={(one) => void acting.press(one)}
+      gone={gone}
+      seen={seen}
+      height={barHeight}
+      onHeight={setBarHeight}
+    />
+  );
   // At rest on a card, the edge of both its neighbours shows.
   const centre = Number.isInteger(place) ? place : centreOf(stops.card, place);
   const isWhole = (card: number) => (open ? Math.abs(card - centre) <= 1 : card === centre);
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          unstable_headerRightItems: () =>
-            toggle === undefined ? [] : [readItem(theme, toggle, story, run)],
-        }}
-      />
-      <ScrollView
-        ref={pager}
+      <StoryPlace card={stops.card} count={end} onStep={step} />
+      <Animated.ScrollView
+        ref={ref}
         testID="story-cards"
         horizontal
         snapToInterval={interval}
@@ -244,9 +308,16 @@ export function StoryCards({
         scrollsToTop={false}
         showsHorizontalScrollIndicator={false}
         contentOffset={opensAt}
-        onTouchStart={() => setOpen(true)}
+        onTouchStart={() => {
+          setOpen(true);
+          setSent(null);
+        }}
         onScroll={follow}
-        scrollEventThrottle={16}
+        // At each image: the size of the cards follows the finger by these events.
+        scrollEventThrottle={1}
+        onScrollBeginDrag={() => {
+          byFinger.current = true;
+        }}
         onScrollEndDrag={letGo}
         onMomentumScrollEnd={stop}
         // Clear of the left edge, where iOS goes back; the card before still shows its own.
@@ -254,33 +325,59 @@ export function StoryCards({
         contentContainerStyle={{ paddingRight: lay.start }}
       >
         {cards.map((one, index) => (
-          <CardPlace key={keys[index]} lay={lay} inFront={index === front}>
+          <CardPlace
+            key={keys[index]}
+            lay={lay}
+            place={moving}
+            card={index}
+            inFront={index === front}
+            ground={headOf(sectionOf(edition, one))}
+          >
             {isWhole(index) ? (
               <StoryCard
                 story={one}
                 edition={edition}
                 state={stateOf(states, one)}
                 pages={pages}
+                opened={keys[index] === openedOn}
+                // Not one drawn again once the screen is open, nor by cards that took the place of others.
+                enters={index === opened.card && !open && !again && !stateOf(states, one).read}
                 inFront={index === front}
                 stopped={index === stops.card}
-                actions={index === front ? ways : []}
-                onDismiss={() => (dismiss === undefined ? undefined : void run(dismiss))}
+                place={moving}
+                card={index}
+                count={end}
+                onStep={step}
+                {...toldOf(one, keys[index]!)}
+                onChoose={(named) => choose(keys[index]!, named)}
                 title={index === stops.card ? title : undefined}
-                bottom={pagerHeight}
-              />
+                bottom={large ? 0 : barHeight}
+              >
+                {large && index === acted ? bar : null}
+              </StoryCard>
             ) : null}
           </CardPlace>
         ))}
-      </ScrollView>
+        <CardPlace lay={lay} place={moving} card={end} inFront={gone} ground={null}>
+          {isWhole(end) ? (
+            <EndCard
+              shown={shown}
+              count={end}
+              place={moving}
+              inFront={gone}
+              onStep={step}
+              title={end === stops.card ? title : undefined}
+            />
+          ) : null}
+        </CardPlace>
+      </Animated.ScrollView>
       {/* After the scroll view, which the native screen looks for first; over what scrolls. */}
-      <PageFade height={pagerHeight} />
-      <StoryPager
-        // Its place waits for the cards to stop; its buttons act on the one in front.
-        walk={{ ...walk, place: stops.card + 1 }}
-        onGo={(target) => bring(cards.indexOf(target))}
-        height={pagerHeight}
-        onHeight={setPagerHeight}
-      />
+      {large ? null : (
+        <>
+          <PageFade height={barHeight} gone={gone} />
+          {bar}
+        </>
+      )}
     </>
   );
 }
@@ -334,7 +431,7 @@ function useReadWhenPassed({ shown, settled, passed, ahead, waitingRef }: Passin
       const story = storyOfKey(shown.edition, key);
       const marked = story === null ? null : markedStory(shown.edition, story);
       if (story !== null && marked !== null && !stateOf(shown.states, story).read) {
-        // The bar keeps « Marquer lue » when the queue cannot be written.
+        // Its line keeps its dot when the queue cannot be written.
         marks.setRead(marked, true).catch(() => undefined);
       }
     }
@@ -357,25 +454,6 @@ function useReadWhenPassed({ shown, settled, passed, ahead, waitingRef }: Passin
     }
   });
   useEffect(() => () => leave(), []);
-}
-
-/**
- * The envelope at the right of the bar, as in Mail: « Marquer non lue » on a read event, « Marquer
- * lue » on an unread one, the same action, icon and words as the menu of its line. A native item,
- * which iOS keeps from scrolling the screen to its top when touched (conventions-app, « Routes et
- * navigation »). It changes the state without a message: the icon says it.
- */
-function readItem(
-  theme: Theme,
-  toggle: StoryAction,
-  story: EditionStory,
-  run: StoryActions['run'],
-): NativeStackHeaderItemButton {
-  return headerIcon(theme, {
-    label: controlLabel(toggle.title, story),
-    icon: toggle.icon,
-    onPress: () => void run(toggle, { quiet: true }),
-  });
 }
 
 const styles = StyleSheet.create({

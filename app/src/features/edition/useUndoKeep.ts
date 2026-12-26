@@ -26,13 +26,13 @@ const readItem: Send<string, Item> = (client, itemId, signal) =>
 type Outcome = WriteOutcome<unknown> | { kind: 'worked' } | { kind: 'analysed' };
 
 /**
- * « Annuler » of a keeping, « Ne plus garder » and « Annuler » beside « Gardée » (RG-125, news-keep
+ * « Annuler » of a keeping, « Ne plus garder » and « Gardée » in the bar of an event (RG-125, news-keep
  * design D7), without confirmation. `undo` is given the address of the article and reads its page when
  * it is called, so that it does the same whatever is on the screen by then, and once the screen is left
  * (news-cards design D12). While the capture is on its way, it waits for its answer. The capture that
  * still waits is removed first, or its replay would make the item again (RG-08); then the item is
  * deleted as the fiche screen does, once the server has told that nothing would be lost. Where
- * something would be, it says why. `undoing` while the server is asked.
+ * something would be, it says why.
  */
 export function useUndoKeep(): {
   /**
@@ -40,7 +40,6 @@ export function useUndoKeep(): {
    * another screen, it is the same one.
    */
   undo: (url: string) => Promise<boolean>;
-  undoing: boolean;
 } {
   const { removeCapture } = useCaptureActions();
   const { isUndoable, pageOf, undoOnce } = useKeeping();
@@ -49,7 +48,7 @@ export function useUndoKeep(): {
   const busy = useNetworkBusy();
   const offline = useIsOffline();
   const show = useToast();
-  const { mutateAsync, isPending } = useMutation({
+  const { mutateAsync } = useMutation({
     mutationKey: FICHE_MUTATION_KEY,
     mutationFn: async (itemId: string): Promise<Outcome> => {
       const found = await sendBounded(readItem, itemId);
@@ -126,5 +125,5 @@ export function useUndoKeep(): {
     [remove, undoOnce],
   );
 
-  return { undo, undoing: isPending };
+  return { undo };
 }

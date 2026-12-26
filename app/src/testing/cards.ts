@@ -23,7 +23,7 @@ async function tell(event: Told, place: number, target = place): Promise<void> {
   });
 }
 
-/** Every place of the cards, in order: those that are not drawn keep theirs. */
+/** Every place of the cards, in order, the last card included: those that are not drawn keep theirs. */
 export const cardPlaces = () => within(cards()).getAllByTestId('story-place', hidden);
 
 /** Which card is in front, the only one that VoiceOver and a finger reach. */
@@ -55,6 +55,9 @@ export async function letCardsGo(place: number): Promise<void> {
   await tell('scrollEndDrag', at, place);
   await tell('scroll', place);
 }
+
+/** They go to `place` by themselves, as a control sent them: iOS has not told that they stopped yet. */
+export const glideCards = (place: number): Promise<void> => tell('scroll', place);
 
 /** iOS tells that they stopped where they are. */
 export async function stopCards(): Promise<void> {

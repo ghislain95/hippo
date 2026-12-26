@@ -7,8 +7,11 @@ import { useTheme } from '@/ui/theme/useTheme';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { EditionSection } from './EditionSection';
+import { createLines } from './lines';
 import type { Edition } from './stories';
 import { emptyText } from './texts';
+
+const NO_LINE = createLines();
 
 /**
  * An edition without any event (RG-114, RG-123): why, then, when the AI set aside events close to a
@@ -22,13 +25,14 @@ export function EmptyEdition({ edition }: { edition: Edition }) {
   if (closeOf(edition, 'general').length === 0 && closeOf(edition, 'tech').length === 0) {
     return notice;
   }
-  // No event: no state, no swipe, no page kept.
+  // No event: no state, no swipe, no page kept, no card.
   const shared = {
     edition,
     states: {},
     gestures: DEFAULT_GESTURES.edition,
     reducedMotion,
     pages: null,
+    lines: NO_LINE,
   };
   return (
     <View style={{ gap: theme.spacing.xl }}>

@@ -10,7 +10,7 @@ import Animated from 'react-native-reanimated';
 import { driftOf } from '@/ui/motion/movements';
 
 import { DECORATION } from './decoration';
-import { ON_WATER, WATER, type Look } from './water';
+import { ON_WATER, WATER, type SeaLook } from './water';
 
 const water: ImageRequireSource = require('../../../assets/art/wave-water.png');
 const edge: ImageRequireSource = require('../../../assets/art/wave-edge.png');
@@ -42,41 +42,42 @@ const FAINT = { lines: 0.34, edge: 0.55 };
 
 type Props = {
   sea: Sea;
-  look: Look;
-  /** What `useAmbient` answers for the whole scene; false, the wave stops where it is. */
+  look: SeaLook;
+  /** What `useAmbient` answers for the whole sea; false, the wave stops where it is. */
   moves: boolean;
+  testID?: string;
 };
 
 /**
- * One of the three waves of the scene (today-scene design D2, D3): it fills the frame it is in, water
- * down to its bottom. Its images are only moved, never drawn again.
+ * One of the three waves of a sea (today-scene design D2, D3): it fills the frame it is in, water down to
+ * its bottom. Its images are only moved, never drawn again.
  */
-export function Wave({ sea, look, moves }: Props) {
+export function Wave({ sea, look, moves, testID = `wave-${sea}` }: Props) {
   const unit = waveUnit(useWindowDimensions());
   const height = WAVE.height * unit;
   const opacity = sea === 'near' ? WATER : 1;
   const colour = look.sea[sea];
   return (
-    <View {...DECORATION} testID={`wave-${sea}`} style={styles.frame}>
+    <View {...DECORATION} testID={testID} style={styles.frame}>
       <Animated.View
-        testID={`wave-${sea}-drift`}
+        testID={`${testID}-drift`}
         style={[
           { width: WAVE.width * unit, height },
           driftOf({ ...drifts[sea], period: WAVE.period * unit, plays: moves }),
         ]}
       >
         <Image
-          testID={`wave-${sea}-water`}
+          testID={`${testID}-water`}
           source={water}
           style={[styles.mask, { tintColor: colour, opacity }]}
         />
         <Image
-          testID={`wave-${sea}-lines`}
+          testID={`${testID}-lines`}
           source={lines}
           style={[styles.mask, { tintColor: ON_WATER, opacity: FAINT.lines }]}
         />
         <Image
-          testID={`wave-${sea}-edge`}
+          testID={`${testID}-edge`}
           source={edge}
           style={[
             styles.mask,
@@ -85,7 +86,7 @@ export function Wave({ sea, look, moves }: Props) {
         />
       </Animated.View>
       <View
-        testID={`wave-${sea}-depth`}
+        testID={`${testID}-depth`}
         style={[styles.depth, { top: height, backgroundColor: colour, opacity }]}
       />
     </View>

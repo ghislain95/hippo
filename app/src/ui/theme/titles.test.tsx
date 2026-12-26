@@ -67,6 +67,7 @@ describe('Titles are in the title font', () => {
       'Arvenel vote son budget',
       'Ta veille',
       'Brumal 5.0 est sorti',
+      "C'est tout pour ce matin",
       'À lire',
       // The first card is large; « Pain perdu », on the next one, is a text.
       'Tarte tatin',

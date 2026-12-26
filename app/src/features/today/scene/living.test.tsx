@@ -255,7 +255,6 @@ describe("What lived in Aujourd'hui is still there", () => {
       await layOutScene();
       for (const [testID, y, height] of [
         ['edition', 500, 1_500],
-        ['edition-morning', 0, 1_400],
         ['edition-view', 0, 1_300],
         ['edition-general', 90, 640],
         ['edition-tech', 760, 400],

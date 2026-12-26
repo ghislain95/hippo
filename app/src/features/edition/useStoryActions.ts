@@ -25,6 +25,8 @@ type Options = {
   pages: KeptPages | null;
   /** The medium chosen in « Autre média », that « Garder » keeps; the one proposed without it. */
   chosen?: NamedArticle | null;
+  /** « Annuler » of a dismissal puts the event back read, whatever it was: on its card. */
+  putsBackRead?: boolean;
   /** The event was just dismissed here: its line leaves the list. */
   onDismissed?: () => void;
   /**
@@ -39,7 +41,7 @@ export type StoryActions = {
   /**
    * Does an action and says it, with « Annuler » (edition-redesign design D9, D10); one that
    * cannot be done says why and does nothing. Resolves whether it was done. `quiet`: what it did
-   * is shown elsewhere, without a message (the envelope in the bar of the screen of an event).
+   * is shown elsewhere, without a message (« Non lue », in the bar of actions).
    */
   run: (action: StoryAction, options?: { quiet?: boolean }) => Promise<boolean>;
 };
@@ -61,6 +63,7 @@ export function useStoryActions({
   state,
   pages,
   chosen = null,
+  putsBackRead = false,
   onDismissed,
   onUndone,
 }: Options): StoryActions {
@@ -134,7 +137,7 @@ export function useStoryActions({
             if (marked === null) {
               return false;
             }
-            const before = state.read;
+            const before = putsBackRead || state.read;
             await marks.dismiss(marked);
             onDismissed?.();
             const followed = follow.state.kind === 'followed' || follow.state.kind === 'waiting';
@@ -211,6 +214,7 @@ export function useStoryActions({
       marks,
       offline,
       onDismissed,
+      putsBackRead,
       resumeOf,
       show,
       state.read,

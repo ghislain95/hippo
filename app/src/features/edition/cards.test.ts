@@ -1,17 +1,17 @@
-// The cards of the events of an edition: which, in what order, their neighbours, what is passed from a
-// stop to another, and where they are laid (story-screen, news-cards design D2, D4, D5). Pure.
+// The cards of the events of an edition: which, in what order, what is passed from a stop
+// to another, and where they are laid (story-screen, news-cards design D2, D4, D5). Pure.
 import { anEdition } from '@/features/offline/__fixtures__/builders';
 import { themeFor } from '@/ui/theme/theme';
 
 import { stories } from './__fixtures__/edition';
-import { cardsOf, layOf, passedBetween, walkAt } from './cards';
+import { cardsOf, layOf, passedBetween } from './cards';
 
 const edition = anEdition('2026-12-16', {
   followed: stories(1, 'Suite'),
   general: stories(8),
   tech: stories(2, 'Outil'),
 });
-const [step, first, second, third] = [...edition.followed!, ...edition.general];
+const [step, first, second] = [...edition.followed!, ...edition.general];
 const states = (...dismissed: number[]) =>
   Object.fromEntries(
     Array.from({ length: 11 }, (_, i) => [
@@ -45,14 +45,6 @@ describe('The events of an edition are cards side by side', () => {
   test('an edition of a server older than the follows has its two sections', () => {
     const { followed: _, ...older } = edition;
     expect(titles(older as typeof edition, states(), first!)).toHaveLength(10);
-  });
-
-  test('a card has its place and a neighbour on each side, but at the ends', () => {
-    const cards = [step!, first!, second!];
-    expect(walkAt(cards, 0)).toEqual({ place: 1, count: 3, previous: null, next: first });
-    expect(walkAt(cards, 1)).toEqual({ place: 2, count: 3, previous: step, next: second });
-    expect(walkAt(cards, 2)).toEqual({ place: 3, count: 3, previous: first, next: null });
-    expect(walkAt([third!], 0)).toEqual({ place: 1, count: 1, previous: null, next: null });
   });
 });
 

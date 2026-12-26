@@ -132,7 +132,7 @@ describe('The list of the followed events tells what moved', () => {
     const server = new FollowServer({ follows: [lorme], down: true });
     await showEdition(server.options().editions ?? [], server.options());
     await press(story('Lorme'));
-    await pressAndWait(control('Ne plus suivre'));
+    await pressAndWait(control('Suivie'));
     await goBack();
     await press(story('Corval'));
     await pressAndWait(top().getByRole('button', { name: 'Suivre, Corval' }));

@@ -13,6 +13,7 @@ import { ActionBar } from '../ActionBar';
 import { cardActions } from '../cardActions';
 import { articlesOf } from '../stories';
 import { storyActions, type ActionInput, type StoryAction } from '../storyActions';
+import { useActing } from '../useActing';
 
 const story = anEditionStory({ title: 'Arvenel' });
 const [named] = articlesOf(story);
@@ -87,24 +88,30 @@ export function Bar({
   state,
   run,
   storyKey = 'a',
+  waits,
   seen = true,
   saying = false,
   ...props
 }: BarOptions) {
   const [event, setEvent] = useState(() => input(state));
+  const { counts, press } = useActing({
+    storyKey,
+    waits,
+    run: async (action, options) => {
+      const done = await run(action, options);
+      if (done) {
+        setEvent((before) => after(before, action));
+      }
+      return done;
+    },
+  });
   return (
     <ToastProvider>
       {saying ? <Message /> : null}
       <ActionBar
-        storyKey={storyKey}
         actions={cardActions(storyActions(event), { story, stopped: true })}
-        run={async (action, options) => {
-          const done = await run(action, options);
-          if (done) {
-            setEvent((before) => after(before, action));
-          }
-          return done;
-        }}
+        counts={counts}
+        onPress={(one) => void press(one)}
         seen={seen}
         height={80}
         onHeight={() => undefined}

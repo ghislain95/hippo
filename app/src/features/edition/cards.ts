@@ -1,5 +1,5 @@
 // The cards of the events of an edition (news-cards design D1, D2, D4, D5): which, in what order, what
-// is around one, what is passed on the way to another, and where they are laid. Pure.
+// is passed on the way to another, and where they are laid. Pure.
 import { storiesOf } from '@/features/offline/editions';
 import { stateOf, type StoryStates } from '@/features/offline/storyStates';
 import type { Theme } from '@/ui/theme/theme';
@@ -17,24 +17,6 @@ export function cardsOf(
   opened: EditionStory,
 ): EditionStory[] {
   return storiesOf(edition).filter((one) => one === opened || !stateOf(states, one).dismissed);
-}
-
-/** Where a card is among the others, and what a swipe brings on each side. */
-export type Walk = {
-  /** From 1. */
-  place: number;
-  count: number;
-  previous: EditionStory | null;
-  next: EditionStory | null;
-};
-
-export function walkAt(cards: readonly EditionStory[], index: number): Walk {
-  return {
-    place: index + 1,
-    count: cards.length,
-    previous: cards[index - 1] ?? null,
-    next: cards[index + 1] ?? null,
-  };
 }
 
 /**

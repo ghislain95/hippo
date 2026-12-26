@@ -14,6 +14,7 @@ import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { heldEditions } from '@/features/offline/editions';
 import { at as at7, TITLE as REVIEW } from '@/features/review/__fixtures__/review';
+import { turnTo } from '@/testing/cards';
 import { phoneInTokyo } from '@/testing/phoneInUtc';
 import {
   goBack,
@@ -130,6 +131,10 @@ describe("« J'ai terminé » alone makes the edition read", () => {
     for (const title of storyTitles()) {
       await press(story(title));
       expect(top().getByRole('header', { name: title })).toBeVisible();
+      if (title === 'Actualité 3') {
+        await turnTo(4);
+        expect(top().getByRole('header', { name: "C'est tout pour ce matin" })).toBeVisible();
+      }
       await goBack();
     }
     const { fireEvent } = jest.requireActual<typeof import('expo-router/testing-library')>(

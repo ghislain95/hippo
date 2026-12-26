@@ -18,3 +18,23 @@ export type Look = {
   /** The sun, or the moon. */
   sun: string;
 };
+
+/** What a wave needs of it. */
+export type SeaLook = Pick<Look, 'ground' | 'written' | 'sea'>;
+
+/**
+ * The sea of an edition, at its end: that of a morning (`moments.ts`), whatever the hour. What is written
+ * on `near` is in `ON_WATER`.
+ */
+export const EDITION_SEA: Record<'light' | 'dark', SeaLook> = {
+  light: {
+    ground: 'light',
+    written: tokens.colors.light.text,
+    sea: { far: '#6FA59E', middle: '#478985', near: '#2F6F6D' },
+  },
+  dark: {
+    ground: 'dark',
+    written: ON_WATER,
+    sea: { far: '#34605F', middle: '#2A5152', near: '#214345' },
+  },
+};

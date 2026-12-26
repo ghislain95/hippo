@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { act, screen } from 'expo-router/testing-library';
 import { AccessibilityInfo, Animated } from 'react-native';
 
-import { showEdition, stories, story } from '@/features/edition/__fixtures__/edition';
+import { DAY, showEdition, stories, story } from '@/features/edition/__fixtures__/edition';
 import { anAnalysedItem, genericExample, openFiche } from '@/features/fiche/__fixtures__/fiche';
 import { copyWithBlock, itemCard, showReview } from '@/features/review/__fixtures__/review';
 import { anItem, type Item } from '@/features/offline/__fixtures__/builders';
@@ -301,6 +301,30 @@ describe('The tabs leave where one reads or sorts', () => {
       expect(tabsHidden()).toBe(true);
       expect(cameBack()).toBe(false);
     });
+  });
+
+  test('The tabs come back as the cards of an edition close', async () => {
+    const app = await showEdition({ general: stories(2) });
+    await press(story('Actualité 1'));
+    await settle();
+    await endOpening();
+    expect(tabsHidden()).toBe(true);
+    hiddenSince();
+
+    await startReturn();
+    await goForward(0);
+    await moveTo(0.5);
+    await callOffReturn();
+    await moveTo(0);
+    expect(hiddenSince()).not.toContain(false);
+
+    await startReturn();
+    await moveTo(0.95);
+    expect([app.pathname(), tabsHidden()]).toEqual([`/editions/${DAY}/1`, false]);
+    hiddenSince();
+    await endReturn();
+    expect([app.pathname(), tabsHidden()]).toEqual(['/', false]);
+    expect(hiddenSince()).not.toContain(true);
   });
 
   test('Reduced motion takes the slide away', async () => {

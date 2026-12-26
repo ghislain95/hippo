@@ -3,7 +3,7 @@
 // routes, a real copy and a real queue; every title and medium is fictitious.
 import { within } from 'expo-router/testing-library';
 import { act } from '@testing-library/react-native';
-import { AccessibilityInfo, Dimensions, ScrollView } from 'react-native';
+import { AccessibilityInfo, Dimensions, processColor, ScrollView } from 'react-native';
 
 import { anEdition } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
@@ -14,6 +14,7 @@ import {
   dragCards,
   letCardsGo,
   stopCards,
+  turnBy,
   turnTo,
   turnWith,
   wholeCards,
@@ -31,10 +32,12 @@ import {
   styleOf,
   topBar,
   topBarItems,
+  topMenu,
   topScrollEdge,
 } from '@/testing/renderApp';
 import tokens from '@/ui/theme/tokens.json';
 
+import * as cardInFrontOfList from './cardInFront';
 import {
   aStory,
   DAY,
@@ -44,6 +47,7 @@ import {
   stories,
   story,
   swipe,
+  today,
   top,
 } from './__fixtures__/edition';
 import { accepts } from './__fixtures__/keep';
@@ -55,6 +59,7 @@ import {
   shownTitle,
   silent,
   titleShown,
+  way,
 } from './__fixtures__/story';
 
 const shown = () => [shownTitle(), placeShown()];
@@ -150,7 +155,8 @@ describe('The events of an edition are cards side by side', () => {
       [12, 13, 14],
     ]);
     const widths = new Set(cardPlaces().map((place) => styleOf(place).width));
-    expect([cardPlaces().length, widths.size]).toEqual([20, 1]);
+    // The twenty events, and the last card.
+    expect([cardPlaces().length, widths.size]).toEqual([21, 1]);
   });
 
   test('The neighbours wait for the screen to be open', async () => {
@@ -218,7 +224,7 @@ describe('The events of an edition are cards side by side', () => {
     expect(top().queryByText('Écartée')).toBeNull();
     await turnTo(3);
     expect(shown()).toEqual(['Actualité 3', '3 sur 4']);
-    expect(top().getByText('Écartée')).toBeVisible();
+    expect(top().getByTestId('story-overline')).toHaveTextContent('Écartée');
 
     await goBack();
     await press(story('Actualité 2'));
@@ -249,9 +255,10 @@ describe('The events of an edition are cards side by side', () => {
 
     expect(app.pathname()).toBe(`/editions/${DAY}/2`);
     expect(shown()).toEqual(['Actualité 2', '2 sur 3']);
-    expect(top().getByText('Écartée')).toBeVisible();
-    // It is done already.
+    expect(top().getByTestId('story-overline')).toHaveTextContent('Écartée');
+    // It is done already, and undone from there.
     expect(top().queryByRole('button', { name: /^Pas pour moi/ })).toBeNull();
+    expect(top().getByRole('button', { name: 'Écartée, Actualité 2' })).toBeVisible();
     await turnTo(1);
     expect(top().getByRole('button', { name: 'Pas pour moi, Actualité 1' })).toBeVisible();
     expect(shown()).toEqual(['Actualité 1', '1 sur 3']);
@@ -282,13 +289,15 @@ describe('The events of an edition are cards side by side', () => {
 
     expect(top().getByText(GONE)).toBeVisible();
     expect(top().queryByTestId('story-cards')).toBeNull();
-    expect(top().queryByTestId('story-pager', { includeHiddenElements: true })).toBeNull();
+    expect(top().queryByTestId('action-bar', { includeHiddenElements: true })).toBeNull();
     expect(topBarItems('today')).toEqual([]);
   });
 
   test('a link touched while they are open brings its card alone', async () => {
-    const app = await showEdition({ general: stories(5), story_states: statesWith(5, 5) });
-    await press(story('Actualité 1'));
+    const app = await showEdition(
+      { general: stories(5), story_states: statesWith(5, 5) },
+      { initialUrl: `/editions/${DAY}/1` },
+    );
     await settle();
     scrollCommands();
 
@@ -307,6 +316,21 @@ describe('The events of an edition are cards side by side', () => {
     expect(shown()).toEqual(['Actualité 5', '5 sur 5']);
     expect(focused()).toEqual(['Actualité 5']);
     expect(app.pathname()).toBe(`/editions/${DAY}/5`);
+  });
+
+  test('nor does it add a screen over cards that grew from a line', async () => {
+    const app = await showEdition({ general: stories(4) });
+    await press(story('Actualité 1'));
+    await settle();
+
+    // expo-router draws the screen again, which no longer goes back into a line.
+    await followLink(`/editions/${DAY}/4`);
+    await settle();
+
+    expect(shown()).toEqual(['Actualité 4', '4 sur 4']);
+    expect(await queued(app)).toEqual(readOf(1, 4));
+    await goBack();
+    expect(app.pathname()).toBe('/');
   });
 
   test('cards that stop under another screen write their own route', async () => {
@@ -328,13 +352,155 @@ describe('The events of an edition are cards side by side', () => {
   });
 });
 
+test('the list under the cards is told where they are, until they are left', async () => {
+  const at = jest.spyOn(cardInFrontOfList, 'cardsAt');
+  const left = jest.spyOn(cardInFrontOfList, 'cardsLeft');
+  await showEdition({ general: stories(2) });
+  const { made_at } = anEdition(DAY);
+  await press(story('Actualité 1'));
+  await settle();
+  expect(at.mock.lastCall).toEqual([made_at, { front: '1', stopped: '1' }]);
+
+  // Half way, closed there, it would be on the second.
+  await dragCards(1.7);
+  expect(at.mock.lastCall).toEqual([made_at, { front: '2', stopped: '1' }]);
+  await letCardsGo(2);
+  await stopCards();
+  expect(at.mock.lastCall).toEqual([made_at, { front: '2', stopped: '2' }]);
+  // No event is there.
+  await turnTo(3);
+  expect(at.mock.lastCall).toEqual([made_at, { front: null, stopped: null }]);
+  expect(left).not.toHaveBeenCalled();
+
+  await goBack();
+  expect(left).toHaveBeenCalledTimes(1);
+});
+
+describe('The place of a card leads to its neighbours without a swipe', () => {
+  test('The place gives the way to who does not swipe', async () => {
+    const app = await showEdition({ general: stories(3) }, { writes: silent });
+    await press(story('Actualité 2'));
+    await settle();
+    // The only item of the bar: a text, that VoiceOver reads whole.
+    expect(topBarItems('today')).toEqual([
+      expect.objectContaining({
+        type: 'menu',
+        title: '2 sur 3',
+        accessibilityLabel: 'Événement 2 sur 3',
+        sfSymbolName: undefined,
+        tintColor: processColor(tokens.colors.light.text),
+      }),
+    ]);
+    expect(topMenu('today')).toEqual(['Suivante', 'Précédente']);
+
+    scrollCommands();
+    await turnBy(way('Suivante')!);
+    expect(shown()).toEqual(['Actualité 3', '3 sur 3']);
+    expect(topMenu('today')).toEqual(['Fin', 'Précédente']);
+    await turnBy(way('Fin')!);
+    expect(shown()).toEqual(["C'est tout pour ce matin", 'Fin']);
+    expect(topBarItems('today')).toEqual([
+      expect.objectContaining({ title: 'Fin', accessibilityLabel: "Fin de l'édition" }),
+    ]);
+    expect(topMenu('today')).toEqual(['Précédente']);
+    await turnBy(way('Précédente')!);
+
+    expect(shown()).toEqual(['Actualité 3', '3 sur 3']);
+    await settle();
+    expect(await queued(app)).toEqual(readOf(2, 3));
+  });
+
+  test('Suivante skips a dismissed event', async () => {
+    const app = await showEdition({
+      followed: [aStep('Port de Lorme')],
+      general: stories(3),
+      story_states: [1, 2, 3, 4].map((id) => ({ id, read: id === 3, dismissed: id === 3 })),
+    });
+
+    await press(story('Port de Lorme'));
+    const seen = [[...shown(), topMenu('today')]];
+    for (let i = 0; i < 2; i += 1) {
+      await turnBy(way('Suivante')!);
+      seen.push([...shown(), topMenu('today')]);
+    }
+    await goBack();
+
+    expect(seen).toEqual([
+      ['Port de Lorme', '1 sur 3', ['Suivante']],
+      ['Actualité 1', '2 sur 3', ['Suivante', 'Précédente']],
+      ['Actualité 3', '3 sur 3', ['Fin', 'Précédente']],
+    ]);
+    expect(app.pathname()).toBe('/');
+    expect(today().getByTestId('today-screen')).toBeVisible();
+  });
+
+  test('Suivante crosses the folded events', async () => {
+    const app = await showEdition({ general: stories(8), tech: stories(1, 'Outil') });
+    expect(today().getByRole('button', { name: 'Voir les 2 autres' })).toBeVisible();
+
+    await press(story('Actualité 6'));
+    const seen = [];
+    for (let i = 0; i < 3; i += 1) {
+      await turnBy(way('Suivante')!);
+      seen.push(shownTitle());
+    }
+
+    expect(seen).toEqual(['Actualité 7', 'Actualité 8', 'Outil 1']);
+    expect(app.pathname()).toBe(`/editions/${DAY}/9`);
+    await settle();
+    expect(await queued(app)).toEqual(readOf(6, 7, 8, 9));
+  });
+
+  test('two touches in a row go two cards further, and never beyond the last', async () => {
+    await showEdition({ general: stories(3) });
+    await press(story('Actualité 1'));
+    const { snapToInterval } = top().getByTestId('story-cards').props;
+    scrollCommands();
+
+    // iOS has not told yet that the cards move.
+    await press(way('Suivante')!);
+    await press(way('Suivante')!);
+    expect(scrollCommands()).toEqual([
+      { x: snapToInterval, animated: true },
+      { x: 2 * snapToInterval, animated: true },
+    ]);
+    await letCardsGo(3);
+    await stopCards();
+    expect(shown()).toEqual(['Actualité 3', '3 sur 3']);
+
+    // A finger that takes them meanwhile decides again where they go from.
+    await press(way('Fin')!);
+    await dragCards(2.5, 3);
+    await letCardsGo(3);
+    await stopCards();
+    scrollCommands();
+    await press(way('Fin')!);
+    await press(way('Fin')!);
+    expect(scrollCommands()).toEqual([{ x: 3 * snapToInterval, animated: true }]);
+  });
+
+  test('what the bar holds is not given again while the finger moves', async () => {
+    await showEdition({ general: stories(3) });
+    await press(story('Actualité 1'));
+    await settle();
+    const [item] = topBarItems('today');
+
+    await dragCards(1.7);
+    await letCardsGo(2);
+    expect(topBarItems('today')[0]).toBe(item);
+
+    await stopCards();
+    expect(topBarItems('today')[0]).toMatchObject({ title: '2 sur 3' });
+  });
+});
+
 describe('The cards leave the edges of the screen to iOS', () => {
   test('a finger brings nothing after the last card', async () => {
     await showEdition({ general: stories(2) });
     await press(story('Actualité 1'));
 
-    await expect(turnTo(3)).rejects.toThrow('The card in front did not change: 2');
-    expect(shown()).toEqual(['Actualité 2', '2 sur 2']);
+    await expect(turnTo(4)).rejects.toThrow('The card in front did not change: 3');
+    expect(shown()).toEqual(["C'est tout pour ce matin", 'Fin']);
   });
 
   test('a finger brings one card at most, and iOS stops at each', async () => {
@@ -395,10 +561,10 @@ describe('The cards leave the edges of the screen to iOS', () => {
             .pointerEvents,
       );
 
-    expect(touches()).toEqual(['none', 'auto', 'none']);
+    expect(touches()).toEqual(['none', 'auto', 'none', 'none']);
     // The nearest to its place is in front, before iOS tells that it has stopped.
     await dragCards(2.6);
-    expect(touches()).toEqual(['none', 'none', 'auto']);
+    expect(touches()).toEqual(['none', 'none', 'auto', 'none']);
     // What says where one is waits for it.
     expect(placeShown()).toBe('2 sur 3');
     await letCardsGo(3);
@@ -595,6 +761,10 @@ describe('The cards are usable with VoiceOver', () => {
 
     expect(focused()).toEqual(['Actualité 3']);
     expect(shown()).toEqual(['Actualité 3', '3 sur 3']);
+    expect(actionsOf(titleShown())).toEqual(['Fin', 'Précédente']);
+    await turnWith(() => chooseAction(titleShown(), 'Fin'));
+    await settle(50);
+    expect(focused()).toEqual(["C'est tout pour ce matin"]);
     expect(actionsOf(titleShown())).toEqual(['Précédente']);
     await turnTo(1);
     await settle(50);
@@ -610,27 +780,29 @@ describe('The cards are usable with VoiceOver', () => {
     await press(story('Actualité 2'));
     await endOpening();
     expect(wholeCards()).toEqual([1, 2, 3]);
-    /** The events that what is reached names, and the four actions. */
+    /** The events that what is reached names, the four actions, and the place in the bar. */
     const reached = () => {
       const cards = within(top().getByTestId('story-cards'));
       return {
         titles: cards.getAllByText(/^Actualité \d$/).map((node) => node.props.children),
         texts: cards.getAllByText(/^Phrase de/).map((node) => node.props.children),
-        actions: [
-          ...cards.getAllByRole('button', { name: /^(Garder|Suivre|Pas pour moi), / }),
-          ...topBarItems('today'),
-        ].map((node) =>
-          String('props' in node ? node.props.accessibilityLabel : node.accessibilityLabel),
-        ),
+        actions: within(top().getByTestId('action-bar'))
+          .getAllByRole('button')
+          .map((node) => node.props.accessibilityLabel),
+        place: topBarItems('today').map(({ accessibilityLabel }) => accessibilityLabel),
       };
     };
-    const only = (title: string) => ({
-      titles: [title],
-      texts: [`Phrase de ${title}.`],
-      actions: ['Garder', 'Suivre', 'Pas pour moi', 'Marquer non lue'].map(
-        (action) => `${action}, ${title}`,
-      ),
-    });
+    const only = (place: number) => {
+      const title = `Actualité ${place}`;
+      return {
+        titles: [title],
+        texts: [`Phrase de ${title}.`],
+        actions: ['Garder', 'Suivre', 'Pas pour moi', 'Non lue'].map(
+          (action) => `${action}, ${title}`,
+        ),
+        place: [`Événement ${place} sur 3`],
+      };
+    };
     /** Of the two ways to hide a view, the one that iOS knows. */
     const hiddenOnIos = () =>
       cardPlaces().map(
@@ -639,14 +811,14 @@ describe('The cards are usable with VoiceOver', () => {
             .accessibilityElementsHidden,
       );
     await settle();
-    expect(reached()).toEqual(only('Actualité 2'));
-    expect(hiddenOnIos()).toEqual([true, false, true]);
+    expect(reached()).toEqual(only(2));
+    expect(hiddenOnIos()).toEqual([true, false, true, true]);
 
     await turnTo(3);
     await settle();
 
-    expect(reached()).toEqual(only('Actualité 3'));
-    expect(hiddenOnIos()).toEqual([true, true, false]);
+    expect(reached()).toEqual(only(3));
+    expect(hiddenOnIos()).toEqual([true, true, false, true]);
   });
 
   test('with reduced motion a button brings its card at once', async () => {

@@ -83,7 +83,7 @@ export function cardActions(
   const named = chosen ?? proposedArticle(story);
   return ORDER.flatMap((place) => {
     const action = actions.find(({ key }) => AT[key].place === place);
-    if (action === undefined) {
+    if (action === undefined || (action.key === 'keep' && isUntold(story))) {
       return [];
     }
     const waits = place === 'unread' && !stopped;
@@ -103,6 +103,10 @@ export function cardActions(
     ];
   });
 }
+
+/** An older server does not tell who refuses the AI: nothing there can be kept (RG-125). */
+const isUntold = ({ articles }: EditionStory) =>
+  articles.every((article) => acceptsAi(article) === null);
 
 /** What a touch does. */
 function hintOf({ key, title }: StoryAction, named: NamedArticle | null): string {

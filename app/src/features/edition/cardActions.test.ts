@@ -181,6 +181,20 @@ describe('An older server gives fewer actions', () => {
     expect(places({ markable: false }).map(({ word }) => word)).toEqual(['Garder', 'Suivre']);
   });
 
+  test('nor does one that does not tell who refuses the AI give « Garder »', () => {
+    const { link_only: _, ...untold } = article('Octet');
+    const older = anEditionStory({ title: 'Arvenel', articles: [untold as EditionArticle] });
+
+    expect(places({ story: older }).map(({ word }) => word)).toEqual([
+      'Suivre',
+      'Pas pour moi',
+      'Non lue',
+    ]);
+    // What the library holds already is still told.
+    const page = { url: 'https://octet.example.com/a', item: keptItem(), capture: null };
+    expect(at('keep', { story: older, kept: { named: octet!, page } })?.word).toBe('Gardée');
+  });
+
   test('a server without follows offers none', () => {
     expect(places({ follow: { kind: 'none' } }).map(({ word }) => word)).toEqual([
       'Garder',

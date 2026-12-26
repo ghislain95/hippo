@@ -4,6 +4,7 @@ import { act, render, screen, within } from '@testing-library/react-native';
 import { impactAsync } from 'expo-haptics';
 import { AccessibilityInfo, StyleSheet, useColorScheme } from 'react-native';
 
+import { GLASS } from '@/testing/glass';
 import { resetReducedMotion } from '@/testing/motion';
 import { holdPress, liftPress, wait } from '@/testing/press';
 import { contrast } from '@/ui/colour';
@@ -236,6 +237,38 @@ describe('What a touch does', () => {
     expect(asked(run)).toEqual(['unkeep', 'follow']);
   });
 
+  test('An action done is felt once, touched again while it is on its way', async () => {
+    let done: (value: boolean) => void = () => undefined;
+    const run = aRun(({ key }) =>
+      key === 'unkeep' ? new Promise((resolve) => (done = resolve)) : Promise.resolve(true),
+    );
+    await show({ run, state: { kept: keptAs(keptItem) } });
+    for (let i = 0; i < 3; i += 1) {
+      await touch('Gardée, Arvenel');
+      await wait(400);
+    }
+    expect(asked(run)).toEqual(['unkeep']);
+
+    await act(async () => done(true));
+    expect(vibrations()).toBe(1);
+    await wait(400);
+    await touch('Garder, Arvenel');
+    expect(asked(run)).toEqual(['unkeep', 'keep']);
+  });
+
+  test('on its way for one event, an action answers for another', async () => {
+    const run = aRun(({ key }) =>
+      key === 'unkeep' ? new Promise(() => undefined) : Promise.resolve(true),
+    );
+    const state = { kept: keptAs(keptItem) };
+    const { rerender } = await render(<Bar run={run} state={state} storyKey="a" />);
+    await touch('Gardée, Arvenel');
+    await wait(400);
+    await rerender(<Bar run={run} state={state} storyKey="b" />);
+    await touch('Gardée, Arvenel');
+    expect(asked(run)).toEqual(['unkeep', 'unkeep']);
+  });
+
   test('A press is seen with reduced motion, on the action alone and never on the glass', async () => {
     jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(true);
     await show();
@@ -262,7 +295,7 @@ describe('How they are laid', () => {
     ['the default text size, done', 1, DONE],
     ['the largest standard one, nothing done', 1.353, {}],
     ['the largest standard one, done', 1.353, DONE],
-  ])('each has a quarter of the bar and a whole word: %s', async (_case, scale, state) => {
+  ])('The four actions hold at every standard text size: %s', async (_case, scale, state) => {
     await setFontScale(scale);
     await show({ state });
 
@@ -285,7 +318,8 @@ describe('How they are laid', () => {
     async (_name, glass, scheme) => {
       mockGlass = glass;
       jest.mocked(useColorScheme).mockReturnValue(scheme);
-      await show({ state: { kept: keptAs(keptItem) } });
+      // One done, one that cannot be, two to do.
+      await show({ state: { ...REFUSED, kept: keptAs(keptItem) } });
       const { colors } = themeFor(scheme);
 
       const grounds = screen.getAllByTestId('glass');
@@ -293,11 +327,22 @@ describe('How they are laid', () => {
       expect(within(grounds[0]!).getAllByRole('button')).toHaveLength(4);
       expect(styleOf(grounds[0]!).backgroundColor).toBe(glass ? undefined : colors.surface);
       expect(styleOf(grounds[0]!).borderWidth).toBe(glass ? undefined : StyleSheet.hairlineWidth);
-      for (const one of screen.getAllByRole('button')) {
+      const under = glass ? GLASS[scheme] : colors.surface;
+      const read = screen.getAllByRole('button').map((one) => {
         expect(styleOf(one).backgroundColor).toBeUndefined();
         const { color } = StyleSheet.flatten(within(one).getByText(/./).props.style);
-        expect(contrast(String(color), colors.surface)).toBeGreaterThanOrEqual(4.5);
-      }
+        return { color, on: contrast(String(color), under) };
+      });
+      expect(read.map(({ color }) => color)).toEqual([
+        colors.success,
+        colors.textMuted,
+        colors.text,
+        colors.text,
+      ]);
+      const [done, cannot, ...toDo] = read.map(({ on }) => on);
+      // What can be touched is read; what cannot is paler, and still read.
+      expect(Math.min(done!, ...toDo)).toBeGreaterThanOrEqual(4.5);
+      expect(cannot).toBeGreaterThanOrEqual(4);
     },
   );
 

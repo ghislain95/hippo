@@ -18,6 +18,8 @@ export const editionTexts = {
   calmDay: `Un jour calme${NO_BREAK_SPACE}: rien à raconter.`,
   sourcesFailed: "Les sources n'ont pas pu être lues.",
   done: "J'ai terminé",
+  /** On the last card, when there is nothing to finish. */
+  backToList: 'Revenir à la liste',
   pastMornings: 'Matins précédents',
   news: 'Régler ta veille',
   noPastMorning: 'Aucun matin précédent.',
@@ -63,11 +65,12 @@ export function quietLine(quiet: number | null | undefined, steps: number): stri
 export const keepTexts = {
   keep: 'Garder',
   keepLink: 'Garder le lien',
+  /** On the card, over the medium « Garder » keeps. */
+  toKeep: 'Média à garder',
   otherMedium: 'Autre média',
   kept: 'Gardée',
   other: 'Déjà dans ta bibliothèque',
   open: 'Ouvrir',
-  undo: 'Annuler',
   waiting: 'Sur cet iPhone. Partira au retour du réseau.',
   notSent: 'Sur cet iPhone, pas encore envoyée.',
   ficheReady: 'Sa fiche est prête.',
@@ -83,8 +86,6 @@ export const keepTexts = {
   busy: 'Une autre action est en cours. Réessaie dans un instant.',
   unreached: 'Annulation impossible : serveur injoignable. Réessaie avec le réseau.',
   /** Session texts: the queue could not be written. */
-  notKept: 'Enregistrement impossible',
-  notKeptHint: "La nouvelle n'a pas pu être gardée sur l'iPhone. Réessaie.",
   notUndone: 'Annulation impossible',
   notUndoneHint: 'La nouvelle est toujours gardée. Réessaie.',
 } as const;
@@ -112,6 +113,9 @@ export const withoutFicheText = (name: string) => `${name}, sans fiche`;
 /** A control of an event, as VoiceOver reads it: « Garder, Arvenel… ». */
 export const controlLabel = (control: string, story: EditionStory) => `${control}, ${story.title}`;
 
+/** The end of an edition; the place of its last card too, as VoiceOver reads it. */
+export const END_LABEL = "Fin de l'édition";
+
 const NEXT = `Prochaine édition vers 6${NO_BREAK_SPACE}h${NO_BREAK_SPACE}15.`;
 
 /** The edition of the day, and the one of the day before between midnight and 05:00. */
@@ -125,7 +129,7 @@ export const morningTexts = {
   yesterday: {
     title: "L'édition d'hier",
     read: "Édition d'hier lue",
-    end: "Fin de l'édition",
+    end: END_LABEL,
     next: null,
   },
 } as const;
@@ -320,6 +324,8 @@ export const lineHint = "Ouvre l'événement.";
 export const storyTexts = {
   previous: 'Précédente',
   next: 'Suivante',
+  /** The last card: its place, and the way to it from the last event. */
+  end: 'Fin',
   dismiss: 'Pas pour moi',
   dismissHint: "L'écarte de l'édition.",
   /** Above the title of a dismissed event, while its card is there (RG-133). */
@@ -339,6 +345,9 @@ export const writtenByText = (media: number) =>
 
 /** « 3 sur 9 ». */
 export const placeText = (place: number, count: number) => `${place} sur ${count}`;
+
+/** The same, as VoiceOver reads it: « Événement 3 sur 9 ». */
+export const placeLabel = (place: number, count: number) => `Événement ${placeText(place, count)}`;
 
 /** The tag after a sentence: its first medium, and « +2 » for the others. */
 export const tagText = (media: readonly string[]) =>

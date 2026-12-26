@@ -2,7 +2,15 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, View } from 'react-native';
 
-import { RevealColumn, RevealScope, usePlaceInPage, useReveals, type Reveals } from './Reveal';
+import {
+  Reveal,
+  RevealColumn,
+  RevealScope,
+  useComingIn,
+  usePlaceInPage,
+  useReveals,
+  type Reveals,
+} from './Reveal';
 import { useScrollPosition } from './scroll';
 
 jest.unmock('react-native-reanimated');
@@ -94,4 +102,76 @@ test('one that is laid out does not ask again where the blocks are', async () =>
   // The column that moves moves its blocks too.
   await layOut('column', 60);
   expect(top).toHaveBeenCalled();
+});
+
+describe('A view that follows its own place on the screen', () => {
+  let into: ReturnType<typeof useComingIn>['into'];
+  function End() {
+    const { into: told, onLayout } = useComingIn();
+    return (
+      <View
+        testID="end"
+        onLayout={(event) => {
+          into = told;
+          onLayout?.(event);
+        }}
+      />
+    );
+  }
+  function Followed({ enters }: { enters?: boolean }) {
+    const position = useScrollPosition();
+    const scope = useReveals(position, enters);
+    return (
+      <RevealScope value={scope}>
+        <View
+          testID="page"
+          onLayout={() => {
+            reveals = scope;
+            scope.measure({ top: 0, height: 800, under: 90 });
+            position.set(300);
+          }}
+        />
+        <RevealColumn testID="column">
+          <Reveal testID="part">{null}</Reveal>
+          <End />
+        </RevealColumn>
+      </RevealScope>
+    );
+  }
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+  /** What is followed is computed at the next image. */
+  const nextImage = () => act(async () => jest.advanceTimersByTime(20));
+
+  test.each([true, false])(
+    'it knows how far it has come in, through its columns, whether parts enter or not: %s',
+    async (enters) => {
+      await render(<Followed enters={enters} />);
+      await layOut('end', 950);
+      expect(into!.get()).toBeNaN();
+      await layOut('page', 0);
+      await layOut('column', 50);
+      await nextImage();
+      // At 1 000 down the page, of which 800 show, scrolled by 300.
+      expect(into!.get()).toBe(100);
+
+      // What comes above it takes it further down.
+      await layOut('column', 250);
+      await nextImage();
+      expect(into!.get()).toBe(-100);
+      // The parts of a page that is only followed are plain views.
+      expect(screen.getByTestId('part').props.jestAnimatedStyle === undefined).toBe(!enters);
+    },
+  );
+
+  test('nothing is followed outside a page that says where it is', async () => {
+    await render(<End />);
+    await layOut('end', 950);
+    expect(into).toBeNull();
+  });
 });

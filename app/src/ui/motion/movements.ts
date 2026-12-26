@@ -283,6 +283,12 @@ export function ringOf({
   };
 }
 
+/**
+ * How a card of an edition is while the next one is in front (`useCardPlace`, news-cards design D13): its
+ * size, and how far its curves are from their place, in points. Under the finger alone: no duration.
+ */
+export const beside = { scale: 0.95, glide: 24 } as const;
+
 /** How long a decoration moves at most before it rests (ms, art-direction design D6). */
 export const AMBIENT_MS = 60_000;
 

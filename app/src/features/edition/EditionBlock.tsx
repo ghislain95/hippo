@@ -14,6 +14,7 @@ import { RevealColumn } from '@/ui/motion/Reveal';
 import { Notice } from '@/ui/Notice';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import type { Bring } from '@/ui/useBring';
 
 import { MorningEdition } from './MorningEdition';
 import { blockState } from './shown';
@@ -26,6 +27,8 @@ type Props = {
   onFinished: () => void;
   /** The edition shown gave way to another, or to none, or was read on the other iPhone. */
   onChanged: () => void;
+  /** For the lines of the edition (`EditionView`). */
+  bring: Bring;
 };
 
 /**
@@ -35,7 +38,7 @@ type Props = {
  * previous mornings and to « Ta veille ». Nothing before any edition: the ink thread that comes before
  * the block is told here, in the column of the screen.
  */
-export function EditionBlock({ now, held, onFinished, onChanged }: Props) {
+export function EditionBlock({ now, held, onFinished, onChanged, bring }: Props) {
   const theme = useTheme();
   const router = useRouter();
   const shown = blockState(now, held);
@@ -76,6 +79,7 @@ export function EditionBlock({ now, held, onFinished, onChanged }: Props) {
             past={shown.past}
             onFinished={onFinished}
             onReadElsewhere={onChanged}
+            bring={bring}
           />
         )}
         {follows.length === 0 ? null : (

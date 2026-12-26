@@ -114,7 +114,6 @@ export async function placePage(from = FIRST, others: typeof HEIGHTS = {}): Prom
       ? []
       : await layOutColumn('edition-view', EDITION_TITLE, heights);
   if (inEdition.length > 0) {
-    await layOut('edition-morning', 0, 1_500);
     await layOut('edition-view', 0, 1_440);
   }
   const column = await layOutColumn('today-screen', from, heights);
