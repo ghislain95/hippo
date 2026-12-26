@@ -86,6 +86,27 @@ describe('A number that lives rolls', () => {
     );
   });
 
+  // jest lays nothing out. On the iPhone, a view in the flow of a parent whose height is known is measured
+  // within that height: the strip was one line high, and went up by a part of one line instead of ten.
+  // Out of the flow with no bottom, its height is that of its text.
+  test('a strip is as high as its ten lines, whatever the height of its window', async () => {
+    await render(<Count count={48} />);
+
+    expect(strips()).toHaveLength(2);
+    for (const strip of strips()) {
+      const style = StyleSheet.flatten(strip.props.style) as Record<string, unknown>;
+      expect(style).toMatchObject({ position: 'absolute', top: 0, left: 0, right: 0 });
+      for (const bound of ['bottom', 'height', 'maxHeight', 'inset', 'insetBlock']) {
+        expect(style[bound]).toBeUndefined();
+      }
+      // Nor does its text cut its own lines.
+      const lines = within(strip).getByText(/^0 1/, hidden);
+      expect(lines.props.numberOfLines).toBeUndefined();
+      const own = StyleSheet.flatten(lines.props.style) as Record<string, unknown>;
+      expect([own.height, own.maxHeight, own.flex]).toEqual([undefined, undefined, undefined]);
+    }
+  });
+
   test('Only the digits that change roll', async () => {
     await render(<Count count={129} arrives={false} />);
     expect(digits()).toEqual([1, 2, 9]);

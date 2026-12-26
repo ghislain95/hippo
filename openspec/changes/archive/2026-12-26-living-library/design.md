@@ -125,3 +125,5 @@ So the app writes nothing at the end, and what is left is iOS itself, which draw
 ## Seen on the simulator, at the end
 
 By the session that asked for this change, which has the simulator: the list is in its report.
+
+- **The numbers stayed cut** (« 00∪ » for 104), for good. The strip was in the flow of its window, whose height is known, one line: Yoga measures a child within such a height (`CalculateLayout.cpp:364`), so the strip was one line high, and its moves, parts of ten lines, ten times too short. It is out of the flow now, with no bottom, where its height is free (`AbsoluteLayout.cpp:382`). Not `height: '1000%'`: ten times a line rounded to a pixel is not ten lines at every text size. jest lays nothing out: a test holds the style.

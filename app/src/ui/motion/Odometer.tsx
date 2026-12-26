@@ -103,7 +103,7 @@ function Column({ digit, from, wait, step, held, write }: ColumnProps) {
       {/* Unseen: it gives the column the width and the height of its digit. */}
       {write(String(digit), styles.room)}
       <View style={styles.window}>
-        <Animated.View testID="odometer-strip" style={turning}>
+        <Animated.View testID="odometer-strip" style={[styles.strip, turning]}>
           {write(STRIP, styles.digits)}
         </Animated.View>
       </View>
@@ -135,6 +135,14 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     position: 'absolute',
     right: -SIDE,
+    top: 0,
+  },
+  // Out of the flow and with no bottom: in it, Yoga would measure the strip within the height of its
+  // window, one line, and its moves are parts of ten.
+  strip: {
+    left: 0,
+    position: 'absolute',
+    right: 0,
     top: 0,
   },
   digits: {
