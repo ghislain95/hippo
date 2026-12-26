@@ -7,7 +7,6 @@ import { aCategory, anItem, type Item } from '@/features/offline/__fixtures__/bu
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
 import { interruptCard, letGo, moveCard, takeCard } from '@/testing/pan';
-import { takeByScroll, touchDown, wait } from '@/testing/press';
 import { allTexts, press, settle, styleOf, textOf, type App } from '@/testing/renderApp';
 import { aReview, type Review } from '@/testing/review';
 import tokens from '@/ui/theme/tokens.json';
@@ -17,7 +16,6 @@ import {
   cardShown,
   copyWithBlock,
   inReview,
-  itemCard,
   place,
   requested,
   sentWrites,
@@ -198,19 +196,6 @@ describe('A card follows the finger and a gesture never writes', () => {
     await settle();
 
     expect(colourOf('Suivante')).toBe(success);
-  });
-
-  test('a card held still turns grey late: not while a slow finger starts to move it', async () => {
-    await show(['Helm']);
-    const colour = () => styleOf(itemCard()!).backgroundColor;
-    const { border, surface } = tokens.colors.light;
-
-    await touchDown(itemCard()!);
-    await wait(180);
-    expect(colour()).toBe(surface);
-    await wait(60);
-    expect(colour()).toBe(border);
-    await takeByScroll(itemCard()!);
   });
 
   test('a light tap answers when the third is crossed', async () => {

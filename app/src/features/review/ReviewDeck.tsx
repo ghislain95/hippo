@@ -1,38 +1,41 @@
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { useEffect, useEffectEvent, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 
 import { SENDING, WritePending } from '@/features/classification/WritePending';
 import { useSeen } from '@/features/navigation/useSeen';
 import type { CategoryNode } from '@/features/offline/categoryTree';
 import type { ReviewEntry } from '@/features/offline/queries';
-import { Button } from '@/ui/Button';
 import { FloatingBar } from '@/ui/glass/FloatingBar';
+import { hasGlass } from '@/ui/glass/Glass';
 import { useBarHeight } from '@/ui/glass/measures';
 import { PageFade } from '@/ui/glass/PageFade';
-import { success } from '@/ui/haptics';
 import type { SpokenAction } from '@/ui/menuAccessibility';
 import { CardDeck, NOT_MEASURED, type Sides } from '@/ui/motion/CardDeck';
-import { Entrance } from '@/ui/motion/Entrance';
-import { EntranceScope } from '@/ui/motion/EntranceScope';
+import { whenOf } from '@/ui/motion/movements';
+import { RollingNumber } from '@/ui/motion/RollingNumber';
 import { useScrollPosition } from '@/ui/motion/scroll';
 import { TrackedScrollView } from '@/ui/motion/TrackedScrollView';
 import { ScrollToTop } from '@/ui/ScrollToTop';
-import { StateMascot } from '@/ui/StateMessage';
 import { useBottomInset } from '@/ui/tabBar';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
-import { Title } from '@/ui/Title';
+import { themeFor } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useToastRoom } from '@/ui/Toast';
-import { useFocusWhen } from '@/ui/useFocusWhen';
+import { useReducedMotion } from '@/ui/useReducedMotion';
+import { useScreenReader } from '@/ui/useScreenReader';
 
 import { ItemButtons, ProposalButton } from './CardButtons';
 import { CategoryDock } from './CategoryDock';
 import type { DeckCard } from './deck';
+import type { EndProps } from './end/EndTexts';
+import { LastPage } from './end/LastPage';
+import { Night } from './end/Night';
+import { useNightfall } from './end/useNightfall';
 import type { ShownProposal } from './ProposalCard';
 import { ReviewCard } from './ReviewCard';
-import { CORRECT_ITEM, deckTexts, DONE_HELP, placeText, untreatedText } from './texts';
+import { CORRECT_ITEM, deckTexts, ofCards, placeText } from './texts';
 import { TextAction } from './TextAction';
 import { useDock } from './useDock';
 
@@ -73,17 +76,29 @@ type Props = {
   onCorrect: (id: string) => void;
   onShowList: () => void;
   onFinish: () => void;
+  /** The night of the last page is behind the native bar, or no longer. */
+  onNight: (night: BehindBar | null) => void;
 };
+
+/** The night behind the native bar: whole, or taller than the window, the lines of the top going under it. */
+export type BehindBar = 'whole' | 'scrolls';
+
+/** How high the lines over the cards are, before they are measured, at the standard text size. */
+const LINES = 104;
 
 /**
  * The review card by card (RG-148, review-deck design D1, D11): « Précédente », the place, « Tout
  * voir », then one card, then, floating over the page, the row of the categories the cards go to and
  * the buttons. At the accessibility text sizes the buttons follow the card in the scroll: fixed, they
  * could cover half the screen. What a finger does to a card and how it leaves are `CardDeck`'s; each
- * gesture has its button and its action of VoiceOver.
+ * gesture has its button and its action of VoiceOver. After the last card, the night (`Night`).
  */
 export function ReviewDeck(props: Props) {
-  const { subtitle, cards, front, pending, onPass, onBack, onCorrect, onShowList } = props;
+  const { subtitle, cards, front, pending, onNight } = props;
+  const { onPass, onBack, onCorrect, onShowList } = props;
+  const { nothing, untreated, ended, onEnd, onFinish } = props;
+  // Named one by one: a prop of the deck that the last page does not read would go down to its texts.
+  const end: EndProps = { nothing, untreated, pending, ended, onEnd, onFinish };
   const theme = useTheme();
   const accessibilitySize = useAccessibilityTextSize();
   const headerHeight = useHeaderHeight();
@@ -94,14 +109,41 @@ export function ReviewDeck(props: Props) {
   const [box, setBox] = useState(NOT_MEASURED);
   /** The card past the third under the finger, then on its way: its category comes and stands out. */
   const [aiming, setAiming] = useState<string | null>(null);
-  const dock = useDock({ ...props, aiming }, { box, headerHeight, visibleHeight, barHeight });
   const card = cards[front];
+  const window = useWindowDimensions();
+  /** The lines over the cards, from under the native bar. */
+  const lines = box.y > 0 ? box.y : LINES * window.fontScale;
+  const reducedMotion = useReducedMotion();
+  const spoken = useScreenReader();
+  // VoiceOver reads nothing under the edge of the screen.
+  const still = spoken || reducedMotion;
+  const edgeAt = (y: number) => whenOf('tide', 1 - y / window.height);
+  const night = useNightfall(card === undefined && !accessibilitySize, {
+    page: edgeAt(headerHeight + lines / 2),
+    bar: edgeAt(0.75 * headerHeight),
+    still,
+    spoken,
+  });
+  const [nightHeight, setNightHeight] = useState(0);
+  const { overBar } = night;
+  const scrolls = nightHeight > window.height;
+  useEffect(() => {
+    // Without glass, the native bar is opaque: the night stays under it.
+    onNight(overBar && hasGlass() ? (scrolls ? 'scrolls' : 'whole') : null);
+    return () => onNight(null);
+  }, [onNight, overBar, scrolls]);
+  const ground = night.overPage ? 'dark' : undefined;
+  const dock = useDock(
+    { ...props, aiming },
+    { box, headerHeight, visibleHeight, barHeight, night: night.up },
+  );
   /** On the last page the bar keeps the buttons of the last card: it goes down, and comes back with it. */
   const barCard = card ?? cards.at(-1);
   const hasBar = barCard !== undefined && !accessibilitySize;
   const barGone = card === undefined;
-  /** How high what floats over the page is: the buttons, and the row, alone on the last page. */
-  const floating = dock.present ? dock.height : hasBar && !barGone ? barHeight : 0;
+  /** How high what floats over the page is: the buttons, and the row, alone as the last card lands. */
+  const buttons = hasBar && !barGone ? barHeight : 0;
+  const floating = night.up ? 0 : dock.present ? dock.height : buttons;
   useToastRoom(useSeen() ? floating : 0);
   return (
     <>
@@ -115,20 +157,42 @@ export function ReviewDeck(props: Props) {
         scrollToOverflowEnabled
         contentContainerStyle={{
           gap: theme.spacing.md,
-          minHeight: visibleHeight,
+          // The night goes under the bar and to the bottom of the screen: taller, it scrolls.
+          minHeight: visibleHeight + (night.drawn ? Math.max(0, nightHeight - window.height) : 0),
           padding: theme.spacing.lg,
           paddingBottom: theme.spacing.lg + floating,
         }}
       >
-        <Status subtitle={subtitle} pending={pending} />
+        {night.drawn ? (
+          <Night
+            {...end}
+            nightfall={night}
+            still={still}
+            headerHeight={headerHeight}
+            top={headerHeight + lines}
+            room={window.height - headerHeight - visibleHeight + barHeight + theme.spacing.lg}
+            onHeight={setNightHeight}
+          />
+        ) : null}
+        <Status subtitle={subtitle} pending={pending} ground={ground} />
         <View style={[styles.top, { columnGap: theme.spacing.md }]}>
-          <TextAction label={deckTexts.back} back disabled={front === 0} onPress={onBack} />
+          <TextAction
+            label={deckTexts.back}
+            back
+            disabled={front === 0}
+            onPress={onBack}
+            ground={ground}
+          />
           {card === undefined ? null : (
-            <ThemedText size="callout" color="textMuted">
-              {placeText(front + 1, cards.length)}
-            </ThemedText>
+            <RollingNumber
+              testID="review-place"
+              value={front + 1}
+              after={ofCards(cards.length)}
+              size="callout"
+              color="textMuted"
+            />
           )}
-          <TextAction label={deckTexts.all} onPress={onShowList} />
+          <TextAction label={deckTexts.all} onPress={onShowList} ground={ground} />
         </View>
         <CardDeck
           cards={cards}
@@ -148,12 +212,18 @@ export function ReviewDeck(props: Props) {
           renderCard={(shown, takesFocus) => (
             <Card card={shown} takesFocus={takesFocus} {...props} />
           )}
-          renderEnd={(takesFocus) => <LastPage takesFocus={takesFocus} {...props} />}
+          renderEnd={(takesFocus) =>
+            accessibilitySize ? <LastPage {...end} takesFocus={takesFocus} /> : null
+          }
         />
         {accessibilitySize && card !== undefined ? <Buttons card={card} {...props} /> : null}
       </TrackedScrollView>
       {hasBar ? (
-        <PageFade height={dock.present ? dock.height : barHeight} gone={barGone && !dock.present} />
+        // Over the page, so over the night too: it comes back once that one is down.
+        <PageFade
+          height={dock.present ? barHeight + theme.spacing.sm + dock.size : barHeight}
+          gone={barGone || night.drawn}
+        />
       ) : null}
       {/* Another card starts at its top. */}
       <ScrollToTop screen={screen} when={front} animated={false} />
@@ -180,7 +250,13 @@ export function ReviewDeck(props: Props) {
  * How many items this review files, or « Envoi au serveur… » in its place while a write waits: it has
  * the same room either way, so that no card moves under the finger.
  */
-function Status({ subtitle, pending }: Pick<Props, 'subtitle' | 'pending'>) {
+function Status({
+  subtitle,
+  pending,
+  ground,
+}: Pick<Props, 'subtitle' | 'pending'> & { ground: 'dark' | undefined }) {
+  const theme = useTheme();
+  const { textMuted: color } = (ground === undefined ? theme : themeFor(ground)).colors;
   const hidden = pending || subtitle === null;
   return (
     <View testID="review-status">
@@ -190,12 +266,12 @@ function Status({ subtitle, pending }: Pick<Props, 'subtitle' | 'pending'>) {
         importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
         style={{ opacity: hidden ? 0 : 1 }}
       >
-        <ThemedText size="callout" color="textMuted">
+        <ThemedText size="callout" style={{ color }}>
           {subtitle ?? SENDING}
         </ThemedText>
       </View>
       <View testID="review-status-pending" style={styles.over}>
-        <WritePending pending={pending} />
+        <WritePending pending={pending} ground={ground} />
       </View>
     </View>
   );
@@ -251,66 +327,6 @@ function Buttons({ card, isTreated, onCorrect, onPass }: CardProps) {
   ) : (
     <ProposalButton treated={isTreated(card.key)} onPass={() => onPass()} />
   );
-}
-
-/**
- * After the last card: what is left, and « Terminer la revue ». In the page, not where « Bien rangé »
- * was: a finger that goes on pressing must not complete the review.
- */
-function LastPage({
-  nothing,
-  untreated,
-  pending,
-  takesFocus,
-  ended,
-  onEnd,
-  onFinish,
-}: Props & { takesFocus: boolean }) {
-  const theme = useTheme();
-  const title = useFocusWhen(takesFocus);
-  const left = untreatedText(untreated);
-  // Reached by the last card, for the first time of this review: not on opening it there.
-  const [celebrates] = useState(takesFocus && !ended);
-  const reached = useEffectEvent(() => {
-    if (celebrates) {
-      success();
-    }
-    onEnd();
-  });
-  useEffect(() => reached(), []);
-  const large = useAccessibilityTextSize();
-  const parts = [
-    large ? null : <StateMascot key="mascot" pose="awake" />,
-    <View
-      key="title"
-      ref={title}
-      accessible
-      accessibilityRole="header"
-      accessibilityLabel={deckTexts.end}
-    >
-      <Title size="heading">{deckTexts.end}</Title>
-    </View>,
-    nothing === null ? null : (
-      <ThemedText key="nothing" color="textMuted">
-        {nothing}
-      </ThemedText>
-    ),
-    left === null ? null : <ThemedText key="left">{left}</ThemedText>,
-    <ThemedText key="help" color="textMuted">
-      {DONE_HELP}
-    </ThemedText>,
-    <Button key="finish" label={deckTexts.finish} disabled={pending} onPress={onFinish} />,
-  ].filter((part) => part !== null);
-  const page = (
-    <View style={{ gap: theme.spacing.md, paddingTop: theme.spacing.xl }}>
-      {parts.map((part, order) => (
-        <Entrance key={part.key} testID={`end:${part.key}`} order={order}>
-          {part}
-        </Entrance>
-      ))}
-    </View>
-  );
-  return celebrates ? <EntranceScope>{page}</EntranceScope> : page;
 }
 
 const styles = StyleSheet.create({

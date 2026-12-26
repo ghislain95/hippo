@@ -23,28 +23,42 @@ let held: { finger: GestureController; dx: number } | null = null;
 
 const points = (share: number) => share * Dimensions.get('window').width;
 
-/** Lays a finger on the card in front, which it does not move yet. */
-export async function touchCard(): Promise<void> {
+/**
+ * Lays a finger on the card in front, which it does not move yet: at its top left corner, or `at` this
+ * point of it. What lifts it, or takes it for the scroll: `leaveCard`.
+ */
+export async function touchCard(at = { x: 0, y: 0 }): Promise<void> {
   const finger = createGestureController('card-pan');
-  await tell(() => finger.begin({ x: 0, y: 0 }));
+  await tell(() => finger.begin(at));
+  held = { finger, dx: 0 };
 }
 
-/** Takes the card in front, and moves it by `share` of the width of the screen: left when negative. */
-export async function takeCard(share: number): Promise<void> {
+/** The finger that rested on the card is lifted, or the scroll takes it: the pan never starts. */
+export async function leaveCard(): Promise<void> {
+  const last = held;
+  held = null;
+  await tell(() => last?.finger.fail());
+}
+
+/**
+ * Takes the card in front, by its top left corner or `at` this point of it, and moves it by `share` of the
+ * width of the screen: left when negative.
+ */
+export async function takeCard(share: number, at = { x: 0, y: 0 }): Promise<void> {
   // Resolved at each event: the pan of the card in front then.
   const finger = createGestureController('card-pan');
   await tell(() => {
-    finger.begin({ x: 0, y: 0 });
-    finger.activate({ x: 0, y: 0, translationX: 0, velocityX: 0 });
+    finger.begin(at);
+    finger.activate({ ...at, translationX: 0, translationY: 0, velocityX: 0 });
   });
   held = { finger, dx: 0 };
   await moveCard(share);
 }
 
-/** Moves the finger to `share` of the width from where it took the card. */
-export async function moveCard(share: number): Promise<void> {
+/** Moves the finger to `share` of the width from where it took the card, and `down` as many points. */
+export async function moveCard(share: number, down = 0): Promise<void> {
   const dx = points(share);
-  await tell(() => held?.finger.update({ translationX: dx, velocityX: 0 }));
+  await tell(() => held?.finger.update({ translationX: dx, translationY: down, velocityX: 0 }));
   if (held !== null) {
     held = { ...held, dx };
   }

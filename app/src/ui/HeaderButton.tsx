@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 
 import { Icon } from './Icon';
 import { ThemedText } from './ThemedText';
+import { themeFor } from './theme/theme';
 import { useTheme } from './theme/useTheme';
 
 type Props = {
@@ -12,6 +13,8 @@ type Props = {
   disabled?: boolean;
   /** A chevron before the label: back to the view before, inside the same sheet. */
   back?: boolean;
+  /** What the bar is over, when that is not the page: a night sky is dark in the light theme too. */
+  ground?: 'light' | 'dark';
 };
 
 /**
@@ -33,8 +36,11 @@ export function HeaderButton({
   bold = false,
   disabled = false,
   back = false,
+  ground,
 }: Props) {
   const theme = useTheme();
+  const { colors } = ground === undefined ? theme : themeFor(ground);
+  const colour = disabled ? colors.textMuted : colors.accent;
   const { width } = useWindowDimensions();
   return (
     <Pressable
@@ -55,13 +61,12 @@ export function HeaderButton({
         },
       ]}
     >
-      {back ? <Icon name="chevron.left" size="body" color="accent" fixed /> : null}
+      {back ? <Icon name="chevron.left" size="body" tintColor={colors.accent} fixed /> : null}
       <ThemedText
-        color={disabled ? 'textMuted' : 'accent'}
         weight={bold ? 'semibold' : 'regular'}
         numberOfLines={1}
         adjustsFontSizeToFit
-        style={styles.label}
+        style={[styles.label, { color: colour }]}
       >
         {label}
       </ThemedText>
