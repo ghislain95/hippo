@@ -9,6 +9,7 @@ import { categoryFill } from '@/ui/colour';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import { ClosesFromEdge } from '@/ui/zoom';
 
 import { ActiveFilters } from './ActiveFilters';
 import { hasFilter, hasSearch } from './filters';
@@ -68,55 +69,58 @@ export function ListScreen() {
     ) : null;
 
   return (
-    <ItemList
-      list={list}
-      gate={gate}
-      of={page}
-      wheel={colours?.on}
-      over={
-        colour === null ? (
-          <ListBar title={title} filterable={content} />
-        ) : (
-          <CategoryBar title={title} filterable={content} colour={colour} />
-        )
-      }
-      header={
-        <View style={{ gap: theme.spacing.sm }}>
-          {ofCategory && colours !== undefined ? (
-            <CategoryHeader id={scope.id} colours={colours}>
-              <View style={inset}>
-                <PageSummary list={list} read={content && list.answered} on={colours.on} />
-              </View>
-              {large ? null : subcategories}
-            </CategoryHeader>
-          ) : null}
-          <View style={[inset, { gap: theme.spacing.sm }]}>
-            <SyncLine />
-            {content ? <ResyncNotice /> : null}
-          </View>
-          {/* Wrapped, they have no limit of height: on the page, in its colours. */}
-          {large ? subcategories : null}
-          {content ? (
+    <>
+      <ItemList
+        list={list}
+        gate={gate}
+        of={page}
+        wheel={colours?.on}
+        over={
+          colour === null ? (
+            <ListBar title={title} filterable={content} />
+          ) : (
+            <CategoryBar title={title} filterable={content} colour={colour} />
+          )
+        }
+        header={
+          <View style={{ gap: theme.spacing.sm }}>
+            {ofCategory && colours !== undefined ? (
+              <CategoryHeader id={scope.id} colours={colours}>
+                <View style={inset}>
+                  <PageSummary list={list} read={content && list.answered} on={colours.on} />
+                </View>
+                {large ? null : subcategories}
+              </CategoryHeader>
+            ) : null}
             <View style={[inset, { gap: theme.spacing.sm }]}>
-              <ActiveFilters of="page" withButton={hasSearch(page)} />
-              {hasSearch(page) ? <OfflineSearchNotice /> : null}
-              {list.narrowed && list.count > 0 && !ofCategory ? (
-                <ThemedText size="caption" color="textMuted">
-                  {resultCount(list.count)}
-                </ThemedText>
-              ) : null}
+              <SyncLine />
+              {content ? <ResyncNotice /> : null}
             </View>
-          ) : null}
-        </View>
-      }
-      empty={
-        <LibraryEmpty
-          searching={hasSearch(page)}
-          filtering={hasFilter(page)}
-          emptyCopy={list.emptyCopy}
-          onClear={clear}
-        />
-      }
-    />
+            {/* Wrapped, they have no limit of height: on the page, in its colours. */}
+            {large ? subcategories : null}
+            {content ? (
+              <View style={[inset, { gap: theme.spacing.sm }]}>
+                <ActiveFilters of="page" withButton={hasSearch(page)} />
+                {hasSearch(page) ? <OfflineSearchNotice /> : null}
+                {list.narrowed && list.count > 0 && !ofCategory ? (
+                  <ThemedText size="caption" color="textMuted">
+                    {resultCount(list.count)}
+                  </ThemedText>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+        }
+        empty={
+          <LibraryEmpty
+            searching={hasSearch(page)}
+            filtering={hasFilter(page)}
+            emptyCopy={list.emptyCopy}
+            onClear={clear}
+          />
+        }
+      />
+      <ClosesFromEdge />
+    </>
   );
 }

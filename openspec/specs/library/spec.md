@@ -87,12 +87,17 @@ With a search and the server unreachable, a list, as the results of the shelves,
 - **THEN** « Hors ligne · résultats depuis la copie locale, synchronisée hier à 18:04 » is visible each time
 
 ### Requirement: Pulling the list syncs
-Pulling the list SHALL request one sync and release its indicator after a second at most; the sync line says the rest (ADR-0018).
+Pulling the list SHALL request one sync and release its indicator after a second at most; the sync line says the rest. A page that grew from its tile SHALL be pulled the same way: it closes by its back button or from its left edge, not by a pull (ADR-0018).
 
 #### Scenario: Pulling requests a sync and lets go
 - **GIVEN** a server that does not answer
 - **WHEN** the list is pulled
 - **THEN** one sync is requested, and the indicator is gone after one second
+
+#### Scenario: A page opened from its tile is pulled to sync
+- **GIVEN** the page of Cuisine, opened from its tile
+- **WHEN** it is pulled from its middle
+- **THEN** one sync is requested, and iOS is allowed to close the page from its left edge only
 
 ### Requirement: The original opens outside the app
 « Ouvrir l'original » of the fiche SHALL open the item's URL when it is `http` or `https`, be absent otherwise (a note shows its text, an image its image), and say « Impossible d'ouvrir l'original. » when it fails (RG-02, RG-45).

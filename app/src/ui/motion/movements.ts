@@ -45,6 +45,12 @@ export const movements = {
   turn: { duration: 200, curve: OUT },
   /** A large surface. */
   sheet: { duration: 420, curve: [0.32, 0.72, 0, 1] },
+  /** The neighbours of a tile that make room as its page grows from it, and that come back with it. */
+  aside: { duration: 460, curve: OUT },
+  /** A card that gives way by a hair as its screen lands in it, and comes back: both ways together. */
+  settle: { duration: 300, curve: OUT },
+  /** The outline of ink that leaves its edge then: over half a second, but light, rare, and it holds nothing. */
+  ring: { duration: 620, curve: OUT },
   /** All that is left of an entrance with reduced motion: opacity only. */
   fade: { duration: 160, curve: OUT },
 } satisfies Record<string, { duration: number; curve: Curve }>;
@@ -202,6 +208,51 @@ export function dropOf(): CSSAnimationProperties {
   const at = (scale: number, opacity: number) => ({ opacity, transform: [{ scale }] });
   return {
     animationName: { from: at(0.05, 0.28), '60%': at(1, 0.12), to: at(1, 0) },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...curve),
+    animationFillMode: 'both',
+  };
+}
+
+/**
+ * A card whose screen is back in it (`Landing`, cards-that-open design D5): a small shock down to 98 % of
+ * its size, then softly back. Reanimated plays the curve at each step, and not once over them all: the
+ * bend is where the curve is halfway, so that both steps make one movement. Never with reduced motion:
+ * nothing grows from a card then.
+ */
+export function settleOf(): CSSAnimationProperties {
+  const { duration, curve } = movement('settle');
+  const at = (scale: number) => ({ transform: [{ scale }] });
+  return {
+    animationName: {
+      from: { ...at(1), animationTimingFunction: 'linear' },
+      '13%': at(0.982),
+      to: at(1),
+    },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...curve),
+  };
+}
+
+/** How much wider and higher than its card the outline is at its end, in points: half on each side. */
+const RING = 22;
+
+/** The outline of ink that leaves the edge of that card, of this size, and fades. */
+export function ringOf({
+  width,
+  height,
+}: {
+  width: number;
+  height: number;
+}): CSSAnimationProperties {
+  const { duration, curve } = movement('ring');
+  const wider = (side: number) => (side === 0 ? 1 : (side + RING) / side);
+  const at = (opacity: number, scaleX: number, scaleY: number) => ({
+    opacity,
+    transform: [{ scaleX }, { scaleY }],
+  });
+  return {
+    animationName: { from: at(0.55, 1, 1), to: at(0, wider(width), wider(height)) },
     animationDuration: duration,
     animationTimingFunction: cubicBezier(...curve),
     animationFillMode: 'both',

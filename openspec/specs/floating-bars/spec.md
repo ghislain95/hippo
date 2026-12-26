@@ -6,7 +6,7 @@ What stands at the bottom of a screen: the tabs where one navigates, one floatin
 ## Requirements
 
 ### Requirement: The tabs leave where one reads or sorts
-The tab bar SHALL be hidden on a fiche, on the review and on the screen of an event of the edition, whichever tab they are in and whatever they show, and SHALL be there on every other screen of the tabs. It SHALL stay hidden behind a sheet opened from one of them, and come back when the screen is left. With reduced motion, it SHALL go without sliding (RG-122, RG-148, ADR-0057).
+The tab bar SHALL be hidden on a fiche, on the review and on the screen of an event of the edition, whichever tab they are in and whatever they show, and SHALL be there on every other screen of the tabs. It SHALL stay hidden behind a sheet opened from one of them, and come back when the screen is left. When a fiche that grew from a card (`card-opening`) closes, they SHALL come back as it goes into its place, without waiting for iOS to tell its end, and MUST NOT show over a fiche whose closing is only tried, nor over one that something covers whole, « Pas à pas » or an image. With reduced motion, it SHALL go without sliding (RG-122, RG-148, ADR-0057).
 
 #### Scenario: The tabs leave on a fiche and come back
 - **GIVEN** the Bibliothèque, with its tabs
@@ -37,6 +37,21 @@ The tab bar SHALL be hidden on a fiche, on the review and on the screen of an ev
 - **GIVEN** iOS set to reduce motion
 - **WHEN** a fiche is opened
 - **THEN** the tabs are hidden without animation
+
+#### Scenario: The tabs come back as a fiche goes into its card
+- **GIVEN** a fiche opened from a card of Aujourd'hui
+- **WHEN** it is pulled half way and let go, then closed for good
+- **THEN** no tab shows the first time; the second time the tabs are there before iOS tells the end
+
+#### Scenario: A fiche closed over a screen without tabs does not bring them back
+- **GIVEN** a fiche opened from a card of the review
+- **WHEN** it is closed
+- **THEN** the tabs stayed hidden all along
+
+#### Scenario: What covers a whole fiche does not bring the tabs back
+- **GIVEN** a fiche opened from a card of Aujourd'hui
+- **WHEN** « Pas à pas » is opened over it, then left
+- **THEN** the tabs stayed hidden all along, and closing the fiche brings them back
 
 ### Requirement: What floats at the bottom lets the page be read around it
 A bar at the bottom of a fiche, of the review or of an event SHALL float over the page, away from its sides, above the home indicator. Its place SHALL be the same from its first drawing, whatever the tab bar does meanwhile; it SHALL rise to it each time it appears, go down when it leaves a page that stays the same, the review at its end or an event without a neighbour left, and do both at once with reduced motion. What stands above it SHALL be at its own place from its first drawing too. The page SHALL fade into its own colour from above what floats, entirely at the lower edge of the bar: no opaque band SHALL cross the screen above that edge, and nothing of the page SHALL be seen below it. The fade SHALL be over the page and behind all that floats, the row of categories of the review included, and there as long as one of them is: it goes down with the last one, and is only lower once the row of categories is alone; it MUST NOT take a touch. The end of the content SHALL stop above what floats. At the accessibility text sizes, the buttons of the review end the page instead (`review-screen`, `item-fiche`), without a fade (RG-122, RG-148, RG-149).

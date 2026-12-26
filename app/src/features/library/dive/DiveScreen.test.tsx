@@ -15,8 +15,10 @@ import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import {
   chooseFromMenu,
+  endOpening,
   goBack,
   inLibraryList,
+  inTab,
   inTop,
   layOutFiche,
   listedTitles,
@@ -37,6 +39,7 @@ import {
   within,
 } from '@/testing/renderApp';
 import { writeAnswers } from '@/testing/fakeWrites';
+import { INK } from '@/ui/onPicture';
 import tokens from '@/ui/theme/tokens.json';
 
 import {
@@ -227,6 +230,25 @@ describe('What is announced in advance is what is drawn', () => {
   });
 });
 
+test('a card fills its place, and takes the space above it once', async () => {
+  await showDive({ content: { items: several(9, '2026-12-16T09:00:00') } });
+  const parts = partsOf(WINDOW.width, 1);
+  const [stop] = drawnStopHosts();
+
+  const cards = within(stop!)
+    .getAllByTestId('landing')
+    .map((place) => {
+      const [card] = within(place).getAllByRole('button');
+      const { width, height, marginTop } = styleOf(card!);
+      return [styleOf(place).marginTop, { width, height, marginTop }];
+    });
+
+  const inPlace = { ...parts.card, marginTop: 0 };
+  expect(cards).toEqual(
+    [0, parts.betweenCards, parts.betweenCards].map((above) => [above, inPlace]),
+  );
+});
+
 describe('A card shows the item and opens its fiche', () => {
   test('A card says where its item stands', async () => {
     await showDive({
@@ -280,6 +302,27 @@ describe('A card shows the item and opens its fiche', () => {
       'Go, Tech › Dev, à lire',
       'Sans place, À trier, à lire',
     ]);
+  });
+
+  // iOS draws the background of the card where the screen still covers more than it. The light theme
+  // shows the band; in the dark one the surface is that same ink, and has to stay so.
+  test.each(['light', 'dark'] as const)(
+    'A fiche goes back into a card without a white band, %s theme',
+    async (scheme) => {
+      jest.mocked(useColorScheme).mockReturnValue(scheme);
+      await showDive({ content: { items: [captured('2026-12-16T09:00:00', { title: 'Go' })] } });
+
+      expect(styleOf(cardNamed('Go')).backgroundColor).toBe(INK.slice(0, 7));
+    },
+  );
+
+  test('at the accessibility sizes, the words are on the card itself, without a picture', async () => {
+    await showDive(
+      { content: { items: [captured('2026-12-16T09:00:00', { title: 'Go' })] } },
+      { fontScale: 2 },
+    );
+
+    expect(styleOf(cardNamed('Go')).backgroundColor).toBe(tokens.colors.light.surface);
   });
 
   test('a long category gives way before the state', async () => {
@@ -365,11 +408,18 @@ describe('A card shows the item and opens its fiche', () => {
     });
     const titles = () => drawnStops()[0]?.cards.map((label) => label.split(',')[0]);
     expect(titles()).toEqual(['Élément 1', 'Élément 2', 'Élément 3']);
+    const covered = () => inTab('library').getByRole('button', { name: /^Élément 2, /, ...hidden });
+    const before = writtenOn(covered());
 
     // What the server answers once the reading was sent to it.
     app.server.fallback = () =>
       answers.page(lastPage({ items: [{ ...items[1]!, ...read }] }, 'T2'));
     await press(cardNamed('Élément 2'));
+    await settle();
+    // Its card says what it has become only once the fiche covers it.
+    expect(writtenOn(covered())).toBe(before);
+    await endOpening();
+    expect(writtenOn(covered())).not.toBe(before);
     await layOutFiche({ templateBottom: 3_000 });
     await scrollFiche(2_200);
     await settle();

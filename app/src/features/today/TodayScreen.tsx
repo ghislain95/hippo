@@ -20,6 +20,7 @@ import { Screen } from '@/ui/Screen';
 import { ScrollToTop } from '@/ui/ScrollToTop';
 import { StateMessage } from '@/ui/StateMessage';
 import { useNow } from '@/ui/useNow';
+import { useStillWhileOpening } from '@/ui/useStillWhileOpening';
 
 import { CAPTURE_EXPLANATION } from './captureExplanation';
 import { ForgottenBlock } from './ForgottenBlock';
@@ -44,7 +45,8 @@ import { useToday } from './useToday';
  */
 export function TodayScreen() {
   const now = useNow();
-  const today = useToday(now);
+  // An item touched is « En cours » before its fiche covers the page: its card would go as it grows.
+  const today = useStillWhileOpening(useToday(now));
   const editions = useEditionOfDay(parisTime(now).date);
   const gate = useCopyGate(today.unavailable);
   const { stats } = useStats();
@@ -101,7 +103,11 @@ export function TodayScreen() {
                     <>
                       <ThreadGap gap="lg" />
                       <Reveal testID="today-resume">
-                        <ResumeCard entry={today.value.resume} />
+                        {/* Keyed: a fiche never goes back into the card of another item. */}
+                        <ResumeCard
+                          key={today.value.resume.summary.id}
+                          entry={today.value.resume}
+                        />
                       </Reveal>
                     </>
                   ) : null}

@@ -1,6 +1,8 @@
 import { useNavigationContainerRef, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 
+import type { Opening } from '@/ui/zoom';
+
 import { useListPage } from './LibraryFilters';
 import type { ListScope } from './scope';
 
@@ -25,9 +27,9 @@ function libraryStack(
 }
 
 /**
- * The only way to a list of the library (library-shelves design D1): it starts without any filter
- * nor search, over the first screen, whatever the tab was showing. « Plonger » alone asks for it
- * `over` itself, to be found again where it was left (dive design D4).
+ * The only way to a list of the library, with `useListOpening` (library-shelves design D1): it starts
+ * without any filter nor search, over the first screen, whatever the tab was showing. « Plonger » alone
+ * asks for it `over` itself, to be found again where it was left (dive design D4).
  */
 export function useOpenLibrary(): OpenLibrary {
   const { open } = useListPage();
@@ -50,5 +52,17 @@ export function useOpenLibrary(): OpenLibrary {
       router.navigate('/list');
     },
     [navigation, open, router],
+  );
+}
+
+/**
+ * The same way, for the tile a list grows from: its link opens the screen itself (cards-that-open design
+ * D4). On the shelves only, the first screen: there is nothing over them to leave.
+ */
+export function useListOpening(): (scope: ListScope) => Opening {
+  const { open } = useListPage();
+  return useCallback(
+    (scope) => ({ href: { pathname: '/list' }, ready: () => open(scope) }),
+    [open],
   );
 }
