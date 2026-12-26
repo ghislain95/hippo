@@ -263,6 +263,11 @@ export class SyncEngine {
     this.replayer.request();
   };
 
+  /** How many changes of the item were refused since the launch (`Replayer`). */
+  refusedChangesOf(itemId: string): number {
+    return this.replayer.refusedChangesOf(itemId);
+  }
+
   /**
    * Called once per replay run that had refusals, with their kinds and problem types only;
    * answers its unsubscription (`ReplayRefusals`).

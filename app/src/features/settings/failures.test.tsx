@@ -6,6 +6,7 @@ import { Dimensions } from 'react-native';
 import { aCategory, anItem, lastPage, type Item } from '@/features/offline/__fixtures__/builders';
 import { answers, TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
+import { createItemWrites } from '@/features/offline/itemWrites';
 import { statsAnswers } from '@/testing/fakeStats';
 import { writeAnswers } from '@/testing/fakeWrites';
 import {
@@ -226,6 +227,23 @@ describe('« Relancer » queues a failed item again', () => {
     const alert = alertsShown().at(-1);
     expect(`${alert?.title} ${alert?.message ?? ''}`).toContain('This item cannot be queued again');
     expect(app.server.requests.length).toBeGreaterThan(syncsBefore);
+  });
+
+  test('Relancer waits for the changes of its item', async () => {
+    const item = failed({ title: 'En échec' });
+    const app = await showSettings({ content: { items: [item] } });
+    app.writes.fallback = () => writeAnswers.ok(item);
+    const held = app.writes.hold();
+    app.writes.answer(held.answer);
+    await act(() => createItemWrites(app.engine).setPinned(item.id, true));
+
+    await press(relancer('En échec')!);
+    await settle(2_000);
+    expect(retries(app, item)).toEqual([]);
+
+    held.release(writeAnswers.ok(item));
+    await settle(1_000);
+    expect(retries(app, item)).toHaveLength(1);
   });
 
   test('Offline, Relancer is not offered', async () => {

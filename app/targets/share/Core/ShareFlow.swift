@@ -41,6 +41,17 @@ struct ShareFlow: Sendable {
     set { if isEditable { editedUserNote = newValue } }
   }
 
+  /// The starters offered under the capture note (RG-158): none for a note, which has no such field,
+  /// none for a private capture, which no AI reads (RG-12), none once the form is frozen.
+  var starters: [NoteStarter] {
+    isEditable && form.hasCaptureNote && !editedIsPrivate ? NoteStarter.allCases : []
+  }
+
+  /// Adds the words of a starter offered at the end of the capture note.
+  mutating func add(_ starter: NoteStarter) {
+    if starters.contains(starter) { editedUserNote = starter.added(to: editedUserNote) }
+  }
+
   /// The text of a note, editable (RG-07).
   var noteText: String {
     get { editedNoteText }

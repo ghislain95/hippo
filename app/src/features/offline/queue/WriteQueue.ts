@@ -189,6 +189,21 @@ export class WriteQueue {
     return row?.n ?? 0;
   }
 
+  /**
+   * The changes of one item the server has not accepted yet, its reading apart, once every write
+   * asked before is made: what an analysis waits for (capture-note design D21).
+   */
+  changesToSend(itemId: string): Promise<number> {
+    return this.db.write(async (tx) => {
+      const row = await tx.first<{ n: number }>(
+        `SELECT count(*) AS n FROM writes
+         WHERE item_id = ? AND accepted_ms IS NULL AND kind NOT IN ('unread', 'reading')`,
+        [itemId],
+      );
+      return row?.n ?? 0;
+    });
+  }
+
   /** The row `seq` was accepted at `acceptedMs`; nothing when it changed meanwhile. */
   accept(seq: number, acceptedMs: number): Promise<void> {
     return this.db.write((tx) =>

@@ -52,16 +52,24 @@ export class CaptureReplay {
 
   /**
    * Sends every capture neither accepted nor refused, until one must wait; `onAnswer` is called at
-   * each answer of the server that settles one.
+   * each answer of the server that settles one. True when it stopped before one because `isAsked`:
+   * something else goes first.
    */
-  async run(captures: CaptureQueue, onAnswer: () => void): Promise<void> {
+  async run(
+    captures: CaptureQueue,
+    onAnswer: () => void,
+    isAsked: () => boolean,
+  ): Promise<boolean> {
     let imageLost = false;
     let lastSeq = 0;
     try {
       for (;;) {
         const capture = await captures.next(lastSeq);
         if (capture === null) {
-          return;
+          return false;
+        }
+        if (isAsked()) {
+          return true;
         }
         lastSeq = capture.seq;
         if (capture.kind === 'image' && !this.deps.captureFiles.exists(fileOf(capture))) {
@@ -71,7 +79,7 @@ export class CaptureReplay {
             this.deps.changed();
           }
         } else if (!(await this.send(captures, capture, onAnswer))) {
-          return;
+          return false;
         }
       }
     } finally {

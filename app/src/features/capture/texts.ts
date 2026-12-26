@@ -24,6 +24,8 @@ export const captureTexts = {
   captureNote: 'Note (facultative)',
   linkNotePlaceholder: "Pourquoi tu le gardes ? L'IA s'en sert pour ranger.",
   imageNotePlaceholder: "Pourquoi tu la gardes ? L'IA s'en sert pour ranger.",
+  /** Session text: read by VoiceOver after the name of a starter. */
+  starterHint: "S'ajoute à la fin de la note",
   private: 'Privé',
   privateNote: "Un élément privé attend dans À trier et n'est jamais envoyé à l'IA.",
   choosePhoto: 'Choisir une photo',

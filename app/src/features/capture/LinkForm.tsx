@@ -17,6 +17,8 @@ type Props = {
   note: string;
   onChangeNote: (note: string) => void;
   noteError: string | null;
+  /** Whether the starters of the capture note are offered. */
+  starters: boolean;
   /** The capture is being kept. */
   disabled: boolean;
 };
@@ -29,6 +31,7 @@ export function LinkForm({
   note,
   onChangeNote,
   noteError,
+  starters,
   disabled,
 }: Props) {
   const theme = useTheme();
@@ -113,6 +116,7 @@ export function LinkForm({
         onChangeText={onChangeNote}
         placeholder={captureTexts.linkNotePlaceholder}
         error={noteError}
+        starters={starters}
         disabled={disabled}
       />
     </FormSection>

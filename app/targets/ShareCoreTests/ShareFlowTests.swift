@@ -283,6 +283,80 @@ final class ShareFlowTests {
     #expect(!flow.isPrivate)
   }
 
+  @Test("A starter begins an empty note")
+  func aStarterBeginsAnEmptyNote() {
+    var flow = linkFlow()
+    #expect(flow.starters.map(\.label) == ["Cherche…", "Compare avec…", "Surtout…", "Sans…"])
+
+    flow.add(.search)
+
+    #expect(flow.userNote == "Cherche ")
+  }
+
+  @Test("A starter leaves the prefilled text whole")
+  func aStarterLeavesThePrefilledTextWhole() {
+    var flow = linkFlow(note: "Trouve le meilleur NAS")
+
+    flow.add(.without)
+
+    #expect(flow.userNote == "Trouve le meilleur NAS\nSans ")
+  }
+
+  @Test("what a starter adds is sent with the image")
+  func aStarterOfAnImage() throws {
+    var flow = try imageFlow()
+    #expect(flow.starters == NoteStarter.allCases)
+
+    flow.add(.above)
+    flow.userNote += "le prix"
+    let saved = flow.save(in: directory)
+    let request = try #require(saved)
+
+    #expect(flow.userNote == "Surtout le prix")
+    guard case .multipart(let file, _) = request.body else {
+      Issue.record("an image is sent from a file")
+      return
+    }
+    let body = try Data(contentsOf: file)
+    #expect(body.range(of: Data("Surtout le prix".utf8)) != nil)
+  }
+
+  @Test("Neither a note nor a private capture offers a starter")
+  func neitherANoteNorAPrivateCaptureOffersAStarter() {
+    var note = noteFlow("Idée")
+    #expect(note.starters.isEmpty)
+    note.add(.search)
+    #expect(note.noteText == "Idée")
+    #expect(note.userNote.isEmpty)
+
+    var link = linkFlow(note: "Cherche le prix")
+    link.isPrivate = true
+    #expect(link.starters.isEmpty)
+    link.add(.without)
+    #expect(link.userNote == "Cherche le prix")
+
+    link.isPrivate = false
+    #expect(link.starters == NoteStarter.allCases)
+  }
+
+  @Test("A frozen form adds nothing")
+  func aFrozenFormAddsNothing() throws {
+    var flow = linkFlow(note: "première")
+    let savedFirst = flow.save(in: directory)
+    let first = try #require(savedFirst)
+    #expect(flow.starters.isEmpty)
+    flow.add(.search)
+
+    flow.receive(.noAnswer)
+    #expect(flow.starters.isEmpty)
+    flow.add(.search)
+    let retried = flow.retry()
+    let second = try #require(retried)
+
+    #expect(flow.userNote == "première")
+    #expect(second == first)
+  }
+
   @Test("Copy a link")
   func copyALink() throws {
     var flow = linkFlow()
