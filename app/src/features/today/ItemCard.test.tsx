@@ -17,7 +17,7 @@ import {
 import { syncLast, tearDown } from '@/features/offline/__fixtures__/harness';
 import type { LibraryEntry } from '@/features/offline/queries';
 import { DEFAULT_GESTURES } from '@/features/offline/useGestures';
-import { categoryIconIn, within } from '@/testing/renderApp';
+import { categoryIconIn, styleOf, within } from '@/testing/renderApp';
 import tokens from '@/ui/theme/tokens.json';
 
 import { ItemCard } from './ItemCard';
@@ -133,12 +133,23 @@ describe('A card tells what the item is', () => {
         site_name: null,
         reading_minutes: null,
       }),
+      anItem({ title: 'Ouverte', read_status: 'in_progress', read_progress: 0 }),
     ]);
 
     expect(within(cardOf('Épingle')).getByLabelText('Épinglé')).toBeVisible();
     expect(within(cardOf('Réservée')).getByLabelText('Privé')).toBeVisible();
     expect(within(cardOf('Terminée')).getByText('Lu')).toBeVisible();
     expect(within(cardOf('Commencée')).getByText(/ 45 %$/)).toBeVisible();
+    expect(within(cardOf('Commencée')).getByText('Lu')).toBeVisible();
+    expect(within(cardOf('Commencée')).getByTestId('progress-bar')).toBeVisible();
+    // Opened, left at its very top: read, without a place.
+    expect(within(cardOf('Ouverte')).getByText('Lu')).toBeVisible();
+    expect(within(cardOf('Ouverte')).queryByText(/%/)).toBeNull();
+    expect(within(cardOf('Ouverte')).queryByTestId('progress-bar')).toBeNull();
+    const titleColour = (title: string) => styleOf(within(cardOf(title)).getByText(title)).color;
+    for (const read of ['Commencée', 'Terminée', 'Ouverte']) {
+      expect(titleColour(read)).toBe(tokens.colors.light.textMuted);
+    }
     expect(within(cardOf('Terminée')).queryByLabelText(/Épinglé|Privé/)).toBeNull();
     expect(within(cardOf('Épingle')).queryByText(/Lu|%/)).toBeNull();
   });
@@ -258,7 +269,7 @@ describe('A card is one accessible button', () => {
       'Article technique',
       'épinglé',
       'privé',
-      'en cours, 45 %',
+      'lu, laissé à 45 %',
     ]) {
       expect(label).toContain(part);
     }

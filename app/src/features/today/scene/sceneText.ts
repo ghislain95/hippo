@@ -1,6 +1,6 @@
 import type { Href } from 'expo-router';
 
-import { NO_BREAK_SPACE, percentRead, percentText } from '@/features/library/itemText';
+import { NO_BREAK_SPACE, percentText, placeText } from '@/features/library/itemText';
 import type { LibraryEntry, ReviewCounts } from '@/features/offline/queries';
 import { filedCount, proposalCount, REVIEW_TITLE } from '@/features/review/texts';
 import { itemCount } from '@/ui/itemCount';
@@ -24,7 +24,7 @@ export type SceneText = {
 
 /**
  * The one thing to do that the scene of Aujourd'hui says (today-scene design D6), the first that
- * holds: the review that waits, else the item read last. Null otherwise: the date is then said alone.
+ * holds: the review that waits, else the item to resume. Null otherwise: the date is then said alone.
  * Undefined while the copy has not answered. The mascot speaks, from counts: the AI writes nothing here.
  */
 export function sceneText(
@@ -54,14 +54,9 @@ export function sceneText(
   if (today.resume) {
     const { summary } = today.resume;
     const title = `«${NO_BREAK_SPACE}${summary.title}${NO_BREAK_SPACE}»`;
-    const percent = percentRead(summary);
     return {
       overline: null,
-      sentence:
-        // Just opened: « à 0 % » would say that nothing was read.
-        percent === 0
-          ? `Tu as commencé ${title}.`
-          : `Tu en étais à ${percentText(summary)} de ${title}.`,
+      sentence: `Tu en étais à ${percentText(summary)} de ${title}.`,
       holdsTitle: true,
       isPrivate: summary.is_private,
       detail: null,
@@ -71,8 +66,7 @@ export function sceneText(
           'Reprendre',
           summary.title,
           ...(summary.is_private ? ['privé'] : []),
-          'en cours',
-          ...(percent === 0 ? [] : [`${percent} %`]),
+          placeText(summary).replaceAll(NO_BREAK_SPACE, ' '),
         ].join(', '),
         opens: { pathname: '/item/[id]', params: { id: summary.id } },
       },

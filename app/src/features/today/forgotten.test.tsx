@@ -112,9 +112,9 @@ describe('An item forgotten comes back up', () => {
     await goBack();
 
     expect(shownTitle()).toBe(other);
-    expect(
-      today().getByRole('button', { name: new RegExp(`^Reprendre la lecture, ${first}, `) }),
-    ).toBeVisible();
+    // Read, without a place to go back to: it is nowhere on the page.
+    expect(readingTitles()).not.toContain(first);
+    expect(today().queryByRole('button', { name: /^Reprendre la lecture/ })).toBeNull();
     expect(readingTitles()).not.toContain(other);
 
     await press(card());

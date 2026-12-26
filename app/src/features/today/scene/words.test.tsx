@@ -58,7 +58,7 @@ const sixToReview = (): PageContent => ({
   lastReviewAt: at('02:00'),
 });
 
-describe('The scene says the date and one thing to do', () => {
+describe('The scene says the date and at most one thing to do', () => {
   test('A review that waits comes first', async () => {
     const content = { items: [...analysed('03:00'), springBoot()], lastReviewAt: at('02:00') };
     for (const hour of ['09:00', '15:00']) {
@@ -91,11 +91,11 @@ describe('The scene says the date and one thing to do', () => {
     expect(shownTab()).toBe('today');
   });
 
-  test('An item just begun is said without a share', async () => {
+  test('A fiche left at its very top is not offered', async () => {
     await showToday({ items: [springBoot({ read_progress: 0 })], lastReviewAt: at('02:00') });
 
-    expect(scene().getByRole('header')).toHaveTextContent('Tu as commencé « Spring Boot ».');
-    expect(resumeButton()).toHaveAccessibleName('Reprendre, Spring Boot, en cours');
+    expect(scene().getByRole('header')).toHaveTextContent('Lundi 7 décembre');
+    expect(scene().queryByRole('button')).toBeNull();
   });
 
   test('A private item in progress has its lock', async () => {
@@ -110,7 +110,7 @@ describe('The scene says the date and one thing to do', () => {
 
     // For the eye: the button says it, and VoiceOver has no stop more.
     expect(locks()).toEqual([true]);
-    expect(resumeButton()).toHaveAccessibleName('Reprendre, Spring Boot, privé, en cours, 42 %');
+    expect(resumeButton()).toHaveAccessibleName('Reprendre, Spring Boot, privé, laissé à 42 %');
     expect(scene().queryByRole('image')).toBeNull();
   });
 

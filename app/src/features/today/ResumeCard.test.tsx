@@ -4,6 +4,7 @@ import { fireEvent, screen } from 'expo-router/testing-library';
 import * as ReactNative from 'react-native';
 
 import { hidden, pictureIn } from '@/features/covers/__fixtures__/picture';
+import { anAnalysedItem, genericExample } from '@/features/fiche/__fixtures__/fiche';
 import { setFontScale } from '@/features/library/__fixtures__/entries';
 import {
   aCategory,
@@ -17,9 +18,13 @@ import { tearDown } from '@/features/offline/__fixtures__/harness';
 import {
   allTexts,
   categoryIconIn,
+  goBack,
   inTab,
+  layOutFiche,
   press,
   renderApp,
+  scrollFiche,
+  settle,
   shownTab,
   styleOf,
   textOf,
@@ -28,6 +33,8 @@ import {
 import { categoryColour, contrast } from '@/ui/colour';
 import { INK, INK_FADE, ON_PICTURE } from '@/ui/onPicture';
 import tokens from '@/ui/theme/tokens.json';
+
+import { unanswered } from './__fixtures__/reading';
 
 const { light } = tokens.colors;
 const TITLE = 'Kubernetes : régler les probes';
@@ -102,6 +109,29 @@ describe('« Reprendre la lecture » shows the item read last', () => {
     expect(texts.at(0)).toBe('Reprendre la lecture');
     expect(texts.at(1)).toBe(TITLE);
     expect(texts.at(-1)).toMatch(/^45.%$/);
+  });
+
+  test('A fiche left at its very top is not to resume', async () => {
+    const opened = (title: string, read_progress: number, day: number) =>
+      anAnalysedItem(genericExample(), {
+        title,
+        read_status: 'in_progress',
+        read_progress,
+        read_progress_at: `2026-12-0${day}T20:00:00Z`,
+      });
+    await renderApp({
+      ...unanswered,
+      content: { items: [opened('Les marées', 0, 2), opened('Les phares', 0.2, 1)] },
+    });
+    expect(card().props.accessibilityLabel).toMatch(/^Reprendre la lecture, Les phares, /);
+
+    await press(card());
+    await layOutFiche({ templateBottom: 3_000 });
+    await scrollFiche(3_000 - 800);
+    await goBack();
+    await settle();
+
+    expect(today().queryByText('Reprendre la lecture')).toBeNull();
   });
 
   test('what is written on the picture is in ivory, in the ink laid over it', async () => {
@@ -199,7 +229,7 @@ describe('« Reprendre la lecture » shows the item read last', () => {
     const texts = allTexts(card()).map(textOf);
     expect(texts).toEqual(['Reprendre la lecture', TITLE, 'Note', 'À trier', '45\u00a0%']);
     expect(card().props.accessibilityLabel).toBe(
-      `Reprendre la lecture, ${TITLE}, À trier, Note, en cours, 45 %`,
+      `Reprendre la lecture, ${TITLE}, À trier, Note, laissé à 45 %`,
     );
   });
 
@@ -211,18 +241,18 @@ describe('« Reprendre la lecture » shows the item read last', () => {
       expect(within(picture()).queryByLabelText(mark)).toBeNull();
     }
     expect(card().props.accessibilityLabel).toBe(
-      'Reprendre la lecture, Kubernetes : régler les probes, Dev › Java & Spring, Lien, example.com, encore ~7 min, épinglé, privé, en cours, 45 %',
+      'Reprendre la lecture, Kubernetes : régler les probes, Dev › Java & Spring, Lien, example.com, encore ~7 min, épinglé, privé, laissé à 45 %',
     );
   });
 
   test.each([
     [
       'En attente',
-      'Lien, example.com, encore ~7 min, en attente, en cours, 45 %',
+      'Lien, example.com, encore ~7 min, en attente, laissé à 45 %',
       { status: 'queued' },
     ],
-    ['Échec', 'Lien, example.com, encore ~7 min, échec, en cours, 45 %', { status: 'failed' }],
-    ['À trier', 'À trier, Lien, example.com, encore ~7 min, en cours, 45 %', { category_id: null }],
+    ['Échec', 'Lien, example.com, encore ~7 min, échec, laissé à 45 %', { status: 'failed' }],
+    ['À trier', 'À trier, Lien, example.com, encore ~7 min, laissé à 45 %', { category_id: null }],
   ] as const)('an item « %s » says so at its foot and in its label', async (badge, end, state) => {
     await show([started(state)]);
 
@@ -265,7 +295,7 @@ describe('« Reprendre la lecture » shows the item read last', () => {
     const app = await show([item]);
 
     expect(card().props.accessibilityLabel).toBe(
-      'Reprendre la lecture, Kubernetes : régler les probes, Dev › Java & Spring, Lien, example.com, encore ~7 min, en cours, 45 %',
+      'Reprendre la lecture, Kubernetes : régler les probes, Dev › Java & Spring, Lien, example.com, encore ~7 min, laissé à 45 %',
     );
     expect(within(card()).queryAllByRole('button')).toEqual([]);
     expect(within(card()).queryByRole('link')).toBeNull();

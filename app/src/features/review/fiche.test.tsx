@@ -647,13 +647,16 @@ describe('A fiche opened from a card of the review can be settled there', () => 
     await goBack();
     await settle();
 
-    // A fiche to read is in progress once its position is recorded, 0 at the opening (RG-75).
+    // A fiche to read is read once its position is recorded, 0 at the opening (RG-75).
     expect(sentWrites(app)).toEqual([
       ['PUT', `/api/items/${helm.id}/progress`, expect.objectContaining({ read_progress: 0 })],
     ]);
     await goBack();
     await settle();
-    expect(today().getByText('Reprendre la lecture')).toBeVisible();
+    // Neither to read any more nor, never scrolled, to resume.
+    expect(app.pathname()).toBe('/');
+    expect(today().queryByRole('button', { name: /Helm/ })).toBeNull();
+    expect(today().queryByText('Reprendre la lecture')).toBeNull();
   });
 });
 

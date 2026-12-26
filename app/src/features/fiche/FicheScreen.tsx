@@ -28,6 +28,7 @@ import { FicheCover } from '@/features/covers/FicheCover';
 import { useSeen } from '@/features/navigation/useSeen';
 import { CopyGate } from '@/features/offline/CopyGate';
 import type { FicheEntry } from '@/features/offline/queries';
+import { PLACE_THRESHOLD } from '@/features/offline/reading';
 import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useItemWrites } from '@/features/offline/useItemWrites';
 import { StrokeScope } from '@/ui/art/InkStroke';
@@ -430,9 +431,12 @@ function hasFiche(item: FicheEntry['item']): boolean {
   return item.fiche !== undefined && item.fiche !== null;
 }
 
-/** Whether a part of the item was read: it opens on a fiche the user knows. */
+/**
+ * Whether a part of the item was read: it opens on a fiche the user knows. Not `isRead`: one opened and
+ * left at its very top still arrives once the app was started again.
+ */
 function hasPlaceRead({ read_status, read_progress }: FicheEntry['item']): boolean {
-  return read_status === 'read' || Math.round(read_progress * 100) >= 1;
+  return read_status === 'read' || read_progress >= PLACE_THRESHOLD;
 }
 
 type ContentProps = {
@@ -556,7 +560,10 @@ const FicheContent = memo(function FicheContent({
   );
 });
 
-/** « Lu ✓ » below the template once the item is read (E4, RG-75). */
+/**
+ * « Lu ✓ » below the template once its end was reached, or the user forced « Lu » (E4, RG-75): not as
+ * soon as the item is read (`isRead`), which it is once opened.
+ */
 function ReadMark() {
   return (
     <ThemedText

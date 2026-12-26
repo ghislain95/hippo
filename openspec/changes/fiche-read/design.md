@@ -76,6 +76,8 @@ The list and its number come from the same `selectionOf`, so « En cours » coun
 
 « Tu as commencé « … ». » of the scene goes with its test: it was for a share that rounds to 0 %, which is no longer to resume. The card « Reprendre » and the scene do not add « lu »: they show no check, and their words already say it.
 
+*As implemented (task 2.1)*: « laissé à N % » is written once, by `placeText` in `itemText.ts`, which `readingText`, `ResumeCard` and `sceneText` use.
+
 ### D5 — The place is known before the fiche is closed
 
 Today « Reprendre la lecture » shows a fiche as soon as it is opened, at 0 %, under the fiche that covers the page. From now on it appears at 1 % only, and the timer that records a position does not tell the screens (`notify: false`): the large card would come in after the fiche is closed, and push the page (`card-opening`, « closing the fiche moves nothing on the page »). The menu of the fiche itself would not offer « Ne plus reprendre » before 5 seconds and a sync.
@@ -83,6 +85,8 @@ Today « Reprendre la lecture » shows a fiche as soon as it is opened, at 0 %, 
 So `onScroll` (`useReadingPosition.ts:353-370`) records at once and tells the screens, as it does at 95 %, when a fiche whose end was not reached passes `PLACE_THRESHOLD` upwards. It happens once in a first reading: one more `PUT`, and one more reading of the copy. The sections of the fiche are not drawn again (`redraws.test.tsx` runs from 0 to prove it), and whether it arrives was decided at its opening (`FicheScreen.tsx:161-166`).
 
 *Rejected*: the same downwards. A fiche opened again at 45 % and scrolled by hand from its top passes under 1 % then over it: its card would leave « Reprendre » and come back as another view, and the fiche would no longer close into it. A fiche left back at its very top loses its place when it is left, as its position was already lost today.
+
+*As implemented (task 3.1)*: leaving records a position back under `PLACE_THRESHOLD` whatever the move. A move under 1 % is not recorded otherwise (`MIN_MOVE`), and the place is now kept from the first lines: a fiche scrolled to 0.7 %, taken back to its top and left would have stayed in « Reprendre » at 1 %. The five seconds timer never takes a place away either: someone who reads the first screen again before going on keeps the card the fiche was opened from. Leaving also compares with the place the screens still show, not only with the last one recorded: the timer and the background record without telling them, and without network the row, the card and the offer kept the place of before (a fiche read to 45 %, still for 5 seconds, then left, said « laissé à 1 % »). It costs at most one position sent twice, which the server does not write again.
 
 ### D6 — « Annuler » gives a place back
 

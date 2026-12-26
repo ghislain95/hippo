@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
-import { READ_THRESHOLD } from '@/features/offline/reading';
+import { PLACE_THRESHOLD, placeKept, READ_THRESHOLD } from '@/features/offline/reading';
 import { useItemWrites } from '@/features/offline/useItemWrites';
 import { useBottomInset } from '@/ui/tabBar';
 import { useReducedMotion } from '@/ui/useReducedMotion';
@@ -94,6 +94,11 @@ function countsAgain(metrics: Metrics, from: number): boolean {
 /** Whether `position` is far enough from the last one recorded to be recorded. */
 function moved(last: number | null, position: number): boolean {
   return last === null || Math.abs(position - last) >= MIN_MOVE;
+}
+
+/** Whether a fiche whose place was kept at `last` is back at its very top, however small the move. */
+function placeGoes(last: number | null, position: number): boolean {
+  return position < PLACE_THRESHOLD && (last ?? 0) >= PLACE_THRESHOLD;
 }
 
 export type ReadingPosition = {
@@ -206,9 +211,9 @@ export function useReadingPosition(
   // Another analysis starts again from 0 (RG-62): the position of the opening is not one of its own.
   const offer =
     !offerClosed &&
-    atOpening?.status === 'in_progress' &&
+    atOpening !== null &&
     atOpening.analyzedAt === analyzedAt &&
-    Math.round(atOpening.progress * 100) >= 1
+    placeKept({ read_status: atOpening.status, read_progress: atOpening.progress })
       ? Math.round(atOpening.progress * 100)
       : null;
 
@@ -236,7 +241,7 @@ export function useReadingPosition(
     [itemId, writes],
   );
 
-  // The opening (RG-75): a fiche to read is in progress at once; nothing else is recorded.
+  // The opening (RG-75): an item to read is read at once; nothing else is recorded.
   useEffect(() => {
     if (openedWith === null || opened.current) {
       return;
@@ -277,10 +282,23 @@ export function useReadingPosition(
         return;
       }
       const position = measure(metrics.current);
-      if (position?.short && shown.status !== 'read' && (last.current ?? 0) < 1) {
+      // Not `isRead`, here and below: an item is read once opened, its end is still to reach.
+      const unfinished = shown.status !== 'read';
+      // What the timer or the background recorded without a word is told now: with the network off, the
+      // screens would show the place of before until the next sync.
+      const tells = notify && unfinished;
+      if (position?.short && unfinished && (tells || (last.current ?? 0) < 1)) {
         record(1, notify);
-      } else if (current.current !== null && moved(last.current, current.current)) {
-        record(current.current, notify);
+        return;
+      }
+      const reached = current.current;
+      if (reached === null) {
+        return;
+      }
+      const differs = (from: number | null) =>
+        moved(from, reached) || (unfinished && placeGoes(from, reached));
+      if (differs(last.current) || (tells && differs(shown.progress))) {
+        record(reached, notify);
       }
     },
     [record],
@@ -321,7 +339,10 @@ export function useReadingPosition(
           !recording.current ||
           shown === null ||
           position === null ||
-          !moved(last.current, position)
+          !moved(last.current, position) ||
+          // A place goes when the fiche is left, not while its first screen is read again: the card it
+          // was opened from would leave, then come back as another.
+          (shown.status !== 'read' && placeGoes(last.current, position))
         ) {
           return;
         }
@@ -362,10 +383,14 @@ export function useReadingPosition(
     if (position === null || position.short) {
       return;
     }
-    current.current = position.value;
-    show(Math.round(position.value * 100));
-    if (position.value >= READ_THRESHOLD && (last.current ?? 0) < READ_THRESHOLD) {
-      record(position.value, true);
+    const { value } = position;
+    current.current = value;
+    show(Math.round(value * 100));
+    const passes = (threshold: number) => value >= threshold && (last.current ?? 0) < threshold;
+    // At once, the screens told: its end is reached, or its place is kept from now on, so that what is
+    // under the fiche is up to date before it closes (RG-75, RG-101). Upwards only, as for the timer.
+    if (passes(READ_THRESHOLD) || (latest.current?.status !== 'read' && passes(PLACE_THRESHOLD))) {
+      record(value, true);
     }
   };
 
@@ -389,7 +414,7 @@ export function useReadingPosition(
   /**
    * Takes the fiche back to a place read before, « Reprendre » and « Revenir » alike; false when
    * nothing is laid out. What it passes by is not read: the reading counts again once there. Not to
-   * the percentage shown: 94.6 % is offered as « 95 % », where the fiche becomes read (RG-75).
+   * the percentage shown: 94.6 % is offered as « 95 % », which is the end of the fiche (RG-75).
    */
   const goBackTo = useCallback(
     (progress: number): boolean => {

@@ -11,6 +11,7 @@ import {
   NO_BREAK_SPACE,
   percentRead,
   percentText,
+  placeText,
   standingOf,
   stateLabels,
 } from '@/features/library/itemText';
@@ -69,7 +70,7 @@ export function ResumeCard({ entry }: Props) {
             ...metaLabels(timeless, entry.contentTypeName),
             left,
             ...states,
-            `en cours, ${percent} %`,
+            placeText(summary),
           ])
             .join(', ')
             .replaceAll(NO_BREAK_SPACE, ' ')}

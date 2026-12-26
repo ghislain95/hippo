@@ -479,7 +479,11 @@ describe('The blocks under the scene enter once', () => {
   });
 
   test('« À lire » enters when the scroll reaches it', async () => {
-    const resumed = anItem({ title: 'Spring Boot 4', read_status: 'in_progress' });
+    const resumed = anItem({
+      title: 'Spring Boot 4',
+      read_status: 'in_progress',
+      read_progress: 0.42,
+    });
     const toRead = [anItem({ title: 'Tarte tatin' }), anItem({ title: 'Pain perdu' })];
     await showEdition({ general: stories(6) }, { content: { items: [resumed, ...toRead] } });
     expect(today().getByRole('header', { name: /Spring Boot 4/ })).toBeVisible();

@@ -118,6 +118,7 @@ describe('The reading writes of an item keep their meaning', () => {
     expect(shown.get(toRead.id)).toEqual(['read', 0.97]);
     expect(shown.get(inProgress.id)).toEqual(['in_progress', 0.2]);
     expect(shown.get(read.id)).toEqual(['read', 0.3]);
-    expect(await listItems(h.db, { readStatus: 'read' })).toHaveLength(2);
+    // Opened, its end not reached: read too.
+    expect(await listItems(h.db, { readStatus: 'read' })).toHaveLength(3);
   });
 });

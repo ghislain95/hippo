@@ -45,7 +45,7 @@ import { useToday } from './useToday';
  */
 export function TodayScreen() {
   const now = useNow();
-  // An item touched is « En cours » before its fiche covers the page: its card would go as it grows.
+  // An item touched is read before its fiche covers the page: its card would go as it grows.
   const today = useStillWhileOpening(useToday(now));
   const editions = useEditionOfDay(parisTime(now).date);
   const gate = useCopyGate(today.unavailable);

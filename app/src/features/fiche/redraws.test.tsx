@@ -14,6 +14,7 @@ import {
   press,
   screenText,
   scrollFiche,
+  settle,
   topTitle,
   within,
 } from '@/testing/renderApp';
@@ -44,6 +45,7 @@ jest.mock('./Annotations', () => {
 });
 
 afterEach(async () => {
+  mockDrawn.mockClear();
   await setFontScale();
   await tearDown();
 });
@@ -70,11 +72,26 @@ const accepted = {
 };
 
 describe('A scroll does not redraw the fiche', () => {
-  test('Scrolling redraws no section', async () => {
+  test.each([
+    ['in progress', {}, []],
+    // Its place is kept on the way: the item changes, its fiche does not.
+    [
+      'to read, from its top',
+      { read_status: 'to_read', read_progress: 0, read_progress_at: null } as const,
+      ['annotations'],
+    ],
+  ])('Scrolling redraws no section: %s', async (_status, overrides, drawn) => {
     // Where the reading bar has the title of the section.
     await setFontScale(1);
-    await openFiche([reading({ ...genericExample(), sections: sections(15) })], accepted);
+    const item = reading({ ...genericExample(), sections: sections(15) }, overrides);
+    // What is recorded stays in the queue: the server of the tests does not hold it.
+    await openFiche([item], {
+      writes: (writes) => {
+        writes.networkOff = true;
+      },
+    });
     await layOutFiche({ templateBottom: 3_000, titleBottom: 120 });
+    await settle();
     expect(mockDrawn).toHaveBeenCalledWith('Partie 15');
     mockDrawn.mockClear();
 
@@ -90,7 +107,7 @@ describe('A scroll does not redraw the fiche', () => {
     expect(topTitle('library')).toBe('Conférence Go');
     expect(within(screen.getByTestId('fiche-header')).getByLabelText(/lu à 90 %/)).toBeVisible();
     expect(screen.getByRole('button', { name: /^Sommaire, .* lu à 90 %$/ })).toBeVisible();
-    expect(mockDrawn).not.toHaveBeenCalled();
+    expect(mockDrawn.mock.calls.flat()).toEqual(drawn);
 
     // Read at 95 %: « Lu ✓ » comes, the sections stay as they are drawn.
     for (let index = 55; index <= 60; index += 1) {

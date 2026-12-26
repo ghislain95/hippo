@@ -4,6 +4,7 @@ import { StyleSheet, type ViewInstance } from 'react-native';
 
 import { cardLabel, percentRead } from '@/features/library/itemText';
 import type { LibraryEntry } from '@/features/offline/queries';
+import { placeKept } from '@/features/offline/reading';
 import type { ItemGestures } from '@/features/offline/useGestures';
 import { categoryColour } from '@/ui/colour';
 import { ContextMenu, type MenuAction } from '@/ui/ContextMenu';
@@ -133,7 +134,7 @@ export const ItemCard = memo(function ItemCard({
             ) : (
               <SmallCard entry={entry} />
             )}
-            {summary.read_status === 'in_progress' ? (
+            {placeKept(summary) ? (
               <ProgressBar
                 percent={percentRead(summary)}
                 colour={categoryColour(category?.color, theme.scheme, theme.colors.accent)}

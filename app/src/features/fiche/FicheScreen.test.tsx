@@ -514,7 +514,7 @@ describe("A card opens the item's fiche", () => {
     await goBack();
 
     expect(
-      inTab('library').getByRole('button', { name: /^Virtual threads, .*en cours, 0 %/ }),
+      inTab('library').getByRole('button', { name: /^Virtual threads, .*, lu$/ }),
     ).toBeVisible();
   });
 

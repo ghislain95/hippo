@@ -110,7 +110,7 @@ describe('Going to a section is not reading', () => {
 
     expect(progressBodies(app)).toEqual([]);
     const row = inLibraryList().getByRole('button', { name: /^Conférence Go, / });
-    expect(row.props.accessibilityLabel).toMatch(/en cours, 30 %/);
+    expect(row.props.accessibilityLabel).toMatch(/lu, laissé à 30 %$/);
   });
 
   test('Reading from the section chosen counts again', async () => {

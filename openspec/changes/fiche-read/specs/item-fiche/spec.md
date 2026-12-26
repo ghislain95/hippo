@@ -71,7 +71,7 @@ Opening an item « À lire » that has a fiche SHALL record the position 0, so t
 - **THEN** the position 0 is recorded on the new analysis
 
 ### Requirement: The position is recorded while reading and when leaving
-While a fiche is shown, its position SHALL be recorded every 5 seconds when it changed by 1 % or more since the last one recorded, at once when it reaches 95 %, at once too when it first rounds to 1 % in a fiche whose end was not reached, and when the fiche is left; an item read stays read when its position goes back (RG-75, RG-76).
+While a fiche is shown, its position SHALL be recorded every 5 seconds when it changed by 1 % or more since the last one recorded, at once when it reaches 95 %, at once too when it first rounds to 1 % in a fiche whose end was not reached, and when the fiche is left. A place kept SHALL go when its fiche is left at its very top, under 1 %, or goes to the background there, not while it is still read. The screens SHALL show the last place once the fiche is left, with or without network. An item read stays read when its position goes back (RG-75, RG-76).
 
 #### Scenario: The position is recorded every five seconds while it changes
 - **GIVEN** an item in progress at 10 % with a fiche, opened
@@ -107,6 +107,16 @@ While a fiche is shown, its position SHALL be recorded every 5 seconds when it c
 - **GIVEN** an item in progress at 20 % with a fiche, opened from « Reprendre la lecture »
 - **WHEN** it is scrolled to 30 %, back to its top, then left
 - **THEN** the last progress request the server received is `{"read_progress":0}`, and « Reprendre la lecture » is absent
+
+#### Scenario: A place is kept while its fiche shows its top, until it is left
+- **GIVEN** an item in progress at 45 % with a fiche, opened from « Reprendre la lecture » without network
+- **WHEN** it is scrolled to 0.3 % and 10 seconds pass, then it is left
+- **THEN** nothing was recorded before it was left, and « Reprendre la lecture » is absent once it is
+
+#### Scenario: Left without network after a pause, the place shown is the last one
+- **GIVEN** an item to read with a fiche, just opened without network
+- **WHEN** it is scrolled little by little to 45 %, 5 seconds pass without scrolling, and it is left
+- **THEN** its row in the library shows « 45 % » beside its check, and its fiche opened again offers « Reprendre à 45 % »
 
 ### Requirement: The read status can be forced from the menu
 The menu SHALL offer « Marquer comme lu » for an item to read, and « Marquer comme non lu » for any other, a fiche just opened included, with or without fiche. While the place of the fiche is kept it SHALL also offer « Ne plus reprendre », right after, which makes the item read without a place. Neither is followed by a message, the fiche showing it; forcing « Non lu » while the fiche is shown SHALL stop recording its position until the fiche is opened again (RG-75, RG-76).

@@ -269,6 +269,11 @@ describe('What did not come back settles nothing', () => {
 
     await open(itemCard()!);
     expect(grownScreens()).toEqual([`/item/${item.id}`]);
+    // Its place kept, it has a card in « Reprendre la lecture », which got nothing back.
+    await layOutFiche({ templateBottom: 3_000 });
+    await scrollFiche(440);
+    await settle();
+    expect(resumeCard()).toBeTruthy();
     await close();
 
     expectNothing();
