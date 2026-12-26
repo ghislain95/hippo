@@ -1,7 +1,6 @@
 import { INK_LINE } from '@/ui/art/InkLine';
 import type { Pose } from '@/ui/art/mascotPoses';
-
-import { waveUnit } from './Wave';
+import { waveUnit } from '@/ui/art/Wave';
 
 /**
  * What there is over the mascot for what lifts it, in points (living-today design D4): its answers

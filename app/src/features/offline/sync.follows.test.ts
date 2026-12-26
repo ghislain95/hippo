@@ -21,7 +21,7 @@ import {
 import { asVersion5 } from '@/features/offline/__fixtures__/olderCopy';
 import type { CacheDb } from '@/features/offline/db/CacheDb';
 import { editionOf } from '@/features/offline/editions';
-import { heldFollows } from '@/features/offline/follows';
+import { followOfEvent, heldFollows, stopFollowOf } from '@/features/offline/follows';
 import { listItems } from '@/features/offline/queries';
 import { SCHEMA_VERSION, schemaVersion } from '@/features/offline/schema';
 import { captureConsole } from '@/testing/captureConsole';
@@ -228,5 +228,39 @@ describe('The follows follow the life of the copy', () => {
     await h.engine.database();
 
     expect(await heldFollows(h.db)).toEqual([]);
+  });
+});
+
+describe('What undoes a follow ends by itself (news-cards design D12)', () => {
+  const EDITION = anEdition('2026-12-16');
+  const EVENT = { section: 'general', position: 1 } as const;
+
+  test.each([
+    ['its creation waits for the network', false],
+    ['it was stopped meanwhile, and waits too', true],
+  ])('without network: %s', async (_case, stoppedBefore) => {
+    const h = await holding();
+    h.server.editions.kept = [EDITION];
+    await syncAll(h);
+    h.writes.networkOff = true;
+    const id = await h.engine.follow({ date: '2026-12-16', madeAt: EDITION.made_at, ...EVENT });
+    if (stoppedBefore) {
+      await h.engine.changeFollow(id, true);
+    }
+    const listen = h.engine.onApplied.bind(h.engine);
+    const stops: jest.Mock[] = [];
+    jest.spyOn(h.engine, 'onApplied').mockImplementation((listener) => {
+      const stop = jest.fn(listen(listener));
+      stops.push(stop);
+      return stop;
+    });
+
+    await stopFollowOf(h.engine, (follows) => followOfEvent(follows, EDITION, EVENT));
+
+    expect((await h.follows.all()).map(({ kind, followId }) => [kind, followId])).toEqual([
+      ['follow', id],
+      ['stop', id],
+    ]);
+    expect(stops.map(({ mock }) => mock.calls.length)).toEqual([1]);
   });
 });

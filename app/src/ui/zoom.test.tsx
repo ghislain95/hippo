@@ -1,8 +1,11 @@
 // What a card asks of its link (cards-that-open design D2), on real routes. The zoom itself is iOS's.
-import { Link, useLocalSearchParams } from 'expo-router';
+import { Link, Stack, useLocalSearchParams } from 'expo-router';
 import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, Platform, Pressable } from 'react-native';
+import { act } from '@testing-library/react-native';
 
+import { closesInto, GrowingLink, grownScreens, resetZoom } from '@/testing/fakeZoom';
 import { resetReducedMotion } from '@/testing/motion';
 
 import { useZoom } from './zoom';
@@ -26,8 +29,22 @@ function Next() {
   return null;
 }
 
+let aim: (aims: boolean) => void;
+function Line() {
+  const [aims, setAims] = useState(true);
+  useEffect(() => {
+    aim = setAims;
+  }, []);
+  return (
+    <GrowingLink href={{ pathname: '/list' }} aims={aims}>
+      <Pressable accessibilityLabel="La ligne" />
+    </GrowingLink>
+  );
+}
+
 beforeEach(() => {
   resetReducedMotion();
+  resetZoom();
   happened.length = 0;
 });
 
@@ -47,4 +64,18 @@ test.each([
 
   expect(screen).toHavePathname('/list');
   expect(happened.slice(0, 2)).toEqual(['ready', told]);
+});
+
+test('a screen goes back into a line only while it aims at it', async () => {
+  await renderRouter({ _layout: () => <Stack />, index: Line, list: Next });
+  await fireEvent.press(screen.getByLabelText('La ligne'));
+  expect(grownScreens()).toEqual(['/list']);
+  expect(closesInto()).toBe('La ligne');
+
+  // The screen shows something else by now.
+  await act(async () => aim(false));
+  expect(closesInto()).toBeNull();
+
+  await act(async () => aim(true));
+  expect(closesInto()).toBe('La ligne');
 });

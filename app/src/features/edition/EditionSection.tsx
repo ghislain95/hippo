@@ -10,8 +10,11 @@ import { Title } from '@/ui/Title';
 import { useLineFocus } from '@/ui/useLineFocus';
 import { useTheme } from '@/ui/theme/useTheme';
 
+import { useOpenCards } from './cardInFront';
 import { CloseLine } from './CloseLine';
 import { DismissedLine } from './DismissedLine';
+import type { Lines } from './lines';
+import { storyKey } from './navigation';
 import { lineKey, surplusOf, type Edition, type EditionStory } from './stories';
 import { StoryRow } from './StoryRow';
 import { editionTexts, seeOthers } from './texts';
@@ -28,14 +31,15 @@ type Props = {
   gestures: EditionGestures;
   reducedMotion: boolean;
   pages: KeptPages | null;
+  lines: Lines;
 };
 
 /**
  * A section of an edition (RG-122, RG-133, edition-redesign design D12, today-scene design D10):
  * its title, then on the page its events but those dismissed, the first of « Actualités » leading,
- * its surplus folded, then how many are dismissed and « Revoir », then how many the AI set aside
- * as close to a dismissal and « Voir » (RG-140, dismiss-learns design D8); empty, it says so, its
- * close line kept.
+ * its surplus folded, until its button is touched or one of them is read in its card, then how many
+ * are dismissed and « Revoir », then how many the AI set aside as close to a dismissal and « Voir »
+ * (RG-140, dismiss-learns design D8); empty, it says so, its close line kept.
  */
 export function EditionSection({
   of,
@@ -45,18 +49,31 @@ export function EditionSection({
   gestures,
   reducedMotion,
   pages,
+  lines: drawn,
 }: Props) {
   const theme = useTheme();
-  const [whole, setWhole] = useState(false);
+  /** What showed its others: their button, or the card of one of them. */
+  const [whole, setWhole] = useState<'button' | 'card' | null>(null);
   const texts = editionTexts[of];
   const kept = stories.filter((story) => !stateOf(states, story).dismissed);
   const dismissed = stories.filter((story) => stateOf(states, story).dismissed);
   // The six shown are six not dismissed.
-  const surplus = whole ? 0 : surplusOf(kept.length, SHOWN[of]);
+  const surplus = whole !== null ? 0 : surplusOf(kept.length, SHOWN[of]);
   const shown = surplus === 0 ? kept : kept.slice(0, SHOWN[of]);
+  const folded = kept.slice(shown.length).map((story) => storyKey(edition, story));
+  const readsFolded = useOpenCards(
+    edition.made_at,
+    (cards) => cards !== null && cards.stopped !== null && folded.includes(cards.stopped),
+  );
+  if (readsFolded) {
+    // Set while drawing, as React advises: its line is there when the list is brought to it.
+    setWhole('card');
+  }
   const closes = closeOf(edition, of);
   const titlesOnly = stories.length > 0 && stories.every(({ sentences }) => sentences.length === 0);
-  const { lines, leftAt, endLine } = useLineFocus(shown.map(lineKey), whole ? SHOWN[of] : null);
+  // VoiceOver stays on the card.
+  const firstOther = whole === 'button' ? SHOWN[of] : null;
+  const { lines, leftAt, endLine } = useLineFocus(shown.map(lineKey), firstOther);
 
   return (
     <View style={{ gap: theme.spacing.sm }}>
@@ -92,13 +109,14 @@ export function EditionSection({
               pages={pages}
               gestures={gestures}
               reducedMotion={reducedMotion}
+              lines={drawn}
               onDismissed={leftAt[index]}
             />
           ))}
           {surplus === 0 ? null : (
             <Pressable
               accessibilityRole="button"
-              onPress={() => setWhole(true)}
+              onPress={() => setWhole('button')}
               style={({ pressed }) => [
                 styles.others,
                 {

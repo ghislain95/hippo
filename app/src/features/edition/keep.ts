@@ -39,6 +39,10 @@ export function proposedArticle(story: EditionStory): NamedArticle | null {
   return proposed ?? articles[0] ?? null;
 }
 
+/** The article at this address, chosen in « Autre média »; null when it cannot be kept any more. */
+export const chosenArticle = (story: EditionStory, url: string | undefined): NamedArticle | null =>
+  keepableArticles(story).find(({ article }) => article.url === url) ?? null;
+
 /** The article of an event that is in the library, or about to be. */
 export type Kept = { named: NamedArticle; page: KeptPage };
 
@@ -68,7 +72,6 @@ export type KeptView = {
   detail: string | null;
   /** The item « Ouvrir » opens; null while it is not in the copy. */
   itemId: string | null;
-  canUndo: boolean;
 };
 
 /** Whether an event's page was kept from an edition, rather than captured otherwise. */
@@ -77,27 +80,12 @@ export const isKeptHere = ({ page: { item } }: Kept) => item === null || item.fr
 /** On the line of an event (RG-122): « Gardée » or « Déjà dans ta bibliothèque ». */
 export const lineText = (kept: Kept) => (isKeptHere(kept) ? keepTexts.kept : keepTexts.other);
 
-/** What the screen of an event says of the article kept, and what it offers. */
+/** What the card of an event says of the article kept. */
 export function keptView(kept: Kept, { offline }: { offline: boolean }): KeptView {
-  const { item, capture } = kept.page;
-  if (!isKeptHere(kept)) {
-    return {
-      title: keepTexts.other,
-      detail: null,
-      itemId: item?.itemId ?? null,
-      canUndo: false,
-    };
-  }
-  return {
-    title: keepTexts.kept,
-    detail: detailOf(kept, offline),
-    itemId: item?.itemId ?? null,
-    canUndo:
-      item === null
-        ? capture?.state === 'waiting'
-        : // Deleting on the server needs the network (RG-102).
-          item.undoable && !offline && capture?.state !== 'sending',
-  };
+  const itemId = kept.page.item?.itemId ?? null;
+  return isKeptHere(kept)
+    ? { title: keepTexts.kept, detail: detailOf(kept, offline), itemId }
+    : { title: keepTexts.other, detail: null, itemId };
 }
 
 function detailOf(

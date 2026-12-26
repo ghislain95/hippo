@@ -3,6 +3,8 @@
 import { render, screen } from '@testing-library/react-native';
 import { StyleSheet, useColorScheme } from 'react-native';
 
+import { GLASS } from '@/testing/glass';
+
 import { CATEGORY_PALETTE } from './categoryPalette';
 import { contrast } from './colour';
 import tokens from './theme/tokens.json';
@@ -40,12 +42,6 @@ test('it has the colour given over a track, and is silent for VoiceOver', async 
   expect(ring).toHaveProp('accessibilityElementsHidden', true);
   expect(ring).toHaveProp('accessibilityValue', { min: 0, max: 100, now: 42 });
 });
-
-/**
- * What the glass of iOS is over the page: the dark one from what was measured on the simulator, where
- * `textMuted` is 4.2:1; the light one, which was not, as light as the page.
- */
-const GLASS = { light: '#F5F5F5', dark: '#3C3C3C' } as const;
 
 /** `top` drawn over `base` at this opacity. */
 function drawn(top: string, base: string, opacity: number): string {

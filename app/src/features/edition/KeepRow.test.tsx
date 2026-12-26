@@ -1,6 +1,8 @@
-// Keeping a news item from the screen of its event (story-screen, news-keep design D5, D6): the gesture, the
-// medium named before it, what the event says after it. On the app's real routes, a real copy and a
-// real queue.
+// Keeping a news item from the screen of its event (story-screen, news-keep design D5, D6, news-cards
+// design D7): the gesture in its bar, the medium its card names before, what it says after. On the app's
+// real routes, a real copy and a real queue.
+import { within } from 'expo-router/testing-library';
+
 import {
   aCategory,
   anEdition,
@@ -17,6 +19,7 @@ import {
   settle,
   styleOf,
 } from '@/testing/renderApp';
+import { turnTo, wholeCards } from '@/testing/cards';
 import { faultyDb } from '@/features/offline/__fixtures__/faultyDb';
 import tokens from '@/ui/theme/tokens.json';
 
@@ -27,6 +30,7 @@ import {
   showEdition,
   stories,
   story,
+  toastText,
   today,
   top,
 } from './__fixtures__/edition';
@@ -48,6 +52,7 @@ import {
   showNews,
   sync,
 } from './__fixtures__/keep';
+import { barWords } from './__fixtures__/story';
 
 afterEach(async () => {
   await setFontScale(1);
@@ -66,6 +71,7 @@ describe('A news item is kept from the screen of its event', () => {
   test('A news item is kept in one gesture', async () => {
     const app = await showNews(new NewsServer(), [arvenel([accepts('Octet')])]);
     await press(story('Arvenel'));
+    expect(says('Média à garder')).toBe(true);
     expect(says('Octet, avec sa fiche la nuit prochaine.')).toBe(true);
 
     await keep();
@@ -106,7 +112,7 @@ describe('A news item is kept from the screen of its event', () => {
     await keep();
 
     const notSent = 'Sur cet iPhone, pas encore envoyée.';
-    expect([says(KEPT), says(notSent), offers('Annuler')]).toEqual([true, true, true]);
+    expect([says(KEPT), says(notSent)]).toEqual([true, true]);
   });
 
   test('A news item of a previous morning is kept', async () => {
@@ -223,6 +229,25 @@ describe('The article kept is named before the gesture', () => {
     expect(says(NIGHT)).toBe(true);
   });
 
+  test('A medium chosen stays chosen', async () => {
+    const others = ['Corval', 'Valbrune', 'Lorme', 'Brumal'].map((title) => aStory(title));
+    const app = await showNews(new NewsServer(), [three(), ...others]);
+    await press(story('Arvenel'));
+    await press(control('Autre média'));
+    await chooseInActionSheet('Octet');
+
+    // Its card is no longer drawn.
+    await turnTo(4);
+    expect(wholeCards()).toEqual([3, 4, 5]);
+    await turnTo(1);
+    expect(says('Octet, avec sa fiche la nuit prochaine.')).toBe(true);
+    await keep();
+
+    expect(captured(app).map(({ body }) => body)).toEqual([
+      expect.objectContaining({ url: OCTET }),
+    ]);
+  });
+
   test('the list closed, the article proposed stays', async () => {
     await showNews(new NewsServer(), [three()]);
     await press(story('Arvenel'));
@@ -249,7 +274,8 @@ describe('A medium that refuses the AI is kept as a link, said before', () => {
     ]);
     await press(story('Arvenel'));
     expect(says("Le Cap, sans fiche : son site refuse l'IA.")).toBe(true);
-    expect(offers('Garder')).toBe(false);
+    // Its word is the one of any event; VoiceOver reads what it does.
+    expect([barWords()[0], offers('Garder')]).toEqual(['Garder', false]);
 
     await keep('Garder le lien');
 
@@ -257,6 +283,7 @@ describe('A medium that refuses the AI is kept as a link, said before', () => {
       expect.objectContaining({ url: 'https://lecap.example.com/a' }),
     ]);
     expect([says(KEPT), says('Le Cap, sans fiche')]).toEqual([true, true]);
+    expect(toastText()).toBe('Gardée\u00a0: Le Cap, sans fiche.');
   });
 });
 
@@ -294,7 +321,7 @@ describe('An event says that it is in the library', () => {
     await press(story('Arvenel'));
 
     expect(says('Déjà dans ta bibliothèque')).toBe(true);
-    expect(['Ouvrir', 'Garder', 'Annuler'].map(offers)).toEqual([true, false, false]);
+    expect(offers('Ouvrir')).toBe(true);
   });
 
   test('A deleted item can be kept again', async () => {
@@ -343,12 +370,18 @@ describe('The screen says that the event is in the library', () => {
 
   test('A page captured before is already there', async () => {
     const item = anItem({ url: `${OCTET}?utm_source=x`, source: 'share' });
-    await showNews(new NewsServer({ items: [item] }), [arvenel([accepts('Octet')])]);
-
+    const app = await showNews(new NewsServer({ items: [item] }), [arvenel([accepts('Octet')])]);
     await press(story('Arvenel'));
+    await settle();
+    expect([says('Déjà dans ta bibliothèque'), offers('Ouvrir')]).toEqual([true, true]);
+    const { color } = styleOf(within(control('Garder')).getByText('Garder'));
+    expect(color).toBe(tokens.colors.light.textMuted);
 
-    expect(says('Déjà dans ta bibliothèque')).toBe(true);
-    expect(['Ouvrir', 'Garder', 'Annuler'].map(offers)).toEqual([true, false, false]);
+    await keep();
+
+    expect(toastText()).toBe('Déjà dans ta bibliothèque.');
+    expect(captured(app)).toEqual([]);
+    expect(await app.captures.all()).toEqual([]);
   });
 
   test('A deleted item can be kept again', async () => {
@@ -368,66 +401,44 @@ describe('Keeping is usable with VoiceOver and at any text size', () => {
     const server = new NewsServer({ down: true });
     await showNews(server, [arvenel([accepts('Octet')])]);
     await press(story('Arvenel'));
+    await settle();
     const label = () => String(story('Arvenel').props.accessibilityLabel);
+    const button = control('Garder');
     focused();
 
     await keep();
-    expect(focused()).toEqual([`Gardée, ${HERE}`]);
+    // VoiceOver is not moved: what it is on reads what it has become.
+    expect(control('Gardée')).toBe(button);
+    expect(focused()).toEqual([]);
     await goBack();
     // Read since its screen was opened.
     expect(label()).toBe('Arvenel, Octet, gardée');
     await press(story('Arvenel'));
-    await settle(50);
+    await settle();
+    const done = control('Gardée');
     focused();
 
-    await press(control('Annuler'));
-    await settle();
-    expect(focused()).toEqual(['Garder, Arvenel']);
+    await keep('Gardée');
+    expect(control('Garder')).toBe(done);
+    expect(focused()).toEqual([]);
     await goBack();
     expect(label()).toBe('Arvenel, Octet');
   });
 
-  test('an item that arrives by itself takes no focus', async () => {
+  test('what a sync brings or removes takes no focus', async () => {
     const server = new NewsServer();
     const app = await showNews(server, [arvenel([accepts('Octet')])]);
     await press(story('Arvenel'));
+    await settle();
     focused();
 
     server.items = [aKeptItem()];
     await sync(app);
-
     expect(says(NIGHT)).toBe(true);
-    expect(focused()).toEqual([]);
-  });
+    const ids = server.items.map(({ id }) => id);
+    server.items = [];
+    await app.syncs({ deletedItems: ids });
 
-  test('the focus is given once: what a sync then brings or removes takes none', async () => {
-    const server = new NewsServer();
-    const app = await showNews(server, [arvenel([accepts('Octet')])]);
-    const remove = async () => {
-      const ids = server.items.map(({ id }) => id);
-      server.items = [];
-      await app.syncs({ deletedItems: ids });
-    };
-    const bring = async () => {
-      server.items = [aKeptItem()];
-      await sync(app);
-    };
-    await press(story('Arvenel'));
-    await keep();
-    expect(focused()).toHaveLength(1);
-
-    await remove();
-    expect(offers('Garder')).toBe(true);
-    await bring();
-    expect(says(NIGHT)).toBe(true);
-    expect(focused()).toEqual([]);
-
-    await press(control('Annuler'));
-    await settle();
-    await settle();
-    expect(focused()).toEqual(['Garder, Arvenel']);
-    await bring();
-    await remove();
     expect(offers('Garder')).toBe(true);
     expect(focused()).toEqual([]);
   });
@@ -457,7 +468,7 @@ describe('Keeping is usable with VoiceOver and at any text size', () => {
     expect(control('Garder').props.accessibilityLabel).toBe('Garder, Arvenel');
     await goBack();
     await press(story('Corval'));
-    tallEnough(['Ouvrir', 'Annuler']);
+    tallEnough(['Ouvrir', 'Gardée']);
     expect(control('Ouvrir').props.accessibilityLabel).toBe('Ouvrir, Corval');
   });
 

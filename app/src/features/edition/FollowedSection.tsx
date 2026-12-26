@@ -11,6 +11,7 @@ import { useTheme } from '@/ui/theme/useTheme';
 
 import { lineKey, type Edition } from './stories';
 import { DismissedLine } from './DismissedLine';
+import type { Lines } from './lines';
 import { StoryRow } from './StoryRow';
 import { followedTexts, quietLine } from './texts';
 
@@ -20,6 +21,7 @@ type Props = {
   gestures: EditionGestures;
   reducedMotion: boolean;
   pages: KeptPages | null;
+  lines: Lines;
 };
 
 /** Whether an edition has something to say of the followed events: « Tu suis » is there. */
@@ -32,7 +34,14 @@ export const hasFollowed = ({ followed = [], followed_quiet: quiet }: Edition): 
  * the AI could not look. Nothing when there is neither, and nothing of an edition of a server
  * older than the follows.
  */
-export function FollowedSection({ edition, states, gestures, reducedMotion, pages }: Props) {
+export function FollowedSection({
+  edition,
+  states,
+  gestures,
+  reducedMotion,
+  pages,
+  lines: drawn,
+}: Props) {
   const theme = useTheme();
   const all = edition.followed ?? [];
   // A dismissed next step leaves the list; its follow stays (RG-133).
@@ -65,6 +74,7 @@ export function FollowedSection({ edition, states, gestures, reducedMotion, page
               front={false}
               reducedMotion={reducedMotion}
               pages={pages}
+              lines={drawn}
             />
           ))}
           {dismissed.length === 0 ? null : (

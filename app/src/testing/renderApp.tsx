@@ -182,6 +182,9 @@ jest.mock('@/ui/ContextMenu', () => {
 jest.mock('@/ui/ZoomLink', () => ({
   ZoomLink: jest.requireActual<typeof import('./fakeZoom')>('./fakeZoom').GrowingLink,
 }));
+jest.mock('@/ui/ZoomTarget', () => ({
+  ZoomTarget: jest.requireActual<typeof import('./fakeZoom')>('./fakeZoom').ZoomTarget,
+}));
 // The build's configuration, as the fake servers know it (`TEST_SERVER_URL`, `TEST_TOKEN`):
 // written out, the factory runs before the fixtures' module can be read.
 jest.mock('@/config', () => ({

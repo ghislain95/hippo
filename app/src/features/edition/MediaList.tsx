@@ -1,12 +1,5 @@
 import { useEffect, useRef } from 'react';
-import {
-  AccessibilityInfo,
-  Pressable,
-  StyleSheet,
-  View,
-  type LayoutChangeEvent,
-  type ViewInstance,
-} from 'react-native';
+import { AccessibilityInfo, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 
 import { Icon } from '@/ui/Icon';
 import { ThemedText } from '@/ui/ThemedText';
@@ -26,7 +19,6 @@ type Props = {
   /** Changes each time a tag unfolds it: VoiceOver goes to its title. */
   focusWhen: number;
   onOpen: (url: string) => void;
-  onLayout: (event: LayoutChangeEvent) => void;
 };
 
 /** How many media have an article the AI read; null when the server does not tell. */
@@ -42,15 +34,7 @@ function readByAi(story: EditionStory): number | null {
  * « Les N médias · K lus par l'IA », folded, then every article of the event in its order, each
  * saying what the AI did of it (RG-112, RG-116, RG-121, RG-122, edition-redesign design D11).
  */
-export function MediaList({
-  story,
-  unfolded,
-  onToggle,
-  marked,
-  focusWhen,
-  onOpen,
-  onLayout,
-}: Props) {
+export function MediaList({ story, unfolded, onToggle, marked, focusWhen, onOpen }: Props) {
   const theme = useTheme();
   const title = useRef<ViewInstance>(null);
   useEffect(() => {
@@ -70,7 +54,6 @@ export function MediaList({
   return (
     <View
       testID="media-list"
-      onLayout={onLayout}
       style={[
         styles.card,
         {

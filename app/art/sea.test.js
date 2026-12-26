@@ -4,7 +4,7 @@
 // The sea of Aujourd'hui is three masks moved over one period (today-scene design D2), and the strip
 // that follows it ends on the other side of the ink line (D5): what the app counts on, checked on the
 // images themselves.
-const { WAVE } = require('../src/features/today/scene/Wave');
+const { WAVE } = require('../src/ui/art/Wave');
 const { INK_LINE } = require('../src/ui/art/InkLine');
 
 const manifest = require('./manifest.json');
