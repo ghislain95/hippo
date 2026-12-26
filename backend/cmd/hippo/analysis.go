@@ -26,6 +26,8 @@ type analysisOptions struct {
 	Prompt    prompt.Prompt
 	Related   prompt.Related // of the comparison of two fiches (RG-144)
 	Web       prompt.Web     // of the web search (RG-143)
+	Asked     prompt.Web     // of the web search that a capture note asks for (RG-158)
+	Compare   prompt.Compare // of the comparison that a capture note asks for (RG-158)
 	BudgetUSD float64
 	// Prices are the standard prices of Model (ANALYSIS_*_PRICE_USD_PER_MTOK).
 	Prices   analysis.Prices
@@ -61,6 +63,8 @@ func startAnalysis(ctx context.Context, opts analysisOptions) (pass *analysis.Pa
 		Prompt:    opts.Prompt,
 		Related:   &opts.Related,
 		Web:       &opts.Web,
+		Asked:     &opts.Asked,
+		Compare:   &opts.Compare,
 		BudgetUSD: opts.BudgetUSD,
 		Prices:    opts.Prices,
 		Location:  opts.Location,

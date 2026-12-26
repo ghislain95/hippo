@@ -319,6 +319,52 @@ func TestEditItem(t *testing.T) {
 		}
 	})
 
+	// capture-note design D7: what the note adds leaves with it, in the same write.
+	t.Run("a note that changes keeps the addition only when it still says it", func(t *testing.T) {
+		e := newEditEnv(t)
+		const added = "Fictor déjà testé"
+		calls := 0
+		says := func(answer bool) func(added, former, note string) bool {
+			return func(text, former, note string) bool {
+				calls++
+				if text != added || former != "à tester" || note != "testé" {
+					t.Errorf("asked whether %q, after %q, says %q", note, former, text)
+				}
+				return answer
+			}
+		}
+		for name, tc := range map[string]struct {
+			edit  store.ItemEdit
+			kept  bool
+			calls int
+		}{
+			"a note that says it":           {store.ItemEdit{UserNote: set("testé"), SaysAddition: says(true)}, true, 1},
+			"a note that no longer says it": {store.ItemEdit{UserNote: set("testé"), SaysAddition: says(false)}, false, 1},
+			"nothing to tell it":            {store.ItemEdit{UserNote: set("testé")}, false, 0},
+			"no note any more":              {store.ItemEdit{UserNote: cleared[string](), SaysAddition: says(true)}, false, 0},
+			"the same note":                 {store.ItemEdit{UserNote: set("à tester"), IsPinned: ptr(true), SaysAddition: says(false)}, true, 0},
+			"another member than the note":  {store.ItemEdit{IsPinned: ptr(true), SaysAddition: says(false)}, true, 0},
+		} {
+			item := e.link(t, e.owner)
+			e.mustEdit(t, item.ID, store.ItemEdit{UserNote: set("à tester")})
+			storetest.SetNoteTexts(t, e.path, e.owner, item.ID, "le bootcamp", added)
+			calls = 0
+			got := e.mustEdit(t, item.ID, tc.edit)
+			if (got.NoteAdded != nil) != tc.kept || calls != tc.calls {
+				t.Errorf("%s: addition %v after %d calls, want it kept %t after %d", name, got.NoteAdded, calls, tc.kept, tc.calls)
+			}
+			if got.NoteLeftOut == nil || *got.NoteLeftOut != "le bootcamp" {
+				t.Errorf("%s: left out %v, want it kept", name, got.NoteLeftOut)
+			}
+		}
+		// Without an addition, nothing is asked.
+		item := e.link(t, e.owner)
+		calls = 0
+		if got := e.mustEdit(t, item.ID, store.ItemEdit{UserNote: set("testé"), SaysAddition: says(true)}); got.NoteAdded != nil || calls != 0 {
+			t.Errorf("addition %v after %d calls, want none", got.NoteAdded, calls)
+		}
+	})
+
 	t.Run("making an item private cancels its queued reanalysis", func(t *testing.T) {
 		e := newEditEnv(t)
 		item := e.link(t, e.owner)

@@ -11,6 +11,9 @@ export type Tag = components['schemas']['Tag'];
 export type Asset = components['schemas']['Asset'];
 export type Cover = components['schemas']['Cover'];
 export type WebSupplement = components['schemas']['WebSupplement'];
+export type NoteRequest = components['schemas']['NoteRequest'];
+export type NoteRequestAnswer = components['schemas']['NoteRequestAnswer'];
+export type ComparedFiche = components['schemas']['ComparedFiche'];
 export type SyncPage = components['schemas']['SyncPage'];
 export type Fiche = components['schemas']['Fiche'];
 export type Edition = components['schemas']['Edition'];
@@ -84,6 +87,9 @@ export function anItem(overrides: Partial<Item> = {}): Item {
     cover: null,
     related: [],
     web_supplement: null,
+    note_left_out: null,
+    note_added: null,
+    requests: [],
     created_at: '2026-11-01T10:00:00Z',
     updated_at: '2026-11-01T10:00:00Z',
     extracted_at: null,
@@ -136,6 +142,66 @@ export function aWebSupplement(overrides: Partial<WebSupplement> = {}): WebSuppl
 export function beforeWebSupplements(item: Item): Item {
   const { web_supplement: _, ...older } = item;
   return older as Item;
+}
+
+/** `item` as a server older than the two texts of the capture note answered it: without them. */
+export function beforeNoteTexts(item: Item): Item {
+  const { note_left_out: _leftOut, note_added: _added, ...older } = item;
+  return older as Item;
+}
+
+/** `item` as a server older than the requests of a note answered it: without the member. */
+export function beforeRequests(item: Item): Item {
+  const { requests: _, ...older } = item;
+  return older as Item;
+}
+
+const ANSWERED_AT = '2026-12-26T09:00:00Z';
+
+/** What a request of a note was answered (RG-158): by default nothing found nor compared. */
+export function anAnswer(overrides: Partial<NoteRequestAnswer> = {}): NoteRequestAnswer {
+  return {
+    asked: 'Quelles alternatives à Fictor existent en 2026 ?',
+    answered_at: ANSWERED_AT,
+    sentences: [],
+    compared: [],
+    ...overrides,
+  };
+}
+
+/** What a note asked to search on the web: by default answered by one sentence, that cites one page. */
+export function aSearch(overrides: Partial<NoteRequest> = {}): NoteRequest {
+  const answer = anAnswer({
+    sentences: [
+      {
+        text: 'Trivio est gratuit.',
+        sources: [{ site: 'trivio.example', url: 'https://trivio.example/prix' }],
+      },
+    ],
+  });
+  return {
+    kind: 'web',
+    state: 'answered',
+    state_at: ANSWERED_AT,
+    asked: answer.asked,
+    answer,
+    ...overrides,
+  };
+}
+
+/** What a note asked to compare with « Parlotte »: answered by these fiches. */
+export function aComparison(
+  compared: ComparedFiche[],
+  overrides: Partial<NoteRequest> = {},
+): NoteRequest {
+  return {
+    kind: 'compare',
+    state: 'answered',
+    state_at: ANSWERED_AT,
+    asked: 'Parlotte',
+    answer: anAnswer({ asked: 'Parlotte', compared }),
+    ...overrides,
+  };
 }
 
 export function aCategory(id: number, name: string, overrides: Partial<Category> = {}): Category {

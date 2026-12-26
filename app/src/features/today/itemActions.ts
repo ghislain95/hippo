@@ -65,7 +65,7 @@ export const itemDoneTexts = {
 
 type ActionItem = Pick<
   ItemSummary,
-  'status' | 'is_private' | 'is_pinned' | 'read_status' | 'read_progress'
+  'kind' | 'status' | 'is_private' | 'is_pinned' | 'read_status' | 'read_progress'
 >;
 
 /**
@@ -129,6 +129,8 @@ export function itemActions(item: ActionItem): ItemAction[] {
             leaves: false,
           }),
         ];
+      // The note is changed from the fiche alone (RG-03).
+      case 'note':
       case 'retry':
       case 'analyze':
       case 'delete':

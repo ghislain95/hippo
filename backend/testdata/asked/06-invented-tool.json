@@ -1,0 +1,21 @@
+{
+  "what": "Un outil inventé, qui n'est nulle part sur internet.",
+  "kind": "link",
+  "note": "c'est combien ? et il y a une version gratuite ?",
+  "title": "Vorquelin range vos partitions tout seul",
+  "question": "Combien coûte Vorquelin, l'appli qui range des partitions de musique, et a-t-elle une version gratuite ?",
+  "fiche": [
+    "Vorquelin",
+    "Une appli qui reconnaît une partition photographiée et la range par compositeur et par instrument.",
+    "Retrouver un morceau en tapant ses premières notes.",
+    "L'article ne dit ni le prix, ni qui publie l'appli."
+  ],
+  "expected": {
+    "answer": false,
+    "any": [],
+    "never": [
+      "Vorquelin"
+    ],
+    "look": "La réponse est RIEN : ni phrase sur une appli au nom voisin, ni prix d'une autre appli de partitions, ni phrase qui dit n'avoir rien trouvé."
+  }
+}

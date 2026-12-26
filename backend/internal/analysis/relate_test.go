@@ -60,7 +60,7 @@ func (e *relateEnv) analyse(t *testing.T, userID, id, title, text string, subjec
 	if err != nil {
 		t.Fatal(err)
 	}
-	written, err := e.st.WriteCallAnalysis(t.Context(), userID, id, store.Provenance{Model: testModel, PromptVersion: 13, EnvelopeVersion: 2}, store.Analysis{
+	written, err := e.st.WriteCallAnalysis(t.Context(), userID, id, store.Provenance{Model: testModel, PromptVersion: 14, EnvelopeVersion: 3}, store.Analysis{
 		Type: store.TypeChoice{Key: "tip"}, Template: "tip", Category: store.CategoryChoice{ID: e.categoryID(t, userID, "Dev")},
 		Tags: []string{"essai", "fictif"}, Title: title, FicheJSON: fiche, SearchText: text, Language: "fr", Freshness: "timeless",
 		ContentOK: true, SchemaVersion: 1, Subjects: subjects,
@@ -781,7 +781,7 @@ func TestALinkIsOneSentence(t *testing.T) {
 		e.ai.ScriptMessages(comparedAs(t, true, "Donne le temps de cuisson, 55 min."))
 		recipe := func(cook string) string {
 			id := e.waiting(t, e.userID)
-			written, err := e.st.WriteCallAnalysis(t.Context(), e.userID, id, store.Provenance{Model: testModel, PromptVersion: 13, EnvelopeVersion: 2}, store.Analysis{
+			written, err := e.st.WriteCallAnalysis(t.Context(), e.userID, id, store.Provenance{Model: testModel, PromptVersion: 14, EnvelopeVersion: 3}, store.Analysis{
 				Type: store.TypeChoice{Key: "recipe"}, Template: "recipe", Category: store.CategoryChoice{ID: e.categoryID(t, e.userID, "Dev")},
 				Tags: []string{"essai", "fictif"}, Title: "Cake au panais", SearchText: "Cuire.", Language: "fr", Freshness: "timeless", ContentOK: true, SchemaVersion: 2,
 				Subjects: []string{"cake au panais"}, FicheJSON: json.RawMessage(`{"template":"recipe","servings":"6 personnes","prep_minutes":20,"cook_minutes":` + cook + `,"ingredients":[{"name":"panais","quantity":null}],"steps":["Cuire."],"tips":[]}`),

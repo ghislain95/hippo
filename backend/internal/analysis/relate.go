@@ -16,14 +16,15 @@ import (
 // This file compares the items just analysed with the fiches that share their subject, and links those
 // that speak of the same thing (E9-11, RG-144, related-items design D4, D6, D7). It is the last step of
 // a follow-up: the night and « Analyser maintenant » go through it alike. Its queue is a query of the
-// store, so that a restart loses nothing.
+// store, so that a restart loses nothing. What the capture notes ask leaves first (asked_compare.go,
+// RG-158).
 
 const (
-	// relateWindow is the part of a follow-up in which a comparison may leave, from its start, and
-	// relateTimeout the bound of one: « Analyser maintenant », which waits for the pass, is refused no
-	// longer than both.
+	// RelateTimeout bounds a comparison, asked by a capture note or not, and relateWindow the part of a
+	// follow-up in which one may leave, from its start: « Analyser maintenant », which waits for the pass,
+	// is refused no longer than both, and two more comparisons when a capture note asks for three.
+	RelateTimeout = 20 * time.Second
 	relateWindow  = time.Minute
-	relateTimeout = 20 * time.Second
 	// relatePause is how long no comparison leaves after one that says the service answers none.
 	relatePause = 6 * time.Hour
 	// relateItems is the most items a follow-up reads in the queue of a user; the bounds of the
@@ -74,6 +75,7 @@ type relatedLine struct {
 	withdrawn                 int            // an item changed before the comparison left, or before its answer
 	without                   map[string]int // the pairs left without link, by class
 	refused                   []refusedPair  // of this follow-up: each leaves once in it, whichever item asks
+	asked                     askedCounts    // the requests of the capture notes, whose calls are among compared
 	inputTokens, outputTokens int64
 	costUSD                   float64
 	stoppedBy                 string // what ended them early, "" at the end of the queue
@@ -89,14 +91,14 @@ type relatedLine struct {
 // the pass mutex, so that no analysis changes a fiche between its reading and its comparison, and has an
 // Analyzer.
 func (p *Pass) relate(ctx context.Context, users []string, started time.Time) {
-	if p.cfg.Related == nil || p.cfg.Now().Before(p.relatedAfter) {
+	if p.cfg.Related == nil && p.cfg.Compare == nil || p.cfg.Now().Before(p.relatedAfter) {
 		return
 	}
 	work, cancel := context.WithCancel(ctx)
 	defer cancel()
 	defer context.AfterFunc(p.life, cancel)()
 	for _, userID := range users {
-		line := &relatedLine{userID: userID, start: p.cfg.Now(), without: map[string]int{}}
+		line := &relatedLine{userID: userID, start: p.cfg.Now(), without: map[string]int{}, asked: askedCounts{}}
 		next := p.relateUser(work, line, started.Add(relateWindow))
 		p.logRelated(ctx, line)
 		if next == endStep {
@@ -106,6 +108,14 @@ func (p *Pass) relate(ctx context.Context, users []string, started time.Time) {
 }
 
 func (p *Pass) relateUser(ctx context.Context, line *relatedLine, end time.Time) relateNext {
+	if p.cfg.Compare != nil {
+		if next := p.compareRequests(ctx, line, end); next != nextPair {
+			return next
+		}
+	}
+	if p.cfg.Related == nil {
+		return nextUser
+	}
 	items, err := p.cfg.Store.ItemsToRelate(ctx, line.userID, relateItems)
 	if err != nil {
 		return p.relateFailed(ctx, line, err)
@@ -139,17 +149,23 @@ func (p *Pass) relateItem(ctx context.Context, line *relatedLine, itemID string,
 	return nextPair
 }
 
-// compare asks the AI service once whether item and other speak of the same thing, and writes what it
-// answers. Nothing leaves before ReserveComparison has read both again and reserved the highest cost
-// (RG-12, RG-81).
-func (p *Pass) compare(ctx context.Context, line *relatedLine, item store.ComparedFiche, other store.Candidate, end time.Time) relateNext {
-	now := p.cfg.Now()
+// relateEnds tells whether no comparison may leave any more in this step, at a stop or at its bound of time.
+func (p *Pass) relateEnds(ctx context.Context, line *relatedLine, end time.Time) bool {
 	switch {
 	case p.stopping(ctx):
 		line.stoppedBy = outcomeStopped
-		return endStep
-	case !now.Before(end):
+	case !p.cfg.Now().Before(end):
 		line.stoppedBy = relateNoTime
+	default:
+		return false
+	}
+	return true
+}
+
+// compare asks the AI service once whether item and other speak of the same thing, and writes what it
+// answers.
+func (p *Pass) compare(ctx context.Context, line *relatedLine, item store.ComparedFiche, other store.Candidate, end time.Time) relateNext {
+	if p.relateEnds(ctx, line, end) {
 		return endStep
 	}
 	older, newer := item, other.ComparedFiche
@@ -169,11 +185,7 @@ func (p *Pass) compare(ctx context.Context, line *relatedLine, item store.Compar
 		return p.relateFailed(ctx, line, err)
 	}
 
-	highest := highestRelateCost(body, p.cfg.Prices)
-	from, to := schedule.MonthBounds(now, p.cfg.Location)
-	id, err := p.cfg.Store.ReserveComparison(ctx, line.userID, store.NewComparison{
-		Item: item.Compared, Other: other.Compared, Model: p.cfg.Model, MaxCostUSD: highest, SentAt: now,
-	}, store.SpendLimits{From: from, To: to, BudgetUSD: p.cfg.BudgetUSD})
+	call, err := p.reserveComparison(ctx, line, store.NewComparison{Item: item.Compared, Other: other.Compared}, body)
 	switch {
 	case errors.Is(err, store.ErrComparisonsOfAnalysis): // the answers lost count: the item leaves the queue
 		return nextPair
@@ -189,26 +201,11 @@ func (p *Pass) compare(ctx context.Context, line *relatedLine, item store.Compar
 	case err != nil:
 		return p.relateFailed(ctx, line, err)
 	}
-	line.compared++
-	line.costUSD += highest
-
-	calling, cancel := context.WithTimeout(ctx, relateTimeout)
-	answer, err := p.cfg.Analyzer.Message(calling, bytes.NewReader(body), int64(len(body)))
-	cancel()
+	answer, err := p.sendComparison(ctx, call)
 	if err != nil {
-		return p.notCompared(ctx, line, pair, id, highest, err)
+		return p.notCompared(ctx, line, pair, call, err)
 	}
-	line.inputTokens += answer.Usage.Input
-	line.outputTokens += answer.Usage.Output
-	cost := CallCost(answer.Usage, p.cfg.Prices)
-	if cost > highest { // the reserve is an assumption, a token for 1.5 bytes (design D6)
-		p.cfg.Logger.LogAttrs(ctx, slog.LevelWarn, "comparison over its reserve", slog.String("user_id", line.userID),
-			slog.Int64("input_tokens", answer.Usage.Input), slog.Int64("output_tokens", answer.Usage.Output), slog.Int("body_bytes", len(body)),
-			slog.Float64("cost_usd", cost), slog.Float64("reserved_usd", highest))
-	}
-	if !p.settleComparison(ctx, line, id, highest, store.ComparisonUsage{
-		InputTokens: answer.Usage.Input, OutputTokens: answer.Usage.Output, CostUSD: min(cost, highest),
-	}) {
+	if !p.settleAnswer(ctx, line, call, answer) {
 		return nextUser
 	}
 	if next := p.requestsAccepted(ctx, line, pair); next != nextPair {
@@ -217,6 +214,49 @@ func (p *Pass) compare(ctx context.Context, line *relatedLine, item store.Compar
 	adds, class := readRelation(answer, fiches.Newer)
 	pair.Adds = adds
 	return p.writeRelation(ctx, line, pair, class)
+}
+
+// comparisonCall is a comparison that may leave: its highest cost is reserved.
+type comparisonCall struct {
+	id      int64
+	body    []byte
+	highest float64
+}
+
+// reserveComparison lets the comparison c leave with body, now, once ReserveComparison has read both items
+// again and reserved its highest cost (RG-12, RG-81); its refusal is for the caller to judge.
+func (p *Pass) reserveComparison(ctx context.Context, line *relatedLine, c store.NewComparison, body []byte) (comparisonCall, error) {
+	now, call := p.cfg.Now(), comparisonCall{body: body, highest: highestRelateCost(body, p.cfg.Prices)}
+	c.Model, c.MaxCostUSD, c.SentAt = p.cfg.Model, call.highest, now
+	from, to := schedule.MonthBounds(now, p.cfg.Location)
+	var err error
+	if call.id, err = p.cfg.Store.ReserveComparison(ctx, line.userID, c, store.SpendLimits{From: from, To: to, BudgetUSD: p.cfg.BudgetUSD}); err != nil {
+		return comparisonCall{}, err
+	}
+	line.compared++
+	line.costUSD += call.highest
+	return call, nil
+}
+
+func (p *Pass) sendComparison(ctx context.Context, call comparisonCall) (Result, error) {
+	calling, cancel := context.WithTimeout(ctx, RelateTimeout)
+	defer cancel()
+	return p.cfg.Analyzer.Message(calling, bytes.NewReader(call.body), int64(len(call.body)))
+}
+
+// settleAnswer counts what answer cost, its reserve at most. It is false when the store refuses.
+func (p *Pass) settleAnswer(ctx context.Context, line *relatedLine, call comparisonCall, answer Result) bool {
+	line.inputTokens += answer.Usage.Input
+	line.outputTokens += answer.Usage.Output
+	cost := CallCost(answer.Usage, p.cfg.Prices)
+	if cost > call.highest { // the reserve is an assumption, a token for 1.5 bytes (design D6)
+		p.cfg.Logger.LogAttrs(ctx, slog.LevelWarn, "comparison over its reserve", slog.String("user_id", line.userID),
+			slog.Int64("input_tokens", answer.Usage.Input), slog.Int64("output_tokens", answer.Usage.Output), slog.Int("body_bytes", len(call.body)),
+			slog.Float64("cost_usd", cost), slog.Float64("reserved_usd", call.highest))
+	}
+	return p.settleComparison(ctx, line, call, store.ComparisonUsage{
+		InputTokens: answer.Usage.Input, OutputTokens: answer.Usage.Output, CostUSD: min(cost, call.highest),
+	})
 }
 
 // storedToCompare is the message that compares two stored fiches; ok is false for a pair that cannot be
@@ -233,10 +273,8 @@ func storedToCompare(older, newer store.ComparedFiche, subjects []string) (fiche
 	return fichesToCompare(before, after, subjects)
 }
 
-// notCompared ends the comparison id, which got no answer to read, for the reason of err (design D4).
-// Only an error status of the client and an overload are known to be free; any other call may have been
-// billed, and keeps its highest cost.
-func (p *Pass) notCompared(ctx context.Context, line *relatedLine, pair store.Relation, id int64, highest float64, err error) relateNext {
+// notCompared ends call, which got no answer to read, for the reason of err (design D4).
+func (p *Pass) notCompared(ctx context.Context, line *relatedLine, pair store.Relation, call comparisonCall, err error) relateNext {
 	if p.stopping(ctx) {
 		line.stoppedBy = outcomeStopped
 		return endStep
@@ -247,17 +285,11 @@ func (p *Pass) notCompared(ctx context.Context, line *relatedLine, pair store.Re
 		}
 		return p.writeRelation(ctx, line, pair, relateUnreadable)
 	}
-	var (
-		rejected *RejectedError
-		server   *ServerError
-		answered immediateLine
-	)
-	class := p.noAnswerClass(err, &answered)
-	free := errors.As(err, &rejected) || errors.As(err, &server) && server.Status == statusOverloaded
-	if free && !p.settleComparison(ctx, line, id, highest, store.ComparisonUsage{}) {
+	lost, ok := p.lostComparison(ctx, line, call, err)
+	if !ok {
 		return nextUser
 	}
-	if rejected != nil && !refusesEveryRequest(rejected) {
+	if lost.alone {
 		r := refusedPair{userID: line.userID, pair: pair}
 		line.refused, p.refused = append(line.refused, r), append(p.refused, r)
 		if len(p.refused) < refusedInARow {
@@ -265,7 +297,35 @@ func (p *Pass) notCompared(ctx context.Context, line *relatedLine, pair store.Re
 		}
 		p.refused = nil // nothing is written: they are compared after the pause
 	}
-	line.stoppedBy, line.status, line.errorType, line.level = class, answered.status, answered.errorType, slog.LevelWarn
+	return p.relateOut(line, lost)
+}
+
+// lostCall is why a comparison got no answer.
+type lostCall struct {
+	class, errorType string
+	status           int
+	alone            bool // the service refused this very request, and may accept the next ones
+}
+
+// lostComparison settles call, which got no answer for the reason of err. Only an error status of the client
+// and an overload are known to be free; any other call may have been billed, and keeps its highest cost. It
+// is false when the store refuses.
+func (p *Pass) lostComparison(ctx context.Context, line *relatedLine, call comparisonCall, err error) (lostCall, bool) {
+	var (
+		rejected *RejectedError
+		server   *ServerError
+		answered immediateLine
+	)
+	lost := lostCall{class: p.noAnswerClass(err, &answered)}
+	lost.status, lost.errorType = answered.status, answered.errorType
+	free := errors.As(err, &rejected) || errors.As(err, &server) && server.Status == statusOverloaded
+	lost.alone = rejected != nil && !refusesEveryRequest(rejected)
+	return lost, !free || p.settleComparison(ctx, line, call, store.ComparisonUsage{})
+}
+
+// relateOut pauses the comparisons of every user: the service answers none.
+func (p *Pass) relateOut(line *relatedLine, lost lostCall) relateNext {
+	line.stoppedBy, line.status, line.errorType, line.level = lost.class, lost.status, lost.errorType, slog.LevelWarn
 	p.relatedAfter = p.cfg.Now().Add(relatePause)
 	return endStep
 }
@@ -299,17 +359,17 @@ func refusesEveryRequest(err *RejectedError) bool {
 	return err.Billing
 }
 
-// settleComparison replaces the highest cost of the comparison id by the real one, even when the backend
-// stops meanwhile. It is false when the store refuses: the comparisons of the user end there.
-func (p *Pass) settleComparison(ctx context.Context, line *relatedLine, id int64, highest float64, used store.ComparisonUsage) bool {
+// settleComparison replaces the highest cost of call by the real one, even when the backend stops meanwhile.
+// It is false when the store refuses: the comparisons of the user end there.
+func (p *Pass) settleComparison(ctx context.Context, line *relatedLine, call comparisonCall, used store.ComparisonUsage) bool {
 	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancel()
-	err := p.cfg.Store.SettleComparison(wctx, line.userID, id, used)
+	err := p.cfg.Store.SettleComparison(wctx, line.userID, call.id, used)
 	if err != nil && !errors.Is(err, store.ErrItemCostNotAdded) {
 		p.relateFailed(wctx, line, err)
 		return false
 	}
-	line.costUSD += used.CostUSD - highest
+	line.costUSD += used.CostUSD - call.highest
 	if err != nil { // the month has the cost, the item nothing
 		line.level, line.err = slog.LevelError, err
 	}
@@ -357,9 +417,9 @@ func (p *Pass) relateFailed(ctx context.Context, line *relatedLine, err error) r
 }
 
 // logRelated writes the line of a user whose comparisons did something, at debug level when none left
-// (design D14).
+// (design D14). What became of a request is never debug.
 func (p *Pass) logRelated(ctx context.Context, line *relatedLine) {
-	if line.compared == 0 && line.err == nil {
+	if line.compared == 0 && line.err == nil && len(line.asked) == 0 {
 		if line.stoppedBy == "" && line.withdrawn == 0 && len(line.without) == 0 {
 			return
 		}
@@ -386,6 +446,7 @@ func (p *Pass) logRelated(ctx context.Context, line *relatedLine) {
 	if line.withdrawn > 0 {
 		attrs = append(attrs, slog.Int("withdrawn", line.withdrawn))
 	}
+	attrs = append(attrs, line.asked.attrs()...)
 	if waiting, err := p.cfg.Store.CountItemsToRelate(context.WithoutCancel(ctx), line.userID); err == nil {
 		attrs = append(attrs, slog.Int("waiting", waiting))
 	}

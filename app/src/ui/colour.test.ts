@@ -1,5 +1,5 @@
 import { CATEGORY_PALETTE } from '@/ui/categoryPalette';
-import { categoryColour, categoryFill, contrast, tint } from '@/ui/colour';
+import { categoryColour, categoryFill, contrast, notedGround, tint, tintedCard } from '@/ui/colour';
 
 import tokens from './theme/tokens.json';
 
@@ -114,6 +114,36 @@ describe('The colours of the theme are readable', () => {
           expect(contrast(colour, tinted)).toBeGreaterThanOrEqual(4.5);
         }
       }
+    }
+  });
+});
+
+describe('What the user adds to a fiche is on ochre', () => {
+  test.each([
+    ['light', '#ECE1C8'],
+    ['dark', '#383325'],
+  ] as const)('seen on the page, its text readable, in %s', (scheme, ground) => {
+    const { background, text } = tokens.colors[scheme];
+
+    expect(notedGround(background)).toBe(ground);
+    expect(contrast(ground, background)).toBeGreaterThanOrEqual(1.15);
+    expect(contrast(text, ground)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('What the AI answers to a note is on a card of its colour', () => {
+  test.each([
+    ['Vert', 'light', { ground: '#F1F3EF', edge: '#B7C3B1' }],
+    ['Vert', 'dark', { ground: '#273033', edge: '#516251' }],
+    ['Violet', 'light', { ground: '#F2F1F5', edge: '#BFB7CB' }],
+    ['Violet', 'dark', { ground: '#282D39', edge: '#5A5771' }],
+  ] as const)('%s, in %s: told from the other cards, its texts readable', (name, scheme, card) => {
+    const { surface, text, textMuted, accent, danger } = tokens.colors[scheme];
+
+    expect(tintedCard(name, scheme)).toEqual(card);
+    expect(contrast(card.edge, surface)).toBeGreaterThanOrEqual(1.5);
+    for (const colour of [text, textMuted, accent, danger]) {
+      expect(contrast(colour, card.ground)).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

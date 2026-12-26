@@ -89,6 +89,10 @@ type PassConfig struct {
 	// Web is the prompt of the web search (prompt.LoadWeb, RG-143); nil searches for nothing, as the eval
 	// set.
 	Web *prompt.Web
+	// Asked is the prompt of the web search that a capture note asks for (prompt.LoadAsked), and Compare that
+	// of the comparison it asks for (prompt.LoadCompare, RG-158); nil answers none, as the eval set.
+	Asked   *prompt.Web
+	Compare *prompt.Compare
 	// Reels listens to the voice of the public reels and reads their screen before their analysis
 	// (RG-106, RG-107); nil looks at none: no key of the AI service is configured. Its Voice is nil
 	// without a key of the transcription service.
@@ -172,6 +176,10 @@ func NewPass(cfg PassConfig) (*Pass, error) {
 		return nil, errors.New("analysis pass: the prompt of the comparison is empty")
 	case cfg.Web != nil && cfg.Web.Version < 1:
 		return nil, errors.New("analysis pass: the prompt of the web search is empty")
+	case cfg.Asked != nil && cfg.Asked.Version < 1:
+		return nil, errors.New("analysis pass: the prompt of the requested web search is empty")
+	case cfg.Compare != nil && cfg.Compare.Version < 1:
+		return nil, errors.New("analysis pass: the prompt of the requested comparison is empty")
 	case cfg.Assets == nil || cfg.Copier == nil || cfg.Temp == nil:
 		return nil, errors.New("analysis pass: assets, copier and temporary files are required")
 	case !(cfg.Prices.InputPerMTok > 0) || !(cfg.Prices.OutputPerMTok > 0):

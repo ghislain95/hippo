@@ -22,8 +22,12 @@ const directCallsBound = 30 * time.Minute
 // secondCompleted is the outcome of a second pass whose fiche replaced the first one, besides the
 // classes it shares with an immediate analysis (itemInvalid, itemCut, itemErrored, outcomeBudget,
 // outcomeStopped, outcomeFailed, outcomeNoTime, outcomeChanged, immediatePrivate, and those of
-// noAnswerClass) and the refusals of factcheck.Compare.
-const secondCompleted = "completed"
+// noAnswerClass) and the refusals of factcheck.Compare; secondLeftOut is that of one refused because it
+// brings back what the capture note left out (RG-155), which factcheck.Compare does not know.
+const (
+	secondCompleted = "completed"
+	secondLeftOut   = "left_out"
+)
 
 // secondPass is one second pass, and its log line: ids, classes, counts, tokens, cost and
 // duration only, never a passage, a fact, a fiche nor an error message (ADR-0027).
@@ -220,8 +224,9 @@ func (p *Pass) refuseSecond(ctx context.Context, s *secondPass, analyzedAt time.
 	return "", withdrawn, nil
 }
 
-// applySecond replaces the fiche of item by that of answer when the answer is valid and loses
-// nothing of it (design D7, acceptance 1 to 4). Nothing else of the answer is used.
+// applySecond replaces the fiche of item by that of answer when the answer is valid, loses nothing of it
+// (design D7, acceptance 1 to 4) and does not bring back what the capture note left out (RG-155). Nothing
+// else of the answer is used.
 func (p *Pass) applySecond(ctx context.Context, s *secondPass, item store.CompletionItem, checked factcheck.Item, answer Result) {
 	s.level = slog.LevelInfo
 	if answer.StopReason == "max_tokens" {
@@ -248,6 +253,10 @@ func (p *Pass) applySecond(ctx context.Context, s *secondPass, item store.Comple
 	}
 	if verdict.Refusal != factcheck.Accepted {
 		s.outcome = string(verdict.Refusal)
+		return
+	}
+	if item.NoteLeftOut != nil && factcheck.BringsBack(*item.NoteLeftOut, checked, item.SearchText, second.SearchText) {
+		s.outcome = secondLeftOut
 		return
 	}
 	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)

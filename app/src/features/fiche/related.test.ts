@@ -23,7 +23,7 @@ describe('The links of an item', () => {
   test('each has the title the copy holds now, in the order of the server', () => {
     const item = anItem({ related: [completedBy('C'), completedBy('B')] });
 
-    expect(linksOf({ item, relatedTitles: { B: 'Orane sur un NAS', C: 'Orane 3' } }, [])).toEqual([
+    expect(linksOf({ item, otherTitles: { B: 'Orane sur un NAS', C: 'Orane 3' } }, [])).toEqual([
       { id: 'C', title: 'Orane 3', relation: 'completed_by', adds },
       { id: 'B', title: 'Orane sur un NAS', relation: 'completed_by', adds },
     ]);
@@ -32,23 +32,22 @@ describe('The links of an item', () => {
   test('an item without the member has none', () => {
     const { related: _, ...older } = anItem();
 
-    expect(linksOf({ item: older as Item, relatedTitles: {} }, [])).toEqual([]);
+    expect(linksOf({ item: older as Item, otherTitles: {} }, [])).toEqual([]);
   });
 
   test('a link to an item the copy does not hold is left out', () => {
     const item = anItem({ related: [completedBy('C'), completedBy('B')] });
 
-    expect(linksOf({ item, relatedTitles: { B: 'Orane sur un NAS' } }, [])).toHaveLength(1);
+    expect(linksOf({ item, otherTitles: { B: 'Orane sur un NAS' } }, [])).toHaveLength(1);
   });
 
   test('a pair removed is left out from both sides, and no other', () => {
     const removed = [{ itemId: 'A', otherId: 'B' }];
-    const relatedTitles = { A: 'Installer Orane', B: 'Orane sur un NAS', C: 'Orane 3' };
+    const otherTitles = { A: 'Installer Orane', B: 'Orane sur un NAS', C: 'Orane 3' };
     const idsOf = (id: string, others: string[]) =>
-      linksOf(
-        { item: anItem({ id, related: others.map(completedBy) }), relatedTitles },
-        removed,
-      ).map((link) => link.id);
+      linksOf({ item: anItem({ id, related: others.map(completedBy) }), otherTitles }, removed).map(
+        (link) => link.id,
+      );
 
     expect(idsOf('A', ['C', 'B'])).toEqual(['C']);
     expect(idsOf('B', ['C', 'A'])).toEqual(['C']);

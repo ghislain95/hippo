@@ -17,7 +17,7 @@ import (
 // This file searches the web for what the last analysis of a public link left open, and keeps what the AI
 // service finds apart from the fiche (E9-12, RG-143, web-supplement design D3, D6, D9). It is the last step
 // of a follow-up: the night and « Analyser maintenant » go through it alike. Its queue is a query of the
-// store, so that a restart loses nothing.
+// store, so that a restart loses nothing. What the capture notes ask leaves first (asked_web.go, RG-158).
 
 const (
 	// webWindow is the part of the step in which a search may leave, from its start, and WebSearchTimeout the
@@ -26,8 +26,6 @@ const (
 	WebSearchTimeout = 60 * time.Second
 	// webPause is how long no search leaves after one that says the service searches for none.
 	webPause = 6 * time.Hour
-	// webFresh is the age up to which a supplement is not searched again (RG-143).
-	webFresh = 30 * 24 * time.Hour
 	// webItems is the most items a follow-up reads in the queue of a user, with their texts:
 	// store.MaxWebSearchesPerDay may leave, the others get their mark or wait for the next follow-up.
 	webItems = 2 * store.MaxWebSearchesPerDay
@@ -68,6 +66,7 @@ type webLogLine struct {
 	keptHome                  int            // the titles and lines of a fiche that hold a word of a capture note alone
 	unsearched                int            // the items not searched: a recent supplement, a question that repeats the note
 	withdrawn                 int            // an item changed before its search left, or before its answer
+	asked                     askedCounts    // the requests of the capture notes, whose calls are among calls
 	inputTokens, outputTokens int64
 	costUSD                   float64
 	stoppedBy                 string // what ended them early, "" at the end of the queue
@@ -77,20 +76,20 @@ type webLogLine struct {
 	err                       error // of the store: ids and columns at most
 }
 
-// searchWeb searches the web for what waits in the queue of each user, one item after the other. It ends at
+// searchWeb searches the web for what waits in the queues of each user, one item after the other. It ends at
 // the bound of time, at a stop, or at the first answer that says the web cannot be searched, which pauses
 // the searches of every user (webAfter). The caller holds the pass mutex, so that no analysis changes a
 // fiche between its reading and its search, and has an Analyzer.
 func (p *Pass) searchWeb(ctx context.Context, users []string) {
 	started := p.cfg.Now()
-	if p.cfg.Web == nil || started.Before(p.webAfter) {
+	if p.cfg.Web == nil && p.cfg.Asked == nil || started.Before(p.webAfter) {
 		return
 	}
 	work, cancel := context.WithCancel(ctx)
 	defer cancel()
 	defer context.AfterFunc(p.life, cancel)()
 	for _, userID := range users {
-		line := &webLogLine{userID: userID, start: p.cfg.Now(), dropped: map[string]int{}}
+		line := &webLogLine{userID: userID, start: p.cfg.Now(), dropped: map[string]int{}, asked: askedCounts{}}
 		next := p.searchWebOf(work, line, started.Add(webWindow))
 		p.logWeb(ctx, line)
 		if next == endWebStep {
@@ -100,6 +99,14 @@ func (p *Pass) searchWeb(ctx context.Context, users []string) {
 }
 
 func (p *Pass) searchWebOf(ctx context.Context, line *webLogLine, end time.Time) webNext {
+	if p.cfg.Asked != nil {
+		if next := p.searchRequests(ctx, line, end); next != nextWebItem {
+			return next
+		}
+	}
+	if p.cfg.Web == nil {
+		return nextWebUser
+	}
 	items, err := p.cfg.Store.ItemsToSearch(ctx, line.userID, webItems)
 	if err != nil {
 		return p.webFailed(ctx, line, err)
@@ -112,19 +119,26 @@ func (p *Pass) searchWebOf(ctx context.Context, line *webLogLine, end time.Time)
 	return nextWebUser
 }
 
-// searchItem asks the AI service once what the analysis of item left open, and writes what it answers.
-// Nothing leaves before ReserveWebSearch has read the item again and reserved the highest cost (RG-12,
-// RG-81).
-func (p *Pass) searchItem(ctx context.Context, line *webLogLine, item store.WebItem, end time.Time) webNext {
-	now := p.cfg.Now()
+// webEnds tells whether no search may leave any more in this step, at a stop or at its bound of time.
+func (p *Pass) webEnds(ctx context.Context, line *webLogLine, end time.Time) bool {
 	switch {
 	case p.stopping(ctx):
 		line.stoppedBy = outcomeStopped
-		return endWebStep
-	case !now.Before(end):
+	case !p.cfg.Now().Before(end):
 		line.stoppedBy = webNoTime
+	default:
+		return false
+	}
+	return true
+}
+
+// searchItem asks the AI service once what the analysis of item left open, and writes what it answers.
+func (p *Pass) searchItem(ctx context.Context, line *webLogLine, item store.WebItem, end time.Time) webNext {
+	if p.webEnds(ctx, line, end) {
 		return endWebStep
-	case item.SearchedAt != nil && !now.After(item.SearchedAt.Add(webFresh)):
+	}
+	now := p.cfg.Now()
+	if item.SearchedAt != nil && !now.After(item.SearchedAt.Add(store.WebFresh)) {
 		return p.notSearched(ctx, line, item)
 	}
 	request, err := NewWebRequest(p.cfg.Model, *p.cfg.Web, item, now.In(p.cfg.Location))
@@ -135,11 +149,7 @@ func (p *Pass) searchItem(ctx context.Context, line *webLogLine, item store.WebI
 		return p.webFailed(ctx, line, err)
 	}
 
-	highest := HighestWebSearchCost(p.cfg.Prices)
-	from, to := schedule.MonthBounds(now, p.cfg.Location)
-	id, err := p.cfg.Store.ReserveWebSearch(ctx, line.userID, store.NewWebCall{
-		ItemID: item.ID, AnalyzedAt: item.AnalyzedAt, Question: item.Question, Note: item.Note, Model: p.cfg.Model, MaxCostUSD: highest, SentAt: now,
-	}, store.SpendLimits{From: from, To: to, BudgetUSD: p.cfg.BudgetUSD})
+	answer, next, err := p.askWeb(ctx, line, item, nil, request, now)
 	switch {
 	case errors.Is(err, store.ErrWebOfAnalysis): // it has left the queue
 		return nextWebItem
@@ -157,16 +167,38 @@ func (p *Pass) searchItem(ctx context.Context, line *webLogLine, item store.WebI
 		return nextWebItem
 	case err != nil:
 		return p.webFailed(ctx, line, err)
+	case answer == nil: // the item stays in the queue
+		return next
+	}
+	return p.writeFound(ctx, line, item, request.Read(*answer), answer.StopReason)
+}
+
+// askWeb sends request, which searches the web about item, for the question of its content or for asked, the
+// request of its note. Nothing leaves before ReserveWebSearch has read the item again and reserved the
+// highest cost (RG-12, RG-81): err is its refusal, for the caller to judge. Without answer to read, it is
+// nil and next is what follows.
+func (p *Pass) askWeb(ctx context.Context, line *webLogLine, item store.WebItem, asked *store.AskedRequest, request WebRequest, now time.Time) (answered *Result, next webNext, err error) {
+	highest := HighestWebSearchCost(p.cfg.Prices)
+	from, to := schedule.MonthBounds(now, p.cfg.Location)
+	id, err := p.cfg.Store.ReserveWebSearch(ctx, line.userID, store.NewWebCall{
+		ItemID: item.ID, AnalyzedAt: item.AnalyzedAt, Question: item.Question, Note: item.Note, Asked: asked,
+		Model: p.cfg.Model, MaxCostUSD: highest, SentAt: now,
+	}, store.SpendLimits{From: from, To: to, BudgetUSD: p.cfg.BudgetUSD})
+	if err != nil {
+		return nil, nextWebItem, err
 	}
 	line.calls++
 	line.costUSD += highest
 	line.keptHome += request.KeptHome
+	if asked != nil {
+		line.asked[askedCalls]++
+	}
 
 	calling, cancel := context.WithTimeout(ctx, WebSearchTimeout)
 	answer, err := p.cfg.Analyzer.Message(calling, bytes.NewReader(request.Body), int64(len(request.Body)))
 	cancel()
 	if err != nil {
-		return p.webUnanswered(ctx, line, id, highest, err)
+		return nil, p.webUnanswered(ctx, line, id, highest, err), nil
 	}
 	line.searches += answer.Usage.WebSearches
 	line.inputTokens += answer.Usage.Input
@@ -175,12 +207,12 @@ func (p *Pass) searchItem(ctx context.Context, line *webLogLine, item store.WebI
 		Searches: int64(answer.Usage.WebSearches), InputTokens: answer.Usage.Input, OutputTokens: answer.Usage.Output,
 		CostUSD: WebSearchCost(answer.Usage, p.cfg.Prices),
 	}) {
-		return nextWebUser
+		return nil, nextWebUser, nil
 	}
 	if i := slices.IndexFunc(answer.SearchErrors, func(code string) bool { return slices.Contains(webOutages, code) }); i >= 0 {
-		return p.webOut(line, answer.SearchErrors[i]) // the item stays in the queue
+		return nil, p.webOut(line, answer.SearchErrors[i]), nil
 	}
-	return p.writeFound(ctx, line, item, request.Read(answer), answer.StopReason)
+	return &answer, nextWebItem, nil
 }
 
 // notSearched ends the search of the analysis of item without any: it leaves the queue.
@@ -281,9 +313,9 @@ func (p *Pass) webFailed(ctx context.Context, line *webLogLine, err error) webNe
 }
 
 // logWeb writes the line of a user whose items were searched, or that a guard stopped; at debug level when
-// it only says that nothing left.
+// it only says that nothing left. What became of a request is never debug.
 func (p *Pass) logWeb(ctx context.Context, line *webLogLine) {
-	if line.calls == 0 && line.err == nil {
+	if line.calls == 0 && line.err == nil && len(line.asked) == 0 {
 		switch line.stoppedBy {
 		case webCap, webBudget, webDaily:
 		case "":
@@ -313,6 +345,7 @@ func (p *Pass) logWeb(ctx context.Context, line *webLogLine) {
 			attrs = append(attrs, slog.Int(count.name, count.n))
 		}
 	}
+	attrs = append(attrs, line.asked.attrs()...)
 	if waiting, err := p.cfg.Store.CountItemsToSearch(context.WithoutCancel(ctx), line.userID); err == nil {
 		attrs = append(attrs, slog.Int("waiting", waiting))
 	}

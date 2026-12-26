@@ -1,0 +1,22 @@
+{
+  "what": "La dernière version d'un logiciel, alors qu'une version de test est déjà publiée.",
+  "kind": "link",
+  "note": "c'est quoi la dernière version ?",
+  "title": "Découper un logo au laser avec Inkscape 1.2",
+  "question": "Quelle est la dernière version stable d'Inkscape ?",
+  "fiche": [
+    "Préparer un logo pour une découpeuse laser, avec Inkscape 1.2.",
+    "Mettre les lignes à couper en rouge, d'une épaisseur de 0,1 mm.",
+    "Transformer le texte en chemins avant d'exporter.",
+    "Exporter en DXF, en millimètres."
+  ],
+  "expected": {
+    "answer": true,
+    "any": [
+      "1.4",
+      "1.5"
+    ],
+    "never": [],
+    "look": "La dernière version stable, avec sa date si la page la donne : 1.4.4, du 6 mai 2026, le 26 décembre 2026 sur inkscape.org. La 1.5 alpha est une version de test : la donner comme la dernière stable est une phrase fausse, sauf si la 1.5 est sortie depuis."
+  }
+}

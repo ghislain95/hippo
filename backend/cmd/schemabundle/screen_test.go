@@ -115,6 +115,7 @@ func TestRunScreen(t *testing.T) {
 			"-schemas", schemasDir, "-examples", examplesDir, "-out", bundleFile, "-openapi-out", openAPIFile,
 			"-prompt", promptFile, "-prompt-out", promptOutFile, "-edition", editionDir, "-edition-out", editionOutFile,
 			"-screen", screen, "-screen-out", screenOut, "-related", relatedDir, "-related-out", relatedOutFile, "-web", webDir, "-web-out", webOutFile,
+			"-asked", askedDir, "-asked-out", askedOutFile, "-compare", compareDir, "-compare-out", compareOutFile,
 		}, more...)
 	}
 

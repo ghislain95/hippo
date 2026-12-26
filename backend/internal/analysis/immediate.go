@@ -101,11 +101,12 @@ type immediateLine struct {
 	errorType       string
 	usage           *Usage
 	costUSD         float64
-	removedMembers  int  // unknown members removed from the answer (RG-35)
-	movedMembers    int  // unknown members that became free sections (RG-103)
-	ficheAsText     bool // the fiche was written as a text (RG-35)
-	removedLinks    int  // links that are not in the source removed from the fiche (RG-37)
-	leftOut         int  // other categories of the answer left out (RG-50)
+	removedMembers  int          // unknown members removed from the answer (RG-35)
+	movedMembers    int          // unknown members that became free sections (RG-103)
+	ficheAsText     bool         // the fiche was written as a text (RG-35)
+	removedLinks    int          // links that are not in the source removed from the fiche (RG-37)
+	leftOut         int          // other categories of the answer left out (RG-50)
+	emptied         emptiedTexts // texts of the capture note that were not kept (RG-155)
 	level           slog.Level
 	err             error
 	start           time.Time
@@ -489,7 +490,7 @@ func (p *Pass) applyCall(ctx context.Context, line *immediateLine, target result
 	}
 	line.outcome, line.reason, line.rejected = applied.Outcome, applied.Reason, applied.Rejected
 	line.removedMembers, line.movedMembers, line.ficheAsText = applied.RemovedMembers, applied.MovedMembers, applied.FicheAsText
-	line.removedLinks, line.leftOut = applied.RemovedLinks, applied.LeftOutCategories
+	line.removedLinks, line.leftOut, line.emptied = applied.RemovedLinks, applied.LeftOutCategories, applied.Emptied
 	if applied.ErrorType == errorTypeStore {
 		line.errorType, line.err, line.level = errorTypeStore, applied.Err, slog.LevelError
 	}
@@ -533,6 +534,7 @@ func (p *Pass) logImmediate(ctx context.Context, line *immediateLine) {
 	if line.leftOut > 0 {
 		attrs = append(attrs, slog.Int("left_out_categories", line.leftOut))
 	}
+	attrs = append(attrs, line.emptied.attrs()...)
 	if line.usage != nil {
 		attrs = append(attrs, usageAttrs(*line.usage, line.costUSD)...)
 	}

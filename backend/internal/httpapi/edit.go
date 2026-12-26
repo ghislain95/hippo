@@ -58,8 +58,21 @@ func patchFromBody(body ItemPatch) editing.Patch {
 		IsPinned:             body.IsPinned,
 		Annotations:          changeOf(body.Annotations),
 		UserNote:             changeOf(body.UserNote),
+		UserNoteBases:        basesOf(body.UserNoteBases),
 		IsPrivate:            body.IsPrivate,
 	}
+}
+
+// basesOf are the notes a change may have started from, nil for none: an absent list stays absent.
+func basesOf(notes *[]nullable.Nullable[string]) *[]*string {
+	if notes == nil {
+		return nil
+	}
+	bases := make([]*string, len(*notes))
+	for i, note := range *notes {
+		bases[i] = changeOf(note).Value
+	}
+	return &bases
 }
 
 // changeOf is the store.Change of a nullable member: absent, null or its value.

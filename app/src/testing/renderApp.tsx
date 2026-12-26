@@ -603,7 +603,7 @@ export async function settle(ms = 400): Promise<void> {
   });
 }
 
-type Host = NonNullable<typeof screen.root>;
+export type Host = NonNullable<typeof screen.root>;
 type Queries = ReturnType<typeof within>;
 export type TabName = 'today' | 'library';
 

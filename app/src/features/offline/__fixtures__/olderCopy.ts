@@ -4,6 +4,7 @@
 // index held of the items, so the state stays the one the sync pages set (testing.md).
 import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 import { searchText } from '@/features/offline/searchText';
+import { indexedFiche } from '@/features/offline/webSupplement';
 
 import type { Item } from './builders';
 
@@ -16,11 +17,25 @@ async function hasTable(tx: CacheExecutor, name: string): Promise<boolean> {
 }
 
 /**
+ * Turns a copy of the current version back into a copy of version 13, as an app older than the
+ * requests of a note left it: each item as the server answered it, its requests included, and an index
+ * of its fiche and its supplement alone.
+ */
+export async function asVersion13(db: CacheDb): Promise<void> {
+  await indexAs(db, 13, (item) => indexedFiche({ ...item, requests: [] }));
+}
+
+/**
  * Turns a copy of the current version back into a copy of version 12, as an app older than the web
  * supplement left it: each item as the server answered it, its supplement included, and an index of
  * its fiche alone.
  */
 export async function asVersion12(db: CacheDb): Promise<void> {
+  await indexAs(db, 12, ({ fiche }) => (fiche ? searchText(fiche) : ''));
+}
+
+/** Leaves the copy to this version, what its index holds of the fiche of each item written by `text`. */
+async function indexAs(db: CacheDb, version: number, text: (item: Item) => string): Promise<void> {
   await db.write(async (tx) => {
     for (const items of ['items', 'next_items']) {
       if (!(await hasTable(tx, items))) {
@@ -28,14 +43,13 @@ export async function asVersion12(db: CacheDb): Promise<void> {
       }
       const rows = await tx.all<{ key: number; item: string }>(`SELECT key, item FROM ${items}`);
       for (const { key, item } of rows) {
-        const { fiche } = JSON.parse(item) as Item;
         await tx.run(`UPDATE ${items}_fts SET fiche = ? WHERE rowid = ?`, [
-          fiche ? searchText(fiche) : '',
+          text(JSON.parse(item) as Item),
           key,
         ]);
       }
     }
-    await tx.exec('PRAGMA user_version = 12');
+    await tx.exec(`PRAGMA user_version = ${version}`);
   });
 }
 

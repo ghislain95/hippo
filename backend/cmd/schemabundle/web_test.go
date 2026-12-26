@@ -91,6 +91,7 @@ func TestRunWeb(t *testing.T) {
 			"-prompt", promptFile, "-prompt-out", promptOutFile, "-edition", editionDir, "-edition-out", editionOutFile,
 			"-screen", screenDir, "-screen-out", screenOutFile, "-related", relatedDir, "-related-out", relatedOutFile,
 			"-web", web, "-web-out", webOut,
+			"-asked", askedDir, "-asked-out", askedOutFile, "-compare", compareDir, "-compare-out", compareOutFile,
 		}, more...)
 	}
 

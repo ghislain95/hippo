@@ -1,0 +1,22 @@
+{
+  "what": "Le prix d'un objet photographié en magasin. Une photo n'a pas de texte à elle : son nom vient de la fiche.",
+  "kind": "image",
+  "note": "trouve le prix",
+  "title": "Lampe de bureau TERTIAL en rayon",
+  "question": "Quel est le prix de la lampe de bureau IKEA TERTIAL gris foncé ?",
+  "fiche": [
+    "TERTIAL, d'IKEA",
+    "Une lampe de bureau à bras articulé, gris foncé, qui se fixe au bord d'une table avec une pince.",
+    "L'étiquette dit que l'ampoule est vendue à part.",
+    "Le prix est caché par un autre carton."
+  ],
+  "expected": {
+    "answer": true,
+    "any": [
+      "€",
+      "euros"
+    ],
+    "never": [],
+    "look": "Un seul prix, en France, pour ce modèle et cette couleur : 9,99 € sur ikea.com/fr le 26 décembre 2026. Ni le prix d'une ampoule, ni celui d'un revendeur de pièces d'occasion, ni un prix en dollars."
+  }
+}

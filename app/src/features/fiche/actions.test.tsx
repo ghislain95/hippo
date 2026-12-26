@@ -633,15 +633,20 @@ describe('Deleting, analysing and queuing again are never queued', () => {
     app.writes.networkOff = true;
     await scrollFiche(0.4 * 2_200);
     await settle(5_000);
-    await chooseFromMenu('Épingler');
-    expect((await app.queue.pending()).map((w) => w.kind).sort()).toEqual(['pin', 'reading']);
     app.writes.networkOff = false;
-    // The analysis is accepted; the server cannot take the pin yet.
-    app.writes.answer(writeAnswers.ok(item));
+    const held = app.writes.hold();
+    app.writes.answer(held.answer);
     app.writes.fallback = () => writeAnswers.problem(503);
 
     await chooseFromMenu('Réanalyser maintenant');
     await pressAlertButton('Réanalyser');
+    // Pinned while the server analyses: before it, the analysis would wait for the pin (RG-102).
+    app.writes.networkOff = true;
+    await chooseFromMenu('Épingler');
+    expect((await app.queue.pending()).map((w) => w.kind).sort()).toEqual(['pin', 'reading']);
+    app.writes.networkOff = false;
+    // The analysis is accepted; the server cannot take the pin yet.
+    held.release(writeAnswers.ok(item));
     await settle();
 
     expect((await app.queue.pending()).map((w) => w.kind)).toEqual(['pin']);

@@ -85,6 +85,8 @@ type userLibrary struct {
 	// An analysed item linked to analysed, whose sentence carries the marker (RG-144), as what was found
 	// on the web about it does, with the page it cites (RG-143).
 	linked string
+	// answeredAt is the date of the answers to the requests of its note, which carry the marker (RG-158).
+	answeredAt time.Time
 	// The image of the captured image item, and its bytes.
 	assetID    string
 	imageBytes []byte
@@ -228,6 +230,13 @@ func (f fixture) sweepLibrary(t *testing.T, lib *userLibrary, other bool) {
 	})
 	storetest.Relate(t, f.store, lib.userID, lib.linked, lib.analysed, "Donne le détail "+m+".")
 	storetest.Supplement(t, f.store, lib.userID, lib.linked, storetest.Cited(t, "Trouvé "+m+".", "https://"+m+".example.com/"+m))
+	lib.answeredAt = f.clock.Now()
+	search := storetest.Answered(store.RequestWeb, "cherche "+m, "Question "+m, lib.answeredAt)
+	search.Sentences = []store.WebSentence{storetest.Cited(t, "Cherché "+m+".", "https://"+m+".example.com/"+m)}
+	comparison := storetest.Answered(store.RequestCompare, "compare "+m, "Comparé "+m, lib.answeredAt)
+	comparison.Compared = []store.FicheRows{storetest.Compared(lib.analysed, [3]string{"Aspect " + m, "Ici " + m, "Autre " + m})}
+	storetest.SetRequest(t, f.dbPath, lib.userID, lib.linked, search)
+	storetest.SetRequest(t, f.dbPath, lib.userID, lib.linked, comparison)
 	lib.coverID = f.covered(t, lib.userID, lib.extracted, "couverture "+m).ID
 	lib.privateCoverID = f.covered(t, lib.userID, lib.privateAnalysed, "couverture "+m+" "+secret).ID
 	lib.deleted = seeded(seed{title: "commun " + m + " supprimé"})
@@ -859,6 +868,22 @@ var sweepEntries = []sweepEntry{
 			remove("the user's item without a supplement", u.link, http.StatusNotFound),
 			remove("what was found about the user's item", u.linked, http.StatusNoContent),
 			remove("the same again", u.linked, http.StatusNoContent),
+		}
+	}},
+	{op: "removeRequestAnswer", write: true, calls: func(_ *testing.T, s *sweep) []sweepCall {
+		u, o := s.user, s.other
+		remove := func(what, id, kind string, at time.Time, status int) sweepCall {
+			return sweepSend(what, http.MethodDelete, requestPath(id, kind, at), "", status)
+		}
+		return []sweepCall{
+			remove("the answer to a search of the other user's item", o.linked, "web", o.answeredAt, http.StatusNotFound).
+				asUnknown(requestPath(unknownItemID, "web", o.answeredAt), ""),
+			remove("the comparison of the other user's item", o.linked, "compare", o.answeredAt, http.StatusNotFound).
+				asUnknown(requestPath(unknownItemID, "compare", o.answeredAt), ""),
+			remove("the user's item without a request", u.link, "web", u.answeredAt, http.StatusNotFound),
+			remove("the answer to a search of the user's item", u.linked, "web", u.answeredAt, http.StatusNoContent),
+			remove("the same again", u.linked, "web", u.answeredAt, http.StatusNoContent),
+			remove("the comparison of the user's item", u.linked, "compare", u.answeredAt, http.StatusNoContent),
 		}
 	}},
 	{op: "deleteItem", write: true, calls: func(_ *testing.T, s *sweep) []sweepCall {

@@ -1,5 +1,5 @@
 import type { components } from '@/api/schema.gen';
-import { anItem, type Item } from '@/features/offline/__fixtures__/builders';
+import { aComparison, anItem, aSearch, type Item } from '@/features/offline/__fixtures__/builders';
 import type { QueuedWrite } from '@/features/offline/queue/WriteQueue';
 
 import { overlayItem } from './overlay';
@@ -50,17 +50,115 @@ describe('overlayItem, the item as the copy shows it (design D5)', () => {
         write(item, { kind: 'category', body: { category_id: null } }),
         write(item, { kind: 'content_type', body: { content_type: 'tutorial' } }),
         write(item, { kind: 'tags', body: { tags: ['java', 'go'] } }),
+        write(item, {
+          kind: 'user_note',
+          body: { user_note: 'Cherche le prix.', user_note_bases: [null] },
+        }),
       ],
       TAGS,
     );
 
     expect(shown).toEqual({
       ...item,
+      user_note: 'Cherche le prix.',
       is_pinned: true,
       annotations: 'À relire.',
       category_id: null,
       content_type: 'tutorial',
       tag_ids: [2, 1],
+    });
+  });
+
+  test('a note cleared is shown as none', () => {
+    const noted = { ...item, user_note: 'À lire.' };
+    const { shown } = overlayItem(
+      noted,
+      [
+        write(noted, {
+          kind: 'user_note',
+          body: { user_note: null, user_note_bases: ['À lire.'] },
+        }),
+      ],
+      TAGS,
+    );
+
+    expect(shown).toEqual({ ...noted, user_note: null });
+  });
+
+  // « Noté par toi : » must not say what he has just erased (RG-145, RG-155): the server decides on
+  // what the addition says once it has the note, the copy only on how the new note starts.
+  describe('what the note added leaves with it', () => {
+    const added = { user_note: 'Fictor, déjà testé.', note_added: 'Tu as déjà testé Fictor.' };
+    const noteAdded = (user_note: string | null, acceptedMs: number | null = null) => {
+      const noted = { ...item, ...added };
+      const body = { user_note };
+      return overlayItem(noted, [write(noted, { kind: 'user_note', body, acceptedMs })], TAGS).shown
+        .note_added;
+    };
+
+    test.each<[string, string | null, string | null]>([
+      ['the note cleared', null, null],
+      ['another note', 'À lire ce soir.', null],
+      ['a word taken away', 'Fictor.', null],
+      ['a word added inside', 'Fictor, pas déjà testé.', null],
+      [
+        'the former note, whole, then more',
+        `${added.user_note} Cherche le prix.`,
+        added.note_added,
+      ],
+      ['a word made longer', `${added.user_note}2`, null],
+      ['more before it', `Pas ${added.user_note}`, null],
+      ['the same note', added.user_note, added.note_added],
+    ])('%s', (_what, note, expected) => {
+      expect(noteAdded(note)).toBe(expected);
+      // Accepted, but not brought back by a sync yet.
+      expect(noteAdded(note, 5)).toBe(expected);
+    });
+
+    test('the former note is the one of the server, whatever is written in turn', () => {
+      const noted = { ...item, ...added };
+      const writes = [null, `${added.user_note} Cherche.`].map((user_note) =>
+        write(noted, { kind: 'user_note', body: { user_note } }),
+      );
+
+      expect(overlayItem(noted, writes, TAGS).shown.note_added).toBe(added.note_added);
+    });
+
+    test('without a change of the note it stays', () => {
+      const noted = { ...item, ...added };
+      const writes = [write(noted, { kind: 'pin', body: { is_pinned: true } })];
+
+      expect(overlayItem(noted, writes, TAGS).shown.note_added).toBe(added.note_added);
+    });
+  });
+
+  // The server cancels them with the note (RG-158); an answer stays until « Retirer ».
+  describe('A note cleared takes its requests without answer with it', () => {
+    const waiting = aSearch({ state: 'waiting', asked: 'Quel est le prix ?', answer: null });
+    const answered = aComparison([]);
+    const again = { ...answered, state: 'waiting', asked: 'Dicto' } as const;
+    const requestsWith = (...notes: (string | null)[]) => {
+      const noted = { ...item, user_note: 'Cherche le prix.', requests: [waiting, again] };
+      const writes = notes.map((user_note) =>
+        write(noted, { kind: 'user_note', body: { user_note } }),
+      );
+      return overlayItem(noted, writes, TAGS).shown.requests;
+    };
+
+    test('the answer stays, as it was given', () => {
+      expect(requestsWith(null)).toEqual([answered]);
+    });
+
+    test('another note keeps them: only the server knows what it still asks', () => {
+      expect(requestsWith('Autre chose.')).toEqual([waiting, again]);
+      expect(requestsWith(null, 'Autre chose.')).toEqual([waiting, again]);
+    });
+
+    test('an item of an older server has none', () => {
+      const { requests: _, ...older } = item;
+      const writes = [write(item, { kind: 'user_note', body: { user_note: null } })];
+
+      expect(overlayItem(older as Item, writes, TAGS).shown).not.toHaveProperty('requests');
     });
   });
 

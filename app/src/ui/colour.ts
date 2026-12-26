@@ -4,7 +4,10 @@ import tokens from './theme/tokens.json';
 /** A colour as the app's tokens and the server write it. */
 const HEX = /^#[0-9a-f]{6}$/i;
 
-/** The most a colour may tint a surface: beyond, a text on it loses its contrast (art-direction D3). */
+/**
+ * The most a colour may tint a surface: beyond, a text on it loses its contrast (art-direction D3), but
+ * for `notedGround`, where `text` alone is written.
+ */
 export const MAX_TINT = 0.08;
 
 const WHITE = '#FFFFFF';
@@ -61,6 +64,34 @@ export function categoryFill(colour: string | null | undefined): CategoryFill {
         curves: ink,
       }
     : { fill, on: ink, curves: WHITE };
+}
+
+/** The ochre of the art direction, the one of the palette that fills a surface. */
+const OCHRE = categoryFill(CATEGORY_PALETTE.find(({ name }) => name === 'Ocre')?.stored).fill;
+
+/** Beyond `MAX_TINT`, under which it is not seen on the page: `text` alone is written on it. */
+const NOTED_TINT = 0.2;
+
+/** The ground, on the page of a theme, of what the user adds to a fiche (RG-155): tinted ochre. */
+export function notedGround(page: string): string {
+  return mix(page, OCHRE, NOTED_TINT);
+}
+
+/** The ground and the edge of a card that stands apart from the others. */
+export type CardColours = { ground: string; edge: string };
+
+/** How much of its colour the edge of a tinted card takes: seen at a glance, quieter than a text. */
+const EDGE = 0.4;
+
+/** A card in a colour of the palette, light enough for every text of the theme. */
+export function tintedCard(
+  name: (typeof CATEGORY_PALETTE)[number]['name'],
+  scheme: 'light' | 'dark',
+): CardColours {
+  const { surface, accent } = tokens.colors[scheme];
+  const stored = CATEGORY_PALETTE.find((swatch) => swatch.name === name)?.stored;
+  const mark = categoryColour(stored, scheme, accent);
+  return { ground: tint(mark, surface), edge: mix(surface, mark, EDGE) };
 }
 
 /**

@@ -21,6 +21,9 @@ var extractionLabels = map[string]string{
 // noExtraction is the extraction label of a note and of an image.
 const noExtraction = "aucune"
 
+// noNote is what the message says of the capture note of an item that has none.
+const noNote = "aucune"
+
 // elementText returns the text block of the user message of item (design.md D5): the <element>
 // block, its lines in the order of the prompt contract, absent fields left out; then, for a
 // link with content or for a note, the <contenu> block; then, for a reel whose voice was read, its
@@ -32,23 +35,27 @@ const noExtraction = "aucune"
 //   - link: forme, url (without its user info), site, titre_original (unless it is still one that
 //     Hippo took from the address, RG-26, RG-154), extraction, contenu_tronqué, then the choices of
 //     the user and note_de_capture;
-//   - note: forme, extraction "aucune", the choices of the user; the note text is the content;
+//   - note: forme, extraction "aucune", the choices of the user, note_de_capture, which it never has; the
+//     note text is the content;
 //   - image: forme, extraction "aucune", the choices of the user, note_de_capture; its image
 //     follows the text block.
 //
 // The choices of the user are type_choisi, the key of the type, and catégorie_choisie, the id of
 // the main category, each only when they corrected it by hand (RG-60).
 //
-// The site and the title are written on one line, so that a page cannot write a line of its own; the
-// note de capture stays as written, last of the block. Nothing is escaped: the prompt treats the block as data.
+// The site and the title are written on one line, so that a page cannot write a line of its own. Every
+// value and every block is neutralised, so that it cannot write a tag of the message nor a choice of the user
+// either (capture-note design D5), but the note de capture: it commands, so it stays as written, last of the
+// block. Without one, that line says so: no other text can then pass for it.
 func elementText(item store.AnalysisQueueItem, src store.ItemSources) (string, error) {
 	var b strings.Builder
-	line := func(key, value string) {
+	asWritten := func(key, value string) {
 		b.WriteString(key)
 		b.WriteString(": ")
 		b.WriteString(value)
 		b.WriteByte('\n')
 	}
+	line := func(key, value string) { asWritten(key, neutralised(value)) }
 	chosen := func() {
 		if item.ChosenType != nil {
 			line("type_choisi", *item.ChosenType)
@@ -57,10 +64,12 @@ func elementText(item store.AnalysisQueueItem, src store.ItemSources) (string, e
 			line("catégorie_choisie", strconv.FormatInt(*item.ChosenCategoryID, 10))
 		}
 	}
-	captureNote := func() {
-		if item.UserNote != nil && *item.UserNote != "" {
-			line("note_de_capture", *item.UserNote)
+	captureNote := func(note *string) {
+		if note == nil || *note == "" {
+			asWritten("note_de_capture", noNote)
+			return
 		}
+		asWritten("note_de_capture", *note)
 	}
 	var body, spoken, written, shown *string
 	b.WriteString("<element>\n")
@@ -85,18 +94,19 @@ func elementText(item store.AnalysisQueueItem, src store.ItemSources) (string, e
 		}
 		line("contenu_tronqué", map[bool]string{true: "oui", false: "non"}[item.ContentTruncated])
 		chosen()
-		captureNote()
+		captureNote(item.UserNote)
 		body, spoken, written, shown = src.Content, src.Transcript, src.ScreenText, src.ScreenShown
 	case capture.KindNote:
 		line("forme", capture.KindNote)
 		line("extraction", noExtraction)
 		chosen()
+		captureNote(nil)
 		body = item.UserNote
 	case capture.KindImage:
 		line("forme", capture.KindImage)
 		line("extraction", noExtraction)
 		chosen()
-		captureNote()
+		captureNote(item.UserNote)
 	default:
 		// Fail closed: a form the prompt does not describe is not sent.
 		return "", fmt.Errorf("item message: unknown kind %q", item.Kind)
@@ -107,7 +117,7 @@ func elementText(item store.AnalysisQueueItem, src store.ItemSources) (string, e
 		text *string
 	}{{"contenu", body}, {"transcription", spoken}, {"ecran_ecrit", written}, {"ecran_montre", shown}} {
 		if block.text != nil && *block.text != "" {
-			b.WriteString("\n<" + block.tag + ">\n" + *block.text + "\n</" + block.tag + ">")
+			b.WriteString("\n<" + block.tag + ">\n" + neutralised(*block.text) + "\n</" + block.tag + ">")
 		}
 	}
 	return b.String(), nil
@@ -115,8 +125,9 @@ func elementText(item store.AnalysisQueueItem, src store.ItemSources) (string, e
 
 // completionText returns the text of the message of a second pass on item (docs/prompt/
 // system-prompt.md, « Message utilisateur : la seconde passe »): the blocks of elementText,
-// then <fiche_actuelle>, the stored values of the item, and <passages_manquants>, one line per
-// passage. Like the content, the fiche and the passages are data: nothing is escaped.
+// then <fiche_actuelle>, the stored values of the item, with what its capture note left out when there is
+// some (RG-155), and <passages_manquants>, one line per passage. Like the content, the title, the fiche
+// and the passages are neutralised: the stored fiche holds the tags of its source.
 func completionText(item store.CompletionItem, passages []string) (string, error) {
 	if source, ok := sourceOf(item.AnalysisQueueItem, item.Sources()); !ok || !source.HasText() || len(passages) == 0 {
 		return "", errors.New("item message: a second pass needs a link or a note, its text and a missing passage")
@@ -134,11 +145,14 @@ func completionText(item store.CompletionItem, passages []string) (string, error
 	if len(item.Tags) >= minTags { // the schema asks for as many
 		b.WriteString("tags: " + strings.Join(item.Tags, ", ") + "\n")
 	}
-	b.WriteString("titre: " + oneLine.Replace(item.Title) + "\nfiche: ")
-	b.Write(item.FicheJSON)
+	b.WriteString("titre: " + neutralised(oneLine.Replace(item.Title)) + "\n")
+	if item.NoteLeftOut != nil {
+		b.WriteString("laissé_de_côté: " + neutralised(oneLine.Replace(*item.NoteLeftOut)) + "\n")
+	}
+	b.WriteString("fiche: " + neutralised(string(item.FicheJSON)))
 	b.WriteString("\n</fiche_actuelle>\n<passages_manquants>\n")
 	for _, passage := range passages {
-		b.WriteString("- " + strings.TrimSpace(oneLine.Replace(passage)) + "\n")
+		b.WriteString("- " + strings.TrimSpace(neutralised(oneLine.Replace(passage))) + "\n")
 	}
 	b.WriteString("</passages_manquants>")
 	return b.String(), nil

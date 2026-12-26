@@ -10,14 +10,16 @@ import (
 )
 
 // This file guards the web searches about an item, and counts what they cost (RG-12, RG-81, RG-105,
-// RG-143, web-supplement design D6, D7). Its bounds and its caps are constants: no caller can pass others.
+// RG-143, web-supplement design D6, D7), those that a capture note asks for too (RG-158, capture-note design
+// D18). Its bounds and its caps are constants: no caller can pass others.
 const (
-	// MaxWebSearchesPerDay is the most a user has in 24 hours, among those that may have been billed.
+	// MaxWebSearchesPerDay is the most a user has in 24 hours, among those that may have been billed and that
+	// no capture note asked for.
 	MaxWebSearchesPerDay = 10
 	// MaxWebSearchesPerAnalysis is the most one analysis of an item brings, whatever became of them: a
-	// request always refused does not block the queue.
+	// request always refused does not block the queue. The search that its note asks for has as many of its own.
 	MaxWebSearchesPerAnalysis = 2
-	// MaxWebSpendUSD is what the web searches of a user may cost in a month.
+	// MaxWebSpendUSD is what the web searches of a user may cost in a month, requested ones included.
 	MaxWebSpendUSD = 3.0
 	// KeptForAnalysesUSD is the end of the monthly budget that no web search may touch: a capture is
 	// still analysed once the web has stopped.
@@ -46,12 +48,16 @@ type NewWebCall struct {
 	Model      string
 	MaxCostUSD float64   // the highest it can cost, its searches included
 	SentAt     time.Time // within the month of the limits
+	// Asked is the request of the capture note that the search answers, nil for a question of the content.
+	Asked *AskedRequest
 }
 
 func (c NewWebCall) valid(limits SpendLimits) error {
 	switch {
 	case c.ItemID == "" || c.AnalyzedAt.IsZero() || c.Question == "" || c.Model == "":
 		return errors.New("an item, its analysis, its question and a model are required")
+	case c.Asked != nil && !c.Asked.of(RequestWeb, Compared{ID: c.ItemID, AnalyzedAt: c.AnalyzedAt}):
+		return errors.New("a request of the item to search the web is required")
 	case !isCost(c.MaxCostUSD) || c.MaxCostUSD == 0:
 		return errors.New("the highest cost must be a positive number")
 	case math.IsNaN(limits.BudgetUSD):
@@ -65,8 +71,9 @@ func (c NewWebCall) valid(limits SpendLimits) error {
 // ReserveWebSearch records call for userID with its highest cost, and returns its id: the title, the
 // question and the fiche of the item may then leave, once. It is the last reading of the item before
 // that, in the write transaction that lets them leave (RG-12, RG-81, RG-90). It refuses, in this order:
-// what readSearched refuses; with ErrWebAsksOther an item whose question or capture note changed since
-// the request was built, which was checked against that note (RG-92); with ErrWebOfDay and
+// what readSearched refuses, or readAsked for a search that a capture note asks for; with ErrWebAsksOther
+// an item whose question or capture note changed since the request was built, which was checked against
+// that note (RG-92); with ErrWebOfDay and
 // ErrWebOfAnalysis a search over its bounds; with ErrWebCap one that could make the web searches of the
 // month pass MaxWebSpendUSD; with ErrWebBudget one that could bring the month's spend to
 // KeptForAnalysesUSD of the budget, to the micro-dollar. A refusal, like any other error, writes
@@ -81,25 +88,38 @@ func (s *Store) ReserveWebSearch(ctx context.Context, userID string, call NewWeb
 	}
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
 
-	now, err := readSearched(ctx, tx, userID, call.ItemID, call.AnalyzedAt)
-	if err != nil {
+	if err := readToSearch(ctx, tx, userID, call); err != nil {
 		return 0, fmt.Errorf("reserve web search: %w", err)
-	}
-	if now.question == nil || *now.question != call.Question || !sameNote(now.note, call.Note) {
-		return 0, fmt.Errorf("reserve web search: %w", ErrWebAsksOther)
 	}
 	if err := webLimits(ctx, tx, userID, call, limits); err != nil {
 		return 0, fmt.Errorf("reserve web search: %w", err)
 	}
 	if err := tx.QueryRowContext(ctx,
-		`INSERT INTO web_calls (user_id, item_id, analyzed_at, model, cost_usd, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
-		userID, call.ItemID, call.AnalyzedAt.UTC().Format(TimeLayout), call.Model, call.MaxCostUSD, call.SentAt.UTC().Format(TimeLayout)).Scan(&id); err != nil {
+		`INSERT INTO web_calls (user_id, item_id, analyzed_at, model, cost_usd, created_at, asked) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		userID, call.ItemID, call.AnalyzedAt.UTC().Format(TimeLayout), call.Model, call.MaxCostUSD, call.SentAt.UTC().Format(TimeLayout),
+		boolInt(call.Asked != nil)).Scan(&id); err != nil {
 		return 0, fmt.Errorf("reserve web search: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, fmt.Errorf("reserve web search: %w", err)
 	}
 	return id, nil
+}
+
+// readToSearch reads again inside tx what call asks about, and the note that it was checked against.
+func readToSearch(ctx context.Context, tx *sql.Tx, userID string, call NewWebCall) error {
+	if call.Asked != nil {
+		note, err := readAsked(ctx, tx, userID, *call.Asked)
+		if err == nil && !sameNote(note, call.Note) {
+			return ErrWebAsksOther
+		}
+		return err
+	}
+	now, err := readSearched(ctx, tx, userID, call.ItemID, call.AnalyzedAt)
+	if err == nil && (now.question == nil || *now.question != call.Question || !sameNote(now.note, call.Note)) {
+		return ErrWebAsksOther
+	}
+	return err
 }
 
 func sameNote(one, other *string) bool {
@@ -110,18 +130,21 @@ func sameNote(one, other *string) bool {
 }
 
 // webLimits refuses a call over the bounds, the cap or the budget of the web searches of userID, inside
-// tx. The sums are rounded to the micro-dollar, not compared as floats that may miss a limit by a hair.
+// tx. A request has its own bound and none of the day (RG-158); the cap and the budget are those of every
+// call. The sums are rounded to the micro-dollar, not compared as floats that may miss a limit by a hair.
 func webLimits(ctx context.Context, tx *sql.Tx, userID string, call NewWebCall, limits SpendLimits) error {
 	var (
 		ofDay, ofAnalysis int
 		web               float64
 	)
 	if err := tx.QueryRowContext(ctx,
-		`SELECT COUNT(*) FILTER (WHERE created_at > ?1 AND cost_usd > 0), COUNT(*) FILTER (WHERE item_id = ?2 AND analyzed_at = ?3),
+		`SELECT COUNT(*) FILTER (WHERE created_at > ?1 AND cost_usd > 0 AND asked = 0),
+		        COUNT(*) FILTER (WHERE item_id = ?2 AND analyzed_at = ?3 AND asked = ?7),
 		        COALESCE(SUM(cost_usd) FILTER (WHERE created_at >= ?4 AND created_at < ?5), 0)
 		   FROM web_calls WHERE user_id = ?6`,
 		call.SentAt.Add(-24*time.Hour).UTC().Format(TimeLayout), call.ItemID, call.AnalyzedAt.UTC().Format(TimeLayout),
-		limits.From.UTC().Format(TimeLayout), limits.To.UTC().Format(TimeLayout), userID).Scan(&ofDay, &ofAnalysis, &web); err != nil {
+		limits.From.UTC().Format(TimeLayout), limits.To.UTC().Format(TimeLayout), userID, boolInt(call.Asked != nil)).
+		Scan(&ofDay, &ofAnalysis, &web); err != nil {
 		return fmt.Errorf("count the web searches: %w", err)
 	}
 	month, err := monthSpend(ctx, tx, userID, limits.From, limits.To)
@@ -129,7 +152,7 @@ func webLimits(ctx context.Context, tx *sql.Tx, userID string, call NewWebCall, 
 		return err
 	}
 	switch {
-	case ofDay >= MaxWebSearchesPerDay:
+	case call.Asked == nil && ofDay >= MaxWebSearchesPerDay:
 		return ErrWebOfDay
 	case ofAnalysis >= MaxWebSearchesPerAnalysis:
 		return ErrWebOfAnalysis

@@ -67,6 +67,10 @@ var (
 	}
 )
 
+// notedInput is linkInput with a capture note that leaves out, adds, and asks a search and a comparison.
+var notedInput = linkInput.with("content", "Le vinaigre blanc chaud dissout le calcaire. Laisser agir 15 minutes. Le vinaigre de cidre sent moins fort.").
+	with("user_note", "Sans le cidre. Nino en a un bidon de 5 litres. Cherche le prix du vinaigre et compare avec Parlotte.")
+
 // writeCase writes the folder of a case, and files beside its two JSON files.
 func writeCase(t *testing.T, folder, name string, input, expected object, files map[string][]byte) {
 	t.Helper()

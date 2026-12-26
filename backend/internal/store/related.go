@@ -198,26 +198,11 @@ func relationState(ctx context.Context, db querier, userID, olderID, newerID str
 func readPair(ctx context.Context, tx *sql.Tx, userID string, older, newer Compared) (state string, err error) {
 	var last string // the last of the two analyses
 	for _, c := range []Compared{older, newer} {
-		var (
-			private, linkOnly bool
-			analysed          sql.Null[string]
-		)
-		err := tx.QueryRowContext(ctx,
-			`SELECT is_private, link_only, analyzed_at FROM items
-			 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`, userID, c.ID).Scan(&private, &linkOnly, &analysed)
-		switch {
-		case errors.Is(err, sql.ErrNoRows):
-			return "", ErrNotFound
-		case err != nil:
-			return "", fmt.Errorf("read an item compared: %w", err)
-		case private:
-			return "", ErrPrivate
-		case linkOnly:
-			return "", ErrLinkOnly
-		case !analysed.Valid || analysed.V != c.AnalyzedAt.UTC().Format(TimeLayout):
-			return "", ErrAnalyzedAgain
+		analysed, err := readCompared(ctx, tx, userID, c)
+		if err != nil {
+			return "", err
 		}
-		last = max(last, analysed.V)
+		last = max(last, analysed)
 	}
 	state, decidedAt, err := relationState(ctx, tx, userID, older.ID, newer.ID)
 	switch {
@@ -231,6 +216,32 @@ func readPair(ctx context.Context, tx *sql.Tx, userID string, older, newer Compa
 	return state, nil
 }
 
+// readCompared reads the item c of userID again inside tx, and returns the date of its analysis as stored. Its
+// error says what keeps its fiche from leaving, or from giving anything to an answer: ErrNotFound,
+// ErrPrivate, ErrLinkOnly or ErrAnalyzedAgain, as readPair tells them.
+func readCompared(ctx context.Context, tx *sql.Tx, userID string, c Compared) (analysed string, err error) {
+	var (
+		private, linkOnly bool
+		at                sql.Null[string]
+	)
+	err = tx.QueryRowContext(ctx,
+		`SELECT is_private, link_only, analyzed_at FROM items
+		 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`, userID, c.ID).Scan(&private, &linkOnly, &at)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return "", ErrNotFound
+	case err != nil:
+		return "", fmt.Errorf("read an item compared: %w", err)
+	case private:
+		return "", ErrPrivate
+	case linkOnly:
+		return "", ErrLinkOnly
+	case !at.Valid || at.V != c.AnalyzedAt.UTC().Format(TimeLayout):
+		return "", ErrAnalyzedAgain
+	}
+	return at.V, nil
+}
+
 // PairWithdrawn tells whether err says that two items may not be compared any more, one of them having
 // changed since they were read, rather than a failure of the database.
 func PairWithdrawn(err error) bool {
@@ -239,9 +250,10 @@ func PairWithdrawn(err error) bool {
 }
 
 // madePrivate applies to the item itemID of userID, just made private inside tx, what its privacy
-// takes away: a queued reanalysis (RG-14), and its links, both items coming in the next sync (RG-144).
-// The three writers of the privacy call it, so that no sentence drawn from a private item stays in the
-// fiche of another one. Its pairs stay, without link: public again, the item is linked by a new analysis
+// takes away: a queued reanalysis (RG-14), the requests of its note that wait (RG-158), its links, and what
+// its fiche gave to the comparisons of other items, these items coming in the next sync (RG-144). The three
+// writers of the privacy call it, so that no sentence drawn from a private item stays in the fiche of
+// another one. Its pairs stay, without link: public again, the item is linked by a new analysis
 // only, and the answer of a comparison that has left makes no link (readPair). The revision of the item
 // itself is its caller's.
 func madePrivate(ctx context.Context, tx *sql.Tx, userID, itemID string, now time.Time) error {
@@ -258,27 +270,38 @@ func madePrivate(ctx context.Context, tx *sql.Tx, userID, itemID string, now tim
 	if err := pairsWait(ctx, tx, userID, itemID, nil, now); err != nil {
 		return err
 	}
-	return advanceItems(ctx, tx, userID, linked, now)
-}
-
-// dropRelations deletes every pair of the item itemID of userID, just deleted inside tx, and brings in
-// the next sync each other item that loses a link. The revision of the item itself is its caller's.
-func dropRelations(ctx context.Context, tx *sql.Tx, userID, itemID string, now time.Time) error {
-	linked, err := linkedWith(ctx, tx, userID, itemID)
+	if err := cancelWaitingRequests(ctx, tx, userID, itemID, now); err != nil {
+		return err
+	}
+	compared, err := leaveComparisons(ctx, tx, userID, itemID, now)
 	if err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM related_items WHERE user_id = ? AND (older_id = ? OR newer_id = ?)`,
-		userID, itemID, itemID); err != nil {
-		return fmt.Errorf("delete the links of item %s: %w", itemID, err)
+	again, err := askAgain(ctx, tx, userID, itemID, now)
+	if err != nil {
+		return err
 	}
-	return advanceItems(ctx, tx, userID, linked, now)
+	return advanceItems(ctx, tx, userID, slices.Concat(linked, compared, again), now)
 }
 
-// advanceItems gives each item of ids of userID a revision of its own inside tx, for a change of what
-// it answers that is no column of its row.
+// dropRelations deletes every pair of the item itemID of userID, just deleted inside tx, and returns the
+// other items that lose a link: their revision is its caller's.
+func dropRelations(ctx context.Context, tx *sql.Tx, userID, itemID string) ([]string, error) {
+	linked, err := linkedWith(ctx, tx, userID, itemID)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM related_items WHERE user_id = ? AND (older_id = ? OR newer_id = ?)`,
+		userID, itemID, itemID); err != nil {
+		return nil, fmt.Errorf("delete the links of item %s: %w", itemID, err)
+	}
+	return linked, nil
+}
+
+// advanceItems gives each item of ids of userID a revision of its own inside tx, one even when ids names it
+// twice, for a change of what it answers that is no column of its row.
 func advanceItems(ctx context.Context, tx *sql.Tx, userID string, ids []string, now time.Time) error {
-	for _, id := range ids {
+	for _, id := range slices.Compact(slices.Sorted(slices.Values(ids))) {
 		seq, err := nextChangeSeq(ctx, tx)
 		if err != nil {
 			return err

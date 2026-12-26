@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
 	"github.com/ghislain95/hippo/backend/internal/capture"
@@ -98,6 +99,14 @@ func (r WebRequest) Read(answer Result) WebReading {
 			continue
 		}
 		sentence, copied, class := r.sentence(line)
+		if class == WebOutside || class == WebForm { // out of its form with the sentence before it
+			if before, own, ok := line.restated(); ok {
+				if alone, _, refused := r.sentence(own); refused == "" {
+					reading.Dropped = append(reading.Dropped, DroppedLine{Text: before.String(), Class: WebUncited})
+					sentence, copied, class = alone, nil, ""
+				}
+			}
+		}
 		if class != "" {
 			reading.Dropped = append(reading.Dropped, DroppedLine{Text: text, Class: class})
 			continue
@@ -143,6 +152,32 @@ func webLines(blocks []TextBlock) []webLine {
 		}
 	}
 	return lines
+}
+
+// restated cuts l between a sentence that cites nothing and the whole French sentence that says it again
+// after it, on the same line, with its citation: the AI wrote its sentence, then the passage in French. That
+// one is a sentence of the answer as any other. Both start by the same name, which the page writes and which is
+// the subject of the second, understood alone. The first ends by a word or a final point: a dash, a bracket or
+// a colon may hold a condition of the second. ok is false when l is no such line.
+func (l webLine) restated() (before, own webLine, ok bool) {
+	at := slices.IndexFunc(l, func(part webPart) bool { return len(part.Citations) > 0 })
+	if at < 1 {
+		return nil, nil, false
+	}
+	before, own = l[:at], l[at:]
+	first, second := before.String(), own.String()
+	last, _ := utf8.DecodeLastRuneInString(first)
+	if !unicode.IsLetter(last) && !unicode.IsDigit(last) && !endsWithPoint(first) || !isWhole(second) || !isFrench(second) {
+		return nil, nil, false
+	}
+	var page []string
+	for _, part := range own {
+		for _, c := range part.Citations {
+			page = append(page, c.PageTitle, c.CitedText)
+		}
+	}
+	_, ok = finished(first, second)
+	return before, own, ok && !conditional.MatchString(first) && factcheck.SameSubject(first, second, strings.Join(page, "\n"))
 }
 
 func saysSomething(text string) bool {

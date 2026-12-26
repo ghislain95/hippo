@@ -50,6 +50,12 @@ final class ShareModel {
     set { flow?.userNote = newValue }
   }
 
+  var starters: [NoteStarter] { flow?.starters ?? [] }
+
+  func add(_ starter: NoteStarter) {
+    flow?.add(starter)
+  }
+
   var noteText: String {
     get { flow?.noteText ?? "" }
     set { flow?.noteText = newValue }

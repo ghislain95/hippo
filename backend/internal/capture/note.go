@@ -3,6 +3,8 @@ package capture
 import (
 	"fmt"
 	"regexp"
+	"slices"
+	"strings"
 	"time"
 )
 
@@ -30,16 +32,88 @@ func MergeNote(existing *string, note, day string) (*string, bool) {
 	return &merged, true
 }
 
-// noteEntries splits a note into its first note and the texts of its dated entries.
-func noteEntries(note string) []string {
-	separators := noteSeparator.FindAllStringIndex(note, -1)
-	entries := make([]string, 0, len(separators)+1)
-	start := 0
-	for _, separator := range separators {
-		entries = append(entries, note[start:separator[0]])
-		start = separator[1]
+// RebaseNote returns the note of an item that its user changed to note, nil for none, when stored is the one
+// it has now and bases are those the change may have started from (capture-note design D21): the client does
+// not know which of its former changes arrived. What sharing the link again added since (RG-04) stays after
+// the new note, dated day when it was the first one; a note changed otherwise since is replaced, but never
+// erased, since the user did not see it. The same change made twice applies once.
+func RebaseNote(stored *string, bases []*string, note *string, day string) *string {
+	if stored == nil || note != nil && *stored == *note {
+		return note
 	}
-	return append(entries, note[start:])
+	base := baseOf(*stored, bases)
+	switch {
+	case base != nil && *base == *stored:
+		return note
+	case base == nil && note == nil:
+		return stored
+	case base == nil && slices.Contains(bases, nil): // no note then: any one there now came since
+		return firstNote(*note, *stored, day)
+	case note == nil:
+		since, _ := sharedSince(*base, *stored)
+		first := strings.TrimPrefix(since, "\n\n")
+		return &first
+	}
+	_, applied := sharedSince(*note, *stored)
+	if base != nil {
+		// When the user wrote a dated entry too, base would take it for one shared since.
+		if _, grown := sharedSince(*base, *note); !grown || !applied {
+			since, _ := sharedSince(*base, *stored)
+			both := *note + since
+			return &both
+		}
+	}
+	if applied {
+		return stored
+	}
+	return note
+}
+
+// baseOf returns the longest of bases that stored is, or that sharing the link again made longer, nil without
+// any.
+func baseOf(stored string, bases []*string) *string {
+	var from *string
+	for _, base := range bases {
+		if base == nil || from != nil && len(*from) >= len(*base) {
+			continue
+		}
+		if _, longer := sharedSince(*base, stored); longer || stored == *base {
+			from = base
+		}
+	}
+	return from
+}
+
+// firstNote returns note followed by stored, which was shared before note arrived: dated day, unless it is
+// already, or follows note since the same change came before.
+func firstNote(note, stored, day string) *string {
+	since := "\n\n" + stored
+	if strings.HasPrefix(stored, note+"\n\n") {
+		return &stored
+	}
+	if _, dated := sharedSince("", since); !dated {
+		since = "\n\n" + day + " — " + stored
+	}
+	both := note + since
+	return &both
+}
+
+// sharedSince returns the dated entries that follow note in stored, and whether stored is note followed by
+// such entries, one at least.
+func sharedSince(note, stored string) (entries string, ok bool) {
+	entries, ok = strings.CutPrefix(stored, note)
+	at := noteSeparator.FindStringIndex(entries)
+	return entries, ok && at != nil && at[0] == 0
+}
+
+// noteEntries splits a note into its first note and the texts of its dated entries. Erasing what came before
+// leaves a dated entry first (RebaseNote): such a first note counts with its date, and without it.
+func noteEntries(note string) []string {
+	entries := noteSeparator.Split(note, -1)
+	if dated := noteSeparator.Split("\n\n"+note, -1); dated[0] == "" {
+		entries = append(entries, dated[1])
+	}
+	return entries
 }
 
 // LoadParis loads the Paris time zone. The binary embeds the time zone database (time/tzdata
@@ -53,7 +127,7 @@ func LoadParis() (*time.Location, error) {
 	return loc, nil
 }
 
-// dayIn is the calendar day of now in loc, as YYYY-MM-DD.
-func dayIn(now time.Time, loc *time.Location) string {
+// DayIn is the calendar day of now in loc, as YYYY-MM-DD.
+func DayIn(now time.Time, loc *time.Location) string {
 	return now.In(loc).Format(time.DateOnly)
 }

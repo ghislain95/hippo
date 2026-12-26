@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
 	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/naming"
 	"github.com/ghislain95/hippo/backend/internal/store"
@@ -21,6 +22,10 @@ const MaxManualTags = 5
 // generated decoder does not check: a bound against an absurd body, not a rule of the product, which
 // sets no limit (RG-50).
 const maxSecondaryCategories = 50
+
+// maxNoteBases bounds the notes a change may have started from (ItemPatch.user_note_bases), which the
+// generated decoder does not check either.
+const maxNoteBases = 20
 
 // contentTypeKeyPattern is the pattern of ContentTypeKey in api/openapi.yaml, which the
 // generated decoder does not check.
@@ -36,7 +41,10 @@ type Patch struct {
 	IsPinned             *bool
 	Annotations          store.Change[string]
 	UserNote             store.Change[string]
-	IsPrivate            *bool
+	// UserNoteBases are the notes that UserNote may have been written from, nil for none, in the order of the
+	// changes; refused without it.
+	UserNoteBases *[]*string
+	IsPrivate     *bool
 }
 
 // members are the names of the members the patch carries, in the order of the contract.
@@ -53,6 +61,7 @@ func (p Patch) members() []string {
 		{"is_pinned", p.IsPinned != nil},
 		{"annotations", p.Annotations.Set},
 		{"user_note", p.UserNote.Set},
+		{"user_note_bases", p.UserNoteBases != nil},
 		{"is_private", p.IsPrivate != nil},
 	} {
 		if m.present {
@@ -64,17 +73,27 @@ func (p Patch) members() []string {
 
 // Edit applies p to the item itemID of userID, all or nothing (E4-03, edit-and-delete design
 // D2, D4), and returns the item as stored. The shape is checked first (*ValidationError: no
-// member, malformed content type key, too many other categories or an id below 1 among them), then
-// the tags (ErrInvalidTag, ErrTooManyTags); the annotations and the note are trimmed, blank clearing
-// them (RG-09, RG-78). The store refuses an unknown item (store.ErrNotFound), content type
-// (store.ErrUnknownContentType) or category (store.ErrUnknownCategory), other categories without a
-// main one (store.ErrNoMainCategory) and a note emptied (ErrEmptyNote), and records the corrections
-// (RG-60). Until the item is first analysed, a new note recomputes its provisional title (RG-26).
-// Nothing is queued for analysis (RG-63).
+// member, no base, too many, or one without a note, malformed content type key, too many other categories
+// or an id below 1 among them), then the tags (ErrInvalidTag, ErrTooManyTags); the annotations and the note
+// are trimmed, blank clearing them (RG-09, RG-78). The store refuses an unknown item (store.ErrNotFound),
+// content type (store.ErrUnknownContentType) or category (store.ErrUnknownCategory), other categories
+// without a main one (store.ErrNoMainCategory) and a note emptied (ErrEmptyNote), and records the
+// corrections (RG-60). With the notes it may have been written from, a new note keeps after it what sharing the link
+// again added since (RG-04, capture.RebaseNote). Until the item is first analysed, a new
+// note recomputes its provisional title (RG-26). A new note that no longer says what the former one added,
+// or that loses a word of it, takes it away (RG-155). Nothing is queued for analysis (RG-63).
 func (s *Service) Edit(ctx context.Context, userID, itemID string, p Patch) (store.Item, error) {
 	members := p.members()
 	if len(members) == 0 {
 		return store.Item{}, &ValidationError{Field: "body", Reason: "no member"}
+	}
+	if p.UserNoteBases != nil {
+		if n := len(*p.UserNoteBases); n == 0 || n > maxNoteBases {
+			return store.Item{}, &ValidationError{Field: "user_note_bases", Reason: "none, or too many"}
+		}
+		if !p.UserNote.Set {
+			return store.Item{}, &ValidationError{Field: "user_note_bases", Reason: "without user_note"}
+		}
 	}
 	if p.ContentType != nil && !contentTypeKeyPattern.MatchString(*p.ContentType) {
 		return store.Item{}, &ValidationError{Field: "content_type", Reason: "malformed key"}
@@ -99,6 +118,17 @@ func (s *Service) Edit(ctx context.Context, userID, itemID string, p Patch) (sto
 		ProvisionalTitle: func(kind string, note *string, createdAt time.Time) (string, bool) {
 			return ProvisionalTitle(kind, note, createdAt, s.paris)
 		},
+		SaysAddition: factcheck.StillSays,
+		StillAsks:    factcheck.StillAsks,
+	}
+	if p.UserNoteBases != nil {
+		note, bases := edit.UserNote.Value, make([]*string, len(*p.UserNoteBases))
+		for i, base := range *p.UserNoteBases {
+			bases[i] = trimmed(store.Change[string]{Set: true, Value: base}).Value
+		}
+		edit.RebaseNote = func(stored *string, now time.Time) *string {
+			return capture.RebaseNote(stored, bases, note, capture.DayIn(now, s.paris))
+		}
 	}
 	if p.Tags != nil {
 		tags, err := NormalizeTags(*p.Tags)

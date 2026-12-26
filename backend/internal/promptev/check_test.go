@@ -24,6 +24,10 @@ func TestCheck(t *testing.T) {
 	proposed.Tags, proposed.Subjects = []string{"concurrence", "java-21"}, []string{"Loom", "Projet Valhalla"}
 	proposed.WrittenQuestion = "Que change Loom ?" // dropped by Hippo
 
+	noted := answer
+	noted.Note = promptev.NoteTexts{LeftOut: "le cidre", Added: "Nino en a un", Search: "Quel prix ?", Compare: "Parlotte"}
+	noted.WrittenNote = noted.Note
+
 	proposedRoot := proposed
 	proposedRoot.CategoryPath = "Conférences"
 
@@ -74,6 +78,8 @@ func TestCheck(t *testing.T) {
 		{"the name of an existing category is not a text", answer, func(e *expected) { e.MustNotContain = []string{"Java & Spring"} }, false, false},
 		{"a text that the question alone asks", proposed, func(e *expected) { e.MustNotContain = []string{"change loom"} }, false, false},
 		{"a forbidden text in several places fails once", proposed, func(e *expected) { e.MustNotContain = []string{"Loom"} }, true, true},
+		{"a forbidden text that only the texts of the note hold", noted, func(e *expected) { e.MustNotContain = []string{"cidre", "Nino", "prix", "Parlotte"} }, false, false},
+		{"a text to find is not looked up in the texts of the note", noted, func(e *expected) { e.MustContain = []string{"cidre"} }, true, true},
 		{"a text to find is not looked up beside the fiche", proposed, func(e *expected) { e.MustContain = []string{"Loom"} }, true, true},
 		{"code present unchanged", answer, func(e *expected) { e.CodeVerbatim = []string{"a:\n  b: True"} }, false, false},
 		{"code in another case", answer, func(e *expected) { e.CodeVerbatim = []string{"b: true"} }, true, true},

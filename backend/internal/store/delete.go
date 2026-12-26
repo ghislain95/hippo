@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -27,8 +28,9 @@ type DeletedCover struct{ ID, Path string }
 // that comes back for it still finds a deleted row. Its tags, other categories, subjects, asset rows, cover,
 // extraction attempt and capture ids are deleted after the tombstone is written, so that the search index triggers
 // leave it out: the same link or a replayed capture then creates a new item (RG-04, RG-08). Its pairs
-// with other items are deleted too, and the items it was linked to come in the next sync (RG-144); what
-// its comparisons and its web searches cost stays in the month's spend.
+// with other items are deleted too, with the requests of its note and what it gave to the comparisons of
+// other items (RG-158), and the items it was linked to or compared with at their request come in the next
+// sync (RG-144); what its comparisons and its web searches cost stays in the month's spend.
 //
 // It returns the deleted asset rows and cover; their files are still on disk, and the caller removes them
 // after the commit: a crash in between leaves orphan files, never a row without file. An item
@@ -77,7 +79,7 @@ func (s *Store) DeleteItem(ctx context.Context, userID, itemID string) (DeletedI
 		   screen_outcome = NULL, screen_at = NULL, screen_text = NULL, screen_shown = NULL, screen_model = NULL,
 		   screen_prompt_version = NULL, web_question = NULL, related_analyzed_at = NULL,
 		   web_supplement = NULL, web_text = '', web_searched_at = NULL, web_model = NULL, web_prompt_version = NULL,
-		   web_analyzed_at = NULL, web_removed = 0
+		   web_analyzed_at = NULL, web_removed = 0, note_left_out = NULL, note_added = NULL
 		 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`,
 		date, date, seq, userID, itemID); err != nil {
 		return DeletedItem{}, fmt.Errorf("delete item: %w", err)
@@ -97,7 +99,15 @@ func (s *Store) DeleteItem(ctx context.Context, userID, itemID string) (DeletedI
 			return DeletedItem{}, fmt.Errorf("delete item: %w", err)
 		}
 	}
-	if err := dropRelations(ctx, tx, userID, itemID, s.now()); err != nil {
+	linked, err := dropRelations(ctx, tx, userID, itemID)
+	if err != nil {
+		return DeletedItem{}, fmt.Errorf("delete item: %w", err)
+	}
+	compared, err := dropRequests(ctx, tx, userID, itemID, s.now())
+	if err != nil {
+		return DeletedItem{}, fmt.Errorf("delete item: %w", err)
+	}
+	if err := advanceItems(ctx, tx, userID, slices.Concat(linked, compared), s.now()); err != nil {
 		return DeletedItem{}, fmt.Errorf("delete item: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -140,6 +150,12 @@ const (
 		  AND i.deleted_at IS NOT NULL AND i.deleted_at < ?)`
 	purgeRelatedItems = `DELETE FROM related_items WHERE EXISTS (SELECT 1 FROM items i
 		WHERE i.id IN (related_items.older_id, related_items.newer_id) AND i.user_id = related_items.user_id
+		  AND i.deleted_at IS NOT NULL AND i.deleted_at < ?)`
+	purgeItemRequests = `DELETE FROM item_requests WHERE EXISTS (SELECT 1 FROM items i
+		WHERE i.id = item_requests.item_id AND i.user_id = item_requests.user_id
+		  AND i.deleted_at IS NOT NULL AND i.deleted_at < ?)`
+	purgeComparedFiches = `DELETE FROM compared_fiches WHERE EXISTS (SELECT 1 FROM items i
+		WHERE i.id IN (compared_fiches.item_id, compared_fiches.other_id) AND i.user_id = compared_fiches.user_id
 		  AND i.deleted_at IS NOT NULL AND i.deleted_at < ?)`
 	purgeItemAssets = `DELETE FROM assets WHERE EXISTS (SELECT 1 FROM items i
 		WHERE i.id = assets.item_id AND i.user_id = assets.user_id AND i.deleted_at IS NOT NULL AND i.deleted_at < ?)`
@@ -200,7 +216,10 @@ func (s *Store) PurgeTombstones(ctx context.Context, before time.Time) (PurgeCou
 	}
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
 
-	for _, statement := range []string{purgeItemTags, purgeItemCategories, purgeItemSubjects, purgeRelatedItems, purgeItemAssets, purgeItemAttempts, purgeItemCaptureIDs} {
+	for _, statement := range []string{
+		purgeItemTags, purgeItemCategories, purgeItemSubjects, purgeRelatedItems, purgeItemRequests, purgeComparedFiches,
+		purgeItemAssets, purgeItemAttempts, purgeItemCaptureIDs,
+	} {
 		if _, err := tx.ExecContext(ctx, statement, cutoff); err != nil {
 			return PurgeCounts{}, fmt.Errorf("purge tombstones: rows of purged items: %w", err)
 		}

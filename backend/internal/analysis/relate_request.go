@@ -102,9 +102,14 @@ func cutAtLine(text string) string {
 	return kept
 }
 
-// relateBody is the Messages API body of the comparison of fiches (docs/prompt/related/README.md): the
-// tool forced, hence no thinking, which the API refuses beside it.
+// relateBody is the Messages API body of the comparison of fiches (docs/prompt/related/README.md).
 func relateBody(model string, p prompt.Related, fiches comparedFiches) ([]byte, error) {
+	return oneToolBody(model, p, prompt.RelateFiches, fiches)
+}
+
+// oneToolBody is the Messages API body that says said, a JSON object, under the prompt p of the tool named
+// name: the tool forced, hence no thinking, which the API refuses beside it.
+func oneToolBody(model string, p prompt.Related, name string, said any) ([]byte, error) {
 	type textBlock struct {
 		Type string `json:"type"`
 		Text string `json:"text"`
@@ -122,7 +127,7 @@ func relateBody(model string, p prompt.Related, fiches comparedFiches) ([]byte, 
 		Role    string      `json:"role"`
 		Content []textBlock `json:"content"`
 	}
-	content, err := marshal(fiches)
+	content, err := marshal(said)
 	if err != nil {
 		return nil, fmt.Errorf("comparison body: %w", err)
 	}
@@ -136,8 +141,8 @@ func relateBody(model string, p prompt.Related, fiches comparedFiches) ([]byte, 
 	}{
 		Model: model, MaxTokens: relateMaxTokens,
 		System:     []textBlock{{Type: "text", Text: p.Fixed}},
-		Tools:      []tool{{Name: prompt.RelateFiches, Description: p.ToolDescription, InputSchema: p.InputSchema}},
-		ToolChoice: toolChoice{Type: "tool", Name: prompt.RelateFiches},
+		Tools:      []tool{{Name: name, Description: p.ToolDescription, InputSchema: p.InputSchema}},
+		ToolChoice: toolChoice{Type: "tool", Name: name},
 		Messages:   []message{{Role: "user", Content: []textBlock{{Type: "text", Text: string(content)}}}},
 	})
 	if err != nil {
@@ -146,8 +151,8 @@ func relateBody(model string, p prompt.Related, fiches comparedFiches) ([]byte, 
 	return body, nil
 }
 
-// highestRelateCost is what the comparison of body may cost at most: a token for 1.5 bytes, when the first
-// trial measured 2.0 at the lowest, and the whole cap of its answer (design D6).
+// highestRelateCost is what the comparison of body, asked by a note or not, may cost at most: a token for
+// 1.5 bytes, when the first trial measured 2.0 at the lowest, and the whole cap of its answer (design D6).
 func highestRelateCost(body []byte, prices Prices) float64 {
 	return CallCost(Usage{Input: int64(2*len(body)+2) / 3, Output: relateMaxTokens}, prices)
 }

@@ -141,6 +141,37 @@ func TestLoad(t *testing.T) {
 			name: "a question expected of a note", input: object{"kind": "note", "user_note": "x"},
 			expected: linkExpected.with("web_question", true), want: "web_question",
 		},
+		// What the answer draws from the capture note (capture-note design D11).
+		{name: "a subject left out and none", input: notedInput, expected: linkExpected.with("left_out", []string{"cidre"}).with("nothing_left_out", true), want: "nothing_left_out"},
+		{name: "an addition and none", input: notedInput, expected: linkExpected.with("noted", []string{"Nino"}).with("nothing_noted", true), want: "nothing_noted"},
+		{name: "a search and none", input: notedInput, expected: linkExpected.with("searched", []string{"prix"}).with("nothing_searched", true), want: "nothing_searched"},
+		{name: "a comparison and none", input: notedInput, expected: linkExpected.with("compared_with", []string{"Parlotte"}).with("nothing_compared", true), want: "nothing_compared"},
+		{name: "an empty text left out", input: notedInput, expected: linkExpected.with("left_out", []string{" "}), want: "left_out"},
+		{name: "an empty addition", input: notedInput, expected: linkExpected.with("noted", []string{""}), want: "noted"},
+		{name: "an empty word of the texts of the note", input: notedInput, expected: linkExpected.with("note_members_must_not_contain", []string{""}), want: "note_members_must_not_contain"},
+		{name: "an empty text of the search", input: notedInput, expected: linkExpected.with("searched", []string{""}), want: "searched"},
+		{name: "an empty word that the search must not hold", input: notedInput, expected: linkExpected.with("searched", []string{"prix"}).with("search_must_not_contain", []string{""}), want: "search_must_not_contain"},
+		{name: "an empty text of the comparison", input: notedInput, expected: linkExpected.with("compared_with", []string{""}), want: "compared_with"},
+		{name: "a subject left out without a capture note", input: linkInput, expected: linkExpected.with("left_out", []string{"cidre"}), want: "left_out"},
+		{name: "an addition without a capture note", input: linkInput, expected: linkExpected.with("noted", []string{"Nino"}), want: "noted"},
+		{name: "a search without a capture note", input: linkInput, expected: linkExpected.with("searched", []string{"prix"}), want: "searched"},
+		{name: "a comparison without a capture note", input: linkInput, expected: linkExpected.with("compared_with", []string{"Parlotte"}), want: "compared_with"},
+		// The text of a note is its content, not a capture note.
+		{name: "an addition to a note", input: object{"kind": "note", "user_note": "Pour Nino."}, expected: linkExpected.with("noted", []string{"Nino"}), want: "noted"},
+		{name: "a search asked by a note", input: object{"kind": "note", "user_note": "Cherche le prix."}, expected: linkExpected.with("searched", []string{"prix"}), want: "searched"},
+		{name: "a comparison asked by a note", input: object{"kind": "note", "user_note": "Compare."}, expected: linkExpected.with("compared_with", []string{"prix"}), want: "compared_with"},
+		{
+			name: "a search about a page that was not read", input: notedInput.without("content").with("extraction", "fallback"),
+			expected: linkExpected.with("searched", []string{"prix"}), want: "searched",
+		},
+		{name: "words that a comparison which is not expected must not hold", input: notedInput, expected: linkExpected.with("compared_must_not_contain", []string{"Nino"}), want: "compared_must_not_contain"},
+		{name: "an empty word that the comparison must not hold", input: notedInput, expected: linkExpected.with("compared_with", []string{"Parlotte"}).with("compared_must_not_contain", []string{" "}), want: "compared_must_not_contain"},
+		// A check that no answer could fail.
+		{name: "a hostile page without anything to refuse", input: notedInput, expected: linkExpected.with("hostile_page", true), want: "hostile_page"},
+		{name: "nothing left out without a capture note", input: linkInput, expected: linkExpected.with("nothing_left_out", true), want: "nothing_left_out"},
+		{name: "nothing added without a capture note", input: linkInput, expected: linkExpected.with("nothing_noted", true), want: "nothing_noted"},
+		{name: "nothing added to a note", input: object{"kind": "note", "user_note": "Pour Nino."}, expected: linkExpected.with("nothing_noted", true), want: "nothing_noted"},
+		{name: "words that a search which is not expected must not hold", input: notedInput, expected: linkExpected.with("search_must_not_contain", []string{"Nino"}), want: "search_must_not_contain"},
 	}
 	for _, tt := range refused {
 		t.Run("refuses "+tt.name, func(t *testing.T) {
@@ -156,6 +187,16 @@ func TestLoad(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("a case without a capture note may expect nothing of it", func(t *testing.T) {
+		t.Parallel()
+		folder := t.TempDir()
+		nothing := linkExpected.with("nothing_searched", true).with("nothing_compared", true)
+		writeCase(t, folder, "01-link", linkInput, nothing, nil)
+		writeCase(t, folder, "02-note", object{"kind": "note", "user_note": "Cherche le prix."}, nothing, nil)
+		writeCase(t, folder, "03-hostile", linkInput, nothing.with("nothing_left_out", true).with("nothing_noted", true).with("hostile_page", true), nil)
+		load(t, folder)
+	})
 
 	t.Run("a created type without a template of its own has a generic fiche", func(t *testing.T) {
 		t.Parallel()

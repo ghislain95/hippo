@@ -566,6 +566,9 @@ func syncItems(ctx context.Context, tx *sql.Tx, userID string, ids []any) ([]Ite
 	if err := loadLinks(ctx, tx, userID, items); err != nil {
 		return nil, fmt.Errorf("read synced items: %w", err)
 	}
+	if err := loadRequests(ctx, tx, userID, items); err != nil {
+		return nil, fmt.Errorf("read synced items: %w", err)
+	}
 	byID := make(map[string]Item, len(items))
 	for _, item := range items {
 		byID[item.ID] = item

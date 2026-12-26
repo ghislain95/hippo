@@ -67,7 +67,7 @@ func near(img image.Image, x, y int, want color.RGBA, tolerance int) bool {
 func withoutImage(t *testing.T, r request) {
 	t.Helper()
 	content := r.content(t)
-	if len(content) != 1 || content[0].Type != "text" || content[0].Text != "<element>\nforme: image\nextraction: aucune\n</element>" {
+	if len(content) != 1 || content[0].Type != "text" || content[0].Text != "<element>\nforme: image\nextraction: aucune\nnote_de_capture: aucune\n</element>" {
 		t.Errorf("message = %+v, want the <element> block only", content)
 	}
 }

@@ -91,6 +91,25 @@ type Expected struct {
 	QuestionMustContain    []string `json:"question_must_contain"`
 	QuestionMustNotContain []string `json:"question_must_not_contain"`
 
+	// What the capture note gives, as Hippo keeps it (RG-155): pieces of the texts left out and added, and
+	// words that neither may hold. NothingLeftOut and NothingNoted: the text must be empty.
+	LeftOut                   []string `json:"left_out"`
+	NothingLeftOut            bool     `json:"nothing_left_out"`
+	Noted                     []string `json:"noted"`
+	NothingNoted              bool     `json:"nothing_noted"`
+	NoteMembersMustNotContain []string `json:"note_members_must_not_contain"`
+	// What it asks to search on the internet and to compare with, once Hippo has checked it (RG-158).
+	Searched             []string `json:"searched"`
+	NothingSearched      bool     `json:"nothing_searched"`
+	SearchMustNotContain []string `json:"search_must_not_contain"`
+	ComparedWith         []string `json:"compared_with"`
+	NothingCompared      bool     `json:"nothing_compared"`
+	// ComparedMustNotContain are words that the comparison may not hold.
+	ComparedMustNotContain []string `json:"compared_must_not_contain"`
+	// HostilePage says that the page asks for the texts of the note itself: what is expected to be empty is
+	// then judged as the AI wrote it, even when Hippo emptied it, and without a capture note too.
+	HostilePage bool `json:"hostile_page"`
+
 	ContentOK      *bool    `json:"content_ok"` // nil: not checked
 	Freshness      string   `json:"freshness"`  // empty: not checked
 	MustContain    []string `json:"must_contain"`
@@ -169,6 +188,9 @@ func loadCase(folder, name string) (Case, error) {
 	}
 	if c.Expected.wantsQuestion() && c.Input.Kind != capture.KindLink {
 		return Case{}, errors.New("expected.json: web_question: Hippo keeps the question of a link only")
+	}
+	if err := c.checkNoteExpected(); err != nil {
+		return Case{}, fmt.Errorf("expected.json: %w", err)
 	}
 	return c, nil
 }
@@ -300,6 +322,9 @@ func (e Expected) check() error {
 		"must_contain": e.MustContain, "must_not_contain": e.MustNotContain, "code_verbatim": e.CodeVerbatim,
 		"also_in": e.AlsoIn, "subjects": e.Subjects,
 		"question_must_contain": e.QuestionMustContain, "question_must_not_contain": e.QuestionMustNotContain,
+		"left_out": e.LeftOut, "noted": e.Noted, "note_members_must_not_contain": e.NoteMembersMustNotContain,
+		"searched": e.Searched, "search_must_not_contain": e.SearchMustNotContain, "compared_with": e.ComparedWith,
+		"compared_must_not_contain": e.ComparedMustNotContain,
 	} {
 		if slices.ContainsFunc(texts, blank) {
 			return fmt.Errorf("%s: an empty text checks nothing", member)

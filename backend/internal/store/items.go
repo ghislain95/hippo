@@ -121,12 +121,19 @@ type Item struct {
 	Assets          []Asset // never nil
 	// Cover is the cover of a link, nil without one (RG-147). It never holds the path of its file.
 	Cover *Cover
+	// NoteLeftOut is what the capture note made the last analysis leave out of the fiche, and NoteAdded what
+	// it adds to the content (RG-155), each on one line, nil for nothing. The review, which shows neither,
+	// does not read them.
+	NoteLeftOut, NoteAdded *string
 	// Related are its links with other items, the one captured last first (RG-144), nil without any. The
 	// review and the lists, which show none, do not read them.
 	Related []RelatedItem
 	// WebSupplement is what the AI found on the web about it (RG-143), nil without any. The review, which
 	// shows none, does not read it.
 	WebSupplement *WebSupplement
+	// Requests are what its capture note asks to search or to compare, with the answers (RG-158), the search
+	// first, nil without any. The list and the review, which answer none, leave it nil.
+	Requests []NoteRequest
 }
 
 // CaptureItem stores a capture of userID, in one write transaction (RG-04, RG-08, RG-90):
@@ -431,7 +438,8 @@ const itemColumns = `i.id, i.user_id, i.kind, i.source, i.title, i.url, i.site_n
 	i.last_error, i.created_at, i.updated_at, i.extracted_at, i.analyzed_at, i.read_at, i.change_seq, i.batch_id,
 	ct.key, i.category_id, i.fiche_json, i.envelope_version, i.read_progress_at,
 	i.analysis_cost_micro_usd, i.link_only, i.voice_outcome, i.voice_at, i.transcript,
-	i.screen_outcome, i.screen_at, i.screen_text, i.screen_shown, i.web_supplement, i.web_searched_at`
+	i.screen_outcome, i.screen_at, i.screen_text, i.screen_shown, i.web_supplement, i.web_searched_at,
+	i.note_left_out, i.note_added`
 
 const itemsFrom = ` FROM items i LEFT JOIN content_types ct ON ct.id = i.type_id`
 
@@ -460,8 +468,8 @@ func itemByNormalizedURL(ctx context.Context, db querier, userID, normalizedURL 
 	return withParts(ctx, db, row)
 }
 
-// withParts reads the item of row, its assets, its tags, its other categories, its cover and its links
-// with other items, so that every item read back carries them.
+// withParts reads the item of row, its assets, its tags, its other categories, its cover, its links with
+// other items and the requests of its note, so that every item read back carries them.
 func withParts(ctx context.Context, db querier, row *sql.Row) (Item, error) {
 	item, err := scanItem(row.Scan)
 	if err != nil {
@@ -481,6 +489,9 @@ func withParts(ctx context.Context, db querier, row *sql.Row) (Item, error) {
 		return Item{}, fmt.Errorf("read item %s: %w", item.ID, err)
 	}
 	if err := loadLinks(ctx, db, item.UserID, one); err != nil {
+		return Item{}, fmt.Errorf("read item %s: %w", item.ID, err)
+	}
+	if err := loadRequests(ctx, db, item.UserID, one); err != nil {
 		return Item{}, fmt.Errorf("read item %s: %w", item.ID, err)
 	}
 	return one[0], nil
@@ -505,6 +516,7 @@ func scanItem(scan func(dest ...any) error) (Item, error) {
 		screenOutcome, screenAt                      sql.Null[string]
 		screenText, screenShown                      sql.Null[string]
 		supplement, searchedAt                       sql.Null[string]
+		noteLeftOut, noteAdded                       sql.Null[string]
 	)
 	err := scan(&item.ID, &item.UserID, &item.Kind, &item.Source, &item.Title, &url, &siteName, &userNote,
 		&item.IsPrivate, &item.Status, &extractionMode, &item.ContentTruncated, &readingMinutes,
@@ -513,7 +525,7 @@ func scanItem(scan func(dest ...any) error) (Item, error) {
 		&createdAt, &updatedAt, &extractedAt, &analyzedAt, &readAt, &item.ChangeSeq, &batchID,
 		&typeKey, &categoryID, &fiche, &envelopeVersion, &readProgressAt, &analysisCost, &item.LinkOnly,
 		&voiceOutcome, &voiceAt, &transcript, &screenOutcome, &screenAt, &screenText, &screenShown,
-		&supplement, &searchedAt)
+		&supplement, &searchedAt, &noteLeftOut, &noteAdded)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Item{}, ErrNotFound
 	}
@@ -529,6 +541,7 @@ func scanItem(scan func(dest ...any) error) (Item, error) {
 	item.TypeKey, item.CategoryID, item.EnvelopeVersion = ptr(typeKey), ptr(categoryID), ptr(envelopeVersion)
 	item.AnalysisCostMicroUSD, item.VoiceOutcome, item.Transcript = ptr(analysisCost), ptr(voiceOutcome), ptr(transcript)
 	item.ScreenOutcome, item.ScreenText, item.ScreenShown = ptr(screenOutcome), ptr(screenText), ptr(screenShown)
+	item.NoteLeftOut, item.NoteAdded = ptr(noteLeftOut), ptr(noteAdded)
 	if fiche.Valid {
 		item.FicheJSON = json.RawMessage(fiche.V)
 	}

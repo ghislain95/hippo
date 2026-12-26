@@ -113,6 +113,7 @@ const FADES: Record<string, ReactElement> = {
       note=""
       onChangeNote={nothing}
       noteError={null}
+      starters
       disabled={false}
     />
   ),

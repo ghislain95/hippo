@@ -7,6 +7,7 @@ import { isOpenable } from '@/ui/links';
 import { pageLabel, pagesLead, pageText, webOriginText } from './texts';
 
 type Item = components['schemas']['Item'];
+type WebSentence = components['schemas']['WebSentence'];
 type WebSource = components['schemas']['WebSource'];
 
 export type CitedPage = {
@@ -44,12 +45,17 @@ export function supplementOf(
   }
   return {
     origin: webOriginText(supplement.searched_at),
-    sentences: supplement.sentences.map(({ text, sources }) => ({
-      text,
-      lead: pagesLead(sources.length),
-      pages: pagesOf(sources),
-    })),
+    sentences: foundSentencesOf(supplement.sentences),
   };
+}
+
+/** The sentences found on the web, by Hippo itself or for a request of the note (RG-158). */
+export function foundSentencesOf(sentences: readonly WebSentence[]): FoundSentence[] {
+  return sentences.map(({ text, sources }) => ({
+    text,
+    lead: pagesLead(sources.length),
+    pages: pagesOf(sources),
+  }));
 }
 
 /** Two pages of the same site have the same name: each gets its rank. */

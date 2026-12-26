@@ -2,6 +2,7 @@ package export
 
 import (
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -46,6 +47,17 @@ func aiLine(s string) string { return aiSingle(s, false) }
 // start.
 func aiInline(s string) string {
 	line := scanAILine(strings.TrimSpace(lineBreaks.Replace(s)), false)
+	return line.render(line.doubleStars%2 == 0, false)
+}
+
+// tableCell is aiInline for a cell of a table. A | ends a cell in a code span too: where s holds both, no
+// code span is kept, nor bold, so that every | is escaped.
+func tableCell(s string) string {
+	line := scanAILine(strings.TrimSpace(lineBreaks.Replace(s)), false)
+	if strings.Contains(s, "|") && slices.Contains(line.code, true) {
+		clear(line.code)
+		return line.render(false, false)
+	}
 	return line.render(line.doubleStars%2 == 0, false)
 }
 

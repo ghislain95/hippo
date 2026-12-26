@@ -11,13 +11,7 @@ import {
   tearDown,
   tempFolder,
 } from '@/features/offline/__fixtures__/harness';
-import {
-  createQueueVersion1,
-  createQueueVersion2,
-  createQueueVersion3,
-  createQueueVersion4,
-  createQueueVersion5,
-} from '@/features/offline/__fixtures__/olderQueue';
+import { createQueueVersion1, FORMER_QUEUES } from '@/features/offline/__fixtures__/olderQueue';
 import { cacheFolderFrom } from '@/features/offline/db/cacheFolder';
 import type { CacheDb } from '@/features/offline/db/CacheDb';
 import { COPY_FILE_NAME, openCopyInCaches } from '@/features/offline/db/openCopyInCaches';
@@ -81,7 +75,7 @@ describe('The queue lives next to the copy, out of the backups, bound to its tok
     expect(queue).not.toBeNull();
     expect(copy).not.toBeNull();
     expect(await versionOf(queue as CacheDb)).toBe(QUEUE_VERSION);
-    expect(QUEUE_VERSION).toBe(6);
+    expect(QUEUE_VERSION).toBe(7);
   });
 
   test('An unexpected default folder opens no queue', async () => {
@@ -128,7 +122,7 @@ describe('The queue lives next to the copy, out of the backups, bound to its tok
     // A later build's queue: another version, another table.
     await first.write(async (tx) => {
       await tx.exec('CREATE TABLE later_writes (n INTEGER) STRICT');
-      await tx.exec('PRAGMA user_version = 7');
+      await tx.exec('PRAGMA user_version = 8');
     });
     await first.close();
 
@@ -186,32 +180,26 @@ describe('A new version of the queue keeps what waits in it', () => {
       );
       return rows.map(({ name, sql }) => [name, sql?.replace(/\s+/g, ' ')]);
     };
-    const older = openNodeCacheDb(join(await queueOfVersion1(), QUEUE_FILE));
     const fresh = openNodeCacheDb(join(tempFolder(), QUEUE_FILE));
-    const second = await createQueueVersion2(tempFolder(), FINGERPRINT);
-    const third = await createQueueVersion3(tempFolder(), FINGERPRINT);
-    const fourth = await createQueueVersion4(tempFolder(), FINGERPRINT);
-    const fifth = await createQueueVersion5(tempFolder(), FINGERPRINT);
-    opened.push(older, fresh, second, third, fourth, fifth);
-
-    await openQueue(older, FINGERPRINT);
-    await openQueue(second, FINGERPRINT);
-    await openQueue(third, FINGERPRINT);
-    await openQueue(fourth, FINGERPRINT);
-    await openQueue(fifth, FINGERPRINT);
+    opened.push(fresh);
     await openQueue(fresh, FINGERPRINT);
+    expect(FORMER_QUEUES).toHaveLength(QUEUE_VERSION - 1);
 
-    expect(await schemaOf(older)).toEqual(await schemaOf(fresh));
-    expect(await schemaOf(second)).toEqual(await schemaOf(fresh));
-    expect(await schemaOf(third)).toEqual(await schemaOf(fresh));
-    expect(await schemaOf(fourth)).toEqual(await schemaOf(fresh));
-    expect(await schemaOf(fifth)).toEqual(await schemaOf(fresh));
+    for (const create of FORMER_QUEUES) {
+      const older = await create(tempFolder(), FINGERPRINT);
+      opened.push(older);
+      await openQueue(older, FINGERPRINT);
+      expect(await schemaOf(older)).toEqual(await schemaOf(fresh));
+    }
   });
 
   test('a migration that fails recreates the queue, empty', async () => {
     const folder = await queueOfVersion1();
     const real = openNodeCacheDb(join(folder, QUEUE_FILE));
     opened.push(real);
+    // Pending, the pin would keep the queue as it is (RG-102, fullQueue.test.ts).
+    const pin = (await new WriteQueue(real).pending()).find(({ kind }) => kind === 'pin');
+    await new WriteQueue(real).accept(pin?.seq ?? -1, 6);
     const { db, faults } = faultyDb(real);
     let failures = 1;
     faults.failExec = (sql) => sql.includes('CREATE TABLE captures') && failures-- > 0;

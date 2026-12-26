@@ -1,14 +1,14 @@
 # web-supplement Specification
 
 ## Purpose
-Completes the fiche of a public link with a few sentences found on the web, each with its page and all with their date, apart from the fiche; keeps private items and the capture note out of it, holds its cost under its own cap, and lets the user remove what was found for good.
+Completes the fiche of a public link with a few sentences found on the web, each with its page and all with their date, apart from the fiche; keeps private items and the capture note out of it, holds its cost under its own cap, and lets the user remove what was found for good. A search that a capture note asks for is another thing, told in `note-requests`; it goes first, and only one of the two is made for an analysis.
 
 Terms used below: **the question** is what the analysis of a link found useful to look for on the web; **a web search** is one call to the AI service, which may search the web twice at most; **the supplement** is what is kept of its answer.
 
 ## Requirements
 
 ### Requirement: A public link that left a question is searched once after its analysis
-After an analysis that gave a public link a question, the service SHALL ask the AI service for one web search of two searches at most, in the regular follow-up of the analyses, whether the analysis was made at night or at once. An item without question, a note, an image, a link kept alone and a link whose content could not be read SHALL never be searched (RG-27, RG-34, RG-125, RG-143).
+After an analysis that gave a public link a question, the service SHALL ask the AI service for one web search of two searches at most, in the regular follow-up of the analyses, whether the analysis was made at night or at once. An item without question, a note, an image, a link kept alone and a link whose content could not be read SHALL never be searched for this. A search that a capture note asks for is another one (note-requests): the item searched at its request SHALL NOT be searched for a question of its content (RG-27, RG-34, RG-125, RG-143, RG-158).
 
 #### Scenario: A link with a question gets its supplement
 - **GIVEN** a public link analysed with the question « Quelle est la licence d'Orane ? », and an AI service whose answer cites a page
@@ -54,7 +54,7 @@ A web search SHALL hold the title of the item, its question, the plain text of i
 - **THEN** no byte the AI service received holds this word
 
 ### Requirement: The capture note never reaches the web
-Before a web search leaves, the question SHALL be checked against the capture note as it is then: a question that holds a number or an uncommon word of the note that the content of the link does not hold SHALL NOT be searched. The title and each line of the fiche that hold such a number or word SHALL be left out of what leaves. A capture note changed after the request was built SHALL stop it (RG-12, RG-92, RG-143).
+Before a web search for a question of the content leaves, the question SHALL be checked against the capture note as it is then: a question that holds a number or an uncommon word of the note that the content of the link does not hold SHALL NOT be searched. The title and each line of the fiche that hold such a number or word SHALL be left out of what leaves. A capture note changed after the request was built SHALL stop it. What a search asked by the note may hold of it is told in note-requests (RG-12, RG-92, RG-143, RG-158).
 
 #### Scenario: A question that repeats the note is not searched
 - **GIVEN** a link whose capture note was changed after its analysis and now holds « Zorglub », a word of its question that its content does not hold
@@ -105,7 +105,7 @@ A private, deleted or another user's item SHALL never be searched. The item SHAL
 - **THEN** the item still answers its supplement, as its fiche, and the AI service receives no web search
 
 ### Requirement: A sentence is kept only when it cites its page
-The supplement SHALL keep at most six sentences, of 300 characters at most, in the order of the answer. A sentence SHALL be kept only when the AI service gave it at least one citation, when what it says outside its citations holds no fact, and when each figure, version, date, command and name it writes is in a cited passage, the title or the site of a cited page, the question, the title or the fiche, an amount of money in its page only. A passage of the page copied after a sentence SHALL be taken away, and its citation SHALL carry the sentence, only when the extract given by the AI service shows that passage. A sentence that writes a web address, or that cites only the page of the item itself, SHALL be left out. Nothing SHALL be corrected nor asked again (RG-37, RG-143).
+The supplement SHALL keep at most six sentences, of 300 characters at most, in the order of the answer. A sentence SHALL be kept only when the AI service gave it at least one citation, when what it says outside its citations holds no fact, and when each figure, version, date, command and name it writes is in a cited passage, the title or the site of a cited page, the question, the title or the fiche, an amount of money in its page only. A passage of the page copied after a sentence SHALL be taken away, and its citation SHALL carry the sentence, only when the extract given by the AI service shows that passage. When a sentence without citation is followed, on its line, by a whole French sentence that cites its page and starts by the same name, which the page writes with a capital, followed at once by one of the usual verbs that Hippo knows, that one SHALL be kept as a line of its own, under the same checks, and the first left out. A word that names no product, « Version », « Plan » or « Personne », SHALL be no such name. A first sentence that ends by a dash, a bracket, a colon, a quotation mark or a word that calls for what follows, « si » or « selon », SHALL leave both out. A sentence that writes a web address, or that cites only the page of the item itself, SHALL be left out. Nothing SHALL be corrected nor asked again (RG-37, RG-143).
 
 #### Scenario: A sentence without citation is left out
 - **GIVEN** an answer of two sentences, one of which cites a page
@@ -121,6 +121,18 @@ The supplement SHALL keep at most six sentences, of 300 characters at most, in t
 - **GIVEN** a line « Orane est publié sous licence Apache 2.0 », without citation, followed by « Orane is licensed under the Apache License, Version 2.0. », which cites a page whose extract holds these words
 - **WHEN** the analyses are followed
 - **THEN** the supplement holds « Orane est publié sous licence Apache 2.0. » with this page, and nothing of the English passage
+
+#### Scenario: A whole sentence cited after one without citation is kept alone
+- **GIVEN** a line « Tyl, un outil libre, garde ses copies en clair et ne demande rien », without citation, followed by « Tyl est un outil libre (MIT) qui range les copies dans un dossier. », which cites a page that says so
+- **WHEN** the analyses are followed
+- **THEN** the supplement holds the second sentence with its page, and nothing of the first
+- **AND** after the same first sentence, « Il coûte 12 € par mois. » or « Le prix est de 12 € par mois. » is not kept, though it cites its page
+
+#### Scenario: A cited sentence that does not name its subject is left out
+- **GIVEN** a line « Désormais Dorvik a un concurrent payant assez connu » without citation, then « Désormais, il coûte 12 € par mois. », which cites its page
+- **WHEN** the answer is read
+- **THEN** neither is kept
+- **AND** nor are « Prix en hausse chez Dorvik cette année », then « Prix de 12 € par mois pour une personne. »
 
 #### Scenario: A copied passage without a final point is taken away too
 
@@ -395,3 +407,11 @@ A follow-up that searched, or that a guard stopped, SHALL write one log line per
 - **GIVEN** three web searches: one that gives a supplement, one that gives nothing, one whose sentences are all left out
 - **WHEN** the analyses are followed
 - **THEN** one line holds 3 web searches, 1 supplement, 1 empty, 1 left out and the cost, and no line holds a word of the titles, the questions, the searches, the sentences nor the sites
+
+### Requirement: What the note left out or adds never leaves for a web search
+A web search SHALL hold neither the `note_left_out` nor the `note_added` of its item (RG-12, RG-92, RG-143, RG-155).
+
+#### Scenario: The two texts of the note do not leave for the web
+- **GIVEN** a link with a question, whose `note_left_out` and `note_added` each hold a word that nothing else of the item holds
+- **WHEN** the analyses are followed
+- **THEN** the AI service received its web search, and no byte of it holds either word

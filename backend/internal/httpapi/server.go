@@ -53,6 +53,7 @@ type ItemEditor interface {
 	Delete(ctx context.Context, userID, itemID string, files editing.AssetRemover) error
 	RemoveRelation(ctx context.Context, userID, itemID, otherID string) error
 	RemoveWebSupplement(ctx context.Context, userID, itemID string) error
+	RemoveRequestAnswer(ctx context.Context, userID, itemID, kind string, answeredAt time.Time) error
 }
 
 // Library reads the library of a user: the list, the search, the detail of an item and the
@@ -261,7 +262,7 @@ func newServer(opts Options, serve func(*handlers) StrictServerInterface) http.H
 // handlers implements StrictServerInterface. Operations no story has implemented yet come from
 // the embedded notImplemented stubs (stubs.go).
 type handlers struct {
-	// No stub is left since news-sources (E8-05); the embedding stays for the next operation.
+	// No stub is left since capture-note (E7-06); the embedding stays for the next operation.
 	//nolint:unused // see above
 	notImplemented
 

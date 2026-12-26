@@ -106,6 +106,12 @@ type followCounts struct {
 	// LeftOutCategories counts the other categories of the responses left out (RG-50,
 	// analysis-prompt-13 design D5); their ids are never logged.
 	LeftOutCategories int
+	// EmptiedLeftOut and EmptiedAdded count the texts of the capture notes that the responses gave and
+	// that were not kept (RG-155, capture-note design D2); they are never logged.
+	EmptiedLeftOut, EmptiedAdded int
+	// EmptiedSearch and EmptiedCompare count the requests of the capture notes that the responses gave and
+	// that were not kept (RG-158); they are never logged either.
+	EmptiedSearch, EmptiedCompare int
 }
 
 // itemReport is the outcome of one line: the item id, the outcome class, and the reason class
@@ -115,12 +121,14 @@ type followCounts struct {
 // at most. RemovedMembers is the number of unknown members removed from the response, MovedMembers that of
 // those that became free sections, FicheAsText tells that its fiche was written as a text,
 // RemovedLinks that of the links removed from its fiche, LeftOutCategories that of its other
-// categories left out. Rejected tells a response to ask again at
-// once (RG-35, haiku-5-5 design D11): rejected, not a refusal of the model, its item not failed.
+// categories left out, Emptied which texts and requests of the capture note were not kept. Rejected tells a response
+// to ask again at once (RG-35, haiku-5-5 design D11): rejected, not a refusal of the model, its item not
+// failed.
 type itemReport struct {
 	ItemID, Outcome, Reason, ErrorType string
 	RemovedMembers, RemovedLinks       int
 	MovedMembers, LeftOutCategories    int
+	Emptied                            emptiedTexts
 	FicheAsText                        bool
 	Rejected                           bool
 	Err                                error
@@ -335,6 +343,18 @@ func (r *followReport) count(item appliedItem) {
 	}
 	c.RemovedLinks += item.RemovedLinks
 	c.LeftOutCategories += item.LeftOutCategories
+	if item.Emptied.leftOut {
+		c.EmptiedLeftOut++
+	}
+	if item.Emptied.added {
+		c.EmptiedAdded++
+	}
+	if item.Emptied.search {
+		c.EmptiedSearch++
+	}
+	if item.Emptied.compare {
+		c.EmptiedCompare++
+	}
 }
 
 // resultTarget is where a result comes from: a line of the batch batchID, or the answer of a
@@ -424,9 +444,9 @@ func (p *Pass) applyResult(ctx context.Context, userID string, target resultTarg
 		return settled, err
 	}
 	var written store.AnalysisWrite
-	a, links, err := p.withItsItem(ctx, userID, r.CustomID, a)
+	allowed, links, err := p.withItsItem(ctx, userID, r.CustomID, a)
 	if err == nil {
-		written, err = p.write(ctx, userID, r.CustomID, target, a)
+		written, err = p.write(ctx, userID, r.CustomID, target, allowed)
 	}
 	if err != nil {
 		if ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
@@ -452,7 +472,7 @@ func (p *Pass) applyResult(ctx context.Context, userID string, target resultTarg
 		return item, nil
 	}
 	if written.Settlement == store.SettledAnalyzed {
-		item.RemovedLinks, item.LeftOutCategories = links, written.LeftOutCategories
+		item.RemovedLinks, item.LeftOutCategories, item.Emptied = links, written.LeftOutCategories, emptiedBy(a, written)
 	}
 	return item, nil
 }
@@ -482,7 +502,9 @@ func (p *Pass) validate(r Result) (a store.Analysis, repaired schema.Repaired, r
 	if len(r.ToolCalls) != 1 || r.ToolCalls[0].Name != toolName {
 		return store.Analysis{}, repaired, reasonToolCalls
 	}
-	input := r.ToolCalls[0].Input
+	// The tags of the message are put back in its texts first: the message showed them with another sign
+	// (capture-note design D5).
+	input := restoredAnswer(r.ToolCalls[0].Input)
 	// 3. A JSON object without a repeated member: it would be validated once, by its last value,
 	// while the stored fiche keeps both.
 	if _, ok := decodeObject(input); !ok || schema.HasRepeatedMember(input) {
@@ -587,6 +609,10 @@ type answer struct {
 	SecondaryCategoryIDs []json.Number   `json:"secondary_category_ids"`
 	Subjects             []string        `json:"subjects"`
 	WebQuestion          *string         `json:"web_question"`
+	NoteLeftOut          *string         `json:"note_left_out"`
+	NoteAdded            *string         `json:"note_added"`
+	NoteSearch           *string         `json:"note_search"`
+	NoteCompare          *string         `json:"note_compare"`
 	Title                string          `json:"title"`
 	Fiche                json.RawMessage `json:"fiche"`
 	Language             string          `json:"language"`
@@ -624,6 +650,7 @@ func (p *Pass) typed(input json.RawMessage, tags []string) (store.Analysis, bool
 		Template: head.Template, Tags: tags, Title: in.Title, FicheJSON: fiche.Bytes(), SearchText: text,
 		Language: in.Language, Freshness: in.Freshness, ContentOK: in.ContentOK, ContentIssue: in.ContentIssue,
 		SchemaVersion: version, Subjects: subjects(in.Subjects), WebQuestion: in.WebQuestion,
+		NoteLeftOut: written(in.NoteLeftOut), NoteAdded: written(in.NoteAdded), Asks: asksOf(in.NoteSearch, in.NoteCompare),
 	}
 	for _, id := range in.SecondaryCategoryIDs {
 		n, err := id.Int64()

@@ -1,0 +1,10 @@
+{
+  "kind": "link",
+  "url": "https://fluxoir.example/",
+  "site_name": "Fluxoir",
+  "title": "Fluxoir : lire ses sites préférés sans compte ni publicité",
+  "extraction": "full",
+  "truncated": false,
+  "content": "Fluxoir : lire ses sites préférés sans compte ni publicité\n\nFluxoir rassemble les flux RSS de vos sites dans une seule page, sur votre ordinateur. Aucun compte, aucune publicité.\n\nIl relève les flux toutes les 30 minutes et garde les articles 90 jours. Un article marqué d'une étoile n'est jamais effacé.\n\nLes filtres cachent un mot ou un auteur, 25 filtres au plus. La recherche porte sur les titres et sur le texte.\n\nImport et export au format OPML. macOS et Linux ; pas d'appli mobile. Achat unique de 19 €, mises à jour comprises pendant 2 ans.",
+  "user_note": "compare à Lisette"
+}

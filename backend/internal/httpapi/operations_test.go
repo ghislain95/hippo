@@ -25,6 +25,7 @@ var requestBodies = map[string]string{
 var pathValues = map[string]string{
 	"{item_id}":     "01JB8Z6Q4M1X2Y3Z4A5B6C7D8E",
 	"{other_id}":    "01JB8Z6Q4M1X2Y3Z4A5B6C7D8H",
+	"{kind}":        "web",
 	"{asset_id}":    "01JB8Z6Q4M1X2Y3Z4A5B6C7D8F",
 	"{category_id}": "1",
 	"{tag_id}":      "1",
@@ -103,6 +104,7 @@ var implementedOperations = map[string]bool{
 	"getStats":            true, // stats (E4-11)
 	"exportArchive":       true, // markdown-export (E4-10)
 	"removeWebSupplement": true, // web-supplement (E9-12)
+	"removeRequestAnswer": true, // capture-note (E7-06)
 }
 
 type contractOperation struct {

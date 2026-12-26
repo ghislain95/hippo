@@ -98,6 +98,145 @@ func TestWebAnswer(t *testing.T) {
 			kept:   []string{"Orane, qui tourne la nuit, est libre (free)."},
 		},
 		{
+			name: "A whole sentence cited after one without citation is kept alone",
+			answer: found(plain("Tyl, un outil libre, garde ses copies en clair et ne demande rien "),
+				citing("Tyl est un outil libre (MIT) qui range les copies dans un dossier. Il fonctionne hors ligne.", "Tyl is an open source (MIT) tool that stores copies in a folder", licencePage),
+				plain("\nVesta tourne dans un onglet, sans installation préalable "),
+				citing("Vesta tourne dans le navigateur.", "Vesta runs entirely in the browser.", "https://tyl.example/vesta")),
+			kept: []string{"Tyl est un outil libre (MIT) qui range les copies dans un dossier. Il fonctionne hors ligne.", "Vesta tourne dans le navigateur."},
+			// What stands before each of them is a sentence that nothing proves.
+			dropped: []string{analysis.WebUncited, analysis.WebUncited},
+		},
+		{
+			name: "what only the sentence without citation says goes with it",
+			answer: found(plain("Tyl, de l'éditeur Dorvik, ne demande rien à personne "),
+				citing("Tyl est un outil libre pour tous.", "Tyl is an open source tool for everyone", licencePage)),
+			kept:    []string{"Tyl est un outil libre pour tous."},
+			dropped: []string{analysis.WebUncited},
+		},
+		{
+			name: "a sentence is not lost for the length of the one before it",
+			answer: found(plain("Tyl, "+strings.Repeat("un outil libre et ", 14)+"rien de plus "),
+				citing("Tyl est un outil libre pour tous, qui range les copies dans un dossier du disque.", "Tyl is an open source tool for everyone", licencePage)),
+			kept:    []string{"Tyl est un outil libre pour tous, qui range les copies dans un dossier du disque."},
+			dropped: []string{analysis.WebUncited},
+		},
+		{
+			name:    "not when it speaks of what stands before it",
+			answer:  found(plain("Tyl est un autre outil du même genre. "), citing("Il coûte 12 € par mois.", "12 € par mois", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor when a word joins it to what stands before",
+			answer:  found(plain("Cette copie est faite toutes les nuits "), citing("Cette copie coûte 12 € par mois.", "This copy: 12 € par mois", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor without its subject",
+			answer:  found(plain("Dorvik est un concurrent plus récent. "), citing("Le prix est de 12 € par mois.", "12 € par mois", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor when a date stands before its pronoun",
+			answer:  found(plain("Depuis 2026, Dorvik a un concurrent payant. "), citing("Depuis 2026, il coûte 12 € par mois.", "Depuis 2026 : 12 € par mois", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "A cited sentence that does not name its subject is left out",
+			answer:  found(plain("Désormais Dorvik a un concurrent payant assez connu "), citing("Désormais, il coûte 12 € par mois.", "Désormais à 12 € par mois", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor when it starts by a noun alone",
+			answer:  found(plain("Prix en hausse chez Dorvik cette année "), citing("Prix de 12 € par mois pour une personne.", "Prix : 12 € par mois pour une personne", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor when what stands before calls for a condition",
+			answer:  found(plain("Tyl reste gratuit pour tous uniquement si "), citing("Tyl est installé sur le serveur de son éditeur.", "Tyl est installé sur le serveur de son éditeur", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor when what stands before ends by « quand »",
+			answer:  found(plain("Tyl reste gratuit pour tous uniquement quand "), citing("Tyl est installé sur le serveur de son éditeur.", "Tyl est installé sur le serveur de son éditeur", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor when it ends by an elided word",
+			answer:  found(plain("Tyl reste gratuit pour tous uniquement lorsqu'"), citing("Tyl est installé sur le serveur de son éditeur.", "Tyl est installé sur le serveur de son éditeur", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor when a dash follows « quand »",
+			answer:  found(plain("Tyl reste gratuit pour tous uniquement quand — "), citing("Tyl est installé sur le serveur de son éditeur.", "Tyl est installé sur le serveur de son éditeur", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor when its condition has no final point",
+			answer:  found(plain("Orane 3 reste gratuit pour tous uniquement quand "), citing("Orane 3 est installé sur son serveur", "Orane 3 est installé sur son serveur", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:   "« quand » may end a sentence whose passage is copied after it",
+			answer: found(plain("Une version 4 d'Orane est annoncée, sans dire quand "), citing("Orane version 4 is announced, no date given", "Orane version 4 is announced, no date given", licencePage)),
+			kept:   []string{"Une version 4 d'Orane est annoncée, sans dire quand."},
+		},
+		{
+			name:   "and so does « SI », which is no condition",
+			answer: found(plain("Orane affiche ses mesures dans les unités du SI "), citing("Orane shows its measures in SI units", "Orane shows its measures in SI units", licencePage)),
+			kept:   []string{"Orane affiche ses mesures dans les unités du SI."},
+		},
+		{
+			name:    "nor when it calls for the one who says it",
+			answer:  found(plain("Tyl a été jugé trop cher selon "), citing("Tyl est un outil cher pour une personne.", "Tyl est un outil cher pour une personne", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor in brackets",
+			answer:  found(plain("Dorvik est un concurrent plus récent. "), citing("(Il coûte 12 € par mois.)", "12 € par mois", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor on another thing of the same kind",
+			answer:  found(plain("Dorvik est un concurrent pour Linux. "), citing("L'application pour Linux coûte 12 € par mois.", "for Linux, 12 € par mois", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor under a condition",
+			answer:  found(plain("Uniquement pour les étudiants inscrits cette année — "), citing("Tyl est gratuit pour tous.", "Tyl is free for everyone", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor when its own condition is left open",
+			answer:  found(plain("Tyl est gratuit pour un usage personnel (non commercial) "), citing("Tyl est gratuit pour tous.", "Tyl is free for everyone", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor without the one who says it",
+			answer:  found(plain("Un blog peu connu affirme sans aucune preuve « "), citing("Tyl est le meilleur outil.", "Tyl is the best tool", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor when what stands before is a part of it",
+			answer:  found(plain("Contrairement à ce que dit Dorvik, "), citing("Tyl coûte 12 € par mois.", "12 € par mois", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor when the cited part goes on without a capital",
+			answer:  found(plain("Dorvik a publié cette année un outil "), citing("gratuit et libre pour tous.", "free for everyone", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor when its page does not hold its figure",
+			answer:  found(plain("Tyl, un outil libre, ne demande rien à personne "), citing("Tyl coûte 15 € par mois.", "Tyl: 12 € par mois", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
+			name:    "nor when it writes a name that its page does not hold",
+			answer:  found(plain("Tyl, de l'éditeur Dorvik, ne demande rien à personne "), citing("Tyl est un outil libre de Dorvik.", "Tyl is an open source tool", licencePage)),
+			dropped: []string{analysis.WebOutside},
+		},
+		{
 			name:    "A figure the page does not hold drops its sentence",
 			answer:  found(citing("Orane coûte 15 € par mois.", "12 € par mois", licencePage)),
 			dropped: []string{analysis.WebInvented},

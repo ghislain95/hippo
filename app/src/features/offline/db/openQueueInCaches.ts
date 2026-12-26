@@ -8,7 +8,7 @@ export const QUEUE_FILE_NAME = 'hippo-writes.db';
 /**
  * Opens the queue in the copy's caches folder (`Library/Caches/SQLite`, never backed up, RG-92):
  * null, without opening anything, for an unexpected default folder, and null when its schema
- * cannot be created. Null makes the copy unavailable: the engine opens both or neither.
+ * cannot be created, or migrated without losing what waits. Null makes the copy unavailable: the engine opens both or neither.
  */
 export async function openQueueInCaches(
   defaultFolder: string | null | undefined,

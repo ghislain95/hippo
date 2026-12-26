@@ -82,8 +82,14 @@ func tryOut(ctx context.Context, t *testing.T, ai *analysistest.Analyzer, args .
 // and gives the report of the run, "" without one.
 func tryWith(ctx context.Context, t *testing.T, ai *analysistest.Analyzer, blocks []block, args ...string) (out, report string, err error) {
 	t.Helper()
+	return tryOn(ctx, t, casesDir, ai, blocks, args...)
+}
+
+// tryOn is tryWith on the cases of source.
+func tryOn(ctx context.Context, t *testing.T, source string, ai *analysistest.Analyzer, blocks []block, args ...string) (out, report string, err error) {
+	t.Helper()
 	dir := t.TempDir()
-	if err := os.CopyFS(dir, os.DirFS(casesDir)); err != nil {
+	if err := os.CopyFS(dir, os.DirFS(source)); err != nil {
 		t.Fatal(err)
 	}
 	old, err := filepath.Glob(filepath.Join(dir, "reports", "*.md"))

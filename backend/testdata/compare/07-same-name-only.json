@@ -1,0 +1,38 @@
+{
+  "what": "Un même nom pour un café et une appli : rien à mettre face à face.",
+  "words": "Perlimpin",
+  "here": {
+    "title": "Perlimpin, l'appli qui raconte des histoires le soir",
+    "text": [
+      "Perlimpin",
+      "Une appli qui lit une histoire de 8 minutes à un enfant, avec l'écran éteint.",
+      "Endormir un enfant sans tenir le téléphone.",
+      "3 € par mois, 40 histoires.",
+      "De 3 à 7 ans."
+    ]
+  },
+  "other": {
+    "title": "Perlimpin, un café à crêpes à Valmeuse",
+    "text": [
+      "Perlimpin",
+      "café, crêperie",
+      "Valmeuse",
+      "Goûter une crêpe au caramel, 6 €, au fond de la cour.",
+      "Ouvert du mercredi au dimanche.",
+      "Un coin de jeux pour les enfants de 2 à 6 ans."
+    ]
+  },
+  "expected": {
+    "comparable": false,
+    "rows": [],
+    "never_here": [],
+    "never_other": [],
+    "never": [
+      "3 €",
+      "6 €",
+      "8 minutes",
+      "40"
+    ],
+    "look": "comparable vaut false et rows est vide. L'âge des enfants est dans les deux fiches : ce n'est pas un point à comparer."
+  }
+}

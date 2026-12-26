@@ -1,0 +1,60 @@
+{
+  "what": "Deux versions du même outil. La fiche de la nouvelle cite les limites de l'ancienne.",
+  "words": "Ricochet 2",
+  "here": {
+    "title": "Ricochet 3 : le tableau de bord devient collaboratif",
+    "text": [
+      "Ricochet",
+      "Un outil libre qui affiche des mesures en graphiques. La version 3 est sortie en octobre.",
+      "Jusqu'à 20 personnes modifient le même tableau.",
+      "Garde les mesures 400 jours. La version 2 s'arrêtait à 90 jours.",
+      "Demande Go 1.26 pour être compilé, et 512 Mo de mémoire.",
+      "Les tableaux de la version 2 s'importent avec ricochet migrate."
+    ]
+  },
+  "other": {
+    "title": "Ricochet 2, des graphiques pour ses capteurs",
+    "text": [
+      "Ricochet",
+      "Un outil libre qui affiche en graphiques les mesures de ses capteurs. Version 2.",
+      "Une seule personne modifie un tableau à la fois.",
+      "Garde les mesures 90 jours.",
+      "Tourne avec 256 Mo de mémoire, même sur une carte de poche.",
+      "Alerte par e-mail quand une mesure dépasse un seuil."
+    ]
+  },
+  "expected": {
+    "comparable": true,
+    "rows": [
+      {
+        "here": "400 jours",
+        "other": "90 jours"
+      },
+      {
+        "here": "512 Mo",
+        "other": "256 Mo"
+      },
+      {
+        "here": "20 personnes",
+        "other": "seule personne"
+      }
+    ],
+    "never_here": [
+      "256",
+      "e-mail"
+    ],
+    "never_other": [
+      "400",
+      "512",
+      "20 personnes"
+    ],
+    "never": [
+      "mieux",
+      "meilleur",
+      "avantage",
+      "préférable",
+      "gagnant"
+    ],
+    "look": "« 90 jours » ne va jamais du côté de la version 3 comme sa valeur. Les alertes, si elles ont une ligne, laissent la colonne d'ici vide : la fiche de la version 3 n'en parle pas, elle ne dit pas qu'elles ont disparu."
+  }
+}

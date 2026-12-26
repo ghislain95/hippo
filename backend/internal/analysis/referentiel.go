@@ -138,7 +138,8 @@ func descriptionLine(description *string) string {
 }
 
 // titleLine is the title of an item as data of the system block: it comes from a page, so its line
-// breaks and control characters become spaces, a < cannot open nor close a tag, and it is cut.
+// breaks and control characters become spaces, a < cannot open nor close a tag, nor a name say a choice of
+// the user (withoutChoices), and it is cut.
 func titleLine(title string) string {
 	title = strings.Map(func(r rune) rune {
 		switch {
@@ -149,7 +150,7 @@ func titleLine(title string) string {
 		}
 		return r
 	}, oneLine.Replace(title))
-	title = strings.TrimSpace(title)
+	title = withoutChoices(strings.TrimSpace(title))
 	if runes := []rune(title); len(runes) > maxShownTitle {
 		return string(runes[:maxShownTitle])
 	}

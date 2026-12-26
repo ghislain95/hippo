@@ -157,13 +157,13 @@ func pairsWait(ctx context.Context, tx *sql.Tx, userID, itemID string, others []
 
 // pairsLeft makes a pair without link of each comparison of the item itemID of userID that left in the
 // last 24 hours and has no pair yet, inside tx: its answer may still come (RG-12). Its version is 0,
-// that of no prompt.
+// that of no prompt. One asked by a capture note makes no pair (RG-158).
 func pairsLeft(ctx context.Context, tx *sql.Tx, userID, itemID string, now time.Time) error {
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO related_items (user_id, older_id, newer_id, state, prompt_version, model, decided_at)
 		 SELECT c.user_id, MIN(c.item_id, c.other_id) AS older, MAX(c.item_id, c.other_id) AS newer, '`+RelationNone+`', 0, MAX(c.model), ?
 		   FROM comparison_calls c
-		  WHERE c.user_id = ? AND c.created_at > ? AND ? IN (c.item_id, c.other_id)
+		  WHERE c.user_id = ? AND c.asked = 0 AND c.created_at > ? AND ? IN (c.item_id, c.other_id)
 		    AND (SELECT COUNT(*) FROM items i
 		          WHERE i.user_id = c.user_id AND i.id IN (c.item_id, c.other_id) AND i.deleted_at IS NULL) = 2
 		  GROUP BY older, newer

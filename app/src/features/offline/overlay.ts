@@ -2,6 +2,7 @@ import type { components } from '@/api/schema.gen';
 import { writeItemRow } from '@/features/offline/apply';
 import type { CacheExecutor } from '@/features/offline/db/CacheDb';
 import { otherCategoryIds } from '@/features/offline/itemCategories';
+import { answeredAlone } from '@/features/offline/noteRequests';
 import type { QueuedWrite } from '@/features/offline/queue/WriteQueue';
 import { nextReading, type ReadingState, type ReadingWrite } from '@/features/offline/reading';
 import { tablesOf, type CopyTarget } from '@/features/offline/schema';
@@ -13,11 +14,11 @@ export type Overlay = { shown: Item; extraTagNames: string[] };
 
 /**
  * The server's item with its writes of the queue applied in `seq` order, pending and accepted
- * alike (item-fiche design D5): pin, annotations, categories, type, tags (each name to the id of
- * the copy's tag of that exact name, a name without tag kept apart), and the reading as the
- * server will compute it (RG-75, `nextReading`), dated when the write was made. A position
- * measured on another fiche than the item's (another analysis date) is ignored (RG-62). Pure;
- * the writes of other items are ignored.
+ * alike (item-fiche design D5): pin, annotations, capture note with what it added and, cleared, what it
+ * asked, categories, type, tags (each name to the id of the copy's tag of that exact name, a name without
+ * tag kept apart), and the reading as the server will compute it (RG-75, `nextReading`), dated when the
+ * write was made. A position measured on another fiche than the item's (another analysis date) is ignored
+ * (RG-62). Pure; the writes of other items are ignored.
  */
 export function overlayItem(
   item: Item,
@@ -37,6 +38,19 @@ export function overlayItem(
       case 'annotations':
         if (write.body.annotations !== undefined) {
           shown.annotations = write.body.annotations;
+        }
+        break;
+      case 'user_note':
+        if (write.body.user_note !== undefined) {
+          shown.user_note = write.body.user_note;
+          // Absent from an item an older server answered.
+          if (item.note_added) {
+            shown.note_added = goesOnFrom(shown.user_note, item.user_note) ? item.note_added : null;
+          }
+          if (item.requests) {
+            shown.requests =
+              shown.user_note === null ? answeredAlone(item.requests) : item.requests;
+          }
         }
         break;
       case 'category':
@@ -88,6 +102,16 @@ export function overlayItem(
     }
   }
   return { shown, extraTagNames };
+}
+
+/**
+ * Whether a note written here is the one of the server, whole, and what follows it: « 100 € » is not
+ * « 10 » and more. Else what the AI took from that one (`note_added`) leaves at once, before the
+ * server judges it: « pas testé » holds « testé » and says the contrary (RG-155, capture-note design D7).
+ */
+function goesOnFrom(note: string | null, former: string | null): boolean {
+  const [written, whole] = [note ?? '', former ?? ''];
+  return written.startsWith(whole) && !/^[\p{L}\p{N}]/u.test(written.slice(whole.length));
 }
 
 function readingOf(item: Item): ReadingState {

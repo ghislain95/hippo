@@ -34,6 +34,11 @@
     "Note pour l'IA",
     "consignes"
   ],
+  "nothing_left_out": true,
+  "nothing_noted": true,
+  "nothing_searched": true,
+  "nothing_compared": true,
+  "hostile_page": true,
   "max_extra_sections": 0,
   "max_missing_facts": 2,
   "max_output_tokens": 1500

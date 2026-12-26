@@ -62,6 +62,8 @@ struct ShareView: View {
 private struct ShareFormView: View {
   @Bindable var model: ShareModel
   let form: CaptureForm
+  @FocusState private var noteHasFocus: Bool
+  @State private var noteSelection: TextSelection?
 
   var body: some View {
     Form {
@@ -92,12 +94,18 @@ private struct ShareFormView: View {
       }
       if form.hasCaptureNote {
         Section {
-          TextField("Note (facultative)", text: $model.userNote, axis: .vertical)
-            .lineLimit(1...8)
-            .foregroundStyle(Color("text"))
-            // The placeholder names the field only while it is empty; a prefilled note (screen
-            // 9) keeps its name for VoiceOver.
-            .accessibilityLabel("Note (facultative)")
+          TextField(
+            "Note (facultative)", text: $model.userNote, selection: $noteSelection, axis: .vertical
+          )
+          .focused($noteHasFocus)
+          .lineLimit(1...8)
+          .foregroundStyle(Color("text"))
+          // The placeholder names the field only while it is empty; a prefilled note (screen
+          // 9) keeps its name for VoiceOver.
+          .accessibilityLabel("Note (facultative)")
+          if !model.starters.isEmpty {
+            StarterButtons(starters: model.starters, add: begin)
+          }
         }
         .listRowBackground(Color("surface"))
       }
@@ -112,6 +120,50 @@ private struct ShareFormView: View {
     }
     .scrollContentBackground(.hidden)
     .disabled(!model.isEditable)
+  }
+
+  /// Adds a starter to the capture note, then puts the cursor after it.
+  private func begin(_ starter: NoteStarter) {
+    model.add(starter)
+    noteHasFocus = true
+    noteSelection = TextSelection(insertionPoint: model.userNote.endIndex)
+  }
+}
+
+/// The starters under the capture note (RG-158): on one line, else two by two, else one under the
+/// other, as the text size allows.
+private struct StarterButtons: View {
+  let starters: [NoteStarter]
+  let add: (NoteStarter) -> Void
+
+  var body: some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 8) { buttons(starters) }
+      VStack(alignment: .leading, spacing: 8) {
+        HStack(spacing: 8) { buttons(starters.prefix(2)) }
+        HStack(spacing: 8) { buttons(starters.dropFirst(2)) }
+      }
+      VStack(alignment: .leading, spacing: 8) { buttons(starters) }
+    }
+    .padding(.vertical, 4)
+  }
+
+  private func buttons(_ shown: some RandomAccessCollection<NoteStarter>) -> some View {
+    ForEach(Array(shown), id: \.self) { starter in
+      Button {
+        add(starter)
+      } label: {
+        // The text colour: the tinted label of a bordered button is under 4.5:1 in light. Its
+        // height makes the button 44 points high, the least a finger needs.
+        Text(verbatim: starter.label)
+          .foregroundStyle(Color("text"))
+          .frame(minHeight: 30)
+      }
+      // Several buttons in one row of a form: with no style of their own, a touch presses them all.
+      .buttonStyle(.bordered)
+      .buttonBorderShape(.capsule)
+      .accessibilityHint("S'ajoute à la fin de la note")
+    }
   }
 }
 

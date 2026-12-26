@@ -25,7 +25,7 @@ export const LINKS_SHOWN = 3;
  * hold, nor one of the pairs `removed`, that the copy may still hold.
  */
 export function linksOf(
-  { item, relatedTitles }: Pick<FicheEntry, 'item' | 'relatedTitles'>,
+  { item, otherTitles }: Pick<FicheEntry, 'item' | 'otherTitles'>,
   removed: readonly LinkedPair[],
 ): Link[] {
   const removedIds = new Set(
@@ -34,7 +34,7 @@ export function linksOf(
     ),
   );
   return relatedOf(item).flatMap(({ item_id: id, relation, adds }) => {
-    const title = relatedTitles[id];
+    const title = otherTitles[id];
     return title === undefined || removedIds.has(id) ? [] : [{ id, title, relation, adds }];
   });
 }

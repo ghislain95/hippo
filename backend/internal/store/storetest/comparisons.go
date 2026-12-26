@@ -84,6 +84,7 @@ type ComparisonCall struct {
 	InputTokens, OutputTokens *int64
 	CostUSD                   float64
 	CreatedAt                 time.Time
+	Asked                     bool // by the capture note of the item (RG-158)
 }
 
 // ComparisonCalls reads, read-only, every comparison of userID in the order they were reserved: no
@@ -93,7 +94,7 @@ func ComparisonCalls(t testing.TB, path, userID string) []ComparisonCall {
 	db := openForRead(t, path)
 	defer func() { _ = db.Close() }() // read-only: nothing to flush
 	rows, err := db.QueryContext(context.Background(),
-		`SELECT item_id, other_id, model, analyzed_at, input_tokens, output_tokens, cost_usd, created_at
+		`SELECT item_id, other_id, model, analyzed_at, input_tokens, output_tokens, cost_usd, created_at, asked
 		   FROM comparison_calls WHERE user_id = ? ORDER BY id`, userID)
 	if err != nil {
 		t.Fatalf("read comparison calls: %v", err)
@@ -106,7 +107,7 @@ func ComparisonCalls(t testing.TB, path, userID string) []ComparisonCall {
 			input, output     sql.Null[int64]
 			analysed, created sql.Null[string]
 		)
-		if err := rows.Scan(&c.ItemID, &c.OtherID, &c.Model, &analysed, &input, &output, &c.CostUSD, &created); err != nil {
+		if err := rows.Scan(&c.ItemID, &c.OtherID, &c.Model, &analysed, &input, &output, &c.CostUSD, &created, &c.Asked); err != nil {
 			t.Fatalf("read comparison calls: %v", err)
 		}
 		if input.Valid {

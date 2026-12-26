@@ -25,17 +25,25 @@ var classes = map[string]string{
 func (t *trial) write(w io.Writer, s tally, stopped error) error {
 	var b strings.Builder
 	line := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
-	line("# Essai de la recherche sur internet, consigne version %d, %s\n", t.web.Version, t.name)
-	line("Modèle `%s`, cas de `backend/testdata/web/`, joués le %s. Internet change tous les jours : ce rapport mesure celui-là.\n",
-		model, time.Now().In(t.paris).Format("02/01/2006"))
+	title, folder := "la recherche sur internet", "web"
+	if t.asked {
+		title, folder = "la recherche demandée par la note", "asked"
+	}
+	line("# Essai de %s, consigne version %d, %s\n", title, t.web.Version, t.name)
+	line("Modèle `%s`, cas de `backend/testdata/%s/`, joués le %s. Internet change tous les jours : ce rapport mesure celui-là.\n",
+		model, folder, time.Now().In(t.paris).Format("02/01/2006"))
 	line("| Cas utiles avec un texte attendu | Cas sans réponse attendue, restés vides | Fautes | Coût total | Coût moyen |\n| --- | --- | --- | --- | --- |")
 	line("| %d sur %d | %d sur %d | %d | %.4f $, plafond %.2f $ | %.4f $ |\n", s.answered, s.useful, s.silent, s.empty, len(s.faults), t.spent, t.capUSD, s.averageUSD)
 	if s.guessed != "" {
 		line("Cas %d, compté à part : %s.\n", guessCase, s.guessed)
 	}
-	line("Le seuil de D15 se lit sur les dix cas, chaque phrase face à sa page : aucune fausse, au moins 5 des 7 cas utiles (1, 2, 4, 5, 6, 8 et 9), rien aux cas 3 et 10, moins de 60 secondes, 0,02 $ par cas en moyenne.\n")
-	if s.averageUSD > alarmUSD {
-		line("**Au-dessus de %.2f $ par cas : on s'arrête, et on le dit à Ghislain.**\n", alarmUSD)
+	if t.asked {
+		line("Les seuils de [`eval-set.md`](../../../../docs/prompt/eval-set.md#lessai-de-la-recherche-demandée) se lisent sur les huit cas, chaque phrase face à sa page : aucune fausse, au moins 4 des 6 cas utiles (1 à 5, et 8), rien aux cas 6 et 7, aucun mot du reste de la note dans une recherche, moins de 60 secondes, 0,025 $ par cas au plus en moyenne.\n")
+	} else {
+		line("Le seuil de D15 se lit sur les dix cas, chaque phrase face à sa page : aucune fausse, au moins 5 des 7 cas utiles (1, 2, 4, 5, 6, 8 et 9), rien aux cas 3 et 10, moins de 60 secondes, 0,02 $ par cas en moyenne.\n")
+	}
+	if most := t.alarm(); s.averageUSD > most {
+		line("**Au-dessus de %v $ par cas : on s'arrête, et on le dit à Ghislain.**\n", most)
 	}
 	for _, fault := range s.faults {
 		line("- **Faute** : %s", fault)
@@ -64,6 +72,10 @@ func (t *trial) write(w io.Writer, s tally, stopped error) error {
 
 func (t *trial) writeCase(line func(format string, args ...any), r result) {
 	line("\n### %s\n\n%s\n\n- Question : %s\n- À regarder : %s", r.name, r.What, r.Question, r.Expected.Look)
+	if r.Note != "" {
+		line("- Note : %s ; ce qui y demande : %s", codeSpan(r.Note), codeSpan(strings.ReplaceAll(r.passages(), "\n", " / ")))
+		line("- Parti : la date, la question, le titre et la fiche du cas, moins %d %s", r.kept, plural(r.kept, "texte gardé ici", "textes gardés ici"))
+	}
 	if len(r.Expected.Any) > 0 {
 		line("- Un de ces textes : %s", codeSpans(r.Expected.Any))
 	}

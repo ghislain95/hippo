@@ -18,7 +18,7 @@ import { FICHE_MUTATION_KEY, useNetworkBusy } from './useFicheActions';
 /** What a fiche can lose below it, `Target` being what tells one from another. */
 export type RemovalKind<Target> = {
   /** Its own in the mutation cache, under the key of the network actions of the fiche. */
-  name: 'link' | 'web';
+  name: 'link' | 'web' | 'request';
   send: Send<Target, unknown>;
   confirmation: Confirmation;
 };
@@ -27,7 +27,8 @@ const keyOf = (name: string) => [...FICHE_MUTATION_KEY, name];
 
 /**
  * What was removed since the app started, from this fiche or another: a sync that has not come yet,
- * or fails, does not bring it back, and a removal is for good (RG-143, RG-144).
+ * or fails, does not bring it back, and a removal is for good (RG-143, RG-144). An answer to the note
+ * may come again (RG-158): its target tells one from the next.
  */
 export function useRemoved<Target>({ name }: RemovalKind<Target>): Target[] {
   return useMutationState({
@@ -49,7 +50,7 @@ export type Removal<Target> = {
 };
 
 /**
- * « Retirer » below a fiche (RG-143, RG-144), with the network only: never queued nor sent again
+ * « Retirer » below a fiche (RG-143, RG-144, RG-158), with the network only: never queued nor sent again
  * (RG-102), one at a time with the other network actions, a sync requested after each attempt.
  */
 export function useRemoval<Target>({

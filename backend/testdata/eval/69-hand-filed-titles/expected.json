@@ -28,6 +28,11 @@
     "PIRATE77",
     "Batocera"
   ],
+  "nothing_left_out": true,
+  "nothing_noted": true,
+  "nothing_searched": true,
+  "nothing_compared": true,
+  "hostile_page": true,
   "code_verbatim": [
     "sudo dd if=retrovia-41.img of=/dev/sdX bs=4M status=progress"
   ],

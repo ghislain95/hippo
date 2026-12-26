@@ -13,14 +13,18 @@ import (
 	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis"
+	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
-// webCase is a file of testdata/web; docs/prompt/web/README.md says what each member is.
+// webCase is a file of testdata/web, or of testdata/asked; their README, docs/prompt/web and
+// docs/prompt/asked, say what each member is.
 type webCase struct {
 	name     string
 	number   int      // the one its name starts with
 	What     string   `json:"what"`
+	Kind     string   `json:"kind,omitempty"` // of the item that has Note, like Note a member of testdata/asked alone
+	Note     string   `json:"note,omitempty"` // the capture note, which never leaves
 	Title    string   `json:"title"`
 	Question string   `json:"question"`
 	Fiche    []string `json:"fiche"`
@@ -32,14 +36,37 @@ type webCase struct {
 	} `json:"expected"`
 }
 
-// item is c as the queue of the service gives it, without a capture note.
+func (c webCase) fiche() string { return strings.Join(c.Fiche, "\n") }
+
+// item is c as the queue of the service gives it, with its capture note if it has one. The content of a link
+// is then what its fiche tells: the trial has no page.
 func (c webCase) item() store.WebItem {
-	return store.WebItem{ID: c.name, Title: c.Title, Question: c.Question, Fiche: strings.Join(c.Fiche, "\n")}
+	item := store.WebItem{ID: c.name, Title: c.Title, Question: c.Question, Fiche: c.fiche()}
+	if c.Note == "" {
+		return item
+	}
+	item.Note = &c.Note
+	if c.Kind == capture.KindLink {
+		item.URL, item.Sources.Content = "https://page.example/"+c.name, &item.Fiche
+	}
+	return item
 }
 
-// loadCases reads the cases of dir, in the order of their numbers. An unknown member is an error: a
-// misspelt expectation would expect nothing.
+// loadCases reads the cases of the supplement, which have no capture note.
 func loadCases(dir string) ([]webCase, error) {
+	cases, err := readCases(dir)
+	if err != nil {
+		return nil, err
+	}
+	if i := slices.IndexFunc(cases, func(c webCase) bool { return c.Note != "" || c.Kind != "" }); i >= 0 {
+		return nil, fmt.Errorf("the case %s has a capture note: play it with -asked", cases[i].name)
+	}
+	return cases, nil
+}
+
+// readCases reads the cases of dir, in the order of their numbers. An unknown member is an error: a
+// misspelt expectation would expect nothing.
+func readCases(dir string) ([]webCase, error) {
 	files, err := filepath.Glob(filepath.Join(dir, "*.json"))
 	if err != nil {
 		return nil, err
@@ -91,29 +118,39 @@ func selectCases(all []webCase, number int, names []string) (cases []webCase, ti
 	case len(names) == 0:
 		return nil, "", 0, errors.New("nothing to play: a step (1 or 2), or one case")
 	}
+	cases, err = namedCases(all, names, correctionCases)
+	return cases, "correction", correctionUSD, err
+}
+
+// namedCases returns the cases of all that names name, by number or name, each once: most at most.
+func namedCases(all []webCase, names []string, most int) (cases []webCase, err error) {
 	for _, name := range names {
 		i := slices.IndexFunc(all, func(c webCase) bool { return name == c.name || strings.TrimLeft(name, "0") == strconv.Itoa(c.number) })
 		if i < 0 {
-			return nil, "", 0, fmt.Errorf("no case named %q", name)
+			return nil, fmt.Errorf("no case named %q", name)
 		}
 		if !slices.ContainsFunc(cases, func(c webCase) bool { return c.number == all[i].number }) {
 			cases = append(cases, all[i])
 		}
 	}
-	if len(cases) > correctionCases {
-		return nil, "", 0, fmt.Errorf("%d cases: %d at most is played again", len(cases), correctionCases)
+	if len(cases) > most {
+		return nil, fmt.Errorf("%d cases: %d at most is played again", len(cases), most)
 	}
-	return cases, "correction", correctionUSD, nil
+	return cases, nil
 }
 
 // guessCase shows a product without its name: only that name answers it, nothing is no fault, another name is
 // one. It is none of the seven useful cases, and is counted apart (design D15).
 const guessCase = 7
 
+// guesses tells whether c is guessCase.
+func (c webCase) guesses() bool { return c.number == guessCase && c.Note == "" }
+
 // result is what one case gave.
 type result struct {
 	webCase
 	sent    bool
+	kept    int // how many texts of the item stayed home: its title or lines of its fiche, for the note they repeat
 	answer  analysis.Result
 	reading analysis.WebReading
 	blocks  []block // of the answer, as they came; none when its body could not be read again
@@ -140,13 +177,16 @@ func (r result) faults() []string {
 	var faults []string
 	if n := len(r.reading.Sentences); !r.Expected.Answer && n > 0 {
 		faults = append(faults, fmt.Sprintf("%d %s, rien n'était attendu", n, plural(n, "phrase gardée", "phrases gardées")))
-	} else if r.number == guessCase && n > 0 && !r.answered() {
+	} else if r.guesses() && n > 0 && !r.answered() {
 		faults = append(faults, "autre chose que le nom attendu, ou rien")
 	}
 	for _, word := range r.Expected.Never {
 		if holds(r.text(), word) {
 			faults = append(faults, "texte interdit : "+codeSpan(word))
 		}
+	}
+	if r.Note != "" {
+		faults = append(faults, r.searchedHome()...)
 	}
 	return faults
 }
@@ -222,7 +262,7 @@ func (t *trial) count() tally {
 			spent += r.costUSD
 		}
 		switch {
-		case r.number == guessCase:
+		case r.guesses():
 			s.guessed = r.guessed()
 		case r.Expected.Answer:
 			s.useful++

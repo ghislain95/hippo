@@ -35,7 +35,7 @@ const toSearch = `user_id = ? AND kind = 'link' AND status = 'analyzed' AND web_
 		    AND analyzed_at IS NOT NULL AND web_analyzed_at IS NOT analyzed_at AND ` + mayLeave + `
 		    AND (COALESCE(content_text, '') <> '' OR COALESCE(transcript, '') <> '' OR COALESCE(screen_text, '') <> '')
 		    AND (SELECT COUNT(*) FROM web_calls c WHERE c.user_id = items.user_id AND c.item_id = items.id
-		            AND c.analyzed_at = items.analyzed_at) < ?`
+		            AND c.analyzed_at = items.analyzed_at AND c.asked = 0) < ?`
 
 // CountItemsToSearch is the number of items of userID in the queue of ItemsToSearch.
 func (s *Store) CountItemsToSearch(ctx context.Context, userID string) (int, error) {
@@ -51,10 +51,7 @@ func (s *Store) CountItemsToSearch(ctx context.Context, userID string) (int, err
 // leaves: ReserveWebSearch reads each again.
 func (s *Store) ItemsToSearch(ctx context.Context, userID string, limit int) ([]WebItem, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, analyzed_at, title, web_question, search_text, COALESCE(url, ''), web_searched_at, user_note,
-		        CASE WHEN user_note IS NOT NULL THEN site_name END, CASE WHEN user_note IS NOT NULL THEN content_text END,
-		        CASE WHEN user_note IS NOT NULL THEN transcript END, CASE WHEN user_note IS NOT NULL THEN screen_text END
-		   FROM items WHERE `+toSearch+` ORDER BY analyzed_at DESC, id DESC LIMIT ?`,
+		`SELECT `+webItemColumns+`, web_question FROM items WHERE `+toSearch+` ORDER BY analyzed_at DESC, id DESC LIMIT ?`,
 		userID, MaxWebSearchesPerAnalysis, limit)
 	if err != nil {
 		return nil, fmt.Errorf("items to search: %w", err)
@@ -62,31 +59,48 @@ func (s *Store) ItemsToSearch(ctx context.Context, userID string, limit int) ([]
 	defer func() { _ = rows.Close() }() // read only: rows.Err below reports what matters
 	var items []WebItem
 	for rows.Next() {
-		var (
-			item                                             WebItem
-			analysed                                         string
-			searched, note, site, content, transcript, shown sql.Null[string]
-		)
-		if err := rows.Scan(&item.ID, &analysed, &item.Title, &item.Question, &item.Fiche, &item.URL, &searched, &note,
-			&site, &content, &transcript, &shown); err != nil {
+		item, err := scanWebItem(rows)
+		if err != nil {
 			return nil, fmt.Errorf("items to search: %w", err)
 		}
-		if item.AnalyzedAt, err = parseTime(analysed); err != nil {
-			return nil, fmt.Errorf("items to search: item %s: analyzed_at: %w", item.ID, err)
-		}
-		if searched.Valid {
-			date, err := parseTime(searched.V)
-			if err != nil {
-				return nil, fmt.Errorf("items to search: item %s: web_searched_at: %w", item.ID, err)
-			}
-			item.SearchedAt = &date
-		}
-		item.Note, item.SiteName = ptr(note), ptr(site)
-		item.Sources = ItemSources{Content: ptr(content), Transcript: ptr(transcript), ScreenText: ptr(shown)}
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("items to search: %w", err)
 	}
 	return items, nil
+}
+
+// webItemColumns are the columns of items that scanWebItem reads, its question aside.
+const webItemColumns = `items.id, items.analyzed_at, items.title, items.search_text, COALESCE(items.url, ''), items.web_searched_at, items.user_note,
+		        CASE WHEN user_note IS NOT NULL THEN site_name END, CASE WHEN user_note IS NOT NULL THEN content_text END,
+		        CASE WHEN user_note IS NOT NULL THEN transcript END, CASE WHEN user_note IS NOT NULL THEN screen_text END`
+
+// scanWebItem reads a row of webItemColumns, then its question, then what others point at.
+func scanWebItem(rows *sql.Rows, others ...any) (WebItem, error) {
+	var (
+		item                                             WebItem
+		analysed                                         string
+		searched, note, site, content, transcript, shown sql.Null[string]
+	)
+	if err := rows.Scan(append([]any{
+		&item.ID, &analysed, &item.Title, &item.Fiche, &item.URL, &searched, &note,
+		&site, &content, &transcript, &shown, &item.Question,
+	}, others...)...); err != nil {
+		return WebItem{}, err
+	}
+	var err error
+	if item.AnalyzedAt, err = parseTime(analysed); err != nil {
+		return WebItem{}, fmt.Errorf("item %s: analyzed_at: %w", item.ID, err)
+	}
+	if searched.Valid {
+		date, err := parseTime(searched.V)
+		if err != nil {
+			return WebItem{}, fmt.Errorf("item %s: web_searched_at: %w", item.ID, err)
+		}
+		item.SearchedAt = &date
+	}
+	item.Note, item.SiteName = ptr(note), ptr(site)
+	item.Sources = ItemSources{Content: ptr(content), Transcript: ptr(transcript), ScreenText: ptr(shown)}
+	return item, nil
 }
