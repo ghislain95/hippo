@@ -30,12 +30,13 @@ export function ComparedTables({ tables }: { tables: readonly ComparedTable[] })
   const router = useRouter();
   const { width, fontScale } = useWindowDimensions();
   const stacked = width / fontScale < COLUMNS_FROM;
-  return tables.map(({ id, title, rows }, index) => (
+  return tables.map(({ id, title, rows }) => (
     <View
       key={id}
+      // Below each, the last included: « Retirer » is not one more row.
       style={{
-        borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
-        borderTopColor: theme.colors.border,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: theme.colors.border,
       }}
     >
       <Header
@@ -77,7 +78,9 @@ function Header({ title, stacked, onOpen }: HeaderProps) {
           styles.title,
           {
             minHeight: theme.sizes.target,
-            minWidth: theme.sizes.target,
+            // Not in columns, each far wider than a target: Yoga takes a least width off before it
+            // shares the rest, and the titles would leave their columns.
+            minWidth: stacked ? theme.sizes.target : undefined,
             paddingVertical: theme.spacing.sm,
             opacity: pressed ? 0.6 : 1,
           },

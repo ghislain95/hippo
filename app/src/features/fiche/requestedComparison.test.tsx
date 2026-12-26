@@ -21,6 +21,7 @@ import {
   styleOf,
   within,
   type AppOptions,
+  type Host,
 } from '@/testing/renderApp';
 import { contrast, tintedCard } from '@/ui/colour';
 import tokens from '@/ui/theme/tokens.json';
@@ -59,6 +60,16 @@ function compared(more: ComparedFiche[] = [], overrides: Partial<Item> = {}): It
   const other = parlotte();
   const requests = [aComparison([{ item_id: other.id, rows }, ...more])];
   return [anItemRead({ requests, ...overrides }), other];
+}
+
+/** What sets the widths of a line: its own room, then what each of its cells asks for. */
+function across(line: Host) {
+  const sideways =
+    /^(flex.*|gap|columnGap|width|minWidth|maxWidth|(padding|margin)(?!Vertical|Top|Bottom).*|border(Left|Right|Start|End)?Width)$/;
+  const [own, ...columns] = [line, ...(line.children as Host[])].map((element) =>
+    Object.fromEntries(Object.entries(styleOf(element)).filter(([key]) => sideways.test(key))),
+  );
+  return { own, columns };
 }
 
 const window = Dimensions.get('window');
@@ -166,6 +177,44 @@ describe('What the note asked to compare is a table', () => {
     expect(styleOf(row!).flexDirection ?? 'column').toBe(expected);
   });
 
+  // Yoga takes a least width or a padding off before it shares what is left: one on a single cell
+  // moves every column of its line.
+  test('each title stands over its column', async () => {
+    await open(compared());
+
+    const button = fiche().getByRole('button', { name: OTHER_TITLE });
+    const [row] = fiche().getAllByTestId('compared-row');
+    const header = across(button.parent!);
+    expect(header.columns).toHaveLength(3);
+    expect(header).toEqual(across(row!));
+  });
+
+  test('a line stands above « Retirer », as in the requested search', async () => {
+    const [item, other] = compared();
+    const second = anItemRead({ title: 'Dicto' });
+    const requests = [
+      aSearch(),
+      aComparison([other!, second].map(({ id }) => ({ item_id: id, rows }))),
+    ];
+    await open([{ ...item!, requests }, other!, second]);
+
+    const feet = fiche().getAllByRole('button', { name: /^Retirer la / });
+    expect(feet).toHaveLength(2);
+    for (const button of feet) {
+      const foot = button.parent!;
+      const blocks = foot.parent!.children as Host[];
+      const above = blocks[blocks.indexOf(foot) - 1]!;
+      expect(styleOf(above).borderBottomWidth).toBe(StyleSheet.hairlineWidth);
+      expect(styleOf(foot).borderTopWidth ?? 0).toBe(0);
+    }
+    // One line between two tables, not two.
+    const [first, last] = fiche()
+      .getAllByRole('button', { name: /^(Parlotte|Dicto)/ })
+      .map((title) => styleOf(title.parent!.parent!));
+    expect(first!.borderBottomWidth).toBe(StyleSheet.hairlineWidth);
+    expect(last!.borderTopWidth ?? 0).toBe(0);
+  });
+
   // A long word at a larger size would be cut in two in its column.
   test.each([
     ['in columns, as small as their point', 1, 'caption'],
@@ -221,29 +270,34 @@ describe('The block holds the longest comparison', () => {
   }
 
   test.each([
-    ['in columns', 1],
-    ['stacked', LARGEST],
-  ])('nothing is cut, and every title is large enough to press, %s', async (_what, scale) => {
-    const [item, ...others] = longest();
-    await open([item!, ...others], { scale });
+    // A third of the table, far wider than a target: a least width would move it off its column.
+    ['in columns', 1, undefined],
+    ['stacked', LARGEST, tokens.sizes.target],
+  ])(
+    'nothing is cut, and every title is large enough to press, %s',
+    async (_what, scale, least) => {
+      const [item, ...others] = longest();
+      await open([item!, ...others], { scale });
 
-    const shown = fiche().getAllByTestId('compared-row');
-    expect(shown).toHaveLength(15);
-    for (const row of shown) {
-      for (const text of within(row).getAllByText(/./)) {
-        expect(text.props.numberOfLines).toBeUndefined();
+      const shown = fiche().getAllByTestId('compared-row');
+      expect(shown).toHaveLength(15);
+      for (const row of shown) {
+        for (const text of within(row).getAllByText(/./)) {
+          expect(text.props.numberOfLines).toBeUndefined();
+        }
       }
-    }
-    for (const { title } of others) {
-      const { minHeight, minWidth } = StyleSheet.flatten(
-        fiche().getByRole('button', { name: title }).props.style,
-      );
-      expect(Number(minHeight)).toBeGreaterThanOrEqual(tokens.sizes.target);
-      expect(Number(minWidth)).toBeGreaterThanOrEqual(tokens.sizes.target);
-    }
-    // One « Retirer » for the whole answer.
-    expect(screen.getAllByText('Retirer')).toHaveLength(1);
-  });
+      for (const { title } of others) {
+        const { flex, minHeight, minWidth } = StyleSheet.flatten(
+          fiche().getByRole('button', { name: title }).props.style,
+        );
+        expect(Number(minHeight)).toBeGreaterThanOrEqual(tokens.sizes.target);
+        expect(flex).toBe(1);
+        expect(minWidth).toBe(least);
+      }
+      // One « Retirer » for the whole answer.
+      expect(screen.getAllByText('Retirer')).toHaveLength(1);
+    },
+  );
 
   test.each(['light', 'dark'] as const)(
     'it is violet, not the green of a search, its texts readable, in %s',
