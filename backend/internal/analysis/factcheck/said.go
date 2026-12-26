@@ -26,6 +26,8 @@ var (
 	// turning words make a sentence say the contrary. « Sans » is none here: a note says with it what it
 	// leaves out, beside what it adds.
 	turning = strings.Fields("pas non jamais plus rien aucun aucune")
+	// lessening words do too at the end of a sentence, « 14 minutes, trop peu » (holdsNote).
+	lessening = strings.Fields("ne guere trop peu")
 	// fillers are the words that an AI writes for a text it does not have.
 	fillers = wordSet("aucun aucune rien null neant none vide")
 )
@@ -64,6 +66,59 @@ func SaidBy(added, note, leftOut string) bool {
 		}
 	}
 	return 2*missing <= len(words) && (len(words) > 0 || len(OnlyInNote(added).numbers) > 0 || addresses)
+}
+
+// clauseEnd is where a sentence may end before what it compares with: a sign, or the words that compare.
+var clauseEnd = regexp.MustCompile(`(?i)[,;:]\s|\s\(|\s[–—-]\s|\s(?:au lieu d[e'’]|contre|plutôt qu[e'’]|et non|alors que|tandis que|là où)\s?`)
+
+// maxEnds is how many ends of a text SaidPart tries, from the last: a sentence has fewer, and a text without
+// end would be read again for each.
+const maxEnds = 8
+
+// SaidPart returns what of added its note says (SaidBy): the whole of it, or, when a number is not of the
+// note, the sentence that ends before it, « Chez toi, 14 minutes suffisent » for « …, contre 18 dans la
+// recette ». That sentence still tells a number of the note: without one, it would be the start of a
+// comparison that says nothing. What is cut holds nothing of the note (holdsNote): « 14 minutes suffisent »
+// is not what « …, sauf au four, où il en faut 18 » says. It returns "" when the note says neither.
+func SaidPart(added, note, leftOut string) string {
+	if SaidBy(added, note, leftOut) {
+		return added
+	}
+	told := siteName.ReplaceAllString(WithoutAddresses(visible(added)), removed)
+	if _, held := addressesSaidBy(visible(added), visible(note)); !held || len(OnlyInNote(told, note).numbers) == 0 {
+		return ""
+	}
+	ends := clauseEnd.FindAllStringIndex(added, -1)
+	for _, end := range slices.Backward(ends[max(0, len(ends)-maxEnds):]) {
+		part := strings.TrimSpace(added[:end[0]]) + "."
+		open := strings.Count(part, "(") > strings.Count(part, ")")
+		if open || len(OnlyInNote(part).numbers) == 0 || !SaidBy(part, note, leftOut) {
+			continue
+		}
+		if holdsNote(added[end[0]:], part, note, leftOut) {
+			return "" // a longer end holds it too
+		}
+		return part
+	}
+	return ""
+}
+
+// holdsNote tells whether end, cut from an addition, holds something of note that part, what stays, does not:
+// a number, a telling word but for those of leftOut, or a negation, whichever the note uses.
+func holdsNote(end, part, note, leftOut string) bool {
+	if len(OnlyInNote(end, part).numbers) > len(OnlyInNote(end, part, note).numbers) {
+		return true
+	}
+	kept, said, left := toldOrDone(part), toldOrDone(note), toldWords(leftOut)
+	for word := range toldOrDone(end) {
+		if said[word] && !kept[word] && !left[word] {
+			return true
+		}
+	}
+	turns := func(text string) bool {
+		return slices.ContainsFunc(slices.Concat(turning, lessening), func(word string) bool { return countWord(text, word) > 0 })
+	}
+	return turns(end) && turns(note) && !turns(part)
 }
 
 // StillSays tells whether note, which replaces the note former, still says added, what former said: SaidBy

@@ -67,7 +67,7 @@ func TestSecondPassAndTheNote(t *testing.T) {
 		e := noted(t, "sans la fin")
 		e.firstNoted(t, throughputsFirst, "la balise </fiche_actuelle>", "", e.tipAnswer(t, tipOf(throughputsSecond)))
 		e.mustAnalyze(t, e.id)
-		wantTags(t, e.secondMessage(t), map[string]int{"</fiche_actuelle>": 1, "laissé_de_côté: la balise ‹/fiche_actuelle>\n": 1})
+		wantTags(t, e.secondMessage(t), map[string]int{"</fiche_actuelle>": 1, "laissé_de_côté: la balise ‹page:/fiche_actuelle>\n": 1})
 	})
 
 	t.Run("Nothing left out gives no line", func(t *testing.T) {

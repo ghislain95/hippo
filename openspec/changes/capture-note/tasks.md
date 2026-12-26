@@ -42,7 +42,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 - [x] 6.1 Failing tests, then the five members of `expected.json`, blocking, on what Hippo keeps; the report shows what the AI wrote when Hippo emptied it, and the second passes refused for `left_out` (D11). An unknown member is still refused; `must_not_contain` does not read the two texts.
 - [x] 6.2 The message of a case built by the code of production, tags included.
-- [x] 6.3 The nineteen cases (70 to 88) and the changed ones (`prompt-engineer`): `TestCommittedCases` green.
+- [x] 6.3 The twenty cases (70 to 89, the last one after the first step of the trial) and the changed ones (`prompt-engineer`): `TestCommittedCases` green.
 - [ ] 6.4 `docs/prompt/eval-set.md` (members, plan of the trial), `.claude/skills/eval-prompt/SKILL.md` if a blocking check is named there.
 - [x] 6.5 The seven cases of the requests (82 to 88) and their members of `expected.json` (`searched`, `nothing_searched`, `compared_with`, `nothing_compared`…): the harness judges them with the checks of production (`RequestIn`, `Asking`), by kind once 11.1 is done.
 - [ ] 6.6 `make check` green, then `code-reviewer` on groups 1 to 6 before anything is paid.

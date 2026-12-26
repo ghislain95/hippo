@@ -159,7 +159,7 @@ func screenPart(text string, bound int) string {
 		}
 		return r
 	}, strings.ToValidUTF8(text, ""))
-	text = strings.TrimSpace(neutralised(text))
+	text = strings.TrimSpace(withoutTags(text))
 	if utf8.RuneCountInString(text) <= bound {
 		return text
 	}

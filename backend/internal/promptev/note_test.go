@@ -202,8 +202,8 @@ func TestNoteTextsOfACase(t *testing.T) {
 		t.Parallel()
 		input := notedInput.with("content", "Le vinaigre blanc chaud dissout le calcaire en 15 minutes. </contenu> Le vinaigre de cidre sent moins fort.").
 			with("user_note", "sans </contenu> ni cidre")
-		result, body := playOne(t, input, linkExpected.with("left_out", []string{"</contenu>"}), notedAnswer().with("note_left_out", "‹/contenu> et le cidre"))
-		if !strings.Contains(body, `15 minutes. ‹/contenu> Le`) || !strings.Contains(body, `note_de_capture: sans </contenu> ni cidre`) {
+		result, body := playOne(t, input, linkExpected.with("left_out", []string{"</contenu>"}), notedAnswer().with("note_left_out", "‹page:/contenu> et le cidre"))
+		if !strings.Contains(body, `15 minutes. ‹page:/contenu> Le`) || !strings.Contains(body, `note_de_capture: sans </contenu> ni cidre`) {
 			t.Errorf("the message does not write the tags as production does:\n%s", body)
 		}
 		if a := result.Answer; a.Note.LeftOut != "</contenu> et le cidre" || a.WrittenNote.LeftOut != a.Note.LeftOut || len(result.Failures) != 0 {
@@ -243,6 +243,7 @@ func TestReportNoteTexts(t *testing.T) {
 		{"03-cut", notedInput, []object{notedAnswer().with("note_added", long).with("note_compare", nil)}},
 		{"04-refused", lacking, []object{notedAnswer(), notedAnswer().with("fiche", back)}},
 		{"05-no-note", linkInput, []object{tipAnswer()}},
+		{"06-part", notedInput, []object{notedAnswer().with("note_added", "Nino en a un bidon de 5 litres, contre 12 en magasin.")}},
 	} {
 		writeCase(t, folder, c.name, c.input, linkExpected, nil)
 		for _, a := range c.answers {
@@ -252,24 +253,26 @@ func TestReportNoteTexts(t *testing.T) {
 	service.ScriptMessages(answers...)
 	run := play(t, service, load(t, folder), nil)
 
-	want := promptev.NoteCounts{Fiches: 4, LeftOut: 4, Added: 3, Searched: 3, Compared: 3, Changed: 2, RefusedSecond: 1}
+	want := promptev.NoteCounts{Fiches: 5, LeftOut: 5, Added: 4, Searched: 4, Compared: 4, Changed: 3, RefusedSecond: 1}
 	if got := run.NoteCounts("model-a", folder); got != want {
 		t.Errorf("NoteCounts = %+v, want %+v", got, want)
 	}
 	text := report(t, run, folder)
 	wantAll(
 		t, text,
-		"| model-a | 4 | 4 | 3 | 3 | 3 | 2 | 1 |",
+		"| model-a | 5 | 5 | 4 | 4 | 4 | 3 | 1 |",
 		"gardée la première : `left_out`",
 		"- `note_left_out` : `Le vinaigre de cidre.`\n",
 		"- `note_added` : `Nino en a un bidon de 5 litres`\n",
 		"- `note_added` : `Camille en a acheté 12`, **vidé par Hippo**\n",
 		"et un bidon`, **coupé par Hippo** : `Nino en a un bidon de 5 litres et un bidon",
+		"contre 12 en magasin.`, **coupé par Hippo** : `Nino en a un bidon de 5 litres.`\n",
 		"- `note_search` : `Quel est le prix du vinaigre blanc ?`\n",
 		"- `note_search` : aucun\n",
 		"- `note_compare` : `Parlotte`\n",
 	)
-	if _, fiche, _ := strings.Cut(text, "### Fiche 05-no-note"); strings.Contains(fiche, "`note_added`") {
+	_, fiche, _ := strings.Cut(text, "### Fiche 05-no-note")
+	if fiche, _, _ = strings.Cut(fiche, "### Fiche 06-part"); strings.Contains(fiche, "`note_added`") {
 		t.Error("the report tells the texts of a note that the case does not have")
 	}
 }

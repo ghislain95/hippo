@@ -34,10 +34,12 @@ func (a Answer) noteTexts() [4]noteText {
 
 func (t noteText) emptied() bool { return t.written != "" && t.kept == "" }
 
-// cut tells whether Hippo kept the start of the text only.
+// cut tells whether Hippo kept the start of the text only: what it kept, its last sign aside, « … » or the
+// full stop that closes it (factcheck.SaidPart), is shorter than what the AI wrote.
 func (t noteText) cut() bool {
-	const sign = "…"
-	return strings.HasSuffix(t.kept, sign) && !strings.HasSuffix(t.written, sign)
+	line := func(text string) string { return strings.TrimRight(strings.Join(strings.Fields(text), " "), ".… ") }
+	kept, written := line(t.kept), line(t.written)
+	return kept != "" && utf8.RuneCountInString(kept) < utf8.RuneCountInString(written)
 }
 
 // said is text without the spaces around it, empty when it names nothing, as for the analysis.

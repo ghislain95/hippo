@@ -44,6 +44,7 @@ site: Brumeline
 titre_original: Brumeline 7.0 release notes
 extraction: complète
 contenu_tronqué: non
+note_de_capture: aucune
 </element>
 <contenu>
 Brumeline 7.0 release notes

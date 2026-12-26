@@ -29,7 +29,7 @@ func written(text *string) *string {
 
 // withNoteTexts returns a with its two texts as item allows them. What was left out becomes one line
 // without its final full stop, whatever it says: something is missing from the fiche, and the user must
-// know it. What the note adds is kept only when the note of item says it, the words of what was left out
+// know it. What the note adds is kept only as far as the note of item says it, the words of what was left out
 // aside, so that nothing is told as theirs that they did not write; the check comes before the cut. The
 // write drops it when the note is no longer that one, and tells of what was left out whether the request
 // held a note.
@@ -44,11 +44,16 @@ func withNoteTexts(a store.Analysis, item store.AnalysisQueueItem) store.Analysi
 	if a.NoteAdded == nil {
 		return a
 	}
-	if item.Kind == capture.KindNote || item.UserNote == nil || !factcheck.SaidBy(*a.NoteAdded, *item.UserNote, leftOut) {
+	if item.Kind == capture.KindNote || item.UserNote == nil {
 		a.NoteAdded = nil
 		return a
 	}
-	line := factcheck.ShortLine(*a.NoteAdded, maxAdded)
+	said := factcheck.SaidPart(*a.NoteAdded, *item.UserNote, leftOut)
+	if said == "" {
+		a.NoteAdded = nil
+		return a
+	}
+	line := factcheck.ShortLine(said, maxAdded)
 	a.NoteAdded = &line
 	return a
 }

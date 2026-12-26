@@ -340,6 +340,28 @@ func TestNoteAdded(t *testing.T) {
 		})
 	}
 
+	const paid = "Tu as payé le sac 12,5 €."
+	for _, tc := range []struct {
+		name, want string
+		answered   []string
+	}{
+		{"A figure of the content told to compare is cut away", paid, []string{"Tu as payé le sac 12,5 €, contre 18,9 € ici."}},
+		{"A comparison without a sign before it is cut too", paid, []string{"Tu as payé le sac 12,5 € au lieu de 18,9 €.", "Tu as payé le sac 12,5 € (18,9 € ici)."}},
+		{"What stays without a figure of the note is not kept", "", []string{"Tu as payé le sac, contre 18,9 € ici."}},
+		{"An end that holds words of the note is never cut away", "", []string{"Tu as payé 12,5 €, contre 18,9 € ici, le sac."}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, answered := range tc.answered {
+				e := newImmediateEnv(t)
+				id := e.link(t, e.userID, "https://example.com/sac", ptr("payé 12,5 € le sac"), source("Un sac à 18,9 €."))
+				e.answering(t, id, "", answered)
+				if it := e.wantTexts(t, id, "", tc.want); it.FicheJSON == nil || it.Attempts != 0 {
+					t.Errorf("fiche %s, %d attempts", it.FicheJSON, it.Attempts)
+				}
+			}
+		})
+	}
+
 	// Four words of the addition are in the note, enough without the site.
 	t.Run("The name of a site alone is an address", func(t *testing.T) {
 		const added = "Déjà testé au garage, trop lent sur ton portable"

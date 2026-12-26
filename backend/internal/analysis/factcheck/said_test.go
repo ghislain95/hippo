@@ -363,3 +363,43 @@ func TestShortLine(t *testing.T) {
 		})
 	}
 }
+
+func TestSaidPart(t *testing.T) {
+	t.Parallel()
+	const rice = "sans la sauce, surtout la cuisson du riz. Chez moi 14 minutes suffisent"
+	for _, tt := range []struct{ name, note, added, want string }{
+		{"what the note says is kept whole", rice, "Chez toi, 14 minutes suffisent pour le riz.", "Chez toi, 14 minutes suffisent pour le riz."},
+		{"a number of the content after a comma", rice, "Chez toi, la cuisson du riz prend 14 minutes, là où la recette en demande 18.", "Chez toi, la cuisson du riz prend 14 minutes."},
+		{"after a comma and « contre »", rice, "Tu dis que chez toi, 14 minutes de cuisson suffisent pour le riz, contre 18 minutes dans la recette.", "Tu dis que chez toi, 14 minutes de cuisson suffisent pour le riz."},
+		{"after « contre »", rice, "Tu dis que 14 minutes de cuisson suffisent pour le riz contre 18 dans la recette.", "Tu dis que 14 minutes de cuisson suffisent pour le riz."},
+		{"after « au lieu de »", rice, "Chez toi, 14 minutes suffisent pour le riz au lieu de 18.", "Chez toi, 14 minutes suffisent pour le riz."},
+		{"between brackets", rice, "Chez toi, 14 minutes suffisent pour le riz (18 dans la recette).", "Chez toi, 14 minutes suffisent pour le riz."},
+		{"after a dash", rice, "Chez toi, 14 minutes suffisent pour le riz — la recette dit 18.", "Chez toi, 14 minutes suffisent pour le riz."},
+		{"a decimal comma is no end of a clause", "payé 12,5 € le sac", "Tu as payé le sac 12,5 €, contre 18,9 € ici.", "Tu as payé le sac 12,5 €."},
+
+		{"the number of the note is after the other one", rice, "Pour la cuisson du riz, 18 minutes deviennent 14.", ""},
+		{"nothing is left but words", rice, "Pour la cuisson du riz, la recette demande 18 minutes.", ""},
+		{"no sign nor word stands before the number", rice, "Tu fais cuire le riz 14 minutes et 18 secondes.", ""},
+		{"a sentence that the note does not say, whatever its numbers", rice, "Le poulet laqué réduit 14 minutes, contre 18 ailleurs.", ""},
+		{"too many words of its own, without a number of its own", rice, "Chez toi, 14 minutes suffisent pour le riz, dont le bouillon parfumé enchante chaque convive.", ""},
+		{"the end holds the exception of the note", "14 minutes suffisent, sauf au four à gaz", "Chez toi, 14 minutes suffisent, sauf au four à gaz où il faut les 18 de la recette.", ""},
+		{"the end holds what the note denies", "je croyais que 14 minutes suffisaient, c'est faux", "Tu croyais que 14 minutes suffisaient, mais c'est faux et il en faut 18.", ""},
+		{"the end holds the negation of the note", "Chez moi 14 minutes ne suffisent pas pour le riz", "Chez toi, 14 minutes, comme les 18 de la recette, ne suffisent pas pour le riz.", ""},
+		{"the end holds a negation, of other words", "14 minutes ne suffisent pas", "Chez toi 14 minutes suffisent, ce qui n'est jamais dit avec 18.", ""},
+		{"the end holds what lessens the number", "14 minutes, trop peu", "Tu as cuit 14 minutes, trop peu face aux 18 de la recette.", ""},
+		{"the end lessens it in other words", "14 minutes, ça ne va pas", "Chez toi 14 minutes, ça ne convient guère, il faut les 18.", ""},
+		{"no end leaves a bracket open", rice, "Chez toi, 14 minutes suffisent pour le riz (ou moins, contre 18).", "Chez toi, 14 minutes suffisent pour le riz."},
+		{"the end holds what the number is about", "Chez moi 14 minutes de cuisson suffisent pour le riz", "Chez toi, il faut 14 et non 18 minutes de cuisson pour le riz.", ""},
+		{"the end holds another number of the note", "14 minutes pour le riz, 7 pour le poulet", "Chez toi, 14 minutes pour le riz, contre 18 ici, et 7 ailleurs.", ""},
+		{"the end holds the subject left out", rice, "Chez toi, 14 minutes suffisent pour le riz, là où la sauce en demande 18.", "Chez toi, 14 minutes suffisent pour le riz."},
+		{"an endless text", rice, "Chez toi, 14 minutes suffisent pour le riz" + strings.Repeat(", 18", 4000), ""},
+		{"an address that the note does not hold is never cut away", rice, "Chez toi, 14 minutes suffisent pour le riz, voir https://riz.example/18", ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := factcheck.SaidPart(tt.added, tt.note, "la sauce"); got != tt.want {
+				t.Errorf("SaidPart(%q, %q) = %q, want %q", tt.added, tt.note, got, tt.want)
+			}
+		})
+	}
+}

@@ -21,6 +21,9 @@ var extractionLabels = map[string]string{
 // noExtraction is the extraction label of a note and of an image.
 const noExtraction = "aucune"
 
+// noNote is what the message says of the capture note of an item that has none.
+const noNote = "aucune"
+
 // elementText returns the text block of the user message of item (design.md D5): the <element>
 // block, its lines in the order of the prompt contract, absent fields left out; then, for a
 // link with content or for a note, the <contenu> block; then, for a reel whose voice was read, its
@@ -31,7 +34,8 @@ const noExtraction = "aucune"
 //   - link: forme, url (without its user info), site, titre_original (unless it is still one that
 //     Hippo took from the address, RG-26, RG-154), extraction, contenu_tronqué, then the choices of
 //     the user and note_de_capture;
-//   - note: forme, extraction "aucune", the choices of the user; the note text is the content;
+//   - note: forme, extraction "aucune", the choices of the user, note_de_capture, which it never has; the
+//     note text is the content;
 //   - image: forme, extraction "aucune", the choices of the user, note_de_capture; its image
 //     follows the text block.
 //
@@ -39,8 +43,9 @@ const noExtraction = "aucune"
 // the main category, each only when they corrected it by hand (RG-60).
 //
 // The site and the title are written on one line, so that a page cannot write a line of its own. Every
-// value and every block is neutralised, so that it cannot write a tag of the message either (capture-note
-// design D5), but the note de capture: it commands, so it stays as written, last of the block.
+// value and every block is neutralised, so that it cannot write a tag of the message nor a choice of the user
+// either (capture-note design D5), but the note de capture: it commands, so it stays as written, last of the
+// block. Without one, that line says so: no other text can then pass for it.
 func elementText(item store.AnalysisQueueItem, src store.ItemSources) (string, error) {
 	var b strings.Builder
 	asWritten := func(key, value string) {
@@ -58,10 +63,12 @@ func elementText(item store.AnalysisQueueItem, src store.ItemSources) (string, e
 			line("catégorie_choisie", strconv.FormatInt(*item.ChosenCategoryID, 10))
 		}
 	}
-	captureNote := func() {
-		if item.UserNote != nil && *item.UserNote != "" {
-			asWritten("note_de_capture", *item.UserNote)
+	captureNote := func(note *string) {
+		if note == nil || *note == "" {
+			asWritten("note_de_capture", noNote)
+			return
 		}
+		asWritten("note_de_capture", *note)
 	}
 	var body, spoken, written, shown *string
 	b.WriteString("<element>\n")
@@ -86,18 +93,19 @@ func elementText(item store.AnalysisQueueItem, src store.ItemSources) (string, e
 		}
 		line("contenu_tronqué", map[bool]string{true: "oui", false: "non"}[item.ContentTruncated])
 		chosen()
-		captureNote()
+		captureNote(item.UserNote)
 		body, spoken, written, shown = src.Content, src.Transcript, src.ScreenText, src.ScreenShown
 	case capture.KindNote:
 		line("forme", capture.KindNote)
 		line("extraction", noExtraction)
 		chosen()
+		captureNote(nil)
 		body = item.UserNote
 	case capture.KindImage:
 		line("forme", capture.KindImage)
 		line("extraction", noExtraction)
 		chosen()
-		captureNote()
+		captureNote(item.UserNote)
 	default:
 		// Fail closed: a form the prompt does not describe is not sent.
 		return "", fmt.Errorf("item message: unknown kind %q", item.Kind)
