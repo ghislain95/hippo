@@ -1,7 +1,7 @@
 # item-covers Specification
 
 ## Purpose
-Describes the cover of an item. For a link: the image its page announces, or the one Instagram and YouTube give. For a captured image: a copy of itself, which the lists show, while the fiche shows the image. It is taken once after the extraction without delaying it and without AI, kept as a small copy, looked for at night for the items already there and again after an outage, served to its owner only, deleted and saved with its item, never sent to an AI (RG-12, RG-23, RG-27, RG-63, RG-147, ADR-0054); and how the app shows it on the cards, the rows and the fiche, or what stands there without it.
+Describes the cover of an item. For a link: the image its page announces, or the one Instagram and YouTube give; none for a post of Reddit, never asked for it. For a captured image: a copy of itself, which the lists show, while the fiche shows the image. It is taken once after the extraction without delaying it and without AI, kept as a small copy, looked for at night for the items already there and again after an outage, served to its owner only, deleted and saved with its item, never sent to an AI (RG-12, RG-23, RG-27, RG-63, RG-147, ADR-0054); and how the app shows it on the cards, the rows and the fiche, or what stands there without it.
 
 Terms used below: a **cover** is the reduced copy kept for a link or for a captured image, apart from the captured images themselves (`image-assets`); the **night** is the catch-up of the covers, at 2:15 in Paris. The scenarios of the server run on a real SQLite database with every migration applied and pages served by the tests; those of the app run in jest on a real SQLite copy.
 
@@ -401,3 +401,16 @@ Each night, before the links, Hippo SHALL make the cover of at most 20 captured 
 - **GIVEN** 22 images of before the update, the file of the newest unreadable on the disk
 - **WHEN** four nights pass
 - **THEN** the 21 others have their covers, and the newest was tried on three nights only
+
+### Requirement: The page of a post of Reddit is never asked for a cover
+Neither the extraction nor the night SHALL ask Reddit for the cover of a post, nor follow a link to one: the item has none, and shows its pattern (RG-147, RG-154).
+
+#### Scenario: A night asks nothing of Reddit
+- **GIVEN** posts of Reddit extracted before the update, and one by a short address whose requests met a network outage until it fell back
+- **WHEN** a night passes
+- **THEN** nothing was asked of Reddit, and `cover` is null for each
+
+#### Scenario: A night stops before a post
+- **GIVEN** a link of before the update that redirects to a post of Reddit
+- **WHEN** a night passes
+- **THEN** the link was asked and the post was not, and `cover` is null

@@ -612,8 +612,8 @@ RG-154 · RG-26 · RG-112
 
 Demandé par Ghislain le 26 décembre 2026 : une publication Reddit partagée ne donnait rien. En deux moitiés :
 
-- Le titre abrégé et la communauté sont lus dans l'adresse, sans ouvrir la publication : change `reddit-posts`.
-- L'aperçu fait par l'iPhone au partage est montré dans la fiche et lu par l'IA, jamais pour un élément privé (RG-12) : change `link-preview`, à essayer d'abord au simulateur.
+- Le titre abrégé et la communauté sont lus dans l'adresse, sans ouvrir la publication : change `reddit-posts`, ✅ le 26 décembre 2026.
+- L'aperçu fait par l'iPhone au partage est montré dans la fiche et lu par l'IA, jamais pour un élément privé (RG-12) : change `link-preview`, à faire, à essayer d'abord au simulateur.
 
 ## E8 — Veille (V2)
 

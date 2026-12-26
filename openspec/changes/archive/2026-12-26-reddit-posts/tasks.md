@@ -23,5 +23,5 @@ Before starting: read RG-154, RG-112, RG-26, proposal.md and design.md. Every sc
 
 ## 4. Integration
 
-- [ ] 4.1 `code-reviewer`, `/opsx:verify`, `make check`.
-- [ ] 4.2 `/dod-check`, with `ci-ok` green on the pull request before the merge.
+- [x] 4.1 `code-reviewer`, three times: the first pass saw a shortened link open the post, the second that a kept news item skipped the `robots.txt` of Reddit; both fixed, the third pass is clean. `/opsx:verify`: each of the 45 scenarios has its test. The targets of `make check` run one by one.
+- [x] 4.2 `/dod-check`, with `ci-ok` green on the pull request before the merge.
