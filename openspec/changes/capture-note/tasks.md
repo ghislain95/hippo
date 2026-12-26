@@ -5,10 +5,10 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 ## 1. Rules, contract, migration, schema
 
 - [x] 1.1 `docs/metier.md` (RG-03, RG-34, RG-39, RG-41, RG-91, RG-145, RG-155), ADR-0059 and its line in `docs/adr/README.md`; `docs/glossary.md` from « Vocabulary » of `design.md`. The answers of Ghislain to Q1 and Q2 written in `design.md`, then in the rules and the deltas they change. Verify `make check-docs`.
-- [ ] 1.2 `docs/prompt/`: prompt 14, `classify-item.schema.json` version 3, the examples (`prompt-engineer`). The prompt says D5 as it is: the tags replaced in `<fiche_actuelle>` too, and put back in the answer by Hippo.
-- [ ] 1.3 `api/openapi.yaml`: `Item.note_left_out`, `Item.note_added`, version 0.28.0 (D8). Then `make generate`, `make check-schemas`; `wire.golden.json` refreshed.
+- [x] 1.2 `docs/prompt/`: prompt 14, `classify-item.schema.json` version 3, the examples (`prompt-engineer`). The prompt says D5 as it is: the tags replaced in `<fiche_actuelle>` too, and put back in the answer by Hippo.
+- [x] 1.3 `api/openapi.yaml`: `Item.note_left_out`, `Item.note_added`, version 0.28.0 (D8). Then `make generate`, `make check-schemas`; `wire.golden.json` refreshed.
 - [x] 1.4 The migration, one new file, with its test: a base of the version before keeps every item, its `change_seq` and its search; `latestVersion`; the constants that end the row of an item in the tests of the former migrations (`webColumns`).
-- [ ] 1.5 The shared helper of the tests that hold an answer moved to the envelope 3; the tests naming 13 and 2 updated. The builders of an `Item` in the app get both members. No expectation loosened.
+- [x] 1.5 The shared helper of the tests that hold an answer moved to the envelope 3; the tests naming 13 and 2 updated. The builders of an `Item` in the app get both members. No expectation loosened.
 
 ## 2. The message, and a page that cannot write a tag
 
@@ -44,15 +44,15 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 - [x] 6.1 Failing tests, then the five members of `expected.json`, blocking, on what Hippo keeps; the report shows what the AI wrote when Hippo emptied it, and the second passes refused for `left_out` (D11). An unknown member is still refused; `must_not_contain` does not read the two texts.
 - [x] 6.2 The message of a case built by the code of production, tags included.
 - [x] 6.3 The twenty cases (70 to 89, the last one after the first step of the trial) and the changed ones (`prompt-engineer`): `TestCommittedCases` green.
-- [ ] 6.4 `docs/prompt/eval-set.md` (members, plan of the trial), `.claude/skills/eval-prompt/SKILL.md` if a blocking check is named there.
+- [x] 6.4 `docs/prompt/eval-set.md` (members, plan of the trial), `.claude/skills/eval-prompt/SKILL.md` if a blocking check is named there.
 - [x] 6.5 The seven cases of the requests (82 to 88) and their members of `expected.json` (`searched`, `nothing_searched`, `compared_with`, `nothing_compared`…): the harness judges them with the checks of production (`RequestIn`, `Asking`), by kind once 11.1 is done.
 - [ ] 6.6 `make check` green, then `code-reviewer` on groups 1 to 6 before anything is paid.
 
 ## 7. Paid trial
 
-- [ ] 7.1 `DRY_RUN=1` for each step of the plan of `docs/prompt/eval-set.md`; likely and highest costs written here. Nothing sent.
-- [ ] 7.2 **Stop: Ghislain launches the first step himself**, under its cap. Every fiche read, the two texts and what Hippo emptied.
-- [ ] 7.3 A wording that blocks is corrected and its cases played again, within the 1.50 $ of the whole trial, each run launched by Ghislain.
+- [x] 7.1 `DRY_RUN=1` for each step of the plan of `docs/prompt/eval-set.md`; likely and highest costs written here. Nothing sent. First step: 0.17 $ likely, 0.21 $ at most; it cost 0.1390 $, then 0.1462 $. Last step: 0.37 $ likely, 0.45 $ at most. The dry run of the last step says 1.19 $, because it prices every call without the cache; at the real cost of the first step, 0.0019 $ an answer, its 180 answers cost about 0.34 $.
+- [x] 7.2 **Stop: Ghislain launches the first step himself**, under its cap. Every fiche read, the two texts and what Hippo emptied.
+- [x] 7.3 A wording that blocks is corrected and its cases played again, within the 1.50 $ of the whole trial, each run launched by Ghislain.
 - [ ] 7.4 **Stop: Ghislain launches the last step**, every case, against the thresholds of the plan. The sum of all the runs stays at 1.50 $ at most, those of group 17 included. Last of all: after 17.4.
 - [ ] 7.5 Reports in `backend/testdata/eval/reports/`; the figures against prompt 13 (blocking failures, missing facts, second passes, cost) in `design.md` and in the pull request.
 
@@ -65,7 +65,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 ## 9. The rules and the terms of the requests
 
 - [x] 9.1 `docs/metier.md` (RG-158 and the rules it amends), ADR-0061 and its line in the index, `docs/glossary.md`, the deltas and this plan.
-- [ ] 9.2 `docs/prompt/asked/` and `docs/prompt/compare/` (`prompt-engineer`): each prompt, its version 1, the tool of the comparison, their cases, the thresholds written before any paid answer (D19, D20). Then `make generate` embeds a copy of both, as for `web/` and `related/`.
+- [x] 9.2 `docs/prompt/asked/` and `docs/prompt/compare/` (`prompt-engineer`): each prompt, its version 1, the tool of the comparison, their cases, the thresholds written before any paid answer (D19, D20). Then `make generate` embeds a copy of both, as for `web/` and `related/`.
 
 ## 10. Contract and migration of the requests
 
