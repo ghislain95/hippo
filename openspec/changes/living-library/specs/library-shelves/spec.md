@@ -64,7 +64,7 @@ The number of items of a tile SHALL roll from 0 the first time the tiles are see
 - **THEN** its units roll from 2 to 3, and its tens do not move
 
 ### Requirement: The shelves are stretched by a fast scroll
-While the shelves are scrolled fast, their blocks SHALL spread by a part of the speed, 34 points at most for each, so that the room between two of them grows and none ever goes over another, and be at their place again within half a second once the scroll stops. Nothing SHALL move at rest, out of sight, when the list is pulled below its top, nor with reduced motion (ADR-0051).
+While the shelves are scrolled fast, their blocks SHALL spread by a part of the speed, 34 points at most for each, so that the room between two of them grows and none ever goes over another, and be at their place again within half a second once the scroll stops. Nothing SHALL move at rest, out of sight, over the results of a search, when the list is pulled below its top, nor with reduced motion (ADR-0051).
 
 #### Scenario: The blocks spread and never overlap
 - **GIVEN** the shelves with six lines of tiles, one of them unfolded
@@ -84,6 +84,11 @@ While the shelves are scrolled fast, their blocks SHALL spread by a part of the 
 - **GIVEN** a text searched, whose results are scrolled by 2 000 points
 - **WHEN** it is erased, and the list goes back to its top at once
 - **THEN** no block leaves its place
+
+#### Scenario: The results of a search are not stretched
+- **GIVEN** a text searched, whose results are scrolled
+- **WHEN** they are thrown back to their top
+- **THEN** the line of the sync above them does not leave its place
 
 #### Scenario: A line spreads and makes room at once
 - **GIVEN** the shelves that come back together after a throw

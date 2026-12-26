@@ -19,7 +19,7 @@ The rest of the screen is still. The curves of the tiles glide so little (4 poin
 - **The library ends in the sea**: under the last shelf three waves rise as one gets there, the mascot swims across, « 347 choses dorment là-dessous. » and a button « Plonger dans ta mémoire ». Only when « Plonger » has something to show, as its row above, which stays.
 - **A drop of ink is dark for a moment only**: a leftover of `cards-that-open`. It takes its whole circle in 120 ms and then only fades, where it stayed dark some 400 ms.
 
-**What stays alive, unchanged**: the page that grows from a tile, the neighbours that make room, the tile that settles with its outline of ink, the ink line of a header and its strip, the drop of ink on every control that has one, the shadows, the mascot of an empty library and of « Aucun résultat », « Plonger » with its line, its diver and its sleeper, everything in Aujourd'hui. Their tests are kept as they are, but the ones that say how far the curves glide, how the drop fades, and those that read a number that now rolls: these find it by what VoiceOver reads.
+**What stays alive, unchanged**: the page that grows from a tile, the neighbours that make room, the tile that settles with its outline of ink, the ink line of a header and its strip, the drop of ink on every control that has one, the shadows, the mascot of an empty library and of « Aucun résultat », « Plonger » with its line, its diver and its sleeper, everything in Aujourd'hui. Their tests are kept as they are, but the ones that say how far the curves glide, how the drop fades, those that read a number that now rolls, which find it by what VoiceOver reads, and the one that counts the mascots of « Aucun résultat », which starts its count once the sea has left.
 
 ## Capabilities
 
@@ -49,7 +49,7 @@ None.
 - **Battery**: while a finger scrolls, one transform more for each block in sight. The sea moves only while it is seen, for a minute at most, as every drawing.
 - **What is lost**: some 380 points of scroll at the very bottom of the library, under the last shelf.
 - **Easy to take back**: the spring is one brick around the blocks. Ghislain said of it on the mock-up: if the iPhone loses its fluidity, it goes.
-- **Order of merges**: none. `living-review` works in `features/review/`, which this change does not touch; it shares `ui/motion/RollingNumber`.
+- **Order of merges**: none. `living-review` works in `features/review/`, which this change does not touch; it shares `ui/motion/Odometer`.
 - **User QA: yes**, by daily use, after a pass on the simulator.
 
 ## Decided by Ghislain

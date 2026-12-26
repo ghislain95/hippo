@@ -23,6 +23,7 @@ import {
   menuTitlesLabelled,
   press,
   pressTab,
+  readTexts,
   renderApp,
   settle,
   styleOf,
@@ -123,7 +124,7 @@ describe('The library opens on its shelves', () => {
     });
     await settle();
 
-    const texts = allTexts(screen.getAllByTestId('library-list').at(-1)!)
+    const texts = readTexts(screen.getAllByTestId('library-list').at(-1)!)
       .filter((text) => !isHiddenFromAccessibility(text))
       .map(textOf);
     expect(texts).toEqual([
@@ -134,6 +135,7 @@ describe('The library opens on its shelves', () => {
       ...['Cuisine', '0 élément', 'Tech', '1 élément', 'Nouvelle catégorie'],
       ...['Types', '1', 'Tags', '1'],
       'Appui long sur une catégorie, un type ou un tag pour le gérer.',
+      ...['1 chose dort là-dessous.', 'Plonger dans ta mémoire'],
     ]);
     // On a surface of its own, under the tiles: no line above it.
     const creation = shelves().getByRole('button', { name: 'Nouvelle catégorie' });
@@ -160,11 +162,10 @@ describe('The roots are tiles in their colour', () => {
     });
 
     const drawn = ['Cuisine', 'Maison'].map((name) => {
-      const texts = allTexts(row(name));
       return {
         fill: styleOf(row(name)).backgroundColor,
-        texts: texts.map(textOf),
-        written: [...new Set(texts.map((text) => styleOf(text).color))],
+        texts: readTexts(row(name)).map(textOf),
+        written: [...new Set(allTexts(row(name)).map((text) => styleOf(text).color))],
         icon: categoryIconIn(row(name)),
         curves: styleOf(patternIn(row(name))!).tintColor,
       };
@@ -312,7 +313,7 @@ describe('The roots are tiles in their colour', () => {
     const tile = row('Tech');
     expect(tile.props.accessibilityLabel).toBe('Tech, 2 proposées, 5 éléments');
     expect(tile.props.accessibilityState).toEqual({ expanded: false });
-    expect(allTexts(tile).map(textOf)).toEqual(['2 proposées', 'Tech', '5 éléments']);
+    expect(readTexts(tile).map(textOf)).toEqual(['2 proposées', 'Tech', '5 éléments']);
     expect(actionsOf(tile)).toEqual([
       'Modifier…',
       'Déplacer vers…',

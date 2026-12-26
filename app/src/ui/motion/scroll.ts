@@ -144,8 +144,8 @@ export function useFollowedList<Row>(listRef: RefObject<FlatList<Row> | null>) {
   return { ref, followed };
 }
 
-/** What a decoration moves by when it glides, and how far at most, in points. */
-const GLIDE = { share: 0.02, most: 24 };
+/** What a decoration moves by when it glides, as a share of the scroll, and how far at most, in points. */
+export type Glide = { share: number; most: number };
 
 /** Where a view of a list is in the window, were the list at its top: `useLaidOut`. */
 export type LaidOut = {
@@ -176,12 +176,16 @@ export function useLaidOut(above: ScrollDistance): LaidOut {
 }
 
 /**
- * The style of a decoration inside a part of a list, which glides by a small share of the scroll from
- * the moment the part comes in at the bottom of the window until it is out at the top (library-tiles
- * design D3). At its place when the list is at its top, and until the part is laid out. Still with
- * reduced motion. One style serves all that is on the same line.
+ * The style of a decoration inside a part of a list, which glides by a share of the scroll from the
+ * moment the part comes in at the bottom of the window until it is out at the top (library-tiles design
+ * D3). At its place when the list is at its top, and until the part is laid out. Still with reduced
+ * motion. One style serves all that is on the same line.
  */
-export function useGlide(distance: ScrollDistance, part: Pick<LaidOut, 'top' | 'height'>) {
+export function useGlide(
+  distance: ScrollDistance,
+  part: Pick<LaidOut, 'top' | 'height'>,
+  { share, most }: Glide,
+) {
   const reducedMotion = useReducedMotion();
   const { height: window } = useWindowDimensions();
   const { top, height } = part;
@@ -193,7 +197,7 @@ export function useGlide(distance: ScrollDistance, part: Pick<LaidOut, 'top' | '
     }
     const from = Math.max(top.get() - window, 0);
     const crossed = Math.min(distance.get(), out) - from;
-    return Math.min(Math.max(crossed, 0) * GLIDE.share, GLIDE.most);
+    return Math.min(Math.max(crossed, 0) * share, most);
   });
   return useAnimatedStyle(() => ({ transform: [{ translateY: glide.get() }] }));
 }

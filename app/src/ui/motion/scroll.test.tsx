@@ -70,7 +70,7 @@ function Listed() {
 function Gliding() {
   const { ref, followed } = useFollowedList(useRef<FlatList<string> | null>(null));
   const line = useLaidOut(followed.bar);
-  const glide = useGlide(followed.distance, line);
+  const glide = useGlide(followed.distance, line, { share: 0.02, most: 24 });
   return (
     <Animated.FlatList
       ref={ref}

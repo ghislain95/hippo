@@ -6,6 +6,7 @@ import { ResyncNotice } from '@/features/offline/ResyncNotice';
 import { SyncLine } from '@/features/offline/SyncLine';
 import { useCopyGate } from '@/features/offline/useCopyGate';
 import { categoryFill } from '@/ui/colour';
+import { EntranceScope } from '@/ui/motion/EntranceScope';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -69,7 +70,8 @@ export function ListScreen() {
     ) : null;
 
   return (
-    <>
+    // The number of a category's page rolls as it first comes.
+    <EntranceScope>
       <ItemList
         list={list}
         gate={gate}
@@ -121,6 +123,6 @@ export function ListScreen() {
         }
       />
       <ClosesFromEdge />
-    </>
+    </EntranceScope>
   );
 }

@@ -68,17 +68,20 @@ const AT_HOME = { opacity: 1, transform: [{ translateX: 0 }, { translateY: 0 }] 
 
 /**
  * The style of a part of the shelves, `apart` from 0, whole and at its place, to 1. Without the tile
- * `touched`, everything is at its place.
+ * `touched`, everything is at its place. `slack` is how far below it a fast scroll has it (`useSlack`): one
+ * style writes both, the last of two would win.
  */
-export function partedStyle(part: Part, touched: Place | null, apart: number) {
+export function partedStyle(part: Part, touched: Place | null, apart: number, slack = 0) {
   'worklet';
   const way = touched === null ? null : partingOf(part, touched);
   if (way === null) {
-    return AT_HOME;
+    return slack === 0
+      ? AT_HOME
+      : { opacity: 1, transform: [{ translateX: 0 }, { translateY: slack }] };
   }
   return {
     opacity: 1 - (1 - SEEN) * apart,
-    transform: [{ translateX: way.x * apart }, { translateY: way.y * apart }],
+    transform: [{ translateX: way.x * apart }, { translateY: way.y * apart + slack }],
   };
 }
 
