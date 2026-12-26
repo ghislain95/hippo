@@ -272,13 +272,20 @@ describe('Each action says what it did, with « Annuler »', () => {
   });
 
   test('A keeping without network says so', async () => {
-    await showNews(new NewsServer({ down: true }), [arvenel([accepts('Octet')])], {
+    const events = [
+      arvenel([accepts('La Dune')]),
+      { ...arvenel([refuses('Le Cap')]), title: 'Corval' },
+    ];
+    await showNews(new NewsServer({ down: true }), events, {
       gestures: { right: 'keep', left: 'dismiss' },
     });
 
     await swipe('Arvenel', 'right');
+    expect(message()).toBe('Gardée : La Dune, avec sa fiche. Partira au retour du réseau.');
+    expect(toastUndo()).not.toBeNull();
 
-    expect(message()).toBe('Gardée sur cet iPhone : partira au retour du réseau.');
+    await swipe('Corval', 'right');
+    expect(message()).toBe('Gardée : Le Cap, sans fiche. Partira au retour du réseau.');
     expect(toastUndo()).not.toBeNull();
   });
 

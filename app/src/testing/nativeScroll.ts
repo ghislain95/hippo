@@ -11,28 +11,38 @@ const { WorkletEventHandler } = jest.requireActual<{
   WorkletEventHandler: { prototype: { registerForEvents: (tag: number) => void } };
 }>('react-native-reanimated/lib/module/WorkletEventHandler.js');
 
-const TAG = 7;
+type Scrolled = { props: { horizontal?: boolean | null } };
+
+/** One for the views that scroll up and down, one for those that scroll sideways. */
+const TAGS = { y: 7, x: 8 };
 
 /**
  * Before the drawing. Gives the function that scrolls what follows a scroll view (`useFollowedScroll`)
- * to `y`, on the UI thread alone, `ms` after the last time: a frame at 60 images a second.
+ * to `y`, or a horizontal one to `x`, on the UI thread alone, `ms` after the last time: a frame at 60
+ * images a second. Neither moves what follows the other.
  */
-export function followNativeScroll(): (y: number, ms?: number) => Promise<void> {
+export function followNativeScroll(): (to: number | { x: number }, ms?: number) => Promise<void> {
   jest
     .mocked((ScrollView as unknown as { prototype: { getScrollableNode: () => number } }).prototype)
-    .getScrollableNode.mockReturnValue(TAG);
+    .getScrollableNode.mockImplementation(function (this: Scrolled) {
+      return this.props.horizontal ? TAGS.x : TAGS.y;
+    });
   const registered = jest.spyOn(WorkletEventHandler.prototype, 'registerForEvents');
   registered.mockClear();
-  return async (y, ms = 16) => {
+  return async (to, ms = 16) => {
+    const sideways = typeof to === 'object';
+    const contentOffset = sideways ? { x: to.x, y: 0 } : { x: 0, y: to };
     const handlers = registered.mock.calls.flatMap(([tag], index) =>
-      tag === TAG ? [registered.mock.contexts[index] as unknown as Handler] : [],
+      tag === (sideways ? TAGS.x : TAGS.y)
+        ? [registered.mock.contexts[index] as unknown as Handler]
+        : [],
     );
     if (handlers.length === 0) {
       throw new Error('Nothing follows a scroll view');
     }
     await act(async () => {
       jest.advanceTimersByTime(ms);
-      new Set(handlers).forEach(({ worklet }) => worklet({ contentOffset: { x: 0, y } }));
+      new Set(handlers).forEach(({ worklet }) => worklet({ contentOffset }));
     });
     // The frame that draws it.
     await act(async () => jest.advanceTimersByTime(1));

@@ -19,6 +19,7 @@ import { Reveal, RevealScope } from '@/ui/motion/Reveal';
 import { Screen } from '@/ui/Screen';
 import { ScrollToTop } from '@/ui/ScrollToTop';
 import { StateMessage } from '@/ui/StateMessage';
+import { useBring } from '@/ui/useBring';
 import { useNow } from '@/ui/useNow';
 import { useStillWhileOpening } from '@/ui/useStillWhileOpening';
 
@@ -45,9 +46,10 @@ import { useToday } from './useToday';
  */
 export function TodayScreen() {
   const now = useNow();
-  // An item touched is read before its fiche covers the page: its card would go as it grows.
+  // An item and an event are read before what they open covers the page: a card would go, and the line
+  // of the event turn grey, as they grow.
   const today = useStillWhileOpening(useToday(now));
-  const editions = useEditionOfDay(parisTime(now).date);
+  const editions = useStillWhileOpening(useEditionOfDay(parisTime(now).date));
   const gate = useCopyGate(today.unavailable);
   const { stats } = useStats();
   const router = useRouter();
@@ -56,6 +58,7 @@ export function TodayScreen() {
   const [back, setBack] = useState({ times: 0, animated: false });
   const { scene, reveals, thread, strokes, screen: scrolled, settle } = usePageScroll();
   const { greets } = scene;
+  const bring = useBring(screen, settle);
   const onFinished = useCallback(() => {
     settle();
     greets.set(true);
@@ -97,6 +100,7 @@ export function TodayScreen() {
                       held={editions.value}
                       onFinished={onFinished}
                       onChanged={onChanged}
+                      bring={bring}
                     />
                   ) : null}
                   <ResumeBlock entry={today.value?.resume ?? null} />

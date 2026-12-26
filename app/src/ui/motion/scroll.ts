@@ -201,3 +201,24 @@ export function useGlide(
   });
   return useAnimatedStyle(() => ({ transform: [{ translateY: glide.get() }] }));
 }
+
+/** Over how many points of scroll a sea rises to its place. */
+const TIDE = 160;
+
+/**
+ * The style of a sea that rises to its place as the page brings it in (news-cards design D13), from `low`
+ * points under it: `into` is what `useComingIn` gives. It stops with the finger and goes back the same way.
+ * At its place where nothing is followed, and with reduced motion.
+ */
+export function useTide(into: ScrollDistance | null, low: number) {
+  const reducedMotion = useReducedMotion();
+  // Apart from the style: before and after, this number is the same at each frame, and nothing is drawn.
+  const under = useDerivedValue(() => {
+    if (reducedMotion || into === null) {
+      return 0;
+    }
+    const risen = into.get() / TIDE;
+    return low * (1 - (risen > 0 ? Math.min(risen, 1) : 0));
+  });
+  return useAnimatedStyle(() => ({ transform: [{ translateY: under.get() }] }));
+}

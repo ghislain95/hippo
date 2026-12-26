@@ -2,9 +2,10 @@ import type { CacheDb } from '@/features/offline/db/CacheDb';
 
 /**
  * A real copy whose reads of rows can be held until they are released, and which keeps the SQL of
- * every read, to see what a screen shows and asks meanwhile. Imported by tests only.
+ * every read, to see what a screen shows and asks meanwhile. `first`: the reads of one row are held
+ * too, such as that of an edition. Imported by tests only.
  */
-export function heldCopy() {
+export function heldCopy({ first = false }: { first?: boolean } = {}) {
   let held: Promise<void> | null = null;
   let release = () => {};
   const reads: string[] = [];
@@ -23,6 +24,7 @@ export function heldCopy() {
       },
       first: async <T>(sql: string, params?: Parameters<CacheDb['first']>[1]) => {
         reads.push(sql);
+        await (first ? held : null);
         return db.first<T>(sql, params);
       },
     }),

@@ -6,7 +6,8 @@ import type { FollowState } from '@/features/follow/view';
 
 import type { Kept } from './keep';
 import { articlesOf } from './stories';
-import { actionFor, keptText, storyActions, type ActionInput } from './storyActions';
+import { actionFor, keptText, storyActions, undoReason, type ActionInput } from './storyActions';
+import { keepTexts } from './texts';
 
 const nb = '\u00a0';
 const story = anEditionStory();
@@ -37,7 +38,6 @@ const input = (overrides: Partial<ActionInput> = {}): ActionInput => ({
   markable: true,
   state: { read: false, dismissed: false },
   kept: null,
-  canUndoKeep: false,
   offline: false,
   follow: { kind: 'notFollowed', resume: null },
   ...overrides,
@@ -59,7 +59,6 @@ describe('The actions of an event', () => {
       titles({
         state: { read: true, dismissed: false },
         kept: kept(anItem()),
-        canUndoKeep: true,
         follow: followed,
       }),
     ).toEqual(['Marquer non lue', 'Ne plus garder', 'Ne plus suivre', 'Pas pour moi']);
@@ -72,6 +71,18 @@ describe('The actions of an event', () => {
 
   test('an event without identifier is neither marked nor dismissed', () => {
     expect(titles({ markable: false })).toEqual(['Garder', 'Suivre']);
+  });
+
+  test('a dismissed event is put back, in place of « Pas pour moi »', () => {
+    const actions = storyActions(input({ state: { read: true, dismissed: true } }));
+    expect(actions.at(-1)).toMatchObject({
+      key: 'putBack',
+      title: 'Remettre',
+      word: 'Remettre',
+      leaves: false,
+      reason: null,
+    });
+    expect(actions.map(({ key }) => key)).not.toContain('dismiss');
   });
 
   test('a server without follows offers no follow', () => {
@@ -135,7 +146,17 @@ describe('Why an action cannot be done', () => {
   });
 
   test('a capture that still waits is unkept', () => {
-    expect(titles({ kept: kept(null), canUndoKeep: true })).toContain('Ne plus garder');
+    expect(titles({ kept: kept(null) })).toContain('Ne plus garder');
+  });
+
+  test('without network, an item whose capture is sent again may still be: its answer tells', () => {
+    const page = kept(anItem()).page;
+    const capture = { clientId: 'C1', attempted: true } as const;
+
+    expect(undoReason({ ...page, capture: { ...capture, state: 'sending' } }, true)).toBeNull();
+    expect(undoReason({ ...page, capture: { ...capture, state: 'waiting' } }, true)).toBe(
+      keepTexts.unreached,
+    );
   });
 });
 
@@ -158,6 +179,16 @@ describe('The action of a side', () => {
 });
 
 test('a keeping says its medium, and whether there will be a fiche', () => {
-  expect(keptText('La Dune', true)).toBe(`Gardée${nb}: La Dune, fiche la nuit prochaine.`);
-  expect(keptText('Le Cap', false)).toBe(`Gardée${nb}: Le Cap, sans fiche.`);
+  expect(keptText('La Dune', { accepts: true, offline: false })).toBe(
+    `Gardée${nb}: La Dune, fiche la nuit prochaine.`,
+  );
+  expect(keptText('Le Cap', { accepts: false, offline: false })).toBe(
+    `Gardée${nb}: Le Cap, sans fiche.`,
+  );
+  expect(keptText('La Dune', { accepts: true, offline: true })).toBe(
+    `Gardée${nb}: La Dune, avec sa fiche. Partira au retour du réseau.`,
+  );
+  expect(keptText('Le Cap', { accepts: false, offline: true })).toBe(
+    `Gardée${nb}: Le Cap, sans fiche. Partira au retour du réseau.`,
+  );
 });

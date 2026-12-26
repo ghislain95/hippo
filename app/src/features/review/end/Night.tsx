@@ -4,7 +4,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { lookOf } from '@/features/today/scene/moments';
 import { SEAS, UNDER } from '@/features/today/scene/sceneSizes';
 import { Stars } from '@/features/today/scene/Stars';
-import { Wave, WAVE, waveUnit } from '@/features/today/scene/Wave';
+import { Wave, WAVE, waveUnit } from '@/ui/art/Wave';
 import { DECORATION } from '@/ui/art/decoration';
 import { useAmbient } from '@/ui/art/useAmbient';
 import { EntranceScope } from '@/ui/motion/EntranceScope';

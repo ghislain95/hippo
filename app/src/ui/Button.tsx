@@ -4,7 +4,7 @@ import { Icon, type IconName } from './Icon';
 import { Pressable } from './motion/Pressable';
 import { useAccessibilityTextSize } from './textScale';
 import { ThemedText } from './ThemedText';
-import { themeFor } from './theme/theme';
+import { themeFor, type TextColorName } from './theme/theme';
 import { useTheme } from './theme/useTheme';
 
 type Props = {
@@ -16,6 +16,12 @@ type Props = {
   kind?: 'primary' | 'secondary';
   /** What VoiceOver says when the label alone is ambiguous (« Accepter Kubernetes »). */
   accessibilityLabel?: string;
+  /** What a touch does, when its name does not say it, or why it does nothing. */
+  accessibilityHint?: string;
+  /** What it does is done, and a touch undoes it. */
+  selected?: boolean;
+  /** Of its text and icon, on a plain surface: what is done, or cannot be. */
+  colour?: TextColorName;
   /** Muted, and does nothing (a write waits). */
   disabled?: boolean;
   /**
@@ -37,6 +43,9 @@ export function Button({
   icon,
   kind = 'primary',
   accessibilityLabel,
+  accessibilityHint,
+  selected,
+  colour: own = 'text',
   disabled = false,
   fill,
   ground,
@@ -45,12 +54,13 @@ export function Button({
   const { colors, onAction } = ground === undefined ? theme : themeFor(ground);
   const thinSides = useAccessibilityTextSize() || fill !== undefined;
   const primary = kind === 'primary' && !disabled;
-  const colour = disabled ? colors.textMuted : primary ? onAction : colors.text;
+  const colour = disabled ? colors.textMuted : primary ? onAction : colors[own];
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled }}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled, selected }}
       disabled={disabled}
       onPress={onPress}
       drop={primary ? onAction : colors.text}

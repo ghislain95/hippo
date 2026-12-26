@@ -30,6 +30,15 @@ export function useSyncSelector<T extends string | number | boolean | null>(
   return useSyncExternalStore(engine.subscribe, () => select(engine.getState()));
 }
 
+/**
+ * Whether the server was out of reach at the last sync, read when it is called: for what is done once
+ * its screen may be left.
+ */
+export function useIsOffline(): () => boolean {
+  const engine = useSyncEngine();
+  return useCallback(() => engine.getState().kind === 'offline', [engine]);
+}
+
 /** Whether a sync has started since the launch. */
 export function useSyncStarted(): boolean {
   const engine = useSyncEngine();

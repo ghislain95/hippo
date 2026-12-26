@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle, useDerivedValue } from 'react-native-reanim
 
 import { useListAround } from '@/features/library/followedList';
 import { lookOf, ON_WATER } from '@/features/today/scene/moments';
-import { Wave, WAVE, waveUnit } from '@/features/today/scene/Wave';
+import { Wave, WAVE, waveUnit } from '@/ui/art/Wave';
 import { DECORATION } from '@/ui/art/decoration';
 import { Mascot } from '@/ui/art/Mascot';
 import { mascotPoses } from '@/ui/art/mascotPoses';

@@ -408,7 +408,6 @@ describe('The blocks under the scene enter once', () => {
   /** Where the blocks are, each in the view it is in: the edition is one of the page. */
   const PLACES = {
     edition: [500, 1_500],
-    'edition-morning': [0, 1_400],
     'edition-view': [0, 1_300],
     'edition-general': [90, 640],
     'edition-tech': [760, 400],

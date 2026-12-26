@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
 
 import tokens from './theme/tokens.json';
-import { ToastProvider, useToast, useToastRoom, type Toast } from './Toast';
+import { ToastProvider, useToast, useToastBack, useToastRoom, type Toast } from './Toast';
 
 /** Shows `toasts`, one after another, as actions would. */
 function Show({ toasts }: { toasts: Toast[] }) {
@@ -105,6 +105,29 @@ test('« Annuler » may wait: shown at once, it answers later', async () => {
   await fireEvent.press(undo());
   expect(undone).toEqual(['Épinglé.']);
   expect(screen.queryByText('Épinglé.')).toBeNull();
+});
+
+test('a message is taken back by what makes it false, never another one', async () => {
+  let takeBack: (about: string) => void = () => undefined;
+  function TakesBack() {
+    const take = useToastBack();
+    useEffect(() => {
+      takeBack = take;
+    });
+    return null;
+  }
+  const toasts: Toast[] = [{ text: 'Lue.' }, { text: 'Écartée.', about: 'a' }];
+  await render(
+    <ToastProvider>
+      <TakesBack />
+      <Show toasts={toasts} />
+    </ToastProvider>,
+  );
+  await act(async () => takeBack('b'));
+  expect(screen.getByText('Écartée.')).toBeVisible();
+
+  await act(async () => takeBack('a'));
+  expect(screen.queryByTestId('toast')).toBeNull();
 });
 
 test('a message that waits holds nothing of the next one', async () => {

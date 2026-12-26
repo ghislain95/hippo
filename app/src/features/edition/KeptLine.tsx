@@ -12,32 +12,22 @@ import { KeepText } from './KeepText';
 import { RowAction } from './RowAction';
 import type { EditionStory } from './stories';
 import { controlLabel, keepTexts } from './texts';
-import { useFocusOnShown } from './useFocusOnShown';
-import { useUndoKeep } from './useUndoKeep';
 
 type Props = {
   story: EditionStory;
   kept: Kept;
-  /** « Garder » has just been pressed. */
-  focused: boolean;
-  /** Called once it is drawn: the same function at each render. */
-  onShown: () => void;
-  /** « Annuler » is pressed; false once it has failed. */
-  onUndo: (undoing: boolean) => void;
 };
 
 /** An event whose article is in the library, or about to be (RG-125): its state, and its item. */
-export function KeptLine({ story, kept, focused, onShown, onUndo }: Props) {
+export function KeptLine({ story, kept }: Props) {
   const theme = useTheme();
   const router = useRouter();
   const offline = useSyncSelector((state) => state.kind === 'offline');
-  const { undo, undoing } = useUndoKeep(kept.page, onUndo);
-  const text = useFocusOnShown(focused, onShown);
-  const { title, detail, itemId, canUndo } = keptView(kept, { offline });
+  const { title, detail, itemId } = keptView(kept, { offline });
 
   return (
-    <KeepBox>
-      <KeepText ref={text} label={detail === null ? title : `${title}, ${detail}`}>
+    <KeepBox order={2}>
+      <KeepText label={detail === null ? title : `${title}, ${detail}`}>
         <View style={[styles.title, { gap: theme.spacing.xs }]}>
           <Icon
             name={isKeptHere(kept) ? 'bookmark.fill' : 'checkmark'}
@@ -54,14 +44,6 @@ export function KeptLine({ story, kept, focused, onShown, onUndo }: Props) {
           </ThemedText>
         )}
       </KeepText>
-      {canUndo || undoing ? (
-        <RowAction
-          label={keepTexts.undo}
-          accessibilityLabel={controlLabel(keepTexts.undo, story)}
-          disabled={undoing}
-          onPress={undo}
-        />
-      ) : null}
       {itemId === null ? null : (
         <RowAction
           label={keepTexts.open}

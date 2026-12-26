@@ -18,13 +18,15 @@ const GROWTH = 0.12;
 type Props = {
   /** How much it received: it grows when this does. */
   count: number;
+  /** Before it grows (ms): the time of what is on its way to it, unless nothing is. */
+  wait?: number;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 };
 
 /** What receives something: it grows a little and goes back to its size, once (review-deck design D10). */
-export function Swell({ count, children, style, testID }: Props) {
+export function Swell({ count, wait = LANDS_MS, children, style, testID }: Props) {
   const reducedMotion = useReducedMotion();
   const swell = useSharedValue(0);
   const before = useRef(count);
@@ -35,12 +37,12 @@ export function Swell({ count, children, style, testID }: Props) {
     if (grew && !reducedMotion) {
       swell.set(
         withDelay(
-          LANDS_MS,
+          wait,
           withSequence(withTiming(1, timingOf('press')), withTiming(0, timingOf('enter'))),
         ),
       );
     }
-  }, [count, reducedMotion, swell]);
+  }, [count, reducedMotion, swell, wait]);
 
   const swelling = useAnimatedStyle(() => ({
     transform: [{ scale: 1 + swell.get() * GROWTH }],

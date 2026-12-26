@@ -1,5 +1,5 @@
-// « Annuler » beside « Gardée » (edition-screen, news-keep design D7): what is removed, and what it
-// is never offered for. On the app's real routes, a real copy and a real queue.
+// « Gardée » touched in the bar of its event (story-screen, news-keep design D7, news-cards design D7):
+// what is removed, and what says why nothing is. On the app's real routes, a real copy and a real queue.
 import {
   aCategory,
   aTag,
@@ -23,7 +23,7 @@ import {
   type App,
 } from '@/testing/renderApp';
 
-import { focused, setFontScale, story, top } from './__fixtures__/edition';
+import { setFontScale, story, toastText, top } from './__fixtures__/edition';
 import {
   accepts,
   aKeptItem,
@@ -52,10 +52,13 @@ const news = () => [arvenel([accepts('Octet')])];
 const itemRequests = (app: App) =>
   app.writes.requests.filter(({ path }) => !path.startsWith('/api/editions'));
 const WORKED = 'Tu as déjà travaillé sur cet élément : supprime-le depuis sa fiche.';
+const NOTHING_TO_UNDO = "Rien à annuler ici : supprime l'élément depuis sa fiche.";
+/** The message, its no-break spaces plain. */
+const said = () => toastText()?.replaceAll('\u00a0', ' ') ?? null;
 const UNREACHED = 'Annulation impossible : serveur injoignable. Réessaie avec le réseau.';
 
 async function undo(): Promise<void> {
-  await press(control('Annuler'));
+  await press(control('Gardée'));
   await settle();
   await settle();
 }
@@ -126,8 +129,17 @@ describe('Keeping can be undone while nothing would be lost', () => {
     await press(top().getByRole('button', { name: 'Voir les 2 autres' }));
     for (const { title } of items) {
       await press(story(`Actualité ${title}`));
-      expect([controls('Ouvrir').length, controls('Annuler').length]).toEqual([1, 0]);
+      await settle();
+      const asked = itemRequests(app).length;
+      await undo();
+      expect([title, said()]).toEqual([title, NOTHING_TO_UNDO]);
+      expect([offers('Gardée'), controls('Ouvrir').length]).toEqual([true, 1]);
+      // It asked nothing: not even what the item has become.
+      expect(itemRequests(app)).toHaveLength(asked);
+      expect(deletions(app)).toEqual([]);
       await goBack();
+      // The message goes, so that the next one is its own.
+      await settle(5_000);
     }
   });
 
@@ -169,8 +181,11 @@ describe('Keeping can be undone while nothing would be lost', () => {
     expect(deletions(app)).toEqual([]);
     expect(alertsShown().map(({ title }) => title)).toEqual([WORKED]);
     expect(app.server.requests.length).toBe(syncs + 1);
-    // The sync told it: « Annuler » is offered no more.
-    expect([says(KEPT), offers('Ouvrir'), offers('Annuler')]).toEqual([true, true, false]);
+    expect([says(KEPT), offers('Ouvrir')]).toEqual([true, true]);
+    // The sync told it: touched again, « Gardée » says why without asking.
+    await undo();
+    expect(said()).toBe(NOTHING_TO_UNDO);
+    expect(alertsShown()).toHaveLength(1);
   });
 
   test('an analysis begun since the last sync is told as such', async () => {
@@ -194,13 +209,17 @@ describe('Keeping can be undone while nothing would be lost', () => {
     await press(story('Arvenel'));
     server.leave(app);
 
-    await press(control('Annuler'));
-    await settle();
-
+    await undo();
     expect(alertsShown().map(({ title }) => title)).toEqual([UNREACHED]);
     expect(says(KEPT)).toBe(true);
-    // The sync that followed failed: the app knows it is offline.
-    expect([offers('Ouvrir'), offers('Annuler')]).toEqual([true, false]);
+
+    // The sync that followed failed: the app knows it is offline, and asks nothing more.
+    const asked = itemRequests(app).length;
+    await undo();
+    expect(said()).toBe(UNREACHED);
+    expect(alertsShown()).toHaveLength(1);
+    expect(itemRequests(app)).toHaveLength(asked);
+    expect([says(KEPT), offers('Gardée'), deletions(app)]).toEqual([true, true, []]);
   });
 
   test('keeping and undoing log nothing', async () => {
@@ -236,12 +255,11 @@ describe('Keeping can be undone while nothing would be lost', () => {
     const item = aKeptItem();
     const app = await showNews(new NewsServer({ items: [item] }), news());
     await press(story('Arvenel'));
-    focused();
 
-    await pressTwice(control('Annuler'));
+    await pressTwice(control('Gardée'));
 
     expect(deletions(app)).toEqual([`/api/items/${item.id}`]);
-    expect(focused()).toEqual(['Garder, Arvenel']);
+    expect(offers('Garder')).toBe(true);
     expect(alertsShown()).toEqual([]);
   });
 
@@ -256,12 +274,12 @@ describe('Keeping can be undone while nothing would be lost', () => {
     await press(story('Corval'));
     const held = app.writes.hold();
     app.writes.answer(held.answer);
-    await press(top().getByRole('button', { name: 'Annuler, Corval' }));
+    await press(top().getByRole('button', { name: 'Gardée, Corval' }));
     expect(itemRequests(app)).toHaveLength(1);
     await goBack();
     await press(story('Arvenel'));
 
-    await press(top().getByRole('button', { name: 'Annuler, Arvenel' }));
+    await press(top().getByRole('button', { name: 'Gardée, Arvenel' }));
 
     expect(alertsShown().map(({ title }) => title)).toEqual([
       'Une autre action est en cours. Réessaie dans un instant.',

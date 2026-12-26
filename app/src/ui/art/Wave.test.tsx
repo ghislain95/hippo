@@ -3,14 +3,14 @@
 import { AccessibilityInfo, AppState, Dimensions, StyleSheet, View } from 'react-native';
 import * as ReactNative from 'react-native';
 
+import { lookOf, WATER, type Moment } from '@/features/today/scene/moments';
 import { givenAnimation } from '@/testing/motion';
-import { Mascot } from '@/ui/art/Mascot';
-import { useAmbient } from '@/ui/art/useAmbient';
 import tokens from '@/ui/theme/tokens.json';
 
-import manifest from '../../../../art/manifest.json';
+import manifest from '../../../art/manifest.json';
 
-import { lookOf, WATER, type Moment } from './moments';
+import { Mascot } from './Mascot';
+import { useAmbient } from './useAmbient';
 import { Wave, WAVE, type Sea } from './Wave';
 
 // After what is above, which has the real engine by then: this library puts the mock back for what

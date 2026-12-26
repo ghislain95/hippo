@@ -7,6 +7,7 @@ import {
   followOfEvent,
   followOfStep,
   type EventPlace,
+  type FindFollow,
   type ShownFollow,
 } from '@/features/offline/follows';
 import { editionDay, parisTime, shiftDay } from '@/ui/dates';
@@ -40,6 +41,17 @@ export function placeOf(
   story: EditionStory,
 ): { step: true } | ({ step: false } & EventPlace) | null {
   return placeBy(edition, (event) => event === story) ?? placeBy(edition, sameContent(story));
+}
+
+/** What is followed of an event of `edition`, whoever followed it: by its place, or as a next step. */
+export function followOf(edition: Edition, story: EditionStory): FindFollow {
+  const place = placeOf(edition, story);
+  return (follows) =>
+    place === null
+      ? null
+      : place.step
+        ? followOfStep(follows, story)
+        : followOfEvent(follows, edition, place);
 }
 
 function placeBy(

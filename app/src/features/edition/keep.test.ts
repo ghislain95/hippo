@@ -91,8 +91,8 @@ function said(
   if (kept === null) {
     return null;
   }
-  const { title, detail, itemId, canUndo } = keptView(kept, { offline });
-  return [lineText(kept), title, detail, itemId !== null && 'Ouvrir', canUndo && 'Annuler'];
+  const { title, detail, itemId } = keptView(kept, { offline });
+  return [lineText(kept), title, detail, itemId !== null && 'Ouvrir'];
 }
 
 const NIGHT = 'Octet · fiche la nuit prochaine';
@@ -109,97 +109,92 @@ describe('What an event says of its keeping', () => {
     [
       'in the queue, offline',
       [{ item: null, capture: capture('waiting') }, { offline: true }],
-      ['Gardée', 'Gardée', HERE, false, 'Annuler'],
+      ['Gardée', 'Gardée', HERE, false],
     ],
     [
       'in the queue, online',
       [{ item: null, capture: capture('waiting') }],
-      ['Gardée', 'Gardée', NIGHT, false, 'Annuler'],
+      ['Gardée', 'Gardée', NIGHT, false],
     ],
     [
       'in the queue, online, its sending left without a useful answer',
       [{ item: null, capture: capture('waiting', true) }],
-      ['Gardée', 'Gardée', NOT_SENT, false, 'Annuler'],
+      ['Gardée', 'Gardée', NOT_SENT, false],
     ],
     [
       'being sent',
       [{ item: null, capture: capture('sending') }],
-      ['Gardée', 'Gardée', NIGHT, false, false],
+      ['Gardée', 'Gardée', NIGHT, false],
     ],
     [
       'accepted',
       [{ item: null, capture: capture('accepted') }],
-      ['Gardée', 'Gardée', NIGHT, false, false],
+      ['Gardée', 'Gardée', NIGHT, false],
     ],
     [
       'accepted, offline',
       [{ item: null, capture: capture('accepted', true) }, { offline: true }],
-      ['Gardée', 'Gardée', NIGHT, false, false],
+      ['Gardée', 'Gardée', NIGHT, false],
     ],
     [
       'in the batch of the night',
       [{ item: item({ submitted: true, undoable: false }), capture: null }],
-      ['Gardée', 'Gardée', 'Octet · analyse en cours cette nuit', 'Ouvrir', false],
+      ['Gardée', 'Gardée', 'Octet · analyse en cours cette nuit', 'Ouvrir'],
     ],
     [
       'in the queue, its medium refusing the AI',
       [{ item: null, capture: capture('accepted') }, { refuses: true }],
-      ['Gardée', 'Gardée', LINK, false, false],
+      ['Gardée', 'Gardée', LINK, false],
     ],
     [
       'an item that waits',
       [{ item: item(), capture: null }],
-      ['Gardée', 'Gardée', NIGHT, 'Ouvrir', 'Annuler'],
+      ['Gardée', 'Gardée', NIGHT, 'Ouvrir'],
     ],
     [
       'an item that waits, offline',
       [{ item: item(), capture: null }, { offline: true }],
-      ['Gardée', 'Gardée', NIGHT, 'Ouvrir', false],
-    ],
-    [
-      'an item that waits, something to lose',
-      [{ item: item({ undoable: false }), capture: null }],
-      ['Gardée', 'Gardée', NIGHT, 'Ouvrir', false],
+      ['Gardée', 'Gardée', NIGHT, 'Ouvrir'],
     ],
     [
       'an item not read yet, its medium refusing the AI that morning',
       [{ item: item(), capture: null }, { refuses: true }],
-      ['Gardée', 'Gardée', LINK, 'Ouvrir', 'Annuler'],
+      ['Gardée', 'Gardée', LINK, 'Ouvrir'],
     ],
     [
       'a link-only item, private too',
       [{ item: item({ linkOnly: true, isPrivate: true, undoable: false }), capture: null }],
-      ['Gardée', 'Gardée', LINK, 'Ouvrir', false],
+      ['Gardée', 'Gardée', LINK, 'Ouvrir'],
     ],
     [
       'an item with a fiche, whose new analysis failed',
       [{ item: item({ hasFiche: true, failed: true, undoable: false }), capture: null }],
-      ['Gardée', 'Gardée', 'Sa fiche est prête.', 'Ouvrir', false],
+      ['Gardée', 'Gardée', 'Sa fiche est prête.', 'Ouvrir'],
     ],
     [
       'an item failed without a fiche',
       [{ item: item({ failed: true }), capture: null }],
-      ['Gardée', 'Gardée', 'Analyse en échec', 'Ouvrir', 'Annuler'],
+      ['Gardée', 'Gardée', 'Analyse en échec', 'Ouvrir'],
     ],
     [
       'a private item without a fiche',
       [{ item: item({ isPrivate: true, undoable: false }), capture: null }],
-      ['Gardée', 'Gardée', 'Privé, sans fiche', 'Ouvrir', false],
+      ['Gardée', 'Gardée', 'Privé, sans fiche', 'Ouvrir'],
     ],
     [
       'an item of another source',
       [{ item: item({ fromEdition: false, undoable: false }), capture: null }],
-      ['Déjà dans ta bibliothèque', 'Déjà dans ta bibliothèque', null, 'Ouvrir', false],
+      ['Déjà dans ta bibliothèque', 'Déjà dans ta bibliothèque', null, 'Ouvrir'],
     ],
     [
       'an item and its capture, whose answer was lost',
       [{ item: item(), capture: capture('waiting') }],
-      ['Gardée', 'Gardée', NIGHT, 'Ouvrir', 'Annuler'],
+      ['Gardée', 'Gardée', NIGHT, 'Ouvrir'],
     ],
     [
       'an item whose capture is being sent again',
       [{ item: item(), capture: capture('sending') }],
-      ['Gardée', 'Gardée', NIGHT, 'Ouvrir', false],
+      ['Gardée', 'Gardée', NIGHT, 'Ouvrir'],
     ],
   ])('%s', (_name, args, expected) => {
     expect(said(...args)).toEqual(expected);

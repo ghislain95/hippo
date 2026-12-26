@@ -74,6 +74,29 @@ export function headerMenu(
   };
 }
 
+type Place = {
+  /** What the bar writes: « 3 sur 9 ». */
+  text: string;
+  /** What VoiceOver reads. */
+  label: string;
+  actions: MenuLine[];
+};
+
+/** Where one is among others, written in a native bar; touched, it opens what leads to them. */
+export function headerPlace(
+  theme: Theme,
+  { text, label, actions }: Place,
+): NativeStackHeaderItemMenu {
+  return {
+    type: 'menu',
+    label: text,
+    accessibilityLabel: label,
+    tintColor: theme.colors.text,
+    sharesBackground: true,
+    menu: { items: actions.map(menuAction) },
+  };
+}
+
 function menuAction({
   title,
   icon,

@@ -18,6 +18,11 @@ export type Opening = {
   ready?: () => void;
   /** Runs then too, but only when the screen grows from the card: never for a push. */
   onGrow?: () => void;
+  /**
+   * False while the screen it opened shows something else than the card does: the link stays, and that
+   * screen goes back into no card (news-cards design D10). True by default.
+   */
+  aims?: boolean;
 };
 
 /**
@@ -33,11 +38,11 @@ export type Opening = {
  * In a `Landing`, the card settles once that screen is back in it: told here what grew, and when what it
  * grew from has gone, which iOS then closes to the middle.
  */
-export function useZoom({ href, ready, onGrow }: Opening) {
+export function useZoom({ href, ready, onGrow, aims = true }: Opening) {
   const reducedMotion = useReducedMotion();
   // Asked of expo-router before iOS 18, the zoom would be a push without its gesture from the left edge.
   const tooOld = Number.parseInt(String(Platform.Version), 10) < 18;
-  const grows = !reducedMotion && !tooOld;
+  const grows = aims && !reducedMotion && !tooOld;
   const router = useRouter();
   const navigation = useStackNavigation();
   const landing = useLanding();

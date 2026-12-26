@@ -337,7 +337,8 @@ export class SyncEngine {
 
   /**
    * Resolves once neither a sync, a replay nor what follows a sync runs, nor comes next: for the
-   * tests, and the background task of the morning notification (morning-notification design D5).
+   * tests, the background task of the morning notification (morning-notification design D5), and the
+   * stop of a follow on its way (`stopFollowOf`).
    */
   async idle(): Promise<void> {
     for (;;) {

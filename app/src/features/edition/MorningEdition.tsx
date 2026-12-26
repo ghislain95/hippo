@@ -1,21 +1,24 @@
-import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { Pressable, StyleSheet, type ViewInstance } from 'react-native';
 
 import { useFinishEdition, type ShownEdition } from '@/features/offline/useEditions';
-import { Button } from '@/ui/Button';
 import { FoldArrow } from '@/ui/FoldArrow';
 import { Icon } from '@/ui/Icon';
 import { RevealColumn } from '@/ui/motion/Reveal';
 import { useShadow } from '@/ui/relief';
+import { useStackNavigation } from '@/ui/stackNavigation';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
-import { useFocusWhen } from '@/ui/useFocusWhen';
+import type { Bring } from '@/ui/useBring';
+import { focusLater, useFocusWhen } from '@/ui/useFocusWhen';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
+import { useOpenCards } from './cardInFront';
 import { EditionView } from './EditionView';
 import { EmptyEdition } from './EmptyEdition';
 import { eventsOf } from './stories';
-import { editionTexts, morningTexts } from './texts';
+import { morningTexts } from './texts';
+import { useListIsBack } from './useListIsBack';
 
 type Props = {
   stored: ShownEdition;
@@ -25,6 +28,8 @@ type Props = {
   onFinished: () => void;
   /** It was read on the other iPhone, and is folded. */
   onReadElsewhere: () => void;
+  /** For the lines of the edition (`EditionView`). */
+  bring: Bring;
 };
 
 /**
@@ -36,6 +41,7 @@ export function MorningEdition({
   past,
   onFinished,
   onReadElsewhere,
+  bring,
 }: Props) {
   const theme = useTheme();
   const reducedMotion = useReducedMotion();
@@ -47,6 +53,8 @@ export function MorningEdition({
   const [reopened, setReopened] = useState(false);
   // It takes the place of the button, and says that the edition is read.
   const line = useFocusWhen(finished);
+  useFocusFromCards(edition.made_at, line);
+  useListIsBack(edition.made_at);
   const wasRead = useRef(read);
   useEffect(() => {
     if (read && !wasRead.current && !finished) {
@@ -70,18 +78,17 @@ export function MorningEdition({
       });
     };
     return (
-      <RevealColumn testID="edition-morning" style={{ gap: theme.spacing.sm }}>
-        <EditionView
-          edition={edition}
-          states={states}
-          title={texts.title}
-          wasShown={cameBack}
-          end={texts.end}
-          next={texts.next}
-          proposes
-        />
-        <Button label={editionTexts.done} onPress={finish} />
-      </RevealColumn>
+      <EditionView
+        edition={edition}
+        states={states}
+        title={texts.title}
+        wasShown={cameBack}
+        end={texts.end}
+        next={texts.next}
+        onFinish={finish}
+        proposes
+        bring={bring}
+      />
     );
   }
   return (
@@ -106,10 +113,30 @@ export function MorningEdition({
           end={texts.end}
           next={texts.next}
           proposes
+          bring={bring}
         />
       ) : null}
     </RevealColumn>
   );
+}
+
+/**
+ * Gives VoiceOver's focus to the line of an edition finished on its last card, once the page is shown again
+ * (news-cards design D8).
+ */
+function useFocusFromCards(madeAt: string, line: RefObject<ViewInstance | null>): void {
+  const navigation = useStackNavigation();
+  const finished = useOpenCards(madeAt, (cards) => cards?.finished ?? false);
+  useEffect(() => {
+    if (!finished) {
+      return;
+    }
+    return navigation.addListener('transitionEnd', ({ data }) => {
+      if (!data.closing) {
+        focusLater(() => line.current);
+      }
+    });
+  }, [finished, line, navigation]);
 }
 
 type ReadLineProps = {
