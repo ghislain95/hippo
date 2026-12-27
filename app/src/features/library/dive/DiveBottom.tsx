@@ -1,10 +1,10 @@
 import { StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NO_BREAK_SPACE } from '@/features/library/itemText';
 import { Button } from '@/ui/Button';
 import { formatDay } from '@/ui/dates';
 import type { Crossed } from '@/ui/motion/useCrossed';
+import { useBottomInset } from '@/ui/tabBar';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { Title } from '@/ui/Title';
@@ -13,6 +13,7 @@ import { bedOf } from './DiveLine';
 import { DiveSleeper } from './DiveMascot';
 import { ON_DIVE } from './light';
 import type { Places } from './places';
+import { TO_SURFACE } from './SurfaceButton';
 
 type Props = {
   /** When the oldest item was captured. */
@@ -24,16 +25,18 @@ type Props = {
   places: Places | null;
   /** Whether the screen is there. */
   arrived: Crossed;
+  /** How much « Remonter » covers of it, over what iOS keeps there; not told with null places. */
+  floating: number;
   onSurface: () => void;
 };
 
 /**
  * The bottom of « Plonger » (RG-152): the mascot asleep where the line ends, how far back the memory
- * goes, and the way back up.
+ * goes; the way back up floats over it (`SurfaceButton`), or ends it at the accessibility sizes.
  */
-export function DiveBottom({ oldestMs, now, height, places, arrived, onSurface }: Props) {
+export function DiveBottom({ oldestMs, now, height, places, arrived, floating, onSurface }: Props) {
   const theme = useTheme();
-  const { bottom } = useSafeAreaInsets();
+  const inset = useBottomInset();
   // On one line, whatever the width.
   const day = formatDay(oldestMs, now).replaceAll(' ', NO_BREAK_SPACE);
   const text = [styles.onWater, places === null ? null : styles.centred];
@@ -49,20 +52,24 @@ export function DiveBottom({ oldestMs, now, height, places, arrived, onSurface }
       <ThemedText style={text}>
         {`Ton plus ancien élément date du${NO_BREAK_SPACE}${day}.`}
       </ThemedText>
-      <View style={{ paddingTop: theme.spacing.lg }}>
-        <Button label="Remonter à la surface" ground="dark" onPress={onSurface} />
-      </View>
     </View>
   );
 
-  const page = { minHeight: height, paddingBottom: theme.spacing.xl + bottom };
+  const end = theme.spacing.xl + inset;
   if (places === null) {
     return (
       <View
         testID="dive-bottom"
-        style={[page, { paddingTop: theme.spacing.xl, paddingHorizontal: theme.spacing.lg }]}
+        style={{
+          minHeight: height,
+          gap: theme.spacing.lg,
+          paddingTop: theme.spacing.xl,
+          paddingBottom: end,
+          paddingHorizontal: theme.spacing.lg,
+        }}
       >
         {texts}
+        <Button label={TO_SURFACE} ground="dark" onPress={onSurface} />
       </View>
     );
   }
@@ -70,13 +77,12 @@ export function DiveBottom({ oldestMs, now, height, places, arrived, onSurface }
   return (
     <View
       testID="dive-bottom"
-      style={[
-        page,
-        {
-          paddingTop: places.mascot + bed.under + theme.spacing.xl,
-          paddingHorizontal: theme.spacing.xxl,
-        },
-      ]}
+      style={{
+        minHeight: height,
+        paddingTop: places.mascot + bed.under + theme.spacing.xl,
+        paddingBottom: end + floating,
+        paddingHorizontal: theme.spacing.xxl,
+      }}
     >
       <DiveSleeper middle={places.mascot} height={bed.height} arrived={arrived} />
       {texts}

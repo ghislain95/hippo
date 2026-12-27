@@ -58,7 +58,7 @@ import {
   WINDOW,
   writtenOn,
 } from './__fixtures__/dive';
-import { NIGHT, seaOf } from './light';
+import { NIGHT, waterOf } from './light';
 import { partsOf, placesOf } from './places';
 import type { DiveStop } from './stops';
 
@@ -546,7 +546,8 @@ describe('The bottom says how far back the memory goes', () => {
     const bottom = within(page().getByTestId('dive-bottom'));
     expect(bottom.getByRole('header', { name: 'Le fond de ta mémoire' })).toBeVisible();
     expect(bottom.getByText('Ton plus ancien élément date du 3 novembre 2025.')).toBeVisible();
-    expect(bottom.getByRole('button', { name: 'Remonter à la surface' })).toBeVisible();
+    // « Remonter » floats over it, once one is there (surface.test.tsx).
+    expect(bottom.queryByRole('button')).toBeNull();
     // The end of the screen is right on it.
     expect(styleOf(page().getByTestId('dive-bottom')).minHeight).toBe(WINDOW.height - BAR);
   });
@@ -622,19 +623,20 @@ describe('What is written on the water is on it alone', () => {
   test.each(['light', 'dark'] as const)('in the %s theme, at every scroll', async (scheme) => {
     jest.mocked(useColorScheme).mockReturnValue(scheme);
     await showDive({ content: { items: several(40, '2026-12-16T09:00:00') } });
-    const water = seaOf(scheme);
-    // The sea, then the night over it, which follows the scroll (`scene.test.tsx`).
+    const water = waterOf(scheme);
+    // The sea, the rays, their veil, then the night, which follow the scroll (`water.test.tsx`).
     const coloursOf = (testID: string) =>
       (page().getByTestId(testID, hidden).children as ReturnType<typeof diveList>[]).map(
         (colour) => styleOf(colour).backgroundColor,
       );
+    const lit = [water, undefined, water, NIGHT];
     const ivory = tokens.colors.dark.text;
 
     for (const y of [0, 60, 200, 776]) {
       await scrollDive(y);
-      expect(coloursOf('dive-water')).toEqual([water, NIGHT]);
+      expect(coloursOf('dive-water').slice(0, 4)).toEqual(lit);
       // What slides under the clock and the buttons is hidden by the same water.
-      expect(coloursOf('dive-strip')).toEqual([water, NIGHT]);
+      expect(coloursOf('dive-strip')).toEqual(lit);
       expect(styleOf(page().getByTestId('dive-strip', hidden))).toMatchObject({
         position: 'absolute',
         top: 0,

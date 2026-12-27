@@ -5,6 +5,7 @@ import { AccessibilityInfo } from 'react-native';
 import { followNativeScroll } from '@/testing/nativeScroll';
 import '@/ui/motion/scroll';
 
+import './SurfaceButton';
 import './useCrossedStop';
 
 // After what is above, which has the real engine by then: `renderApp` loads a library that puts the

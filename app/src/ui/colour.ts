@@ -155,3 +155,10 @@ function luminance(hex: string): number {
 function channels(hex: string): number[] {
   return [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16));
 }
+
+/** A colour in the ink itself, `opacity` of 1, as `#RRGGBBAA`: iOS draws apart a view that is not opaque. */
+export function seeThrough(colour: string, opacity: number): string {
+  return `${colour}${Math.round(opacity * 255)
+    .toString(16)
+    .padStart(2, '0')}`;
+}
