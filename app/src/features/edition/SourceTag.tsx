@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import { usePillRadius } from '@/ui/usePillRadius';
 
 import { initialOf } from './MediaInitials';
 import type { ToldSentence } from './stories';
@@ -25,6 +26,7 @@ export const tagMediaOf = ({ articles }: ToldSentence): string[] => [
  */
 export function SourceTag({ sentence, onPress }: Props) {
   const theme = useTheme();
+  const borderRadius = usePillRadius();
   const { fontScale } = useWindowDimensions();
   const media = tagMediaOf(sentence);
   if (media.length === 0) {
@@ -51,7 +53,7 @@ export function SourceTag({ sentence, onPress }: Props) {
             paddingLeft: theme.spacing.xxs,
             paddingRight: theme.spacing.sm,
             paddingVertical: theme.spacing.xxs,
-            borderRadius: theme.radius.pill,
+            borderRadius,
             borderColor: theme.colors.border,
             backgroundColor: theme.colors.surface,
           },

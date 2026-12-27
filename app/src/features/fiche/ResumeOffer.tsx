@@ -2,8 +2,10 @@ import { StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/motion/Pressable';
+import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import { usePillRadius } from '@/ui/usePillRadius';
 
 import { readingTexts, resumeLabel, resumeText } from './texts';
 
@@ -19,13 +21,17 @@ const PRESSED = 0.6;
 /** « Reprendre à N % » with its ✕, over the bottom of a fiche reopened in progress (E3). */
 export function ResumeOffer({ percent, onResume, onDismiss }: Props) {
   const theme = useTheme();
+  const borderRadius = usePillRadius();
+  const large = useAccessibilityTextSize();
   return (
     <View
       testID="fiche-resume"
       style={[
         styles.pill,
         {
-          borderRadius: theme.radius.pill,
+          borderRadius,
+          // The cross is as wide as its target there, and would touch the edge.
+          paddingRight: large ? theme.spacing.sm : undefined,
           backgroundColor: theme.colors.accent,
         },
       ]}
