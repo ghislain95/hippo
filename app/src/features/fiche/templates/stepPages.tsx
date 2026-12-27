@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
+import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -119,6 +120,8 @@ function RecipeStep({
   number: number;
   recipe: RecipeToFollow;
 }) {
+  // As the title of the item (`ItemTitle`).
+  const large = useAccessibilityTextSize();
   const madeFor = stepPortionsText(portions);
   return (
     <>
@@ -135,16 +138,18 @@ function RecipeStep({
       <ThemedText size="callout" weight="bold" color="accent">
         {stepLabel(number)}
       </ThemedText>
-      <FicheText text={step} size="heading" editsOf={editsOf} />
+      <FicheText text={step} size={large ? 'subheading' : 'heading'} editsOf={editsOf} />
       <StepIngredients step={step} ingredients={ingredients} factor={factor} />
     </>
   );
 }
 
 function TutorialStep({ step: { title, body, code = [] } }: { step: Tutorial['steps'][number] }) {
+  // As the title of the item (`ItemTitle`).
+  const large = useAccessibilityTextSize();
   return (
     <>
-      <Title size="heading" accessibilityRole="header">
+      <Title size={large ? 'subheading' : 'heading'} accessibilityRole="header">
         {title}
       </Title>
       <FicheText text={body} size="subheading" />
