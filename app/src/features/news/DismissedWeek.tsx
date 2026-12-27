@@ -12,6 +12,7 @@ import {
 } from '@/features/offline/useEditions';
 import { firstEditionDay } from '@/ui/dates';
 import { RowGroup } from '@/ui/RowGroup';
+import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useNow } from '@/ui/useNow';
@@ -39,6 +40,7 @@ function placeOf({ story, section }: DismissedStory): string {
 export function DismissedWeek() {
   const theme = useTheme();
   const now = useNow();
+  const large = useAccessibilityTextSize();
   const { putBack } = useStoryMarks();
   const dismissed = useDismissedStories(firstEditionDay(now)).value ?? [];
   if (dismissed.length === 0) {
@@ -65,12 +67,13 @@ export function DismissedWeek() {
             key={`${one.edition.date}-${one.story.id}`}
             testID="dismissed-week-story"
             style={[
-              styles.row,
+              // At the accessibility text sizes « Remettre » is under the texts, which need the whole line.
+              large ? styles.stacked : styles.row,
               {
-                gap: theme.spacing.md,
+                gap: large ? theme.spacing.xs : theme.spacing.md,
                 minHeight: theme.sizes.target,
                 paddingLeft: theme.spacing.lg,
-                paddingRight: theme.spacing.sm,
+                paddingRight: large ? theme.spacing.lg : theme.spacing.sm,
                 paddingVertical: theme.spacing.xs,
               },
             ]}
@@ -79,7 +82,7 @@ export function DismissedWeek() {
               testID="dismissed-week-text"
               accessible
               accessibilityLabel={`${one.story.title}, ${place}`}
-              style={[styles.text, { gap: theme.spacing.xxs }]}
+              style={[large ? null : styles.text, { gap: theme.spacing.xxs }]}
             >
               <ThemedText>{one.story.title}</ThemedText>
               <ThemedText size="caption" color="textMuted">
@@ -102,6 +105,10 @@ const styles = StyleSheet.create({
   row: {
     alignItems: 'center',
     flexDirection: 'row',
+  },
+  stacked: {
+    alignItems: 'flex-start',
+    flexDirection: 'column',
   },
   text: {
     flex: 1,

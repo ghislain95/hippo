@@ -27,6 +27,7 @@ import { PageTitle } from './PageTitle';
 import { SourceSwitch } from './SourceSwitch';
 import { newsTexts, stopConfirmation, weightNames } from './texts';
 import { useNewsWrites, wasDone } from './useNewsWrites';
+import { useWeight } from './useWeight';
 
 /**
  * The page of a topic (RG-126): its words, its place in Ta veille (RG-141), its sources and those
@@ -140,19 +141,11 @@ const WEIGHTS: readonly SegmentOption<TopicWeight>[] = (['more', 'normal', 'less
 
 /**
  * « Place dans Ta veille » (RG-141, dismiss-learns design D8): « Plus », « Normal », « Moins », sent
- * at once as every change of the page; the choice shows until the server answers, then the topic it
- * answered, or the weight before when it did not.
+ * at once as every change of the page (`useWeight`). The gauge of its card sets the same one.
  */
 function Weight({ topic, editable }: { topic: NewsTopic; editable: boolean }) {
   const theme = useTheme();
-  const writes = useNewsWrites();
-  const [asked, setAsked] = useState<TopicWeight | null>(null);
-
-  const choose = async (weight: TopicWeight) => {
-    setAsked(weight);
-    wasDone(await writes.updateTopic({ id: topic.id, body: { weight } }), 'topic');
-    setAsked(null);
-  };
+  const { shown, choose } = useWeight(topic);
 
   return (
     <RowGroup title={newsTexts.weight} footnote={newsTexts.weightNote}>
@@ -160,7 +153,7 @@ function Weight({ topic, editable }: { topic: NewsTopic; editable: boolean }) {
         <ChoiceSegment
           label={newsTexts.weight}
           options={WEIGHTS}
-          selected={asked ?? topic.weight}
+          selected={shown}
           disabled={!editable}
           onChange={(weight) => void choose(weight)}
         />

@@ -4,7 +4,9 @@ import { screen } from 'expo-router/testing-library';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { problem } from '@/testing/fakeNews';
 import { writeAnswers } from '@/testing/fakeWrites';
-import { alertsShown, goBack, press, settle } from '@/testing/renderApp';
+import { alertsShown, goBack, press, settle, styleOf } from '@/testing/renderApp';
+import { contrast } from '@/ui/colour';
+import { themeFor } from '@/ui/theme/theme';
 
 import {
   aChoices,
@@ -294,6 +296,27 @@ describe('A failure and a silence are told apart', () => {
     expect(queryRow(CHANGE)).toBeNull();
     expect(row(CUT)).toBeEnabled();
   });
+
+  test.each(['light', 'dark'] as const)(
+    'The card of a failure is seen on the page, in %s',
+    async (scheme) => {
+      const { background, surface, text, warning } = themeFor(scheme).colors;
+      const card = () => styleOf(page().getByTestId('feed-trouble'));
+
+      await openNews(choices(failing(3)), { url: '/news/feed/1', themeChoice: scheme });
+      const { backgroundColor, borderColor, borderWidth } = card();
+      expect(Number(borderWidth)).toBeGreaterThan(0);
+      expect(contrast(String(borderColor), background)).toBeGreaterThanOrEqual(1.5);
+      for (const colour of [text, warning]) {
+        expect(contrast(colour, String(backgroundColor))).toBeGreaterThanOrEqual(4.5);
+      }
+      await tearDown();
+
+      await openNews(choices(silent(99)), { url: '/news/feed/1', themeChoice: scheme });
+      expect(card().borderWidth).toBeUndefined();
+      expect(card().backgroundColor).toBe(surface);
+    },
+  );
 
   test('a failure of a few hours tells its last attempt, without an alert', async () => {
     await openNews(

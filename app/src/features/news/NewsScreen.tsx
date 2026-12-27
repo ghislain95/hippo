@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { ChoiceSegment, type SegmentOption } from '@/ui/ChoiceSegment';
+import { EntranceScope } from '@/ui/motion/EntranceScope';
 import { RowGroup } from '@/ui/RowGroup';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -28,7 +29,8 @@ export function NewsScreen() {
   return (
     <NewsPage testID="news-screen" always={<DismissedWeek />}>
       {(choices, editable) => (
-        <>
+        // Its cards enter as the page opens, not each time a side is chosen.
+        <EntranceScope>
           <RowGroup>
             <View style={{ padding: theme.spacing.sm }}>
               <ChoiceSegment
@@ -44,7 +46,7 @@ export function NewsScreen() {
           ) : (
             <SourcesSide choices={choices} editable={editable} />
           )}
-        </>
+        </EntranceScope>
       )}
     </NewsPage>
   );

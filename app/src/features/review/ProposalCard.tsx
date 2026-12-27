@@ -1,14 +1,19 @@
-import { StyleSheet, View } from 'react-native';
+import { useState, type ComponentProps } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { oneLine } from '@/features/classification/names';
 import { Button } from '@/ui/Button';
+import { Icon } from '@/ui/Icon';
 import { menuAccessibility, type SpokenAction } from '@/ui/menuAccessibility';
+import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useFocusWhen } from '@/ui/useFocusWhen';
 
-import { proposalKicker, reasonText } from './texts';
+import { ProposalFan } from './ProposalFan';
+import { ProposalName } from './ProposalName';
+import { otherItems, proposalKicker, reasonText } from './texts';
 import {
   proposalKey,
   proposalLabel,
@@ -16,6 +21,7 @@ import {
   type ProposalRef,
   type Treatment,
 } from './treated';
+import { useProposalItems } from './useProposalItems';
 
 export type ShownProposal = {
   ref: ProposalRef;
@@ -41,13 +47,24 @@ type Props = {
   takesFocus?: boolean;
   /** On a card: its place, « 3 sur 12 », for VoiceOver. */
   place?: string;
+  /** On a card: it is the one in front. */
+  inFront?: boolean;
+  onNameLaidOut?: () => void;
+  /** Its name is being changed on it: what is done of the one typed. Null otherwise. */
+  naming?: Pick<ComponentProps<typeof ProposalName>, 'onAccept' | 'onCancel' | 'block'> | null;
 };
+
+/** How many of its items are named. */
+const NAMED = 3;
+
+const nothing = () => undefined;
 
 const NO_ACTION: readonly SpokenAction[] = [];
 
 /**
- * A proposal of the AI (mockup R2, review design D6): its kind, name, place and count, reason, and
- * one gesture per button.
+ * A proposal of the AI (mockup R2, review design D6): its kind, name, place and count, reason, the items
+ * it is about (news-screens design D5), and one gesture per button. On a card, its covers are in a fan and
+ * its name is changed there.
  */
 export function ProposalCard({
   proposal,
@@ -59,13 +76,26 @@ export function ProposalCard({
   actions = NO_ACTION,
   takesFocus = false,
   place,
+  inFront = false,
+  onNameLaidOut = nothing,
+  naming = null,
 }: Props) {
   const theme = useTheme();
-  const view = useFocusWhen(takesFocus);
+  const large = useAccessibilityTextSize();
   const onCard = place !== undefined;
+  const isNamed = naming !== null && treatment === undefined;
+  // Its field is gone: VoiceOver comes back to the card.
+  const [wasNamed, setWasNamed] = useState(false);
+  if (isNamed && !wasNamed) {
+    setWasNamed(true);
+  }
+  const view = useFocusWhen(!isNamed && (takesFocus || (inFront && wasNamed)));
   const { ref, line } = proposal;
   const name = oneLine(ref.name);
   const reason = reasonText(proposal.reason);
+  const entries = useProposalItems(ref, treatment !== undefined);
+  const titles = entries.slice(0, NAMED).map(({ summary }) => summary.title);
+  const others = titles.length === 0 ? null : otherItems(proposal.count, titles.length);
   const treated =
     treatment === undefined ? null : treatedLines(ref, treatment, { line, count: proposal.count });
   const title = treated === null ? name : treated.title;
@@ -83,6 +113,8 @@ export function ProposalCard({
       style={{
         // As high as the card of an item: the next one, behind, shows only by its edge.
         ...(onCard ? styles.whole : {}),
+        // Its field stays where its name was, whatever is under it.
+        ...(isNamed ? styles.top : {}),
         gap: theme.spacing.sm,
         padding: theme.spacing.lg,
         borderRadius: theme.radius.card,
@@ -98,11 +130,15 @@ export function ProposalCard({
         ref={view}
         accessible
         {...menuAccessibility(actions)}
-        accessibilityLabel={proposalLabel(ref, treatment, {
-          line,
-          count: proposal.count,
-          reason: proposal.reason,
-        })}
+        // Without it, iOS would touch its middle for a double tap: its name, which is then changed.
+        onAccessibilityTap={nothing}
+        accessibilityLabel={[
+          proposalLabel(ref, treatment, { line, count: proposal.count, reason: proposal.reason }),
+          ...titles,
+          others,
+        ]
+          .filter((part) => part !== null)
+          .join(', ')}
         accessibilityValue={place === undefined ? undefined : { text: place }}
         style={{ gap: theme.spacing.xxs }}
       >
@@ -114,7 +150,21 @@ export function ProposalCard({
         >
           {treated === null ? proposalKicker(ref.kind) : treated.kicker}
         </ThemedText>
-        {onCard ? (
+        {isNamed ? null : onCard && treated === null && !large ? (
+          // For the finger: VoiceOver has « Renommer ».
+          <Pressable
+            testID="proposal-title"
+            accessible={false}
+            disabled={disabled}
+            onPress={onRename}
+            style={[styles.name, { gap: theme.spacing.sm, minHeight: theme.sizes.target }]}
+          >
+            <Title size="subheading" style={styles.title}>
+              {title}
+            </Title>
+            <Icon name="pencil" size="callout" />
+          </Pressable>
+        ) : onCard ? (
           <Title size="subheading">{title}</Title>
         ) : (
           <ThemedText weight="semibold">{title}</ThemedText>
@@ -128,7 +178,33 @@ export function ProposalCard({
           </ThemedText>
         )}
       </View>
-      {treated !== null ? null : (
+      {isNamed ? (
+        <ProposalName proposal={ref} disabled={disabled} onLaidOut={onNameLaidOut} {...naming} />
+      ) : null}
+      {titles.length === 0 ? null : (
+        <View style={{ gap: theme.spacing.xs }}>
+          {onCard && !large ? <ProposalFan entries={entries} opens={inFront} /> : null}
+          {/* Read with the card. */}
+          <View
+            testID="proposal-items"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={{ gap: theme.spacing.xxs }}
+          >
+            {titles.map((shown, index) => (
+              <ThemedText key={index} size="callout" numberOfLines={large ? undefined : 1}>
+                {shown}
+              </ThemedText>
+            ))}
+            {others === null ? null : (
+              <ThemedText size="caption" color="textMuted">
+                {others}
+              </ThemedText>
+            )}
+          </View>
+        </View>
+      )}
+      {treated !== null || isNamed ? null : (
         <View testID="proposal-gestures" style={[styles.buttons, { columnGap: theme.spacing.sm }]}>
           {gestures.map(([verb, run, kind]) => (
             <Button
@@ -149,9 +225,19 @@ export function ProposalCard({
 }
 
 const styles = StyleSheet.create({
+  top: {
+    justifyContent: 'flex-start',
+  },
   whole: {
     flexGrow: 1,
     justifyContent: 'space-between',
+  },
+  name: {
+    alignItems: 'center',
+    flexDirection: 'row',
+  },
+  title: {
+    flexShrink: 1,
   },
   kicker: {
     textTransform: 'uppercase',

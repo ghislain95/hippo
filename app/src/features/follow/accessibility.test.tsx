@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { anEdition } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { goBack, press, settle, styleOf, topTitle } from '@/testing/renderApp';
+import { symbolsOf } from '@/ui/__fixtures__/state';
 import tokens from '@/ui/theme/tokens.json';
 
 import {
@@ -142,6 +143,8 @@ describe('Following is usable with VoiceOver and at any text size', () => {
     const rows = top().getAllByTestId('follow-row');
     expect(rows).toHaveLength(3);
     for (const row of rows) {
+      // At the largest size, its title has the whole line.
+      expect(symbolsOf(row)).toEqual(fontScale > 1.5 ? [] : ['chevron.right']);
       expect(row.props.accessibilityRole).toBe('button');
       expect(tall(row)).toBe(true);
     }

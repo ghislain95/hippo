@@ -7,8 +7,10 @@ import { AccessibilityInfo, Linking } from 'react-native';
 
 import { aFollow, aFollowStep, followHeadOf } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import { allTexts, goBack, press, settle, textOf, within } from '@/testing/renderApp';
+import { allTexts, goBack, press, settle, styleOf, textOf, within } from '@/testing/renderApp';
 import { writeAnswers } from '@/testing/fakeWrites';
+import { holdPress, takeByScroll } from '@/testing/press';
+import tokens from '@/ui/theme/tokens.json';
 
 import {
   DAY,
@@ -121,9 +123,9 @@ describe('The list of the followed events tells what moved', () => {
     });
 
     expect(rowLabels()).toEqual([
-      'Port de Lorme : un accord, Du nouveau ce matin',
+      'Port de Lorme : un accord, Du nouveau ce matin, 2 matins avec du nouveau',
       'Valbrune rouvre son musée, Dès la prochaine édition',
-      'Brumal 5.1 : une faille corrigée, Rien de nouveau depuis hier',
+      'Brumal 5.1 : une faille corrigée, Rien de nouveau depuis hier, 2 matins avec du nouveau',
     ]);
   });
 
@@ -163,6 +165,102 @@ describe('The list of the followed events tells what moved', () => {
 
     expect(top().getByRole('header', { name: 'Aucune nouvelle suivie' })).toBeVisible();
     expect(top().getByText("Ouvre un événement de l'édition et touche « Suivre ».")).toBeVisible();
+  });
+});
+
+describe('Each story shows its mornings on a thread of ink', () => {
+  const hidden = { includeHiddenElements: true };
+  /** The steps inked and the dots of each card, in steps of its fourteen; which one stands out. */
+  const threads = () =>
+    top()
+      .getAllByTestId('follow-row')
+      .map((row) => {
+        const stepOf = (share: unknown) => Math.round((parseFloat(String(share)) * 14) / 100);
+        const ink = within(row).queryByTestId('story-thread-ink', hidden);
+        const dots = within(row).getAllByTestId('story-thread-dot', hidden);
+        return {
+          tip: ink === null ? 0 : stepOf(styleOf(ink).width),
+          dots: dots.map((dot) => stepOf(styleOf(dot).left)),
+          marked: dots.findIndex(
+            (dot) => within(dot).queryByTestId('story-thread-ring', hidden) !== null,
+          ),
+        };
+      });
+  const inks = () =>
+    top()
+      .getAllByTestId('story-thread-dot', hidden)
+      .map((dot) => styleOf(dot.children.at(-1) as typeof dot).backgroundColor);
+  const show = (follow: ReturnType<typeof aFollow>, now = ON_17) =>
+    showEdition([], { now, initialUrl: '/follows', follows: [follow] });
+  const onDays = (...days: string[]) => days.map((day) => aFollowStep(`2026-12-${day}`));
+
+  test('A story has a dot for each morning that moved', async () => {
+    await show(aFollow({ title: 'Lorme', thread: onDays('17', '16', '13', '12') }));
+
+    expect(threads()).toEqual([{ tip: 5, dots: [0, 1, 4, 5], marked: 3 }]);
+    expect(new Set(inks())).toEqual(new Set([tokens.colors.light.accent]));
+    expect(rowLabels()).toEqual(['Lorme, Du nouveau ce matin, 4 matins avec du nouveau']);
+  });
+
+  test('before the edition of the day is due, this morning is still the one before', async () => {
+    const thread = onDays('17', '16');
+    await show(aFollow({ title: 'Lorme', thread }), '2026-12-18T04:00:00+01:00');
+
+    expect(threads()).toEqual([{ tip: 1, dots: [0, 1], marked: 1 }]);
+  });
+
+  test('A quiet story keeps its last dot', async () => {
+    const quiet = aFollow({ title: 'Lorme', thread: onDays('14', '01'), quiet_mornings: 13 });
+    await show(quiet, '2026-12-31T07:00:00+01:00');
+
+    expect(threads()).toEqual([{ tip: 14, dots: [0], marked: -1 }]);
+  });
+
+  test('A stopped story ends on the day it stopped', async () => {
+    await show(
+      aFollow({
+        title: 'Lorme',
+        thread: onDays('03', '01'),
+        stopped_at: '2026-12-06T09:00:00Z',
+        stopped_by: 'user',
+      }),
+    );
+
+    expect(threads()).toEqual([{ tip: 5, dots: [0, 2], marked: -1 }]);
+    expect(new Set(inks())).toEqual(new Set([tokens.colors.light.textMuted]));
+  });
+});
+
+describe('Nothing that lived has left the followed events', () => {
+  test('Nothing that lived has left the followed events', async () => {
+    const thread = ['17', '16', '15'].map((day) => aFollowStep(`2026-12-${day}`));
+    await showEdition([], {
+      now: ON_17,
+      initialUrl: '/follows',
+      follows: [aFollow({ title: 'Lorme', thread })],
+    });
+    const card = top().getByTestId('follow-row');
+    expect(styleOf(card).boxShadow).toBeTruthy();
+
+    await holdPress(card);
+    expect(within(card).getAllByTestId('ink-drop', { includeHiddenElements: true })).toHaveLength(
+      1,
+    );
+    await takeByScroll(card);
+    await press(card);
+
+    const steps = top().getAllByTestId('thread-step');
+    expect(steps).toHaveLength(3);
+    const marks = steps.map((step) => {
+      const [dot, line] = (step.children[0] as typeof step).children as (typeof step)[];
+      return [styleOf(dot!).backgroundColor, line !== undefined];
+    });
+    const { accent, border } = tokens.colors.light;
+    expect(marks).toEqual([
+      [accent, true],
+      [border, true],
+      [border, false],
+    ]);
   });
 });
 

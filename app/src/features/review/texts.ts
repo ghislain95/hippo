@@ -222,3 +222,15 @@ export function completionAlertOf(outcome: WriteOutcome<unknown>): AlertText | n
       return alertOf({ kind: 'refused', status: 409, type: null, detail: null }, 'category');
   }
 }
+
+/** The card of a proposal whose name is changed on it (news-screens design D6). */
+export const proposalTexts = {
+  name: { category: 'Nom de la catégorie', type: 'Nom du type' },
+  cancel: 'Annuler',
+  accept: 'Accepter',
+  acceptName: 'Accepter ce nom',
+} as const;
+
+/** « et 4 autres », after the titles shown of a proposal's items; null when they are all there. */
+export const otherItems = (count: number, shown: number): string | null =>
+  count <= shown ? null : `et ${count - shown} ${count - shown < 2 ? 'autre' : 'autres'}`;
