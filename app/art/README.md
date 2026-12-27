@@ -29,7 +29,7 @@ Regarder les images avant de committer : aucun bord coupé, l'œil à sa place, 
 | `icon/*.svg`        | L'icône (claire, sombre, teintée), 1 024 pixels, et le dessin du lancement, large de 440 points comme le plus large iPhone : 1 320 pixels                                                       |
 | `render.swift`      | Dessine un SVG en pixels                                                                                                                                                                        |
 | `png.mjs`           | Écrit ces pixels en PNG à palette, deux à quatre fois plus léger, sans différence visible                                                                                                       |
-| `*.test.js`         | Comparent les images à ce que l'appli en attend : `manifest` (les sources), `mascot` (la découpe), `eye` (la paupière), `sea`, `dive` et `thread` (les courbes), `stroke` (la taille)           |
+| `*.test.js`         | Comparent les images à l'appli : `manifest` (les sources), `mascot` (la découpe), `eye` (la paupière), `sea`, `dive`, `thread` et `storyThread` (les courbes), `stroke` (la taille)             |
 | `build.mjs`         | Enchaîne le tout ; la taille de chaque image y est écrite, sauf celle des poses qui ondulent (`mascotCut.ts`)                                                                                   |
 
 Un dessin d'une seule couleur (lignes, vagues, motifs) est un **masque** : sa couleur ne compte pas, l'appli le teinte.
@@ -43,5 +43,6 @@ Un dessin d'une seule couleur (lignes, vagues, motifs) est un **masque** : sa co
 - **Une vague** : `wave.svg`, sans toucher à sa période, à sa hauteur ni à sa ligne sans changer `WAVE` dans `app/src/ui/art/Wave.tsx`. `sea.test.js` compare les deux.
 - **La ligne de « Plonger »** : sa courbe ne change pas sans `crossing`, ni ses proportions sans `DIVE_LINE` (`app/src/features/library/dive/DiveLine.tsx`) ; `dive.test.js` compare les trois. Sous la mascotte endormie, le trait est libre.
 - **Le fil d'encre** : sa courbe ne change pas sans `crossing`, ni sa taille, son trait et ses deux bouts sans `THREAD` (`app/src/ui/motion/thread.ts`). `thread.test.js` les compare, et vérifie que le petit hippocampe sort tout entier de l'intervalle avant de passer derrière un bloc : à revoir si `SWIMMER` (`app/src/ui/art/ThreadMascot.tsx`) change.
+- **Le fil des matins** : ni son nombre de pas ni sa hauteur ne changent sans `STORY_THREAD` (`app/src/ui/art/StoryThread.tsx`). `storyThread.test.js` vérifie que l'encre passe sous chaque point, sans trou ni bord coupé.
 - **Le trait d'encre** : sa taille ne change pas sans `STROKE` (`app/src/ui/motion/stroke.ts`). `stroke.test.js` les compare, et vérifie que rien n'est coupé.
 - **Un motif** : `SEEDS` dans `patterns.mjs`. Le changer change les courbes d'éléments déjà vus.

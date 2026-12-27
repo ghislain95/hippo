@@ -34,16 +34,16 @@
 
 ### D3 — A topic is a card in its colour
 
-`TopicCard`: the ground of `categoryFill`, the curves of `InkPattern`, the symbol, the name in the title font, how many sources, the first line of its words; under them the gauge (D4). What opens the topic and the gauge are side by side in the card, not one in the other: VoiceOver meets both. « Actualité générale » is the first card, without a gauge; a failing source is told on it with a symbol and in words, in the colour of its texts, since the warning colour does not read on a filled ground.
+`FilledCard`, for a topic (`TopicCard`) and the general news: the ground of `categoryFill`, the curves of `InkPattern`, the symbol, the name in the title font, how many sources, the first line of its words; under them the gauge (D4). What opens the topic and the gauge are side by side in the card, not one in the other: VoiceOver meets both. « Actualité générale » is the first card, without a gauge; a failing source is told on it with a symbol and in words, in the colour of its texts, since the warning colour does not read on a filled ground.
 
-The topics proposed are cards marked in their colour (`markedCard`), two side by side, one under the other at the accessibility text sizes. The group of the cost and « Créer un thème » keep their rows. The cards enter once, with the page.
+The topics proposed (`ProposedCard`) are cards marked in their colour (`markedCard`), two side by side, one under the other at the accessibility text sizes. The group of the cost and « Créer un thème » keep their rows. The cards enter once, with the page.
 
 ### D4 — A gauge set by the finger, one write when it is let go
 
-`WeightGauge`: a track of three places, filled by ink from the left: 1 for « Moins », 2 for « Normal », 3 for « Plus », the places the topic takes (RG-141). Beside its title, the name of the weight and « 2 événements au plus ».
+`WeightGauge`, the gauge of `ui/InkGauge` with the three weights: a track of three places, filled by ink from the left: 1 for « Moins », 2 for « Normal », 3 for « Plus », the places the topic takes (RG-141). Beside its title, the name of the weight and « 2 événements au plus ».
 
-- **The finger**: `useGaugePan` follows it sideways on the UI thread; up and down stay to the scroll. The ink follows it, the words and a light tap of the haptic engine change as a third is crossed (`gauge.ts`, pure: `placeAt`). Let go, the ink goes to its place and one change is sent, none if the weight is the same. Interrupted by iOS, it goes back.
-- **Without a gesture**: a touch on a third sets it. For VoiceOver it is one adjustable element, whose value is said, with increment and decrement: each sends one change, as a touch does.
+- **The finger**: `useGaugePan` follows it sideways on the UI thread; up and down stay to the scroll. The ink follows it, the words and a light tap of the haptic engine change as a third is crossed (`gauge.ts`, pure: `placeAt`). Let go, the ink goes to its place and one change is sent, none if the weight is the same. Interrupted by iOS, it goes back. A finger that crosses no place asks for nothing, even when the weight changed meanwhile; one that takes ink still on its way starts from its place.
+- **Without a gesture**: a touch on a third sets it. For VoiceOver it is one adjustable element, whose value is said, with increment and decrement: each sends one change, as a touch does. A double tap does nothing: iOS would otherwise touch its middle and set « Normal ».
 - **At the accessibility text sizes** the gauge keeps its height, and its texts go one under the other.
 - **The write**: `useWeight(topic)`, shared with the page of the topic: the weight asked shows until the server answers, then the one it answered, or the one before with the reason (RG-127). While a change waits, another gesture is refused as everywhere on the page, and the ink goes back. Offline, the gauge shows and does not move.
 - iOS goes back on a swipe to the right from anywhere: this screen gives it up, but from the left edge (`fullScreenGestureEnabled: false`), as the review does.
