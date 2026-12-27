@@ -1,7 +1,7 @@
 # edition-screen Specification
 
 ## Purpose
-The morning edition as the app shows it (RG-114 to RG-125): in Aujourd'hui, a list of lines, one per event, with its media, each opening its card, until « J'ai terminé »; what the screen says when the edition is missing, empty or made without the AI; the previous mornings; and how a news item is kept from its event, or its keeping undone (RG-125).
+The morning edition as the app shows it (RG-114 to RG-125): in Aujourd'hui, a list of lines, one per event, with its media, each opening its card, until « J'ai terminé »; what the screen says when the edition is missing, empty or made without the AI; the tiles under it, which lead to the followed events, the previous mornings and « Ta veille »; the previous mornings; and how a news item is kept from its event, or its keeping undone (RG-125).
 
 ## Requirements
 
@@ -200,7 +200,7 @@ From midnight until the edition of the day is in the copy, at most until the end
 - **THEN** nothing about an edition is visible
 
 ### Requirement: The previous mornings stay readable
-The edition block SHALL end with a discreet line « Matins précédents », in every state, when the copy holds another edition of the last seven days than the one shown. It SHALL open their list, the latest first, each with its date and its number of events, « Aucun événement » for an empty one, and each SHALL open its edition, shown as in Aujourd'hui, ending with « Fin de l'édition », without « J'ai terminé », whether it was read or not (RG-97, RG-124).
+The edition block SHALL have a tile « Matins précédents » under the edition, in every state, when the copy holds another edition of the last seven days than the one shown. It SHALL open their list, the latest first, each with its date and its number of events, « Aucun événement » for an empty one, and each SHALL open its edition, shown as in Aujourd'hui, ending with « Fin de l'édition », without « J'ai terminé », whether it was read or not (RG-97, RG-124).
 
 #### Scenario: A previous morning is read offline
 - **GIVEN** a copy that holds the editions of 16, 15 and 13 December, the last one empty, and a server that does not answer
@@ -241,7 +241,7 @@ A line one of whose pages is an item of the copy, compared by their normalised U
 - **THEN** the line shows neither « Gardée » nor « Déjà dans ta bibliothèque », and its screen offers « Garder »
 
 ### Requirement: The edition leads to the page of the watch
-The edition block SHALL end with « Régler ta veille », in every state in which it shows something, which opens the page « Ta veille » in the same tab (RG-122, RG-126).
+The edition block SHALL end with a tile « Régler ta veille », in every state in which it shows something, which opens the page « Ta veille » in the same tab (RG-122, RG-126).
 
 #### Scenario: The line under the edition opens the page
 - **GIVEN** an edition to read, then the same one read
@@ -277,11 +277,11 @@ The edition block SHALL end with « Régler ta veille », in every state in whic
 - **THEN** the 6 general events are visible, without « Voir »
 
 ### Requirement: The line under the edition opens the followed events
-The edition block SHALL show « Nouvelles suivies · N », N the number of active follows, before « Matins précédents », in every state in which it shows something, when the copy holds a follow, active or stopped. It SHALL open the list of the followed events in the same tab (RG-122, RG-128).
+The edition block SHALL show a tile « Nouvelles suivies » with the number of active follows, before « Matins précédents », in every state in which it shows something, when the copy holds a follow, active or stopped. It SHALL open the list of the followed events in the same tab (RG-122, RG-128).
 
 #### Scenario: The line counts the active follows
 - **GIVEN** a copy with three active follows and one stopped, and an edition read
-- **WHEN** « Nouvelles suivies · 3 » is pressed
+- **WHEN** « Nouvelles suivies », which shows 3 and is read « Nouvelles suivies · 3 », is pressed
 - **THEN** the list of the followed events is open, and going back shows Aujourd'hui
 
 #### Scenario: Without any follow there is no line
@@ -470,3 +470,20 @@ The end of an edition, in its list, SHALL be written over a sea that rises as th
 #### Scenario: What is written on the sea is readable
 - **WHEN** the end of an edition is shown in the light theme, then in the dark one
 - **THEN** its texts and the label of « J'ai terminé » have 4.5:1 at least on what is under them, and no mascot is there
+
+### Requirement: The ways out of the edition are tiles
+Under the edition, « Nouvelles suivies », « Matins précédents » and « Régler ta veille » SHALL be tiles side by side, in this order, of the same height, each only when its own rule shows it: two or one take the whole width. Each SHALL be one button with its icon and its name, whole: at the text sizes where a name does not hold in its tile, they SHALL be one under the other (RG-122, RG-124, RG-126, RG-128).
+
+#### Scenario: Three tiles are side by side
+- **GIVEN** a copy with three active follows and another morning, and an edition shown
+- **WHEN** Aujourd'hui is shown
+- **THEN** « Nouvelles suivies », with 3, « Matins précédents » and « Régler ta veille » are on one line in this order, of the same width and height, 44 points high at least
+
+#### Scenario: A tile alone takes the whole width
+- **GIVEN** a copy without follows nor another morning, and an edition shown
+- **WHEN** Aujourd'hui is shown
+- **THEN** « Régler ta veille » is the only tile, as wide as the edition
+
+#### Scenario: The tiles are one under the other at the largest texts
+- **WHEN** Aujourd'hui is shown at an accessibility text size
+- **THEN** the tiles are one under the other, and no name is cut

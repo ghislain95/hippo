@@ -58,12 +58,12 @@ Closed by the back button, from the left edge or by a pull, a screen SHALL go ba
 #### Scenario: Aujourd'hui is up to date before the fiche closes
 - **GIVEN** three items to read
 - **WHEN** the first card of « À lire » is touched, and its fiche covers the page
-- **THEN** under it, « À lire » shows the two others and « Reprendre la lecture » is absent; scrolled to 20 %, « Reprendre la lecture » shows it before the fiche is closed, and closing the fiche moves nothing on the page either way
+- **THEN** under it, « À lire » shows the second in front, with « 1 sur 2 », and « Reprendre la lecture » is absent; scrolled to 20 %, « Reprendre la lecture » shows it before the fiche is closed, and closing the fiche moves nothing on the page either way
 
 #### Scenario: The page keeps still while a card grows
 - **GIVEN** three items to read and none in progress
 - **WHEN** the first card of « À lire » is touched, and its fiche is not over the page yet
-- **THEN** Aujourd'hui still shows the three cards at their places, without « Reprendre la lecture »; it is up to date once the fiche covers it, and 1.5 s after the touch even if iOS tells nothing
+- **THEN** Aujourd'hui still shows that card in front, with « 1 sur 3 », without « Reprendre la lecture »; it is up to date once the fiche covers it, and 1.5 s after the touch even if iOS tells nothing
 
 #### Scenario: The cards never go back into the line of another event
 - **GIVEN** an edition of three events

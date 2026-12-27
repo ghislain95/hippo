@@ -31,7 +31,7 @@ Under the scene, an ink thread SHALL cross the page in the room before the editi
 - **THEN** they are those of its blocks, and nothing of the thread
 
 ### Requirement: The thread is drawn by the scroll
-The thread SHALL be drawn as the page is scrolled, its tip at one height of the screen, stop when the page stops, and go back up with it. At the end of the page the whole thread SHALL be drawn, however little is under its last room. No image SHALL be made nor drawn again by the scroll, and nothing SHALL move once the page is still, save when a block that comes under its end makes it longer: the tip then goes to its new place by itself, in less than a third of a second (ADR-0051).
+The thread SHALL be drawn as the page is scrolled, its tip at one height of the screen, stop when the page stops, and go back up with it. At the end of the page the whole thread SHALL be drawn, however little is under its last room. No image SHALL be made nor drawn again by the scroll, and nothing SHALL move once the page is still, save when a block that comes under its end makes it longer: the tip then goes to its new place by itself, in less than a third of a second; and save what a fast scroll moved (`today`), back at its place within half a second. A room SHALL move with the block under it, and the first one SHALL draw nothing above its own place (ADR-0051).
 
 #### Scenario: The tip stops with the finger and goes back with it
 - **GIVEN** Aujourd'hui scrolled until the tip is in the middle of a room
@@ -52,6 +52,11 @@ The thread SHALL be drawn as the page is scrolled, its tip at one height of the 
 - **GIVEN** Aujourd'hui with all its blocks
 - **WHEN** it is scrolled from its top to its end by forty steps
 - **THEN** no block and no room of the thread was rendered again
+
+#### Scenario: A fast scroll takes the thread with its blocks
+- **GIVEN** Aujourd'hui with all its blocks
+- **WHEN** it is thrown down, then up, at 3 000 points a second
+- **THEN** at each image no room goes over the block above it nor the one under it, and nothing of the first room is drawn above its place
 
 ### Requirement: The mascot swims at the tip of the thread
 In a room, the mascot SHALL dive at the tip of the thread, turned to where it goes, its body undulating with the way it has made: it stops when the finger does, and leaves while the page is thrown faster than the eye follows. Behind a block it is not seen. It SHALL be there only once the mascot of the scene has gone under the bar, and touching it does nothing (ADR-0051).

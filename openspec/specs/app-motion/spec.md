@@ -6,14 +6,14 @@ Says what moves in the app and what does not: a control that gives way under the
 ## Requirements
 
 ### Requirement: What is pressed gives way under the finger
-A button, a card or a row that opens something SHALL be drawn at 97 % of its size while a finger holds it, and come back to its size once let go (ADR-0051). A card of the review, held as a sheet, SHALL lean instead (`review-screen`). The press SHALL show 130 ms after the touch, in size and in colour, so that a scroll which takes the touch before then shows nothing, that of a thumb that rests a moment before it moves included; a shorter tap SHALL still be seen, as the finger is lifted. A touch that follows another at once SHALL let the control go first, whatever becomes of it. A disabled control, and one that is ticked or touched many times in a row (a tick, a choice of a sheet, a switch, a segmented choice, a swatch), MUST NOT move.
+A button, a card or a row that opens something SHALL be drawn at 97 % of its size while a finger holds it, and come back to its size once let go (ADR-0051). The card in front of a pile, that of the review or of « À lire », held as a sheet, SHALL lean instead (`review-screen`). The press SHALL show 130 ms after the touch, in size and in colour, so that a scroll which takes the touch before then shows nothing, that of a thumb that rests a moment before it moves included; a shorter tap SHALL still be seen, as the finger is lifted. A touch that follows another at once SHALL let the control go first, whatever becomes of it. A disabled control, and one that is ticked or touched many times in a row (a tick, a choice of a sheet, a switch, a segmented choice, a swatch), MUST NOT move.
 
 #### Scenario: A button gives way under the finger
 - **WHEN** a finger holds a button, then lets it go
 - **THEN** the button is drawn at 97 % of its size, in 140 ms, then at its full size
 
 #### Scenario: A card and a row that open something give way
-- **GIVEN** an item shown as a card of « À lire » and as a row of a list of the library
+- **GIVEN** an item shown as the card of « Reprendre la lecture » and as a row of a list of the library
 - **WHEN** a finger holds each of them
 - **THEN** each is drawn at 97 % of its size
 
@@ -43,6 +43,10 @@ A button, a card or a row that opens something SHALL be drawn at 97 % of its siz
 
 #### Scenario: A card of the review keeps its size under the finger
 - **WHEN** a finger holds the card of an item in the review
+- **THEN** the card is not drawn at 97 % of its size nor turned grey: it leans, and a drop of ink spreads in it
+
+#### Scenario: The card in front of « À lire » keeps its size under the finger
+- **WHEN** a finger holds the card in front of « À lire »
 - **THEN** the card is not drawn at 97 % of its size nor turned grey: it leans, and a drop of ink spreads in it
 
 ### Requirement: Nothing moves with reduced motion
@@ -99,7 +103,7 @@ What enters together SHALL rise by 8 points and fade in, in 240 ms, one element 
 - **THEN** each starts 24 points below its place, takes 400 ms, and comes 60 ms after the one before
 
 ### Requirement: What follows the scroll moves with it
-A drawing that follows the scroll of a screen SHALL move by a fixed share of the distance scrolled, and be at its place when the screen is at its top; or, where the page has a line drawn for it, keep to that line at one height of the screen, as the mascot of « Plonger » does; or be drawn as the page goes, as the ink thread of Aujourd'hui and the stroke under the title of a block are. It SHALL stop with the finger, and go back the same way. What follows the speed of a scroll instead, as the blocks of the shelves do, SHALL be back at its place within half a second once the scroll stops (ADR-0051).
+A drawing that follows the scroll of a screen SHALL move by a fixed share of the distance scrolled, and be at its place when the screen is at its top; or, where the page has a line drawn for it, keep to that line at one height of the screen, as the mascot of « Plonger » does; or be drawn as the page goes, as the ink thread of Aujourd'hui and the stroke under the title of a block are. It SHALL stop with the finger, and go back the same way. What follows the speed of a scroll instead, as the blocks of the shelves and those of Aujourd'hui do, SHALL be back at its place within half a second once the scroll stops (ADR-0051).
 
 #### Scenario: A drawing follows the scroll by its share
 - **GIVEN** a drawing that follows a screen by a quarter
@@ -160,7 +164,7 @@ In a screen that asks for it, a part laid out below the visible area at the open
 - **THEN** every part whose top is above the lower edge of the visible area is at its place, fully visible
 
 ### Requirement: What opens something answers with a drop of ink
-When a finger holds a control that gives way and has a surface, or is a row, or the card of the review, which leans, a drop of ink SHALL spread from where it is touched to the furthest corner, darkest under the finger and lighter as it spreads, whole in 120 ms, then only fade, all in less than half a second. It SHALL stay within the control and its corners, be of the ink of the theme, or of the colour written on a filled surface, and wait for nothing nor hold anything. It SHALL be there from the touch only: nothing of it is mounted before, nor after. A control that answers by fading (a text alone, an icon alone, a row without a pressed colour) and one of a bar on glass MUST NOT have one (ADR-0051, ADR-0057).
+When a finger holds a control that gives way and has a surface, or is a row, or the card in front of a pile, which leans, a drop of ink SHALL spread from where it is touched to the furthest corner, darkest under the finger and lighter as it spreads, whole in 120 ms, then only fade, all in less than half a second. It SHALL stay within the control and its corners, be of the ink of the theme, or of the colour written on a filled surface, and wait for nothing nor hold anything. It SHALL be there from the touch only: nothing of it is mounted before, nor after. A control that answers by fading (a text alone, an icon alone, a row without a pressed colour) and one of a bar on glass MUST NOT have one (ADR-0051, ADR-0057).
 
 #### Scenario: A drop spreads from the finger
 - **WHEN** a finger is held near a corner of a card, then of a button
