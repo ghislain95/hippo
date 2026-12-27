@@ -1,7 +1,7 @@
 // Package imagecopy makes the copy of an image sent to the AI (RG-12, RG-92): the stored image
 // decoded, scaled down so that its longer side is at most LongEdge pixels (never up), turned
-// upright from its orientation metadata, and encoded as a JPEG without any metadata. The stored
-// file never changes.
+// upright from its orientation metadata, and encoded as a JPEG without any metadata. The copy of a
+// shared preview also loses the line of its votes and comments (RG-154). The stored file never changes.
 //
 // Decoding runs in a child process of the same binary, `hippo copy-image` (RunChild), bounded
 // in memory and in time by internal/childproc: a decoded photo of 48 Mpx holds more than a
@@ -73,6 +73,8 @@ type request struct {
 	Quality     int    `json:"quality"`
 	MaxOutput   int64  `json:"max_output"`
 	MemoryLimit uint64 `json:"memory_limit"`
+	// EraseFooter asks for the copy of a shared preview, without its last line (eraseFooter).
+	EraseFooter bool `json:"erase_footer,omitempty"`
 }
 
 // valid tells whether the child accepts r.

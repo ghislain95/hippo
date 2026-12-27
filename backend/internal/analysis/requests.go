@@ -356,7 +356,7 @@ func (r *Requests) write(ctx context.Context, w *bufio.Writer, item store.Analys
 	// The captured image, or the shared preview of a link (RG-154): Add refused a private item before.
 	if item.Kind == capture.KindImage || item.Kind == capture.KindLink {
 		for _, asset := range item.Assets {
-			if err := r.writeImage(ctx, counter, asset); err != nil {
+			if err := r.writeImage(ctx, counter, item.Kind, asset); err != nil {
 				return 0, 0, err
 			}
 		}
@@ -424,11 +424,11 @@ func (r *Requests) WriteCompletion(dst io.Writer, item store.CompletionItem, pas
 	return counter.n, nil
 }
 
-// writeImage copies the stored image of asset and writes its image block to w, the base64 data
-// streamed from the copy, never held whole. An image that cannot be copied writes nothing and
-// is recorded with its reason (withoutCopy); only a copier that cannot start, a done context or a temporary file
-// that fails return an error.
-func (r *Requests) writeImage(ctx context.Context, w io.Writer, asset store.Asset) error {
+// writeImage copies the stored image of asset, held by an item of kind, and writes its image block to w, the
+// base64 data streamed from the copy, never held whole. The image of a link is its shared preview. An image
+// that cannot be copied writes nothing and is recorded with its reason (withoutCopy); only a copier that
+// cannot start, a done context or a temporary file that fails return an error.
+func (r *Requests) writeImage(ctx context.Context, w io.Writer, kind string, asset store.Asset) error {
 	if r.copyW == nil {
 		copyW, copyR, err := r.cfg.Temp.NewFile()
 		if err != nil {
@@ -442,7 +442,11 @@ func (r *Requests) writeImage(ctx context.Context, w io.Writer, asset store.Asse
 		r.withoutCopy(asset.ID, assetMissing)
 		return nil
 	}
-	res, err := r.cfg.Copier.Copy(ctx, stored, r.copyW)
+	copyImage := r.cfg.Copier.Copy
+	if kind == capture.KindLink {
+		copyImage = r.cfg.Copier.CopyPreview
+	}
+	res, err := copyImage(ctx, stored, r.copyW)
 	_ = stored.Close() // read-only
 	switch {
 	case errors.Is(err, imagecopy.ErrUnavailable):

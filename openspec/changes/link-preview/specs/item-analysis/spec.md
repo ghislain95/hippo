@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: The AI receives the shared preview of a public link
-The request of a public link that holds a shared preview SHALL carry, after its `<element>` block, the copy of the picture made as for a captured image: upright, 1568 pixels at most on its longer side, a JPEG without metadata. The `<element>` block SHALL be the one of the same link without preview, with one line more, `aperçu_de_partage`: it SHALL say, as facts and not as orders, that the picture is the preview made by the iPhone, that the number of comments it shows is not reliable, and that a text which stops in the middle of a sentence is cut (RG-37). The message of any other item SHALL hold no such line. A picture that cannot be copied SHALL leave the request without the picture, its line staying, and the other items unaffected. This SHALL hold for the nightly batch, an immediate analysis and an answer asked again (RG-154, RG-38, RG-35, ADR-0058).
+The request of a public link that holds a shared preview SHALL carry, after its `<element>` block, the copy of the picture made as for a captured image: upright, 1568 pixels at most on its longer side, a JPEG without metadata. The copy SHALL NOT show the line of the votes and the comments at the bottom of the picture, whose count is false: a thin line, alone at the very bottom of a square picture, under a wide empty band. A picture without such a line SHALL be copied whole, the stored picture SHALL NOT change, and the copy of a captured image SHALL keep every line. The `<element>` block SHALL be the one of the same link without preview, with one line more, `aperçu_de_partage`: it SHALL say, as facts and not as orders, that the picture is the preview made by the iPhone, that the number of comments it shows is not reliable, and that a text which stops in the middle of a sentence is cut (RG-37). The message of any other item SHALL hold no such line. A picture that cannot be copied SHALL leave the request without the picture, its line staying, and the other items unaffected. This SHALL hold for the nightly batch, an immediate analysis and an answer asked again (RG-154, RG-38, RG-35, ADR-0058).
 
 #### Scenario: The night sends the preview with its post
 - **GIVEN** an `extracted` public post of Reddit with a preview of 1024 × 1024 and a capture note, and another link without preview
@@ -14,6 +14,16 @@ The request of a public link that holds a shared preview SHALL carry, after its 
 - **GIVEN** an `extracted` public post of Reddit with a preview, the same without, another link, a note and a captured image
 - **WHEN** the pass runs
 - **THEN** the `<element>` block of the first holds one line `aperçu_de_partage`, after `contenu_tronqué`, and no other request holds one
+
+#### Scenario: The line of the votes and the comments is not sent
+- **GIVEN** an `extracted` public post of Reddit whose preview ends with the line of its votes and comments, and a captured image of the same bytes
+- **WHEN** the pass runs
+- **THEN** the picture of the post has its other lines and an empty bottom, that of the captured image has every line, and the stored preview is byte-identical to the one received
+
+#### Scenario: A preview without that line is sent whole
+- **GIVEN** an `extracted` public post of Reddit whose preview is a view of a video, wider than high, with a line of text at its bottom
+- **WHEN** the pass runs
+- **THEN** its picture has that line
 
 #### Scenario: An immediate analysis sends the preview
 - **GIVEN** an `extracted` public post of Reddit that holds a preview

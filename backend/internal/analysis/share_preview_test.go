@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"image"
 	"os"
 	"path/filepath"
 	"strings"
@@ -80,6 +81,12 @@ func wantPicture(t *testing.T, r request, width, height int) {
 	}
 }
 
+// dark tells whether the middle of line, in img, is a line of text rather than the white around it.
+func dark(img image.Image, line image.Rectangle) bool {
+	r, _, _, _ := img.At((line.Min.X+line.Max.X)/2, (line.Min.Y+line.Max.Y)/2).RGBA()
+	return r < 0xC000
+}
+
 // previewLine is what the message says of a shared preview (docs/prompt/system-prompt.md).
 const previewLine = "aperçu_de_partage: l'image jointe est l'aperçu fait par l'iPhone. Le nombre de commentaires qu'elle affiche n'est pas fiable : il ne dit rien de la publication, pas même qu'elle est sans réponse. Elle coupe un texte sans le signaler : un texte arrêté en cours de phrase est incomplet."
 
@@ -129,6 +136,42 @@ func TestSharePreviewSent(t *testing.T) {
 			if got := parsed.of(t, id).text(t); strings.Contains(got, "aperçu_de_partage") {
 				t.Errorf("an item without shared preview says it has one:\n%s", got)
 			}
+		}
+	})
+
+	t.Run("The line of the votes and the comments is not sent", func(t *testing.T) {
+		e := newPassEnv(t)
+		userID := e.user(t, "owner")
+		post := e.post(t, userID, 1, nil, imagetest.PostCard())
+		captured, _ := e.image(t, userID, imagetest.PostCard(), "image/png", nil)
+		e.run(t, e.passConfig(t))
+
+		parsed := parseBody(t, e.ai.Bodies()[0].Raw)
+		sent, whole := singleJPEG(t, parsed.of(t, post)), singleJPEG(t, parsed.of(t, captured))
+		if !dark(whole, imagetest.PostFooter) || dark(sent, imagetest.PostFooter) {
+			t.Errorf("line of the captured image %t, of the preview %t; want only the first", dark(whole, imagetest.PostFooter), dark(sent, imagetest.PostFooter))
+		}
+		if text := image.Rect(56, 772, 164, 800); !dark(sent, text) {
+			t.Error("the preview lost the last line of its text")
+		}
+		assets := e.item(t, userID, post).Assets
+		if len(assets) != 1 {
+			t.Fatalf("%d pictures kept, want one", len(assets))
+		}
+		stored, err := os.ReadFile(filepath.Join(e.assetDir, filepath.FromSlash(assets[0].Path)))
+		if err != nil || !bytes.Equal(stored, imagetest.PostCard()) {
+			t.Errorf("the stored preview changed (%v)", err)
+		}
+	})
+
+	t.Run("A preview without that line is sent whole", func(t *testing.T) {
+		e := newPassEnv(t)
+		userID := e.user(t, "owner")
+		line := image.Rect(56, 530, 484, 550)
+		post := e.post(t, userID, 1, nil, imagetest.Lines(1024, 576, image.Rect(56, 168, 678, 212), line))
+		e.run(t, e.passConfig(t))
+		if !dark(singleJPEG(t, parseBody(t, e.ai.Bodies()[0].Raw).of(t, post)), line) {
+			t.Error("the view of the video lost its bottom line")
 		}
 	})
 

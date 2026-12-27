@@ -69,11 +69,23 @@ type turnCopier struct {
 // Copy is imagecopy.Copier.Copy, once its turn has come. The error is imagecopy.ErrStopped when ctx is done
 // before; the time limit of the child starts with the child.
 func (c turnCopier) Copy(ctx context.Context, asset, out *os.File) (imagecopy.Result, error) {
+	return c.inTurn(ctx, asset, out, c.copier.Copy)
+}
+
+// CopyPreview is imagecopy.Copier.CopyPreview, once its turn has come, as Copy.
+func (c turnCopier) CopyPreview(ctx context.Context, asset, out *os.File) (imagecopy.Result, error) {
+	return c.inTurn(ctx, asset, out, c.copier.CopyPreview)
+}
+
+// inTurn runs copyImage, a method of the copier, once its turn has come.
+func (c turnCopier) inTurn(ctx context.Context, asset, out *os.File,
+	copyImage func(ctx context.Context, asset, out *os.File) (imagecopy.Result, error),
+) (imagecopy.Result, error) {
 	if err := c.turn.take(ctx); err != nil {
 		return imagecopy.Result{}, fmt.Errorf("%w: waiting for its turn: %w", imagecopy.ErrStopped, err)
 	}
 	defer c.turn.giveBack()
-	return c.copier.Copy(ctx, asset, out)
+	return copyImage(ctx, asset, out)
 }
 
 // turnGrabber takes the pictures of reels in the turn (analysis.FrameGrabber).
