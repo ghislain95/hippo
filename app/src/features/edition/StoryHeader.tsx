@@ -42,7 +42,8 @@ type Props = {
  * The head of the card of an event (RG-117, RG-118, RG-122, RG-133, news-cards design D4, D11, D14), in
  * the colour of its section: its curves, its overline, as its line has it, then its whole title, a header.
  * The curves are of the ivory of the texts, and none is under them. A word of the overline says what its
- * colour says on the line. At the accessibility text sizes, its texts alone.
+ * colour says on the line. At the accessibility text sizes, its texts alone, the title a size down:
+ * iOS cuts in two a word wider than its line.
  */
 export function StoryHeader({ story, edition, dismissed, away, position, actions, ref }: Props) {
   const { spacing } = useTheme();
@@ -99,7 +100,7 @@ export function StoryHeader({ story, edition, dismissed, away, position, actions
         <CardTitle
           ref={ref}
           text={story.title}
-          size="heading"
+          size={large ? 'subheading' : 'heading'}
           style={styles.written}
           actions={actions}
         />

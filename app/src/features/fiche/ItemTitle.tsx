@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import { View } from 'react-native';
 
 import { menuAccessibility, type SpokenAction } from '@/ui/menuAccessibility';
+import { useAccessibilityTextSize } from '@/ui/textScale';
 import { Title } from '@/ui/Title';
 
 import { useTitleOf } from './Anchor';
@@ -21,6 +22,8 @@ export const TitleActionsContext = createContext<readonly SpokenAction[]>([]);
  */
 export function ItemTitle({ title }: { title: string }) {
   const actions = useContext(TitleActionsContext);
+  // A heading does not hold in the width at the accessibility text sizes: iOS would cut a long word in two.
+  const large = useAccessibilityTextSize();
   return (
     <View
       ref={useTitleOf(TOP)}
@@ -29,7 +32,7 @@ export function ItemTitle({ title }: { title: string }) {
       accessibilityLabel={title}
       {...menuAccessibility(actions)}
     >
-      <Title size="heading" selectable rises="opening">
+      <Title size={large ? 'subheading' : 'heading'} selectable rises="opening">
         {title}
       </Title>
     </View>
