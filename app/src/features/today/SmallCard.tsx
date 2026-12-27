@@ -23,7 +23,7 @@ import { useTheme } from '@/ui/theme/useTheme';
 type Props = { entry: LibraryEntry };
 
 /**
- * The inside of a small card of Aujourd'hui (« À lire », « Remonté à la surface »): what the item is,
+ * The inside of a small card of Aujourd'hui (« Remonté à la surface »): what the item is,
  * its cover beside its title. It draws only; the card around it says how it is touched.
  */
 export function SmallCard({

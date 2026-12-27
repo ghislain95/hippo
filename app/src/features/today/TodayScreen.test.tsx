@@ -33,6 +33,8 @@ import {
   within,
 } from '@/testing/renderApp';
 
+import { frontTitle, goThrough, placeShown } from './__fixtures__/reading';
+
 afterEach(async () => {
   jest.restoreAllMocks();
   await tearDown();
@@ -57,13 +59,6 @@ function inProgress(overrides: Partial<Item> = {}): Item {
 
 function resumeCard() {
   return today().getByRole('button', { name: /^Reprendre la lecture/ });
-}
-
-/** The titles of the cards of « À lire », in order. */
-function readingTitles(): string[] {
-  return today()
-    .queryAllByRole('button', { name: /^Élément/ })
-    .map((card) => String(card.props.accessibilityLabel).split(', ')[0] ?? '');
 }
 
 describe("Aujourd'hui is dated", () => {
@@ -130,7 +125,7 @@ describe('« Reprendre la lecture » shows the item read last', () => {
       content: { items: [anItem({ title: 'Élément 1' }), anItem({ read_status: 'read' })] },
     });
 
-    expect(readingTitles()).toEqual(['Élément 1']);
+    expect(frontTitle()).toBe('Élément 1');
     expect(screen.queryByText('Reprendre la lecture')).toBeNull();
   });
 });
@@ -154,7 +149,8 @@ describe('« À lire » shows the newest items ready to read', () => {
       },
     });
 
-    expect(readingTitles()).toEqual([1, 2, 3, 4, 5].map((n) => `Élément ${n}`));
+    expect(await goThrough()).toEqual([1, 2, 3, 4, 5].map((n) => [`Élément ${n}`, `${n} sur 5`]));
+    expect([frontTitle(), placeShown()]).toEqual(['Élément 1', '1 sur 5']);
     expect(today().getByRole('button', { name: 'Tout voir (9)' })).toBeVisible();
   });
 
@@ -163,7 +159,7 @@ describe('« À lire » shows the newest items ready to read', () => {
       content: { items: [anItem({ title: 'Élément 1', status: 'queued', content_ok: true })] },
     });
 
-    expect(readingTitles()).toEqual(['Élément 1']);
+    expect(frontTitle()).toBe('Élément 1');
     expect(today().getByText('En attente')).toBeVisible();
   });
 
@@ -363,7 +359,7 @@ describe("Aujourd'hui works offline", () => {
     });
 
     expect(resumeCard()).toBeVisible();
-    expect(readingTitles()).toEqual(['Élément 1']);
+    expect(frontTitle()).toBe('Élément 1');
     expect(today().getByText(/^Hors ligne/)).toBeVisible();
   });
 });

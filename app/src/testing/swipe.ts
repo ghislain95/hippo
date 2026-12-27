@@ -1,6 +1,6 @@
 // Driving the swipe of a row (`ui/SwipeRow`, `ui/useSwipe`) as React Native would: a finger put
-// down, moved sideways, lifted or taken away by iOS. A line of an edition and a card of « À lire »
-// alike (reading-gestures design D6).
+// down, moved sideways, lifted or taken away by iOS. A line of an edition and the card of
+// « Reprendre la lecture » alike (reading-gestures design D6). Those of « À lire »: `testing/pan`.
 import { StyleSheet } from 'react-native';
 import { act, screen, within } from 'expo-router/testing-library';
 

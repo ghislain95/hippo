@@ -1,154 +1,105 @@
 import { useRouter } from 'expo-router';
-import { memo, useCallback, useState, type Ref } from 'react';
-import { StyleSheet, type ViewInstance } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { cardLabel, percentRead } from '@/features/library/itemText';
 import type { LibraryEntry } from '@/features/offline/queries';
 import { placeKept } from '@/features/offline/reading';
-import type { ItemGestures } from '@/features/offline/useGestures';
+import { NEXT_CARD } from '@/ui/deckTexts';
 import { categoryColour } from '@/ui/colour';
 import { ContextMenu } from '@/ui/ContextMenu';
-import { menuAccessibility } from '@/ui/menuAccessibility';
+import { menuAccessibility, type SpokenAction } from '@/ui/menuAccessibility';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ProgressBar } from '@/ui/ProgressBar';
-import { SwipeRow } from '@/ui/SwipeRow';
-import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
+import { useFocusWhen } from '@/ui/useFocusWhen';
+import { useReducedMotion } from '@/ui/useReducedMotion';
 
-import { CardButtons, REST_MS } from './CardButtons';
 import { CoverCard } from './CoverCard';
-import { actionFor, cardMenu, type ItemAction } from './itemActions';
-import { FilingLine, NatureLine, SmallCard } from './SmallCard';
-import { useItemActions } from './useItemActions';
+import { cardMenu, itemActions, type ItemAction } from './itemActions';
+import { FilingLine, NatureLine } from './SmallCard';
 
 type Props = {
   entry: LibraryEntry;
-  /** The action of each side of a swipe (RG-137). */
-  gestures: ItemGestures;
-  reducedMotion: boolean;
-  /** The first of the block: large, but at the accessibility sizes. */
-  lead?: boolean;
-  /** One of its buttons is pressed (`ReadingBlock` takes no touch for a moment). */
-  onButton?: () => void;
-  /** An action took it out of « À lire » (`ReadingBlock` moves the focus of VoiceOver). */
-  onLeft?: () => void;
-  /** Its button. */
-  ref?: Ref<ViewInstance>;
+  /** « 1 sur 5 », for VoiceOver; absent when it is alone. */
+  place?: string;
+  /** The user just brought it in front: VoiceOver goes to it. */
+  takesFocus: boolean;
+  onAction: (action: ItemAction) => void;
+  /** « Suivante », for VoiceOver; absent when it is alone. */
+  onNext?: () => void;
 };
 
+/** Before its drop of ink (ms): a slow finger that takes the card sideways has started by then. */
+const PRESS_DELAY = 200;
+
 /**
- * One item of « À lire », as one button from which its fiche grows (cards-that-open design D1). It
- * swipes, and a long press or VoiceOver gives every action (RG-137, reading-gestures design D8); the two
- * buttons under it do what its swipes do (today-scene design D11). The first of the block is large; the
- * same card otherwise.
+ * A card of the pile of « À lire », as one button from which its fiche grows (cards-that-open design D1).
+ * A long press or VoiceOver gives every action (RG-137, reading-gestures design D8). What a finger does to
+ * it sideways is the pile's (`ReadingPile`), where it leans as a whole instead of giving way; with reduced
+ * motion, where nothing leans, it turns grey.
  */
-export const ItemCard = memo(function ItemCard({
-  entry,
-  gestures,
-  reducedMotion,
-  lead = false,
-  onButton,
-  onLeft,
-  ref,
-}: Props) {
+export function ItemCard({ entry, place, takesFocus, onAction, onNext }: Props) {
   const theme = useTheme();
   const router = useRouter();
-  const large = useAccessibilityTextSize();
+  const reducedMotion = useReducedMotion();
   // A plain style for the menu's link (`ContextMenu`): the pressed look by hand.
   const [pressed, setPressed] = useState(false);
-  const [wasFirst] = useState(lead);
-  const leads = lead && !large;
+  const view = useFocusWhen(takesFocus);
   const { summary, category } = entry;
-  const { actions, run, round } = useItemActions(entry);
-
-  const done = useCallback(
-    async (action: ItemAction, undoAfter?: number) => {
-      const ran = await run(action, undoAfter);
-      if (ran && action.leaves) {
-        onLeft?.();
-      }
-      return ran;
-    },
-    [onLeft, run],
-  );
-  const menu = cardMenu(actions, {
+  const opened = { pathname: '/item/[id]', params: { id: summary.id } } as const;
+  const menu = cardMenu(itemActions(summary), {
     // By a push: no card is under the finger.
-    open: () => router.navigate({ pathname: '/item/[id]', params: { id: summary.id } }),
-    run: (action) => void done(action),
+    open: () => router.navigate(opened),
+    run: onAction,
   });
   // VoiceOver opens it by activating it: « Ouvrir » is the menu's only.
-  const accessibility = menuAccessibility(menu.slice(1));
-
-  const sides = {
-    right: actionFor(actions, gestures.right),
-    left: actionFor(actions, gestures.left),
-  };
+  const spoken: SpokenAction[] = menu.slice(1);
+  if (onNext !== undefined) {
+    spoken.push({ key: 'next', title: NEXT_CARD, onPress: onNext });
+  }
 
   return (
-    <>
-      <SwipeRow
-        // « Annuler » of an action that took it out: drawn again at rest (design D8).
-        key={round}
-        shape={{ kind: 'card', pressed }}
-        reducedMotion={reducedMotion}
-        actions={sides}
-        onSwiped={done}
-      >
-        <ContextMenu
-          actions={menu}
-          opens={{ href: { pathname: '/item/[id]', params: { id: summary.id } } }}
-        >
-          <Pressable
-            ref={ref}
-            testID="reading-card"
-            givesWay={false}
-            // `role`, as on the rows (ShelfRow): it wins over the link's `role="link"`.
-            role="button"
-            accessibilityLabel={cardLabel(entry)}
-            {...accessibility}
-            onPressIn={() => setPressed(true)}
-            onPressOut={() => setPressed(false)}
-            style={{
-              ...styles.card,
-              minHeight: theme.sizes.target,
-              borderRadius: theme.radius.card,
-              borderColor: theme.colors.border,
-              backgroundColor: pressed ? theme.colors.border : theme.colors.surface,
-            }}
-          >
-            {leads ? (
-              <CoverCard entry={entry} size="body" appears={!wasFirst && !reducedMotion}>
-                <FilingLine entry={entry} />
-                <NatureLine entry={entry} />
-              </CoverCard>
-            ) : (
-              <SmallCard entry={entry} />
-            )}
-            {placeKept(summary) ? (
-              <ProgressBar
-                percent={percentRead(summary)}
-                colour={categoryColour(category?.color, theme.scheme, theme.colors.accent)}
-                height="thinBar"
-              />
-            ) : null}
-          </Pressable>
-        </ContextMenu>
-      </SwipeRow>
-      {/* Neither in what slides nor in the link of the card: they never open the item. */}
-      <CardButtons
-        sides={sides}
-        margin={leads ? theme.spacing.lg : theme.spacing.md}
-        onPress={(action) => {
-          onButton?.();
-          void done(action, REST_MS);
+    <ContextMenu actions={menu} opens={{ href: opened }}>
+      <Pressable
+        ref={view}
+        testID="reading-card"
+        givesWay={false}
+        pressDelay={PRESS_DELAY}
+        // `role`, as on the rows (ShelfRow): it wins over the link's `role="link"`.
+        role="button"
+        accessibilityLabel={cardLabel(entry)}
+        accessibilityValue={place === undefined ? undefined : { text: place }}
+        {...menuAccessibility(spoken)}
+        onPressIn={() => setPressed(true)}
+        onPressOut={() => setPressed(false)}
+        style={{
+          ...styles.card,
+          borderRadius: theme.radius.card,
+          borderColor: theme.colors.border,
+          backgroundColor: pressed && reducedMotion ? theme.colors.border : theme.colors.surface,
         }}
-      />
-    </>
+      >
+        <CoverCard entry={entry} size="body">
+          <FilingLine entry={entry} />
+          <NatureLine entry={entry} />
+        </CoverCard>
+        {placeKept(summary) ? (
+          <ProgressBar
+            percent={percentRead(summary)}
+            colour={categoryColour(category?.color, theme.scheme, theme.colors.accent)}
+            height="thinBar"
+          />
+        ) : null}
+      </Pressable>
+    </ContextMenu>
   );
-});
+}
 
 const styles = StyleSheet.create({
   card: {
+    // Behind a longer one, it fills its place.
+    flexGrow: 1,
     overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
   },

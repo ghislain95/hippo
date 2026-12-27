@@ -6,6 +6,7 @@ import { ToSendBlock } from '@/features/capture/ToSendBlock';
 import { EditionBlock } from '@/features/edition/EditionBlock';
 import { isToRead } from '@/features/edition/stories';
 import { CopyGate } from '@/features/offline/CopyGate';
+import type { LibraryEntry } from '@/features/offline/queries';
 import { ResyncNotice } from '@/features/offline/ResyncNotice';
 import { SyncLine } from '@/features/offline/SyncLine';
 import { useCopyGate } from '@/features/offline/useCopyGate';
@@ -33,6 +34,8 @@ import { sceneText } from './scene/sceneText';
 import { TodayScene } from './scene/TodayScene';
 import { usePageScroll } from './usePageScroll';
 import { useToday } from './useToday';
+
+const NONE: LibraryEntry[] = [];
 
 /**
  * Aujourd'hui, the screen the app opens on. Its scene says the review of the night when one waits
@@ -104,12 +107,11 @@ export function TodayScreen() {
                     />
                   ) : null}
                   <ResumeBlock entry={today.value?.resume ?? null} />
-                  {today.value && today.value.reading.length > 0 ? (
-                    <>
-                      <ThreadGap gap="lg" />
-                      <ReadingBlock entries={today.value.reading} total={today.value.toRead} />
-                    </>
-                  ) : null}
+                  <ReadingBlock
+                    entries={today.value?.reading ?? NONE}
+                    total={today.value?.toRead ?? 0}
+                    position={scene.position}
+                  />
                   {today.value?.forgotten ? (
                     <>
                       <ThreadGap gap="lg" />

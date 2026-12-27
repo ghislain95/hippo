@@ -6,6 +6,7 @@ import { SENDING, WritePending } from '@/features/classification/WritePending';
 import { useSeen } from '@/features/navigation/useSeen';
 import type { CategoryNode } from '@/features/offline/categoryTree';
 import type { ReviewEntry } from '@/features/offline/queries';
+import { ofCards, placeOfCard } from '@/ui/deckTexts';
 import { FloatingBar } from '@/ui/glass/FloatingBar';
 import { hasGlass } from '@/ui/glass/Glass';
 import { useBarHeight } from '@/ui/glass/measures';
@@ -35,7 +36,7 @@ import { Night } from './end/Night';
 import { useNightfall } from './end/useNightfall';
 import type { ShownProposal } from './ProposalCard';
 import { ReviewCard } from './ReviewCard';
-import { CORRECT_ITEM, deckTexts, ofCards, placeText } from './texts';
+import { CORRECT_ITEM, deckTexts } from './texts';
 import { TextAction } from './TextAction';
 import { useDock } from './useDock';
 
@@ -315,7 +316,7 @@ function Card(props: CardProps & { takesFocus: boolean }) {
   if (front > 0) {
     actions.push({ key: 'back', title: deckTexts.back, onPress: onBack });
   }
-  const extras = { actions, takesFocus, place: placeText(front + 1, cards.length) };
+  const extras = { actions, takesFocus, place: placeOfCard(front + 1, cards.length) };
   if (card.kind === 'item') {
     const entry = entries.get(card.id);
     return entry === undefined ? null : <ReviewCard entry={entry} {...extras} />;

@@ -34,7 +34,7 @@ import { categoryColour, contrast } from '@/ui/colour';
 import { INK, INK_FADE, ON_PICTURE } from '@/ui/onPicture';
 import tokens from '@/ui/theme/tokens.json';
 
-import { unanswered } from './__fixtures__/reading';
+import { cardOf, unanswered } from './__fixtures__/reading';
 
 const { light } = tokens.colors;
 const TITLE = 'Kubernetes : régler les probes';
@@ -337,11 +337,10 @@ describe("The large cards of Aujourd'hui carry their title on their cover", () =
       }
       const cards = [
         [card(), TITLE],
-        [today().getByRole('button', { name: /^Un / }), `Un ${LONG}`],
-        [today().getByRole('button', { name: /^Deux / }), `Deux ${LONG}`],
+        ...[`Un ${LONG}`, `Deux ${LONG}`].map((name) => [cardOf(name), name] as const),
       ] as const;
       for (const [shown, text] of cards) {
-        expect(within(shown).getByText(text).props.numberOfLines).toBeUndefined();
+        expect(within(shown).getByText(text, hidden).props.numberOfLines).toBeUndefined();
         expect(styleOf(shown).width).toBeUndefined();
         expect(styleOf(shown.parent!).flexDirection).not.toBe('row');
       }

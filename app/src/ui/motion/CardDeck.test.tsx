@@ -565,9 +565,8 @@ describe('The card held leans towards the finger', () => {
     expect([seen[0], seen.at(-1)]).toEqual([0, 1]);
     expect(seen.some((part) => part! > 0 && part! < 1)).toBe(true);
     // Its own never changes.
-    expect(screen.getAllByTestId('card-shadow', hidden).at(-1)!.props.jestAnimatedStyle).toBe(
-      undefined,
-    );
+    const own = screen.getAllByTestId('card-shadow', hidden).at(-1)!;
+    expect(own.props.jestAnimatedStyle?.value ?? {}).toEqual({});
     await leaveCard();
   });
 

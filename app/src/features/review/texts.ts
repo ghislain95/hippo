@@ -9,6 +9,7 @@ import { formatReviewDate } from '@/ui/dates';
 import type { Outline } from '@/features/fiche/templates/outline';
 import type { IconName } from '@/ui/Icon';
 import { itemCount } from '@/ui/itemCount';
+import { NEXT_CARD } from '@/ui/deckTexts';
 import { stateIcons } from '@/ui/stateIcons';
 
 import type { ReviewRead } from './useReview';
@@ -140,17 +141,11 @@ export const deckTexts = {
   correct: 'Corriger',
   pass: 'Bien rangé',
   later: 'Plus tard',
-  next: 'Suivante',
+  next: NEXT_CARD,
   /** The last page, after every card. */
   end: 'Tout est vu',
   finish: 'Terminer la revue',
 } as const;
-
-/** The place of the card shown: « 3 sur 12 ». */
-export const placeText = (place: number, count: number) => `${place}${ofCards(count)}`;
-
-/** What follows the place of the card: the number before it rolls. */
-export const ofCards = (count: number) => ` sur ${count}`;
 
 /** « 2 propositions non traitées reviendront à la prochaine revue. » (RG-73); null without any. */
 export function untreatedText(count: number): string | null {

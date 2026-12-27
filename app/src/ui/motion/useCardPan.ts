@@ -53,6 +53,8 @@ type Options = {
   leave: (speed: number, at: number, side: 1 | -1) => void;
   /** A finger is laid on it, whatever it does next. */
   onTouch: () => void;
+  /** It is not any more: lifted, or taken by the scroll or by iOS. */
+  onRelease: () => void;
   /** It crossed a third, either way: let go now, it would leave (`aims`) or not. */
   onCross: (aims: boolean) => void;
   /** It leaves by this side. */
@@ -83,6 +85,7 @@ export function useCardPan({
   leftAt,
   leave,
   onTouch,
+  onRelease,
   onCross,
   onLeave,
   onStay,
@@ -187,6 +190,7 @@ export function useCardPan({
         'worklet';
         held.set(withTiming(0, entering));
         went.set(withTiming(0, entering));
+        scheduleOnRN(onRelease);
       },
     };
   }, [
@@ -203,6 +207,7 @@ export function useCardPan({
     onBack,
     onCross,
     onLeave,
+    onRelease,
     onStay,
     onTouch,
     position,

@@ -28,22 +28,26 @@ Conventions followed: conventions-app, « Interface »; testing, « Un écran en
 - `Sides.right` may be null, as `left`: the card does not go there.
 - The pan reads `ways: { right, left }`, each `'leaves' | 'stays' | null`, in place of `goesLeft`. Its thresholds do not change.
 - `goalOf` may answer `'left'`: a card passed by a button goes off by the left. `onTouch`, `onAim` and `topInset` become optional.
+- `testName` names the deck in the tests: the review opens over Aujourd'hui, so that two decks are mounted at once.
+- The shadows are a component of their own (`CardShadow`): the sun that turns draws them again, not the texts of the cards.
 
 *Discarded*: a second deck in `features/today` (two gestures that drift apart); `SwipeRow` over a pile (another feel, no throw, no lean: not « the same gestures »).
 
 ### D2 — What is in the pile is pure
 
-`pileOrder.ts`, without React: `Pile = { passed, front, taken, wanted, known }`, and the functions that change it.
+`pileOrder.ts`, without React: `Pile = { entries, passed, front, taken, wanted, ways, focus }`, and the functions that change it.
 
 - **The order** is the one of the copy, newest first, seen as a circle that starts at the card in front.
 - `front` is the id of the card in front, or null for « the newest »: a pile nobody went through always starts with the newest.
 - `passed` are the cards that left, in order: `CardDeck` knows a card that leaves by its place just before the front. A card is `{ key, entry, way }`, `way` the side it left by; its key is its id and how many times it was passed, so that an item can leave in front and wait behind at once.
 - `taken` are the items an action took out, until the copy says so: the next card is in front without waiting for the copy (`leaves` of `ItemAction`).
 - `wanted` is the item that comes back, by « Annuler » or because its write failed: once the copy holds it, it is in front, coming back by the side it left by when it was the last to leave.
-- `follow(pile, entries)`: the copy was read again. A newest item that was not `known` takes the front; when the item in front is gone, the one that followed it does, or the first that remains.
+- `followCopy(pile, entries, touched)`: the copy was read again. A newest item that was not known takes the front, unless a finger is on the card there (`onTouch`, `onRelease` of the deck): it would act on the wrong item. The new one then waits for its turn; when the item in front is gone, the one that followed it does, or the first that remains.
 - The place said is that of the item in the order of the copy, not in the circle: « 1 sur 5 » is always the newest.
 
-`useReadingPile(entries)` holds it, set while drawing as `CardDeck` does. Nothing is persisted: at the next launch the pile starts with the newest.
+An « Annuler » after which the copy does not give the item (a newer one took the fifth place meanwhile) brings nothing back: the block shows five. The item is still wanted: it comes in front if a place frees before another card is passed.
+
+`useReadingPile(entries)` holds it, set while drawing as `CardDeck` does. `ReadingBlock` calls it, and is always mounted, as `ResumeBlock`: the last card may come back by « Annuler », with VoiceOver's focus. Nothing is persisted: at the next launch the pile starts with the newest.
 
 `CardDeck` starts anew when `cards` changes. It now goes on when the cards already passed are the same: the sixth item comes up while the first is on its way out. A card that the copy puts in place of the one in front is simply there: it neither comes from the side nor takes VoiceOver's focus. The review gives one array for a whole review: nothing changes for it.
 
@@ -55,12 +59,14 @@ Conventions followed: conventions-app, « Interface »; testing, « Un écran en
 
 - `ItemCard` is the card alone: its zoom, its menu, its cover, always large. Its press shows after 200 ms, as in the review: a slow finger that takes the card sideways has started by then. `CoverCard` and `WrittenCover` lose `appears`: the next picture is drawn already.
 - `CardButtons` is under the pile, for the card in front: the two actions, then the place and an arrow, « 1 sur 5 › », one control of 44 points that passes the card. In the same row, it wraps with them. The place rolls (`RollingNumber`). Hidden from VoiceOver, which has the actions and the value of the card.
-- `REST_MS` stays: after « Lu », the next card is under the finger. « Suivante » does not make the block rest: twice in a row passes two cards.
+- `REST_MS` stays: after « Lu », the next card is under the finger. « Suivante » does not make the block rest: twice in a row passes two cards. The block rests as long when a newer item comes in front, under a finger that was about to press; not when the item in front is gone, for a card touched right after a fiche is closed has to open.
+- The last card gone, its room and that of its buttons stay (`minHeight`) until the copy says that nothing is left: what is under does not come up twice.
+- A side whose action keeps the item (« Épingler ») keeps its word while the card comes back (`useLetGo` in `ReadingPile`): the copy already says « pinned », and the word would turn into its contrary under the eyes. Forgotten at the next touch.
 - A card passed by a button goes off by the side of that button; « Suivante » goes off by the left, as a page that is turned.
 
 ### D5 — The fan
 
-`fanAt(depth, open)` (`pile.ts`): how far above its place a card behind is, and how much it is turned: 16 points for each place, then -2.6° for the next one and 3.8° for the one after, in between on their way. `open` goes from 0 to 1 while the top of the pile goes from 8 % to 53 % of the window above its bottom (the mock-up), read from `useComingIn`. `CardDeck` takes it as `fan`, a shared value; without it, the pile of the review, whose edges show below. A card behind turns around its centre, apart from the lean of the finger, which keeps the point where it was taken.
+`fanAt(depth, open)` (`pile.ts`): how far above its place a card behind is, and how much it is turned: 16 points for each place, then -2.6° for the next one and 3.8° for the one after, in between on their way. `open` goes from 0 to 1 while the top of the pile goes from 8 % to 53 % of the window above its bottom (the mock-up), read from `useComingIn` by `useFan` (`ui/motion/`), for the part the pile is in. `CardDeck` takes it as `fan`, a shared value; without it, the pile of the review, whose edges show below. A card behind turns around its centre, apart from the lean of the finger, which keeps the point where it was taken.
 
 The pile keeps 40 points for it above the first card (`FAN_ROOM`); the corner of the last sheet, turned up, goes some points into the gap under the title. The sheet of the third one is of the colour of its category (`DeckEdge`, `colour`), as on the mock-up. With reduced motion and at the accessibility sizes there is no fan, nor that room.
 

@@ -8,7 +8,7 @@ A button, a card or a row that opens something SHALL be drawn at 97 % of its siz
 - **THEN** the button is drawn at 97 % of its size, in 140 ms, then at its full size
 
 #### Scenario: A card and a row that open something give way
-- **GIVEN** an item shown as a card of « À lire » and as a row of a list of the library
+- **GIVEN** an item shown as the card of « Reprendre la lecture » and as a row of a list of the library
 - **WHEN** a finger holds each of them
 - **THEN** each is drawn at 97 % of its size
 

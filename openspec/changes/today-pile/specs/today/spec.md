@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: The pile of « À lire » is gone through without an action
-« Suivante », beside the place of the card in front, SHALL bring the next card in front and put the one passed behind the last: after the last card comes the first. It MUST NOT write nor change anything. With one item there SHALL be neither a place nor « Suivante ». The card in front SHALL stay in front while other cards leave the pile or come behind it, and when Aujourd'hui is left and shown again; an item newer than all those of the pile SHALL come in front. When the item of the card in front leaves, opened or no longer to read, the one that followed it SHALL be in front (RG-75, RG-100).
+« Suivante », beside the place of the card in front, SHALL bring the next card in front and put the one passed behind the last: after the last card comes the first. It MUST NOT write nor change anything. With one item there SHALL be neither a place nor « Suivante ». The card in front SHALL stay in front while other cards leave the pile or come behind it, and when Aujourd'hui is left and shown again; an item newer than all those of the pile SHALL come in front, unless a finger is on the card there: it then waits for its turn. When the item of the card in front leaves, opened or no longer to read, the one that followed it SHALL be in front (RG-75, RG-100).
 
 #### Scenario: « Suivante » passes a card and writes nothing
 - **GIVEN** three items to read, and a server that does not answer
@@ -27,6 +27,11 @@
 - **GIVEN** three items to read, the second in front
 - **WHEN** a sync brings a newer item with a fiche
 - **THEN** it is in front, with « 1 sur 4 »
+
+#### Scenario: A newer item waits while a finger is on the card in front
+- **GIVEN** three items to read, and a finger that rests on the card in front
+- **WHEN** a sync brings a newer item with a fiche, then the finger is lifted
+- **THEN** the first card is still in front, with « 2 sur 4 »
 
 #### Scenario: The next card is in front once a fiche is closed
 - **GIVEN** three items to read

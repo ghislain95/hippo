@@ -19,10 +19,10 @@ Ghislain chose on the mock-ups on 25 December 2026 (`proposal.md`, « Decided by
 
 ## 4. The pile of « À lire »
 
-- [ ] 4.1 Failing tests, pure, on `pileOrder` (D2).
-- [ ] 4.2 `useItemRunner` (D3). As they are: the tests of « Reprendre la lecture ».
-- [ ] 4.3 Failing tests on Aujourd'hui: the scenarios of `today`, `item-gestures`, `card-opening`, `app-motion` and `ink-relief` that the pile changes.
-- [ ] 4.4 `useReadingPile`, `ReadingPile`, `ReadingBlock`, `ItemCard`, `CardButtons` (D4, D5); `appears` removed.
+- [x] 4.1 Failing tests, pure, on `pileOrder` (D2).
+- [x] 4.2 `useItemRunner` (D3). As they are: the tests of « Reprendre la lecture ».
+- [x] 4.3 Failing tests on Aujourd'hui: the scenarios of `today`, `item-gestures`, `card-opening`, `app-motion` and `ink-relief` that the pile changes.
+- [x] 4.4 `useReadingPile`, `ReadingPile`, `ReadingBlock`, `ItemCard`, `CardButtons` (D4, D5); `appears` removed.
 
 ## 5. The spring
 

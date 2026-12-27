@@ -2,12 +2,11 @@
 // reading-gestures design D6 to D11). On the app's real routes, a real copy and a real queue; every
 // title is fictitious.
 import { screen, within } from 'expo-router/testing-library';
-import { AccessibilityInfo, Animated } from 'react-native';
+import { AccessibilityInfo } from 'react-native';
 
 import { focused, pressUndo, toastText } from '@/features/edition/__fixtures__/edition';
 import { anAnalysedItem, techArticleFiche } from '@/features/fiche/__fixtures__/fiche';
 import { anItem, type Item } from '@/features/offline/__fixtures__/builders';
-import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { faultyDb } from '@/features/offline/__fixtures__/faultyDb';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import type { CacheDb } from '@/features/offline/db/CacheDb';
@@ -29,37 +28,31 @@ import {
   type App,
   type AppOptions,
 } from '@/testing/renderApp';
-import { offsetOf, releaseSwipe, startSwipe, SWIPE_WIDTH, underSwipe } from '@/testing/swipe';
+import { letGo, takeCard } from '@/testing/pan';
 import tokens from '@/ui/theme/tokens.json';
+
+import {
+  frontTitle,
+  items,
+  nextTitle,
+  pileTitles,
+  placeShown,
+  pressNext,
+  queued,
+  sideWord,
+  swipeCard,
+  unanswered,
+} from './__fixtures__/reading';
 
 const { light } = tokens.colors;
 
 const today = () => inTab('today');
 
-/** The card of the item of this title, as one button. */
+/** The card in front, of the item of this title, as one button. */
 const card = (title: string) => today().getByRole('button', { name: new RegExp(`^${title}, `) });
-
-/** The titles of the cards of « À lire », in order. */
-const readingTitles = () =>
-  today()
-    .queryAllByRole('button', { name: /^Élément/ })
-    .map((one) => String(one.props.accessibilityLabel).split(', ')[0] ?? '');
 
 const isPinned = (title: string) =>
   within(card(title)).queryByLabelText('Épinglé', { includeHiddenElements: true }) !== null;
-
-/** « Élément 1 », the newest, to « Élément n », each with its fiche. */
-const items = (count: number): Item[] =>
-  Array.from({ length: count }, (_, i) =>
-    anItem({
-      title: `Élément ${i + 1}`,
-      created_at: `2026-11-${String(20 - i).padStart(2, '0')}T09:00:00Z`,
-    }),
-  );
-
-/** The writes of the queue, as they will be sent. */
-const queued = async (app: App) =>
-  (await app.queue.pending()).map(({ itemId, kind, body }) => ({ itemId, kind, body }));
 
 /** The writes have no network: they wait in the queue. */
 const offline: Pick<AppOptions, 'writes'> = {
@@ -68,25 +61,10 @@ const offline: Pick<AppOptions, 'writes'> = {
   },
 };
 
-/** Neither the syncs nor the writes are answered. */
-const unanswered: Pick<AppOptions, 'server' | 'writes'> = {
-  server: (server) => {
-    server.fallback = () => answers.noAnswer();
-  },
-  ...offline,
-};
-
 const progressBodies = (app: App, item: Item) =>
   app.writes.requests
     .filter(({ method, path }) => method === 'PUT' && path === `/api/items/${item.id}/progress`)
     .map(({ body }) => body);
-
-/** Swipes the card of this item and lets go; false when the card did not take the touch. */
-async function swipeCard(title: string, side: 'right' | 'left', share = 0.5): Promise<boolean> {
-  const taken = await startSwipe(card(title), side, share);
-  await releaseSwipe();
-  return taken;
-}
 
 /** « Annuler » in the message; null without it. */
 const toastUndo = () =>
@@ -119,25 +97,12 @@ describe('A swipe beyond a third of a card does the action of its side', () => {
   test('A swipe to the right marks the item read', async () => {
     const six = items(6);
     const app = await renderApp({ content: { items: six }, ...offline });
-    expect(readingTitles()).toEqual([
-      'Élément 1',
-      'Élément 2',
-      'Élément 3',
-      'Élément 4',
-      'Élément 5',
-    ]);
+    expect([frontTitle(), placeShown()]).toEqual(['Élément 1', '1 sur 5']);
 
-    expect(await startSwipe(card('Élément 1'), 'right', 0.4)).toBe(true);
-    expect(underSwipe()).toEqual({ word: 'Lu', colour: light.accent });
-    await releaseSwipe();
+    expect(sideWord('right')).toEqual({ word: 'Lu', colour: light.accent });
+    await swipeCard('right', 0.4);
 
-    expect(readingTitles()).toEqual([
-      'Élément 2',
-      'Élément 3',
-      'Élément 4',
-      'Élément 5',
-      'Élément 6',
-    ]);
+    expect(await pileTitles()).toEqual([2, 3, 4, 5, 6].map((n) => `Élément ${n}`));
     expect(await queued(app)).toEqual([
       { itemId: six[0]!.id, kind: 'reading', body: { read_status: 'read' } },
     ]);
@@ -147,11 +112,10 @@ describe('A swipe beyond a third of a card does the action of its side', () => {
     const [item] = items(1);
     const app = await renderApp({ content: { items: [item!] }, ...offline });
 
-    expect(await startSwipe(card('Élément 1'), 'left', 0.5)).toBe(true);
-    expect(underSwipe()).toEqual({ word: 'Épingler', colour: light.warning });
-    await releaseSwipe();
+    expect(sideWord('left')).toEqual({ word: 'Épingler', colour: light.warning });
+    await swipeCard('left');
 
-    expect(readingTitles()).toEqual(['Élément 1']);
+    expect(frontTitle()).toBe('Élément 1');
     expect(isPinned('Élément 1')).toBe(true);
     expect(await queued(app)).toEqual([
       { itemId: item!.id, kind: 'pin', body: { is_pinned: true } },
@@ -159,14 +123,11 @@ describe('A swipe beyond a third of a card does the action of its side', () => {
   });
 
   test('A short swipe on a card does nothing', async () => {
-    // The card goes straight back: jest does not run what the native side animates.
-    jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(true);
     const app = await renderApp({ content: { items: items(1) }, ...offline });
 
-    await swipeCard('Élément 1', 'right', 0.25);
+    await swipeCard('right', 0.25);
 
-    expect(offsetOf(card('Élément 1'))).toBe(0);
-    expect(readingTitles()).toEqual(['Élément 1']);
+    expect(frontTitle()).toBe('Élément 1');
     expect(await queued(app)).toEqual([]);
     expect(toastText()).toBeNull();
   });
@@ -178,9 +139,11 @@ describe('A swipe beyond a third of a card does the action of its side', () => {
       ...offline,
     });
 
-    expect(await swipeCard('Élément 1', 'left')).toBe(false);
+    // That it does not move is proven on the brick (`ui/motion/CardDeck.test.tsx`).
+    expect(sideWord('left')).toBeNull();
+    await swipeCard('left');
 
-    expect(offsetOf(card('Élément 1'))).toBe(0);
+    expect(frontTitle()).toBe('Élément 1');
     expect(await queued(app)).toEqual([]);
   });
 
@@ -191,11 +154,42 @@ describe('A swipe beyond a third of a card does the action of its side', () => {
       ...offline,
     });
 
-    await startSwipe(card('Élément 1'), 'right', 0.5);
-    expect(underSwipe()?.word).toBe('Épingler');
-    await releaseSwipe();
+    expect(sideWord('right')?.word).toBe('Épingler');
+    await swipeCard('right');
 
     expect(isPinned('Élément 1')).toBe(true);
+  });
+
+  test('A card of « À lire » thrown does the action of its side', async () => {
+    const [item] = items(1);
+    const app = await renderApp({ content: { items: [item!] }, ...offline });
+
+    await takeCard(1 / 6);
+    await letGo(1_000);
+    await settle();
+
+    expect(await queued(app)).toEqual([
+      { itemId: item!.id, kind: 'reading', body: { read_status: 'read' } },
+    ]);
+  });
+
+  test('A card goes off by the side it was swiped to', async () => {
+    const two = items(2);
+    const app = await renderApp({
+      content: { items: two },
+      itemGestures: { right: 'pin', left: 'read' },
+      ...offline,
+    });
+
+    await swipeCard('right');
+    expect([frontTitle(), isPinned('Élément 1')]).toEqual(['Élément 1', true]);
+    await swipeCard('left');
+
+    expect([frontTitle(), nextTitle()]).toEqual(['Élément 2', null]);
+    expect(await queued(app)).toEqual([
+      { itemId: two[0]!.id, kind: 'pin', body: { is_pinned: true } },
+      { itemId: two[0]!.id, kind: 'reading', body: { read_status: 'read' } },
+    ]);
   });
 });
 
@@ -205,9 +199,8 @@ describe('Each action of a card does what its name says', () => {
     const app = await renderApp({ content: { items: [item] }, ...offline });
     expect(isPinned('Élément 1')).toBe(true);
 
-    await startSwipe(card('Élément 1'), 'left', 0.5);
-    expect(underSwipe()?.word).toBe('Ne plus épingler');
-    await releaseSwipe();
+    expect(sideWord('left')?.word).toBe('Ne plus épingler');
+    await swipeCard('left');
 
     expect(isPinned('Élément 1')).toBe(false);
     expect(await queued(app)).toEqual([
@@ -223,17 +216,14 @@ describe('Each action of a card does what its name says', () => {
       ...offline,
     });
 
-    await startSwipe(card('Élément 1'), 'right', 0.5);
-    expect(underSwipe()).toEqual({ word: 'Annoter', colour: light.textMuted });
-    await releaseSwipe();
+    expect(sideWord('right')).toEqual({ word: 'Annoter', colour: light.textMuted });
+    await swipeCard('right');
 
     expect(app.pathname()).toBe(`/annotations/${item!.id}`);
     expect(toastText()).toBeNull();
     expect(await queued(app)).toEqual([]);
-    // Under the sheet, which hides Aujourd'hui from VoiceOver: the card is still at its place.
-    expect(
-      today().getByRole('button', { name: /^Élément 1, /, includeHiddenElements: true }),
-    ).toBeOnTheScreen();
+    // Under the sheet: the card is still in front.
+    expect(frontTitle()).toBe('Élément 1');
   });
 
   test('A swipe opens the correction sheet', async () => {
@@ -244,9 +234,8 @@ describe('Each action of a card does what its name says', () => {
       ...offline,
     });
 
-    await startSwipe(card('Élément 1'), 'left', 0.5);
-    expect(underSwipe()).toEqual({ word: 'Corriger', colour: light.textMuted });
-    await releaseSwipe();
+    expect(sideWord('left')).toEqual({ word: 'Corriger', colour: light.textMuted });
+    await swipeCard('left');
 
     expect(app.pathname()).toBe(`/filing/${item!.id}`);
     expect(toastText()).toBeNull();
@@ -272,10 +261,11 @@ describe('Each action of a card does what its name says', () => {
     const two = items(2);
     const app = await renderApp({ content: { items: two }, ...unanswered });
 
-    await swipeCard('Élément 1', 'right');
-    await swipeCard('Élément 2', 'left');
+    await swipeCard('right');
+    expect(frontTitle()).toBe('Élément 2');
+    await swipeCard('left');
 
-    expect(readingTitles()).toEqual(['Élément 2']);
+    expect([frontTitle(), placeShown()]).toEqual(['Élément 2', null]);
     expect(isPinned('Élément 2')).toBe(true);
     expect(await queued(app)).toEqual([
       { itemId: two[0]!.id, kind: 'reading', body: { read_status: 'read' } },
@@ -289,16 +279,16 @@ describe('Read and pin say what they did, with « Annuler »', () => {
     const server = readingServer(anItem({ title: 'Élément 1' }));
     const app = await renderApp({ content: { items: [server.item()] }, ...server.options });
 
-    await swipeCard('Élément 1', 'right');
+    await swipeCard('right');
     expect(toastText()).toBe('Lu.');
-    expect(readingTitles()).toEqual([]);
+    expect(frontTitle()).toBeNull();
     await pressUndo();
     await settle();
     app.engine.requestReplay();
     await settle();
     await settle();
 
-    expect(readingTitles()).toEqual(['Élément 1']);
+    expect(frontTitle()).toBe('Élément 1');
     expect(progressBodies(app, server.item())).toEqual([
       { read_status: 'read' },
       { read_status: 'to_read' },
@@ -315,7 +305,7 @@ describe('Read and pin say what they did, with « Annuler »', () => {
     const [item] = items(1);
     const app = await renderApp({ content: { items: [item!] }, ...unanswered });
 
-    await swipeCard('Élément 1', 'right');
+    await swipeCard('right');
     await pressUndo();
     await settle();
     app.writes.networkOff = false;
@@ -323,7 +313,7 @@ describe('Read and pin say what they did, with « Annuler »', () => {
     app.engine.requestReplay();
     await settle();
 
-    expect(readingTitles()).toEqual(['Élément 1']);
+    expect(frontTitle()).toBe('Élément 1');
     expect(progressBodies(app, item!)).toEqual([{ read_status: 'to_read' }]);
   });
 
@@ -331,7 +321,7 @@ describe('Read and pin say what they did, with « Annuler »', () => {
     const [item] = items(1);
     const app = await renderApp({ content: { items: [item!] }, ...offline });
 
-    await swipeCard('Élément 1', 'left');
+    await swipeCard('left');
     expect(toastText()).toBe('Épinglé.');
     await pressUndo();
     await settle();
@@ -348,7 +338,7 @@ describe('Read and pin say what they did, with « Annuler »', () => {
       ...offline,
     });
 
-    await swipeCard('Élément 1', 'left');
+    await swipeCard('left');
 
     expect(toastText()).toBe('Plus épinglé.');
     expect(toastUndo()).not.toBeNull();
@@ -360,17 +350,17 @@ describe('Read and pin say what they did, with « Annuler »', () => {
     const app = await renderApp({ content: { items: [item!] }, openDb: copy.openDb, ...offline });
 
     copy.hold();
-    await swipeCard('Élément 1', 'right');
-    // Slid out, the block not read again yet: what it did shows where it was.
+    await swipeCard('right');
+    // Gone, the block not read again yet: its place is kept.
     expect(toastText()).toBe('Lu.');
-    expect(underSwipe()?.word).toBe('Lu');
+    expect(frontTitle()).toBeNull();
+    expect(today().getByText('À lire')).toBeVisible();
     await pressUndo();
 
-    expect(underSwipe()).toBeNull();
-    expect(offsetOf(card('Élément 1'))).toBe(0);
+    expect(frontTitle()).toBe('Élément 1');
     copy.release();
     await settle();
-    expect(readingTitles()).toEqual(['Élément 1']);
+    expect(frontTitle()).toBe('Élément 1');
     expect(await queued(app)).toEqual([
       { itemId: item!.id, kind: 'unread', body: { read_status: 'to_read' } },
     ]);
@@ -378,20 +368,20 @@ describe('Read and pin say what they did, with « Annuler »', () => {
 });
 
 describe('A write the iPhone cannot keep says so', () => {
-  test('a read that cannot be queued says so, and the card comes back', async () => {
+  test.each([1, 2])('A card that could not be marked read comes back, of %i', async (count) => {
     const queue = { broken: true };
     await renderApp({
-      content: { items: items(1) },
+      content: { items: items(count) },
       openQueue: async (db) => brokenWhen(db, queue),
       ...offline,
     });
 
-    await swipeCard('Élément 1', 'right');
+    await swipeCard('right');
 
     expect(alertsShown().map(({ title }) => title)).toEqual(['Enregistrement impossible']);
     expect(toastText()).toBeNull();
-    expect(readingTitles()).toEqual(['Élément 1']);
-    expect(underSwipe()).toBeNull();
+    expect(frontTitle()).toBe('Élément 1');
+    expect(placeShown()).toBe(count === 1 ? null : '1 sur 2');
   });
 
   test('« Annuler » of a pin that cannot be queued says so', async () => {
@@ -401,7 +391,7 @@ describe('A write the iPhone cannot keep says so', () => {
       openQueue: async (db) => brokenWhen(db, queue),
       ...offline,
     });
-    await swipeCard('Élément 1', 'left');
+    await swipeCard('left');
     expect(toastText()).toBe('Épinglé.');
 
     queue.broken = true;
@@ -418,11 +408,12 @@ describe('The action is the one the card shows at the release', () => {
     const [item] = items(1);
     const app = await renderApp({ content: { items: [item!] }, ...offline });
 
-    await startSwipe(card('Élément 1'), 'left', 0.5);
-    expect(underSwipe()?.word).toBe('Épingler');
+    await takeCard(-0.5);
+    expect(sideWord('left')?.word).toBe('Épingler');
     await app.syncs({ items: [{ ...item!, is_pinned: true }] });
-    expect(underSwipe()?.word).toBe('Ne plus épingler');
-    await releaseSwipe();
+    expect(sideWord('left')?.word).toBe('Ne plus épingler');
+    await letGo();
+    await settle();
 
     expect(isPinned('Élément 1')).toBe(false);
     expect(await queued(app)).toEqual([
@@ -433,15 +424,12 @@ describe('The action is the one the card shows at the release', () => {
   test('A card read elsewhere during its swipe does nothing', async () => {
     const [item] = items(1);
     const app = await renderApp({ content: { items: [item!] }, ...offline });
-    const scrolls = () => today().getByTestId('today-screen').props.scrollEnabled;
 
-    await startSwipe(card('Élément 1'), 'right', 0.5);
-    expect(scrolls()).toBe(false);
+    await takeCard(0.5);
     await app.syncs({ items: [{ ...item!, read_status: 'read', read_progress: 1 }] });
 
-    expect(readingTitles()).toEqual([]);
+    expect(frontTitle()).toBeNull();
     expect(await queued(app)).toEqual([]);
-    expect(scrolls()).toBe(true);
   });
 });
 
@@ -456,7 +444,7 @@ describe('A long press on a card gives every action', () => {
     await chooseInMenu('Élément 1,', 'Marquer comme lu');
     await settle();
 
-    expect(readingTitles()).toEqual(['Élément 2']);
+    expect(frontTitle()).toBe('Élément 2');
     expect(toastText()).toBe('Lu.');
     expect(toastUndo()).not.toBeNull();
   });
@@ -488,7 +476,7 @@ describe('A long press on a card gives every action', () => {
   });
 });
 
-describe('VoiceOver reaches every action of a card without a swipe', () => {
+describe('VoiceOver reads the card in front and reaches its actions', () => {
   test('A card offers its actions to VoiceOver', async () => {
     await renderApp({ content: { items: items(1) }, ...offline });
 
@@ -512,19 +500,57 @@ describe('VoiceOver reaches every action of a card without a swipe', () => {
     await chooseAction(card('Élément 1'), 'Marquer comme lu');
     await settle();
 
-    expect(readingTitles()).toEqual(['Élément 2', 'Élément 3']);
+    expect([frontTitle(), nextTitle()]).toEqual(['Élément 2', 'Élément 3']);
     expect(focused()).toEqual([card('Élément 2').props.accessibilityLabel]);
   });
 
-  test('The focus goes to the title when the last card leaves', async () => {
+  test('The focus goes to the first card after the last', async () => {
     await renderApp({ content: { items: items(2) }, ...offline });
+    await pressNext();
+    expect(placeShown()).toBe('2 sur 2');
     focused();
 
     await chooseAction(card('Élément 2'), 'Marquer comme lu');
     await settle();
 
-    expect(readingTitles()).toEqual(['Élément 1']);
-    expect(focused()).toEqual(['À lire']);
+    expect(frontTitle()).toBe('Élément 1');
+    expect(focused()).toEqual([card('Élément 1').props.accessibilityLabel]);
+  });
+
+  test('« Suivante » takes VoiceOver to the next card', async () => {
+    await renderApp({ content: { items: items(3) }, ...offline });
+    focused();
+
+    await chooseAction(card('Élément 1'), 'Suivante');
+    await settle();
+
+    expect(focused()).toEqual([card('Élément 2').props.accessibilityLabel]);
+    expect(card('Élément 2').props.accessibilityValue).toEqual({ text: '2 sur 3' });
+  });
+
+  test('« Annuler » takes VoiceOver back to the card', async () => {
+    await renderApp({ content: { items: items(2) }, ...unanswered });
+    await chooseAction(card('Élément 1'), 'Marquer comme lu');
+    await settle();
+    focused();
+
+    await pressUndo();
+    await settle();
+
+    expect(focused()).toEqual([card('Élément 1').props.accessibilityLabel]);
+  });
+
+  test('« Annuler » takes VoiceOver back to the card, the last one too', async () => {
+    await renderApp({ content: { items: items(1) }, ...unanswered });
+    await chooseAction(card('Élément 1'), 'Marquer comme lu');
+    await settle();
+    expect(today().queryByText('À lire')).toBeNull();
+    focused();
+
+    await pressUndo();
+    await settle();
+
+    expect(focused()).toEqual([card('Élément 1').props.accessibilityLabel]);
   });
 
   test('the app moves no focus when the block goes with its last card', async () => {
@@ -549,26 +575,21 @@ describe('A card swipes at any text size and with reduced motion', () => {
     await renderApp({ content: { items: [anItem({ title })] }, ...offline });
 
     expect(within(card(title)).getByText(title).props.numberOfLines).toBeUndefined();
-    await startSwipe(card(title), 'left', 0.5);
-    expect(underSwipe()?.word).toBe('Épingler');
-    await releaseSwipe();
+    expect(sideWord('left')?.word).toBe('Épingler');
+    await swipeCard('left');
 
     expect(isPinned(title)).toBe(true);
   });
 
   test('A card read under reduced motion leaves without sliding', async () => {
     jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(true);
-    const timing = jest.spyOn(Animated, 'timing');
     const [item] = items(1);
     const app = await renderApp({ content: { items: [item!] }, ...offline });
 
-    await swipeCard('Élément 1', 'right');
+    await swipeCard('right');
 
-    const slides = timing.mock.calls.filter(
-      ([, config]) => Math.abs(Number(config.toValue)) === SWIPE_WIDTH,
-    );
-    expect(slides).toEqual([]);
-    expect(readingTitles()).toEqual([]);
+    // How it fades where it is: `ui/motion/CardDeck.test.tsx`.
+    expect(frontTitle()).toBeNull();
     expect(await queued(app)).toEqual([
       { itemId: item!.id, kind: 'reading', body: { read_status: 'read' } },
     ]);
@@ -581,7 +602,7 @@ describe('A private item is dealt with like the others', () => {
     const app = await renderApp({ content: { items: [server.item()] }, ...server.options });
     const id = server.item().id;
 
-    await swipeCard('Élément privé', 'right');
+    await swipeCard('right');
     app.engine.requestReplay();
     await settle();
 

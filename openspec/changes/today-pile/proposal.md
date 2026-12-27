@@ -40,6 +40,8 @@ None.
 - `card-opening`: what Aujourd'hui shows under a fiche that opens and closes.
 - `app-motion`, `ink-relief`: what was said of the card of the review is said of the card in front of a pile; the blocks of Aujourd'hui follow the speed of the scroll.
 - `today-thread`: a room moves with its block under a fast scroll.
+- `today-scene`: « À lire » enters its title, then its pile, no longer each of its cards.
+- `settings-screen`: the note of « Gestes de « À lire » » says « sous le paquet », no longer « sous chaque carte ».
 
 ## Non-goals
 

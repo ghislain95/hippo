@@ -1,6 +1,7 @@
 // What a touch leaves on Aujourd'hui and on the lists of the app: nothing (touch-and-depth design D1).
 // The drop itself: `ui/motion/InkDrop.test.tsx`.
 import { aroundEachTest, hidden, today } from './scene/__fixtures__/scene';
+import { cardOf } from './__fixtures__/reading';
 import { showWhole } from './__fixtures__/thread';
 
 import { screen } from 'expo-router/testing-library';
@@ -20,16 +21,21 @@ describe('What opens something answers with a drop of ink', () => {
     const tapped = async (control: Host) => {
       const seen = [drops()];
       await holdPress(control);
+      // The card of a pile shows its press later: a slow finger may take it.
+      await wait(100);
       seen.push(drops());
       await liftPress(control);
       await wait(500);
       return [...seen, drops()];
     };
 
-    // A card, then an event, with the scene, the thread and every block around.
+    // The card in front of « À lire », then an event, with the scene, the thread and every block around.
     expect(drops()).toBe(0);
-    for (const name of [/^Élément du 12-14, /, /^Actualité 1/]) {
-      expect(await tapped(today().getByRole('button', { name }))).toEqual([0, 1, 0]);
+    for (const control of [
+      () => cardOf('Élément du 12-14'),
+      () => today().getByRole('button', { name: /^Actualité 1/ }),
+    ]) {
+      expect(await tapped(control())).toEqual([0, 1, 0]);
       await goBack();
     }
 

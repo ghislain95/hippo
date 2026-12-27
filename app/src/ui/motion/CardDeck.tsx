@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ReactElement,
+  type ComponentProps,
   type ReactNode,
 } from 'react';
 import { StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
@@ -25,7 +26,7 @@ import { tick } from '@/ui/haptics';
 import { useShadow } from '@/ui/relief';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
-import type { TextColorName } from '@/ui/theme/theme';
+import type { ShadowLevel, TextColorName } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
@@ -99,6 +100,8 @@ type Props<Card extends { key: string }> = {
   onLeft: (card: Card) => void;
   /** A finger is laid on the card in front, whatever it does next: scroll, press or take it. */
   onTouch?: (card: Card) => void;
+  /** No finger is on it any more: lifted, or taken by the scroll or by iOS. */
+  onRelease?: () => void;
   /**
    * The card would go to its goal, let go now, or is on its way there (true); it came back, or it is
    * gone (false).
@@ -152,6 +155,7 @@ export function CardDeck<Card extends { key: string }>({
   onRight,
   onLeft,
   onTouch,
+  onRelease,
   onAim,
   fan,
   colourOf,
@@ -258,6 +262,7 @@ export function CardDeck<Card extends { key: string }>({
             onRight={() => onRight(card)}
             onLeft={() => onLeft(card)}
             onTouch={() => onTouch?.(card)}
+            onRelease={() => onRelease?.()}
             onAim={(aims) => onAim?.(card, aims)}
           >
             {renderCard(card, role === 'front' && shown.changed)}
@@ -304,6 +309,7 @@ type SlotProps = {
   onRight: () => void;
   onLeft: () => void;
   onTouch: () => void;
+  onRelease: () => void;
   onAim: (aims: boolean) => void;
   children: ReactNode;
 };
@@ -326,6 +332,7 @@ function DeckSlot({
   onRight,
   onLeft,
   onTouch,
+  onRelease,
   onAim,
   children,
 }: SlotProps) {
@@ -454,9 +461,9 @@ function DeckSlot({
 
   // The latest, by functions that never change: a screen drawn again under a finger does not
   // configure its pan anew.
-  const sideways = useRef({ onRight, onLeft, onTouch, onAim });
+  const sideways = useRef({ onRight, onLeft, onTouch, onRelease, onAim });
   useLayoutEffect(() => {
-    sideways.current = { onRight, onLeft, onTouch, onAim };
+    sideways.current = { onRight, onLeft, onTouch, onRelease, onAim };
   });
   const aim = useCallback((aims: boolean) => sideways.current.onAim(aims), []);
 
@@ -528,6 +535,7 @@ function DeckSlot({
   );
   const comeBack = useCallback(() => aim(false), [aim]);
   const touch = useCallback(() => sideways.current.onTouch(), []);
+  const release = useCallback(() => sideways.current.onRelease(), []);
   const pan = useCardPan({
     testID: `${testName}-pan`,
     enabled: role === 'front',
@@ -544,6 +552,7 @@ function DeckSlot({
     position,
     leftAt,
     onTouch: touch,
+    onRelease: release,
     onCross: cross,
     onLeave: goOff,
     onStay: stay,
@@ -612,7 +621,6 @@ function DeckSlot({
   });
   const lifted = useAnimatedStyle(() => ({ opacity: held.get() }));
   const corner = { borderRadius: theme.radius.card };
-  const [shadow, raised] = [useShadow('card'), useShadow('held')];
 
   // The height it had in front, kept while it leaves: the deck then has the one of the next card.
   const [height, setHeight] = useState<number>();
@@ -644,12 +652,9 @@ function DeckSlot({
           testID="card-lean"
           style={[role === 'next' ? styles.next : styles.front, leaning]}
         >
-          <View testID="card-shadow" style={[styles.next, corner, shadow]} />
+          <CardShadow testID="card-shadow" level="card" />
           {role === 'next' ? null : (
-            <Animated.View
-              testID="card-shadow-held"
-              style={[styles.next, corner, raised, lifted]}
-            />
+            <CardShadow testID="card-shadow-held" level="held" style={lifted} />
           )}
           {/* Longer than the card in front, the next one would show under it: it is cut. */}
           <View style={role === 'next' ? [styles.next, corner, styles.cut] : styles.front}>
@@ -675,6 +680,25 @@ function DeckSlot({
     </GestureDetector>
   );
 }
+
+/** The shadow of a card at a level: a view of its own, the only one drawn again when the light changes. */
+function CardShadow({ testID, level, style }: CardShadowProps) {
+  const theme = useTheme();
+  const shadow = useShadow(level);
+  return (
+    <Animated.View
+      testID={testID}
+      style={[styles.next, { borderRadius: theme.radius.card }, shadow, style]}
+    />
+  );
+}
+
+type CardShadowProps = {
+  testID: string;
+  level: ShadowLevel;
+  /** How much of it is seen; whole without it. */
+  style?: ComponentProps<typeof Animated.View>['style'];
+};
 
 type SideWordProps = Pick<SlotProps, 'box' | 'position' | 'topInset'> & {
   side: 'right' | 'left';

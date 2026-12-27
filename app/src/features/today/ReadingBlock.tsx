@@ -5,102 +5,97 @@ import { useOpenLibrary } from '@/features/library/openLibrary';
 import type { LibraryEntry } from '@/features/offline/queries';
 import { DEFAULT_GESTURES, useGestures } from '@/features/offline/useGestures';
 import { InkStroke } from '@/ui/art/InkStroke';
+import { ThreadGap } from '@/ui/art/InkThread';
 import { Reveal, RevealColumn } from '@/ui/motion/Reveal';
+import type { ScrollPosition } from '@/ui/motion/scroll';
 import { STROKE_ROOM } from '@/ui/motion/stroke';
 import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
-import { useLineFocus } from '@/ui/useLineFocus';
-import { useReducedMotion } from '@/ui/useReducedMotion';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { REST_MS } from './CardButtons';
-import { ItemCard } from './ItemCard';
+import { ReadingPile } from './ReadingPile';
+import { useReadingPile, type ReadingPileState } from './useReadingPile';
 
 const TITLE = 'À lire';
 
 type Props = {
-  entries: LibraryEntry[];
+  entries: readonly LibraryEntry[];
   /** The number of items to read of the library. */
   total: number;
+  /** How far the page is scrolled. */
+  position: ScrollPosition;
 };
 
 /**
- * « À lire » (RG-100): the newest items ready to read, and the list of all of them. Each card swipes
- * by the setting of « À lire » (RG-137), never by the edition's; once one leaves, VoiceOver's focus
- * goes to the card that took its place, or to the title (reading-gestures design D8). The first card
- * is large. The block enters its title first, then card by card, each with its buttons: whole, it is
- * taller than the screen and would never enter (today-scene design D11).
+ * « À lire » (RG-100): the newest items ready to read, as a pile of cards (`ReadingPile`), and the list of
+ * all of them, with the thread above it; nothing at all without an item. Always mounted by Aujourd'hui: the
+ * last card may come back by « Annuler », with VoiceOver's focus. The cards swipe by the setting of « À lire » (RG-137), never by the edition's. The block
+ * enters its title first, then its pile (today-scene design D11).
  */
-export function ReadingBlock({ entries, total }: Props) {
+export function ReadingBlock({ entries, total, position }: Props) {
   const theme = useTheme();
   const openLibrary = useOpenLibrary();
   const gestures = useGestures('item').value ?? DEFAULT_GESTURES.item;
-  const reducedMotion = useReducedMotion();
-  // An item id holds no space.
-  const { lines, leftAt, endLine } = useLineFocus(
-    entries.map(({ summary }) => summary.id),
-    null,
-  );
-  const { rests, rest } = useRest();
+  const pile = useReadingPile(entries);
+  const { rests, rest } = useRest(pile, entries);
 
-  return (
-    <RevealColumn
-      testID="today-reading"
-      // A touch then goes to the screen behind, which still scrolls. Always a view for iOS, which
-      // would otherwise make it and take it away each time.
-      pointerEvents={rests ? 'none' : 'auto'}
-      collapsable={false}
-      style={{ gap: theme.spacing.md }}
-    >
-      <Reveal testID="reading-head" style={[styles.header, { columnGap: theme.spacing.md }]}>
-        {/* As much above the title as its stroke takes under it: « Tout voir » stays level with it. */}
-        <View style={{ paddingTop: STROKE_ROOM }}>
-          <View ref={endLine} accessible accessibilityRole="header" accessibilityLabel={TITLE}>
-            <Title size="subheading" rises="part">
-              {TITLE}
-            </Title>
+  return entries.length === 0 ? null : (
+    <>
+      <ThreadGap gap="lg" />
+      <RevealColumn
+        testID="today-reading"
+        // A touch then goes to the screen behind, which still scrolls. Always a view for iOS, which
+        // would otherwise make it and take it away each time.
+        pointerEvents={rests ? 'none' : 'auto'}
+        collapsable={false}
+        style={{ gap: theme.spacing.md }}
+      >
+        <Reveal testID="reading-head" style={[styles.header, { columnGap: theme.spacing.md }]}>
+          {/* As much above the title as its stroke takes under it: « Tout voir » stays level with it. */}
+          <View style={{ paddingTop: STROKE_ROOM }}>
+            <View accessible accessibilityRole="header" accessibilityLabel={TITLE}>
+              <Title size="subheading" rises="part">
+                {TITLE}
+              </Title>
+            </View>
+            <InkStroke />
           </View>
-          <InkStroke />
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => openLibrary({ kind: 'toRead' })}
-          style={({ pressed }) => [
-            styles.all,
-            { minHeight: theme.sizes.target, opacity: pressed ? 0.6 : 1 },
-          ]}
-        >
-          <ThemedText size="callout" color="accent">
-            {`Tout voir (${total})`}
-          </ThemedText>
-        </Pressable>
-      </Reveal>
-      <RevealColumn testID="reading-cards" style={{ gap: theme.spacing.md }}>
-        {entries.map((entry, index) => (
-          // Keyed by id: the item that comes up never inherits a swipe (design D11).
-          <Reveal key={entry.summary.id} testID="reading-part">
-            <ItemCard
-              ref={lines[index]}
-              entry={entry}
-              gestures={gestures}
-              reducedMotion={reducedMotion}
-              lead={index === 0}
-              onButton={rest}
-              onLeft={leftAt[index]}
-            />
-          </Reveal>
-        ))}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => openLibrary({ kind: 'toRead' })}
+            style={({ pressed }) => [
+              styles.all,
+              { minHeight: theme.sizes.target, opacity: pressed ? 0.6 : 1 },
+            ]}
+          >
+            <ThemedText size="callout" color="accent">
+              {`Tout voir (${total})`}
+            </ThemedText>
+          </Pressable>
+        </Reveal>
+        <ReadingPile pile={pile} gestures={gestures} position={position} onButton={rest} />
       </RevealColumn>
-    </RevealColumn>
+    </>
   );
 }
 
 /**
- * Whether the block rests: from a press of a button, for `REST_MS`. The card that comes brings its own
- * buttons right under the finger, and a second touch would act on the wrong item, or undo the first.
+ * Whether the block rests: from a press of the button of an action, for `REST_MS`. The next card is right
+ * under the finger, and a second touch would act on the wrong item, or undo the first. So too when a
+ * newer item comes in front of the one a finger was about to touch; not when that one is gone, for the fiche
+ * that was just closed may be the reason, and the next card is touched at once.
  */
-function useRest() {
+function useRest({ item, focus }: ReadingPileState, entries: readonly LibraryEntry[]) {
   const [rests, setRests] = useState(false);
+  const [last, setLast] = useState(item);
+  if (item !== last) {
+    setLast(item);
+    // Without a focus to give, it is not the user who changed it.
+    if (focus === null && entries.some(({ summary }) => summary.id === last)) {
+      setRests(true);
+    }
+  }
   const rest = useCallback(() => setRests(true), []);
   useEffect(() => {
     if (!rests) {
