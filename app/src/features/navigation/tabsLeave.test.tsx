@@ -167,6 +167,32 @@ describe('The tabs leave where one reads or sorts', () => {
     expect(hiddenSince().filter((hidden) => hidden !== true)).toEqual([]);
   });
 
+  test('The tabs leave on « Plonger »', async () => {
+    const items = Array.from({ length: 5 }, (_, n) => aFiche({ title: `Élément ${n + 1}` }));
+    const app = await renderApp({ ...accepted, content: { items } });
+    await pressTab('library');
+    hiddenSince();
+
+    await act(async () => router.push('/dive'));
+    await settle();
+    expect([app.pathname(), tabsHidden()]).toEqual(['/dive', true]);
+    await press(inTab('library').getByRole('button', { name: /^Tout voir, / }));
+    await settle();
+    expect([app.pathname(), tabsHidden()]).toEqual(['/list', false]);
+    await goBack();
+    expect([app.pathname(), tabsHidden()]).toEqual(['/dive', true]);
+    await goBack();
+    expect([app.pathname(), tabsHidden()]).toEqual(['/library', false]);
+    // Once each time.
+    expect(hiddenSince()).toEqual([true, false, true, false]);
+  });
+
+  test('they leave whatever « Plonger » shows, a library without any fiche included', async () => {
+    await renderApp({ ...accepted, initialUrl: '/dive', content: { items: [] } });
+    await settle();
+    expect(tabsHidden()).toBe(true);
+  });
+
   test('The other tab keeps its own', async () => {
     const item = aFiche();
     const app = await openFiche([item], accepted);
@@ -248,6 +274,26 @@ describe('The tabs leave where one reads or sorts', () => {
       await endReturn();
 
       expect([app.pathname(), tabsHidden()]).toEqual(['/review', true]);
+      expect(cameBack()).toBe(false);
+    });
+
+    test('A fiche closed over « Plonger » does not bring the tabs back', async () => {
+      const app = await renderApp({
+        ...accepted,
+        initialUrl: '/dive',
+        content: { items: [aFiche()] },
+      });
+      await press(inTab('library').getByRole('button', { name: /^Conférence Go, / }));
+      await settle();
+      await endOpening();
+      hiddenSince();
+
+      await startClosing();
+      await moveTo(0.95);
+      expect(tabsHidden()).toBe(true);
+      await endReturn();
+
+      expect([app.pathname(), tabsHidden()]).toEqual(['/dive', true]);
       expect(cameBack()).toBe(false);
     });
 

@@ -2,9 +2,19 @@
 import type { DatedItem } from '@/features/offline/queries';
 import { blend } from '@/testing/blend';
 import { contrast } from '@/ui/colour';
-import tokens from '@/ui/theme/tokens.json';
 
-import { darknessAt, darknessOf, NIGHT, ON_DIVE, seaOf } from './light';
+import {
+  darknessAt,
+  darknessOf,
+  DUST,
+  HALO,
+  haloAt,
+  NIGHT,
+  ON_DIVE,
+  RAYS,
+  raysAt,
+  waterOf,
+} from './light';
 import { placesOf } from './places';
 import { stopsOf } from './stops';
 
@@ -34,7 +44,7 @@ function dive(items: DatedItem[]) {
 const SCHEMES = ['light', 'dark'] as const;
 /** The water as it is seen, in a theme. */
 const water = (scheme: (typeof SCHEMES)[number], darkness: number) =>
-  blend(NIGHT, seaOf(scheme), darkness);
+  blend(NIGHT, waterOf(scheme), darkness);
 
 describe('The light falls with the months', () => {
   test('The same month has the same light in any library', () => {
@@ -66,7 +76,7 @@ describe('The light falls with the months', () => {
 
     expect(darkAt(0)).toBe(0);
     expect(darkAt(end)).toBe(1);
-    expect(water('light', darkAt(0))).toBe(tokens.colors.light.accent);
+    expect(water('light', darkAt(0))).toBe(waterOf('light'));
     expect(water('light', darkAt(end))).toBe(NIGHT);
   });
 
@@ -98,23 +108,38 @@ describe('The light falls with the months', () => {
 });
 
 describe('What is written on the water is readable', () => {
+  const hundredths = Array.from({ length: 101 }, (_, hundredth) => hundredth / 100);
+  /** The brightest grain of dust. */
+  const grain = Math.max(...DUST.strengths);
+
   test('The texts are readable at every depth', () => {
     for (const scheme of SCHEMES) {
-      const contrasts = Array.from({ length: 101 }, (_, hundredth) =>
-        contrast(ON_DIVE, water(scheme, hundredth / 100)),
-      );
-      expect(Math.min(...contrasts)).toBeGreaterThanOrEqual(4.5);
+      for (const darkness of hundredths) {
+        // The rays go with the way made, not with the months: the worst is all of them at any darkness.
+        const lit = [waterOf(scheme), blend(ON_DIVE, waterOf(scheme), RAYS.strength)].map(
+          (surface) => blend(NIGHT, surface, darkness),
+        );
+        const grounds = lit.flatMap((ground) => [
+          ground,
+          blend(HALO.colour, ground, HALO.strength * haloAt(darkness)),
+        ]);
+        for (const ground of grounds) {
+          expect(contrast(ON_DIVE, ground)).toBeGreaterThanOrEqual(4.5);
+          // A grain is smaller than a letter: what is asked of what is not a text.
+          expect(contrast(ON_DIVE, blend(ON_DIVE, ground, grain))).toBeGreaterThanOrEqual(3);
+        }
+      }
     }
   });
 
-  // The table of the design (D6): months, the water of each theme, and the contrast of ivory on it.
+  // The table of the design (D1): months, the water of each theme, and the contrast of ivory on it.
   test.each([
-    [0, '#2F6F6D', 5.2, '#224748', 9.1],
-    [1, '#2C6463', 6.0, '#204143', 9.9],
-    [6, '#234749', 9.1, '#1C3235', 12.1],
-    [12, '#1E393C', 11.0, '#192A2E', 13.3],
-    [24, '#1A2C31', 13.0, '#172328', 14.4],
-    [60, '#172227', 14.5, '#151E23', 15.1],
+    [0, '#295A5A', 6.9, '#1F3C3E', 10.6],
+    [1, '#265253', 7.8, '#1E383A', 11.2],
+    [6, '#1F3C3F', 10.6, '#1A2C30', 13],
+    [12, '#1C3135', 12.2, '#18262A', 13.9],
+    [24, '#19282C', 13.6, '#162126', 14.7],
+    [60, '#162025', 14.8, '#151D22', 15.3],
     [Number.POSITIVE_INFINITY, '#14191F', 15.8, '#14191F', 15.8],
   ])('%s months ago', (months, light, onLight, dark, onDark) => {
     const darkness = months === Number.POSITIVE_INFINITY ? 1 : darknessOf(months);
@@ -125,5 +150,25 @@ describe('What is written on the water is readable', () => {
       onLight,
       onDark,
     ]);
+  });
+});
+
+describe('The light of the first metres, and the one around the mascot', () => {
+  test('the rays are whole at the top, only fade on the way down, and are gone before two screens', () => {
+    const way = Array.from({ length: 200 }, (_, n) => raysAt(n * 10));
+
+    expect(raysAt(-80)).toBe(1);
+    expect(way[0]).toBe(1);
+    expect(way).toEqual(way.toSorted((a, b) => b - a));
+    // The smallest iPhone that iOS 27 runs on is 667 points high.
+    expect(raysAt(2 * 667)).toBe(0);
+  });
+
+  test('the halo is unseen in the current month, only grows with the dark, and is whole at the bottom', () => {
+    const grown = Array.from({ length: 101 }, (_, hundredth) => haloAt(hundredth / 100));
+
+    expect(haloAt(darknessOf(0))).toBe(0);
+    expect(grown).toEqual(grown.toSorted((a, b) => a - b));
+    expect(haloAt(1)).toBe(1);
   });
 });

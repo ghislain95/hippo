@@ -11,7 +11,7 @@ import { mascotPoses } from '@/ui/art/mascotPoses';
 import { useAmbient } from '@/ui/art/useAmbient';
 import { Button } from '@/ui/Button';
 import { useElastic } from '@/ui/motion/elastic';
-import { AMBIENT_MS, ambientOf, driftOf } from '@/ui/motion/movements';
+import { AMBIENT_MS, driftOf, swingOf } from '@/ui/motion/movements';
 import { OdometerText } from '@/ui/motion/OdometerText';
 import type { Write } from '@/ui/motion/Odometer';
 import { useLaidOut, type LaidOut, type ScrollDistance } from '@/ui/motion/scroll';
@@ -43,11 +43,8 @@ const STARTS = 0.3;
 /** Four in the minute it moves for: it rests where it was when it began to. */
 const CROSSING_MS = AMBIENT_MS / 4;
 
-/** Up and down as it swims, without end: as its crossing, it is stopped, and never taken away in sight. */
-const BOBS = {
-  ...ambientOf({ from: { translateY: 8 }, to: { translateY: -8 }, duration: 2_600, rest: 0.5 }),
-  animationIterationCount: 'infinite' as const,
-};
+/** Up and down as it swims: as its crossing, it is stopped, and never taken away in sight. */
+const BOBS = { from: { translateY: 8 }, to: { translateY: -8 }, duration: 2_600 };
 
 type Props = {
   /** The number of items of the library. */
@@ -188,10 +185,7 @@ function Swimmer({ window, inSight, moves }: SwimmerProps) {
           }),
       ]}
     >
-      <Animated.View
-        testID="shore-bob"
-        style={inSight && { ...BOBS, animationPlayState: moves ? 'running' : 'paused' }}
-      >
+      <Animated.View testID="shore-bob" style={inSight && swingOf({ ...BOBS, plays: moves })}>
         <Mascot pose="diving" height={SWIMMER.height} moves={moves} />
       </Animated.View>
     </Animated.View>

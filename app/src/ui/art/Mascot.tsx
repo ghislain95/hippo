@@ -131,7 +131,7 @@ type EyelidProps = {
 };
 
 /** Over the eye, on the head: seen for the time of a blink. */
-function Eyelid({ eye, unit, moves }: EyelidProps) {
+export function Eyelid({ eye, unit, moves }: EyelidProps) {
   const closed = useBlink(moves);
   return (
     <Image

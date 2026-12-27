@@ -6,7 +6,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 
 import { drawnStyle, swingAt } from '@/testing/motion';
 
-import { ambientOf, driftOf, settleSpring, whenOf, yawnOf } from './movements';
+import { ambientOf, driftOf, settleSpring, swingOf, whenOf, yawnOf } from './movements';
 
 jest.unmock('react-native-reanimated');
 
@@ -52,6 +52,16 @@ test.each([
   const over = Number(count) * duration + Number(delay);
   expect(over).toBeLessThanOrEqual(59_000);
   expect(over).toBeGreaterThan(50_000);
+});
+
+test('what swings starts at its place, goes on without end, and stops where it is', () => {
+  const swing = { from: { translateY: 8 }, to: { translateY: -8 }, duration: 2_600 };
+  const [plays, stopped] = [true, false].map((on) => swingOf({ ...swing, plays: on }));
+
+  // Half of its first way is behind it.
+  expect(plays).toMatchObject({ animationDelay: -1_300, animationIterationCount: 'infinite' });
+  // Its pace alone changes: given another movement, it would go back to its place at once.
+  expect(stopped).toEqual({ ...plays, animationPlayState: 'paused' });
 });
 
 test('the moment a movement has done a part of its way is read on its curve', () => {

@@ -36,6 +36,7 @@ import {
 } from './__fixtures__/thread';
 
 import { within } from 'expo-router/testing-library';
+import { watchWrites } from '@/testing/motion';
 import { styleOf } from '@/testing/renderApp';
 import { bodies, STRIPS } from '@/ui/art/mascotCut';
 import { mascotPieces } from '@/ui/art/mascotPieces';
@@ -307,13 +308,13 @@ describe('The scroll moves little', () => {
     await scrollTo(tipIn(page.rooms[4]!, -290));
     // The bubbles where the large one went under, and the blocks passed, have come to their end.
     await advance(3_000);
-    const written = countWrites();
+    const written = watchWrites(today().getByTestId('today-screen'));
     const counts = [];
     for (const down of [-200, -100, 10, 20, 40, 60, 90, 200, 300]) {
       // No faster than one reads.
       await advance(200);
       await scrollTo(tipIn(page.rooms[4]!, down));
-      counts.push(written());
+      counts.push(written().length);
     }
 
     // The thread is whole before the mascot is under the next block.
@@ -342,18 +343,3 @@ const shapeOf = (host: Host) => ({
     .getAllByTestId('thread-mascot-strip', hidden)
     .map(({ props }) => (props.jestAnimatedStyle as { value: object }).value),
 });
-
-/** How many views Reanimated has written since the last call: it gives each a new style. */
-function countWrites(): () => number {
-  const views = today()
-    .getByTestId('today-screen')
-    .queryAll(({ props }) => props.jestAnimatedStyle !== undefined)
-    .map(({ props }) => props.jestAnimatedStyle as { value: object });
-  let before = views.map(({ value }) => value);
-  return () => {
-    const now = views.map(({ value }) => value);
-    const written = now.filter((value, index) => value !== before[index]).length;
-    before = now;
-    return written;
-  };
-}
