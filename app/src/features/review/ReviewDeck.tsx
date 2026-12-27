@@ -76,8 +76,12 @@ type Props = {
   renderProposal: (proposal: ShownProposal, onCard: CardExtras) => ReactElement;
   /** How many proposals were not treated. */
   untreated: number;
-  /** A write waits: « Terminer la revue » does nothing. */
+  /** A write waits: it is said, and « Terminer la revue » does nothing. */
   pending: boolean;
+  /** The review is completed, its hundred being shown: « Terminer la revue » does nothing more. */
+  finished: boolean;
+  /** Something hides the screen, the night too: that one rests. */
+  covered: boolean;
   /** The last page was shown before: it does not enter again. */
   ended: boolean;
   onEnd: () => void;
@@ -112,9 +116,16 @@ const LINES = 104;
 export function ReviewDeck(props: Props) {
   const { subtitle, cards, front, pending, onNight } = props;
   const { onPass, onBack, onCorrect, onShowList, typing, typed } = props;
-  const { nothing, untreated, ended, onEnd, onFinish } = props;
+  const { nothing, untreated, finished, covered, ended, onEnd, onFinish } = props;
   // Named one by one: a prop of the deck that the last page does not read would go down to its texts.
-  const end: EndProps = { nothing, untreated, pending, ended, onEnd, onFinish };
+  const end: EndProps = {
+    nothing,
+    untreated,
+    pending: pending || finished,
+    ended,
+    onEnd,
+    onFinish,
+  };
   const theme = useTheme();
   const accessibilitySize = useAccessibilityTextSize();
   const headerHeight = useHeaderHeight();
@@ -201,6 +212,7 @@ export function ReviewDeck(props: Props) {
             {...end}
             nightfall={night}
             still={still}
+            covered={covered}
             headerHeight={headerHeight}
             top={headerHeight + lines}
             room={window.height - headerHeight - visibleHeight + barHeight + theme.spacing.lg}

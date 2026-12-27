@@ -15,7 +15,7 @@ export type EndProps = {
   nothing: string | null;
   /** How many proposals were not treated. */
   untreated: number;
-  /** A write waits: « Terminer la revue » does nothing. */
+  /** A write waits, or the review is completed: « Terminer la revue » does nothing. */
   pending: boolean;
   /** The last page was shown before: it does not enter again. */
   ended: boolean;

@@ -94,7 +94,7 @@ afterEach(() => setFontScale(window.fontScale));
 
 describe('Titles are in the title font', () => {
   test('A title without its font is still a bold title', async () => {
-    for (const size of ['heading', 'subheading', 'body'] as const) {
+    for (const size of ['display', 'heading', 'subheading', 'body'] as const) {
       await render(<Title size={size}>{TITLE}</Title>);
 
       // The family missing, iOS writes in its own font at this weight (RCTFontUtils.mm).
@@ -105,6 +105,8 @@ describe('Titles are in the title font', () => {
         color: colors.text,
       });
     }
+    // What a whole screen is about, alone on it: over the large title of a tab.
+    expect(titleSizes.display).toBeGreaterThan(titleSizes.large);
   });
 
   // The baseline of a line shorter than the font is 0.31 of the size above its bottom, and É is

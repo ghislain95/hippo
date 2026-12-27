@@ -25,6 +25,24 @@ describe('FakeWrites, the fake server of the management writes', () => {
     ]);
   });
 
+  test('records the name of a completion, and none for a request that has none', async () => {
+    const writes = new FakeWrites();
+    const done = { last_review_at: '2026-12-07T02:01:00.100Z', hundred: null };
+    writes.answer(writeAnswers.ok(done), writeAnswers.ok(done));
+    const body = { reviewed_until: '2026-12-07T02:01:00.1Z' };
+
+    await writes.client.POST('/api/review/done', {
+      params: { header: { 'Completion-Id': '01JB8Z6Q4M1X2Y3Z4A5B6C7D8E' } },
+      body,
+    });
+    await writes.client.POST('/api/review/done', { body });
+
+    expect(writes.requests.map(({ completionId }) => completionId)).toEqual([
+      '01JB8Z6Q4M1X2Y3Z4A5B6C7D8E',
+      undefined,
+    ]);
+  });
+
   test('answers a problem as problem+json, and 204 without a body', async () => {
     const writes = new FakeWrites();
     writes.answer(

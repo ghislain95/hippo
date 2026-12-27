@@ -126,7 +126,7 @@ The hundred SHALL be written in words up to nine thousand nine hundred, as Frenc
 - **THEN** they are « Cent », « Deux cents », « Neuf cents », « Mille », « Mille cent », « Deux mille », « Deux mille trois cents » and « 10 000 », each followed by « . », then by « choses que tu n'as plus besoin de retenir. »
 
 ### Requirement: The moment is for everyone
-With reduced motion the ink SHALL be there in a fade, with the whole text and the mascot still, and not take a touch in its first half second; it lasts as long. With VoiceOver on, the moment SHALL be there at once, be one element that says the hundred and its sentence, take the focus, answer from the start, and stay until it is closed, by a double tap or by the gesture that goes back: a time would cut it. At the accessibility text sizes the text SHALL come alone, whole, and scroll when it is taller than the screen. The night under the ink SHALL rest, and the mascot and its bubbles be taken away once it is across (RG-153, ADR-0051).
+With reduced motion the ink SHALL be there in a fade, with the whole text and the mascot still, and not take a touch in its first half second; it lasts as long. With VoiceOver on, the moment SHALL be there at once, be one element that says the hundred and its sentence, take the focus, answer from the start, and stay until it is closed, by a double tap or by the gesture that goes back: a time would cut it. At the accessibility text sizes the text SHALL come alone and whole. At any size, a text taller than the screen SHALL scroll, and the moment then stay until it is touched. The night under the ink SHALL rest, and the mascot and its bubbles be taken away once it is across (RG-153, ADR-0051).
 
 #### Scenario: With reduced motion the ink and its text are there at once
 - **GIVEN** iOS set to reduce motion
@@ -140,7 +140,7 @@ With reduced motion the ink SHALL be there in a fade, with the whole text and th
 
 #### Scenario: The largest texts are whole
 - **WHEN** the moment of 2300 is shown at the largest accessibility text size, on a small screen
-- **THEN** no line is limited, the whole of it can be scrolled to and closes under a touch, and the mascot is not there
+- **THEN** no line is limited, the whole of it can be scrolled to, it is still there a minute later and closes under a touch, and the mascot is not there
 
 #### Scenario: The ink is seen over the night and read
 - **WHEN** the edge of the ink is compared to the ink and to each colour of the night, and what is written to the ink, in both themes

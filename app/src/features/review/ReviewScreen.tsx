@@ -19,6 +19,7 @@ import {
 import type { components } from '@/api/schema.gen';
 import { filingHref } from '@/features/classification';
 import { onMerged } from '@/features/classification/mergeEvents';
+import { useCloseSheet, useIsShown } from '@/features/classification/useCloseSheet';
 import { WritePending } from '@/features/classification/WritePending';
 import { ScreenStatusBar } from '@/features/navigation/ScreenStatusBar';
 import { useSeen } from '@/features/navigation/useSeen';
@@ -36,6 +37,9 @@ import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useNow } from '@/ui/useNow';
 
+import { dropCompletionName } from './hundred/completionName';
+import { HundredMoment } from './hundred/HundredMoment';
+import { useMoment } from './hundred/useMoment';
 import { ProposalCard, type ShownProposal } from './ProposalCard';
 import { ReviewDeck, type BehindBar, type CardExtras } from './ReviewDeck';
 import { ReviewList } from './ReviewList';
@@ -189,10 +193,34 @@ export function ReviewScreen() {
     [proposals, treat],
   );
 
+  const isShown = useIsShown();
+  const close = useCloseSheet();
+  /** Read as it is pressed, before the drawing that turns « Terminer » off. */
+  const celebrates = useRef(false);
+  const { moment, start, touch, stay } = useMoment(() => {
+    // Not closed when another screen came over it: it can then be completed again.
+    celebrates.current = false;
+    close();
+  });
+  /** The ink is over all of it, the bar too. */
+  const covered = moment !== null && moment.phase !== 'floods';
   const finish = async () => {
-    if (review !== undefined && (await completion.complete(review.reviewed_until))) {
-      forget();
+    if (review === undefined || celebrates.current) {
+      return;
     }
+    const completed = await completion.complete(review.reviewed_until);
+    if (completed === null) {
+      return;
+    }
+    forget();
+    if (completed.hundred === null || !isShown()) {
+      // Left meanwhile, the hundred keeps its name: the next completion is answered it (RG-153).
+      close();
+      return;
+    }
+    dropCompletionName();
+    celebrates.current = true;
+    start(completed.hundred);
   };
 
   const nothing = review?.last_review_at === null ? NOTHING_YET : NOTHING_SINCE_LAST;
@@ -201,6 +229,7 @@ export function ReviewScreen() {
       review === undefined ? null : reviewSubtitle(items.length, review.last_review_at, now),
     nothing: items.length === 0 ? nothing : null,
     pending,
+    finished: moment !== null,
     renderProposal: (proposal: ShownProposal, onCard: CardExtras = {}) => (
       <ProposalCard
         proposal={proposal}
@@ -299,6 +328,7 @@ export function ReviewScreen() {
           setListShown(true);
         }}
         onNight={setNight}
+        covered={covered}
       />
     );
   }
@@ -324,15 +354,16 @@ export function ReviewScreen() {
                   <HeaderButton
                     label="Terminer"
                     bold
-                    disabled={pending}
+                    disabled={pending || moment !== null}
                     onPress={() => void finish()}
                     ground={night !== null ? 'dark' : undefined}
                   />
                 ),
         }}
       />
-      {night !== null ? <ScreenStatusBar ground="dark" /> : null}
+      {night !== null || covered ? <ScreenStatusBar ground="dark" /> : null}
       {content}
+      {moment === null ? null : <HundredMoment {...moment} onTouch={touch} onTall={stay} />}
     </>
   );
 }

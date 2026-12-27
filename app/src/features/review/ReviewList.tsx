@@ -23,8 +23,10 @@ type Props = {
   renderProposal: (proposal: ShownProposal) => ReactElement;
   /** The items of the review, in the order answered. */
   entries: readonly ReviewEntry[];
-  /** A write waits: « Terminer la revue » does nothing. */
+  /** A write waits: it is said, and « Terminer la revue » does nothing. */
   pending: boolean;
+  /** The review is completed, its hundred being shown: « Terminer la revue » does nothing more. */
+  finished: boolean;
   onShowCards: () => void;
   onFinish: () => void;
 };
@@ -40,6 +42,7 @@ export function ReviewList({
   renderProposal,
   entries,
   pending,
+  finished,
   onShowCards,
   onFinish,
 }: Props) {
@@ -77,7 +80,7 @@ export function ReviewList({
       <ThemedText size="caption" color="textMuted">
         {DONE_HELP}
       </ThemedText>
-      <Button label={deckTexts.finish} disabled={pending} onPress={onFinish} />
+      <Button label={deckTexts.finish} disabled={pending || finished} onPress={onFinish} />
     </View>
   );
   return (
