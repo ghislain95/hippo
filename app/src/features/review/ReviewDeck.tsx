@@ -54,6 +54,8 @@ export type CardExtras = {
   place?: string;
   /** It is the card in front, not the one behind it nor the one that leaves. */
   inFront?: boolean;
+  /** What is typed on it is laid out, or changed size. */
+  onNameLaidOut?: () => void;
 };
 
 type Props = {
@@ -241,7 +243,7 @@ export function ReviewDeck(props: Props) {
             setAiming((before) => (aims ? key : before === key ? null : before))
           }
           renderCard={(shown, takesFocus) => (
-            <Card card={shown} takesFocus={takesFocus} {...props} />
+            <Card card={shown} takesFocus={takesFocus} onNameLaidOut={reveal} {...props} />
           )}
           renderEnd={(takesFocus) =>
             accessibilitySize ? <LastPage {...end} takesFocus={takesFocus} /> : null
@@ -332,8 +334,8 @@ function sidesOf(card: DeckCard, { isTreated }: Pick<Props, 'isTreated'>): Sides
 }
 
 /** A card, in front, behind or leaving; its actions are those of the one in front, the only one read. */
-function Card(props: CardProps & { takesFocus: boolean }) {
-  const { card, cards, front, entries, proposals, takesFocus } = props;
+function Card(props: CardProps & { takesFocus: boolean; onNameLaidOut: () => void }) {
+  const { card, cards, front, entries, proposals, takesFocus, onNameLaidOut } = props;
   const { renderProposal, onPass, onBack, onCorrect } = props;
   const actions: SpokenAction[] = [
     { key: 'pass', title: sidesOf(card, props).right.word, onPress: () => onPass(card.key) },
@@ -349,6 +351,7 @@ function Card(props: CardProps & { takesFocus: boolean }) {
     takesFocus,
     place: placeText(front + 1, cards.length),
     inFront: cards[front] === card,
+    onNameLaidOut,
   };
   if (card.kind === 'item') {
     const entry = entries.get(card.id);

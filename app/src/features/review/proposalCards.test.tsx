@@ -17,7 +17,7 @@ import './ProposalFan';
 // After what is above, which has the real engine by then: `renderApp` loads a library that puts the
 // mock back for what is loaded after it.
 import { act, fireEvent, screen, within } from 'expo-router/testing-library';
-import { AccessibilityInfo, StyleSheet, type ViewProps } from 'react-native';
+import { AccessibilityInfo, ScrollView, StyleSheet, type ViewProps } from 'react-native';
 import { setFontScale } from '@/features/library/__fixtures__/entries';
 import {
   aCategory,
@@ -396,8 +396,12 @@ describe('The name of a proposal is changed on its card', () => {
     // Both would move the page: conventions, « Clavier au-dessus d'une feuille ».
     expect(page().props.automaticallyAdjustKeyboardInsets).toBeFalsy();
 
+    const { prototype } = ScrollView as unknown as { prototype: { scrollTo: () => void } };
+    const scrollTo = jest.spyOn(prototype, 'scrollTo').mockClear();
     await press(button('Annuler'));
     expect(room()).toBe(before);
+    // Back to its top.
+    expect(scrollTo.mock.calls).toEqual([[{ y: expect.any(Number), animated: true }]]);
   });
 
   test('VoiceOver goes back to the card once its name is no longer changed', async () => {

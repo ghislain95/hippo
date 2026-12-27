@@ -20,13 +20,15 @@ type Props = {
   onCancel: () => void;
   /** All of it: its field and what is under it, to be seen over the keyboard. */
   block: Ref<ViewInstance>;
+  /** It is laid out, or grew by an error: it is to be seen whole again. */
+  onLaidOut: () => void;
 };
 
 /**
  * The name of a proposal as it is changed on its card (RG-72, news-screens design D6), with what is done of
  * it right under it, over the keyboard. What is typed stays whatever the server answers.
  */
-export function ProposalName({ proposal, disabled, onAccept, onCancel, block }: Props) {
+export function ProposalName({ proposal, disabled, onAccept, onCancel, block, onLaidOut }: Props) {
   const theme = useTheme();
   const [typed, setTyped] = useState(() => oneLine(proposal.name));
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +41,7 @@ export function ProposalName({ proposal, disabled, onAccept, onCancel, block }: 
     }
   };
   return (
-    <View ref={block} style={{ gap: theme.spacing.sm }}>
+    <View ref={block} onLayout={onLaidOut} style={{ gap: theme.spacing.sm }}>
       <TextInput
         testID="proposal-name"
         accessibilityLabel={proposalTexts.name[proposal.kind]}

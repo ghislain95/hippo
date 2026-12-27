@@ -49,6 +49,7 @@ type Props = {
   place?: string;
   /** On a card: it is the one in front. */
   inFront?: boolean;
+  onNameLaidOut?: () => void;
   /** Its name is being changed on it: what is done of the one typed. Null otherwise. */
   naming?: Pick<ComponentProps<typeof ProposalName>, 'onAccept' | 'onCancel' | 'block'> | null;
 };
@@ -76,6 +77,7 @@ export function ProposalCard({
   takesFocus = false,
   place,
   inFront = false,
+  onNameLaidOut = nothing,
   naming = null,
 }: Props) {
   const theme = useTheme();
@@ -176,7 +178,9 @@ export function ProposalCard({
           </ThemedText>
         )}
       </View>
-      {isNamed ? <ProposalName proposal={ref} disabled={disabled} {...naming} /> : null}
+      {isNamed ? (
+        <ProposalName proposal={ref} disabled={disabled} onLaidOut={onNameLaidOut} {...naming} />
+      ) : null}
       {titles.length === 0 ? null : (
         <View style={{ gap: theme.spacing.xs }}>
           {onCard && !large ? <ProposalFan entries={entries} opens={inFront} /> : null}
