@@ -2,6 +2,7 @@ import { StyleSheet } from 'react-native';
 
 import { Icon, type IconName } from '@/ui/Icon';
 import { ThemedText } from '@/ui/ThemedText';
+import { themeFor } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { BarControl } from './BarControl';
@@ -16,6 +17,10 @@ type Props = {
   alone?: boolean;
   /** Muted, and does nothing. */
   disabled?: boolean;
+  /** What VoiceOver says when the label alone is ambiguous. */
+  accessibilityLabel?: string;
+  /** What it is on, when that is not the page: deep water is dark in the light theme too. */
+  ground?: 'light' | 'dark';
   onPress: () => void;
 };
 
@@ -30,15 +35,19 @@ export function BarButton({
   even = false,
   alone = false,
   disabled = false,
+  accessibilityLabel,
+  ground,
   onPress,
 }: Props) {
   const theme = useTheme();
-  const { text, textMuted } = theme.colors;
-  const colour = disabled ? textMuted : kind === 'ink' ? theme.onAction : text;
+  const { colors, onAction } = ground === undefined ? theme : themeFor(ground);
+  const colour = disabled ? colors.textMuted : kind === 'ink' ? onAction : colors.text;
   return (
     <BarControl
       kind={kind}
       disabled={disabled}
+      accessibilityLabel={accessibilityLabel}
+      ground={ground}
       onPress={onPress}
       style={[styles.button, even ? styles.even : null]}
       contentStyle={{

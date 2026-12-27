@@ -5,13 +5,16 @@ import { useWindowDimensions, type FlatList, type ListRenderItemInfo } from 'rea
 import Animated from 'react-native-reanimated';
 
 import { useOpenLibrary } from '@/features/library/openLibrary';
+import { useSeen } from '@/features/navigation/useSeen';
 import { CopyGate } from '@/features/offline/CopyGate';
 import { useCopyGate } from '@/features/offline/useCopyGate';
+import { useBarHeight } from '@/ui/glass/measures';
 import { useBarTitles } from '@/ui/largeTitle';
 import { useFollowedList, useScrollPosition } from '@/ui/motion/scroll';
 import { useCarried } from '@/ui/motion/useCarried';
 import { Screen } from '@/ui/Screen';
 import { StateMessage } from '@/ui/StateMessage';
+import { useWithoutTabs } from '@/ui/tabBar';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useNow } from '@/ui/useNow';
 import { useStillWhileOpening } from '@/ui/useStillWhileOpening';
@@ -23,6 +26,7 @@ import { DiveStopView } from './DiveStopView';
 import { DiveWater } from './DiveWater';
 import type { Depth } from './light';
 import { partsOf, placesOf, reachedAt } from './places';
+import { SurfaceButton } from './SurfaceButton';
 import { useArrived } from './useArrived';
 import { useJump } from './useJump';
 import { useLight } from './useLight';
@@ -40,6 +44,8 @@ export function DiveScreen() {
   const now = useNow();
   const { value, unavailable } = useStillWhileOpening(useStops(now));
   const gate = useCopyGate(unavailable);
+  // One reads here, whatever it then shows. Under a fiche too: closing, it gives the tabs back at once.
+  useWithoutTabs(useSeen({ under: 'item/[id]' }));
   const free = useAccessibilityTextSize();
 
   if (gate !== 'content' && gate !== 'blank') {
@@ -141,15 +147,17 @@ function Stops({ stops, oldestMs, now, free }: Props) {
   );
 
   const light = useLight(distance, places?.light ?? NO_LIGHT);
-  const { way } = useCarried(distance);
+  const { way, stream } = useCarried(distance);
   const { toStop, toSurface, style, follows } = useJump(listRef, {
     stops: shown,
     bar,
     places,
     distance,
     light,
+    stream,
   });
   const arrived = useArrived(distance, places);
+  const [floating, onFloating] = useBarHeight();
 
   const renderStop = useCallback(
     ({ item, index }: ListRenderItemInfo<ShownStop>) => {
@@ -168,7 +176,24 @@ function Stops({ stops, oldestMs, now, free }: Props) {
   );
 
   return (
-    <DiveWater light={light} carried={way} plain={places === null} leaping={style}>
+    <DiveWater
+      light={light}
+      carried={way}
+      plain={places === null}
+      leaping={style}
+      over={
+        places === null ? null : (
+          <SurfaceButton
+            places={places}
+            bar={bar}
+            distance={distance}
+            height={floating}
+            onHeight={onFloating}
+            onPress={toSurface}
+          />
+        )
+      }
+    >
       <DiveScene
         stops={shown}
         now={now}
@@ -207,6 +232,7 @@ function Stops({ stops, oldestMs, now, free }: Props) {
             height={height - bar}
             places={places}
             arrived={arrived}
+            floating={floating}
             onSurface={toSurface}
           />
         }

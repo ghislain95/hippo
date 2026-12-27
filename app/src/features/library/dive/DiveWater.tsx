@@ -22,6 +22,8 @@ type Props = {
   plain: boolean;
   /** What a leap does to all that is on the water (`useLeap`). */
   leaping?: ComponentProps<typeof Animated.View>['style'];
+  /** What floats over all of it, and stays there during a leap. */
+  over?: ReactNode;
   children: ReactNode;
 };
 
@@ -29,7 +31,7 @@ type Props = {
  * The water of « Plonger », its light and its dust, what is on it, then the strip of the same water, lit
  * the same, under the native bar: what slides under the clock and the buttons is hidden (dive design D6).
  */
-export function DiveWater({ light, carried, plain, leaping, children }: Props) {
+export function DiveWater({ light, carried, plain, leaping, over, children }: Props) {
   const { scheme } = useTheme();
   const bar = useHeaderHeight();
   const { moves } = useAmbient();
@@ -63,6 +65,7 @@ export function DiveWater({ light, carried, plain, leaping, children }: Props) {
       <View {...DECORATION} testID="dive-strip" style={[styles.strip, styles.cut, { height: bar }]}>
         {water}
       </View>
+      {over}
     </>
   );
 }

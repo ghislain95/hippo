@@ -546,7 +546,8 @@ describe('The bottom says how far back the memory goes', () => {
     const bottom = within(page().getByTestId('dive-bottom'));
     expect(bottom.getByRole('header', { name: 'Le fond de ta mémoire' })).toBeVisible();
     expect(bottom.getByText('Ton plus ancien élément date du 3 novembre 2025.')).toBeVisible();
-    expect(bottom.getByRole('button', { name: 'Remonter à la surface' })).toBeVisible();
+    // « Remonter » floats over it, once one is there (surface.test.tsx).
+    expect(bottom.queryByRole('button')).toBeNull();
     // The end of the screen is right on it.
     expect(styleOf(page().getByTestId('dive-bottom')).minHeight).toBe(WINDOW.height - BAR);
   });

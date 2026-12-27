@@ -9,6 +9,7 @@ import { followNativeScroll } from '@/testing/nativeScroll';
 import '@/ui/motion/scroll';
 
 import './DiveScene';
+import './SurfaceButton';
 import './DiveWater';
 import './useArrived';
 import './useJump';
@@ -303,7 +304,7 @@ describe('The mascot dives along the line and sleeps at the bottom', () => {
       expect(end.height).toBeLessThan(texts);
       expect(bottom.getByRole('header', { name: 'Le fond de ta mémoire' })).toBeVisible();
       expect(bottom.getByText(/^Ton plus ancien élément date/)).toBeVisible();
-      expect(bottom.getByRole('button', { name: 'Remonter à la surface' })).toBeVisible();
+      expect(page().getByRole('button', { name: 'Remonter à la surface' })).toBeVisible();
     },
   );
 
@@ -331,12 +332,21 @@ describe('The mascot dives along the line and sleeps at the bottom', () => {
     }
   });
 
-  test('At an accessibility size there is neither line, mascot nor night', async () => {
+  test('At an accessibility size there is only the water of the surface', async () => {
     scrollNative = followNativeScroll();
     await showDive({ content: { items: LIBRARY } }, { fontScale: 2 });
 
-    for (const testID of ['dive-line', 'dive-mascot', 'dive-sleeper', 'dive-night']) {
-      expect(page().queryByTestId(testID, hidden)).toBeNull();
+    for (const testID of [
+      'dive-line',
+      'dive-mascot',
+      'dive-sleeper',
+      'dive-night',
+      'dive-rays',
+      'dive-dust',
+      'dive-halo',
+      'dive-wake',
+    ]) {
+      expect(page().queryAllByTestId(testID, hidden)).toEqual([]);
     }
     expect(page().getByText('Le fond de ta mémoire')).toBeVisible();
   });
@@ -377,14 +387,15 @@ describe('The light falls with the months', () => {
 });
 
 describe('A far place is one short movement away', () => {
-  const surface = () => press(page().getByRole('button', { name: 'Remonter à la surface' }));
+  /** The first stop, by its period: the climb to the surface is another movement (surface.test.tsx). */
+  const toFirst = () => press(page().getByRole('button', { name: 'Cette semaine' }));
 
   test('the page leaves, lands out of sight, and comes in with the light of where it is', async () => {
     await show();
     await restAt(BOTTOM);
     expect(darknessDrawn()).toBe(1);
 
-    await surface();
+    await toFirst();
     // Leaving: nothing is scrolled yet.
     expect(opacityOf('dive-page')).toBeLessThan(1);
     expect(scrollCommands()).toEqual([]);

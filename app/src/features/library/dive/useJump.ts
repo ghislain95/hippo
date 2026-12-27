@@ -9,6 +9,9 @@ import type { Places } from './places';
 import type { DiveStop } from './stops';
 import type { Light } from './useLight';
 
+/** How far the dust streams down on the way back to the surface, in points. */
+const STREAMS = 900;
+
 /** How long a stop is held at its place after the last thing that moved it. */
 const HOLDS_MS = 1_000;
 
@@ -20,19 +23,23 @@ type Options = {
   places: Places | null;
   distance: ScrollDistance;
   light: Pick<Light, 'hold' | 'release'>;
+  /** Carries the dust by itself (`useCarried`). */
+  stream: (by: number) => void;
 };
 
 /**
  * Brings a stop of « Plonger » right under the bar (dive design D5, D8), or the top of the screen. Less
  * than a screen away, the list is scrolled there; farther, one leap, never through the covers between
- * the two; at once with reduced motion. Where the heights are measured, the stop is held at its place
- * while iOS lays out what is around it, until a finger takes the screen.
+ * the two; at once with reduced motion. To the surface it is a climb (living-dive design D6): the dust
+ * streams down as the page leaves, and the water goes on clearing behind the one that is there. Where
+ * the heights are measured, the stop is held at its place while iOS lays out what is around it, until a
+ * finger takes the screen.
  *
  * A stop goes by its key: a sync, on the way, may take one away, or move it.
  */
 export function useJump<Row>(
   list: RefObject<FlatList<Row> | null>,
-  { stops, bar, places, distance, light }: Options,
+  { stops, bar, places, distance, light, stream }: Options,
 ) {
   const { height: window } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
@@ -45,9 +52,9 @@ export function useJump<Row>(
     listed.current = stops;
   }, [stops]);
 
-  /** Goes `to` a distance, or to one that nobody knows yet (null). */
+  /** Goes `to` a distance, or to one that nobody knows yet (null); its light comes `by` that movement. */
   const go = useCallback(
-    (to: number | null, land: (animated: boolean) => void) => {
+    (to: number | null, by: 'sheet' | 'climb', land: (animated: boolean) => void) => {
       const way = to === null ? null : to - distance.get();
       const near = way !== null && Math.abs(way) <= window && !leaping();
       if (reducedMotion || near) {
@@ -55,12 +62,15 @@ export function useJump<Row>(
         return;
       }
       hold();
+      if (by === 'climb') {
+        stream(-STREAMS);
+      }
       leap(way === null ? null : way > 0 ? 'down' : 'up', () => {
         land(false);
-        releaseLight('sheet');
+        releaseLight(by);
       });
     },
-    [distance, hold, leap, leaping, reducedMotion, releaseLight, window],
+    [distance, hold, leap, leaping, reducedMotion, releaseLight, stream, window],
   );
 
   const placeOf = useCallback(
@@ -80,7 +90,7 @@ export function useJump<Row>(
 
   const toStop = useCallback(
     (key: string) =>
-      go(places?.stops[placeOf(key)]?.y ?? null, (animated) => {
+      go(places?.stops[placeOf(key)]?.y ?? null, 'sheet', (animated) => {
         held.current = places === null ? { key, until: Date.now() + HOLDS_MS } : null;
         bring(key, animated);
       }),
@@ -93,7 +103,7 @@ export function useJump<Row>(
 
   const toSurface = useCallback(() => {
     release();
-    go(0, (animated) => list.current?.scrollToOffset({ offset: 0, animated }));
+    go(0, 'climb', (animated) => list.current?.scrollToOffset({ offset: 0, animated }));
   }, [go, list, release]);
 
   const onScrollToIndexFailed = useCallback(
