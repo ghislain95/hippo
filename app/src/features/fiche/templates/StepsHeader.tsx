@@ -6,6 +6,7 @@ import { Pressable } from '@/ui/motion/Pressable';
 import { STROKE_ROOM } from '@/ui/motion/stroke';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import { usePillRadius } from '@/ui/usePillRadius';
 
 import { stepModeTexts, templateTexts } from '../texts';
 import { SectionTitle } from './SectionTitle';
@@ -21,6 +22,7 @@ type Props = {
 /** « Étapes », with « Pas à pas » beside it: a pill, its touch area 44 points high. */
 export function StepsHeader({ label, openLabel, onOpen }: Props) {
   const theme = useTheme();
+  const borderRadius = usePillRadius();
   return (
     <View style={[styles.header, { gap: theme.spacing.sm }]}>
       {/* As much above the title as its stroke takes under it: the pill stays level with it. */}
@@ -42,7 +44,7 @@ export function StepsHeader({ label, openLabel, onOpen }: Props) {
                 gap: theme.spacing.xs,
                 paddingVertical: theme.spacing.xs,
                 paddingHorizontal: theme.spacing.md,
-                borderRadius: theme.radius.pill,
+                borderRadius,
                 backgroundColor: pressed
                   ? theme.colors.border
                   : tint(theme.colors.accent, theme.colors.surface),

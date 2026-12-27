@@ -4,6 +4,7 @@ import { Icon, type IconName } from './Icon';
 import { ThemedText } from './ThemedText';
 import type { TextColorName } from './theme/theme';
 import { useTheme } from './theme/useTheme';
+import { usePillRadius } from './usePillRadius';
 
 type Props = {
   label: string;
@@ -29,6 +30,7 @@ export function useBadgeHeight(): number {
  */
 export function Badge({ label, color, icon, dashed = false }: Props) {
   const theme = useTheme();
+  const borderRadius = usePillRadius();
   return (
     <View
       style={[
@@ -37,7 +39,7 @@ export function Badge({ label, color, icon, dashed = false }: Props) {
           gap: theme.spacing.xs,
           paddingHorizontal: theme.spacing.sm,
           paddingVertical: theme.spacing.xxs,
-          borderRadius: theme.radius.pill,
+          borderRadius,
           borderColor: theme.colors[color],
           borderStyle: dashed ? 'dashed' : 'solid',
           backgroundColor: theme.colors.surface,

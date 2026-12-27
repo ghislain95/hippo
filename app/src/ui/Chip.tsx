@@ -4,6 +4,7 @@ import type { CategoryFill } from '@/ui/colour';
 import { Icon, type IconName } from '@/ui/Icon';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import { usePillRadius } from '@/ui/usePillRadius';
 
 type Props = {
   label: string;
@@ -37,6 +38,7 @@ export function Chip({
   testID,
 }: Props) {
   const theme = useTheme();
+  const borderRadius = usePillRadius();
   const { accent, border, surface, text } = theme.colors;
   const look = selected
     ? { fill: over?.on ?? accent, on: over?.fill ?? theme.onAccent, border: over?.on ?? accent }
@@ -64,7 +66,7 @@ export function Chip({
               gap: theme.spacing.xs,
               paddingHorizontal: theme.spacing.md,
               paddingVertical: theme.spacing.sm,
-              borderRadius: theme.radius.pill,
+              borderRadius,
               borderColor: look.border,
               backgroundColor: pressed && held !== null ? held : look.fill,
               opacity: pressed && held === null ? 0.8 : 1,

@@ -7,6 +7,7 @@ import { FormSection } from '@/ui/FormSection';
 import { Icon } from '@/ui/Icon';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import { usePillRadius } from '@/ui/usePillRadius';
 
 import { createLabel, filingTexts, notFound, takeOutLabel } from '../filingTexts';
 import { MAX_TAGS } from '../tagChoice';
@@ -40,6 +41,7 @@ export function TagChoices({
   disabled,
 }: Props) {
   const theme = useTheme();
+  const borderRadius = usePillRadius();
   const full = chosen.length >= MAX_TAGS;
   const aside = { marginHorizontal: theme.spacing.lg };
   return (
@@ -60,7 +62,8 @@ export function TagChoices({
                     gap: theme.spacing.sm,
                     minHeight: theme.sizes.target,
                     paddingHorizontal: theme.spacing.lg,
-                    borderRadius: theme.radius.pill,
+                    paddingVertical: theme.spacing.sm,
+                    borderRadius,
                     backgroundColor: pressed ? theme.colors.border : theme.colors.surface,
                   },
                 ]}

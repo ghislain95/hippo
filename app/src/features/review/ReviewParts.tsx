@@ -9,6 +9,7 @@ import { CategoryIcon } from '@/ui/CategoryIcon';
 import { Icon } from '@/ui/Icon';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import { usePillRadius } from '@/ui/usePillRadius';
 
 type Props = { entry: ReviewEntry };
 
@@ -77,6 +78,7 @@ export function ReviewMeta({ entry }: Props) {
 /** The tags of an item as chips; nothing without any. */
 export function ReviewTags({ entry }: Props) {
   const theme = useTheme();
+  const borderRadius = usePillRadius();
   return entry.tags.length === 0 ? null : (
     <View style={[styles.row, { gap: theme.spacing.xs }]}>
       {entry.tags.map((tag) => (
@@ -86,7 +88,7 @@ export function ReviewTags({ entry }: Props) {
           style={{
             paddingHorizontal: theme.spacing.sm,
             paddingVertical: theme.spacing.xxs,
-            borderRadius: theme.radius.pill,
+            borderRadius,
             backgroundColor: theme.colors.border,
           }}
         >
