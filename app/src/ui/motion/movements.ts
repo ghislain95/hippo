@@ -16,6 +16,8 @@ export type Curve = readonly [number, number, number, number];
 export const OUT: Curve = [0.23, 1, 0.32, 1];
 /** Goes and comes like the swell: soft at both ends. */
 export const SWELL: Curve = [0.45, 0, 0.55, 1];
+/** Slows down without a rush: what one is to see being done, where `OUT` would be done at once. */
+const SOFT: Curve = [0.25, 0.46, 0.45, 0.94];
 
 /**
  * The movements of the app: one curve and one duration (ms) for each use (motion-foundation design
@@ -34,6 +36,15 @@ export const movements = {
    * 100 ms.
    */
   firstReading: { duration: 400, curve: OUT },
+  /**
+   * A paragraph that takes its ink as it is reached (`Inked`): over the 300 ms of the rest, because it is
+   * seen once, holds nothing, and can be read, at 4.5:1, after a third of it.
+   */
+  ink: { duration: 520, curve: SOFT },
+  /** The ink that goes down over the essential of a fiche, line after line (`InkFall`): once a fiche. */
+  fall: { duration: 620, curve: SOFT },
+  /** A pen that draws a small sign from its left end (`Unrolled`). */
+  trace: { duration: 360, curve: SOFT },
   /**
    * A title that rises from behind its line at an opening: as long as it is seen to come, and it holds
    * nothing.
@@ -59,6 +70,8 @@ export const movements = {
   tide: { duration: 760, curve: [0.32, 0.72, 0, 1] },
   /** The mascot that stretches before it falls asleep, there and back. */
   yawn: { duration: 1_100, curve: SWELL },
+  /** The mascot that looks over an edge, looks around and goes: once a fiche, and it holds nothing. */
+  peek: { duration: 2_600, curve: SWELL },
   /** The neighbours of a tile that make room as its page grows from it, and that come back with it. */
   aside: { duration: 460, curve: OUT },
   /** The blocks of a list that a fast scroll spread, back at their place once it stops. */
@@ -363,6 +376,55 @@ export function yawnOf(wait: number): CSSAnimationProperties {
     animationDuration: duration,
     animationTimingFunction: cubicBezier(...curve),
     animationDelay: wait,
+  };
+}
+
+/** How long the mascot waits before it looks over an edge (ms): what brought it has come to rest. */
+const PEEK_WAIT = 260;
+
+/** How high the frame is that the mascot looks over the edge of, and how far under it it waits, in points. */
+export const PEEK = { height: 76, under: 80 };
+
+/** When the mascot that looks over an edge is gone (ms). */
+export const PEEK_MS = PEEK_WAIT + movements.peek.duration;
+
+/**
+ * The mascot looks over an edge (`MascotPeek`): it comes up from under it, sways while it looks around,
+ * and goes. Its place before and after is under the edge. Reanimated plays the curve at each step.
+ * Never with reduced motion: the caller leaves it out.
+ */
+export function peekOf(): CSSAnimationProperties {
+  const { duration, curve } = movement('peek');
+  const at = (translateY: number, rotate: string) => ({ transform: [{ translateY }, { rotate }] });
+  return {
+    animationName: {
+      from: { ...at(PEEK.under, '6deg'), animationTimingFunction: cubicBezier(...OUT) },
+      '20%': at(4, '-5deg'),
+      '50%': at(8, '4deg'),
+      '78%': at(4, '-3deg'),
+      to: at(PEEK.under, '3deg'),
+    },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...curve),
+    animationDelay: PEEK_WAIT,
+  };
+}
+
+/**
+ * The veil that goes down off a text (`InkFall`), `wait` ms later: from over it to under it. The two ends
+ * are in the same unit, as those of `titleRiseOf`. Never with reduced motion: the caller leaves it out.
+ */
+export function fallOf(wait: number): CSSAnimationProperties {
+  const { duration, curve } = movement('fall');
+  return {
+    animationName: {
+      from: { transform: [{ translateY: '0%' }] },
+      to: { transform: [{ translateY: '100%' }] },
+    },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...curve),
+    animationDelay: wait,
+    animationFillMode: 'backwards',
   };
 }
 

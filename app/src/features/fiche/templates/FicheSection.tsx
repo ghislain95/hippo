@@ -1,4 +1,5 @@
 import type { components } from '@/api/schema.gen';
+import { Inked } from '@/ui/motion/Inked';
 
 import { CodeBlock } from '../CodeBlock';
 import { FicheText } from './FicheText';
@@ -16,14 +17,13 @@ type Props = {
 export function FicheSection({ id, section }: Props) {
   return (
     <Part id={id} title={section.heading}>
-      <FicheText text={section.body} />
+      <Inked>
+        <FicheText text={section.body} />
+      </Inked>
       {(section.code ?? []).map((block, index) => (
-        <CodeBlock
-          key={index}
-          language={block.language}
-          code={block.code}
-          caption={block.caption}
-        />
+        <Inked key={index}>
+          <CodeBlock language={block.language} code={block.code} caption={block.caption} />
+        </Inked>
       ))}
     </Part>
   );

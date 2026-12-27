@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
 import { Button } from '@/ui/Button';
+import { Inked, InkedColumn } from '@/ui/motion/Inked';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -52,16 +53,20 @@ export function TutorialTemplate({ fiche }: { fiche: Fiche }) {
             openLabel={stepModeTexts.tutorialLabel}
             onOpen={stepMode.open}
           />
-          <View style={{ gap: theme.spacing.lg }}>
+          <InkedColumn style={{ gap: theme.spacing.lg }}>
             {steps.map((step, index) => (
-              <TutorialStep key={index} step={step} number={index + 1} />
+              <Inked key={index}>
+                <TutorialStep step={step} number={index + 1} />
+              </Inked>
             ))}
-          </View>
+          </InkedColumn>
         </Anchor>
       )}
       {fiche.expected_result === null ? null : (
         <Part id="expected_result" title={templateTexts.expectedResult}>
-          <FicheText text={fiche.expected_result} />
+          <Inked>
+            <FicheText text={fiche.expected_result} />
+          </Inked>
         </Part>
       )}
       {fiche.troubleshooting.length === 0 ? null : (

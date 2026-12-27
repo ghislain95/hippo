@@ -1,7 +1,8 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { markedCard } from '@/ui/colour';
 import { Icon } from '@/ui/Icon';
+import { Inked, InkedColumn } from '@/ui/motion/Inked';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { FicheText } from './FicheText';
@@ -19,24 +20,25 @@ export function WarningList({ items }: Props) {
   const theme = useTheme();
   const { ground, edge } = markedCard(theme.colors.warning, theme.colors.surface);
   return (
-    <View style={{ gap: theme.spacing.sm }}>
+    <InkedColumn style={{ gap: theme.spacing.sm }}>
       {items.map((item, index) => (
-        <MarkedRow
-          key={index}
-          testID="fiche-warning"
-          mark={<Icon name="exclamationmark.triangle.fill" size="callout" color="warning" />}
-          style={{
-            paddingVertical: theme.spacing.md,
-            paddingHorizontal: theme.spacing.lg,
-            borderRadius: theme.radius.card,
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: edge,
-            backgroundColor: ground,
-          }}
-        >
-          <FicheText text={item} size="callout" />
-        </MarkedRow>
+        <Inked key={index}>
+          <MarkedRow
+            testID="fiche-warning"
+            mark={<Icon name="exclamationmark.triangle.fill" size="callout" color="warning" />}
+            style={{
+              paddingVertical: theme.spacing.md,
+              paddingHorizontal: theme.spacing.lg,
+              borderRadius: theme.radius.card,
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: edge,
+              backgroundColor: ground,
+            }}
+          >
+            <FicheText text={item} size="callout" />
+          </MarkedRow>
+        </Inked>
       ))}
-    </View>
+    </InkedColumn>
   );
 }

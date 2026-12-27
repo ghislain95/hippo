@@ -39,7 +39,8 @@ import { PageFade } from '@/ui/glass/PageFade';
 import { isOpenable } from '@/ui/links';
 import { ClosingWatch } from '@/ui/motion/ClosingWatch';
 import { EntranceScope } from '@/ui/motion/EntranceScope';
-import { RevealScope, useReveals } from '@/ui/motion/Reveal';
+import { InkScope } from '@/ui/motion/Inked';
+import { Reveal, RevealScope, useReveals } from '@/ui/motion/Reveal';
 import { useFollowedScroll, type ScrollDistance } from '@/ui/motion/scroll';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import type { SpokenAction } from '@/ui/menuAccessibility';
@@ -59,6 +60,7 @@ import { FicheFooter } from './FicheFooter';
 import { FicheMenu, type FicheMenuProps } from './FicheMenu';
 import { FicheHeader } from './FicheHeader';
 import { FicheNotices } from './FicheNotices';
+import { FichePeek } from './FichePeek';
 import { ItemImage } from './ItemImage';
 import { ItemText } from './ItemText';
 import { TitleActionsContext } from './ItemTitle';
@@ -245,12 +247,16 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
     barHeight,
     covered,
   });
-  /** What shows of the fiche, for its sections to know which are below it. */
+  /**
+   * What shows of the fiche, for its parts to know which are below it: they are counted from the top of
+   * the content, those under the template too (living-fiche design D4).
+   */
   const measureArea = useCallback(() => {
-    const { height, templateY, insetBottom } = frame();
-    if (height !== null && templateY !== null) {
+    const { height, insetBottom } = frame();
+    // Without waiting for a template: an item without a fiche has titles too, and their strokes.
+    if (height !== null) {
       const under = insetBottom + covered;
-      measure({ top: templateY, height: height - barHeight - under, under });
+      measure({ top: 0, height: height - barHeight - under, under });
     }
     measureStrokes();
   }, [frame, measure, measureStrokes, barHeight, covered]);
@@ -365,25 +371,27 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
               {/* None in a fiche already read: its sections listen to no scroll. */}
               <RevealScope value={plays === true ? reveals : null}>
                 <StrokeScope page={plays === true ? page : null}>
-                  {/* From the review, the zoom of iOS brings the first screen. */}
-                  <EntranceScope
-                    plays={plays === true && Bar === undefined}
-                    entrance="firstReading"
-                  >
-                    <FicheContent
-                      entry={entry}
-                      image={image}
-                      cover={cover}
-                      scrolled={scrolled}
-                      coverStretches={Bar === undefined && !zoomed}
-                      offline={fiche.offline}
-                      actions={actions}
-                      onOpenSheet={openSheet}
-                      percent={position.percent}
-                      onHeaderLayout={onHeaderLayout}
-                      onTemplateLayout={onTemplateLayout}
-                    />
-                  </EntranceScope>
+                  <InkScope position={plays === true ? scrolled : null}>
+                    {/* From the review, the zoom of iOS brings the first screen. */}
+                    <EntranceScope
+                      plays={plays === true && Bar === undefined}
+                      entrance="firstReading"
+                    >
+                      <FicheContent
+                        entry={entry}
+                        image={image}
+                        cover={cover}
+                        scrolled={scrolled}
+                        coverStretches={Bar === undefined && !zoomed}
+                        offline={fiche.offline}
+                        actions={actions}
+                        onOpenSheet={openSheet}
+                        percent={position.percent}
+                        onHeaderLayout={onHeaderLayout}
+                        onTemplateLayout={onTemplateLayout}
+                      />
+                    </EntranceScope>
+                  </InkScope>
                 </StrokeScope>
               </RevealScope>
             </TitleActionsContext.Provider>
@@ -399,6 +407,8 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
       </Animated.ScrollView>
       {/* After the scroll view, which the native screen looks for first. */}
       {floats ? <PageFade height={covered} /> : null}
+      {/* Before the bars, that it comes up from behind. */}
+      <FichePeek ended={position.ended} over={covered} />
       {count === null ? (
         <ReadingProgress
           percent={position.percent}
@@ -545,14 +555,18 @@ const FicheContent = memo(function FicheContent({
       <RequestBlocks entry={entry} offline={offline} />
       <WebSupplement entry={entry} offline={offline} />
       <RelatedFiches entry={entry} offline={offline} />
-      <SectionTitle title={NOTED_BY_YOU} />
+      <Reveal testID="fiche-noted">
+        <SectionTitle title={NOTED_BY_YOU} />
+      </Reveal>
       <Annotations
         annotations={item.annotations}
         onEdit={() => onOpenSheet(annotationsHref(item.id))}
       />
       <ItemText item={item} onEdit={() => onOpenSheet(noteHref(item.id))} />
       {opensOriginal || machineTexts !== null ? (
-        <SectionTitle title={originalTexts.heading} />
+        <Reveal testID="fiche-original">
+          <SectionTitle title={originalTexts.heading} />
+        </Reveal>
       ) : null}
       {item.url !== null && opensOriginal ? <OpenOriginal url={item.url} /> : null}
       {machineTexts === null ? null : (

@@ -3,6 +3,7 @@ import { Linking, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
 import { Button } from '@/ui/Button';
+import { Inked } from '@/ui/motion/Inked';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -47,12 +48,16 @@ export function PlaceTemplate({ fiche }: { fiche: Fiche }) {
       )}
       {fiche.best_time === null ? null : (
         <Part id="best_time" title={templateTexts.bestTime}>
-          <ThemedText selectable>{fiche.best_time}</ThemedText>
+          <Inked>
+            <ThemedText selectable>{fiche.best_time}</ThemedText>
+          </Inked>
         </Part>
       )}
       {fiche.website === null ? null : (
         <Part id="website" title={templateTexts.website}>
-          <FicheLink link={fiche.website} />
+          <Inked>
+            <FicheLink link={fiche.website} />
+          </Inked>
         </Part>
       )}
     </>

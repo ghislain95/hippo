@@ -116,6 +116,12 @@ export type ReadingPosition = {
    * state: a scroll draws only what reads it (design D7 of fiche-redesign).
    */
   percent: Live<number>;
+  /**
+   * Whether the user has reached the end of the fiche, by reading it: neither by a jump nor by « Lu ».
+   * Never of a fiche already read when it was opened, nor while nothing is recorded (living-fiche design
+   * D8).
+   */
+  ended: Live<boolean>;
   /** « Reprendre à N % », while offered (RG-76). */
   offer: number | null;
   acceptOffer: () => void;
@@ -205,6 +211,9 @@ export function useReadingPosition(
   /** The percentage measured, on the fiche analysed at `on`: a fiche replaced shows its own. */
   const measured = useRef<{ percent: number; on: string } | null>(null);
   const [percent] = useState(() => createLive(0));
+  const [ended] = useState(() => createLive(false));
+  /** Not read yet when it was opened, or analysed: its end is still to be reached. */
+  const toFinish = useRef(false);
   useLayoutEffect(() => {
     const mine = measured.current;
     percent.set(
@@ -273,6 +282,7 @@ export function useReadingPosition(
       return;
     }
     last.current = opening.progress;
+    toFinish.current = opening.status !== 'read';
     if (opening.status === 'to_read') {
       // Rejects only when the copy is unavailable: the screen already says so.
       writes.startReading(itemId, opening.analyzedAt).catch(() => undefined);
@@ -291,7 +301,9 @@ export function useReadingPosition(
     mode.current = { kind: 'still' };
     left.current = null;
     last.current = reading?.progress ?? null;
-  }, [analyzedAt, reading]);
+    toFinish.current = reading !== null && reading.status !== 'read';
+    ended.set(false);
+  }, [analyzedAt, reading, ended]);
 
   /** Leaving (focus lost, unmount) or going to the background: the position, or 1 when short. */
   const leave = useCallback(
@@ -404,7 +416,12 @@ export function useReadingPosition(
     }
     const { value } = position;
     current.current = value;
-    show(Math.round(value * 100));
+    const percentNow = Math.round(value * 100);
+    show(percentNow);
+    // Recorded, it makes the fiche « Lu »: its end comes once, today and later.
+    if (percentNow === 100 && toFinish.current && recording.current) {
+      ended.set(true);
+    }
     const passes = (threshold: number) => value >= threshold && (last.current ?? 0) < threshold;
     // At once, the screens told: its end is reached, or its place is kept from now on, so that what is
     // under the fiche is up to date before it closes (RG-75, RG-101). Upwards only, as for the timer.
@@ -514,6 +531,7 @@ export function useReadingPosition(
 
   return {
     percent,
+    ended,
     offer,
     acceptOffer,
     dismissOffer: () => setOfferClosed(true),

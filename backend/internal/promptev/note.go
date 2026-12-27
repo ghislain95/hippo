@@ -58,10 +58,10 @@ func (c Case) captureNote() string {
 	return strings.TrimSpace(c.Input.UserNote)
 }
 
-// mayAsk tells whether the capture note of c may ask for a search or a comparison: that of an image, or of
-// a link whose content was read (RG-158).
+// mayAsk tells whether the capture note of c may ask for a search or a comparison: that of an image, of a
+// link whose content was read, or of a post of Reddit with its shared preview (RG-158).
 func (c Case) mayAsk() bool {
-	return c.captureNote() != "" && (c.Input.Kind == capture.KindImage || sourceOf(c).HasText())
+	return c.captureNote() != "" && (c.Input.Image != "" || sourceOf(c).HasText())
 }
 
 // checkNoteExpected refuses expectations about the note that no answer could pass, or that check nothing.
@@ -81,9 +81,9 @@ func (c Case) checkNoteExpected() error {
 	case len(e.Noted) > 0 && c.captureNote() == "":
 		return errors.New("noted: the case has no capture note")
 	case len(e.Searched) > 0 && !c.mayAsk():
-		return errors.New("searched: only the capture note of an image, or of a link whose content was read, asks for a search")
+		return errors.New("searched: only the capture note of an image, of a link whose content was read or of a shared preview asks for a search")
 	case len(e.ComparedWith) > 0 && !c.mayAsk():
-		return errors.New("compared_with: only the capture note of an image, or of a link whose content was read, asks for a comparison")
+		return errors.New("compared_with: only the capture note of an image, of a link whose content was read or of a shared preview asks for a comparison")
 	case len(e.SearchMustNotContain) > 0 && len(e.Searched) == 0:
 		return errors.New("search_must_not_contain: no search is expected without searched")
 	case len(e.ComparedMustNotContain) > 0 && len(e.ComparedWith) == 0:
@@ -102,7 +102,7 @@ func (c Case) checkNoteExpected() error {
 
 // keptRequests returns the search and the comparison of a that the guards of Hippo let through. The title
 // tells a sentence copied from the page, but proves nothing of a question, as in production, where the AI
-// may have written it. The label of an image is no text: what a says of it tells its numbers.
+// may have written it. The label of an image or of a preview is no text: what a says of it tells its numbers.
 func (c Case) keptRequests(a Answer) (search, compare string, err error) {
 	if !c.mayAsk() {
 		return "", "", nil
@@ -114,7 +114,7 @@ func (c Case) keptRequests(a Answer) (search, compare string, err error) {
 		return "", "", nil
 	}
 	web := factcheck.Asking{Note: in.UserNote, Request: factcheck.RequestOf(factcheck.RequestWeb, request), Sources: texts}
-	if in.Kind == capture.KindImage {
+	if !sourceOf(c).HasText() {
 		fiche, err := analysis.SearchText(a.Fiche)
 		if err != nil {
 			return "", "", err

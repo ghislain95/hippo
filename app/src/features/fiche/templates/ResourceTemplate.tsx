@@ -1,6 +1,5 @@
-import { View } from 'react-native';
-
 import type { components } from '@/api/schema.gen';
+import { Inked, InkedColumn } from '@/ui/motion/Inked';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -42,21 +41,25 @@ export function ResourceTemplate({ fiche }: { fiche: Fiche }) {
       )}
       {fiche.when_to_use === null ? null : (
         <Part id="when_to_use" title={templateTexts.whenToUse}>
-          <ThemedText selectable>{fiche.when_to_use}</ThemedText>
+          <Inked>
+            <ThemedText selectable>{fiche.when_to_use}</ThemedText>
+          </Inked>
         </Part>
       )}
       {fiche.alternatives.length === 0 ? null : (
         <Part id="alternatives" title={templateTexts.alternatives}>
-          <View style={{ gap: theme.spacing.sm }}>
+          <InkedColumn style={{ gap: theme.spacing.sm }}>
             {fiche.alternatives.map((alternative, index) => (
-              <BulletRow key={index}>
-                <ThemedText selectable>
-                  <ThemedText weight="bold">{alternative.name}</ThemedText>
-                  {isShown(alternative.note) ? alternativeNote(alternative.note) : null}
-                </ThemedText>
-              </BulletRow>
+              <Inked key={index}>
+                <BulletRow>
+                  <ThemedText selectable>
+                    <ThemedText weight="bold">{alternative.name}</ThemedText>
+                    {isShown(alternative.note) ? alternativeNote(alternative.note) : null}
+                  </ThemedText>
+                </BulletRow>
+              </Inked>
             ))}
-          </View>
+          </InkedColumn>
         </Part>
       )}
     </>

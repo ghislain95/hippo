@@ -24,6 +24,7 @@ import { PortionsControl } from './PortionsControl';
 import { SectionTitle } from './SectionTitle';
 import { StepIngredients } from './StepIngredients';
 import type { StepPage } from './StepMode';
+import { StepStroke } from './StepStroke';
 import { TextList } from './TextList';
 
 type Tutorial = components['schemas']['FicheTutorial'];
@@ -135,9 +136,12 @@ function RecipeStep({
           {stepsPortionsText(portions)}
         </ThemedText>
       )}
-      <ThemedText size="callout" weight="bold" color="accent">
-        {stepLabel(number)}
-      </ThemedText>
+      <View>
+        <ThemedText size="callout" weight="bold" color="accent">
+          {stepLabel(number)}
+        </ThemedText>
+        <StepStroke />
+      </View>
       <FicheText text={step} size={large ? 'subheading' : 'heading'} editsOf={editsOf} />
       <StepIngredients step={step} ingredients={ingredients} factor={factor} />
     </>
@@ -149,9 +153,12 @@ function TutorialStep({ step: { title, body, code = [] } }: { step: Tutorial['st
   const large = useAccessibilityTextSize();
   return (
     <>
-      <Title size={large ? 'subheading' : 'heading'} accessibilityRole="header">
-        {title}
-      </Title>
+      <View>
+        <Title size={large ? 'subheading' : 'heading'} accessibilityRole="header">
+          {title}
+        </Title>
+        <StepStroke />
+      </View>
       <FicheText text={body} size="subheading" />
       {code.map((block, index) => (
         <CodeBlock

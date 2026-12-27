@@ -407,6 +407,26 @@ func TestRequestThatMayNotLeave(t *testing.T) {
 		e.wantAsked(t, e.userID, id, "web not_sent "+searchPrice, "compare not_sent Parlotte")
 	})
 
+	t.Run("A post of Reddit is asked about once its shared preview is read", func(t *testing.T) {
+		e := newResultsEnv(t)
+		note := ptr("Cherche le prix. Compare avec Parlotte.")
+		with, without := e.post(t, e.userID, 1, note, imagetest.PNG(8, 8)), e.barePost(t, e.userID, 2, note)
+		in := tipInput(e.categoryID(t, e.userID, "Dev")).with("title", "Fictor 4200, le boîtier").
+			requesting("Quel est le prix du Fictor 4200 ?", "Parlotte")
+		b := e.sent(t, e.userID, e.newBatch(), with, without)
+		e.apply(t, b, valid(t, with, in), valid(t, without, in))
+		e.wantAsked(t, e.userID, with, "web waiting Quel est le prix du Fictor 4200 ?", "compare waiting Parlotte")
+		e.wantAsked(t, e.userID, without, "web not_sent Quel est le prix du Fictor 4200 ?", "compare not_sent Parlotte")
+	})
+
+	t.Run("A text in a shared preview asks nothing", func(t *testing.T) {
+		e := newResultsEnv(t)
+		id := e.post(t, e.userID, 1, ptr("À lire ce week-end"), imagetest.PNG(8, 8))
+		b := e.sent(t, e.userID, e.newBatch(), id)
+		e.apply(t, b, valid(t, id, tipInput(e.categoryID(t, e.userID, "Dev")).requesting(searchPrice, "Parlotte")))
+		e.wantAsked(t, e.userID, id)
+	})
+
 	t.Run("the numbers that the AI read of an image may leave", func(t *testing.T) {
 		e := newResultsEnv(t)
 		id, _ := e.image(t, e.userID, imagetest.PNG(8, 8), "image/png", ptr("Cherche le prix"))

@@ -2,7 +2,7 @@
 
 - **Version** : 2 (`prompt_version = 2`)
 - **Modèle** : le modèle d'analyse (`ANALYSIS_MODEL`, Claude Haiku 5.5), en appel direct, sans réflexion
-- **Utilisé par** : la comparaison que la note de capture d'un lien ou d'une image publics demande (RG-158), une autre fiche par appel, trois au plus
+- **Utilisé par** : la comparaison que la note de capture d'un lien ou d'une image publics demande, publication Reddit avec son aperçu comprise (RG-158), une autre fiche par appel, trois au plus
 - **Sortie** : un appel obligatoire de l'outil [`compare_fiches`](compare.schema.json)
 
 La requête, les contrôles du code et les paires d'essai sont décrits dans le [README du dossier](README.md).

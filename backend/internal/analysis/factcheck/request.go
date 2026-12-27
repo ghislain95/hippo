@@ -187,8 +187,9 @@ type Asking struct {
 	Note    string   // the capture note
 	Request string   // its passages of one kind, as RequestOf gives them
 	Sources []string // the content of the item, never a title that the AI may have written: it read the note
-	// Read are the texts that the AI wrote of an image, which has no other. The AI read the note too: they
-	// tell the numbers of the image, never that a word of the note may leave.
+	// Read are the texts that the AI wrote of an image, or of the shared preview of a post, which has no
+	// other. The AI read the note too: they tell the numbers of the image, never that a word of the note may
+	// leave.
 	Read []string
 }
 

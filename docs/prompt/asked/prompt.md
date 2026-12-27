@@ -2,7 +2,7 @@
 
 - **Version** : 1 (`prompt_version = 1`)
 - **Modèle** : le modèle d'analyse (`ANALYSIS_MODEL`, Claude Haiku 5.5), en appel direct, avec réflexion (`effort: medium`)
-- **Utilisé par** : la recherche que la note de capture d'un lien ou d'une image publics demande (RG-158), après leur analyse
+- **Utilisé par** : la recherche que la note de capture d'un lien ou d'une image publics demande, publication Reddit avec son aperçu comprise (RG-158), après leur analyse
 - **Sortie** : du texte qui cite ses pages, une phrase par ligne, ou le seul mot `RIEN`
 
 La requête, les contrôles du code et les cas d'essai sont décrits dans le [README du dossier](README.md).

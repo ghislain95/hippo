@@ -61,9 +61,9 @@ jest.mock('@/ui/motion/Reveal', () => {
       return useMemo(
         () => ({
           ...reveals,
-          placed: (...[part, place]: Placed) => {
+          placed: (...[part, place, column]: Placed) => {
             mockParts.set(part, place);
-            reveals.placed(part, place);
+            reveals.placed(part, place, column);
           },
           measure: (area: RevealModule.VisibleArea) => {
             mockAreas.push(area);
@@ -398,9 +398,10 @@ describe('The sections of a fiche enter when the scroll reaches them', () => {
     await layOutSix();
     await layOutSections({ note: 4_200 });
 
-    // 675 points show: the template starts at 200, its second section at 800.
-    expect(mockAreas.at(-1)).toEqual({ top: 200, height: 675, under: 83 });
-    expect(waiting()).toEqual([600, 1_200, 1_800, 2_400, 3_000]);
+    // 675 points show: the template starts at 200, its second section at 800. The parts are counted from
+    // the top of the content: what is under the template is not in it.
+    expect(mockAreas.at(-1)).toEqual({ top: 0, height: 675, under: 83 });
+    expect(waiting()).toEqual([600, 1_200, 1_800, 2_400, 3_000, 4_200]);
   });
 
   test('the steps of a recipe wait as any section', async () => {
@@ -420,7 +421,7 @@ describe('The sections of a fiche enter when the scroll reaches them', () => {
       nativeEvent: { layout: { x: 0, y: 700, width: 402, height: 90 } },
     });
 
-    expect(mockAreas.at(-1)).toEqual({ top: 200, height: 675 - 90, under: 83 + 90 });
+    expect(mockAreas.at(-1)).toEqual({ top: 0, height: 675 - 90, under: 83 + 90 });
   });
 
   test('the fiche may be laid out before the screen that shows it', async () => {
@@ -431,7 +432,7 @@ describe('The sections of a fiche enter when the scroll reaches them', () => {
       nativeEvent: { layout: { x: 0, y: 0, width: 402, height: 800 } },
     });
 
-    expect(mockAreas.at(-1)).toEqual({ top: 200, height: 800 - 116 - 83, under: 83 });
+    expect(mockAreas.at(-1)).toEqual({ top: 0, height: 800 - 116 - 83, under: 83 });
   });
 
   test('once the user scrolls, nothing more is hidden', async () => {
