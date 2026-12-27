@@ -16,9 +16,9 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided by 
 
 ## 3. « Ta veille »
 
-- [ ] 3.1 Failing tests, pure: `placeAt`, the weights and their places.
-- [ ] 3.2 Failing tests on the screen: the scenarios of « The topics are cards in their colour » and « The weight of a topic is set by the finger on its card ».
-- [ ] 3.3 `useWeight`, `gauge.ts`, `useGaugePan`, `WeightGauge`, `TopicCard`, `ProposedTopics` (D3, D4).
+- [x] 3.1 Failing tests, pure: `placeAt`, the weights and their places.
+- [x] 3.2 Failing tests on the screen: the scenarios of « The topics are cards in their colour » and « The weight of a topic is set by the finger on its card ».
+- [x] 3.3 `useWeight`, `gauge.ts`, `useGaugePan`, `WeightGauge`, `TopicCard`, `ProposedTopics` (D3, D4).
 
 ## 4. The card of a proposal
 

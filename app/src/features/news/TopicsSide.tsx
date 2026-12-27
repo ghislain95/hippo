@@ -1,6 +1,8 @@
 import { useRouter } from 'expo-router';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { categoryFill } from '@/ui/colour';
 import { RowGroup } from '@/ui/RowGroup';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -8,96 +10,146 @@ import { useTheme } from '@/ui/theme/useTheme';
 import { ActionRow } from './ActionRow';
 import { proposedTopics, sourceGroups, type NewsChoices, type NewsTopic } from './choices';
 import { EmptyRow } from './EmptyRow';
+import { FilledCard } from './FilledCard';
 import { GENERAL_LOOK, lookOf } from './looks';
-import { NewsRow } from './NewsRow';
+import { ProposedCard } from './ProposedCard';
 import { costText, failingCount, newsTexts, sourceCount, spoken } from './texts';
-import { TopicIcon } from './TopicIcon';
+import { WeightGauge } from './WeightGauge';
 
 type Props = { choices: NewsChoices; editable: boolean };
 
-/** The words of a topic are read in full on its page: here, how they start. */
-const WORDS_LINES = 1;
 /** How many sources tell what a proposal is about. */
 const EXAMPLES = 3;
 
-/** The side « Thèmes »: the general news, the topics followed, those proposed, what it costs. */
+/**
+ * The side « Thèmes » (news-screens design D3): the general news and the topics followed, each a card in
+ * its colour, those proposed, paler, then what it costs.
+ */
 export function TopicsSide({ choices, editable }: Props) {
   const router = useRouter();
-  const { general, failing } = sourceGroups(choices);
-  const generalFailing = failing.filter(({ section }) => section === 'general').length;
-  const generalWarning = generalFailing === 0 ? null : failingCount(generalFailing);
+  const { topics } = choices;
   return (
     <>
-      <RowGroup title={newsTexts.news}>
-        <NewsRow
-          name={newsTexts.general}
-          caption={sourceCount(general.length)}
-          state={generalWarning}
-          alert
-          label={spoken(newsTexts.general, sourceCount(general.length), generalWarning)}
-          leading={<TopicIcon {...GENERAL_LOOK} />}
-          onPress={() => router.navigate('/news/general')}
-        />
-      </RowGroup>
-      <RowGroup title={newsTexts.followed} footnote={newsTexts.perMorning}>
-        {choices.topics.length === 0 ? <EmptyRow text={newsTexts.noTopic} /> : null}
-        {choices.topics.map((topic) => (
-          <TopicRow key={topic.id} topic={topic} />
+      <Cards title={newsTexts.news}>
+        <GeneralCard choices={choices} />
+      </Cards>
+      <Cards title={newsTexts.followed} footnote={newsTexts.perMorning}>
+        {topics.length === 0 ? (
+          <RowGroup>
+            <EmptyRow text={newsTexts.noTopic} />
+          </RowGroup>
+        ) : null}
+        {topics.map((topic, index) => (
+          <TopicCard key={topic.id} topic={topic} editable={editable} order={index + 1} />
         ))}
-        <ActionRow
-          label={newsTexts.create}
-          icon="plus"
-          disabled={!editable}
-          onPress={() => router.navigate('/news-topic')}
-        />
-      </RowGroup>
-      <Proposals choices={choices} editable={editable} />
+        <RowGroup>
+          <ActionRow
+            label={newsTexts.create}
+            icon="plus"
+            disabled={!editable}
+            onPress={() => router.navigate('/news-topic')}
+          />
+        </RowGroup>
+      </Cards>
+      <Proposals choices={choices} editable={editable} after={topics.length + 1} />
       <Cost choices={choices} />
     </>
   );
 }
 
-function TopicRow({ topic }: { topic: NewsTopic }) {
-  const router = useRouter();
+/** What is under a title of the side, a card or a group under the other. */
+function Cards({
+  title,
+  footnote,
+  children,
+}: {
+  title: string;
+  footnote?: string;
+  children: ReactNode;
+}) {
+  const theme = useTheme();
   return (
-    <NewsRow
-      name={topic.name}
-      caption={topic.text}
-      captionLines={WORDS_LINES}
-      label={spoken(topic.name, sourceCount(topic.feed_ids.length))}
-      leading={<TopicIcon {...lookOf(topic.key)} />}
-      onPress={() =>
-        router.navigate({ pathname: '/news/topic/[id]', params: { id: String(topic.id) } })
-      }
+    <View style={{ gap: theme.spacing.md }}>
+      <RowGroup title={title} />
+      {children}
+      {footnote === undefined ? null : <RowGroup footnote={footnote} />}
+    </View>
+  );
+}
+
+function GeneralCard({ choices }: { choices: NewsChoices }) {
+  const router = useRouter();
+  const { general, failing } = sourceGroups(choices);
+  const count = failing.filter(({ section }) => section === 'general').length;
+  const alert = count === 0 ? null : failingCount(count);
+  const sources = sourceCount(general.length);
+  return (
+    <FilledCard
+      testID="general-card"
+      id={0}
+      symbol={GENERAL_LOOK.symbol}
+      colours={categoryFill(GENERAL_LOOK.colour)}
+      name={newsTexts.general}
+      caption={sources}
+      alert={alert}
+      label={spoken(newsTexts.general, sources, alert)}
+      onPress={() => router.navigate('/news/general')}
+      order={0}
     />
   );
 }
 
-function Proposals({ choices, editable }: Props) {
+type TopicProps = { topic: NewsTopic; editable: boolean; order: number };
+
+/** A topic followed: it opens its page, and its weight is set on it (RG-141). */
+function TopicCard({ topic, editable, order }: TopicProps) {
+  const router = useRouter();
+  const { symbol, colour } = lookOf(topic.key);
+  const colours = categoryFill(colour);
+  const sources = sourceCount(topic.feed_ids.length);
+  return (
+    <FilledCard
+      testID="topic-card"
+      id={topic.id}
+      symbol={symbol}
+      colours={colours}
+      name={topic.name}
+      caption={sources}
+      words={topic.text}
+      label={spoken(topic.name, sources)}
+      onPress={() =>
+        router.navigate({ pathname: '/news/topic/[id]', params: { id: String(topic.id) } })
+      }
+      order={order}
+    >
+      <WeightGauge topic={topic} editable={editable} colours={colours} />
+    </FilledCard>
+  );
+}
+
+function Proposals({ choices, editable, after }: Props & { after: number }) {
+  const theme = useTheme();
   const router = useRouter();
   const proposals = proposedTopics(choices);
   if (proposals.length === 0) {
     return null;
   }
   return (
-    <RowGroup title={newsTexts.proposed}>
-      {proposals.map(({ key, name, feeds }) => {
-        const examples = feeds.slice(0, EXAMPLES).map((feed) => feed.name);
-        return (
-          <NewsRow
+    <Cards title={newsTexts.proposed}>
+      <View style={[styles.proposals, { gap: theme.spacing.md }]}>
+        {proposals.map(({ key, name, feeds }, index) => (
+          <ProposedCard
             key={key}
+            look={lookOf(key)}
             name={name}
-            caption={examples.length === 0 ? null : examples.join(', ')}
-            label={spoken(name, ...examples)}
-            hint={newsTexts.proposedHint}
-            leading={<TopicIcon {...lookOf(key)} />}
-            trailing="plus"
+            examples={feeds.slice(0, EXAMPLES).map((feed) => feed.name)}
             disabled={!editable}
             onPress={() => router.navigate({ pathname: '/news-topic', params: { key } })}
+            order={after + index}
           />
-        );
-      })}
-    </RowGroup>
+        ))}
+      </View>
+    </Cards>
   );
 }
 
@@ -127,5 +179,9 @@ function Cost({ choices }: { choices: NewsChoices }) {
 const styles = StyleSheet.create({
   cost: {
     justifyContent: 'center',
+  },
+  proposals: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
   },
 });
