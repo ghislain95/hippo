@@ -26,6 +26,7 @@ import { focusLater } from '@/ui/useFocusWhen';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { stepModeTexts } from '../texts';
+import { StepShownContext } from './StepStroke';
 
 /** The tag of the screen kept awake: only this mode holds it (design D2). */
 const KEEP_AWAKE_TAG = 'hippo-cooking';
@@ -135,8 +136,12 @@ function Pages({ pages, at, onPage, onClose, onDone }: Content) {
   const [turns, setTurns] = useState(0);
   useEffect(() => (turns === 0 ? undefined : focusLater(() => title.current)), [turns]);
 
+  /** The pages it was on, by their rank: what is drawn once in a page is there when it comes back. */
+  const [left, setLeft] = useState<ReadonlySet<number>>(() => new Set());
+
   const show = (next: number) => {
     if (next !== page) {
+      setLeft(new Set(left).add(page));
       setChosen(next);
       onPage(next);
     }
@@ -234,7 +239,9 @@ function Pages({ pages, at, onPage, onClose, onDone }: Content) {
                 paddingVertical: theme.spacing.xl,
               }}
             >
-              {draw()}
+              <StepShownContext.Provider value={index === page || left.has(index)}>
+                {draw()}
+              </StepShownContext.Provider>
             </ScrollView>
           ),
         )}

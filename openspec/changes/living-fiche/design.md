@@ -47,9 +47,9 @@ A mapper of Reanimated runs each time a value it reads changes. Two hundred para
 
 ### D3 — What a paragraph is
 
-A text of a section; a row of a list, its bullet with it; a step, whole; an ingredient; a warning, its box with it; a link; a block of code. Under the fiche: a sentence with its sites, a row of a table, a linked fiche with its « Retirer », what the note asked, the text of the annotations and of the note.
+A text of a section; a row of a list, its bullet with it; a step, whole; an ingredient; a warning, its box with it; a link; a block of code. Under the fiche: a sentence with its sites, the head of a table and each of its rows, a linked fiche with its « Retirer », what the note asked, the text of the annotations and of the note.
 
-Never pale by themselves: titles, buttons, the box around a list, « Retirer » under a whole block, and the first screen, which arrives.
+Never pale by themselves: the titles of the sections and of the blocks, the buttons that stand alone, the box around a list, « Retirer » under a whole block, and the first screen, which arrives.
 
 `FallbackTemplate` has no section: each member of the root is an `InkedReveal`, without a title.
 
@@ -88,14 +88,15 @@ The room: a band is at most 176 points high (440 / 2.5) and its curves glide by 
 `Unrolled` (`ui/motion/`) shows a small drawing from its left end to its right when `there` turns true, and takes it back when it turns false: a frame that slides one way, the drawing the other, by a CSS transition (`trace`, 360 ms). A state, not a story: drawn for the first time already `there`, it is whole, and nothing has to be remembered. It has two users.
 
 - **The check of the ring.** `ReadingBar` gives it to `ProgressRing` as its child, which it already takes; `there` is 100 %. Not in the round bar, whose middle has the icon of the « Sommaire ».
-- **The stroke of a step.** `StepMode` keeps which pages were shown, and says it around each page; the pages two away are not drawn, so the page itself could not remember.
+- **The stroke of a step.** `StepMode` keeps which pages it has left, and says around each page whether it is or was the one shown; the pages two away are not drawn, so the page itself could not remember.
 
 ### D8 — The mascot looks over the bar
 
 `MascotPeek` (`ui/art/`): a frame of 104 by 76 points that cuts, 32 points from the right (its middle is the one of the mock-up, whose 80 points would cut its lean), its foot on the upper edge of what floats; in it the mascot `awake`, 150 high, given one CSS animation (`peekOf`, 2 600 ms after 260), the five stops of the mock-up. Its rest is out of the frame, below: if the animation does not start, nothing is seen. `moves` is false: its body does not undulate and its eye does not blink, for a head seen two seconds.
 
-- `FichePeek` (`features/fiche/`) decides. It listens to the percentage of the reading, which only what the user reads changes, never a jump: the end is 100 %. It is drawn again alone. The first time, it shows `MascotPeek`, notes the fiche beside those opened (`openedFiches`, by its analysis), and takes it away once it has gone.
-- « Once a fiche » holds after a restart: the end of a fiche makes it « Lu » (RG-75), and a fiche « Lu » when it is opened has no mascot. Forced « Non lu », it is read again, and so is its end.
+- **Who knows the end.** `useReadingPosition` tells it by `ended`, beside the percentage and not from it: a sync may also bring the percentage to 100, a jump never does. It turns true once, when a scroll that counts as reading reaches 100 %, only in a fiche that was not « Lu » when it was opened, or when another analysis came (it keeps the status, RG-62), and only while the reading is recorded: an item opened before its analysis, or marked « Non lu » while it is open, would have its end again later.
+- `FichePeek` (`features/fiche/`) listens to it, shows `MascotPeek`, and takes it away once it has gone. It is drawn again alone: the fiche is not.
+- « Once a fiche » needs no memory of its own: the end of a fiche makes it « Lu » (RG-75), which the copy holds at once, and a fiche « Lu » when it is opened has no mascot, today or after a restart. Forced « Non lu », it is read again, and so is its end.
 - Its place is the height `FloatingBar` tells, the one the offer to resume and the messages already stand on. The offer has gone by then: the first scroll takes it away.
 
 ### D9 — « Pas à pas » has nothing pale

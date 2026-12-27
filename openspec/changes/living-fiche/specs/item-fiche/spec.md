@@ -171,7 +171,7 @@ At the first reading of a fiche, « Cherché à ta demande », « Comparé à ta
 ### Requirement: The end of a fiche is told by its ring and by the mascot
 When the reading reaches the end of a fiche, its ring closes and SHALL draw a check in the reading bar, from left to right in 360 ms; the check goes if the user scrolls back up, as the ring opens. The first time the end of a fiche is reached, the mascot SHALL look over the bar at its bottom, or over the lower edge of the screen without one, sway and go, in less than 3 seconds, then leave nothing behind.
 
-The mascot MUST NOT come in a fiche already finished or marked as read when it was opened, a second time in the same fiche, for a fiche whose end shows without scrolling, when the « Sommaire » leads to the end, with reduced motion, nor at the accessibility text sizes. It takes no touch and says nothing: the percentage of the bar and « Lu ✓ » say the end. With reduced motion the check SHALL be there at once (RG-75, RG-149, ADR-0051, ADR-0056).
+The mascot MUST NOT come in a fiche already finished or marked as read when it was opened, a second time in the same fiche, for a fiche whose end shows without scrolling, when the « Sommaire » leads to the end, while the reading is not recorded (an item opened before its analysis, or marked « Non lu » while it is open), with reduced motion, nor at the accessibility text sizes. It takes no touch and says nothing: the percentage of the bar and « Lu ✓ » say the end. With reduced motion the check SHALL be there at once (RG-75, RG-149, ADR-0051, ADR-0056).
 
 #### Scenario: The mascot looks over the bar once
 - **GIVEN** a fiche to read with a reading bar

@@ -61,6 +61,7 @@ import { FicheFooter } from './FicheFooter';
 import { FicheMenu, type FicheMenuProps } from './FicheMenu';
 import { FicheHeader } from './FicheHeader';
 import { FicheNotices } from './FicheNotices';
+import { FichePeek } from './FichePeek';
 import { ItemImage } from './ItemImage';
 import { ItemText } from './ItemText';
 import { TitleActionsContext } from './ItemTitle';
@@ -406,6 +407,8 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
       </Animated.ScrollView>
       {/* After the scroll view, which the native screen looks for first. */}
       {floats ? <PageFade height={covered} /> : null}
+      {/* Before the bars, that it comes up from behind. */}
+      <FichePeek ended={position.ended} over={covered} />
       {count === null ? (
         <ReadingProgress
           percent={position.percent}

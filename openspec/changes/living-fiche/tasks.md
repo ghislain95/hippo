@@ -26,19 +26,19 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided »)
 
 ## 5. The end, and « Pas à pas »
 
-- [ ] 5.1 Failing tests: the seven scenarios of « The end of a fiche is told by its ring and by the mascot ».
-- [ ] 5.2 The check in `ReadingBar`; `FichePeek`, the memory of `openedFiches`.
-- [ ] 5.3 Failing tests: the three scenarios of `step-by-step`; `StepMode`, `stepPages`.
-- [ ] 5.4 « Nothing that lived has left the fiche »: the first screen in turn, the sections, the titles, the strokes, the cover that stretches, the ring, the title that slides in the bar, on one screen.
+- [x] 5.1 Failing tests: the seven scenarios of « The end of a fiche is told by its ring and by the mascot ».
+- [x] 5.2 The check in `ReadingBar`; `ended` of `useReadingPosition`, `FichePeek`.
+- [x] 5.3 Failing tests: the three scenarios of `step-by-step`; `StepMode`, `stepPages`.
+- [x] 5.4 « Nothing that lived has left the fiche »: the first screen in turn, the sections, the titles, the strokes, the cover that stretches, the ring, the title that slides in the bar, on one screen.
 
 ## 6. Documentation
 
-- [ ] 6.1 `docs/glossary.md` (the places of « Mascotte », « Encre du paragraphe »), `docs/dev/conventions-app.md` (« Mouvement »: table of movements, bricks), `docs/spec-v1.md` (fiche), `docs/dev/testing.md` if a helper is added.
+- [x] 6.1 `docs/glossary.md` (the places of « Mascotte », « Encre du paragraphe »), `docs/dev/conventions-app.md` (« Mouvement »: table of movements, bricks), `docs/spec-v1.md` (fiche), `docs/dev/testing.md` if a helper is added.
 - [ ] 6.2 `docs/backlog.md` (E10-17) at the archive only.
 
 ## 7. Integration checks
 
 - [ ] 7.1 The whole suite of the app once, then what is left of `make check`.
-- [ ] 7.2 `code-reviewer`, `/web-design-guidelines` and `/review-animations`, findings settled.
+- [x] 7.2 `code-reviewer`, `/web-design-guidelines` and `/review-animations`, findings settled.
 - [ ] 7.3 `/opsx:verify`: every scenario of the deltas named by a test.
 - [ ] 7.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
