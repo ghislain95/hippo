@@ -1,6 +1,7 @@
 import { memo, useMemo } from 'react';
-import { View, type LayoutChangeEvent } from 'react-native';
+import type { LayoutChangeEvent } from 'react-native';
 
+import { RevealColumn } from '@/ui/motion/Reveal';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { ExtraSections } from './ExtraSections';
@@ -29,10 +30,10 @@ export const FicheTemplate = memo(function FicheTemplate({
   const theme = useTheme();
   const choice = useMemo(() => templateFor(fiche), [fiche]);
   return (
-    <View testID="fiche-template" onLayout={onLayout} style={{ gap: theme.spacing.xl }}>
+    <RevealColumn testID="fiche-template" onLayout={onLayout} style={{ gap: theme.spacing.xl }}>
       <ChosenTemplate choice={choice} {...context} />
       <ExtraSections sections={extraSectionsOf(choice)} />
-    </View>
+    </RevealColumn>
   );
 });
 

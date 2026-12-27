@@ -4,6 +4,7 @@ import { BarControl } from '@/ui/glass/BarControl';
 import { useBarControlSize } from '@/ui/glass/measures';
 import { Icon } from '@/ui/Icon';
 import { Relay } from '@/ui/motion/Relay';
+import { Unrolled } from '@/ui/motion/Unrolled';
 import { ProgressRing } from '@/ui/ProgressRing';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -27,10 +28,10 @@ type Props = {
 
 /**
  * Where the reader is in the fiche, always at hand at its bottom (RG-149, glass-bars design D4): a ring
- * filled as far as it is read, the title of the section reached and its place. It opens the « Sommaire »
- * and says the same to VoiceOver in every case, the section reached as its value. Alone in the fiche to
- * follow the scroll, with the title of the native bar: it is drawn again when what it says changes, a
- * few times a screen at most.
+ * filled as far as it is read, with a check at the end, the title of the section reached and its place.
+ * It opens the « Sommaire » and says the same to VoiceOver in every case, the section reached as its
+ * value. Alone in the fiche to follow the scroll, with the title of the native bar: it is drawn again
+ * when what it says changes, a few times a screen at most.
  */
 export function ReadingBar({ contents, here, percent, colour, compact, onPress }: Props) {
   const theme = useTheme();
@@ -64,7 +65,14 @@ export function ReadingBar({ contents, here, percent, colour, compact, onPress }
       style={styles.whole}
       contentStyle={{ gap: spacing.md, paddingLeft: spacing.sm, paddingRight: spacing.lg }}
     >
-      <ProgressRing percent={read} colour={colour} size={size - 2 * spacing.sm} />
+      <ProgressRing percent={read} colour={colour} size={size - 2 * spacing.sm}>
+        {/* In a view of its own, as wide as it is: the middle of the ring. */}
+        <View>
+          <Unrolled there={read === 100}>
+            <Icon name="checkmark" size="caption" color="text" weight="semibold" />
+          </Unrolled>
+        </View>
+      </ProgressRing>
       <View style={styles.texts}>
         <Relay rank={rank} text={title}>
           {(text) => (

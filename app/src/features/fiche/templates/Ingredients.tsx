@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { scaleQuantity } from '@/features/recipe/quantity';
 import { holdsNumber } from '@/features/recipe/reading';
 import { CheckCircle } from '@/ui/CheckCircle';
+import { Inked, InkedColumn } from '@/ui/motion/Inked';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -35,11 +36,11 @@ export function amountOf(
 export function Ingredients({ ingredients, factor, ticked, onToggle }: Props) {
   const theme = useTheme();
   return (
-    <View style={{ gap: theme.spacing.md }}>
+    <InkedColumn style={{ gap: theme.spacing.md }}>
       {ingredientRuns(ingredients).map((run, runIndex) => (
-        <View key={runIndex} style={{ gap: theme.spacing.sm }}>
+        <InkedColumn key={runIndex} style={{ gap: theme.spacing.sm }}>
           {run.heading === null ? null : <SectionTitle title={run.heading} minor />}
-          <View
+          <InkedColumn
             style={[
               styles.box,
               {
@@ -51,19 +52,20 @@ export function Ingredients({ ingredients, factor, ticked, onToggle }: Props) {
             ]}
           >
             {run.items.map(({ index, ingredient }, rowIndex) => (
-              <IngredientRow
-                key={index}
-                ingredient={ingredient}
-                factor={factor}
-                checked={ticked.has(index)}
-                first={rowIndex === 0}
-                onPress={() => onToggle(index)}
-              />
+              <Inked key={index}>
+                <IngredientRow
+                  ingredient={ingredient}
+                  factor={factor}
+                  checked={ticked.has(index)}
+                  first={rowIndex === 0}
+                  onPress={() => onToggle(index)}
+                />
+              </Inked>
             ))}
-          </View>
-        </View>
+          </InkedColumn>
+        </InkedColumn>
       ))}
-    </View>
+    </InkedColumn>
   );
 }
 

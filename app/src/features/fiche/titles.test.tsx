@@ -290,12 +290,15 @@ describe('A stroke of ink underlines the title of each section', () => {
     expect(drawnUnder()[14]).toBeGreaterThan(0.5);
     expect(drawnUnder()[14]).toBeLessThan(1);
     await scrollTo(end);
-    // Those under the template too: « Tes notes » and the original are in no part.
-    expect(
-      strokes()
-        .map(strokeDrawn)
-        .filter((drawn) => (drawn ?? 1) !== 1),
-    ).toEqual([]);
+    // Those under the template too, a little further down.
+    for (const testID of ['fiche-noted', 'fiche-original']) {
+      await fireEvent(screen.getByTestId(testID), 'layout', {
+        nativeEvent: { layout: { x: 0, y: end + VISIBLE - 30, width: 370, height: 30 } },
+      });
+    }
+    await advance(50);
+    expect(strokes()).toHaveLength(17);
+    expect(strokes().map(strokeDrawn)).toEqual(Array(17).fill(1));
   });
 
   test('what the reading bar covers does not count as seen', async () => {

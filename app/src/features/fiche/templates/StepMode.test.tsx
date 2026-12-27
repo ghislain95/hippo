@@ -483,3 +483,57 @@ describe('Pas à pas is usable with large texts, VoiceOver and reduced motion', 
     expect(pager().props.contentOffset).toEqual({ x: 19 * width, y: 0 });
   });
 });
+
+describe('The name of a step is underlined as its page is first shown', () => {
+  const hidden = { includeHiddenElements: true };
+  /** How far each stroke is behind its edge, of the pages drawn: '0%' once it is whole. */
+  const strokes = () =>
+    screen.getAllByTestId('unrolled', hidden).map((stroke) => {
+      expect(within(stroke).getByTestId('stroke-image', hidden)).toBeTruthy();
+      const { transform } = StyleSheet.flatten(stroke.props.style) as {
+        transform: [{ translateX: string }];
+      };
+      return transform[0].translateX;
+    });
+  const stops = (page: number) => pagerEvent('momentumScrollEnd', page);
+
+  test('The stroke of a step is drawn once', async () => {
+    // The ingredients, then three steps: open on the first one.
+    await render(cooking(true, { steps: ['Un.', 'Deux.', 'Trois.'], at: 1 }));
+    expect(strokes()).toEqual(['0%', '-100%']);
+    const [, second] = screen.getAllByTestId('unrolled', hidden);
+    expect(StyleSheet.flatten(second!.props.style)).toMatchObject({
+      transitionProperty: 'transform',
+      transitionDuration: 360,
+    });
+
+    await next(1);
+    await stops(2);
+    expect(strokes()).toEqual(['0%', '0%', '-100%']);
+
+    await fireEvent.press(button('Précédente'));
+    await stops(1);
+    expect(strokes()).toEqual(['0%', '0%']);
+
+    // By a finger, and back from a page too far for the second to be kept drawn.
+    await stops(2);
+    await stops(3);
+    expect(strokes()).toEqual(['0%', '0%']);
+    await stops(0);
+    expect(strokes()).toEqual(['0%']);
+    await stops(1);
+    expect(strokes()).toEqual(['0%', '0%']);
+  });
+
+  test('With reduced motion the stroke of a step is whole', async () => {
+    jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(true);
+    await render(mode(true, tutorial(3)));
+    await next(1);
+    await stops(1);
+
+    expect(strokes()).toEqual(['0%', '0%', '-100%']);
+    for (const stroke of screen.getAllByTestId('unrolled', hidden)) {
+      expect(StyleSheet.flatten(stroke.props.style)).not.toHaveProperty('transitionProperty');
+    }
+  });
+});

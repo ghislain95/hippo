@@ -1,4 +1,7 @@
+import { View } from 'react-native';
+
 import { Entrance } from '@/ui/motion/Entrance';
+import { InkFall } from '@/ui/motion/InkFall';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -16,7 +19,7 @@ type Props = {
 
 /**
  * The essential of a fiche, which opens it: a small accent title, then its text, larger and whole. It
- * arrives after the header.
+ * arrives after the header, and takes its ink from its first line to its last.
  */
 export function Lead({ title, text }: Props) {
   const theme = useTheme();
@@ -27,7 +30,13 @@ export function Lead({ title, text }: Props) {
           {title}
         </ThemedText>
       )}
-      <FicheText text={text} size={plainText(text).length <= LARGE_UP_TO ? 'subheading' : 'body'} />
+      <View>
+        <FicheText
+          text={text}
+          size={plainText(text).length <= LARGE_UP_TO ? 'subheading' : 'body'}
+        />
+        <InkFall />
+      </View>
     </Entrance>
   );
 }
