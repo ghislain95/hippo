@@ -529,6 +529,9 @@ export function swingOf({
  */
 const SWAY = { loop: 2_400, stops: 16, lasts: AMBIENT_MS };
 
+/** One stroke of a body that swims in its place (ms), as those that undulate: `useSwim`. */
+export const STROKE_MS = SWAY.loop;
+
 /**
  * What a strip of a body does while it is seen (living-today design D1), played by Reanimated alone:
  * given together, the strips of a body keep in step. As `ambientOf`, it starts at its place, which is

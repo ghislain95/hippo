@@ -29,6 +29,29 @@ export function drawnStyle(element: ReturnType<typeof screen.getByTestId>) {
 }
 
 /**
+ * The names of the views under `root` that the UI thread wrote since the last call: one that is moved to
+ * where it is already is one that iOS draws again for nothing. Of two that share one style, the last one.
+ */
+export function watchWrites(root: ReturnType<typeof screen.getByTestId>): () => string[] {
+  const views = root
+    .queryAll(({ props }) => props.jestAnimatedStyle !== undefined)
+    .map(({ props }) => ({
+      name: String(props.testID),
+      style: props.jestAnimatedStyle as { value: object },
+    }));
+  if (views.length === 0) {
+    throw new Error('Nothing that is animated is under this view: it does not count itself.');
+  }
+  let before = views.map(({ style }) => style.value);
+  return () => {
+    const now = views.map(({ style }) => style.value);
+    const written = views.filter((_, index) => now[index] !== before[index]);
+    before = now;
+    return written.map(({ name }) => name);
+  };
+}
+
+/**
  * The CSS animation that the real engine was last given for an element, null without any. jest does
  * not play it: `drawnStyle` never shows it.
  */
