@@ -1,7 +1,7 @@
 # review Specification
 
 ## Purpose
-Describes the review: what `GET /api/review` shows of what the AI filed since the last review (analysed items and proposals), and how `POST /api/review/done` records the date up to which the user has seen the analysed items, so that an item analysed meanwhile is never missed.
+Describes the review: what `GET /api/review` shows of what the AI filed since the last review (analysed items and proposals), and how `POST /api/review/done` records the date up to which the user has seen the analysed items, so that an item analysed meanwhile is never missed. The hundred it answers beside is in `hundredth-item`.
 
 Terms used below: **the user** is the authenticated user, **another user** a second user of the same database; **completing the review** is `POST /api/review/done`; **the review date** is `last_review_at`; a **proposal** is a `proposed` category or content type. Every scenario runs on a real SQLite database with every migration applied; dates come from a clock the test sets; the other user's data and deleted proposals are written by test fixtures.
 
@@ -228,7 +228,7 @@ Completing the review with a date that is not later than the review date SHALL c
 - **THEN** both answers are `200`, and the next review carries the later date
 
 ### Requirement: A completion outside the contract is refused
-A completion whose body is missing, is not one JSON object with `reviewed_until` alone, or whose date is null, unreadable, the zero date or outside years 1 to 9999 in UTC MUST answer `400` with type `about:blank` and record nothing (RG-71, ADR-0017).
+A completion whose body is missing, is not one JSON object with `reviewed_until` alone, whose date is null, unreadable, the zero date or outside years 1 to 9999 in UTC, or whose header `Completion-Id` is there and is not one ULID, MUST answer `400` with type `about:blank` and record nothing (RG-71, RG-153, ADR-0017).
 
 #### Scenario: An empty object is refused
 - **WHEN** the user completes the review with `{}`
@@ -261,6 +261,11 @@ A completion whose body is missing, is not one JSON object with `reviewed_until`
 #### Scenario: A date after year 9999 in UTC is refused
 - **WHEN** the user completes the review with `9999-12-31T23:59:59-23:59`
 - **THEN** the answer is `400` with type `about:blank`, and `last_review_at` is still null
+
+#### Scenario: A name that is no ULID is refused
+- **GIVEN** a user with 100 filed items (`hundredth-item`)
+- **WHEN** the user completes the review with a valid body and the `Completion-Id` `garbage`, then an empty one, then two of them, then a valid one
+- **THEN** the first three answers are `400` with type `about:blank` and record nothing, and the last is `200` with `hundred` 100
 
 ### Requirement: The review needs the token and logs no content
 `GET /api/review` and `POST /api/review/done` MUST answer `401` without a valid token, and no log line SHALL hold the content of an item, of a proposal or of the request body (RG-90, ADR-0016, ADR-0027).

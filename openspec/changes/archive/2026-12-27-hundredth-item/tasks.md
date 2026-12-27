@@ -36,7 +36,7 @@ Before each group: `graphify check-update .`, then `graphify affected` on what i
 ## 5. Integration checks
 
 - [x] 5.1 `code-reviewer` on the uncommitted diff, `/web-design-guidelines` and `/review-animations`, findings settled.
-- [ ] 5.2 No simulator in this session: the list at the end of `design.md` goes to the pull request, which the mother session looks at before it is merged.
-- [ ] 5.3 `make check` is green.
-- [ ] 5.4 `/opsx:verify`: every scenario of the deltas named by a test.
-- [ ] 5.5 `/dod-check` passes (`make check` green, definition of done in `docs/dev/workflow.md`).
+- [x] 5.2 No simulator in this session: the list at the end of `design.md` goes to the pull request, which the mother session looks at before it is merged.
+- [x] 5.3 `make check` is green.
+- [x] 5.4 `/opsx:verify`: every scenario of the deltas named by a test.
+- [x] 5.5 `/dod-check` passes (`make check` green, definition of done in `docs/dev/workflow.md`).
