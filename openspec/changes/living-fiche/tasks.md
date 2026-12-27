@@ -4,9 +4,9 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided »)
 
 ## 1. The bricks
 
-- [ ] 1.1 Failing tests on the real engine, `Inked`: « A paragraph takes its ink when it is reached », « A fast scroll leaves no paragraph pale », « Scrolling back takes no ink away », « What was visible at the opening has its ink », « A paragraph taller than the screen has its ink », « With reduced motion or VoiceOver every paragraph has its ink », « A scroll that only JavaScript is told of leaves no paragraph pale », « Only what is on the screen is worked out »; a paragraph laid out before its section, and after; one in two columns.
-- [ ] 1.2 `Inked`, `InkedReveal`, `InkedColumn`; `ink` in `movements.ts`; the three exports of `Reveal.tsx` (D1, D2). As they are: the tests of `Reveal`.
-- [ ] 1.3 Failing tests, then `Unrolled` (D7), `InkFall` (D5), `useLeaving` (D6), `peekOf` and `MascotPeek` (D8).
+- [x] 1.1 Failing tests on the real engine, `Inked`: « A paragraph takes its ink when it is reached », « A fast scroll leaves no paragraph pale », « Scrolling back takes no ink away », « What was visible at the opening has its ink », « A paragraph taller than the screen has its ink », « With reduced motion or VoiceOver every paragraph has its ink », « A scroll that only JavaScript is told of leaves no paragraph pale », « Only what is on the screen is worked out »; a paragraph laid out before its section, and after; one in two columns.
+- [x] 1.2 `Inked`, `InkedReveal`, `InkedColumn`; `ink` in `movements.ts`; the three exports of `Reveal.tsx` (D1, D2). As they are: the tests of `Reveal`.
+- [x] 1.3 Failing tests, then `Unrolled` (D7), `InkFall` (D5), `useCoverLeaving` (D6), `peekOf` and `MascotPeek` (D8).
 
 ## 2. The text of a fiche
 
@@ -16,8 +16,8 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided »)
 
 ## 3. The cover
 
-- [ ] 3.1 Failing tests: « The cover darkens as it leaves », « The curves leave slower than their colour », the end of « The cover stays still with reduced motion ».
-- [ ] 3.2 `FicheCover`.
+- [x] 3.1 Failing tests: « The cover darkens as it leaves », « The curves leave slower than their colour », the end of « The cover stays still with reduced motion ».
+- [x] 3.2 `FicheCover`.
 
 ## 4. Under the fiche
 

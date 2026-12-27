@@ -8,7 +8,7 @@
 - The place read is measured on the layout of the template and of the scroll view alone (`useReadingPosition`).
 - `today-pile` and `news-screens` use `Reveal`, `Title`, `InkStroke`, `Entrance` at the same time.
 
-**Touched**: `app/src/ui/motion/` (`Inked`, `Unrolled`, `InkFall`, `useLeaving` new; `movements`: four entries; `Reveal`: three names exported, nothing else), `app/src/ui/art/MascotPeek` (new), `app/src/features/covers/FicheCover`, `app/src/features/fiche/` (screen, blocks, templates, `Pas à pas`). **No change** to `api/openapi.yaml`, the backend, the copy, a prompt or a fiche schema; no migration; no dependency. No request is added or changed: `user_id`, private items and the budget are not on the paths touched, and nothing here logs.
+**Touched**: `app/src/ui/motion/` (`Inked`, `Unrolled`, `InkFall`, `useCoverLeaving` new; `movements`: four entries; `Reveal`: names exported, nothing else), `app/src/ui/art/MascotPeek` (new), `app/src/features/covers/FicheCover`, `app/src/features/fiche/` (screen, blocks, templates, `Pas à pas`). **No change** to `api/openapi.yaml`, the backend, the copy, a prompt or a fiche schema; no migration; no dependency. No request is added or changed: `user_id`, private items and the budget are not on the paths touched, and nothing here logs.
 
 Conventions followed: conventions-app, « Interface » (movement, reduced motion, bars at the bottom); testing, « Mouvement ».
 
@@ -30,7 +30,7 @@ Conventions followed: conventions-app, « Interface » (movement, reduced motion
 - The second term follows the finger, as on the mock-up. Alone it would leave pale what is at the bottom of the screen when the finger rests: on the mock-up, a text at 90 % of the screen stays at half its ink. With both, a slow finger sees each paragraph take its ink, a fast one finds it whole by the last quarter of the screen.
 - No limit of speed of its own, as `Reveal` has: past 1 500 points a second the second term takes 7 images at most.
 
-**It cannot lose ink.** What it follows is not the scroll but how far down the page has ever been shown (`reached`), which only grows. Nothing plays again on the way up, by construction.
+**The scroll takes no ink back.** What it follows is not the scroll but how far down the page has ever been shown (`farthest`), which only grows. Nothing plays again on the way up, by construction. One case is left: a block above that unfolds while a paragraph takes its ink moves it down, and the second term with it. For what remains of the 520 ms it may be a little paler than it was, then it is whole. Keeping the most each paragraph ever had would cost a value a paragraph for it.
 
 *Discarded*: a veil in the colour of the page over the bottom of the screen (one view, but it would cover the titles and the boxes); 26 points of rise a paragraph, as on the mock-up (the section already rises by 24, and a paragraph that moves alone moves under the eyes); words that come one by one (a text is no longer selected, nor read, as one).
 
@@ -43,7 +43,7 @@ A mapper of Reanimated runs each time a value it reads changes. Two hundred para
 - `InkedColumn` is a view between the two (a list, a box): a paragraph is laid out in its parent, and its place is the sum. It tells its own section alone when it moves, where `RevealColumn` has the whole screen looked at again: a fiche has thirty of them, laid out at the same time.
 - Outside an `InkedReveal` that enters, the three are plain views, or nothing: `Inked` gives back its children, so a fiche already read has the tree it has today.
 
-`Reveal.tsx` only exports its two contexts and `createColumn`: what the other screens use does not change.
+`Reveal.tsx` only exports its two contexts, their types and `createColumn`: what the other screens use does not change.
 
 ### D3 — What a paragraph is
 
@@ -74,10 +74,12 @@ What the strokes add, 13 points a title, is under the template: `positionOf` rea
 
 ### D6 — The cover that leaves
 
-`useLeaving(position, height)` (`ui/motion/`) gives two styles, both held once the cover has left:
+`useCoverLeaving(position, height)` (`ui/motion/`) gives two styles, both held once the cover has left:
 
 - `shade`, the opacity of a dark sheet over the picture, from 0 to 0.28, the share of the mock-up;
 - `glide`, for the curves alone (`CoverPicture glide`), 0.17 of the scroll. With the 0.25 of the picture they are in, that is the 0.42 of the mock-up.
+
+A cover whose image does not load shows the curves of the pattern without their glide: they leave with the picture they replace.
 
 The room: a band is at most 176 points high (440 / 2.5) and its curves glide by 30 at most; the drawing is made for 248 (`LARGEST`), so 36 points are free above it. On a wider window `InkPattern` makes the drawing larger by as much.
 
@@ -90,7 +92,7 @@ The room: a band is at most 176 points high (440 / 2.5) and its curves glide by 
 
 ### D8 — The mascot looks over the bar
 
-`MascotPeek` (`ui/art/`): a frame of 80 by 76 points that cuts, 44 points from the right, its foot on the upper edge of what floats; in it the mascot `awake`, 150 high, given one CSS animation (`peekOf`, 2 600 ms after 260), the five stops of the mock-up. Its rest is out of the frame, below: if the animation does not start, nothing is seen. `moves` is false: its body does not undulate and its eye does not blink, for a head seen two seconds.
+`MascotPeek` (`ui/art/`): a frame of 104 by 76 points that cuts, 32 points from the right (its middle is the one of the mock-up, whose 80 points would cut its lean), its foot on the upper edge of what floats; in it the mascot `awake`, 150 high, given one CSS animation (`peekOf`, 2 600 ms after 260), the five stops of the mock-up. Its rest is out of the frame, below: if the animation does not start, nothing is seen. `moves` is false: its body does not undulate and its eye does not blink, for a head seen two seconds.
 
 - `FichePeek` (`features/fiche/`) decides. It listens to the percentage of the reading, which only what the user reads changes, never a jump: the end is 100 %. It is drawn again alone. The first time, it shows `MascotPeek`, notes the fiche beside those opened (`openedFiches`, by its analysis), and takes it away once it has gone.
 - « Once a fiche » holds after a restart: the end of a fiche makes it « Lu » (RG-75), and a fiche « Lu » when it is opened has no mascot. Forced « Non lu », it is read again, and so is its end.
@@ -120,7 +122,7 @@ Its text is read at arm's length, with flour on the fingers: it is whole as soon
 
 ## Migration Plan
 
-None. Way back: `Inked` that gives back its children makes every paragraph whole; `FichePeek`, `InkFall` and `useLeaving` are each one line where they are used.
+None. Way back: `Inked` that gives back its children makes every paragraph whole; `FichePeek`, `InkFall` and `useCoverLeaving` are each one line where they are used.
 
 ## Open Questions
 

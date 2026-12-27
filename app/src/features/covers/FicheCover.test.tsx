@@ -8,6 +8,7 @@ import Animated from 'react-native-reanimated';
 import { aCover } from '@/features/offline/__fixtures__/builders';
 import { drawnStyle } from '@/testing/motion';
 import { followNativeScroll } from '@/testing/nativeScroll';
+import { LARGEST, patternOf } from '@/ui/art/patternOf';
 import { useFollowedScroll } from '@/ui/motion/scroll';
 
 import type { Cover } from './coverOf';
@@ -110,6 +111,52 @@ describe('The cover of a fiche fills the width and follows the scroll', () => {
     expect(laidOut()).toEqual(layout);
   });
 
+  test('The cover darkens as it leaves', async () => {
+    await render(<Fiche />);
+    const shade = () => drawn('cover-shade').opacity;
+    expect(shade()).toBe(0);
+    await goTo(-50);
+    expect(shade()).toBe(0);
+
+    // 200 points high: half of it has left, then all of it, then more.
+    await goTo(100);
+    expect(shade()).toBeCloseTo(0.14);
+    await goTo(200);
+    expect(shade()).toBeCloseTo(0.28);
+    await goTo(900);
+    expect(shade()).toBeCloseTo(0.28);
+
+    await goTo(0);
+    expect(shade()).toBe(0);
+  });
+
+  test('The curves leave slower than their colour', async () => {
+    await render(<Fiche cover={null} />);
+    const height = WIDTH / 2.5;
+    const layout = laidOut();
+
+    for (const y of [height, 3 * height]) {
+      await goTo(y);
+      // In the picture, which went down by a quarter: 0.42 of the scroll in all, then no further.
+      const [{ translateY: glide }] = drawn('ink-pattern-glide').transform as [
+        { translateY: number },
+      ];
+      expect(glide).toBeCloseTo(0.17 * height);
+      // The drawing goes past the band above it by more than that, for every item.
+      const unit = Math.max(1, WIDTH / LARGEST.width);
+      for (let id = 0; id < 300; id += 1) {
+        expect(patternOf(`item-${id}`).centre.y * unit - height / 2).toBeGreaterThan(glide);
+      }
+    }
+    expect(laidOut()).toEqual(layout);
+  });
+
+  test('the curves behind a cover do not move: nobody sees them', async () => {
+    await render(<Fiche />);
+
+    expect(screen.queryByTestId('ink-pattern-glide', { includeHiddenElements: true })).toBeNull();
+  });
+
   test('The cover stays still with reduced motion', async () => {
     jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(true);
     await render(<Fiche />);
@@ -118,6 +165,7 @@ describe('The cover of a fiche fills the width and follows the scroll', () => {
       await goTo(y);
       expect(drawn('cover-frame').transform).toEqual(scaled(1));
       expect(drawn('cover-picture').transform).toEqual(movedBy(0));
+      expect(drawn('cover-shade').opacity).toBe(0);
     }
   });
 
