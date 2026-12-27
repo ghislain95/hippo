@@ -530,6 +530,8 @@ Seuil encore manqué : on s'arrête, et on le dit à Ghislain.
 
 **Seconde correction**, choisie par Ghislain le même jour : la ligne des votes et des commentaires est effacée de la copie envoyée à l'IA (RG-154). Un test gratuit le prouve sur les quatre images. Les mêmes seuils jugent le **troisième passage**, trois essais par cas, par la même commande ; seuls deux attendus trop stricts ont été [assouplis](#écrire-de-bons-attendus).
 
+**Troisième passage, le 27 décembre 2026** ([rapport](../../backend/testdata/eval/reports/2026-12-27-prompt-v14-2.md)), 0,0192 $, aucun échec bloquant : **tous les seuils sont tenus**. Aucune fiche ne parle d'un nombre de commentaires ni d'une publication sans réponse. Une inexactitude sans seuil reste : deux fiches du cas 91 disent coupé un titre qui est entier.
+
 ## L'essai de la recherche demandée
 
 La consigne de la recherche que la note demande (RG-158) a son propre essai, `make try-asked`, payant et lancé par Ghislain ou avec son accord : les [huit cas](asked/README.md#cas-dessai) de `backend/testdata/asked/`. C'est le code de `make try-web`, avec une autre consigne et d'autres cas : la vraie requête, la vraie lecture et les vrais contrôles du service. **Seuils et plafonds écrits avant l'essai, le 26 décembre 2026.**

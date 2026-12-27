@@ -57,6 +57,8 @@ The fixed part of the prompt does not change: it already allows an item with « 
 - The line is looked for, never supposed: a square copy; a last line at most 5 % high, in the bottom 12 %; above it, an empty band of at least 8 % of the height, wider than the space between two paragraphs. Anything else leaves the copy whole: a view of a video, a photo that reaches the edges, another layout.
 - Only fictional pictures prove it, drawn after the real previews of the trials of ADR-0058. The risk that is left: a picture whose own last line stands alone in this way loses it in the copy, so the fiche does not tell it; the picture shown keeps it.
 
+**The third trial**, the same day ([report](../../../backend/testdata/eval/reports/2026-12-27-prompt-v14-2.md), $0.0192): every threshold holds, no fiche tells a count nor that the post has no answer.
+
 Rejected: a fixed band hidden at the bottom, which breaks with the layout of Reddit; taking the false sentence out of the fiche afterwards, which corrected the five sentences of the two trials but missed seven other wordings out of eight, and lost true facts when it was made wider.
 
 There is no second pass (RG-39): it needs a text.

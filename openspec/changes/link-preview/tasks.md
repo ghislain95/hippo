@@ -33,5 +33,5 @@ Before starting: read RG-154, RG-12, RG-38, RG-147, ADR-0058, proposal.md and de
 - [x] 5.2a The line `aperçu_de_partage` of the message (choice of Ghislain, design D4), with its test, and the lists of forbidden words of the four cases.
 - [x] 5.2b The second paid trial, launched by Ghislain on 27 December 2026: $0.0193, one fiche of twelve still takes « 0 commentaires » for a fact, every other threshold holds.
 - [x] 5.2c The line of the votes and the comments out of the copy of a preview (choice of Ghislain, design D4), its scenarios first; the two expectations that refused good fiches loosened (his choice too).
-- [ ] 5.2d The third paid trial, `make eval-prompt CASES="90,91,92,93" RUNS=3 MAX_USD=0.05`, launched by Ghislain.
+- [x] 5.2d The third paid trial, launched by Ghislain on 27 December 2026: $0.0192, no blocking failure, every threshold holds.
 - [ ] 5.3 `/dod-check`; the pull request without auto-merge, seen on the simulator before the merge.
