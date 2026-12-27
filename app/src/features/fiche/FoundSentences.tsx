@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
+import { Inked } from '@/ui/motion/Inked';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -15,7 +16,9 @@ import { templateTexts } from './texts';
 export function FoundSentences({ sentences }: { sentences: readonly FoundSentence[] }) {
   return sentences.map((sentence, index) => (
     // With its text: another sentence at the same place has not failed to open anything.
-    <Sentence key={`${index} ${sentence.text}`} sentence={sentence} />
+    <Inked key={`${index} ${sentence.text}`}>
+      <Sentence sentence={sentence} />
+    </Inked>
   ));
 }
 

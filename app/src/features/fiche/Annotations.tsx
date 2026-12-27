@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Inked } from '@/ui/motion/Inked';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -35,6 +36,7 @@ export function Annotations({ annotations, onEdit }: Props) {
   return (
     <Anchor
       id="annotations"
+      enters
       style={{
         gap: theme.spacing.xs,
         padding: theme.spacing.lg,
@@ -46,7 +48,9 @@ export function Annotations({ annotations, onEdit }: Props) {
         <Heading />
         <EditLink label={annotationTexts.editLabel} onPress={onEdit} />
       </View>
-      <ThemedText selectable>{annotations}</ThemedText>
+      <Inked>
+        <ThemedText selectable>{annotations}</ThemedText>
+      </Inked>
     </Anchor>
   );
 }

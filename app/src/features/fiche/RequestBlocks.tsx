@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import type { FicheEntry } from '@/features/offline/queries';
 import { tintedCard } from '@/ui/colour';
+import { Inked } from '@/ui/motion/Inked';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useNow } from '@/ui/useNow';
@@ -80,9 +81,11 @@ function RequestBlock({ itemId, kind, block, offline, children }: BlockProps) {
     <AddedBlock id={id} heading={texts.heading} colours={tintedCard(swatch, theme.scheme)}>
       {answer === null ? null : (
         <>
-          <View style={[styles.above, rule]}>
-            <Asked question={answer.asked} said={answer.origin} />
-          </View>
+          <Inked>
+            <View style={[styles.above, rule]}>
+              <Asked question={answer.asked} said={answer.origin} />
+            </View>
+          </Inked>
           {children}
           <RemoveFoot
             label={texts.removeLabel}
@@ -94,9 +97,11 @@ function RequestBlock({ itemId, kind, block, offline, children }: BlockProps) {
         </>
       )}
       {standing === null ? null : (
-        <View style={answer === null ? null : [styles.below, rule]}>
-          <Waiting standing={standing} />
-        </View>
+        <Inked>
+          <View style={answer === null ? null : [styles.below, rule]}>
+            <Waiting standing={standing} />
+          </View>
+        </Inked>
       )}
     </AddedBlock>
   );

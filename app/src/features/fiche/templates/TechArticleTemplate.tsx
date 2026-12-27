@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
 import { Badge } from '@/ui/Badge';
+import { Inked } from '@/ui/motion/Inked';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { templateTexts } from '../texts';
@@ -49,7 +50,9 @@ export function TechArticleTemplate({ fiche }: { fiche: Fiche }) {
       {fiche.links.length === 0 ? null : (
         <Part id="links" title={templateTexts.links}>
           {fiche.links.map((link, index) => (
-            <FicheLink key={index} link={link} />
+            <Inked key={index}>
+              <FicheLink link={link} />
+            </Inked>
           ))}
         </Part>
       )}

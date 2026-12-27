@@ -38,17 +38,17 @@ export type VisibleArea = {
 };
 
 /** Where a part is in its column. */
-type Place = { y: number; height: number };
+export type Place = { y: number; height: number };
 
-/** A column inside the one of the screen (`RevealColumn`). */
-type Column = {
+/** A column inside the one of the screen (`RevealColumn`, `InkedColumn`). */
+export type Column = {
   /** How far down the column of the screen it starts; null until it is laid out. */
   top: () => number | null;
   moved: (y: number) => void;
 };
 
 /** Outside React, as what follows. */
-function createColumn(parent: Column | null): Column {
+export function createColumn(parent: Column | null): Column {
   let own: number | null = null;
   return {
     top: () => {
@@ -71,7 +71,7 @@ type Followed = {
 };
 
 /** What moves a part, on the UI thread. */
-type Part = {
+export type Part = {
   /**
    * How far from its top the screen is when the top of the part comes into view; not a number until it
    * is laid out.
@@ -247,12 +247,14 @@ export function useReveals(position: ScrollDistance, enters = true): Reveals {
   return reveals;
 }
 
-const RevealsContext = createContext<Reveals | null>(null);
+/** For a brick that has its own parts (`Inked`). */
+export const RevealsContext = createContext<Reveals | null>(null);
 
 /** Around the parts of a screen that enter as it is scrolled; null: they are simply there. */
 export const RevealScope = RevealsContext.Provider;
 
-const ColumnContext = createContext<Column | null>(null);
+/** The column that this is in; null in the one of the screen. */
+export const ColumnContext = createContext<Column | null>(null);
 
 /**
  * A view inside the column of the screen whose own children are parts, or hold such a view: the parts
