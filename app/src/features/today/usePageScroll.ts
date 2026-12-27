@@ -31,7 +31,7 @@ export function usePageScroll() {
   const reveals = useReveals(distance);
   const { measure, settle, stopped, touch } = reveals;
   const visible = useSharedValue(Number.NaN);
-  const { thread, strokes, onContentSizeChange } = useThread(distance, passage, visible);
+  const { thread, page, onContentSizeChange } = useThread(distance, passage, visible);
 
   const onLayout = useBetweenBars(
     useCallback(
@@ -60,7 +60,8 @@ export function usePageScroll() {
     scene,
     reveals,
     thread,
-    strokes,
+    /** What the strokes are drawn by, and what its fast scroll stretches (today-pile design D7). */
+    page,
     screen: {
       position,
       onLayout,
@@ -88,7 +89,7 @@ function useThread(distance: ScrollDistance, passage: ScrollDistance, visible: S
   const followed = useDerivedValue(() => slow.get() && still.get());
   // Reanimated's own never change; its mock gives others at each drawing.
   const [thread] = useState<Thread>({ tip, mascotFrom, followed });
-  const [strokes] = useState<ScrolledPage>({ distance, end, visible });
+  const [page] = useState<ScrolledPage>({ distance, end, visible });
   const onContentSizeChange = useCallback((_width: number, height: number) => tell(height), [tell]);
-  return { thread, strokes, onContentSizeChange };
+  return { thread, page, onContentSizeChange };
 }

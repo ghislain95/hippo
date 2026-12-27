@@ -1,6 +1,6 @@
 import type { LibraryEntry } from '@/features/offline/queries';
 import { ThreadGap } from '@/ui/art/InkThread';
-import { Reveal } from '@/ui/motion/Reveal';
+import { ElasticReveal } from '@/ui/motion/ElasticReveal';
 import { useLineFocus } from '@/ui/useLineFocus';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
@@ -24,7 +24,7 @@ export function ResumeBlock({ entry }: Props) {
   return entry === null ? null : (
     <>
       <ThreadGap gap="lg" />
-      <Reveal testID="today-resume">
+      <ElasticReveal testID="today-resume">
         {/* Keyed: neither a swipe nor a fiche that goes back is for the card of another item. */}
         <ResumeCard
           key={entry.summary.id}
@@ -33,7 +33,7 @@ export function ResumeBlock({ entry }: Props) {
           reducedMotion={reducedMotion}
           onLeft={leftAt[0]}
         />
-      </Reveal>
+      </ElasticReveal>
     </>
   );
 }

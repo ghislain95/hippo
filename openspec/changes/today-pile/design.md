@@ -42,7 +42,7 @@ Conventions followed: conventions-app, « Interface »; testing, « Un écran en
 - `passed` are the cards that left, in order: `CardDeck` knows a card that leaves by its place just before the front. A card is `{ key, entry, way }`, `way` the side it left by; its key is its id and how many times it was passed, so that an item can leave in front and wait behind at once.
 - `taken` are the items an action took out, until the copy says so: the next card is in front without waiting for the copy (`leaves` of `ItemAction`).
 - `wanted` is the item that comes back, by « Annuler » or because its write failed: once the copy holds it, it is in front, coming back by the side it left by when it was the last to leave.
-- `followCopy(pile, entries, touched)`: the copy was read again. A newest item that was not known takes the front, unless a finger is on the card there (`onTouch`, `onRelease` of the deck): it would act on the wrong item. The new one then waits for its turn; when the item in front is gone, the one that followed it does, or the first that remains.
+- `followCopy(pile, entries, touched)`: the copy was read again. A newest item that was not known takes the front, unless a finger is on the card there (`onTouch`, `onRelease` of the deck): it would act on the wrong item. The new one then waits for its turn, and one that « Annuler » brings back for the next read of the copy; when the item in front is gone, the one that followed it does, or the first that remains.
 - The place said is that of the item in the order of the copy, not in the circle: « 1 sur 5 » is always the newest.
 
 An « Annuler » after which the copy does not give the item (a newer one took the fifth place meanwhile) brings nothing back: the block shows five. The item is still wanted: it comes in front if a place frees before another card is passed.
@@ -80,8 +80,9 @@ The pile keeps 40 points for it above the first card (`FAN_ROOM`); the corner of
 
 The bricks of the shelves, around the page (`ElasticScope`, `distance` of the scene, never under 0). What changes is how a part knows its place: the blocks are parts that enter, in columns of columns, and already tell when they come into view.
 
-- `ElasticReveal` (`ui/motion/`): a `Reveal` whose content is moved by the spring, from the place of the part (`usePart`) and the height of the window. A view of its own: the entrance already writes the transform of the part. Outside an `ElasticScope`, a `Reveal`.
-- It takes the place of `Reveal` in Aujourd'hui and in the edition; the end of the edition, the tiles and « Rien à lire », which are not parts, are put in one.
+- `ElasticPage` (`ui/motion/ElasticReveal`): an `ElasticScope` for a page whose parts enter. It counts from the top of the window, a bar above the page, and says what shows of the page.
+- `ElasticReveal`: a `Reveal` whose content is moved by the spring, from the place that `useComingIn` tells. A view of its own: the entrance already writes the transform of the part. Outside an `ElasticPage`, a `Reveal`: `elastic.tsx` does not change.
+- It takes the place of `Reveal` in Aujourd'hui and in the edition. What did not enter still does not (`enters={false}`, a `RevealColumn`): the notices, the line of an edition read, its end, the tiles, « Rien à lire ». The last one, which may come right under the scene, only goes down (`onlyDown`): what is above it goes up, never over it.
 - `InkThread`: a room adds the spring to its own transform. The first room moves down only; up, what it draws goes up within it and is cut at its top, so that nothing is drawn behind what is above.
 - **The border**: the scene and the lines above the first room do not follow. The block after goes up by 34 points at most, in a room of 72.
 - `still` at the accessibility sizes, where there is no room.

@@ -55,7 +55,7 @@ None.
 
 - **AI cost, private items, persisted data, API contract, migration, prompt and fiche schemas**: none. The pile sends what the cards sent: one item write for each action (RG-12, RG-102).
 - **Dependencies**: none.
-- **Shared bricks**: `ui/motion/CardDeck` and its pan learn that a card may leave by the left, stay on the right, or fan out; the review keeps what it had, its tests as they are but for the shape of one argument. `ui/motion/elastic` says whether it is around; `ui/art/InkThread` adds the spring to its rooms.
+- **Shared bricks**: `ui/motion/CardDeck` and its pan learn that a card may leave by the left, stay on the right, or fan out; the review keeps what it had, its tests as they are but for the shape of one argument. `ui/motion/ElasticReveal` is new, and `ui/motion/elastic` as it was; `ui/art/InkThread` adds the spring to its rooms.
 - **Battery**: three cards drawn instead of five. While a finger scrolls fast, one transform more for each block in sight.
 - **What is lost**: the five titles seen at once. « Tout voir » lists them all.
 - **User QA: yes**, by daily use, after a pass on the simulator by the mother session. The pull request is not merged by itself.

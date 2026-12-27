@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, type ViewInstance } from 'react-native';
 import { useFinishEdition, type ShownEdition } from '@/features/offline/useEditions';
 import { FoldArrow } from '@/ui/FoldArrow';
 import { Icon } from '@/ui/Icon';
+import { ElasticReveal } from '@/ui/motion/ElasticReveal';
 import { RevealColumn } from '@/ui/motion/Reveal';
 import { useShadow } from '@/ui/relief';
 import { useStackNavigation } from '@/ui/stackNavigation';
@@ -65,7 +66,11 @@ export function MorningEdition({
   const texts = past ? morningTexts.yesterday : morningTexts.today;
 
   if (eventsOf(edition) === 0) {
-    return <EmptyEdition edition={edition} />;
+    return (
+      <ElasticReveal enters={false}>
+        <EmptyEdition edition={edition} />
+      </ElasticReveal>
+    );
   }
   if (!read && !finished) {
     const finish = () => {
@@ -93,18 +98,20 @@ export function MorningEdition({
   }
   return (
     <RevealColumn style={{ gap: theme.spacing.lg }}>
-      <ReadLine
-        ref={line}
-        label={texts.read}
-        expanded={reopened}
-        onPress={() => setReopened((before) => !before)}
-      >
-        <Icon name="checkmark" size="body" color="success" />
-        <ThemedText weight="semibold" style={styles.text}>
-          {texts.read}
-        </ThemedText>
-        <FoldArrow expanded={reopened} reducedMotion={reducedMotion} />
-      </ReadLine>
+      <ElasticReveal enters={false}>
+        <ReadLine
+          ref={line}
+          label={texts.read}
+          expanded={reopened}
+          onPress={() => setReopened((before) => !before)}
+        >
+          <Icon name="checkmark" size="body" color="success" />
+          <ThemedText weight="semibold" style={styles.text}>
+            {texts.read}
+          </ThemedText>
+          <FoldArrow expanded={reopened} reducedMotion={reducedMotion} />
+        </ReadLine>
+      </ElasticReveal>
       {reopened ? (
         <EditionView
           edition={edition}

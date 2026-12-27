@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { stateOf, type StoryStates } from '@/features/offline/useEditions';
 import type { EditionGestures } from '@/features/offline/useGestures';
 import type { KeptPages } from '@/features/offline/useKept';
-import { Reveal } from '@/ui/motion/Reveal';
+import { ElasticReveal } from '@/ui/motion/ElasticReveal';
 import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
 import { useLineFocus } from '@/ui/useLineFocus';
@@ -53,7 +53,7 @@ export function FollowedSection({
     return null;
   }
   return (
-    <Reveal testID="followed-section" style={{ gap: theme.spacing.sm }}>
+    <ElasticReveal testID="followed-section" style={{ gap: theme.spacing.sm }}>
       <Title size="subheading" accessibilityRole="header" rises="part">
         {followedTexts.title}
       </Title>
@@ -93,6 +93,6 @@ export function FollowedSection({
           {quiet}
         </ThemedText>
       )}
-    </Reveal>
+    </ElasticReveal>
   );
 }

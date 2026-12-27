@@ -6,9 +6,9 @@ import type { ItemGestures } from '@/features/offline/useGestures';
 import { categoryFill } from '@/ui/colour';
 import { placeOfCard } from '@/ui/deckTexts';
 import { CardDeck, NOT_MEASURED, type Sides } from '@/ui/motion/CardDeck';
+import { ElasticReveal } from '@/ui/motion/ElasticReveal';
 import { movements } from '@/ui/motion/movements';
 import { FAN_ROOM } from '@/ui/motion/pile';
-import { Reveal } from '@/ui/motion/Reveal';
 import type { ScrollPosition } from '@/ui/motion/scroll';
 import { useFan } from '@/ui/motion/useFan';
 import { useAccessibilityTextSize } from '@/ui/textScale';
@@ -97,7 +97,7 @@ export function ReadingPile({ pile, gestures, position, onButton }: Props) {
   const card = cards[front];
 
   return (
-    <Reveal testID="reading-part" onLayout={onLayout}>
+    <ElasticReveal testID="reading-part" onLayout={onLayout}>
       <View
         testID="reading-room"
         // The last card gone, its room stays until the copy says that nothing is left.
@@ -155,7 +155,7 @@ export function ReadingPile({ pile, gestures, position, onButton }: Props) {
           />
         )}
       </View>
-    </Reveal>
+    </ElasticReveal>
   );
 }
 

@@ -6,7 +6,8 @@ import type { LibraryEntry } from '@/features/offline/queries';
 import { DEFAULT_GESTURES, useGestures } from '@/features/offline/useGestures';
 import { InkStroke } from '@/ui/art/InkStroke';
 import { ThreadGap } from '@/ui/art/InkThread';
-import { Reveal, RevealColumn } from '@/ui/motion/Reveal';
+import { ElasticReveal } from '@/ui/motion/ElasticReveal';
+import { RevealColumn } from '@/ui/motion/Reveal';
 import type { ScrollPosition } from '@/ui/motion/scroll';
 import { STROKE_ROOM } from '@/ui/motion/stroke';
 import { ThemedText } from '@/ui/ThemedText';
@@ -30,8 +31,9 @@ type Props = {
 /**
  * « À lire » (RG-100): the newest items ready to read, as a pile of cards (`ReadingPile`), and the list of
  * all of them, with the thread above it; nothing at all without an item. Always mounted by Aujourd'hui: the
- * last card may come back by « Annuler », with VoiceOver's focus. The cards swipe by the setting of « À lire » (RG-137), never by the edition's. The block
- * enters its title first, then its pile (today-scene design D11).
+ * last card may come back by « Annuler », with VoiceOver's focus. The cards swipe by the setting of
+ * « À lire » (RG-137), never by the edition's. The block enters its title first, then its pile (today-scene
+ * design D11).
  */
 export function ReadingBlock({ entries, total, position }: Props) {
   const theme = useTheme();
@@ -51,7 +53,10 @@ export function ReadingBlock({ entries, total, position }: Props) {
         collapsable={false}
         style={{ gap: theme.spacing.md }}
       >
-        <Reveal testID="reading-head" style={[styles.header, { columnGap: theme.spacing.md }]}>
+        <ElasticReveal
+          testID="reading-head"
+          style={[styles.header, { columnGap: theme.spacing.md }]}
+        >
           {/* As much above the title as its stroke takes under it: « Tout voir » stays level with it. */}
           <View style={{ paddingTop: STROKE_ROOM }}>
             <View accessible accessibilityRole="header" accessibilityLabel={TITLE}>
@@ -73,7 +78,7 @@ export function ReadingBlock({ entries, total, position }: Props) {
               {`Tout voir (${total})`}
             </ThemedText>
           </Pressable>
-        </Reveal>
+        </ElasticReveal>
         <ReadingPile pile={pile} gestures={gestures} position={position} onButton={rest} />
       </RevealColumn>
     </>

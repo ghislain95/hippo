@@ -135,7 +135,8 @@ export function followCopy<Entry extends Readable>(
   const held = new Set(entries.map(idOf));
   const known = new Set(pile.entries.map(idOf));
   const now = { ...pile, entries, taken: pile.taken.filter((id) => held.has(id)) };
-  const back = withWanted(now);
+  // Nor does the item that comes back, which stays wanted.
+  const back = touched ? null : withWanted(now);
   if (back !== null) {
     return back;
   }

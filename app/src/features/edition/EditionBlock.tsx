@@ -7,6 +7,7 @@ import { activeCount } from '@/features/offline/follows';
 import type { ShownEdition } from '@/features/offline/useEditions';
 import { useFollows } from '@/features/offline/useFollows';
 import { ThreadGap } from '@/ui/art/InkThread';
+import { ElasticReveal } from '@/ui/motion/ElasticReveal';
 import { RevealColumn } from '@/ui/motion/Reveal';
 import { Notice } from '@/ui/Notice';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -61,14 +62,20 @@ export function EditionBlock({ now, held, onFinished, onChanged, bring }: Props)
       <ThreadGap gap="lg" />
       <RevealColumn testID="edition" style={{ gap: theme.spacing.sm }}>
         {shown.kind === 'edition' && shown.awaited !== null ? (
-          <Notice icon="newspaper" text={awaitedText(shown.awaited, true)} />
+          <ElasticReveal enters={false}>
+            <Notice icon="newspaper" text={awaitedText(shown.awaited, true)} />
+          </ElasticReveal>
         ) : null}
         {shown.kind === 'missing' ? (
           shown.why === null ? null : (
-            <Notice icon="newspaper" text={awaitedText(shown.why, false)} />
+            <ElasticReveal enters={false}>
+              <Notice icon="newspaper" text={awaitedText(shown.why, false)} />
+            </ElasticReveal>
           )
         ) : stored === null ? (
-          <Notice icon="newspaper" text={editionTexts.gone} />
+          <ElasticReveal enters={false}>
+            <Notice icon="newspaper" text={editionTexts.gone} />
+          </ElasticReveal>
         ) : (
           <MorningEdition
             key={version}
@@ -79,11 +86,13 @@ export function EditionBlock({ now, held, onFinished, onChanged, bring }: Props)
             bring={bring}
           />
         )}
-        <EditionTiles
-          follows={follows.length === 0 ? null : activeCount(follows)}
-          others={shown.others}
-          onOpen={(path) => router.navigate(path)}
-        />
+        <ElasticReveal testID="edition-ways" enters={false}>
+          <EditionTiles
+            follows={follows.length === 0 ? null : activeCount(follows)}
+            others={shown.others}
+            onOpen={(path) => router.navigate(path)}
+          />
+        </ElasticReveal>
       </RevealColumn>
     </>
   );

@@ -17,6 +17,7 @@ import { tearDown } from '@/features/offline/__fixtures__/harness';
 import type { CacheDb } from '@/features/offline/db/CacheDb';
 import { writeAnswers } from '@/testing/fakeWrites';
 import { anEvent, FollowServer, showFollowing } from '@/features/follow/__fixtures__/follow';
+import { cardOf, readingTitles, sideWord, swipeCard } from '@/features/today/__fixtures__/reading';
 import {
   actionsOf,
   alertsShown,
@@ -644,10 +645,8 @@ describe('The setting of the edition swipes the lines of an edition only', () =>
   });
 
   test('À lire does not use the setting of the edition', async () => {
-    const card = (title: string) =>
-      today().getByRole('button', { name: new RegExp(`^${title}, `) });
     const pinned = (title: string) =>
-      within(card(title)).queryByLabelText('Épinglé', { includeHiddenElements: true }) !== null;
+      within(cardOf(title)).queryByLabelText('Épinglé', { includeHiddenElements: true }) !== null;
     const fiche = genericFiche('Le budget est voté.');
     const app = await showEdition(
       { general: stories(1) },
@@ -664,13 +663,10 @@ describe('The setting of the edition swipes the lines of an edition only', () =>
       },
     );
 
-    await startSwipe(card('Élément 1'), 'right', 0.5);
-    expect(underSwipe()?.word).toBe('Lu');
-    await releaseSwipe();
-    expect(today().queryByRole('button', { name: /^Élément 1, / })).toBeNull();
-    await startSwipe(card('Élément 2'), 'left', 0.5);
-    expect(underSwipe()?.word).toBe('Épingler');
-    await releaseSwipe();
+    expect([sideWord('right')?.word, sideWord('left')?.word]).toEqual(['Lu', 'Épingler']);
+    await swipeCard('right');
+    expect(readingTitles()).toEqual(['Élément 2']);
+    await swipeCard('left');
 
     expect(pinned('Élément 2')).toBe(true);
     expect((await app.queue.pending()).map(({ kind, body }) => ({ kind, body }))).toEqual([

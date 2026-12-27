@@ -11,6 +11,7 @@ import '@/features/today/scene/TodayScene';
 import '@/features/today/usePageScroll';
 import '@/ui/art/InkStroke';
 import '@/ui/art/InkThread';
+import '@/ui/motion/ElasticReveal';
 import '@/ui/motion/CardDeck';
 import { HELD_LIGHT } from '@/ui/motion/HeldLight';
 import '@/ui/motion/Pressable';

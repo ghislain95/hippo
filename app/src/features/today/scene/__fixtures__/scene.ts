@@ -10,6 +10,7 @@ import * as Haptics from 'expo-haptics';
 import '@/features/today/usePageScroll';
 import '@/ui/art/InkStroke';
 import '@/ui/art/InkThread';
+import '@/ui/motion/ElasticReveal';
 import '@/ui/Screen';
 import '../SceneStrip';
 import '../TodayScene';

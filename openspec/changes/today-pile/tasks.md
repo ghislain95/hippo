@@ -26,13 +26,13 @@ Ghislain chose on the mock-ups on 25 December 2026 (`proposal.md`, « Decided by
 
 ## 5. The spring
 
-- [ ] 5.1 Failing tests: the five scenarios of « Aujourd'hui is stretched by a fast scroll », « A fast scroll takes the thread with its blocks ».
-- [ ] 5.2 `ElasticReveal`, `InkThread`, the parts of Aujourd'hui and of the edition (D7). As they are: the tests of the thread, of the entrances and of the shelves.
-- [ ] 5.3 « Nothing that lived has left Aujourd'hui »: the scene and its mascot, the thread and its seahorse, « Reprendre la lecture », the item that comes back up, the entrances, the strokes, the shadows, on one screen.
+- [x] 5.1 Failing tests: the five scenarios of « Aujourd'hui is stretched by a fast scroll », « A fast scroll takes the thread with its blocks ».
+- [x] 5.2 `ElasticReveal`, `InkThread`, the parts of Aujourd'hui and of the edition (D7). As they are: the tests of the thread, of the entrances and of the shelves.
+- [x] 5.3 « Nothing that lived has left Aujourd'hui »: the scene and its mascot, the thread and its seahorse, « Reprendre la lecture », the item that comes back up, the entrances, the strokes, the shadows, on one screen.
 
 ## 6. Documentation
 
-- [ ] 6.1 `docs/metier.md` (RG-100, RG-137, the sentences of RG-122, RG-124 and RG-128 on the lines under the edition), `docs/glossary.md` if a term is added, `docs/spec-v1.md` (Aujourd'hui), `docs/dev/conventions-app.md` (« Mouvement »: the bricks).
+- [x] 6.1 `docs/metier.md` (RG-100, RG-137, the sentences of RG-122, RG-124 and RG-128 on the lines under the edition), `docs/glossary.md` if a term is added, `docs/spec-v1.md` (Aujourd'hui), `docs/dev/conventions-app.md` (« Mouvement »: the bricks).
 - [ ] 6.2 `docs/backlog.md` (E10-16, its first half; E10-17, the spring) at the archive only.
 
 ## 7. Integration checks
