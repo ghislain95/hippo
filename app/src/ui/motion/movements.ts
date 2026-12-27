@@ -72,6 +72,11 @@ export const movements = {
    * VoiceOver reads the number from the start.
    */
   odometer: { duration: 800, curve: OUT },
+  /**
+   * The ink of a thread, drawn from one end to the other as its page opens (`ui/art/StoryThread`): once,
+   * at the pace of a hand, and it holds nothing.
+   */
+  inked: { duration: 700, curve: SWELL },
   /** All that is left of an entrance with reduced motion: opacity only. */
   fade: { duration: 160, curve: OUT },
 } satisfies Record<string, { duration: number; curve: Curve }>;
@@ -115,7 +120,10 @@ export const entrances = {
 export type EntranceName = keyof typeof entrances;
 
 /** How many of these waits at most, however many elements come. */
-const MOST_WAITS = 5;
+export const MOST_WAITS = 5;
+
+/** How long after the thread above it a thread starts to be inked (ms). */
+export const INKED_STEP = 70;
 
 /** How long after the digit at its left a digit starts to roll (ms). */
 export const ODOMETER_STEP = 80;

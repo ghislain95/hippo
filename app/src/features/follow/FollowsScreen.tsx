@@ -1,25 +1,23 @@
-import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { CopyGate } from '@/features/offline/CopyGate';
 import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useFollows } from '@/features/offline/useFollows';
-import { Icon } from '@/ui/Icon';
-import { Pressable } from '@/ui/motion/Pressable';
-import { RaisedGroup } from '@/ui/RaisedGroup';
+import { EntranceScope } from '@/ui/motion/EntranceScope';
 import { Screen } from '@/ui/Screen';
 import { StateMessage } from '@/ui/StateMessage';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useNow } from '@/ui/useNow';
 
+import { FollowCard } from './FollowCard';
 import { countText, listTexts } from './texts';
 import { followList, type ListRow } from './view';
 
 /**
  * « Nouvelles suivies » (RG-128, news-follow design D14): how many are followed, those that moved
- * this morning first, then the stopped ones; each opens its thread. Read in the copy, without
- * network; no notification.
+ * this morning first, then the stopped ones, each with its mornings on a thread of ink (news-screens
+ * design D1). Read in the copy, without network; no notification.
  */
 export function FollowsScreen() {
   const theme = useTheme();
@@ -35,27 +33,44 @@ export function FollowsScreen() {
       ) : list === null ? null : list.active.length + list.stopped.length === 0 ? (
         <StateMessage icon="newspaper" title={listTexts.none} text={listTexts.howToFollow} />
       ) : (
-        <View style={{ gap: theme.spacing.xl }}>
-          <ThemedText size="callout" color="textMuted">
-            {countText(list.count)}
-          </ThemedText>
-          <Part title={listTexts.active} rows={list.active} />
-          <Part title={listTexts.stopped} rows={list.stopped} />
-        </View>
+        // Their ink is drawn as the page opens, not when it is come back to.
+        <EntranceScope>
+          <View style={{ gap: theme.spacing.xl }}>
+            <ThemedText size="callout" color="textMuted">
+              {countText(list.count)}
+            </ThemedText>
+            <Part title={listTexts.active} rows={list.active} now={now} />
+            <Part
+              title={listTexts.stopped}
+              rows={list.stopped}
+              now={now}
+              after={list.active.length}
+            />
+          </View>
+        </EntranceScope>
       )}
     </Screen>
   );
 }
 
-/** « Suivies » or « Arrêtées », and their rows; nothing without any. */
-function Part({ title, rows }: { title: string; rows: ListRow[] }) {
+/** « Suivies » or « Arrêtées », and their stories; nothing without any. `after`: how many come before. */
+function Part({
+  title,
+  rows,
+  now,
+  after = 0,
+}: {
+  title: string;
+  rows: ListRow[];
+  now: number;
+  after?: number;
+}) {
   const theme = useTheme();
-  const router = useRouter();
   if (rows.length === 0) {
     return null;
   }
   return (
-    <View style={{ gap: theme.spacing.xs }}>
+    <View style={{ gap: theme.spacing.md }}>
       <ThemedText
         size="caption"
         weight="semibold"
@@ -65,55 +80,9 @@ function Part({ title, rows }: { title: string; rows: ListRow[] }) {
       >
         {title}
       </ThemedText>
-      <RaisedGroup>
-        {rows.map(({ follow, caption, fresh }, index) => (
-          <Pressable
-            key={follow.id}
-            testID="follow-row"
-            accessibilityRole="button"
-            accessibilityLabel={`${follow.title}, ${caption}`}
-            onPress={() =>
-              router.navigate({ pathname: '/follows/[id]', params: { id: follow.id } })
-            }
-            drop={null}
-            style={({ pressed }) => [
-              styles.row,
-              {
-                gap: theme.spacing.md,
-                minHeight: theme.sizes.target,
-                paddingHorizontal: theme.spacing.lg,
-                paddingVertical: theme.spacing.md,
-                borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
-                borderTopColor: theme.colors.border,
-                // As `RowAction`: a pressed background would take the caption under 4.5:1.
-                opacity: pressed ? 0.6 : 1,
-              },
-            ]}
-          >
-            <View style={[styles.texts, { gap: theme.spacing.xxs }]}>
-              <ThemedText weight="semibold">{follow.title}</ThemedText>
-              <ThemedText
-                size="caption"
-                color={fresh ? 'accent' : 'textMuted'}
-                weight={fresh ? 'semibold' : 'regular'}
-              >
-                {caption}
-              </ThemedText>
-            </View>
-            <Icon name="chevron.right" />
-          </Pressable>
-        ))}
-      </RaisedGroup>
+      {rows.map((row, index) => (
+        <FollowCard key={row.follow.id} row={row} now={now} order={after + index} />
+      ))}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    alignItems: 'center',
-    flexDirection: 'row',
-  },
-  texts: {
-    flex: 1,
-  },
-});

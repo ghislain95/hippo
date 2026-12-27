@@ -9,10 +9,10 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided by 
 
 ## 2. « Nouvelles suivies »
 
-- [ ] 2.1 `story-thread.svg`, `make art`, its test against `mornings.ts`.
-- [ ] 2.2 Failing tests, pure: the window, the dots, a stopped story, a story not read, the change of hour.
-- [ ] 2.3 Failing tests on the screen: the scenarios of « Each story shows its mornings on a thread of ink ».
-- [ ] 2.4 `mornings.ts`, `FollowThread`, `FollowCard` (D1, D2).
+- [x] 2.1 `story-thread.svg`, `make art`, its test against `mornings.ts`.
+- [x] 2.2 Failing tests, pure: the window, the dots, a stopped story, a story not read, the change of hour.
+- [x] 2.3 Failing tests on the screen: the scenarios of « Each story shows its mornings on a thread of ink ».
+- [x] 2.4 `mornings.ts`, `StoryThread`, `FollowCard` (D1, D2).
 
 ## 3. « Ta veille »
 

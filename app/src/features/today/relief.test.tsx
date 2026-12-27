@@ -164,7 +164,10 @@ describe('Three levels of ink raise what opens on a page', () => {
     await followLink('/follows');
     // « Suivies », then « Arrêtées ».
     expect(screen.getAllByTestId('follow-row')).toHaveLength(2);
-    expect(relief(screen.getByTestId('follows-screen'))).toEqual(GROUPS(2));
+    expect(relief(screen.getByTestId('follows-screen'))).toEqual([
+      ['follow-row', 'card'],
+      ['follow-row', 'card'],
+    ]);
     await followLink('/editions');
     expect(screen.getAllByTestId('past-morning').length).toBeGreaterThan(0);
     expect(relief(screen.getByTestId('past-editions-screen'))).toEqual(GROUPS(1));

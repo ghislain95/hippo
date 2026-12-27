@@ -22,7 +22,7 @@
 `mornings.ts` (`features/follow/`, pure) places a story on a window of 15 mornings: 14 steps, the time a quiet story lives (RG-128). The thread starts at the first morning of the story and grows by one step a day; once 14 steps long, its window slides and the last morning is at its right end. A quiet story that is about to stop is then a thread whose last dot reaches the left end. A stopped one ends on the day it stopped. A day is counted by the calendar (`dates.ts`), not in milliseconds.
 
 - A story whose steps are not read yet has the dots of its first and last mornings, which the head of the story tells.
-- `FollowThread` draws, over the whole window, the thread pale (`border`), what is to come, and over it the ink up to the last morning, with its dots. The drawing `story-thread.svg` waves around its middle and crosses it at each morning: a dot is on the line without any measure.
+- `StoryThread` draws, over the whole window, the thread pale (`border`), what is to come, and over it the ink up to the last morning, with its dots. The drawing `story-thread.svg` waves around its middle and crosses it at each morning: a dot is on the line without any measure.
 - The ink is `accent`, `textMuted` once the story is stopped. The dot of this morning is larger, ringed. Nothing is told by the drawing alone: the caption is written, and the label of the card adds « 3 matins avec du nouveau ».
 - It is drawn from its left end when the page opens, once (`EntranceScope`), by a frame and its content that slide against each other, as `InkStroke`. With reduced motion it is there.
 
