@@ -8,7 +8,7 @@
 - `ElasticScope`, `useSlack` (`ui/motion/elastic`): the spring of the shelves. Every part of a list has to follow it.
 - The blocks of Aujourd'hui are parts that enter (`Reveal`), in columns of columns (`RevealColumn`), with rooms of 72 points between them where the ink thread goes (`ThreadGap`).
 
-**Touched**: `app/src/features/today/` (`ReadingBlock`, `ItemCard`, `CardButtons`, `CoverCard`, `useItemActions`, `TodayScreen`; `readingPile`, `useReadingPile`, `ReadingPile` new), `app/src/features/edition/` (`EditionBlock`, the parts of `EditionView`; `EditionTiles` new), `app/src/features/offline/SyncLine`, `app/src/features/shopping/ShoppingScreen`, `app/src/features/covers/WrittenCover`, `app/src/ui/motion/` (`CardDeck`, `DeckEdge`, `useCardPan`, `cardPan`, `pile`, `elastic`; `ElasticReveal` new), `app/src/ui/art/InkThread`. **No change** to `api/openapi.yaml`, the backend, the schema of the copy, a prompt or a fiche schema; no migration; no dependency. No request is added or changed: `user_id`, private items and the budget are not on the paths touched. Nothing here logs.
+**Touched**: `app/src/features/today/` (`ReadingBlock`, `ItemCard`, `CardButtons`, `CoverCard`, `useItemActions`, `TodayScreen`; `pileOrder`, `useReadingPile`, `ReadingPile` new), `app/src/features/edition/` (`EditionBlock`, the parts of `EditionView`; `EditionTiles` new), `app/src/features/offline/SyncLine`, `app/src/features/shopping/ShoppingScreen`, `app/src/features/covers/WrittenCover`, `app/src/ui/motion/` (`CardDeck`, `DeckEdge`, `useCardPan`, `cardPan`, `pile`, `elastic`; `ElasticReveal` new), `app/src/ui/art/InkThread`. **No change** to `api/openapi.yaml`, the backend, the schema of the copy, a prompt or a fiche schema; no migration; no dependency. No request is added or changed: `user_id`, private items and the budget are not on the paths touched. Nothing here logs.
 
 Conventions followed: conventions-app, « Interface »; testing, « Un écran entier avec le vrai moteur ».
 
@@ -33,7 +33,7 @@ Conventions followed: conventions-app, « Interface »; testing, « Un écran en
 
 ### D2 — What is in the pile is pure
 
-`readingPile.ts`, without React: `Pile = { passed, front, taken, wanted, known }`, and the functions that change it.
+`pileOrder.ts`, without React: `Pile = { passed, front, taken, wanted, known }`, and the functions that change it.
 
 - **The order** is the one of the copy, newest first, seen as a circle that starts at the card in front.
 - `front` is the id of the card in front, or null for « the newest »: a pile nobody went through always starts with the newest.
@@ -45,7 +45,7 @@ Conventions followed: conventions-app, « Interface »; testing, « Un écran en
 
 `useReadingPile(entries)` holds it, set while drawing as `CardDeck` does. Nothing is persisted: at the next launch the pile starts with the newest.
 
-`CardDeck` starts anew when `cards` changes. It now goes on when the cards already passed are the same: the sixth item comes up while the first is on its way out. The review gives one array for a whole review: nothing changes for it.
+`CardDeck` starts anew when `cards` changes. It now goes on when the cards already passed are the same: the sixth item comes up while the first is on its way out. A card that the copy puts in place of the one in front is simply there: it neither comes from the side nor takes VoiceOver's focus. The review gives one array for a whole review: nothing changes for it.
 
 ### D3 — One runner of actions, two ways to bind it
 
@@ -60,7 +60,7 @@ Conventions followed: conventions-app, « Interface »; testing, « Un écran en
 
 ### D5 — The fan
 
-`fanAt(depth, open)` (`pile.ts`): how far above its place a card behind is, and how much it is turned: 16 points for each place, then -2.6° for the next one and 3.8° for the one after, in between on their way. `open` goes from 0 to 1 while the top of the pile goes from 8 % to 53 % of the window above its bottom (the mock-up), read from `useComingIn`. `CardDeck` takes it as `fan`, a shared value; without it, the pile of the review, whose edges show below.
+`fanAt(depth, open)` (`pile.ts`): how far above its place a card behind is, and how much it is turned: 16 points for each place, then -2.6° for the next one and 3.8° for the one after, in between on their way. `open` goes from 0 to 1 while the top of the pile goes from 8 % to 53 % of the window above its bottom (the mock-up), read from `useComingIn`. `CardDeck` takes it as `fan`, a shared value; without it, the pile of the review, whose edges show below. A card behind turns around its centre, apart from the lean of the finger, which keeps the point where it was taken.
 
 The pile keeps 40 points for it above the first card (`FAN_ROOM`); the corner of the last sheet, turned up, goes some points into the gap under the title. The sheet of the third one is of the colour of its category (`DeckEdge`, `colour`), as on the mock-up. With reduced motion and at the accessibility sizes there is no fan, nor that room.
 

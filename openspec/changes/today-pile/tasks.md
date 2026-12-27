@@ -14,12 +14,12 @@ Ghislain chose on the mock-ups on 25 December 2026 (`proposal.md`, « Decided by
 
 ## 3. The deck
 
-- [ ] 3.1 Failing tests on the brick: a side that leaves by the left, one that stays on the right, none on the right; a card passed by the left; the cards that change behind one on its way out; the fan and the colour of its sheet.
-- [ ] 3.2 `cardPan`, `useCardPan`, `CardDeck`, `DeckEdge`, `pile` (D1, D2, D5). As they are: every other test of the deck and of the review.
+- [x] 3.1 Failing tests on the brick: a side that leaves by the left, one that stays on the right, none on the right; a card passed by the left; the cards that change behind one on its way out; the fan and the colour of its sheet.
+- [x] 3.2 `cardPan`, `useCardPan`, `CardDeck`, `DeckEdge`, `pile` (D1, D2, D5). As they are: every other test of the deck and of the review.
 
 ## 4. The pile of « À lire »
 
-- [ ] 4.1 Failing tests, pure, on `readingPile` (D2).
+- [ ] 4.1 Failing tests, pure, on `pileOrder` (D2).
 - [ ] 4.2 `useItemRunner` (D3). As they are: the tests of « Reprendre la lecture ».
 - [ ] 4.3 Failing tests on Aujourd'hui: the scenarios of `today`, `item-gestures`, `card-opening`, `app-motion` and `ink-relief` that the pile changes.
 - [ ] 4.4 `useReadingPile`, `ReadingPile`, `ReadingBlock`, `ItemCard`, `CardButtons` (D4, D5); `appears` removed.

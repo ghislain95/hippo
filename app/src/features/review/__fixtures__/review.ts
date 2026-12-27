@@ -21,6 +21,10 @@ export const TITLE = 'Revue de la nuit';
 
 export const at = (time: string) => `2026-12-07T${time}:00Z`;
 
+/** The cards of the review: Aujourd'hui, under it, has a pile of its own. */
+export const inDeck = () =>
+  within(screen.getByTestId('card-deck', { includeHiddenElements: true }));
+
 export const today = () => inTab('today');
 
 /** What scrolls of the review: its cards or its list, whichever is shown. */
@@ -128,7 +132,9 @@ export function cardShown(): string | null {
 
 /** « 3 sur 12 »; null on the last page. */
 export const place = () => {
-  const [text] = allTexts().filter((node) => / sur \d+$/.test(textOf(node)));
+  const [text] = allTexts(
+    screen.getByTestId('review-screen', { includeHiddenElements: true }),
+  ).filter((node) => / sur \d+$/.test(textOf(node)));
   return text === undefined ? null : textOf(text);
 };
 

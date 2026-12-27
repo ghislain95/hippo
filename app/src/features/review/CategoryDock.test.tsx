@@ -36,6 +36,7 @@ import {
   cardShown,
   fileIn,
   copyWithBlock,
+  inDeck,
   itemCard,
   itemRow,
   pressCard,
@@ -583,7 +584,7 @@ describe('A card passed goes to its category, shown once it received one', () =>
 
 /** Where the card in front starts from, sideways, as « Précédente » brings it back. */
 function comesFrom(): number | undefined {
-  const [slot] = screen
+  const [slot] = inDeck()
     .getAllByTestId(/^card:/, hidden)
     .filter((node) => node.props.pointerEvents === 'auto');
   const steps = styleOf(slot!).transform as { translateX?: number }[];

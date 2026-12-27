@@ -1,7 +1,21 @@
 // What a card let go does (review-deck design D8). A screen 390 points wide: its third is 130.
-import { heldAt, HOLD, leanTowards, outcomeOf, takenAt, tiltOf } from './cardPan';
+import {
+  heldAt,
+  HOLD,
+  leanTowards,
+  outcomeOf,
+  takenAt,
+  tiltOf,
+  type CardWay,
+  type CardWays,
+} from './cardPan';
 
 const WIDTH = 390;
+/** As a card of the review: it leaves by the right, and does something on the left or nothing. */
+const reviewed = (goesLeft: boolean): CardWays => ({
+  right: 'leaves',
+  left: goesLeft ? 'stays' : null,
+});
 
 describe('A card let go goes, or comes back', () => {
   test.each([
@@ -31,14 +45,14 @@ describe('A card let go goes, or comes back', () => {
     ['thrown to the left, on one side only', -60, -900, false, 'back'],
     ['past the third, on one side only', 200, 0, false, 'right'],
   ] as const)('%s', (_, dx, speed, goesLeft, outcome) => {
-    expect(outcomeOf(dx, dx, speed, WIDTH, goesLeft)).toBe(outcome);
+    expect(outcomeOf(dx, dx, speed, WIDTH, reviewed(goesLeft))).toBe(outcome);
   });
 
   test('a card caught far from its place comes back when the finger moved it that way', () => {
     // On its way back from the right, caught at 250 points, and moved 15 points to the left.
-    expect(outcomeOf(235, -15, -50, WIDTH, true)).toBe('back');
-    expect(outcomeOf(-235, 15, 50, WIDTH, true)).toBe('back');
-    expect(outcomeOf(265, 15, 50, WIDTH, true)).toBe('right');
+    expect(outcomeOf(235, -15, -50, WIDTH, reviewed(true))).toBe('back');
+    expect(outcomeOf(-235, 15, 50, WIDTH, reviewed(true))).toBe('back');
+    expect(outcomeOf(265, 15, 50, WIDTH, reviewed(true))).toBe('right');
   });
 });
 
@@ -51,13 +65,41 @@ describe('A card is where the finger is', () => {
     ['not to the left', -100, false, 0],
     ['to the right alone', 300, false, 300],
   ] as const)('%s', (_, finger, goesLeft, place) => {
-    expect(heldAt(finger, WIDTH, goesLeft)).toBeCloseTo(place);
+    expect(heldAt(finger, WIDTH, reviewed(goesLeft))).toBeCloseTo(place);
   });
 
   test('taken again where it resists, it does not jump', () => {
     for (const place of [-165, -130, -20, 0, 200]) {
-      expect(heldAt(takenAt(place, WIDTH), WIDTH, true)).toBeCloseTo(place);
+      expect(heldAt(takenAt(place, WIDTH, reviewed(true)), WIDTH, reviewed(true))).toBeCloseTo(
+        place,
+      );
     }
+  });
+});
+
+describe('Each side of a card has its way', () => {
+  test.each([
+    ['it leaves by the left', 'stays', 'leaves', -230, -230],
+    ['it stays on the right, where it resists', 'stays', 'leaves', 230, 165],
+    ['nothing on the right', null, 'leaves', 230, 0],
+    ['nothing on either side', null, null, -230, 0],
+  ] as const)('%s', (_, right: CardWay, left: CardWay, finger, place) => {
+    expect(heldAt(finger, WIDTH, { right, left })).toBeCloseTo(place);
+  });
+
+  test('taken again on any side, it does not jump', () => {
+    const ways: CardWays = { right: 'stays', left: 'leaves' };
+    for (const place of [-230, -20, 0, 100, 165]) {
+      expect(heldAt(takenAt(place, WIDTH, ways), WIDTH, ways)).toBeCloseTo(place);
+    }
+  });
+
+  test('past the third, it goes to a side that does something, and to no other', () => {
+    const outcomes = (ways: CardWays) => [200, -200].map((dx) => outcomeOf(dx, dx, 0, WIDTH, ways));
+
+    expect(outcomes({ right: 'stays', left: 'leaves' })).toEqual(['right', 'left']);
+    expect(outcomes({ right: null, left: 'leaves' })).toEqual(['back', 'left']);
+    expect(outcomes({ right: null, left: null })).toEqual(['back', 'back']);
   });
 });
 

@@ -12,8 +12,9 @@ import { layersOf, levelOf } from '@/testing/relief';
 import { themeFor } from '@/ui/theme/theme';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
-import { CardDeck, NOT_MEASURED, type CardGoal } from './CardDeck';
+import { CardDeck, NOT_MEASURED, type CardGoal, type Sides } from './CardDeck';
 import { GestureRoot } from './GestureRoot';
+import { FAN } from './pile';
 import { useScrollPosition, type ScrollPosition } from './scroll';
 
 jest.unmock('react-native-reanimated');
@@ -29,6 +30,8 @@ const cardsOf = (count: number) =>
   Array.from({ length: count }, (_, index) => ({ key: String.fromCharCode(97 + index) }));
 
 let scroll: ScrollPosition;
+/** How much the pile is fanned out, for one that is. */
+let fanned: ScrollPosition;
 const onRight = jest.fn();
 const onLeft = jest.fn();
 const onAim = jest.fn();
@@ -37,20 +40,34 @@ const onTouch = jest.fn();
 type Props = {
   front: number;
   cards?: { key: string }[];
-  goal?: CardGoal | null;
+  goal?: CardGoal | 'left' | null;
   goesLeft?: boolean;
+  /** Its sides, but those of the review. */
+  sides?: Sides;
+  /** The pile fans out, its last sheet in this colour. */
+  colour?: string;
   right?: (card: { key: string }) => void;
 };
 const four = cardsOf(4);
 
-function Deck({ front, cards = four, goal = null, goesLeft = true, right = onRight }: Props) {
+function Deck({
+  front,
+  cards = four,
+  goal = null,
+  goesLeft = true,
+  sides,
+  colour,
+  right = onRight,
+}: Props) {
   // As the screen it is in, which read the setting of iOS before.
   useReducedMotion();
   const position = useScrollPosition(-100);
+  const open = useScrollPosition();
   const [box, setBox] = useState(NOT_MEASURED);
   useEffect(() => {
     scroll = position;
-  }, [position]);
+    fanned = open;
+  }, [open, position]);
   return (
     <CardDeck
       cards={cards}
@@ -59,16 +76,22 @@ function Deck({ front, cards = four, goal = null, goesLeft = true, right = onRig
       topInset={100}
       box={box}
       onBox={setBox}
-      sidesOf={() => ({
-        right: { word: 'Bien rangé', color: 'success' },
-        left: goesLeft ? { word: 'Corriger', color: 'accent' } : null,
-      })}
+      sidesOf={() =>
+        sides ?? {
+          right: { word: 'Bien rangé', color: 'success' },
+          left: goesLeft ? { word: 'Corriger', color: 'accent' } : null,
+        }
+      }
+      fan={colour === undefined ? undefined : open}
+      colourOf={colour === undefined ? undefined : () => colour}
       goalOf={() => goal}
       onRight={right}
       onLeft={onLeft}
       onAim={onAim}
       onTouch={onTouch}
-      renderCard={(card) => <Text>{card.key}</Text>}
+      renderCard={(card, takesFocus) => (
+        <Text testID={takesFocus ? 'takes-focus' : undefined}>{card.key}</Text>
+      )}
       renderEnd={() => <Text>Fin</Text>}
     />
   );
@@ -1008,6 +1031,270 @@ describe('A card passed leaves over the next one', () => {
     expect(look('a').y).toBeLessThan(-250);
     await advance(400);
     expect(look('a')).toEqual(AT_REST);
+  });
+});
+
+/** As a card of « À lire »: one side takes it out, the other leaves it there. */
+const reading: Sides = {
+  right: { word: 'Épingler', color: 'warning', leaves: false },
+  left: { word: 'Lu', color: 'accent', leaves: true },
+};
+
+describe('Each side has its way', () => {
+  test('a card leaves by the left where its side does, over the next one', async () => {
+    const { to } = await show({ front: 0, sides: reading });
+    await takeCard(-0.5);
+    await advance(16);
+    // It follows the finger past the third, and the next one is at its place.
+    expect(look('a').x).toBe(-375);
+    expect(look('b')).toMatchObject({ y: 0, scale: 1 });
+    await letGo(-900);
+    expect([onLeft.mock.calls, onRight.mock.calls]).toEqual([[[{ key: 'a' }]], []]);
+    await to({ front: 1, sides: reading, goal: 'left' });
+
+    const places: number[] = [];
+    while (slot('a') !== null) {
+      places.push(look('a').x);
+      await advance(16);
+    }
+    expect(places.every((x, index) => index === 0 || x <= places[index - 1]!)).toBe(true);
+    expect(places.at(-1)).toBeLessThan(-WIDTH);
+    expect(look('b')).toEqual(AT_REST);
+  });
+
+  test('a card that acts on the right without leaving resists there, and comes back', async () => {
+    await show({ front: 0, sides: reading });
+    await takeCard(0.5);
+    await advance(16);
+    expect(look('a').x).toBeCloseTo(250 + 125 * 0.35);
+    // No other card is on its way.
+    expect(look('b').scale).toBe(0.95);
+    await letGo();
+    expect([onRight.mock.calls, onLeft.mock.calls]).toEqual([[[{ key: 'a' }]], []]);
+    await advance(1_000);
+    expect(look('a')).toEqual(AT_REST);
+    expect(drawn()).toEqual(['card:b', 'card:a']);
+  });
+
+  test('past the third it aims on the side where it leaves, never on the one where it stays', async () => {
+    await show({ front: 0, sides: reading });
+    const aims = () => onAim.mock.calls.splice(0).map(([, aimed]: [unknown, boolean]) => aimed);
+    aims();
+    await takeCard(-0.4);
+    expect(aims()).toEqual([true]);
+    await moveCard(0.4);
+    expect(aims()).toEqual([false]);
+    await letGo();
+    expect(aims()).toEqual([false]);
+  });
+
+  test('called back from the left, the pile goes back with it', async () => {
+    await show({ front: 0, sides: reading });
+    await takeCard(-0.2);
+    await advance(16);
+    const taken = look('b').scale;
+    await letGo(900);
+    const sizes = [taken];
+    for (let frame = 0; frame < 40; frame += 1) {
+      await advance(16);
+      sizes.push(look('b').scale);
+    }
+    // At once, and without going the other way first.
+    expect(sizes[1]).toBeLessThan(taken);
+    expect(sizes.every((size, index) => index === 0 || size <= sizes[index - 1]! + 1e-6)).toBe(
+      true,
+    );
+    expect(look('b').scale).toBeCloseTo(0.95);
+  });
+
+  test('a card with nothing on the right does not move there', async () => {
+    await show({ front: 0, sides: { ...reading, right: null } });
+    expect(screen.queryByTestId('card-word:right', hidden)).toBeNull();
+
+    await takeCard(0.4);
+    await advance(16);
+    expect(look('a')).toEqual(AT_REST);
+    await letGo(900);
+    expect(onRight).not.toHaveBeenCalled();
+  });
+
+  test('what is around the card has the finger on a side where it does nothing', async () => {
+    const limits = () => {
+      const { config } = getByGestureTestId('card-pan') as unknown as {
+        config: Record<string, number | undefined>;
+      };
+      return ['activeOffsetXStart', 'activeOffsetXEnd', 'failOffsetXStart', 'failOffsetXEnd'].map(
+        (name) =>
+          Number.isFinite(config[name])
+            ? Math.sign(config[name]!) * Math.min(Math.abs(config[name]!), 1_000)
+            : null,
+      );
+    };
+    const { to } = await show({ front: 0, sides: { ...reading, left: null } });
+    expect(limits()).toEqual([null, 12, -12, null]);
+    await to({ front: 0, sides: { ...reading, right: null } });
+    expect(limits()).toEqual([-12, null, null, 12]);
+    // Never taken: it only leans while it is held.
+    await to({ front: 0, sides: { right: null, left: null } });
+    expect(limits()).toEqual([-1_000, 1_000, -12, 12]);
+  });
+
+  test('passed by a button, it goes off by the left when it is told so, and comes back from there', async () => {
+    const { to } = await show({ front: 0, goal: 'left' });
+    await to({ front: 1, goal: 'left' });
+    await advance(160);
+    expect(look('a').x).toBeLessThan(0);
+    await advance(1_000);
+    expect(slot('a')).toBeNull();
+
+    await to({ front: 0, goal: 'left' });
+    expect(look('a').x).toBeLessThan(-WIDTH);
+    await advance(1_000);
+    expect(look('a')).toEqual(AT_REST);
+  });
+});
+
+describe('The cards that follow may change', () => {
+  const named = (...keys: string[]) => keys.map((key) => ({ key }));
+  /** The cards VoiceOver is sent to. */
+  const focusing = () =>
+    screen.queryAllByTestId('takes-focus', hidden).map((node) => node.props.children);
+
+  test('the card on its way out goes on when those behind change', async () => {
+    const { to } = await show({ front: 0, cards: named('a', 'b', 'c') });
+    await to({ front: 1, cards: named('a', 'b', 'c', 'd') });
+    await advance(120);
+    const before = look('a').x;
+    expect(before).toBeGreaterThan(0);
+
+    // Another card came last, then another in front.
+    await to({ front: 1, cards: named('a', 'b', 'd', 'e') });
+    await advance(16);
+    expect(look('a').x).toBeGreaterThan(before);
+    expect(drawn()).toEqual(['card:d', 'card:b', 'card:a']);
+    await to({ front: 1, cards: named('a', 'z', 'b', 'd') });
+    await advance(16);
+    expect(look('a').x).toBeGreaterThan(before);
+    expect(drawn()).toEqual(['card:b', 'card:z', 'card:a']);
+    expect(look('z')).toEqual(AT_REST);
+    expect(focusing()).toEqual([]);
+
+    await advance(1_000);
+    expect(drawn()).toEqual(['card:b', 'card:z']);
+    expect(look('b').scale).toBe(0.95);
+  });
+
+  test('a card called back comes back over cards that changed', async () => {
+    const { to } = await show({ front: 0, cards: named('a', 'b', 'c') });
+    await to({ front: 1, cards: named('a', 'b', 'c') });
+    await advance(1_000);
+    await to({ front: 0, cards: named('a', 'b', 'd') });
+
+    expect(look('a').x).toBeGreaterThan(WIDTH);
+    expect(focusing()).toEqual(['a']);
+
+    // Another one takes its place meanwhile: it is simply there.
+    await advance(50);
+    await to({ front: 0, cards: named('z', 'a', 'b') });
+    await advance(16);
+    expect(look('z')).toEqual(AT_REST);
+    expect(focusing()).toEqual([]);
+    await advance(1_000);
+    expect(drawn()).toEqual(['card:a', 'card:z']);
+    expect(look('a').scale).toBe(0.95);
+  });
+});
+
+describe('A pile fans out', () => {
+  const SHEET = '#336699';
+  const open = async (share: number) => {
+    await act(async () => fanned.set(share));
+    await advance(16);
+  };
+
+  test('the cards behind come out above the one in front, turned each to its side', async () => {
+    await show({ front: 0, colour: SHEET });
+    for (const key of ['b', 'edge']) {
+      await layOut(key);
+    }
+    // Closed, they are smaller, behind it, and nothing of them goes past it.
+    expect(look('b')).toMatchObject({ y: 0, turn: 0, scale: 0.95 });
+    expect(look('edge')).toMatchObject({ y: 0, turn: 0, scale: 0.9 });
+    expect(StyleSheet.flatten(edge()!.props.style).backgroundColor).toBe(SHEET);
+
+    await open(0.5);
+    expect(look('b').y).toBeCloseTo(-FAN.rise / 2);
+    expect(look('b').turn).toBeCloseTo(FAN.turns[0] / 2);
+    await open(1);
+    expect(look('b').y).toBeCloseTo(-FAN.rise);
+    expect(look('b').turn).toBeCloseTo(FAN.turns[0]);
+    expect(look('edge').y).toBeCloseTo(-2 * FAN.rise);
+    expect(look('edge').turn).toBeCloseTo(FAN.turns[1]);
+    expect(look('a')).toEqual(AT_REST);
+  });
+
+  test('a card taken away, the next one straightens as it comes to its place', async () => {
+    const { to } = await show({ front: 0, colour: SHEET });
+    await open(1);
+    await takeCard(1 / 6);
+    await advance(16);
+    expect(look('b').y).toBeCloseTo(-FAN.rise / 2);
+    expect(look('b').turn).toBeCloseTo(FAN.turns[0] / 2);
+    await moveCard(0.4);
+    await letGo(900);
+    await to({ front: 1, colour: SHEET });
+    await advance(1_000);
+    expect(look('b')).toEqual(AT_REST);
+    expect(look('c').turn).toBeCloseTo(FAN.turns[0]);
+  });
+
+  test('a card a finger took by a corner turns around its centre once it is behind', async () => {
+    const { to } = await show({ front: 1, colour: SHEET });
+    await layOut('b');
+    await open(1);
+    await takeCard(0.1, { x: 20, y: HEIGHT - 20 });
+    await letGo();
+    await advance(1_000);
+    await to({ front: 0, colour: SHEET });
+    await advance(1_000);
+
+    // What it turns around, from its top: the sum of what is moved before the turn.
+    const { transform = [] } = drawnStyle(slot('b')!);
+    const turn = transform.findIndex(
+      ({ rotate }) => ![undefined, '0deg'].includes(rotate as never),
+    );
+    const down = transform
+      .slice(0, turn)
+      .reduce((total, step) => total + Number(step.translateY ?? 0), 0);
+    const across = transform
+      .slice(0, turn)
+      .reduce((total, step) => total + Number(step.translateX ?? 0), 0);
+    expect(transform[turn]).toEqual({ rotate: `${FAN.turns[0]}deg` });
+    expect(down).toBeCloseTo(HEIGHT / 2 - FAN.rise);
+    expect(across).toBeCloseTo(0);
+  });
+
+  test('nothing is drawn as the page scrolls, but for a card on its way out', async () => {
+    await show({ front: 0, colour: SHEET });
+    const before = look('a');
+    await act(async () => scroll.set(400));
+    await advance(16);
+    expect(look('a')).toEqual(before);
+  });
+
+  test('it stays closed with reduced motion, and at the accessibility sizes', async () => {
+    reduceMotion(true);
+    await show({ front: 0, colour: SHEET });
+    await open(1);
+    expect([look('b'), edge()]).toEqual([AT_REST, null]);
+
+    reduceMotion(false);
+    resetReducedMotion();
+    await act(async () => Dimensions.set({ window: { ...window, fontScale: 2 } }));
+    await show({ front: 0, colour: SHEET });
+    await open(1);
+    expect(look('b')).toMatchObject({ y: 0, turn: 0 });
+    expect(edge()).toBeNull();
   });
 });
 

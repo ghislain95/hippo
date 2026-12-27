@@ -286,7 +286,10 @@ function useVisibleHeight(headerHeight: number): number {
 type CardProps = Props & { card: DeckCard };
 
 /** What a card does on each side, as its buttons say it: a proposal has nothing on the left. */
-function sidesOf(card: DeckCard, { isTreated }: Pick<Props, 'isTreated'>): Sides {
+function sidesOf(
+  card: DeckCard,
+  { isTreated }: Pick<Props, 'isTreated'>,
+): Sides & { right: NonNullable<Sides['right']> } {
   if (card.kind === 'item') {
     return {
       right: { word: deckTexts.pass, color: 'success' },

@@ -12,7 +12,8 @@ import { DECORATION } from '@/ui/art/decoration';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { timingOf } from './movements';
-import { lowerAt, scaleAt } from './pile';
+import { behindAt, scaleAt } from './pile';
+import type { ScrollDistance } from './scroll';
 
 const entering = timingOf('enter');
 
@@ -25,6 +26,10 @@ type Props = {
   lift: SharedValue<number>;
   /** The height of the deck: the one of the edge, until iOS tells its own. */
   height: number;
+  /** How much the pile is fanned out; without it, it shows its lower edges (`CardDeck`). */
+  fan?: ScrollDistance;
+  /** Its colour; the one of a card by default. */
+  colour?: string;
 };
 
 /**
@@ -32,7 +37,7 @@ type Props = {
  * sheet. It takes its place when it is first drawn, out of nothing when it comes from deeper, and moves up
  * with the pile; the card that comes there is then drawn in its place.
  */
-export function DeckEdge({ comesFrom, leaves, lift, height: deckHeight }: Props) {
+export function DeckEdge({ comesFrom, leaves, lift, height: deckHeight, fan, colour }: Props) {
   const theme = useTheme();
   const depth = useSharedValue<number>(comesFrom);
   const seen = useSharedValue(comesFrom === 3 ? 0 : 1);
@@ -48,9 +53,18 @@ export function DeckEdge({ comesFrom, leaves, lift, height: deckHeight }: Props)
   }, [depth, leaves, lift, seen]);
   const pose = useAnimatedStyle(() => {
     const deep = Math.max(0, depth.get() - lift.get());
+    const high = height.get();
+    const { lower, turn } = behindAt(deep, high, fan === undefined ? null : fan.get());
     return {
       opacity: seen.get(),
-      transform: [{ translateY: lowerAt(deep, height.get()) }, { scale: scaleAt(deep) }],
+      transform: [
+        { translateY: lower },
+        // It turns around its centre, as the cards do.
+        { translateY: high / 2 },
+        { rotate: `${turn}deg` },
+        { translateY: -high / 2 },
+        { scale: scaleAt(deep) },
+      ],
     };
   });
   return (
@@ -63,7 +77,7 @@ export function DeckEdge({ comesFrom, leaves, lift, height: deckHeight }: Props)
         {
           borderRadius: theme.radius.card,
           borderColor: theme.colors.border,
-          backgroundColor: theme.colors.surface,
+          backgroundColor: colour ?? theme.colors.surface,
         },
         pose,
       ]}

@@ -12,6 +12,7 @@ import { aReview, type Review } from '@/testing/review';
 import tokens from '@/ui/theme/tokens.json';
 
 import {
+  inDeck,
   at,
   cardShown,
   copyWithBlock,
@@ -54,7 +55,7 @@ function show(titles: string[], review: Partial<Omit<Review, 'items'>> = {}): Pr
 
 /** The words a card shows while it is taken, with how much each is seen. */
 const words = () =>
-  screen
+  inDeck()
     .queryAllByTestId(/^card-word:/, { includeHiddenElements: true })
     .map((node) => [textOf(allTexts(node)[0]!), styleOf(node).opacity]);
 
@@ -187,7 +188,7 @@ describe('A card follows the finger and a gesture never writes', () => {
     const colourOf = (word: string) =>
       styleOf(screen.getAllByText(word, { includeHiddenElements: true })[0]!).color;
     const { success, textMuted } = tokens.colors.light;
-    const [word] = screen.getAllByTestId('card-word:right', { includeHiddenElements: true });
+    const [word] = inDeck().getAllByTestId('card-word:right', { includeHiddenElements: true });
     expect(styleOf(allTexts(word)[0]!).color).toBe(textMuted);
     expect(colourOf('Plus tard')).toBe(textMuted);
 
