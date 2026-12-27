@@ -16,6 +16,11 @@ import { useReducedMotion } from './useReducedMotion';
 /** The height of the gauge, in points: its touch is as high as a control. */
 const TRACK = 18;
 const EDGE = 1.5;
+/**
+ * How far before its share a notch ends, in points. At the corners of the notch, the rounded end of an ink
+ * that stops there has gone back by 0.63: the notch would stick out. The rest is for the pixels of iOS.
+ */
+const INSIDE = 1;
 
 const nothing = () => undefined;
 
@@ -151,6 +156,7 @@ export function InkGauge({
           {places.slice(1).map((next, index) => (
             <View
               key={next.name}
+              testID="gauge-notch"
               style={[
                 styles.notch,
                 { left: `${(100 * (index + 1)) / count}%`, backgroundColor: on },
@@ -203,7 +209,7 @@ const styles = StyleSheet.create({
     top: '30%',
     bottom: '30%',
     width: EDGE,
-    marginLeft: -EDGE / 2,
+    marginLeft: -(EDGE + INSIDE),
   },
   words: {
     flexDirection: 'row',
