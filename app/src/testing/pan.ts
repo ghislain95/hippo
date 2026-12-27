@@ -1,11 +1,10 @@
 // A finger that takes the card in front sideways (`ui/motion/CardDeck`), as Gesture Handler tells it.
 // The thresholds of iOS (12 points sideways, given up after 12 points up or down) are the library's:
 // jest starts where the pan does. Only with fake timers. Imported by tests only.
-import { act } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
 import { Dimensions } from 'react-native';
 import {
   createGestureController,
-  getByGestureTestId,
   type GestureController,
 } from 'react-native-gesture-handler/jest-utils';
 
@@ -20,14 +19,13 @@ const tell = (event: () => void) =>
 /** What is pressed just before or after the finger lets go, React drawing nothing in between. */
 type Around = { before?: () => void; after?: () => void };
 
-/** The pan of the deck on top: the one of the review, which is over Aujourd'hui, else that of « À lire ». */
+/**
+ * The pan of the deck on top: the one of the review, which is over Aujourd'hui, else that of « À lire ». It
+ * throws when no finger takes the card there (`locked`): the finger never reaches the deck under it.
+ */
 function thePan(): GestureController {
-  try {
-    getByGestureTestId('card-pan');
-    return createGestureController('card-pan');
-  } catch {
-    return createGestureController('reading-pan');
-  }
+  const review = screen.queryByTestId('card-deck', { includeHiddenElements: true });
+  return createGestureController(review === null ? 'reading-pan' : 'card-pan');
 }
 
 let held: { finger: GestureController; dx: number } | null = null;
