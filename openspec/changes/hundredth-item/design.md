@@ -6,7 +6,7 @@
 - The app sends the completion, offers it again without an answer, then closes the review at once (`useCompleteReview.ts`, `useCloseSheet`).
 - Mock-up accepted on 25 December 2026: « Le centième élément », in `maquette-vivante/app.js` (`great`, `.flood`, `.great`). Its numbers are quoted below as « mock-up ».
 
-**Touched.** Contract: `completeReview` (one header), `ReviewDone` (one member). Backend: `internal/store` (`settings.go`, migration `00039`), `internal/review`, `internal/httpapi` (`review.go`). App: `src/features/review/` (`useCompleteReview`, `ReviewScreen`, `ReviewDeck`, `end/Night`, new `hundred/`), `src/ui/motion/` (`movements`, new `InkFlood`, `Words`), `src/ui/art/` (new `Crossing`, `useAmbient`), `src/ui/` (new `useAppActive`), `src/ui/theme/tokens.json` (one title size). **No** prompt, fiche schema, eval run, new dependency nor image.
+**Touched.** Contract: `completeReview` (one header), `ReviewDone` (one member). Backend: `internal/store` (`settings.go`, migration `00039`), `internal/review`, `internal/httpapi` (`review.go`, and the interface `Reviews` of `server.go`). App: `src/features/review/` (`useCompleteReview`, `ReviewScreen`, `ReviewDeck`, `end/Night`, new `hundred/`), `src/ui/motion/` (`movements`, new `InkFlood`, `Words`), `src/ui/art/` (new `Crossing`, `useAmbient`), `src/ui/` (new `useAppActive`), `src/ui/theme/tokens.json` (one title size). **No** prompt, fiche schema, eval run, new dependency nor image.
 
 `user_id`: every statement added filters by it, and the seed groups by it (RG-90). Private items are counted by SQLite, and only a number leaves the store: `internal/review` knows neither HTTP nor the AI (depguard `review-knows-no-http`), no AI call is on this path (RG-12, RG-81), and a test holds it.
 
@@ -51,7 +51,7 @@ func nextCelebration(last *store.Celebration, filed int, completion string) stor
 
 A value that cannot be read (edited by hand) is no error: `last` is nil, and the row is repaired in silence. An error of SQLite fails the whole completion, as today: the date and the hundred are one write, and the app offers to send it again.
 
-**Cost.** `EXPLAIN QUERY PLAN`: `SEARCH items USING INDEX items_user_category (user_id=? AND category_id>?)`. On 5,000 made-up items of 28 KB, 6 ms on the Mac, once per review: no index is added. A deletion already empties `category_id` (`delete.go:76`); `deleted_at IS NULL` is written all the same, because the rule says it. The count is inside the write transaction, which other writers wait for (`busy_timeout`, 5 s).
+**Cost.** `EXPLAIN QUERY PLAN`: `SEARCH items USING INDEX items_user_category (user_id=? AND category_id>?)`. On 5,000 made-up items of 28 KB, 6 ms on the Mac, once per review: no index is added. `deleted_at` is not in that index, so the row of each filed item is read: on the NAS, not measured, a cold cache makes it longer. Should it ever be felt, a partial index on `(user_id) WHERE category_id IS NOT NULL AND deleted_at IS NULL` is enough. A deletion already empties `category_id` (`delete.go:76`); `deleted_at IS NULL` is written all the same, because the rule says it. The count is inside the write transaction, which other writers wait for (`busy_timeout`, 5 s).
 
 *Rejected*: the iPhone counts in its copy (two iPhones, a copy behind, and nothing to say what was celebrated); a table of the hundreds (a history, which RG-153 does not want).
 

@@ -376,7 +376,7 @@ func TestNightSecondPassRules(t *testing.T) {
 				t.Errorf("review = %+v, %v; want the item", review.Items, err)
 			}
 			e.clock.Advance(time.Minute)
-			if _, err := e.st.UpdateLastReview(ctx, e.userID, func(_ *time.Time, now time.Time) time.Time { return now }); err != nil {
+			if _, _, err := e.st.UpdateLastReview(ctx, e.userID, func(_ *time.Time, now time.Time) time.Time { return now }, nil); err != nil {
 				t.Errorf("UpdateLastReview: %v", err)
 			}
 			e.clock.Advance(time.Minute)

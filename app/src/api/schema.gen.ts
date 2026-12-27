@@ -543,6 +543,19 @@ export interface paths {
          *
          *     Completing a review changes no item and no proposal: proposals left untouched come back
          *     next time (RG-73).
+         *
+         *     `hundred` is the hundredth item to celebrate at the end of this review (RG-153): the
+         *     greatest multiple of 100 not above the number of live items of the user that have a
+         *     category, private ones included, when it is greater than the last one celebrated; null
+         *     otherwise. It is celebrated once answered, in the same write as the date, and is answered
+         *     to no other completion, even if items are deleted and it is reached again. The date sent
+         *     decides nothing of it.
+         *
+         *     `Completion-Id` names the completion. Sent again with the name the last hundred was
+         *     answered to, it is answered that hundred again, unless a greater one is reached: the app
+         *     keeps the name until it has shown the hundred, or was answered none. Without a name the
+         *     review is completed as well, `hundred` is null, and a hundred reached waits for the next
+         *     named completion.
          */
         post: operations["completeReview"];
         delete?: never;
@@ -2343,6 +2356,8 @@ export interface components {
              * @description The stored date of the last review, which may differ from the date sent (RG-71).
              */
             last_review_at: string;
+            /** @description The hundred to celebrate at the end of this review (RG-153); null for none. */
+            hundred: number | null;
         };
         /** @description A morning edition, without what it tells, with the state of its events. */
         EditionHead: {
@@ -3768,7 +3783,10 @@ export interface operations {
     completeReview: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The name of this completion, a ULID the app draws (RG-153, ADR-0035). */
+                "Completion-Id"?: components["schemas"]["Ulid"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -3778,7 +3796,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The stored date. */
+            /** @description The stored date, and the hundred to celebrate, if any. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3787,7 +3805,7 @@ export interface operations {
                     "application/json": components["schemas"]["ReviewDone"];
                 };
             };
-            /** @description `about:blank` for a body that breaks this contract (no body, `{}`, undeclared member, data after the value, a `reviewed_until` that is null, not a date-time, the zero date `0001-01-01T00:00:00Z` or outside years 1 to 9999 in UTC). Nothing is recorded. */
+            /** @description `about:blank` for a body that breaks this contract (no body, `{}`, undeclared member, data after the value, a `reviewed_until` that is null, not a date-time, the zero date `0001-01-01T00:00:00Z` or outside years 1 to 9999 in UTC), or for a `Completion-Id` that is not one ULID. Nothing is recorded. */
             400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
         };

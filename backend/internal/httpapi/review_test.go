@@ -63,7 +63,7 @@ func (f fixture) review(t *testing.T, token string) reviewBody {
 // reviewedAt records date as the review date of userID.
 func (f fixture) reviewedAt(t *testing.T, userID string, date time.Time) {
 	t.Helper()
-	if _, err := f.store.UpdateLastReview(context.Background(), userID, func(*time.Time, time.Time) time.Time { return date }); err != nil {
+	if _, _, err := f.store.UpdateLastReview(context.Background(), userID, func(*time.Time, time.Time) time.Time { return date }, nil); err != nil {
 		t.Fatalf("UpdateLastReview: %v", err)
 	}
 }

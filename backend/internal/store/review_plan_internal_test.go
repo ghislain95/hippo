@@ -61,6 +61,14 @@ func TestReviewQueryPlans(t *testing.T) {
 		}
 	})
 
+	// The write transaction of a completion holds the other writers while it counts (hundredth-item design D1).
+	t.Run("the filed items are counted from the index of the categories", func(t *testing.T) {
+		plan := planOf(t, st, filedCountQuery, "01JB8Z6Q4M1X2Y3Z4A5B6C7DB0")
+		if !strings.Contains(plan, "SEARCH items USING INDEX items_user_category (user_id=? AND category_id>?)") || strings.Contains(plan, "SCAN") {
+			t.Errorf("plan:\n%s\nwant a search of items_user_category, without scan", plan)
+		}
+	})
+
 	t.Run("the items of the review are read from the index, in its order", func(t *testing.T) {
 		plan := planOf(t, st, reviewItemsQuery, "01JB8Z6Q4M1X2Y3Z4A5B6C7DB0", "2026-12-03T10:00:00.000Z")
 		if !strings.Contains(plan, "SEARCH i USING INDEX items_user_analyzed (user_id=? AND analyzed_at>?)") ||

@@ -4,18 +4,18 @@ Before each group: `graphify check-update .`, then `graphify affected` on what i
 
 ## 1. Contract and migration
 
-- [ ] 1.1 `api/openapi.yaml`: header `Completion-Id` of `completeReview` (optional, schema `Ulid`), member `hundred` of `ReviewDone` (`[integer, "null"]`, required, minimum 100, multiple of 100), the descriptions, version 0.30.0; then `make generate` (design D2, D5).
-- [ ] 1.2 Failing test on a database at version 38 with two users, then `00039_celebrated_hundred.sql` and `latestVersion` (D4): « The first review after the update is silent », its part on the rows and the sequences. The items are made by one SQL statement.
-- [ ] 1.3 Documentation: `docs/spec-v1.md` (the keys of `settings`, the table of the routes), `docs/glossary.md` (« Centaine », « Nom d'une fin de revue »).
+- [x] 1.1 `api/openapi.yaml`: header `Completion-Id` of `completeReview` (optional, schema `Ulid`), member `hundred` of `ReviewDone` (`[integer, "null"]`, required, minimum 100, multiple of 100), the descriptions, version 0.30.0; then `make generate` (design D2, D5).
+- [x] 1.2 Failing test on a database at version 38 with two users, then `00039_celebrated_hundred.sql` and `latestVersion` (D4): « The first review after the update is silent », its part on the rows and the sequences. The items are made by one SQL statement.
+- [x] 1.3 Documentation: `docs/spec-v1.md` (the keys of `settings`, the table of the routes), `docs/glossary.md` (« Centaine », « Nom d'une fin de revue »).
 
 ## 2. The server
 
-- [ ] 2.1 Failing tests, pure, a table, then `nextCelebration` in `internal/review` (D1): 99, 100, 104, 250; a last one equal, greater, unreadable; the same name, another.
-- [ ] 2.2 Failing tests on a real database, then `Celebration` and the last argument of `UpdateLastReview`, nil in its eight test callers (D1): the row read and written in its two forms, the date alone, the hundred alone, neither, both rolled back together (`storetest.RefuseSettingWrites`), another user's items not counted.
-- [ ] 2.3 Failing tests through the API, then `review.Service.Complete` and the handler, `isULID` on the header (D2). `completedAs` reads both members. « A hundred is answered to the review completed after it », « Every item that has a category counts, and no other », « Several hundreds at once answer the highest », « Deletions do not bring a hundred back », « A review with nothing new celebrates too », « Each user has their own hundreds ».
-- [ ] 2.4 Failing tests, then what they ask: « The same completion sent again is answered the same hundred », « Two iPhones at once share one moment » (with `-race`), « An app that does not name its completion leaves the hundred », « A name that is no ULID is refused », « An unreadable record does not stop a review », and the end of « The first review after the update is silent ».
-- [ ] 2.5 Failing test, then nothing to change if it passes: « The hundred sends nothing to the AI and is not logged ».
-- [ ] 2.6 Documentation: `docs/spec-v1.md` (« Terminer »: the header, the hundred, one transaction), `docs/dev/conventions-backend.md` (who writes `settings`).
+- [x] 2.1 Failing tests, pure, a table, then `nextCelebration` in `internal/review` (D1): 99, 100, 104, 250; a last one equal, greater, unreadable; the same name, another.
+- [x] 2.2 Failing tests on a real database, then `Celebration` and the last argument of `UpdateLastReview`, nil in its eight test callers (D1): the row read and written in its two forms, the date alone, the hundred alone, neither, both rolled back together (`storetest.RefuseSettingWrites`), another user's items not counted.
+- [x] 2.3 Failing tests through the API, then `review.Service.Complete` and the handler, `isULID` on the header (D2). `completedAs` reads both members. « A hundred is answered to the review completed after it », « Every item that has a category counts, and no other », « Several hundreds at once answer the highest », « Deletions do not bring a hundred back », « A review with nothing new celebrates too », « Each user has their own hundreds ».
+- [x] 2.4 Failing tests, then what they ask: « The same completion sent again is answered the same hundred », « Two iPhones at once share one moment » (with `-race`), « An app that does not name its completion leaves the hundred », « A name that is no ULID is refused », « An unreadable record does not stop a review », and the end of « The first review after the update is silent ».
+- [x] 2.5 Failing test, then nothing to change if it passes: « The hundred sends nothing to the AI and is not logged ».
+- [x] 2.6 Documentation: `docs/spec-v1.md` (« Terminer »: the header, the hundred, one transaction), `docs/dev/conventions-backend.md` (who writes `settings`).
 
 ## 3. The app: the name, and when the review closes
 
