@@ -122,9 +122,9 @@ Counted by views written at an image, as `conventions-app` does, for any library
 | --- | --- | --- |
 | rays, their group, the veil, the night (all drawn twice) | 10 | 6 |
 | dust | 3 | 3 |
-| halo | 1 | 2 |
-| mascot | 5 strips, 2 images each | the same strips, its place, its turn |
-| wake | 0 | 6 at most |
+| halo | 1 | 1 |
+| mascot | 5 strips, 2 images each | the same strips, its place; its turn, where the line changes side |
+| wake | 0 | those that are seen, 6 at most; none once they are gone |
 
 Aujourd'hui moves 18 to 20 by itself (`living.test.tsx`).
 

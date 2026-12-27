@@ -97,7 +97,7 @@ Once nothing of the first screen is left, and always at the bottom, a button « 
 
 #### Scenario: A message is above « Remonter »
 - **GIVEN** « Plonger » scrolled to its tenth stop
-- **WHEN** an item is deleted from its fiche, and « Plonger » is back
+- **WHEN** an item is filed elsewhere from its fiche, and « Plonger » is back
 - **THEN** the message is right above « Remonter »
 
 ### Requirement: What lives in « Plonger » rests when it is not seen
