@@ -74,7 +74,7 @@ export function InkGauge({
       return;
     }
     const share = shareOf(at, count);
-    const pace = timingOf(filled.get() === 0 ? 'inked' : 'move');
+    const pace = timingOf(filled.get() === 0 ? 'inked' : 'enter');
     filled.set(reducedMotion ? share : withTiming(share, pace));
   }, [at, count, ended, filled, held, place, reducedMotion]);
 

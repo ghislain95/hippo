@@ -213,7 +213,7 @@ describe('The items are listed latest analysis first, with their category, type 
 
 describe('Renaming a proposal accepts it in one native prompt', () => {
   test('Renaming a proposed category sends its name and accepts it', async () => {
-    const app = await showProposalCard('category');
+    const app = await showProposals();
     app.writes.answer(
       writeAnswers.ok(kubernetes({ name: 'Conteneurs & Kubernetes', status: 'active' })),
     );
@@ -236,7 +236,7 @@ describe('Renaming a proposal accepts it in one native prompt', () => {
   });
 
   test('Renaming a proposed type has no sentence about the AI', async () => {
-    const app = await showProposalCard('type');
+    const app = await showProposals();
     app.writes.answer(writeAnswers.ok(videoGuide({ name: 'Tuto vidéo', status: 'active' })));
 
     await press(button('Renommer', 'Guide vidéo'));
@@ -253,7 +253,7 @@ describe('Renaming a proposal accepts it in one native prompt', () => {
 
   test('The name unchanged accepts only', async () => {
     const stored = kubernetes({ name: 'Kubernetes\nOps' });
-    const app = await showReview(aReview({ proposed_categories: [stored] }), {
+    const app = await showList(aReview({ proposed_categories: [stored] }), {
       content: copyWithBlock({ categories: [infra(), stored] }),
     });
     app.writes.answer(writeAnswers.ok({ ...stored, status: 'active' }));
@@ -268,7 +268,7 @@ describe('Renaming a proposal accepts it in one native prompt', () => {
   });
 
   test('A blank name or a cancelled prompt sends nothing', async () => {
-    const app = await showProposalCard('category');
+    const app = await showProposals();
 
     await press(button('Renommer', 'Kubernetes'));
     await answerPrompt('   ', 'Accepter');
@@ -295,7 +295,7 @@ describe('Renaming a proposal accepts it in one native prompt', () => {
   });
 
   test('A name already taken is said and changes nothing', async () => {
-    const app = await showProposalCard('category');
+    const app = await showProposals();
     app.writes.answer(writeAnswers.problem(409, NAME_TAKEN));
     const syncsBefore = app.server.requests.length;
 

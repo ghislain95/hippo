@@ -16,9 +16,14 @@ type Measured = Pick<ComponentRef<typeof View>, 'measureInWindow'>;
  * capture note is below it, and iOS does not move a React Native field by itself (seen on the
  * simulator). Waits for the keyboard to be there, the room under the content with it
  * (`useKeyboardHeight`). Answers what to call when the content changes size: a field grows with
- * its text.
+ * its text. With `block`, what is typed in is only there: the whole of it is shown, what is under its
+ * field too, and nothing moves while it is not drawn.
  */
-export function useRevealFocused(scroll: ScrollRef, content: ContentRef): () => void {
+export function useRevealFocused(
+  scroll: ScrollRef,
+  content: ContentRef,
+  block?: ContentRef,
+): () => void {
   const { spacing } = useTheme();
   const headerHeight = useHeaderHeight();
   const latest = useRef({ headerHeight, gap: spacing.sm });
@@ -30,9 +35,10 @@ export function useRevealFocused(scroll: ScrollRef, content: ContentRef): () => 
 
   const reveal = useCallback(() => {
     if (keyboard.current !== null) {
-      revealField(scroll, content, { ...latest.current, height: keyboard.current });
+      const shown = block === undefined ? TextInput.State.currentlyFocusedInput() : block.current;
+      revealField(shown, scroll, content, { ...latest.current, height: keyboard.current });
     }
-  }, [scroll, content]);
+  }, [block, scroll, content]);
 
   useEffect(() => {
     const shown = Keyboard.addListener('keyboardDidShow', ({ endCoordinates }) => {
@@ -53,11 +59,11 @@ export function useRevealFocused(scroll: ScrollRef, content: ContentRef): () => 
 
 /** One scroll at most, from what is measured now; `height` is what the keyboard covers. */
 function revealField(
+  field: Measured | null | undefined,
   scroll: ScrollRef,
   content: ContentRef,
   { headerHeight, gap, height }: { headerHeight: number; gap: number; height: number },
 ): void {
-  const field = TextInput.State.currentlyFocusedInput();
   const list = scroll.current?.getNativeScrollRef();
   if (!field || !list || !content.current) {
     return;

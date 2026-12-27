@@ -22,12 +22,12 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided by 
 
 ## 4. The card of a proposal
 
-- [ ] 4.1 Failing tests: the scenarios of « The card of a proposal shows the items it is about » and « The name of a proposal is changed on its card ».
-- [ ] 4.2 `useProposalItems`, `ProposalFan`, `ProposalName`; `locked` in `CardDeck` (D5, D6).
+- [x] 4.1 Failing tests: the scenarios of « The card of a proposal shows the items it is about » and « The name of a proposal is changed on its card ».
+- [x] 4.2 `useProposalItems`, `ProposalFan`, `ProposalName`; `locked` in `CardDeck` (D5, D6).
 
 ## 5. Documentation
 
-- [ ] 5.1 `docs/metier.md` (RG-141, dated), `docs/glossary.md`, `docs/dev/conventions-app.md`, `docs/spec-v1.md`, `app/art/README.md`.
+- [x] 5.1 `docs/metier.md` (RG-141, dated), `docs/glossary.md`, `docs/dev/conventions-app.md`, `docs/spec-v1.md`, `app/art/README.md`.
 - [ ] 5.2 `docs/backlog.md` (E10-16) at the archive only.
 
 ## 6. Integration checks

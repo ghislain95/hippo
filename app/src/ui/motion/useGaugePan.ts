@@ -8,7 +8,7 @@ import { filledAt, placeAt, shareOf } from './gauge';
 import { timingOf } from './movements';
 
 // Read here: `timingOf` is no worklet, and the finger lets go on the UI thread.
-const moving = timingOf('move');
+const settling = timingOf('enter');
 
 type Options = {
   /** The tests find the pan by this name. */
@@ -92,7 +92,7 @@ export function useGaugePan({
         const asks = !event.canceled && over.get() !== taken.get();
         const at = asks ? over.get() : place.get();
         const share = shareOf(at, places);
-        filled.set(reducedMotion ? share : withTiming(share, moving));
+        filled.set(reducedMotion ? share : withTiming(share, settling));
         if (asks) {
           scheduleOnRN(onRelease, at);
         } else {

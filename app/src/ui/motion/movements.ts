@@ -48,6 +48,8 @@ export const movements = {
   move: { duration: 280, curve: [0.77, 0, 0.175, 1] },
   /** What a control sends away: gone at once, where `move` would hesitate. */
   leave: { duration: 280, curve: [0.4, 0, 0.2, 1] },
+  /** The covers of a proposal that open in a fan from their pile (`features/review/ProposalFan`). */
+  fan: { duration: 460, curve: OUT },
   /** A surface that takes another colour in its place. */
   turn: { duration: 200, curve: OUT },
   /** A large surface. */

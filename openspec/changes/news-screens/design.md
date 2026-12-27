@@ -56,12 +56,13 @@ The topics proposed are cards marked in their colour (`markedCard`), two side by
 
 The fan opens from a pile when its card is first in front (`transform` only); with reduced motion it is open. It is a decoration for VoiceOver, which reads the titles.
 
-Once treated, the fan stays: it is what was accepted.
+Once treated, the items are not read again and the fan stays: it is what was accepted, or where it was before a merge took its items elsewhere.
 
 ### D6 — The name is changed on the card
 
 « Renommer », or a touch on the name, turns the name into a field, filled with it, focused, with the sentence about the AI for a category, and « Annuler » and « Accepter » right under it, above the keyboard. The decision is `proposalRenameDecision`, unchanged: the same name accepts only, a blank one sends nothing, one too long is said under the field. One write, name and status together (RG-72). A name already taken, or no network, is said, and the field keeps what was typed.
 
+- The keyboard has its room under the card (`useKeyboardHeight`), never `automaticallyAdjustKeyboardInsets`, and the page moves as little as shows the field with its buttons (`useRevealFocused`, whose optional `block` is all that is under the field). It goes back to its top once the name is no longer changed.
 - While a name is changed, the card is not taken by a finger: a selection would throw it (`CardDeck`, `locked`, an optional prop).
 - In the list and at the accessibility text sizes, the native prompt stays: iOS keeps it above the keyboard at any size, where a field in a long list would go under it.
 
