@@ -1,7 +1,8 @@
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { syncLineText } from '@/features/offline/syncLineText';
-import { useSyncStarted, useSyncState } from '@/features/offline/useSyncState';
+import { useSyncState } from '@/features/offline/useSyncState';
 import { ThemedText } from '@/ui/ThemedText';
 import type { ColorName } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -10,29 +11,61 @@ import { useNow } from '@/ui/useNow';
 import type { SyncStateKind } from './sync';
 
 const dots: Partial<Record<SyncStateKind, ColorName>> = {
-  upToDate: 'success',
   offline: 'textMuted',
   tokenRefused: 'danger',
   failed: 'danger',
   unavailable: 'danger',
 };
 
+/** How long a sync goes on before it is said: said and gone at each opening, it would move the page. */
+const LASTS_MS = 2_000;
+
+/** What the line says of the sync; null when it says nothing. */
+export type SaidSync = { kind: SyncStateKind; text: string };
+
 /**
- * The line that says what the copy is worth, on each tab (RG-97). It follows the sync alone, so
- * that a list is not drawn again after each page. « À jour » is not said before a sync has started: it
- * would only be what the copy remembered (library design D5).
+ * What the line of the sync says (today-pile design D6): nothing while the copy is up to date. A sync is
+ * said once it lasts, the line staying what it was until then, or at once when the copy was never synced:
+ * there is nothing else to see.
+ */
+export function useSaidSync(): SaidSync | null {
+  const state = useSyncState();
+  const now = useNow();
+  const run = state.kind === 'syncing' && state.lastSuccessMs !== null ? state.run : undefined;
+  const startedAt = run?.startedAt ?? null;
+  /** When the sync that is known to last started: a screen opened meanwhile says it from its first image. */
+  const [lasting, setLasting] = useState(() =>
+    startedAt !== null && leftOf(startedAt) === 0 ? startedAt : null,
+  );
+  useEffect(() => {
+    if (startedAt === null) {
+      return;
+    }
+    const timer = setTimeout(() => setLasting(startedAt), leftOf(startedAt));
+    return () => clearTimeout(timer);
+  }, [startedAt]);
+
+  const said = run !== undefined && lasting !== startedAt ? run.before : state;
+  const text = syncLineText(said, now);
+  return text === null ? null : { kind: said.kind, text };
+}
+
+/** How long before a sync that started then is said. */
+const leftOf = (startedAt: number) => Math.max(0, startedAt + LASTS_MS - performance.now());
+
+/**
+ * The line that says what the copy is worth, on each tab (RG-97), only when something is sent, waits or
+ * fails. It follows the sync alone, so that a list is not drawn again after each page.
  */
 export function SyncLine() {
-  const state = useSyncState();
-  const started = useSyncStarted();
-  const now = useNow();
-  const theme = useTheme();
-  const text = started || state.kind !== 'upToDate' ? syncLineText(state, now) : null;
+  const said = useSaidSync();
+  return said === null ? null : <SyncLineOf {...said} />;
+}
 
-  if (text === null) {
-    return null;
-  }
-  const dot = dots[state.kind];
+/** The line itself, for what is written beside it (`ShoppingScreen`). */
+export function SyncLineOf({ kind, text }: SaidSync) {
+  const theme = useTheme();
+  const dot = dots[kind];
   return (
     <View style={[styles.line, { gap: theme.spacing.sm }]} accessible accessibilityRole="text">
       {dot === undefined ? (

@@ -27,7 +27,7 @@ Conventions followed: conventions-app, « Interface »; testing, « Un écran en
 - `Side.leaves`: the card goes off by that side, or acts and comes back to its place, resisting past the third. By default the right leaves and the left stays: the review.
 - `Sides.right` may be null, as `left`: the card does not go there.
 - The pan reads `ways: { right, left }`, each `'leaves' | 'stays' | null`, in place of `goesLeft`. Its thresholds do not change.
-- `goalOf` may answer `'left'`: a card passed by a button goes off by the left. `onTouch`, `onAim` and `onBox` become optional.
+- `goalOf` may answer `'left'`: a card passed by a button goes off by the left. `onTouch`, `onAim` and `topInset` become optional.
 
 *Discarded*: a second deck in `features/today` (two gestures that drift apart); `SwipeRow` over a pile (another feel, no throw, no lean: not « the same gestures »).
 
@@ -62,11 +62,11 @@ Conventions followed: conventions-app, « Interface »; testing, « Un écran en
 
 `fanAt(depth, open)` (`pile.ts`): how far above its place a card behind is, and how much it is turned: 16 points for each place, then -2.6° for the next one and 3.8° for the one after, in between on their way. `open` goes from 0 to 1 while the top of the pile goes from 8 % to 53 % of the window above its bottom (the mock-up), read from `useComingIn`. `CardDeck` takes it as `fan`, a shared value; without it, the pile of the review, whose edges show below.
 
-The pile keeps 36 points for it above the first card. The sheet of the third one is of the colour of its category (`DeckEdge`, `colour`), as on the mock-up. With reduced motion and at the accessibility sizes there is no fan, nor that room.
+The pile keeps 40 points for it above the first card (`FAN_ROOM`); the corner of the last sheet, turned up, goes some points into the gap under the title. The sheet of the third one is of the colour of its category (`DeckEdge`, `colour`), as on the mock-up. With reduced motion and at the accessibility sizes there is no fan, nor that room.
 
 ### D6 — The line of the sync
 
-`SyncLine` keeps what `syncLineText` says of every state but `upToDate`, which says nothing. `syncing` is held back for 2 s: meanwhile the line stays what it was, so that a failure tried again does not blink. The first sync (`lastSuccessMs` null) is said at once, for there is nothing else on the screen. « Courses » writes its row only when one of its two parts is there, and « · » only between the two.
+`SyncLine` keeps what `syncLineText` says of every state but `upToDate`, which says nothing. `syncing` is held back for 2 s: meanwhile the line stays what it was, so that a failure tried again does not blink. The state of a sync says when it started and what the copy was worth then (`SyncState.run`), so that a screen opened meanwhile says what the others say, from its first image, and that a sync after a cancelled one waits too. The first sync (`lastSuccessMs` null) is said at once, for there is nothing else on the screen. A list draws no empty view in its place, which would keep a gap. « Courses » writes its row only when one of its two parts is there, and « · » only between the two.
 
 *Discarded*: a room always kept (a hole at the top of four screens); said at once (the page would move by 40 points twice at each opening).
 
@@ -84,7 +84,7 @@ The bricks of the shelves, around the page (`ElasticScope`, `distance` of the sc
 
 ### D8 — The tiles
 
-`EditionTiles`: a row of `Pressable`, each with its icon above its name, on the surface of a card, at the level of a row (`ink-relief`). They share the width, a gap of `sm` between; the highest gives its height to the others. At the accessibility sizes, one under the other, icon beside the name. The number of active follows is under the name of its tile, in the accent colour. They are a part of the page, as one.
+`EditionTiles`: a row of `Pressable`, drawn as the accesses at the top of the shelves (`Shortcuts`): the icon, with the number of active follows beside it, above the name, on the surface of a card, at the level of a row (`ink-relief`). They share the width, a gap of `sm` between; the highest gives its height to the others. Where the longest word, « précédents », does not hold in a tile (`tilesFit`: from the two largest standard text sizes, by the width of the iPhone) and at the accessibility sizes, they are rows, one under the other. VoiceOver reads the number as before, « Nouvelles suivies · 3 ». They are a part of the page, as one.
 
 ## Risks / Trade-offs
 

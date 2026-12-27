@@ -4,13 +4,13 @@ Ghislain chose on the mock-ups on 25 December 2026 (`proposal.md`, « Decided by
 
 ## 1. The line of the sync
 
-- [ ] 1.1 Failing tests: the scenarios of « The sync line says what the copy is worth », « A list up to date starts with its field »; the order of the shelves without « À jour ».
-- [ ] 1.2 `SyncLine`, `syncLineText`, `ShoppingScreen` (D6). The tests that waited for « À jour » wait for what they are about.
+- [x] 1.1 Failing tests: the scenarios of « The sync line says what the copy is worth », « A list up to date starts with its field »; the order of the shelves without « À jour ».
+- [x] 1.2 `SyncLine`, `syncLineText`, `ShoppingScreen` (D6). The tests that waited for « À jour » wait for what they are about.
 
 ## 2. The tiles under the edition
 
-- [ ] 2.1 Failing tests: the three scenarios of « The ways out of the edition are tiles »; those of the three rules, renamed.
-- [ ] 2.2 `EditionTiles` in `EditionBlock` (D8).
+- [x] 2.1 Failing tests: the three scenarios of « The ways out of the edition are tiles »; those of the three rules, renamed.
+- [x] 2.2 `EditionTiles` in `EditionBlock` (D8).
 
 ## 3. The deck
 
@@ -32,7 +32,7 @@ Ghislain chose on the mock-ups on 25 December 2026 (`proposal.md`, « Decided by
 
 ## 6. Documentation
 
-- [ ] 6.1 `docs/metier.md` (RG-100, RG-137, the sentence of RG-122), `docs/glossary.md` if a term is added, `docs/spec-v1.md` (Aujourd'hui), `docs/dev/conventions-app.md` (« Mouvement »: the bricks).
+- [ ] 6.1 `docs/metier.md` (RG-100, RG-137, the sentences of RG-122, RG-124 and RG-128 on the lines under the edition), `docs/glossary.md` if a term is added, `docs/spec-v1.md` (Aujourd'hui), `docs/dev/conventions-app.md` (« Mouvement »: the bricks).
 - [ ] 6.2 `docs/backlog.md` (E10-16, its first half; E10-17, the spring) at the archive only.
 
 ## 7. Integration checks

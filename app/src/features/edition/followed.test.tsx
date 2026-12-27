@@ -238,7 +238,7 @@ describe('The line under the edition opens the followed events', () => {
       [anEdition(DAY, { read_at: '2026-12-16T06:00:00Z' }), anEdition('2026-12-15')],
       { follows },
     );
-    expect(inOrder('Nouvelles suivies · 3', 'Matins précédents')).toBe(true);
+    expect(inOrder('Nouvelles suivies', 'Matins précédents')).toBe(true);
 
     await press(today().getByRole('button', { name: 'Nouvelles suivies · 3' }));
     expect(app.pathname()).toBe('/follows');

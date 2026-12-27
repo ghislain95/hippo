@@ -137,7 +137,6 @@ describe('The library opens on its shelves', () => {
 
     expect(topTitle('library')).toBe('Bibliothèque');
     expect(texts()).toEqual([
-      'À jour',
       ...['1', 'À lire', '0', 'En cours', '0', 'Épinglés', '0', 'À trier'],
       ...['Tous les éléments', '1', 'Plonger dans ta mémoire', 'Liste de courses', '0'],
       ...['Catégories', 'Organiser'],

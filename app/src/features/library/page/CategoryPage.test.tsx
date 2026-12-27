@@ -366,17 +366,17 @@ describe('The page of a category opens on a header in its colour', () => {
   });
 
   test('the line of the sync is under it, in the colours of the page', async () => {
-    await showPage();
+    await showPage(undefined, { server: (server) => server.answer(answers.noAnswer()) });
 
-    const line = page().getByText('À jour');
+    const line = page().getByText(/^Hors ligne/);
     expect(line).toBeVisible();
     expect(styleOf(line).color).toBe(tokens.colors.light.textMuted);
-    expect(within(header()).queryByText('À jour')).toBeNull();
+    expect(within(header()).queryByText(/^Hors ligne/)).toBeNull();
     const texts = readTexts(drawn('library-list')).map(textOf);
-    expect(texts.indexOf('À jour')).toBe(texts.indexOf('1 élément') + 1);
+    expect(texts[texts.indexOf('1 élément') + 1]).toMatch(/^Hors ligne/);
 
     await openList({ kind: 'all' });
-    expect(page().getByText('À jour')).toBeVisible();
+    expect(page().getByText(/^Hors ligne/)).toBeVisible();
   });
 
   test('its drawings are hidden from VoiceOver and take no touch', async () => {

@@ -2,7 +2,7 @@
 
 Backlog: E10-16 (epic « Refonte visuelle »), its first half: « À lire », the links under the edition, « À jour ». The other half (« Nouvelles suivies », « Ta veille », the card of a proposal) is `news-screens`.
 
-Rules: RG-100 and RG-137, rewritten where the pile changes them; RG-122, one sentence (the ways out of the edition); RG-97, RG-101, RG-124, RG-126, RG-128 and RG-151, which do not change · ADRs: ADR-0018, ADR-0051, ADR-0057. No new ADR, no new rule: RG-159 and ADR-0062, kept for this change, are not used.
+Rules: RG-100 and RG-137, rewritten where the pile changes them; RG-122, RG-124 and RG-128, one sentence each (the ways out of the edition, tiles in place of lines); RG-97, RG-101, RG-126 and RG-151, which do not change · ADRs: ADR-0018, ADR-0051, ADR-0057. No new ADR, no new rule: RG-159 and ADR-0062, kept for this change, are not used.
 
 ## Why
 

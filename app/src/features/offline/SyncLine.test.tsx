@@ -1,14 +1,26 @@
 import { act } from 'expo-router/testing-library';
+import { router } from 'expo-router';
 
 import { anItem, lastPage, middlePage } from '@/features/offline/__fixtures__/builders';
 import { answers, type Held } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import { inTab, renderApp, settle, type AppOptions } from '@/testing/renderApp';
+import {
+  followLink,
+  goBack,
+  inTab,
+  inTop,
+  openList,
+  renderApp,
+  settle,
+  type AppOptions,
+} from '@/testing/renderApp';
 
 afterEach(tearDown);
 
-const LINE =
-  /^(À jour|Synchronisation|Resynchronisation complète|Hors ligne|Accès refusé :|Copie locale)/;
+/** How long a sync goes on before it is said. */
+const LASTS_MS = 2_000;
+
+const LINE = /^(Synchronisation|Resynchronisation complète|Hors ligne|Accès refusé :|Copie locale)/;
 
 /** The sync line of both tabs, which say the same. */
 function line(): string | null {
@@ -33,7 +45,13 @@ describe('The sync line says what the copy is worth', () => {
   test('Each state has its line', async () => {
     const content = { items: [anItem()] };
 
-    expect(await lineOf({ content })).toBe('À jour');
+    expect(await lineOf({ content })).toBeNull();
+    expect(inTab('today').queryByText('À jour')).toBeNull();
+
+    // A sync of a copy that was synced already, which lasts.
+    await lineOf({ content, server: (server) => server.answer(answers.never()) });
+    await settle(LASTS_MS);
+    expect(line()).toBe('Synchronisation…');
 
     // A full sync of a new copy, page by page.
     const pages: Held[] = [];
@@ -97,9 +115,119 @@ describe('The sync line says what the copy is worth', () => {
     );
   });
 
-  test('a failure before any sync has started is said', async () => {
-    let reads = 0;
+  test('A short sync says nothing', async () => {
+    const content = { items: [anItem()] };
+    let page: Held | undefined;
+    await renderApp({
+      content,
+      server: (server) => {
+        page = server.hold();
+        server.answer(page.answer);
+      },
+    });
+    await settle(LASTS_MS - 500);
+    expect(line()).toBeNull();
+    await act(async () => page?.release(answers.page(lastPage({}, 'T2'))));
+    await settle(LASTS_MS);
+    expect(line()).toBeNull();
+
     const app = await renderApp({
+      content,
+      syncedAt: '2026-12-03T00:10:00+01:00',
+      now: '2026-12-03T00:30:00+01:00',
+      server: (server) => server.answer(answers.noAnswer()),
+    });
+    expect(line()).toBe('Hors ligne · copie de 00:10');
+    const next = app.server.hold();
+    app.server.answer(next.answer);
+    await act(async () => void app.engine.sync());
+    await settle(LASTS_MS - 500);
+    expect(app.engine.getState().kind).toBe('syncing');
+    expect(line()).toBe('Hors ligne · copie de 00:10');
+    await act(async () => next.release(answers.page(lastPage({}, 'T2'))));
+    await settle();
+    expect(line()).toBeNull();
+  });
+
+  test('The first sync is said at once', async () => {
+    await renderApp({ server: (server) => server.answer(answers.never()) });
+
+    expect(line()).toBe('Synchronisation…');
+  });
+
+  test('each sync waits before it is said', async () => {
+    const pages: Held[] = [];
+    const app = await renderApp({
+      content: { items: [anItem()] },
+      server: (server) => {
+        pages.push(server.hold(), server.hold());
+        server.answer(...pages.map((page) => page.answer));
+      },
+    });
+    await settle(LASTS_MS);
+    expect(line()).toBe('Synchronisation…');
+    await act(async () => pages[0]?.release(answers.page(lastPage({}, 'T2'))));
+    await settle();
+    expect(line()).toBeNull();
+
+    await act(async () => void app.engine.sync());
+    await settle(LASTS_MS - 500);
+    expect(app.engine.getState().kind).toBe('syncing');
+    expect(line()).toBeNull();
+    await settle(500);
+    expect(line()).toBe('Synchronisation…');
+  });
+
+  test('a sync that starts after a cancelled one waits too', async () => {
+    const app = await renderApp({
+      content: { items: [anItem()] },
+      server: (server) => server.answer(answers.never(), answers.never()),
+    });
+    await settle(LASTS_MS);
+    expect(line()).toBe('Synchronisation…');
+    await act(async () => app.engine.cancel());
+    await settle();
+    expect(line()).toBeNull();
+
+    await act(async () => void app.engine.sync());
+    await settle(LASTS_MS - 500);
+    expect(app.engine.getState().kind).toBe('syncing');
+    expect(line()).toBeNull();
+  });
+
+  test('a screen opened during a sync says what the others say, from its first image', async () => {
+    const app = await renderApp({
+      content: { items: [anItem()] },
+      syncedAt: '2026-12-03T00:10:00+01:00',
+      now: '2026-12-03T00:30:00+01:00',
+      server: (server) => server.answer(answers.noAnswer(), answers.never()),
+    });
+    const onList = () =>
+      inTop('today')
+        .queryAllByText(LINE)
+        .map((text) => text.props.children);
+    await act(async () => void app.engine.sync());
+    await settle(500);
+    await followLink('/shopping');
+    expect(onList()).toEqual(['Hors ligne · copie de 00:10']);
+    await goBack();
+
+    await settle(LASTS_MS);
+    await act(async () => router.push('/shopping'));
+    expect(onList()).toEqual(['Synchronisation…']);
+    await goBack();
+
+    // Nor is any room kept where there is nothing to say.
+    await act(async () => app.engine.cancel());
+    app.server.answer(answers.page(lastPage({}, 'T2')));
+    await act(() => app.engine.sync());
+    await openList({ kind: 'toRead' });
+    expect(inTop('library').queryByTestId('sync-top')).toBeNull();
+  });
+
+  test('a failure before anything was read from the server is said', async () => {
+    let reads = 0;
+    await renderApp({
       content: { items: [anItem()] },
       // The copy opens, then the run cannot read it.
       openDb: async (db) => ({
@@ -114,40 +242,6 @@ describe('The sync line says what the copy is worth', () => {
       }),
     });
 
-    expect(app.engine.hasStarted()).toBe(false);
     expect(line()).toBe('Synchronisation en échec');
-  });
-
-  test('a copy opened days later is not « À jour » before a sync has started', async () => {
-    let open = () => {};
-    const opened = new Promise<void>((resolve) => {
-      open = resolve;
-    });
-    const app = await renderApp({
-      content: { items: [anItem()] },
-      syncedAt: '2026-11-30T10:00:00+01:00',
-      // The copy answers what it remembers, then its next read waits: no sync has started.
-      openDb: async (db) => {
-        let reads = 0;
-        return {
-          ...db,
-          first: async (sql, params) => {
-            reads += 1;
-            if (reads > 1) {
-              await opened;
-            }
-            return db.first(sql, params);
-          },
-        };
-      },
-      server: (server) => server.answer(answers.page(lastPage({}, 'T2'))),
-    });
-    expect(app.engine.getState().kind).toBe('upToDate');
-    expect(line()).toBeNull();
-
-    await act(async () => open());
-    await settle();
-
-    expect(line()).toBe('À jour');
   });
 });

@@ -1,9 +1,9 @@
 import { useLayoutEffect, useState } from 'react';
-import { View } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
 
 import { oneLine } from '@/features/classification/names';
 import { ResyncNotice } from '@/features/offline/ResyncNotice';
-import { SyncLine } from '@/features/offline/SyncLine';
+import { SyncLineOf, useSaidSync } from '@/features/offline/SyncLine';
 import { useCopyGate } from '@/features/offline/useCopyGate';
 import { categoryFill } from '@/ui/colour';
 import { EntranceScope } from '@/ui/motion/EntranceScope';
@@ -94,10 +94,7 @@ export function ListScreen() {
                 {large ? null : subcategories}
               </CategoryHeader>
             ) : null}
-            <View style={[inset, { gap: theme.spacing.sm }]}>
-              <SyncLine />
-              {content ? <ResyncNotice /> : null}
-            </View>
+            <SyncTop content={content} inset={inset} />
             {/* Wrapped, they have no limit of height: on the page, in its colours. */}
             {large ? subcategories : null}
             {content ? (
@@ -124,5 +121,20 @@ export function ListScreen() {
       />
       <ClosesFromEdge />
     </EntranceScope>
+  );
+}
+
+/**
+ * What the copy is worth, over a list; nothing while there is nothing to say of it, nor any room. Apart
+ * from the screen, which is not drawn again after each page of a sync.
+ */
+function SyncTop({ content, inset }: { content: boolean; inset: ViewStyle }) {
+  const theme = useTheme();
+  const said = useSaidSync();
+  return said === null ? null : (
+    <View testID="sync-top" style={[inset, { gap: theme.spacing.sm }]}>
+      <SyncLineOf {...said} />
+      {content ? <ResyncNotice /> : null}
+    </View>
   );
 }

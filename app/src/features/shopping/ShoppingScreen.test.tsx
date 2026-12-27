@@ -93,7 +93,6 @@ describe('The list follows the aisles of a shop', () => {
 
     expect(topTitle('library')).toBe('Courses');
     expect(texts()).toEqual([
-      'À jour',
       ...['Fruits et légumes', 'Oignon', 'Curry 1 ½ · Tarte 2', '4'],
       ...['Maison', 'Éponges', 'Ajouté à la main'],
       ...['Autres', 'Ficelle', 'Ajouté à la main'],
@@ -321,16 +320,24 @@ describe('A row has its own gestures', () => {
 });
 
 describe('The list says what it is worth', () => {
+  test('A list up to date starts with its field', async () => {
+    await openList([aShoppingLine('café')], { online: true });
+
+    expect(screen.queryByTestId('shopping-worth')).toBeNull();
+    const [first] = texts();
+    expect(first).toBe('Épicerie');
+  });
+
   test('Changes that wait are counted', async () => {
     const [coffee, rice] = [aShoppingLine('café'), aShoppingLine('riz')];
     const app = await openList([coffee, rice]);
 
     await press(row('Café'));
     await settle();
-    expect(texts()).toContain('· 1 changement à envoyer');
+    expect(texts()).toContain('1 changement à envoyer');
     await press(row('Riz'));
     await settle();
-    expect(texts()).toContain('· 2 changements à envoyer');
+    expect(texts()).toContain('2 changements à envoyer');
 
     app.writes.networkOff = false;
     app.writes.answer(

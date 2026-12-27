@@ -145,6 +145,8 @@ describe('Three levels of ink raise what opens on a page', () => {
   test('What opens on a page is raised at its level', async () => {
     await showWhole();
     expect(relief()).toEqual([
+      // « Régler ta veille », an access.
+      ['edition-tile', 'row'],
       // « Reprendre la lecture », then the five of « À lire »: what holds a card that swipes casts its
       // shadow.
       ...Array<unknown>(6).fill(['swipe-row', 'card']),
@@ -180,6 +182,8 @@ describe('Three levels of ink raise what opens on a page', () => {
       ['Budget du mois atteint', 'row'],
       ['to-send', 'row'],
       [expect.stringMatching(/^Édition/), 'row'],
+      ['edition-tile', 'row'],
+      ['edition-tile', 'row'],
       ['swipe-row', 'card'],
     ]);
   });
@@ -187,7 +191,7 @@ describe('Three levels of ink raise what opens on a page', () => {
   test('What is flat stays flat', async () => {
     // The events of the edition: lines written on the page.
     await showWhole();
-    expect(relief(today().getByTestId('edition'))).toEqual([]);
+    expect(relief(today().getByTestId('edition-view'))).toEqual([]);
 
     // What is above the page adds nothing to what is raised under it.
     const under = relief().length;
@@ -215,9 +219,9 @@ describe('Relief has a limit', () => {
   test('Each surface casts one shadow', async () => {
     await showWhole();
     const page = raisedIn(screen.root!);
-    // One for each card: « À lire » shows five of them at most.
-    expect(page).toHaveLength(7);
-    expect(page.map((host) => layersOf(host).length)).toEqual(Array(7).fill(1));
+    // One for the tile under the edition and one for each card: « À lire » shows five of them at most.
+    expect(page).toHaveLength(8);
+    expect(page.map((host) => layersOf(host).length)).toEqual(Array(8).fill(1));
 
     await showShelves({ content: library() });
     const raised = raisedIn(shelves());
@@ -302,7 +306,6 @@ describe('A shadow takes nothing from what is written', () => {
     // A text in `accent` has less to spare: each one that follows a surface, as far as its screen puts it.
     const pages: [() => Promise<unknown>, RegExp[]][] = [
       [showWhole, [/^Tout voir/]],
-      [showOthers, [/^Nouvelles suivies/]],
       [() => showShelves({ content: library() }), [/^Organiser$/, /^Tout replier$/]],
       [showShopping, [/^Retirer les cochés$/]],
     ];

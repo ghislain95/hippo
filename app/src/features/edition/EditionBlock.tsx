@@ -1,21 +1,18 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
 
-import { lineText } from '@/features/follow/texts';
 import type { HeldMornings } from '@/features/offline/editions';
 import { listedFollows } from '@/features/follow/view';
 import { activeCount } from '@/features/offline/follows';
 import type { ShownEdition } from '@/features/offline/useEditions';
 import { useFollows } from '@/features/offline/useFollows';
 import { ThreadGap } from '@/ui/art/InkThread';
-import { Icon } from '@/ui/Icon';
 import { RevealColumn } from '@/ui/motion/Reveal';
 import { Notice } from '@/ui/Notice';
-import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import type { Bring } from '@/ui/useBring';
 
+import { EditionTiles } from './EditionTiles';
 import { MorningEdition } from './MorningEdition';
 import { blockState } from './shown';
 import { awaitedText, editionTexts } from './texts';
@@ -82,73 +79,12 @@ export function EditionBlock({ now, held, onFinished, onChanged, bring }: Props)
             bring={bring}
           />
         )}
-        {follows.length === 0 ? null : (
-          <BlockLink
-            label={lineText(activeCount(follows))}
-            highlighted
-            onPress={() => router.navigate('/follows')}
-          />
-        )}
-        {shown.others ? (
-          <BlockLink
-            label={editionTexts.pastMornings}
-            onPress={() => router.navigate('/editions')}
-          />
-        ) : null}
-        <BlockLink label={editionTexts.news} onPress={() => router.navigate('/news')} />
+        <EditionTiles
+          follows={follows.length === 0 ? null : activeCount(follows)}
+          others={shown.others}
+          onOpen={(path) => router.navigate(path)}
+        />
       </RevealColumn>
     </>
   );
 }
-
-/**
- * A line under the edition, which opens another screen of the tab; the followed events stand out.
- */
-function BlockLink({
-  label,
-  highlighted = false,
-  onPress,
-}: {
-  label: string;
-  highlighted?: boolean;
-  onPress: () => void;
-}) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.link,
-        {
-          gap: theme.spacing.xs,
-          minHeight: theme.sizes.target,
-          paddingHorizontal: theme.spacing.md,
-          opacity: pressed ? 0.6 : 1,
-        },
-      ]}
-    >
-      <ThemedText
-        size="callout"
-        color={highlighted ? 'accent' : 'textMuted'}
-        weight={highlighted ? 'semibold' : 'regular'}
-        style={styles.linkText}
-      >
-        {label}
-      </ThemedText>
-      <Icon name="chevron.right" color={highlighted ? 'accent' : 'textMuted'} />
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create({
-  link: {
-    alignItems: 'center',
-    alignSelf: 'center',
-    flexDirection: 'row',
-    maxWidth: '100%',
-  },
-  linkText: {
-    flexShrink: 1,
-  },
-});

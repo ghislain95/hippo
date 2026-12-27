@@ -58,6 +58,7 @@ describe('The sync state tells what the copy is worth', () => {
       rowsReceived: 100,
       itemsReceived: 100,
       lastSuccessMs: null,
+      run: { startedAt: expect.any(Number), before: { kind: 'never', lastSuccessMs: null } },
     });
     held.release(answers.page(lastPage({ items: secondPage }, 'T1')));
     await running;
@@ -174,6 +175,10 @@ describe('The sync state tells what the copy is worth', () => {
       rowsReceived: 0,
       itemsReceived: 0,
       lastSuccessMs: LAST_SUCCESS,
+      run: {
+        startedAt: expect.any(Number),
+        before: { kind: 'upToDate', lastSuccessMs: LAST_SUCCESS },
+      },
     });
     expect(await itemIds(h.db)).toEqual([h.a.id]);
     held.release(answers.noAnswer());
@@ -290,6 +295,7 @@ describe('The state outside a page', () => {
       rowsReceived: 2,
       itemsReceived: 2,
       lastSuccessMs: null,
+      run: { startedAt: expect.any(Number), before: { kind: 'never', lastSuccessMs: null } },
     });
     held.release(answers.page(lastPage({}, 'T1')));
     await running;
@@ -338,24 +344,6 @@ describe('The engine tells when the visible copy changed', () => {
     await syncLast(h, {}, 'T3');
 
     expect(count()).toBe(2);
-  });
-
-  test('a sync has started once its run has read the copy, not when the copy is opened', async () => {
-    const h = await copyWithItemA();
-    const engine = createSyncEngine({
-      openDb: async () => h.db,
-      openQueue: async () => h.queueDb,
-      client: h.server.client,
-      writeClient: h.writes.client,
-      ...imageOptions(),
-    });
-
-    await engine.database();
-    expect(engine.hasStarted()).toBe(false);
-    h.server.answer(answers.noAnswer());
-    await engine.sync();
-
-    expect(engine.hasStarted()).toBe(true);
   });
 });
 

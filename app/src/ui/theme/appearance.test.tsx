@@ -21,6 +21,7 @@ import {
   tabBarTint,
   unfoldAll,
   within,
+  type AppOptions,
 } from '@/testing/renderApp';
 import { contrast } from '@/ui/colour';
 
@@ -39,9 +40,14 @@ afterEach(async () => {
   await tearDown();
 });
 
-async function showToday(scheme: typeof mockColorScheme) {
+async function showToday(scheme: typeof mockColorScheme, options: AppOptions = {}) {
   mockColorScheme = scheme;
-  await renderApp({ content: {} });
+  await renderApp({
+    content: {},
+    // The line of the sync is there when it fails only.
+    server: (server) => server.answer(answers.noAnswer()),
+    ...options,
+  });
 }
 
 function expectTheme(colors: typeof tokens.colors.light) {
@@ -51,7 +57,7 @@ function expectTheme(colors: typeof tokens.colors.light) {
   expect(inTab('today').getByRole('header', { name: 'Rien à lire' })).toHaveStyle({
     color: colors.text,
   });
-  expect(inTab('today').getByText(/^À jour/)).toHaveStyle({ color: colors.textMuted });
+  expect(inTab('today').getByText(/^Hors ligne/)).toHaveStyle({ color: colors.textMuted });
   expect(tabBarTint()).toBe(colors.accent);
 }
 
@@ -75,9 +81,8 @@ describe('The theme follows the iOS appearance', () => {
   });
 
   test('A forced theme wins over iOS', async () => {
-    mockColorScheme = 'light';
     // « Sombre » chosen in Réglages, kept on the iPhone.
-    await renderApp({ content: {}, themeChoice: 'dark' });
+    await showToday('light', { themeChoice: 'dark' });
 
     expectTheme(tokens.colors.dark);
   });

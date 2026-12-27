@@ -40,7 +40,8 @@ describe('Without network a gesture is refused and nothing is queued', () => {
 
     await app.syncs({});
 
-    expect(shelves().getByText('À jour')).toBeVisible();
+    expect(shelves().queryByText(/^Hors ligne/)).toBeNull();
+    expect(app.engine.getState().kind).toBe('upToDate');
     expect(app.writes.requests).toHaveLength(1);
   });
 

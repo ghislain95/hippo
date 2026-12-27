@@ -55,7 +55,7 @@ The edition block SHALL show a tile « Nouvelles suivies » with the number of a
 
 #### Scenario: The line counts the active follows
 - **GIVEN** a copy with three active follows and one stopped, and an edition read
-- **WHEN** « Nouvelles suivies », which shows 3 and is read « Nouvelles suivies, 3 », is pressed
+- **WHEN** « Nouvelles suivies », which shows 3 and is read « Nouvelles suivies · 3 », is pressed
 - **THEN** the list of the followed events is open, and going back shows Aujourd'hui
 
 #### Scenario: Without any follow there is no line
