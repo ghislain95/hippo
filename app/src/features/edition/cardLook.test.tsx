@@ -161,15 +161,18 @@ describe('A card wears the colour of its section', () => {
     await showEdition({ general: [aStory(title)] });
     await press(story(title));
     expect(drawings(cardAt(1))).toEqual([true, true, true, true]);
+    const written = () => within(drawn(cardAt(1), 'story-head')!).getByText(title);
+    expect(styleOf(written()).fontSize).toBe(tokens.titleSizes.heading);
 
     for (const scale of [1.786, 3.571]) {
       await setFontScale(scale);
 
       expect(drawings(cardAt(1))).toEqual([false, false, false, false]);
       expect(shownTitle()).toBe(title);
-      const written = within(drawn(cardAt(1), 'story-head')!).getByText(title);
-      expect(written.props.numberOfLines).toBeUndefined();
-      expect(styleOf(written).color).toBe(IVORY);
+      expect(written().props.numberOfLines).toBeUndefined();
+      expect(styleOf(written()).color).toBe(IVORY);
+      // iOS would cut in two a word wider than its line.
+      expect(styleOf(written()).fontSize).toBe(tokens.titleSizes.subheading);
     }
   });
 });
