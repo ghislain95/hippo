@@ -29,7 +29,7 @@ type EditionStory = components['schemas']['EditionStory'];
 /** The days a stopped followed event stays, then it is deleted (RG-128). */
 const KEPT_DAYS = 30;
 /** The quiet mornings after which a followed event stops by itself (RG-128). */
-const QUIET_MORNINGS = 14;
+export const QUIET_MORNINGS = 14;
 
 /**
  * Where an event is in its edition: a next step of `followed`, or the place a creation names (D3).

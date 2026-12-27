@@ -3,11 +3,18 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { AccessibilityInfo, ActivityIndicator, StyleSheet, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  StyleSheet,
+  View,
+  type ViewInstance,
+} from 'react-native';
 
 import type { components } from '@/api/schema.gen';
 import { filingHref } from '@/features/classification';
@@ -25,6 +32,7 @@ import { useBarTitles } from '@/ui/largeTitle';
 import { Screen } from '@/ui/Screen';
 import { StateMessage } from '@/ui/StateMessage';
 import { useWithoutTabs } from '@/ui/tabBar';
+import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useNow } from '@/ui/useNow';
 
@@ -157,6 +165,10 @@ export function ReviewScreen() {
     AccessibilityInfo.announceForAccessibility(treatedAnnouncement(ref, treatment));
   }, []);
   const gestures = useProposalGestures(treat);
+  /** The proposal whose name is being changed on its card: it leaves with it. */
+  const [renamed, setRenamed] = useState<string | null>(null);
+  const large = useAccessibilityTextSize();
+  const nameBlock = useRef<ViewInstance>(null);
   const completion = useCompleteReview();
   const { forget } = usePassedCards();
   const pending = gestures.pending || completion.pending;
@@ -195,7 +207,21 @@ export function ReviewScreen() {
         treatment={treated.get(proposalKey(proposal.ref))}
         disabled={pending}
         onAccept={() => void gestures.accept(proposal.ref)}
-        onRename={() => void gestures.rename(proposal.ref)}
+        onRename={() =>
+          // In the list as at the accessibility sizes, a field would be under the keyboard.
+          onCard.place === undefined || large
+            ? void gestures.rename(proposal.ref)
+            : setRenamed(proposalKey(proposal.ref))
+        }
+        naming={
+          !large && onCard.inFront === true && renamed === proposalKey(proposal.ref)
+            ? {
+                onAccept: (typed) => gestures.acceptAs(proposal.ref, typed),
+                onCancel: () => setRenamed(null),
+                block: nameBlock,
+              }
+            : null
+        }
         onMerge={() => gestures.merge(proposal.ref)}
         {...onCard}
       />
@@ -253,14 +279,25 @@ export function ReviewScreen() {
         proposals={proposalsByKey}
         isTreated={(key) => treated.has(key)}
         untreated={proposals.filter(({ ref }) => !treated.has(proposalKey(ref))).length}
-        onPass={deck.pass}
-        onBack={deck.back}
+        onPass={(key) => {
+          setRenamed(null);
+          deck.pass(key);
+        }}
+        onBack={() => {
+          setRenamed(null);
+          deck.back();
+        }}
+        typing={!large && renamed !== null && !treated.has(renamed)}
+        typed={nameBlock}
         onTouch={deck.touched}
         onCorrect={(id) => {
           deck.correcting(id);
           router.navigate(filingHref(id));
         }}
-        onShowList={() => setListShown(true)}
+        onShowList={() => {
+          setRenamed(null);
+          setListShown(true);
+        }}
         onNight={setNight}
       />
     );

@@ -18,10 +18,7 @@ import { ResumeOffer } from '@/features/fiche/ResumeOffer';
 import { StepMode } from '@/features/fiche/templates/StepMode';
 import { StepsHeader } from '@/features/fiche/templates/StepsHeader';
 import { WebSupplement } from '@/features/fiche/WebSupplement';
-import { FollowsScreen } from '@/features/follow/FollowsScreen';
 import {
-  aFollow,
-  aFollowStep,
   anAsset,
   anEditionStory,
   anItem,
@@ -104,7 +101,6 @@ const FADES: Record<string, ReactElement> = {
       onOpen={nothing}
     />
   ),
-  'the followed events': <FollowsScreen />,
   '« Coller »': (
     <LinkForm
       url=""
@@ -153,10 +149,9 @@ const Tile = () => (
   />
 );
 
-/** Draws `controls` on a copy that holds « Le pain au levain » and an event followed since another day. */
+/** Draws `controls` on a copy that holds « Le pain au levain ». */
 async function draw(controls: (entry: LibraryEntry) => ReactElement): Promise<void> {
   const h = await setUp();
-  h.server.follows.kept = [aFollow({ title: 'Corval', thread: [aFollowStep('2026-12-10')] })];
   h.server.fallback = () =>
     answers.page(lastPage({ items: [anItem({ title: 'Le pain au levain' })] }, 'T1'));
   await h.engine.sync();
@@ -182,7 +177,6 @@ async function drawAll(): Promise<void> {
       <CheckRow checked={false} name="Farine" amount="500 g" first onPress={nothing} />
     </>
   ));
-  await screen.findByTestId('follow-row');
 }
 
 describe('What opens something answers with a drop of ink', () => {

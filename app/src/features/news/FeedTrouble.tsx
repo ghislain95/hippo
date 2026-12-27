@@ -1,9 +1,9 @@
 import { useRouter } from 'expo-router';
 import { useState, type Ref } from 'react';
-import { View, type ViewInstance } from 'react-native';
+import { StyleSheet, View, type ViewInstance } from 'react-native';
 
-import { tint } from '@/ui/colour';
 import { NO_BREAK_SPACE } from '@/features/library/itemText';
+import { markedCard } from '@/ui/colour';
 import { RowGroup } from '@/ui/RowGroup';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -39,6 +39,7 @@ export function FeedTrouble({ feed, now, editable, onCut, onRetried, ref }: Prop
   useAnnounced(stillFails);
   const isFailing = feed.status === 'failing';
 
+  const { ground, edge } = markedCard(theme.colors.warning, theme.colors.surface);
   const state = stateText(feed, now) ?? '';
   const why = isFailing
     ? `${failureText(feed.failure)} ${newsTexts.retriesAlone}`
@@ -60,19 +61,26 @@ export function FeedTrouble({ feed, now, editable, onCut, onRetried, ref }: Prop
     <>
       <View
         ref={ref}
+        testID="feed-trouble"
         accessible
         accessibilityLabel={[`${state}.`, why, isFailing ? null : newsTexts.notAFailure, stillFails]
           .filter((part) => part !== null)
           .join(' ')
           .replaceAll(NO_BREAK_SPACE, ' ')}
-        style={{
-          gap: theme.spacing.xs,
-          padding: theme.spacing.lg,
-          borderRadius: theme.radius.control,
-          backgroundColor: isFailing
-            ? tint(theme.colors.warning, theme.colors.surface)
-            : theme.colors.surface,
-        }}
+        style={[
+          {
+            gap: theme.spacing.xs,
+            padding: theme.spacing.lg,
+            borderRadius: theme.radius.control,
+            backgroundColor: theme.colors.surface,
+          },
+          // Only a failure is an alert.
+          isFailing && {
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: edge,
+            backgroundColor: ground,
+          },
+        ]}
       >
         <ThemedText weight="semibold" color={isFailing ? 'warning' : 'text'}>
           {state}

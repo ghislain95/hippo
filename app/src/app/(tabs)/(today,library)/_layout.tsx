@@ -56,7 +56,12 @@ export default function TabLayout({ segment }: { segment: string }) {
               dangerouslySingular={(_name, { date }) => String(date)}
               options={{ ...named, headerTransparent: true, scrollEdgeEffects: { top: 'hidden' } }}
             />,
-            <Stack.Screen key="news" name="news/index" options={{ title: 'Ta veille' }} />,
+            <Stack.Screen
+              key="news"
+              name="news/index"
+              // Its gauges are set sideways, as the cards of the review are taken.
+              options={{ title: 'Ta veille', fullScreenGestureEnabled: false }}
+            />,
             // Their name is in the page, whole: a large title would cut it.
             <Stack.Screen key="general" name="news/general" options={named} />,
             <Stack.Screen key="topic" name="news/topic/[id]" options={named} />,

@@ -6,7 +6,9 @@ import { within } from 'expo-router/testing-library';
 
 import { aFollow, anEdition, type EditionStory } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import { goBack, press, textOf } from '@/testing/renderApp';
+import { goBack, press, styleOf, textOf } from '@/testing/renderApp';
+import { contrast } from '@/ui/colour';
+import { themeFor } from '@/ui/theme/theme';
 
 import {
   aStory,
@@ -207,6 +209,25 @@ describe('The screen of a next step shows what the media disagree on and what ca
     expect(app.pathname()).toBe(`/follows/${FOLLOW_ID}`);
     expect(top().getByRole('header', { name: 'Port de Lorme : un accord' })).toBeVisible();
   });
+
+  test.each(['light', 'dark'] as const)(
+    'The card of a disagreement is seen on the page, in %s',
+    async (scheme) => {
+      const { accent, surface, text, warning } = themeFor(scheme).colors;
+      await showEdition({ followed: [lorme], followed_quiet: 0 }, { themeChoice: scheme });
+
+      await press(story('Port de Lorme : un accord'));
+
+      const { backgroundColor, borderColor, borderWidth } = styleOf(
+        top().getByTestId('disagreement'),
+      );
+      expect(Number(borderWidth)).toBeGreaterThan(0);
+      expect(contrast(String(borderColor), surface)).toBeGreaterThanOrEqual(1.5);
+      for (const colour of [text, warning, accent]) {
+        expect(contrast(colour, String(backgroundColor))).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
 
   test('A next step without disagreement shows none', async () => {
     await showEdition({ followed: [aStep('Port de Lorme')] });
