@@ -417,6 +417,24 @@ describe('A dismissed event leaves the list and can be put back', () => {
     expect(today().queryByTestId('dismissed-line')).toBeNull();
   });
 
+  // Beside the title, « Remettre » left it so little room that its words were cut in the middle.
+  test.each([
+    ['the largest standard text size', 1.353, 'row', 1],
+    ['the first accessibility one', 1.786, 'column', undefined],
+    ['the largest accessibility one', 3.571, 'column', undefined],
+  ])('« Remettre » leaves the title its room, at %s', async (_size, scale, direction, flex) => {
+    await showEdition({ general: stories(3) });
+    await swipe('Actualité 2', 'left');
+    await press(dismissedLine());
+    await setFontScale(scale);
+
+    const row = today().getByTestId('dismissed-story');
+    expect(styleOf(row).flexDirection).toBe(direction);
+    // In a column, sharing the room would leave the title without a height.
+    expect(styleOf(within(row).getByText('Actualité 2')).flex).toBe(flex);
+    expect(within(row).getByRole('button', { name: 'Remettre, Actualité 2' })).toBeVisible();
+  });
+
   test('A dismissal on the other iPhone is shown here', async () => {
     const edition = anEdition(DAY, { general: stories(5) });
     const app = await showEdition([edition]);

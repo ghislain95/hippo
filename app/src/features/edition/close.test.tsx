@@ -8,12 +8,13 @@ import { AccessibilityInfo, Linking } from 'react-native';
 import { anEdition, type Edition } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import { inTop, press, settle, textOf, type App } from '@/testing/renderApp';
+import { inTop, press, settle, styleOf, textOf, type App } from '@/testing/renderApp';
 
 import {
   aStory,
   DAY,
   inOrder,
+  setFontScale,
   showEdition,
   stories,
   storyTitles,
@@ -72,6 +73,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  await setFontScale(1);
   jest.restoreAllMocks();
   await tearDown();
 });
@@ -105,6 +107,26 @@ describe('A section shows what the AI set aside as close to a dismissal', () => 
     );
     expect(within(second!).getByText('Lorme, jour 4 (Octet)')).toBeVisible();
     expect(within(second!).getByText(/^Ressemble à/)).toBeVisible();
+  });
+
+  // Beside it, « Remettre » left « Ressemble à » so little room that the word was cut in the middle.
+  test.each([
+    ['the largest standard text size', 1.353, 'row', 1],
+    ['the first accessibility one', 1.786, 'column', undefined],
+    ['the largest accessibility one', 3.571, 'column', undefined],
+  ])('« Remettre » leaves « Ressemble à » its room, at %s', async (_size, scale, way, flex) => {
+    await showEdition([
+      dismissedEdition(),
+      anEdition(DAY, { general: stories(1), general_close: [aClose('Lorme, jour 3')] }),
+    ]);
+    await press(closeLine());
+    await setFontScale(scale);
+
+    const line = within(closeStories()[0]!).getByTestId('close-resemblance');
+    expect(styleOf(line).flexDirection).toBe(way);
+    // In a column, sharing the room would leave the text without a height.
+    expect(styleOf(within(line).getByText(/^Ressemble à/)).flex).toBe(flex);
+    expect(within(line).getByRole('button', { name: /^Remettre/ })).toBeVisible();
   });
 
   test('A close event has no action but its links', async () => {

@@ -242,25 +242,16 @@ function Pages({ pages, at, onPage, onClose, onDone }: Content) {
               <StepShownContext.Provider value={index === page || left.has(index)}>
                 {draw()}
               </StepShownContext.Provider>
+              {large ? <Awake /> : null}
             </ScrollView>
           ),
         )}
       </ScrollView>
-      <View
-        style={[
-          styles.awake,
-          {
-            gap: theme.spacing.xs,
-            paddingBottom: theme.spacing.sm,
-            paddingHorizontal: theme.spacing.lg,
-          },
-        ]}
-      >
-        <Icon name="sun.max" size="caption" />
-        <ThemedText size="caption" color="textMuted" style={styles.awakeText}>
-          {stepModeTexts.awake}
-        </ThemedText>
-      </View>
+      {large ? null : (
+        <View style={{ paddingBottom: theme.spacing.sm, paddingHorizontal: theme.spacing.lg }}>
+          <Awake />
+        </View>
+      )}
       <View
         testID="step-buttons"
         style={[
@@ -275,6 +266,7 @@ function Pages({ pages, at, onPage, onClose, onDone }: Content) {
         {page === 0 ? null : (
           <Button
             label={stepModeTexts.previous}
+            iconAlone={large ? 'chevron.left' : undefined}
             kind="secondary"
             fill={fill}
             onPress={() => turnTo(page - 1)}
@@ -286,6 +278,22 @@ function Pages({ pages, at, onPage, onClose, onDone }: Content) {
           <Button label={stepModeTexts.next} fill={fill} onPress={() => turnTo(page + 1)} />
         )}
       </View>
+    </View>
+  );
+}
+
+/**
+ * « L'écran reste allumé »: always there above the buttons, and at the end of each page at the
+ * accessibility text sizes, where its two lines took the place of the step.
+ */
+function Awake() {
+  const theme = useTheme();
+  return (
+    <View style={[styles.awake, { gap: theme.spacing.xs }]}>
+      <Icon name="sun.max" size="caption" />
+      <ThemedText size="caption" color="textMuted" style={styles.awakeText}>
+        {stepModeTexts.awake}
+      </ThemedText>
     </View>
   );
 }

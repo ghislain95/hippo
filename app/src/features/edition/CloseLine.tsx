@@ -6,6 +6,7 @@ import type { EditionCloseStory } from '@/features/offline/editions';
 import { followTexts } from '@/features/follow/texts';
 import { useEdition, useStoryMarks } from '@/features/offline/useEditions';
 import { FoldArrow } from '@/ui/FoldArrow';
+import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useToast } from '@/ui/Toast';
@@ -99,6 +100,7 @@ type Dismissed = NonNullable<EditionCloseStory['dismissed']>;
  */
 function Resemblance({ dismissed }: { dismissed: Dismissed }) {
   const theme = useTheme();
+  const large = useAccessibilityTextSize();
   const { putBack } = useStoryMarks();
   const { value } = useEdition(dismissed.date);
   // Its state unknown (a server older than the states): neither « Remettre » nor « Remis ».
@@ -112,18 +114,21 @@ function Resemblance({ dismissed }: { dismissed: Dismissed }) {
 
   return (
     <View
+      testID="close-resemblance"
       style={[
-        styles.line,
+        // At the accessibility text sizes « Remettre » is under the text, which needs all the line.
+        large ? styles.stacked : styles.line,
         {
-          gap: theme.spacing.md,
+          gap: large ? theme.spacing.xs : theme.spacing.md,
           minHeight: theme.sizes.target,
           paddingLeft: theme.spacing.md,
+          paddingVertical: large ? theme.spacing.xs : undefined,
           borderTopWidth: StyleSheet.hairlineWidth,
           borderTopColor: theme.colors.border,
         },
       ]}
     >
-      <ThemedText size="caption" color="textMuted" style={styles.text}>
+      <ThemedText size="caption" color="textMuted" style={large ? null : styles.text}>
         {resemblesText(dismissed.title)}
       </ThemedText>
       {!held ? null : isDismissed ? (
@@ -151,6 +156,10 @@ const styles = StyleSheet.create({
   line: {
     alignItems: 'center',
     flexDirection: 'row',
+  },
+  stacked: {
+    alignItems: 'flex-start',
+    flexDirection: 'column',
   },
   text: {
     flex: 1,
