@@ -20,6 +20,16 @@ export const weightNames: Record<TopicWeight, string> = {
   less: 'Moins',
 };
 
+/** How many events of a topic an edition holds at most (RG-141). */
+const EVENTS: Record<TopicWeight, number> = { more: 3, normal: 2, less: 1 };
+
+/** « 2 événements au plus ». */
+export const weightEvents = (weight: TopicWeight): string =>
+  `${EVENTS[weight]} ${EVENTS[weight] < 2 ? 'événement' : 'événements'} au plus`;
+
+/** What VoiceOver calls the gauge of a topic. */
+export const weightLabel = (topic: string): string => `Place de ${topic} dans Ta veille`;
+
 export const newsTexts = {
   sides: 'Côté',
   topics: 'Thèmes',

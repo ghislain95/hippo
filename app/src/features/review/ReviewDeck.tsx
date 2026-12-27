@@ -1,6 +1,12 @@
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
+import {
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type ScrollViewInstance,
+  type ViewInstance,
+} from 'react-native';
 
 import { SENDING, WritePending } from '@/features/classification/WritePending';
 import { useSeen } from '@/features/navigation/useSeen';
@@ -24,7 +30,9 @@ import { ThemedText } from '@/ui/ThemedText';
 import { themeFor } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useToastRoom } from '@/ui/Toast';
+import { useKeyboardHeight } from '@/ui/useKeyboardHeight';
 import { useReducedMotion } from '@/ui/useReducedMotion';
+import { useRevealFocused } from '@/ui/useRevealFocused';
 import { useScreenReader } from '@/ui/useScreenReader';
 
 import { ItemButtons, ProposalButton } from './CardButtons';
@@ -45,6 +53,10 @@ export type CardExtras = {
   actions?: readonly SpokenAction[];
   takesFocus?: boolean;
   place?: string;
+  /** It is the card in front, not the one behind it nor the one that leaves. */
+  inFront?: boolean;
+  /** What is typed on it is laid out, or changed size. */
+  onNameLaidOut?: () => void;
 };
 
 type Props = {
@@ -72,6 +84,9 @@ type Props = {
   /** Passes the card in front, this one only when a key is given. */
   onPass: (key?: string) => void;
   onBack: () => void;
+  /** Something is typed on the card in front, in `typed`: no finger takes it, and it is seen whole. */
+  typing: boolean;
+  typed: RefObject<ViewInstance | null>;
   /** A finger is laid on the card in front. */
   onTouch: () => void;
   onCorrect: (id: string) => void;
@@ -96,7 +111,7 @@ const LINES = 104;
  */
 export function ReviewDeck(props: Props) {
   const { subtitle, cards, front, pending, onNight } = props;
-  const { onPass, onBack, onCorrect, onShowList } = props;
+  const { onPass, onBack, onCorrect, onShowList, typing, typed } = props;
   const { nothing, untreated, ended, onEnd, onFinish } = props;
   // Named one by one: a prop of the deck that the last page does not read would go down to its texts.
   const end: EndProps = { nothing, untreated, pending, ended, onEnd, onFinish };
@@ -145,6 +160,16 @@ export function ReviewDeck(props: Props) {
   /** How high what floats over the page is: the buttons, and the row, alone as the last card lands. */
   const buttons = hasBar && !barGone ? barHeight : 0;
   const floating = night.up ? 0 : dock.present ? dock.height : buttons;
+  // The room is added under the card, which keeps its size.
+  const keyboardHeight = useKeyboardHeight();
+  const underKeyboard = typing ? Math.max(0, keyboardHeight - floating) : 0;
+  const content = useRef<ViewInstance>(null);
+  const reveal = useRevealFocused(screen, content, typed);
+  /** How many times something was typed to its end: the page then comes back to its top. */
+  const [typedOnce, setTypedOnce] = useState({ typing, ends: 0 });
+  if (typedOnce.typing !== typing) {
+    setTypedOnce({ typing, ends: typedOnce.ends + (typing ? 0 : 1) });
+  }
   useToastRoom(useSeen() ? floating : 0);
   return (
     <>
@@ -156,12 +181,19 @@ export function ReviewDeck(props: Props) {
         contentInsetAdjustmentBehavior="automatic"
         // The top is above the zero offset, under the native header (`ScrollToTop`).
         scrollToOverflowEnabled
+        // The name of a proposal is typed on its card: its buttons answer over the keyboard.
+        keyboardShouldPersistTaps="handled"
+        innerViewRef={content}
+        onContentSizeChange={reveal}
         contentContainerStyle={{
           gap: theme.spacing.md,
           // The night goes under the bar and to the bottom of the screen: taller, it scrolls.
-          minHeight: visibleHeight + (night.drawn ? Math.max(0, nightHeight - window.height) : 0),
+          minHeight:
+            visibleHeight +
+            underKeyboard +
+            (night.drawn ? Math.max(0, nightHeight - window.height) : 0),
           padding: theme.spacing.lg,
-          paddingBottom: theme.spacing.lg + floating,
+          paddingBottom: theme.spacing.lg + floating + underKeyboard,
         }}
       >
         {night.drawn ? (
@@ -204,6 +236,7 @@ export function ReviewDeck(props: Props) {
           onBox={setBox}
           sidesOf={(shown) => sidesOf(shown, props)}
           goalOf={dock.goalOf}
+          locked={typing}
           onRight={({ key }) => onPass(key)}
           onLeft={(shown) => (shown.kind === 'item' ? onCorrect(shown.id) : undefined)}
           onTouch={props.onTouch}
@@ -211,7 +244,7 @@ export function ReviewDeck(props: Props) {
             setAiming((before) => (aims ? key : before === key ? null : before))
           }
           renderCard={(shown, takesFocus) => (
-            <Card card={shown} takesFocus={takesFocus} {...props} />
+            <Card card={shown} takesFocus={takesFocus} onNameLaidOut={reveal} {...props} />
           )}
           renderEnd={(takesFocus) =>
             accessibilitySize ? <LastPage {...end} takesFocus={takesFocus} /> : null
@@ -228,6 +261,7 @@ export function ReviewDeck(props: Props) {
       ) : null}
       {/* Another card starts at its top. */}
       <ScrollToTop screen={screen} when={front} animated={false} />
+      <ScrollToTop screen={screen} when={typedOnce.ends} animated />
       {dock.present ? (
         <CategoryDock
           tiles={dock.tiles}
@@ -304,8 +338,8 @@ function sidesOf(
 }
 
 /** A card, in front, behind or leaving; its actions are those of the one in front, the only one read. */
-function Card(props: CardProps & { takesFocus: boolean }) {
-  const { card, cards, front, entries, proposals, takesFocus } = props;
+function Card(props: CardProps & { takesFocus: boolean; onNameLaidOut: () => void }) {
+  const { card, cards, front, entries, proposals, takesFocus, onNameLaidOut } = props;
   const { renderProposal, onPass, onBack, onCorrect } = props;
   const actions: SpokenAction[] = [
     { key: 'pass', title: sidesOf(card, props).right.word, onPress: () => onPass(card.key) },
@@ -316,10 +350,23 @@ function Card(props: CardProps & { takesFocus: boolean }) {
   if (front > 0) {
     actions.push({ key: 'back', title: deckTexts.back, onPress: onBack });
   }
-  const extras = { actions, takesFocus, place: placeOfCard(front + 1, cards.length) };
+  const extras = {
+    actions,
+    takesFocus,
+    place: placeOfCard(front + 1, cards.length),
+    inFront: cards[front] === card,
+    onNameLaidOut,
+  };
   if (card.kind === 'item') {
     const entry = entries.get(card.id);
-    return entry === undefined ? null : <ReviewCard entry={entry} {...extras} />;
+    return entry === undefined ? null : (
+      <ReviewCard
+        entry={entry}
+        actions={extras.actions}
+        takesFocus={takesFocus}
+        place={extras.place}
+      />
+    );
   }
   const proposal = proposals.get(card.key);
   return proposal === undefined ? null : renderProposal(proposal, extras);

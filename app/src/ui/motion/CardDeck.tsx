@@ -98,6 +98,8 @@ type Props<Card extends { key: string }> = {
   /** The card was let go to a side. It is shown until `front` changes, whether it leaves or not. */
   onRight: (card: Card) => void;
   onLeft: (card: Card) => void;
+  /** No finger takes the card in front: something is typed on it. */
+  locked?: boolean;
   /** A finger is laid on the card in front, whatever it does next: scroll, press or take it. */
   onTouch?: (card: Card) => void;
   /** No finger is on it any more: lifted, or taken by the scroll or by iOS. */
@@ -152,6 +154,7 @@ export function CardDeck<Card extends { key: string }>({
   onBox,
   sidesOf,
   goalOf,
+  locked = false,
   onRight,
   onLeft,
   onTouch,
@@ -264,6 +267,7 @@ export function CardDeck<Card extends { key: string }>({
             onTouch={() => onTouch?.(card)}
             onRelease={() => onRelease?.()}
             onAim={(aims) => onAim?.(card, aims)}
+            locked={locked}
           >
             {renderCard(card, role === 'front' && shown.changed)}
           </DeckSlot>
@@ -303,6 +307,7 @@ type SlotProps = {
   topInset?: number;
   sides: Sides;
   goal: CardGoal | 'left' | null;
+  locked: boolean;
   /** The one of the deck: written by the card in front, read by the next. */
   lift: SharedValue<number>;
   fan?: ScrollDistance;
@@ -327,6 +332,7 @@ function DeckSlot({
   topInset,
   sides,
   goal,
+  locked,
   lift,
   fan,
   onRight,
@@ -538,7 +544,7 @@ function DeckSlot({
   const release = useCallback(() => sideways.current.onRelease(), []);
   const pan = useCardPan({
     testID: `${testName}-pan`,
-    enabled: role === 'front',
+    enabled: role === 'front' && !locked,
     width,
     right: wayOf(sides.right, true),
     left: wayOf(sides.left, false),

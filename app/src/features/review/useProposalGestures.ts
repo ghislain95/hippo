@@ -53,19 +53,26 @@ export function useProposalGestures(onTreated: (ref: ProposalRef, treatment: Tre
       return;
     }
     const typed = await askName(proposalRenamePrompt(ref));
-    if (typed === null) {
-      return;
+    const refused = typed === null ? null : await acceptAs(ref, typed);
+    if (refused !== null) {
+      tell({ title: refused });
+    }
+  };
+
+  /** Accepts a proposal under the name typed; why that name cannot be sent, null otherwise. */
+  const acceptAs = async (ref: ProposalRef, typed: string): Promise<string | null> => {
+    if (completionWaits()) {
+      return null;
     }
     const decision = proposalRenameDecision(typed, ref);
     switch (decision.kind) {
       case 'nothing':
-        return;
+        return null;
       case 'tooLong':
-        tell({ title: decision.message });
-        return;
+        return decision.message;
       case 'accept':
         await accept(ref);
-        return;
+        return null;
       case 'send': {
         const outcome = await activate(ref, decision.name);
         if (outcome.kind === 'done') {
@@ -75,6 +82,7 @@ export function useProposalGestures(onTreated: (ref: ProposalRef, treatment: Tre
         } else {
           reportOutcome(outcome, ref.kind);
         }
+        return null;
       }
     }
   };
@@ -93,7 +101,10 @@ export function useProposalGestures(onTreated: (ref: ProposalRef, treatment: Tre
     /** A management write or the completion waits: every gesture is disabled. */
     pending: writes.pending || completing,
     accept,
+    /** In the native prompt: in the list, and at the accessibility text sizes. */
     rename,
+    /** On the card, whose field keeps what was typed. */
+    acceptAs,
     merge,
   };
 }

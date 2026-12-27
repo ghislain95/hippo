@@ -78,6 +78,10 @@ export const sinceText = (date: string) => `Depuis le ${dayOfMonth(date)}`;
 export const countText = (active: number) =>
   `${active} sur ${FOLLOW_LIMIT} au plus. Pas de notification.`;
 
+/** « 3 matins avec du nouveau », for VoiceOver: what the dots of a thread show; null for the first alone. */
+export const newMornings = (steps: number): string | null =>
+  steps < 2 ? null : `${steps} matins avec du nouveau`;
+
 /** « Nouvelles suivies · 3 ». */
 export const lineText = (active: number) => `${listTexts.title}${dot}${active}`;
 
