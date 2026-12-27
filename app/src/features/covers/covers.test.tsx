@@ -17,6 +17,7 @@ import { ItemRow } from '@/features/library/ItemRow';
 import {
   aCategory,
   aCover,
+  anAsset,
   anItem,
   beforeCovers,
   type Item,
@@ -265,7 +266,7 @@ describe('The app shows the cover, or the pattern of the item, in one place', ()
       kind: 'image',
       url: null,
       category_id: 1,
-      assets: [{ id: 'A1', mime_type: 'image/jpeg', width: 800, height: 600, size_bytes: 1_000 }],
+      assets: [anAsset('A1')],
       ...overrides,
     });
 

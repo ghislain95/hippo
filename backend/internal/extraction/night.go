@@ -47,7 +47,7 @@ func (w *Worker) CatchUp() {
 type coverNight struct {
 	start time.Time
 	users []string
-	// images counts the captured images copied, looked the links looked at, instagram those on Instagram,
+	// images counts the images copied, looked the links looked at, instagram those on Instagram,
 	// faults the failures of the NAS in a row.
 	images, looked, instagram, faults int
 	refused                           bool // Instagram refused a link: not asked again tonight
@@ -64,9 +64,9 @@ func (n *coverNight) count(look coverLook) {
 	}
 }
 
-// catchUp makes the covers of the captured images already there, until NightImages or the last one, then
-// looks for those of the links, until NightLinks or the last one; nightFaults or a stop end both. It
-// returns stepOutage when a pass made meanwhile asks for a pause, as pass does.
+// catchUp makes the covers of the images already there, captured or shared as a preview, until NightImages
+// or the last one, then looks for those of the links, until NightLinks or the last one; nightFaults or a
+// stop end both. It returns stepOutage when a pass made meanwhile asks for a pause, as pass does.
 func (w *Worker) catchUp(ctx context.Context) step {
 	defer w.afterNight()
 	night := &coverNight{start: w.now()}
@@ -101,8 +101,9 @@ func (w *Worker) catchUpUsers(ctx context.Context, night *coverNight) {
 	}
 }
 
-// catchUpImages goes on with night for the captured images of userID (RG-90), one at a time and each once,
-// even one whose look the store did not take. more is false when the night is over, links included.
+// catchUpImages goes on with night for the images of userID, captured or shared as a preview (RG-90), one
+// at a time and each once, even one whose look the store did not take. more is false when the night is
+// over, links included.
 func (w *Worker) catchUpImages(ctx context.Context, userID string, night *coverNight) (more bool) {
 	var last *store.ImageWithoutCover
 	for ; night.images < NightImages && night.faults < nightFaults; night.images++ {

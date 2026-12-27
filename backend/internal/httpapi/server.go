@@ -37,6 +37,7 @@ type Authenticator interface {
 type Capturer interface {
 	Capture(ctx context.Context, userID string, req capture.Request) (capture.Result, error)
 	CaptureImage(ctx context.Context, userID string, req capture.ImageRequest) (capture.Result, error)
+	AddSharePreview(ctx context.Context, userID, itemID string, image capture.Image) error
 }
 
 // AssetStore finds the image files of a user, the covers included (internal/store).

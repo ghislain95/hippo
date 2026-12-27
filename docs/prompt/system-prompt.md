@@ -581,6 +581,14 @@ La marque est mise partout sauf dans la ligne `note_de_capture` de l'utilisateur
 
 Pour une forme `image`, le bloc `<contenu>` est remplacé par l'image (blocs image de l'API), précédée du bloc `<element>`.
 
+Une publication Reddit (forme `link`, `extraction: repli sur les métadonnées`) peut être suivie d'une image de la même façon : son aperçu de partage (RG-154). Son bloc `<element>` a alors une ligne de plus, après `contenu_tronqué`, que n'a aucun autre message :
+
+```text
+aperçu_de_partage: l'image jointe est l'aperçu fait par l'iPhone. Le nombre de commentaires qu'elle affiche n'est pas fiable : il ne dit rien de la publication, pas même qu'elle est sans réponse. Elle coupe un texte sans le signaler : un texte arrêté en cours de phrase est incomplet.
+```
+
+L'IA ne peut pas le deviner : l'image peut écrire « 0 commentaires » alors que la publication en a (621 pour celle des essais, [ADR-0058](../adr/0058-apercu-de-lien-par-l-iphone.md)), et coupe un texte sans le signaler. La ligne donne des faits, pas des ordres : dans `<element>`, seules trois lignes commandent. Elle est écrite avant la copie de l'image, donc aussi quand celle-ci échoue. Depuis le 27 décembre 2026, Hippo efface en plus la ligne des votes et des commentaires de la copie envoyée (RG-154) ; la ligne du message reste, pour un aperçu où il ne la reconnaît pas. La partie fixe du prompt ne change pas, sa version non plus.
+
 ## Message utilisateur : la seconde passe
 
 Un seul message, pour un lien ou une note (RG-39). Le système, l'outil et le point de cache sont ceux de la première analyse.

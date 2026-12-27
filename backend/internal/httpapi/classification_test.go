@@ -32,13 +32,14 @@ const tipFiche = `{"template":"tip","tip":"Une astuce fictive.","steps":["Faire 
 func (f fixture) submit(t *testing.T, id string) string {
 	t.Helper()
 	ctx := context.Background()
-	if item := f.storedItem(t, f.userID, id); item.Status == "queued" {
+	item := f.storedItem(t, f.userID, id)
+	if item.Status == "queued" {
 		if written, err := f.store.WriteExtraction(ctx, f.userID, id, store.Extraction{Mode: "fallback"}); err != nil || !written {
 			t.Fatalf("WriteExtraction = %v, %v", written, err)
 		}
 	}
 	batchID, moved, err := f.store.SubmitBatch(ctx, f.userID,
-		store.NewBatch{Model: "claude-haiku-4-5", PromptVersion: 3, EnvelopeVersion: 1}, []string{id})
+		store.NewBatch{Model: "claude-haiku-4-5", PromptVersion: 3, EnvelopeVersion: 1, Images: map[string]int{id: len(item.Assets)}}, []string{id})
 	if err != nil || len(moved) != 1 {
 		t.Fatalf("SubmitBatch = %v, %v", moved, err)
 	}

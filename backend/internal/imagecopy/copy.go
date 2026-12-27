@@ -33,7 +33,7 @@ func defaultRequest() request {
 }
 
 // copyImage writes to dst the copy of the image of src (size bytes) for req, in this order:
-// header and pixel ceiling, decoding, scaling, orientation, JPEG encoding. GIF and AVIF are not
+// header and pixel ceiling, decoding, scaling, orientation, the last line of a preview, JPEG encoding. GIF and AVIF are not
 // registered: capture never stores them (RG-02). The error is a failure to write dst; every
 // outcome of the image itself is the answer's reason.
 func copyImage(src io.ReaderAt, size int64, dst io.Writer, req request) (answer, error) {
@@ -55,6 +55,9 @@ func copyImage(src io.ReaderAt, size int64, dst io.Writer, req request) (answer,
 	out := scale(img, conv, req.LongEdge)
 	for _, o := range orientations {
 		out = orient(out, o)
+	}
+	if req.EraseFooter {
+		eraseFooter(out)
 	}
 
 	limited := &boundedWriter{w: dst, left: req.MaxOutput}

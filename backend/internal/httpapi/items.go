@@ -142,9 +142,15 @@ func (h *handlers) formRefusal(ctx context.Context, refused *formError) CreateIt
 	}
 }
 
+// French details of a picture refused, captured or shared as a preview.
+const (
+	detailUnsupportedImage = "L'image doit être au format JPEG, PNG, HEIC ou WebP."
+	detailImageTooLarge    = "L'image dépasse 20 Mo."
+)
+
 func imageTooLarge() CreateItemResponseObject {
 	return CreateItem413ApplicationProblemPlusJSONResponse(newProblem(http.StatusRequestEntityTooLarge, problemTypeImageTooLarge,
-		"Image too large", "L'image dépasse 20 Mo.", itemsPath))
+		"Image too large", detailImageTooLarge, itemsPath))
 }
 
 // createItemError translates a refused capture into its problem; any other error is a 500.
@@ -166,7 +172,7 @@ func createItemError(err error) (CreateItemResponseObject, error) {
 	case errors.Is(err, capture.ErrInvalidURL):
 		return badRequest(problemTypeInvalidURL, "Invalid URL", "Le lien doit être une adresse http ou https valide."), nil
 	case errors.Is(err, capture.ErrUnsupportedImage):
-		return badRequest(problemTypeUnsupportedImage, "Unsupported image", "L'image doit être au format JPEG, PNG, HEIC ou WebP."), nil
+		return badRequest(problemTypeUnsupportedImage, "Unsupported image", detailUnsupportedImage), nil
 	case errors.Is(err, capture.ErrImageTooLarge):
 		return imageTooLarge(), nil
 	case errors.As(err, &validation):
@@ -276,6 +282,7 @@ func assetsFromStore(assets []store.Asset) []Asset {
 			Width:     nullableOf(intOf(asset.Width)),
 			Height:    nullableOf(intOf(asset.Height)),
 			SizeBytes: asset.SizeBytes,
+			CreatedAt: asset.CreatedAt,
 		})
 	}
 	return mapped

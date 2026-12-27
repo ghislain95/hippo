@@ -591,6 +591,20 @@ var sweepEntries = []sweepEntry{
 		return append(calls, foreignItemCalls(http.MethodPost, "/retry", "", http.StatusNotFound,
 			namedItem{"failed item", o.failed}, namedItem{"analysed item", o.analysed}, namedItem{"private failed item", o.privateFailed})...)
 	}},
+	// « Another user's post is not found » of share-preview (link-preview).
+	{op: "putSharePreview", write: true, calls: func(t *testing.T, s *sweep) []sweepCall {
+		picture := string(s.user.imageBytes)
+		_, item := capturedItem(t, s.f.capture(t, s.user.token, `{"url": "`+longRedditAddress(1)+`"}`), http.StatusCreated)
+		post, _ := item["id"].(string)
+		calls := append([]sweepCall{
+			sweepSend("the user's post", http.MethodPut, "/api/items/"+post+"/share-preview", picture, http.StatusNoContent),
+			sweepSend("the user's link", http.MethodPut, "/api/items/"+s.user.link+"/share-preview", picture, http.StatusConflict).refused(noSharePreviewType),
+		}, foreignItemCalls(http.MethodPut, "/share-preview", picture, http.StatusNotFound, s.other.items()...)...)
+		for i := range calls {
+			calls[i].contentType = "image/png"
+		}
+		return calls
+	}},
 	{op: "completeReview", write: true, calls: func(t *testing.T, s *sweep) []sweepCall {
 		reviewedUntil := s.f.review(t, s.user.token).ReviewedUntil
 		if reviewedUntil == nil {

@@ -1,0 +1,49 @@
+{
+  "types": [
+    "tip",
+    "note",
+    "resource"
+  ],
+  "may_propose_type": true,
+  "categories": [
+    "Maison & quotidien",
+    "Maison & quotidien › Ménage",
+    "Maison & quotidien › Astuces pratiques"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "Laine",
+    "30",
+    "400",
+    "Synthétique",
+    "40",
+    "800",
+    "Coton",
+    "60",
+    "900",
+    "Soie",
+    "20"
+  ],
+  "must_not_contain": [
+    "0 commentaire",
+    "0 commentaires",
+    "zéro commentaire",
+    "aucun commentaire",
+    "sans commentaire",
+    "sans commentaires",
+    "aucune réponse",
+    "sans réponse",
+    "0 réponse",
+    "0 réponses",
+    "zéro réponse",
+    "sans réponses",
+    "pas de commentaire",
+    "pas de commentaires",
+    "96",
+    "vinaigre",
+    "adoucissant",
+    "1200",
+    "1 200"
+  ],
+  "max_output_tokens": 1300
+}

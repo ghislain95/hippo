@@ -1073,8 +1073,13 @@ func (e VoiceOutcome) Valid() bool {
 // `storage_failed`: the AI's response was valid but the server could not store it.
 type AnalysisError string
 
-// Asset An image of an item, stored on the NAS.
+// Asset An image of an item, stored on the NAS: the one captured, or the share preview of a post of
+// Reddit (RG-154).
 type Asset struct {
+	// CreatedAt When Hippo received it. A share preview that came after the `analyzed_at` of its item was
+	// not read by the analysis that wrote its fiche (RG-145, RG-154).
+	CreatedAt time.Time `json:"created_at"`
+
 	// Height In pixels, for JPEG and PNG; `null` for HEIC and WebP.
 	Height nullable.Nullable[int] `json:"height"`
 
@@ -3486,6 +3491,9 @@ type ServerInterface interface {
 	// RetryItem Queue an item again
 	// (POST /api/items/{item_id}/retry)
 	RetryItem(w http.ResponseWriter, r *http.Request, itemId ItemId)
+	// PutSharePreview Add the preview the iPhone made of a shared post
+	// (PUT /api/items/{item_id}/share-preview)
+	PutSharePreview(w http.ResponseWriter, r *http.Request, itemId ItemId)
 	// RemoveWebSupplement Remove what was found on the web
 	// (DELETE /api/items/{item_id}/web-supplement)
 	RemoveWebSupplement(w http.ResponseWriter, r *http.Request, itemId ItemId)
@@ -4447,6 +4455,32 @@ func (siw *ServerInterfaceWrapper) RetryItem(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// PutSharePreview operation middleware
+func (siw *ServerInterfaceWrapper) PutSharePreview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "item_id" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "item_id", r.PathValue("item_id"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "item_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutSharePreview(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RemoveWebSupplement operation middleware
 func (siw *ServerInterfaceWrapper) RemoveWebSupplement(w http.ResponseWriter, r *http.Request) {
 
@@ -5068,6 +5102,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/items/{item_id}", wrapper.UpdateItem)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/items/{item_id}/progress", wrapper.UpdateReadingProgress)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/items/{item_id}/related/{other_id}", wrapper.RemoveRelatedItem)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/items/{item_id}/share-preview", wrapper.PutSharePreview)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/items/{item_id}/web-supplement", wrapper.RemoveWebSupplement)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/items/{item_id}/requests/{kind}", wrapper.RemoveRequestAnswer)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/items/{item_id}/analyze", wrapper.AnalyzeItem)
@@ -7522,6 +7557,100 @@ func (response RetryItem409ApplicationProblemPlusJSONResponse) VisitRetryItemRes
 	return err
 }
 
+type PutSharePreviewRequestObject struct {
+	ItemId      ItemId `json:"item_id"`
+	ContentType string
+	Body        io.Reader
+}
+
+type PutSharePreviewResponseObject interface {
+	VisitPutSharePreviewResponse(w http.ResponseWriter) error
+}
+
+type PutSharePreview204Response struct {
+}
+
+func (response PutSharePreview204Response) VisitPutSharePreviewResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type PutSharePreview400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PutSharePreview400ApplicationProblemPlusJSONResponse) VisitPutSharePreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutSharePreview401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response PutSharePreview401ApplicationProblemPlusJSONResponse) VisitPutSharePreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutSharePreview404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PutSharePreview404ApplicationProblemPlusJSONResponse) VisitPutSharePreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutSharePreview409ApplicationProblemPlusJSONResponse Problem
+
+func (response PutSharePreview409ApplicationProblemPlusJSONResponse) VisitPutSharePreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutSharePreview413ApplicationProblemPlusJSONResponse Problem
+
+func (response PutSharePreview413ApplicationProblemPlusJSONResponse) VisitPutSharePreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RemoveWebSupplementRequestObject struct {
 	ItemId ItemId `json:"item_id"`
 }
@@ -9078,6 +9207,9 @@ type StrictServerInterface interface {
 	// RetryItem Queue an item again
 	// (POST /api/items/{item_id}/retry)
 	RetryItem(ctx context.Context, request RetryItemRequestObject) (RetryItemResponseObject, error)
+	// PutSharePreview Add the preview the iPhone made of a shared post
+	// (PUT /api/items/{item_id}/share-preview)
+	PutSharePreview(ctx context.Context, request PutSharePreviewRequestObject) (PutSharePreviewResponseObject, error)
 	// RemoveWebSupplement Remove what was found on the web
 	// (DELETE /api/items/{item_id}/web-supplement)
 	RemoveWebSupplement(ctx context.Context, request RemoveWebSupplementRequestObject) (RemoveWebSupplementResponseObject, error)
@@ -10132,6 +10264,35 @@ func (sh *strictHandler) RetryItem(w http.ResponseWriter, r *http.Request, itemI
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RetryItemResponseObject); ok {
 		if err := validResponse.VisitRetryItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutSharePreview operation middleware
+func (sh *strictHandler) PutSharePreview(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+	var request PutSharePreviewRequestObject
+
+	request.ItemId = itemId
+	request.ContentType = r.Header.Get("Content-Type")
+
+	request.Body = r.Body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutSharePreview(ctx, request.(PutSharePreviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutSharePreview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutSharePreviewResponseObject); ok {
+		if err := validResponse.VisitPutSharePreviewResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

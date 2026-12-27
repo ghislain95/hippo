@@ -23,6 +23,10 @@ export function originOf(item: Item): string | null {
   if (kind === 'image' || url === null) {
     return originTexts.image;
   }
+  const reddit = redditSourceOf(item);
+  if (reddit !== null) {
+    return originTexts.reddit[reddit];
+  }
   const instagram = instagramKindOf(url);
   if (instagram !== null) {
     return instagramOrigin(item, originTexts[instagram]);
@@ -33,18 +37,29 @@ export function originOf(item: Item): string | null {
     return originTexts.video;
   }
   if (extraction_mode === 'fallback') {
-    return isUnopenedRedditPost(item) ? originTexts.redditPost : originTexts.pagePreview;
+    return originTexts.pagePreview;
   }
   return fiche.template === 'tech_article' ? originTexts.article : originTexts.page;
 }
 
 /**
- * Whether an item is a post of Reddit that Hippo named without opening it (RG-154): the server says so
- * by its site name (`RedditPost.Site`), for a link that only leads to one too. A post captured before
- * RG-154 has another one: its page was asked.
+ * What the fiche of a post of Reddit was written from (RG-154); null for any other item. Its share
+ * preview, the only image a link can hold, when it came before the analysis: the status does not tell
+ * it, for a post made private is `analyzed` again without having been read. Else its address, when
+ * Hippo never opened it: the server says so by its site name (`RedditPost.Site`), for a link that only
+ * leads to a post too. A post captured before RG-154 has another one: its page was asked.
  */
-export function isUnopenedRedditPost(item: Pick<Item, 'extraction_mode' | 'site_name'>): boolean {
-  return item.extraction_mode === 'fallback' && (item.site_name ?? '').startsWith('Reddit · ');
+export function redditSourceOf(
+  item: Pick<Item, 'kind' | 'extraction_mode' | 'site_name' | 'analyzed_at' | 'assets'>,
+): 'address' | 'preview' | null {
+  const [preview] = item.kind === 'link' ? item.assets : [];
+  // As instants: the server leaves out the zeros that end a date.
+  if (preview && Date.parse(preview.created_at) < Date.parse(item.analyzed_at ?? '')) {
+    return 'preview';
+  }
+  const neverOpened =
+    item.extraction_mode === 'fallback' && (item.site_name ?? '').startsWith('Reddit · ');
+  return neverOpened ? 'address' : null;
 }
 
 function instagramOrigin(

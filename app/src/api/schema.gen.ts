@@ -262,6 +262,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{item_id}/share-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add the preview the iPhone made of a shared post
+         * @description Adds a picture to the item of a post of Reddit as its image: the preview the iPhone makes
+         *     of a link when it is shared (RG-154, ADR-0058). The share extension sends it after the
+         *     capture, which never waits for it. The body is the picture itself, JPEG, PNG, HEIC or
+         *     WebP recognised by its content, 20 MB at most (RG-02); the upload has 5 minutes.
+         *
+         *     An item keeps its first preview: one that holds an image already answers `204` and
+         *     nothing is written. Accepted for a public `queued`, `extracted` or `failed` item, whose
+         *     status does not change; an `analyzed` one, shared again, goes back to the nightly queue
+         *     with its fiche kept until the new one, which can happen once. The analysis that follows
+         *     sends a copy of the picture to the AI (RG-38), and its cover is made from it (RG-147).
+         *     An unknown, deleted, another user's (RG-90) or malformed `item_id` answers `404`.
+         */
+        put: operations["putSharePreview"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{item_id}/web-supplement": {
         parameters: {
             query?: never;
@@ -344,7 +376,8 @@ export interface paths {
          *     client waits seven and a half. Accepted for an `extracted`,
          *     `analyzed` (immediate reanalysis) or `failed` public item; a `failed` item counts its
          *     attempts from zero. Whatever the outcome of the response, the answer is `200` with the
-         *     item as the calls left it: `analyzed` for a valid response; one attempt counted, back to
+         *     item as the calls left it: `analyzed` for a valid response, or `extracted` with its new fiche
+         *     when a share preview came during the call, which the next night reads (RG-154); one attempt counted, back to
          *     `extracted` with any fiche kept or `failed` at the third, for each invalid response or a
          *     request the service refuses as invalid; as RG-36 for a response cut by its output cap.
          *     A reanalysis keeps the fields corrected by hand, the annotations, the capture note,
@@ -1731,9 +1764,18 @@ export interface components {
          * @enum {string}
          */
         ScreenOutcome: "read" | "cover" | "blank" | "no_video" | "too_long" | "too_large" | "unreadable" | "unavailable" | "budget";
-        /** @description An image of an item, stored on the NAS. */
+        /**
+         * @description An image of an item, stored on the NAS: the one captured, or the share preview of a post of
+         *     Reddit (RG-154).
+         */
         Asset: {
             id: components["schemas"]["Ulid"];
+            /**
+             * Format: date-time
+             * @description When Hippo received it. A share preview that came after the `analyzed_at` of its item was
+             *     not read by the analysis that wrote its fiche (RG-145, RG-154).
+             */
+            created_at: string;
             /**
              * @description The type recognised from the content of the file (RG-02).
              * @enum {string}
@@ -3471,6 +3513,38 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    putSharePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/*": string;
+            };
+        };
+        responses: {
+            /** @description The item holds a preview, this one or an earlier one. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `unsupported-image`; `about:blank` for a body cut before its end. */
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `private-item`, `link-only-item`, `already-submitted`, `no-share-preview`. */
+            409: components["responses"]["Problem"];
+            /** @description `image-too-large` for a picture over 20 MB. */
+            413: components["responses"]["Problem"];
         };
     };
     removeWebSupplement: {

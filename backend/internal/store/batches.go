@@ -38,6 +38,9 @@ type NewBatch struct {
 	// Notes are the capture notes that the requests hold, by item; an item without one has none. An
 	// answer is told apart when the note is no longer that one (RG-34).
 	Notes map[string]string
+	// Images are the numbers of images that the items had when their requests were written, by item; an
+	// item without one has none. An item that has more by now is not submitted (RG-154).
+	Images map[string]int
 }
 
 // Batch is a batch row of a user.
@@ -158,10 +161,11 @@ func (s *Store) RecordAnalysisCall(ctx context.Context, userID string, c NewAnal
 // SubmitBatch moves the items ids of userID to submitted with a new pending batch, in one write
 // transaction (BEGIN IMMEDIATE), and returns the batch id and the ids it moved, in the order of
 // ids. Each item is read again under the transaction: only those still waiting for the analysis
-// (waitingForAnalysis) move, so an item checked Privé since the selection stays extracted and is
-// never sent (RG-12, design.md D7, D11). Each moved item gets its own change_seq and a new
-// updated_at; its attempts are unchanged. When none can move, nothing is written and the batch
-// id is empty: nothing is sent (RG-31).
+// (waitingForAnalysis) move, so an item checked Privé since the selection stays extracted and
+// is never sent (RG-12, design.md D7, D11). One that has more images than b.Images tells waits
+// too: its preview came since, and the next request will hold it (RG-154). Each moved item gets
+// its own change_seq and a new updated_at; its attempts are unchanged. When none can move,
+// nothing is written and the batch id is empty: nothing is sent (RG-31).
 func (s *Store) SubmitBatch(ctx context.Context, userID string, b NewBatch, ids []string) (batchID string, moved []string, err error) {
 	if len(ids) > MaxBatchItems {
 		return "", nil, fmt.Errorf("submit batch: %d items, at most %d", len(ids), MaxBatchItems)
@@ -190,7 +194,8 @@ func (s *Store) SubmitBatch(ctx context.Context, userID string, b NewBatch, ids 
 		seen[id] = true
 		var waiting bool
 		err := tx.QueryRowContext(ctx,
-			`SELECT `+waitingForAnalysis+` FROM items WHERE user_id = ? AND id = ?`, userID, id).Scan(&waiting)
+			`SELECT `+waitingForAnalysis+` AND `+imageCount+` <= ? FROM items WHERE user_id = ? AND id = ?`,
+			b.Images[id], userID, id).Scan(&waiting)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}

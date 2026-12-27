@@ -17,6 +17,7 @@ import {
 import {
   aCategory,
   aContentType,
+  anAsset,
   anItem,
   aTag,
   lastPage,
@@ -416,9 +417,7 @@ describe('The app shows the cover, or the pattern of the item, in one place', ()
   test('a card of the review shows the cover of a captured image, never the image itself', async () => {
     await setFontScale(1);
     const cover = { id: '01J00000000000000000000C01', width: 600, height: 800 };
-    const assets: Item['assets'] = [
-      { id: 'A1', mime_type: 'image/jpeg', width: 3_000, height: 4_000, size_bytes: 1_000 },
-    ];
+    const assets = [anAsset('A1', { width: 3_000, height: 4_000 })];
     await showItems([filed('Plan', { kind: 'image', url: null, assets, cover })]);
 
     expect(card().getByTestId('cover-image', hidden).props.source).toMatchObject({
