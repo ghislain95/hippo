@@ -931,6 +931,13 @@ func (c *recordingCopier) Copy(ctx context.Context, asset, out *os.File) (imagec
 	return c.inner.Copy(ctx, asset, out)
 }
 
+func (c *recordingCopier) CopyPreview(ctx context.Context, asset, out *os.File) (imagecopy.Result, error) {
+	c.mu.Lock()
+	c.copied = append(c.copied, asset.Name())
+	c.mu.Unlock()
+	return c.inner.CopyPreview(ctx, asset, out)
+}
+
 func (c *recordingCopier) names() []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()

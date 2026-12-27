@@ -103,9 +103,11 @@ type TempFiles interface {
 	NewFile() (w, r *os.File, err error)
 }
 
-// ImageCopier copies a stored image to out, in a bounded child (imagecopy.Copier).
+// ImageCopier copies a stored image to out, in a bounded child (imagecopy.Copier): Copy for a captured image,
+// CopyPreview for the shared preview of a link (RG-154).
 type ImageCopier interface {
 	Copy(ctx context.Context, asset, out *os.File) (imagecopy.Result, error)
+	CopyPreview(ctx context.Context, asset, out *os.File) (imagecopy.Result, error)
 }
 
 // Catalog reads the types, the categories and the tags of the référentiel (store.Store).

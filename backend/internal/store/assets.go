@@ -7,9 +7,9 @@ import (
 	"time"
 )
 
-// NewAsset is the image of a captured item. Its file is already on disk at Path, relative to
-// the assets directory, when the capture transaction runs: a row never points to a missing
-// file (ADR-0004).
+// NewAsset is the image of an item: the captured one, or the preview of a shared post
+// (AddSharePreview). Its file is already on disk at Path, relative to the assets directory, when
+// the transaction runs: a row never points to a missing file (ADR-0004).
 type NewAsset struct {
 	ID        string // from NewID, chosen before the file is renamed
 	Path      string // <user_id>/<asset_id>.<ext>, built from server identifiers only
@@ -38,9 +38,9 @@ func (s *Store) NewID() (string, error) {
 	return s.newID(s.now().UTC())
 }
 
-// insertAsset stores the asset of the new item itemID inside the capture transaction. It does
-// not advance the sequence itself: the item it belongs to was inserted with a new change_seq in
-// the same transaction, and assets travel inside their item (ADR-0035).
+// insertAsset stores the asset of the item itemID inside the transaction of its caller. It does
+// not advance the sequence itself: the caller gives the item a new change_seq in the same
+// transaction, and assets travel inside their item (ADR-0035).
 func insertAsset(ctx context.Context, tx *sql.Tx, userID, itemID string, in NewAsset, now time.Time) error {
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO assets (id, item_id, user_id, path, mime_type, width, height, size_bytes, created_at)
@@ -52,6 +52,9 @@ func insertAsset(ctx context.Context, tx *sql.Tx, userID, itemID string, in NewA
 }
 
 const assetColumns = `id, item_id, user_id, path, mime_type, width, height, size_bytes, created_at`
+
+// imageCount is the number of images of a row of items.
+const imageCount = `(SELECT COUNT(*) FROM assets a WHERE a.user_id = items.user_id AND a.item_id = items.id)`
 
 // assetsOfItem returns the assets of the item itemID of userID, oldest first; none for another
 // user's item. Every item read back carries them (withParts).

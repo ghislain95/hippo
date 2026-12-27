@@ -81,6 +81,10 @@ func (noImage) Copy(context.Context, *os.File, *os.File) (imagecopy.Result, erro
 	return imagecopy.Result{}, errNoImage
 }
 
+func (noImage) CopyPreview(context.Context, *os.File, *os.File) (imagecopy.Result, error) {
+	return imagecopy.Result{}, errNoImage
+}
+
 // compare plays p once, with leftUSD to spend at most: it is the budget of the month in the database of
 // the play, which refuses the call that could reach it (RG-81). An error means that no call left, or that
 // its answer cannot be judged; the result holds what was spent all the same.

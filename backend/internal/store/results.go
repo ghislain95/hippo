@@ -55,7 +55,8 @@ type Settlement string
 
 // Settlements of SettleItem and WriteAnalysis.
 const (
-	// SettledAnalyzed: the analysis was written.
+	// SettledAnalyzed: the analysis was written. The item waits for another one all the same when the
+	// request of a direct call held fewer images than it has (RG-154).
 	SettledAnalyzed Settlement = "analyzed"
 	// SettledExtracted: back in the queue of the nightly batch, without batch.
 	SettledExtracted Settlement = "extracted"
@@ -134,6 +135,9 @@ type Analysis struct {
 	// nil for none; NewBatch.Notes told that of a batch.
 	WebQuestion *string
 	SentNote    *string
+	// SentImages is, for a direct call, the number of images that the item had when the request was
+	// written: one that got another since waits for the next night (RG-154).
+	SentImages int
 	// NoteLeftOut is what the capture note made the AI leave out of the fiche, NoteAdded what the note adds
 	// to the content (RG-155), each on one line, nil for nothing. CheckedNote is the capture note that
 	// NoteAdded was checked against, nil for none.
@@ -229,6 +233,7 @@ type lockedItem struct {
 	// note is the capture note, and noteChanged tells that it is no longer that of the last batch.
 	note        sql.Null[string]
 	noteChanged bool
+	images      int
 }
 
 // readAnotherNote tells whether the request that a answers for target held another capture note than
@@ -238,6 +243,16 @@ func (i lockedItem) readAnotherNote(target resultTarget, a Analysis) bool {
 		return i.noteChanged
 	}
 	return i.note.Valid != (a.SentNote != nil) || i.note.Valid && i.note.V != *a.SentNote
+}
+
+// statusAfter is the status of i once the valid response a of target is written: analyzed, or extracted
+// when its preview came during a direct call, so that the next night reads it, once (RG-154). A private
+// item is never sent again (RG-12), and a submitted one takes no preview: a batch has nothing to tell.
+func (i lockedItem) statusAfter(target resultTarget, a Analysis) string {
+	if target.direct && !i.private && i.images > a.SentImages {
+		return "extracted"
+	}
+	return "analyzed"
 }
 
 // sentNoNote tells whether the request that a answers for target surely held no capture note: nothing was
@@ -276,10 +291,10 @@ func lockItem(ctx context.Context, tx *sql.Tx, userID, itemID string, target res
 	)
 	err := tx.QueryRowContext(ctx,
 		`SELECT `+inTarget+`, deleted_at IS NOT NULL, status = 'failed', attempts, last_error, incomplete_retried, type_id,
-		   category_id, user_edited, is_private, user_note, note_changed, kind
+		   category_id, user_edited, is_private, user_note, note_changed, kind, `+imageCount+`
 		 FROM items WHERE user_id = ? AND id = ?`, append(target.targetArgs(), userID, itemID)...).Scan(
 		&matches, &deleted, &failed, &item.attempts, &item.lastError, &item.retried, &item.typeID, &item.categoryID, &userEdited, &item.private,
-		&item.note, &item.noteChanged, &item.kind)
+		&item.note, &item.noteChanged, &item.kind, &item.images)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return lockedItem{}, SettledNotSubmitted, nil
@@ -480,7 +495,8 @@ func (s *Store) WriteAnalysis(ctx context.Context, userID, batchID, itemID strin
 // analyze-and-retry): only while the item is extracted, analyzed or failed and not deleted,
 // whatever else changed on it during the call (privacy, a correction, « Relancer »). The item
 // records the versions of p, those the request was built with (RG-64), and is left without
-// batch. A failed item counts its attempts from zero when a database step rejects the response.
+// batch. A failed item counts its attempts from zero when a database step rejects the response. An
+// item whose preview came during the call is left extracted, for the next night (a.SentImages, RG-154).
 func (s *Store) WriteCallAnalysis(ctx context.Context, userID, itemID string, p Provenance, a Analysis) (AnalysisWrite, error) {
 	if p.Model == "" || p.PromptVersion < 1 || p.EnvelopeVersion < 1 {
 		return AnalysisWrite{}, errors.New("write call analysis: model, prompt version and envelope version are required")
@@ -611,13 +627,13 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, itemID st
 	// read_progress is evaluated on the row before this write: reset when the item had a fiche
 	// (RG-62, design D5 of analyze-and-retry).
 	result, err := tx.ExecContext(ctx,
-		`UPDATE items SET status = 'analyzed', `+clearBatch+`type_id = ?, category_id = ?, title = ?, fiche_json = ?,
+		`UPDATE items SET status = ?, `+clearBatch+`type_id = ?, category_id = ?, title = ?, fiche_json = ?,
 		   search_text = ?, language = ?, freshness = ?, content_ok = ?, content_issue = ?, model = ?, prompt_version = ?,
 		   envelope_version = ?, schema_version = ?, web_question = ?, note_left_out = ?, note_added = ?, analyzed_at = ?, updated_at = ?, attempts = 0, last_error = NULL,
 		   incomplete_retried = 0, read_progress = CASE WHEN fiche_json IS NULL THEN read_progress ELSE 0 END,
 		   change_seq = ?`+targetWhere,
 		append([]any{
-			target.clearArg(), typeID, categoryID, a.Title, string(a.FicheJSON), a.SearchText, a.Language, a.Freshness,
+			item.statusAfter(target, a), target.clearArg(), typeID, categoryID, a.Title, string(a.FicheJSON), a.SearchText, a.Language, a.Freshness,
 			boolInt(a.ContentOK), a.ContentIssue, p.Model, p.PromptVersion, p.EnvelopeVersion, a.SchemaVersion,
 			a.WebQuestion, a.NoteLeftOut, a.NoteAdded, analyzedAt, date, seq,
 		}, target.whereArgs(userID, itemID)...)...)

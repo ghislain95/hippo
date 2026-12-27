@@ -78,10 +78,12 @@ type Store interface {
 	KeptArticle(ctx context.Context, userID, normalizedURL string) (store.KeptArticle, error)
 	// NewID returns a new ULID, for an asset whose file is named before its transaction.
 	NewID() (string, error)
+	// AddSharePreview adds the preview of a post to its item, unless it already holds an image (RG-154).
+	AddSharePreview(ctx context.Context, userID, itemID string, in store.NewAsset, takes func(rawURL string) bool) (kept bool, err error)
 }
 
-// Waker is the extraction, woken after a capture that created an item (RG-20). Wake never
-// blocks: the capture does not wait for the extraction.
+// Waker is the extraction, woken after a capture that created an item (RG-20) and after a share
+// preview, whose cover it makes (RG-154). Wake never blocks: neither waits for the extraction.
 type Waker interface {
 	Wake()
 }

@@ -40,9 +40,9 @@ func (f *reelFixture) coverOf(t *testing.T, id string) (*store.Cover, []byte) {
 	if item.Cover == nil {
 		t.Fatalf("the item %s has no cover: the test proves nothing", id)
 	}
-	// The images of an item are what an analysis may send: a cover is never one of them, and a link has none.
+	// The images of an item are what an analysis may send: a cover is never one of them.
 	for _, asset := range item.Assets {
-		if item.Kind != "image" || asset.ID == item.Cover.ID {
+		if asset.ID == item.Cover.ID {
 			t.Errorf("the cover of %s is among its images", id)
 		}
 	}

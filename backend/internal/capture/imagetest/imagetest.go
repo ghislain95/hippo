@@ -12,6 +12,7 @@ import (
 	"hash/crc32"
 	"image"
 	"image/color"
+	"image/draw"
 	"image/jpeg"
 	"image/png"
 	"math"
@@ -46,6 +47,29 @@ func PNGOfSize(width, height, size int) []byte {
 	out = append(out, raw[:len(raw)-12]...)
 	out = append(out, chunk...)
 	return append(out, iend...)
+}
+
+// Lines is a white width×height PNG with a dark bar for each line of text.
+func Lines(width, height int, lines ...image.Rectangle) []byte {
+	img := image.NewRGBA(image.Rect(0, 0, width, height))
+	draw.Draw(img, img.Bounds(), image.White, image.Point{}, draw.Src)
+	for _, line := range lines {
+		draw.Draw(img, line, image.NewUniform(color.RGBA{R: 0x60, G: 0x60, B: 0x60, A: 0xFF}), image.Point{}, draw.Src)
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		panic("imagetest: encode lines: " + err.Error())
+	}
+	return buf.Bytes()
+}
+
+// PostFooter is the line of the votes and the comments of PostCard.
+var PostFooter = image.Rect(56, 944, 484, 970)
+
+// PostCard is a 1024×1024 PNG laid out as the preview of a post of Reddit: a title, lines of text, then,
+// alone at the bottom, PostFooter.
+func PostCard() []byte {
+	return Lines(1024, 1024, image.Rect(56, 168, 678, 212), image.Rect(56, 262, 950, 290), image.Rect(56, 772, 164, 800), PostFooter)
 }
 
 // JPEG is a valid width×height JPEG.

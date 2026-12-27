@@ -289,7 +289,7 @@ func (p *Pass) ask(work context.Context, line *immediateLine, reqs *Requests, it
 		if isRequestFault(err) {
 			// One attempt, as an errored line (design D10).
 			line.status, line.errorType = 400, invalidRequestType
-			return p.applyCall(work, line, callTarget(prov, item.UserNote), Result{CustomID: item.ID, Kind: ResultErrored, ErrorType: invalidRequestType})
+			return p.applyCall(work, line, callTarget(prov, item), Result{CustomID: item.ID, Kind: ResultErrored, ErrorType: invalidRequestType})
 		}
 		// No usable answer: nothing written, no attempt, no cost (decision Q7).
 		line.noAnswer = true
@@ -306,7 +306,7 @@ func (p *Pass) ask(work context.Context, line *immediateLine, reqs *Requests, it
 		p.cfg.Logger.Error("immediate analysis: cost not recorded", slog.String("user_id", line.userID),
 			slog.String("item_id", item.ID), slog.String("outcome", costNotRecorded), slog.String("error", err.Error()))
 	}
-	return p.applyCall(work, line, callTarget(prov, item.UserNote), answer)
+	return p.applyCall(work, line, callTarget(prov, item), answer)
 }
 
 // writeCall writes the request of item with reqs, then in w, emptied, the params of its direct call,

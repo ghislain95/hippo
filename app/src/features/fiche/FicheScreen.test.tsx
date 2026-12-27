@@ -4,16 +4,21 @@ import { act, fireEvent, screen } from 'expo-router/testing-library';
 import { router } from 'expo-router';
 import { Linking } from 'react-native';
 
+import { hidden } from '@/features/covers/__fixtures__/picture';
 import {
   anAnalysedItem,
   genericExample,
   openFiche,
+  READ_PREVIEW,
   techArticleFiche,
+  UNREAD_PREVIEW,
 } from '@/features/fiche/__fixtures__/fiche';
 import { NO_BREAK_SPACE } from '@/features/fiche/texts';
 import {
   aCategory,
   aContentType,
+  aCover,
+  anAsset,
   anItem,
   aTag,
   lastPage,
@@ -28,6 +33,7 @@ import {
   chooseFromMenu,
   ficheMenu,
   goBack,
+  inLibraryList,
   inTab,
   inTop,
   openList,
@@ -36,6 +42,7 @@ import {
   press,
   pressTab,
   renderApp,
+  scrollCommands,
   scrollFiche,
   settle,
   textOf,
@@ -51,6 +58,13 @@ import tokens from '@/ui/theme/tokens.json';
 const pressEvent = { stopPropagation: () => undefined, nativeEvent: {} };
 
 const GONE = "Cet élément n'est plus dans ta bibliothèque.";
+
+const redditPost = {
+  title: 'Tuning sqlite',
+  url: 'https://www.reddit.com/r/example/comments/abc123/tuning_sqlite/',
+  site_name: 'Reddit · r/example',
+  extraction_mode: 'fallback',
+} as const;
 
 const fiche = () => within(screen.getByTestId('fiche-scroll'));
 const original = () => screen.queryByRole('button', { name: "Ouvrir l'original" });
@@ -208,6 +222,13 @@ describe('The fiche shows its notices', () => {
     );
     await tearDown();
 
+    await opened({ ...partial, site_name: 'Reddit · r/example', assets: [READ_PREVIEW] });
+    expect(fiche().getByText("Ouvre l'original pour la suite.")).toBeVisible();
+    expect(textOf(fiche().getByText(advice))).toBe(
+      `Hippo n'a que l'aperçu de cette publication${NO_BREAK_SPACE}: partage une capture d'écran pour une fiche plus complète.`,
+    );
+    await tearDown();
+
     await opened({ ...partial, site_name: 'example.com' });
     expect(fiche().getByText("Ouvre l'original pour la suite.")).toBeVisible();
     expect(fiche().queryByText(advice)).toBeNull();
@@ -312,7 +333,7 @@ describe('An image item shows its image, loaded on demand', () => {
       kind: 'image',
       url: null,
       site_name: null,
-      assets: [{ id: 'A1', mime_type: 'image/png', width: 800, height: 600, size_bytes: 5_000 }],
+      assets: [anAsset('A1')],
     });
   const MISSING = 'Image disponible avec le réseau';
   const failToLoad = async () => {
@@ -347,6 +368,35 @@ describe('An image item shows its image, loaded on demand', () => {
 
     await failToLoad();
   });
+
+  test.each([
+    ['a square', { width: 1024, height: 1024 }, 1, 1],
+    ['wide', { width: 1024, height: 576 }, 1024 / 576, 1024 / 576],
+    ['its size unknown', { width: null, height: null }, 4 / 3, 4 / 3],
+    // Its place is a square at most: the text stays near, offline.
+    ['tall', { width: 1206, height: 2622 }, 1206 / 2622, 1],
+  ])(
+    'an image that does not load keeps its place for the one that comes back, %s',
+    async (_name, size, ratio, kept) => {
+      await openFiche([{ ...imageItem(), assets: [anAsset('A1', size)] }]);
+      const image = styleOf(fiche().getByTestId('item-image'));
+      expect(image).toMatchObject({ width: '100%', aspectRatio: ratio });
+
+      await failToLoad();
+
+      const place = fiche().getByTestId('item-image-place');
+      expect(styleOf(place)).toEqual({ width: '100%', aspectRatio: kept });
+      // Beside what is said, over it: the box is as high as the higher of the two, and cuts nothing.
+      const [box, said] = [place.parent!, fiche().getByTestId('item-image-missing')];
+      expect(within(box).getByText(MISSING)).toBeVisible();
+      expect(styleOf(box)).toMatchObject({ flexDirection: 'row', alignItems: 'center' });
+      for (const cut of ['height', 'maxHeight', 'aspectRatio', 'overflow']) {
+        expect(styleOf(box)).not.toHaveProperty(cut);
+        expect(styleOf(said)).not.toHaveProperty(cut);
+      }
+      expect(styleOf(said)).toMatchObject({ width: '100%', marginLeft: '-100%' });
+    },
+  );
 
   test('an image that did not load offline is asked again once the network is back', async () => {
     const item = imageItem();
@@ -409,6 +459,94 @@ describe('An image item shows its image, loaded on demand', () => {
     await press(viewer.getByRole('button', { name: 'Fermer' }));
     expect(screen.queryByTestId('image-viewer')).toBeNull();
     expect(fiche().getByTestId('item-image')).toBeVisible();
+  });
+});
+
+describe('A link shows its shared preview', () => {
+  const analysed = (overrides: Partial<Item> = {}) =>
+    anAnalysedItem(genericExample(), { ...redditPost, ...overrides });
+  const image = () => fiche().queryByTestId('item-image');
+  const cover = () => fiche().queryByTestId('cover', hidden);
+
+  test('The preview takes the place of the cover', async () => {
+    await openFiche([analysed({ assets: [READ_PREVIEW], cover: aCover('C1') })]);
+
+    expect(image()).toBeVisible();
+    expect(image()!.props).toMatchObject({
+      source: {
+        uri: `${TEST_SERVER_URL}/api/assets/P1`,
+        headers: { Authorization: `Bearer ${TEST_TOKEN}` },
+      },
+      resizeMode: 'contain',
+    });
+    // Whole: a square, as it came.
+    expect(styleOf(image()!).aspectRatio).toBe(1);
+    expect(cover()).toBeNull();
+
+    await press(fiche().getByRole('button', { name: "Agrandir l'image" }));
+    const viewer = within(screen.getByTestId('image-viewer'));
+    expect(viewer.getByRole('image', { name: 'Tuning sqlite' }).props.source.uri).toBe(
+      `${TEST_SERVER_URL}/api/assets/P1`,
+    );
+    await tearDown();
+
+    await openFiche([anAnalysedItem(techArticleFiche(), { cover: aCover('C1') })]);
+    expect(cover()).not.toBeNull();
+    expect(image()).toBeNull();
+  });
+
+  test('A preview that comes while reading waits', async () => {
+    const item = analysed({ read_status: 'in_progress', read_progress: 0.4 });
+    const app = await openFiche([item], {
+      writes: (writes) => {
+        writes.fallback = () => writeAnswers.ok({});
+      },
+    });
+    await layOutFiche({ templateBottom: 3_000 });
+    await scrollFiche(1_100);
+    const frame = styleOf(cover()!);
+    scrollCommands();
+
+    // Shared again: the server keeps its preview, makes its cover, and queues it for the night.
+    const shared: Item = {
+      ...item,
+      assets: [UNREAD_PREVIEW],
+      cover: aCover('C1'),
+      status: 'extracted',
+    };
+    await app.syncs({ items: [shared] });
+
+    expect(image()).toBeNull();
+    expect(styleOf(cover()!)).toEqual(frame);
+    expect(scrollCommands()).toEqual([]);
+
+    await goBack();
+    await press(inLibraryList().getByTestId('item-row'));
+    expect(image()).toBeVisible();
+    expect(cover()).toBeNull();
+  });
+
+  test('A post waiting for the night shows its preview', async () => {
+    const item = anItem({ ...redditPost, status: 'extracted' });
+    await openFiche([{ ...item, assets: [UNREAD_PREVIEW] }]);
+    expect(image()).toBeVisible();
+    expect(cover()).toBeNull();
+    await tearDown();
+
+    // There is nothing to read yet: one that comes shows at once.
+    const app = await openFiche([item]);
+    expect(image()).toBeNull();
+    await app.syncs({ items: [{ ...item, assets: [UNREAD_PREVIEW] }] });
+    expect(image()).toBeVisible();
+  });
+
+  test('a preview that does not load says so', async () => {
+    await openFiche([analysed({ assets: [READ_PREVIEW], cover: aCover('C1') })]);
+
+    await fireEvent(image()!, 'error', { nativeEvent: {} });
+
+    expect(fiche().getByText('Image disponible avec le réseau')).toBeVisible();
+    expect(cover()).toBeNull();
   });
 });
 

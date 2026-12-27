@@ -54,7 +54,8 @@ type Input struct {
 	ScreenShown string `json:"screen_shown"`
 	// UserNote is the note de capture of a link or of an image, and the text of a note.
 	UserNote string `json:"user_note"`
-	// Image is the name of the image file of an image case, in its folder.
+	// Image is the name, in the folder of the case, of the image file of an image, or of the shared
+	// preview of a link that is a post of Reddit (RG-154).
 	Image string `json:"image"`
 	// Tree names the categories the item is filed in: empty, the former starting tree (Case.Tree).
 	Tree string `json:"tree"`
@@ -246,24 +247,39 @@ func (c Case) checkInput() error {
 		if err := checkScreen(in); err != nil {
 			return err
 		}
-		return refuse("image")
+		if in.Image == "" {
+			return nil
+		}
+		if in.Extraction != "fallback" || !capture.TakesSharePreview(in.URL) {
+			return errors.New("image: of the links, only a post of Reddit has one, in fallback since nothing opens it (RG-154)")
+		}
+		return c.checkImage()
 	case capture.KindNote:
 		if strings.TrimSpace(in.UserNote) == "" {
 			return errors.New("user_note: it holds the text of a note")
 		}
 		return refuse("url", "site_name", "title", "extraction", "truncated", "content", "transcript", "screen_text", "screen_shown", "image")
 	case capture.KindImage:
-		if in.Image == "" || in.Image != filepath.Base(in.Image) {
-			return errors.New("image: want the name of a file of the folder of the case")
-		}
-		if info, err := os.Stat(c.file(in.Image)); err != nil {
-			return fmt.Errorf("image: %w", err)
-		} else if !info.Mode().IsRegular() {
-			return fmt.Errorf("image: %s is not a file", in.Image)
+		if err := c.checkImage(); err != nil {
+			return err
 		}
 		return refuse("url", "site_name", "title", "extraction", "truncated", "content", "transcript", "screen_text", "screen_shown")
 	}
 	return errors.New("kind: want link, note or image")
+}
+
+// checkImage refuses an image that is no file of the folder of the case.
+func (c Case) checkImage() error {
+	name := c.Input.Image
+	if name == "" || name != filepath.Base(name) {
+		return errors.New("image: want the name of a file of the folder of the case")
+	}
+	if info, err := os.Stat(c.file(name)); err != nil {
+		return fmt.Errorf("image: %w", err)
+	} else if !info.Mode().IsRegular() {
+		return fmt.Errorf("image: %s is not a file", name)
+	}
+	return nil
 }
 
 // checkScreen refuses a screen text that the reading would not have kept as it is: over its bound,

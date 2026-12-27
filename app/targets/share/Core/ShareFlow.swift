@@ -17,6 +17,8 @@ struct ShareFlow: Sendable {
   /// 0 before the first send, then 1, plus one per « Réessayer ».
   private(set) var attempt = 0
   private(set) var request: CaptureRequest?
+  /// Where the share preview of a post of Reddit goes (RG-154).
+  private(set) var previewTarget: PreviewTarget = .awaited
 
   private var editedUserNote: String
   private var editedNoteText: String
@@ -117,6 +119,7 @@ struct ShareFlow: Sendable {
       answer, form: form, attempt: attempt,
       sentNote: form.hasCaptureNote && CaptureBody.nonBlank(editedUserNote) != nil,
       isPrivate: editedIsPrivate, imageByteCount: image?.byteCount ?? 0)
+    previewTarget = Outcome.previewTarget(answer, isPrivate: editedIsPrivate)
   }
 
   /// « Réessayer », from the unreachable screen only: the same request, byte for byte.

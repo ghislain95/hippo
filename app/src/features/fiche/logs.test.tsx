@@ -11,7 +11,13 @@ import {
 } from '@/features/classification/sheet/__fixtures__/filingSheet';
 import { anAnalysedItem, genericExample, openFiche } from '@/features/fiche/__fixtures__/fiche';
 import { answers, TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
-import { aComparison, anItem, aSearch, lastPage } from '@/features/offline/__fixtures__/builders';
+import {
+  aComparison,
+  anAsset,
+  anItem,
+  aSearch,
+  lastPage,
+} from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { captureConsole } from '@/testing/captureConsole';
 import { writeAnswers } from '@/testing/fakeWrites';
@@ -50,7 +56,7 @@ describe('The fiche logs nothing', () => {
       kind: 'image',
       url: null,
       site_name: null,
-      assets: [{ id: 'A7', mime_type: 'image/png', width: 800, height: 600, size_bytes: 5_000 }],
+      assets: [anAsset('A7')],
     });
     await openFiche([item, image], {
       writes: (writes) => {

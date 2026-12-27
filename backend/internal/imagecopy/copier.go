@@ -79,6 +79,17 @@ type Result struct {
 // ErrStopped when ctx is done, ErrUnavailable when the child could not start, or the error of
 // out; any outcome of the image itself is the Result's reason.
 func (c *Copier) Copy(ctx context.Context, asset, out *os.File) (Result, error) {
+	return c.run(ctx, asset, out, false)
+}
+
+// CopyPreview is Copy for the shared preview of a post of Reddit, whose copy goes without the line of the
+// votes and the comments, when there is one: its count is false (RG-154, link-preview design D4).
+func (c *Copier) CopyPreview(ctx context.Context, asset, out *os.File) (Result, error) {
+	return c.run(ctx, asset, out, true)
+}
+
+// run runs the child of Copy, or that of CopyPreview when eraseFooter is set.
+func (c *Copier) run(ctx context.Context, asset, out *os.File, eraseFooter bool) (Result, error) {
 	if c == nil || len(c.argv) == 0 || c.argv[0] == "" {
 		return Result{}, fmt.Errorf("%w: no child to run", ErrUnavailable)
 	}
@@ -87,7 +98,7 @@ func (c *Copier) Copy(ctx context.Context, asset, out *os.File) (Result, error) 
 	}
 	line, err := json.Marshal(request{
 		MaxPixels: c.limits.MaxPixels, LongEdge: c.limits.LongEdge, Quality: c.limits.Quality,
-		MaxOutput: c.limits.MaxOutput, MemoryLimit: c.limits.Memory,
+		MaxOutput: c.limits.MaxOutput, MemoryLimit: c.limits.Memory, EraseFooter: eraseFooter,
 	})
 	if err != nil {
 		return Result{}, fmt.Errorf("image copy request: %w", err)

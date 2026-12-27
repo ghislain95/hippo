@@ -358,14 +358,15 @@ func (r *followReport) count(item appliedItem) {
 }
 
 // resultTarget is where a result comes from: a line of the batch batchID, or the answer of a
-// direct call (call set: the versions its request was built with, and note, the capture note it held,
-// nil for none), analyze-and-retry design D3.
+// direct call (call set: the versions its request was built with, note, the capture note it held, nil for
+// none, and images, the number of images its item had then), analyze-and-retry design D3.
 // costUSD is what a line was billed, for its item (RG-105); recordCall gives that of a call.
 type resultTarget struct {
 	batchID string
 	costUSD float64
 	call    *store.Provenance
 	note    *string
+	images  int
 }
 
 // batchTarget is the target of a line of the batch batchID billed costUSD.
@@ -373,10 +374,10 @@ func batchTarget(batchID string, costUSD float64) resultTarget {
 	return resultTarget{batchID: batchID, costUSD: costUSD}
 }
 
-// callTarget is the target of the answer of a direct call built with prov, whose request held the
-// capture note note.
-func callTarget(prov store.Provenance, note *string) resultTarget {
-	return resultTarget{call: &prov, note: note}
+// callTarget is the target of the answer of a direct call built with prov, whose request was written from
+// item, as it was read then.
+func callTarget(prov store.Provenance, item store.AnalysisQueueItem) resultTarget {
+	return resultTarget{call: &prov, note: item.UserNote, images: len(item.Assets)}
 }
 
 // settle writes outcome on the item of userID for the target.
@@ -390,7 +391,7 @@ func (p *Pass) settle(ctx context.Context, userID, itemID string, target resultT
 // write writes the valid response a on the item of userID for the target.
 func (p *Pass) write(ctx context.Context, userID, itemID string, target resultTarget, a store.Analysis) (store.AnalysisWrite, error) {
 	if target.call != nil {
-		a.SentNote = target.note
+		a.SentNote, a.SentImages = target.note, target.images
 		return p.cfg.Store.WriteCallAnalysis(ctx, userID, itemID, *target.call, a)
 	}
 	return p.cfg.Store.WriteAnalysis(ctx, userID, target.batchID, itemID, target.costUSD, a)

@@ -45,7 +45,9 @@ var implementedOperations = map[string]bool{
 	"syncChanges": true, // read-api (E4-09)
 	"analyzeItem": true, // analyze-and-retry (E3-06)
 	"retryItem":   true, // analyze-and-retry (E3-07)
-	"updateItem":  true, // mark-private (E2-07), edit-and-delete (E4-03)
+	// link-preview (E7-07)
+	"putSharePreview": true,
+	"updateItem":      true, // mark-private (E2-07), edit-and-delete (E4-03)
 	// edit-and-delete (E4-04, E4-05)
 	"updateReadingProgress": true,
 	"deleteItem":            true,

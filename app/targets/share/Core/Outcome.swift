@@ -14,6 +14,16 @@ enum ServerAnswer: Equatable, Sendable {
   }
 }
 
+/// The item the share preview of a capture may go to, by the server's answer (RG-154, RG-12).
+enum PreviewTarget: Equatable, Sendable {
+  /// No answer yet, or « Réessayer » is offered.
+  case awaited
+  /// The public item that holds the link, new or already there.
+  case item(String)
+  /// Refused, or private: nothing ever leaves.
+  case nobody
+}
+
 /// Maps an answer to the screen that tells it (RG-04, RG-06, RG-08, RG-15, design D8).
 enum Outcome {
   static let imageTooLargeType = "urn:hippo:problem:image-too-large"
@@ -24,9 +34,12 @@ enum Outcome {
   }
 
   private struct AnsweredItem: Decodable {
+    /// Optional, so that the confirmation of a capture never depends on it.
+    let id: String?
     let isPrivate: Bool
 
     enum CodingKeys: String, CodingKey {
+      case id
       case isPrivate = "is_private"
     }
   }
@@ -61,6 +74,19 @@ enum Outcome {
     default:
       return .refused(detail: nil, status: status)
     }
+  }
+
+  /// - Parameter isPrivate: the Privé switch as sent. An item that cannot be decoded may be private:
+  ///   it is nobody.
+  static func previewTarget(_ answer: ServerAnswer, isPrivate: Bool) -> PreviewTarget {
+    guard case .http(let status, let body) = answer, !(500...599).contains(status) else {
+      return .awaited
+    }
+    guard status == 200 || status == 201, !isPrivate,
+      let item = try? JSONDecoder().decode(AnsweredItem.self, from: body), !item.isPrivate,
+      let id = item.id
+    else { return .nobody }
+    return .item(id)
   }
 
   private static func isFirstSendOfLink(_ form: CaptureForm, _ attempt: Int) -> Bool {

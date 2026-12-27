@@ -19,6 +19,7 @@ import { StepMode } from '@/features/fiche/templates/StepMode';
 import { StepsHeader } from '@/features/fiche/templates/StepsHeader';
 import { WebSupplement } from '@/features/fiche/WebSupplement';
 import {
+  anAsset,
   anEditionStory,
   anItem,
   aWebSupplement,
@@ -210,14 +211,13 @@ describe('What opens something answers with a drop of ink', () => {
   });
 
   test('What is drawn in its own colour has a drop that is seen on it', async () => {
-    const asset = { id: 'A1', mime_type: 'image/png', width: 800, height: 600, size_bytes: 5_000 };
     await draw(() => (
       <>
         <Button label="Principal" onPress={nothing} />
         <Button label="Second" kind="secondary" onPress={nothing} />
         <Button label="Sur l'eau" kind="secondary" ground="dark" onPress={nothing} />
         <Tile />
-        <ItemImage asset={asset as never} label="Photo" />
+        <ItemImage asset={anAsset('A1')} label="Photo" />
       </>
     ));
     jest.useFakeTimers();
