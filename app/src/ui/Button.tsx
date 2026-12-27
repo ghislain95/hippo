@@ -12,6 +12,11 @@ type Props = {
   onPress: () => void;
   /** Before its text. */
   icon?: IconName;
+  /**
+   * This icon in place of its text, which VoiceOver still says: beside a button that keeps its own. It
+   * takes the room of its icon, whatever `fill`.
+   */
+  iconAlone?: IconName;
   /** Filled with ink, ivory in the dark theme; or a plain surface. */
   kind?: 'primary' | 'secondary';
   /** What VoiceOver says when the label alone is ambiguous (« Accepter Kubernetes »). */
@@ -34,13 +39,14 @@ type Props = {
 };
 
 /**
- * A button with its text, at least 44 points high. Its sides are thinner at the accessibility text
- * sizes, where a long word (« transcription ») would otherwise break in the middle.
+ * A button with its text, or an icon for it, at least 44 points high. Its sides are thinner at the
+ * accessibility text sizes, where a long word (« transcription ») would otherwise break in the middle.
  */
 export function Button({
   label,
   onPress,
-  icon,
+  icon: before,
+  iconAlone,
   kind = 'primary',
   accessibilityLabel,
   accessibilityHint,
@@ -53,12 +59,13 @@ export function Button({
   const theme = useTheme();
   const { colors, onAction } = ground === undefined ? theme : themeFor(ground);
   const thinSides = useAccessibilityTextSize() || fill !== undefined;
+  const icon = iconAlone ?? before;
   const primary = kind === 'primary' && !disabled;
   const colour = disabled ? colors.textMuted : primary ? onAction : colors[own];
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={accessibilityLabel ?? (iconAlone === undefined ? undefined : label)}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled, selected }}
       disabled={disabled}
@@ -69,11 +76,12 @@ export function Button({
         icon === undefined ? null : styles.withIcon,
         {
           gap: theme.spacing.sm,
+          minWidth: theme.sizes.target,
           minHeight: theme.sizes.target,
           marginTop: theme.spacing.sm,
           paddingHorizontal: thinSides ? theme.spacing.sm : theme.spacing.lg,
-          flexGrow: fill === undefined ? undefined : 1,
-          flexBasis: fill === 'equal' ? 0 : undefined,
+          flexGrow: fill === undefined || iconAlone !== undefined ? undefined : 1,
+          flexBasis: fill === 'equal' && iconAlone === undefined ? 0 : undefined,
           paddingVertical: theme.spacing.md,
           borderRadius: theme.radius.control,
           borderColor: primary ? colors.action : colors.border,
@@ -85,13 +93,15 @@ export function Button({
       {icon === undefined ? null : (
         <Icon name={icon} size="body" weight="semibold" tintColor={colour} />
       )}
-      <ThemedText
-        size={fill === undefined ? 'body' : 'callout'}
-        weight="semibold"
-        style={[styles.label, icon === undefined ? null : styles.beside, { color: colour }]}
-      >
-        {label}
-      </ThemedText>
+      {iconAlone !== undefined ? null : (
+        <ThemedText
+          size={fill === undefined ? 'body' : 'callout'}
+          weight="semibold"
+          style={[styles.label, icon === undefined ? null : styles.beside, { color: colour }]}
+        >
+          {label}
+        </ThemedText>
+      )}
     </Pressable>
   );
 }

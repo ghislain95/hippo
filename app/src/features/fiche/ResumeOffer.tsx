@@ -42,6 +42,7 @@ export function ResumeOffer({ percent, onResume, onDismiss }: Props) {
             minHeight: theme.sizes.target,
             paddingLeft: theme.spacing.lg,
             paddingRight: theme.spacing.sm,
+            paddingVertical: theme.spacing.sm,
           },
         ]}
       >

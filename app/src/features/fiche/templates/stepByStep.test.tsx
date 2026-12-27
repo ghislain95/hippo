@@ -198,6 +198,8 @@ describe('A step of a recipe recalls the quantities of what it names', () => {
         '200 g',
         '3 œufs',
         '3',
+        // jest draws at an accessibility text size, where it is at the end of the page.
+        "L'écran reste allumé",
       ].join('\n'),
     );
   });

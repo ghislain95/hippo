@@ -6,6 +6,8 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import { AccessibilityInfo, Dimensions, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { symbolsOf } from '@/ui/__fixtures__/state';
+
 import recipeExample from '../../../../../docs/prompt/schemas/examples/recipe.json';
 import { StepMode, type StepPage } from './StepMode';
 import { recipePages, tutorialPages } from './stepPages';
@@ -411,10 +413,36 @@ describe('Pas à pas is usable with large texts, VoiceOver and reduced motion', 
       expect(button(name)).toBeVisible();
       expect(within(page).queryByRole('button', { name })).toBeNull();
     }
-    // Side by side, « Précédente » would be cut in the middle.
+    // On the narrowest iPhone, the arrow and « Suivante » may still need a line each.
     expect(StyleSheet.flatten(screen.getByTestId('step-buttons').props.style)).toMatchObject({
       flexWrap: 'wrap',
     });
+  });
+
+  // Seen on the simulator: under two lines of « L'écran reste allumé » and two buttons one above the
+  // other, a step had a single line of the screen left.
+  test.each([
+    ['the largest standard text size', 1.353, false],
+    ['the first accessibility one', 1.786, true],
+    ['the largest accessibility one', 3.118, true],
+  ])('What surrounds a step leaves it the screen, at %s', async (_size, fontScale, large) => {
+    Dimensions.set({ window: { ...standardWindow, fontScale } });
+    await render(cooking(true, { at: 2 }));
+
+    const awake = "L'écran reste allumé";
+    expect(screen.getByText(awake)).toBeVisible();
+    // At the end of the page, which scrolls, rather than always under it.
+    const inPage = within(screen.getByTestId('step-page')).queryByText(awake);
+    expect(inPage !== null).toBe(large);
+
+    const buttons = within(screen.getByTestId('step-buttons'));
+    expect(buttons.queryByText('Précédente') === null).toBe(large);
+    const arrows = symbolsOf(buttons.getByRole('button', { name: 'Précédente' }));
+    expect(arrows).toEqual(large ? ['chevron.left'] : []);
+    expect(buttons.getByText('Suivante')).toBeVisible();
+
+    await fireEvent.press(button('Précédente'));
+    expect(title()).toBe('Étape 1 sur 3');
   });
 
   test('VoiceOver follows the page shown', async () => {
