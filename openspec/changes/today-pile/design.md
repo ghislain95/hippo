@@ -38,11 +38,11 @@ Conventions followed: conventions-app, « Interface »; testing, « Un écran en
 `pileOrder.ts`, without React: `Pile = { entries, passed, front, taken, wanted, ways, focus }`, and the functions that change it.
 
 - **The order** is the one of the copy, newest first, seen as a circle that starts at the card in front.
-- `front` is the id of the card in front, or null for « the newest »: a pile nobody went through always starts with the newest.
+- `front` is the id of the card in front, null without any: at the launch, the newest.
 - `passed` are the cards that left, in order: `CardDeck` knows a card that leaves by its place just before the front. A card is `{ key, entry, way }`, `way` the side it left by; its key is its id and how many times it was passed, so that an item can leave in front and wait behind at once.
 - `taken` are the items an action took out, until the copy says so: the next card is in front without waiting for the copy (`leaves` of `ItemAction`).
 - `wanted` is the item that comes back, by « Annuler » or because its write failed: once the copy holds it, it is in front, coming back by the side it left by when it was the last to leave.
-- `followCopy(pile, entries, touched)`: the copy was read again. A newest item that was not known takes the front, unless a finger is on the card there (`onTouch`, `onRelease` of the deck): it would act on the wrong item. The new one then waits for its turn, and one that « Annuler » brings back for the next read of the copy; when the item in front is gone, the one that followed it does, or the first that remains.
+- `followCopy(pile, entries, touched)`: the copy was read again. A newest item that was not known takes the front, unless a finger is on the card there (`onTouch`, `onRelease` of the deck): it would act on the wrong item. The new one then waits for its turn. One that « Annuler » brings back does not wait: the user asked for it, and the gesture of a card stays bound to it; when the item in front is gone, the one that followed it does, or the first that remains.
 - The place said is that of the item in the order of the copy, not in the circle: « 1 sur 5 » is always the newest.
 
 An « Annuler » after which the copy does not give the item (a newer one took the fifth place meanwhile) brings nothing back: the block shows five. The item is still wanted: it comes in front if a place frees before another card is passed.

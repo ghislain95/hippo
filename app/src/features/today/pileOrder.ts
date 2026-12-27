@@ -135,8 +135,8 @@ export function followCopy<Entry extends Readable>(
   const held = new Set(entries.map(idOf));
   const known = new Set(pile.entries.map(idOf));
   const now = { ...pile, entries, taken: pile.taken.filter((id) => held.has(id)) };
-  // Nor does the item that comes back, which stays wanted.
-  const back = touched ? null : withWanted(now);
+  // The user asked for it: even with a finger on the card in front, whose gesture is its own.
+  const back = withWanted(now);
   if (back !== null) {
     return back;
   }

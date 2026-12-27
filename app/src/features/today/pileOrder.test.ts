@@ -156,13 +156,10 @@ describe('The copy changes', () => {
     expect(order(followCopy(pile, copy('nabc')))).toBe('bcna');
   });
 
-  test('nor does one that comes back by « Annuler », which does once the finger is off', () => {
+  test('one that comes back by « Annuler » is in front even then: the user asked for it', () => {
     const gone = followCopy(read(start('abc')), copy('bc'));
 
-    const held = followCopy(bringBack(gone, 'a'), copy('abc'), true);
-    expect(order(held)).toBe('bca');
-
-    expect(order(followCopy(held, copy('abc')))).toBe('abc');
+    expect(order(followCopy(bringBack(gone, 'a'), copy('abc'), true))).toBe('abc');
   });
 
   test('the one that followed takes the place of a card in front that is gone', () => {

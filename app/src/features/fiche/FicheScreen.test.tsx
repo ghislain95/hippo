@@ -26,6 +26,7 @@ import {
 } from '@/features/offline/__fixtures__/builders';
 import { answers, TEST_SERVER_URL, TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
+import { pressNext } from '@/features/today/__fixtures__/reading';
 import { captureConsole } from '@/testing/captureConsole';
 import { writeAnswers } from '@/testing/fakeWrites';
 import {
@@ -691,7 +692,11 @@ describe("A card opens the item's fiche", () => {
       } else {
         await pressTab(tab);
       }
-      for (const item of [first, second]) {
+      // In the pile of « À lire », the newest is in front.
+      for (const item of tab === 'library' ? [first, second] : [second, first]) {
+        if (tab === 'today' && item === first) {
+          await pressNext();
+        }
         const card = inTop(tab).getByRole('button', { name: new RegExp(`^${item.title}`) });
         await act(async () => {
           card.props.onClick(pressEvent);

@@ -15,10 +15,13 @@ import { drawnStyle } from '@/testing/motion';
 import { followNativeScroll } from '@/testing/nativeScroll';
 import { INK_LINE } from '@/ui/art/InkLine';
 import * as inkPattern from '@/ui/art/InkPattern';
+import { categoryPattern } from '@/ui/art/patternOf';
 import { CATEGORY_PALETTE } from '@/ui/categoryPalette';
 import { categoryFill, contrast } from '@/ui/colour';
 import * as headerIcons from '@/ui/headerIcon';
 import * as largeTitle from '@/ui/largeTitle';
+import '@/ui/art/InkThread';
+import '@/ui/motion/ElasticReveal';
 import '@/ui/motion/Odometer';
 
 import { act, fireEvent, screen, within } from 'expo-router/testing-library';
@@ -744,6 +747,10 @@ describe('The bar is readable on the header and past it', () => {
       await setHeaderHeight(height);
     }
     expect(drawings).not.toHaveBeenCalled();
+    // Aujourd'hui, whose own bar is told its height too, draws its cards again; this page does not.
+    const header = categoryPattern(aRoot(ORANGE).id).id;
+    expect(curves.mock.calls.filter(([{ id }]) => id === header)).toEqual([]);
+    curves.mockClear();
     items.mockClear();
 
     const drawnAt: number[] = [];
