@@ -1,18 +1,21 @@
 // The topics as cards and the gauge of their weight (news-choices-screen, news-screens design D3, D4), on
 // the app's real routes and the real engine of Reanimated. Fictitious sources and words.
 import * as Haptics from 'expo-haptics';
+import { Dimensions } from 'react-native';
 
 import { drawnStyle, resetReducedMotion } from '@/testing/motion';
 import '@/ui/InkGauge';
 
 // After what is above, which has the real engine by then: `renderApp` loads a library that puts the
 // mock back for what is loaded after it.
-import { fireEvent, screen } from 'expo-router/testing-library';
+import { act, fireEvent, screen } from 'expo-router/testing-library';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { takeGauge } from '@/testing/gauge';
 import { writeAnswers } from '@/testing/fakeWrites';
 import { holdPress, takeByScroll } from '@/testing/press';
 import { alertsShown, pressTab, press, settle, styleOf, textOf, within } from '@/testing/renderApp';
+import { symbolsOf } from '@/ui/__fixtures__/state';
+import { PATTERN } from '@/ui/art/patternOf';
 import { categoryColour, categoryFill, contrast } from '@/ui/colour';
 import tokens from '@/ui/theme/tokens.json';
 
@@ -149,6 +152,51 @@ describe('The topics are cards in their colour', () => {
       }
     },
   );
+
+  test.each([
+    ['the usual text size', 1, tokens.titleSizes.heading],
+    ['the largest standard one', 1.353, tokens.titleSizes.heading],
+    ['the first accessibility one', 1.786, tokens.titleSizes.body],
+    ['the largest accessibility one', 3.571, tokens.titleSizes.body],
+  ])('The name of a topic has room for its words, at %s', async (_what, scale, size) => {
+    await openNews(choices(java()));
+    await setFontScale(scale);
+
+    for (const shown of [card(), page().getByTestId('general-card')]) {
+      const name = within(shown).getByTestId('news-name');
+      expect(styleOf(name).fontSize).toBe(size);
+      expect(name.props.numberOfLines).toBeUndefined();
+      // Nothing beside it at the accessibility sizes.
+      expect(symbolsOf(shown)).toHaveLength(scale > 1.5 ? 0 : 2);
+    }
+  });
+
+  test('The curves fill a card that grows, and come back with it', async () => {
+    // An iPhone that does not fold: on the window of jest, wider, the drawing is larger already.
+    const window = Dimensions.get('window');
+    await act(async () => Dimensions.set({ window: { ...window, width: 402 } }));
+    try {
+      await openNews(choices(java()));
+      const curves = () => {
+        const style = styleOf(within(card()).getByTestId('ink-pattern-image', hidden));
+        return { height: Number(style.height), above: -Number(style.marginTop) };
+      };
+      const lays = (height: number) =>
+        fireEvent(card(), 'layout', { nativeEvent: { layout: { width: 370, height } } });
+      const usual = curves();
+      expect(usual.height).toBe(PATTERN.height);
+
+      await lays(1_000);
+      // The drawing is placed from the middle of the card.
+      expect(curves().above).toBeGreaterThanOrEqual(500);
+      expect(curves().height - curves().above).toBeGreaterThanOrEqual(500);
+
+      await lays(200);
+      expect(curves()).toEqual(usual);
+    } finally {
+      await act(async () => Dimensions.set({ window }));
+    }
+  });
 
   test('A failing source of the news is told on its card', async () => {
     await openNews(

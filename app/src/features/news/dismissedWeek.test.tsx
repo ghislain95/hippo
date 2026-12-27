@@ -7,12 +7,14 @@ import { AccessibilityInfo } from 'react-native';
 import { anEdition, type Edition } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { aStory, hasDot, stories, storyTitles } from '@/features/edition/__fixtures__/edition';
-import { goBack, press, settle, textOf, type App } from '@/testing/renderApp';
+import { goBack, press, settle, styleOf, textOf, type App } from '@/testing/renderApp';
+import tokens from '@/ui/theme/tokens.json';
 
 import { aChoices, aTopic } from './__fixtures__/builders';
-import { groupUnder, openNews, page } from './__fixtures__/page';
+import { groupUnder, openNews, page, setFontScale } from './__fixtures__/page';
 
 afterEach(async () => {
+  await setFontScale(1);
   jest.restoreAllMocks();
   await tearDown();
 });
@@ -114,6 +116,26 @@ describe('The page Ta veille lists the dismissed events of the last seven days',
     expect(within(row!).getByRole('button').props.accessibilityLabel).toBe('Remettre, Corval');
     expect(textOf(page().getByRole('header', { name: TITLE }))).toBe(TITLE);
   });
+
+  test.each([
+    ['the largest standard text size', 1.353, 'row', 1],
+    ['the first accessibility one', 1.786, 'column', undefined],
+    ['the largest accessibility one', 3.571, 'column', undefined],
+  ])(
+    'the title of a dismissed event has room for its words, at %s',
+    async (_what, scale, direction, flex) => {
+      await openWith([SEVENTEEN]);
+      await setFontScale(scale);
+
+      const [row] = page().getAllByTestId('dismissed-week-story');
+      // « Remettre » is under the texts, which have the whole line.
+      expect(styleOf(row!).flexDirection).toBe(direction);
+      // In a column, it would leave them without a height.
+      expect(styleOf(within(row!).getByTestId('dismissed-week-text')).flex).toBe(flex);
+      const putBack = within(row!).getByRole('button', { name: 'Remettre, Corval' });
+      expect(Number(styleOf(putBack).minHeight)).toBeGreaterThanOrEqual(tokens.sizes.target);
+    },
+  );
 
   test('an event of « Tu suis » is told by its section', async () => {
     const step = aStory('Port de Lorme : un accord', {

@@ -5,6 +5,7 @@ import { StoryThread } from '@/ui/art/StoryThread';
 import { editionDay } from '@/ui/dates';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/motion/Pressable';
+import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -26,6 +27,7 @@ type Props = {
 export function FollowCard({ row: { follow, caption, fresh }, now, order }: Props) {
   const theme = useTheme();
   const router = useRouter();
+  const large = useAccessibilityTextSize();
   const { tip, dots, isToday } = morningsOf(follow, editionDay(now));
   const label = [follow.title, caption, newMornings(follow.steps)];
   return (
@@ -49,7 +51,8 @@ export function FollowCard({ row: { follow, caption, fresh }, now, order }: Prop
         <ThemedText weight="semibold" style={styles.title}>
           {follow.title}
         </ThemedText>
-        <Icon name="chevron.right" />
+        {/* Its title needs the whole line at the accessibility text sizes. */}
+        {large ? null : <Icon name="chevron.right" />}
       </View>
       <StoryThread
         tip={tip}

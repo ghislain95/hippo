@@ -60,6 +60,9 @@ export function FilledCard({
   const theme = useTheme();
   const large = useAccessibilityTextSize();
   const [pressed, setPressed] = useState(false);
+  const pattern = categoryPattern(id);
+  /** Its curves grow with a card higher than the frame they are made for, at the largest text sizes. */
+  const [curvesScale, setCurvesScale] = useState(1);
   const shadow = useShadow('card', pressed);
   const size = useGivingWay(pressed);
   const colour = { color: on };
@@ -67,6 +70,9 @@ export function FilledCard({
     <Entrance order={order}>
       <Animated.View
         testID={testID}
+        onLayout={({ nativeEvent }) =>
+          setCurvesScale(Math.max(1, nativeEvent.layout.height / pattern.frame.height))
+        }
         style={[
           { borderRadius: theme.radius.card, backgroundColor: fill, opacity: pressed ? 0.8 : 1 },
           shadow,
@@ -87,7 +93,7 @@ export function FilledCard({
             { minHeight: theme.sizes.target, borderRadius: theme.radius.card },
           ]}
         >
-          <InkPattern {...categoryPattern(id)} on={curves} scale={1} />
+          <InkPattern {...pattern} on={curves} scale={curvesScale} />
         </Pressable>
         <View pointerEvents="box-none" style={{ gap: theme.spacing.sm, padding: theme.spacing.lg }}>
           <View pointerEvents="none" style={{ gap: theme.spacing.xxs }}>
@@ -95,7 +101,8 @@ export function FilledCard({
               {large ? null : <Icon name={symbol} size="subheading" tintColor={on} />}
               <Title
                 testID="news-name"
-                size="heading"
+                // A heading would be cut inside a word, as at the top of its page (`PageTitle`).
+                size={large ? 'body' : 'heading'}
                 accessible={false}
                 style={[styles.name, colour]}
               >
