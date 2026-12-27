@@ -18,6 +18,7 @@ import {
   statusBar,
   styleOf,
   textOf,
+  topBar,
   type App,
 } from '@/testing/renderApp';
 import { aReview } from '@/testing/review';
@@ -41,12 +42,19 @@ import { RISES_MS } from '../end/useNightfall';
 import { completionName, dropCompletionName } from './completionName';
 import { THERE_MS } from './useMoment';
 
+let mockGlass = true;
+jest.mock('expo-glass-effect', () => ({
+  ...jest.requireActual<object>('expo-glass-effect'),
+  isLiquidGlassAvailable: () => mockGlass,
+}));
+
 const hidden = { includeHiddenElements: true };
 const window = Dimensions.get('window');
 const setWindow = (size: Partial<typeof window>) =>
   act(async () => Dimensions.set({ window: { ...window, fontScale: 1, ...size } }));
 
 beforeEach(async () => {
+  mockGlass = true;
   resetSettings();
   dropCompletionName();
   jest.spyOn(AppState, 'addEventListener');
@@ -145,7 +153,7 @@ describe('Ink floods the screen of the iPhone that completed the review', () => 
     await settle(THERE_MS - 20);
     expect(styleOf(moment()!).opacity).toBe(1);
     await settle(20);
-    // All of it fades as one, over the review, which is still there.
+    // All of it fades as one, over the screen of the review, which is ink (`ending.test.tsx`).
     expect([styleOf(moment()!).opacity, app.pathname()]).toEqual([0, '/review']);
     await settle(LEAVES);
     expect([moment(), app.pathname()]).toEqual([null, '/']);
@@ -211,14 +219,19 @@ describe('Ink floods the screen of the iPhone that completed the review', () => 
     const announced = jest.mocked(AccessibilityInfo.announceForAccessibility).mock.calls.length;
     app.writes.fallback = () => done(200);
 
+    for (const button of [headerDone(), bottomDone()]) {
+      expect(button).toBeDisabled();
+      await pressNow(button);
+    }
     for (const wait of [0, FLOODS, 1_000]) {
       await settle(wait);
-      for (const button of [headerDone(), bottomDone()]) {
-        expect(button).toBeDisabled();
-        await pressNow(button);
-      }
       expect(screen.queryByText('Envoi au serveur…', hidden)).toBeNull();
     }
+    // Under the ink, the one of the page is still there, off.
+    const under = screen.getByRole('button', { name: 'Terminer la revue', ...hidden });
+    expect(under).toBeDisabled();
+    await pressNow(under);
+    expect(headerDone()).toBeNull();
     expect(sentWrites(app)).toHaveLength(1);
     expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledTimes(announced);
   });
@@ -333,13 +346,19 @@ describe('The app keeps the name of a completion until its answer is shown', () 
   });
 
   test('a review found once the moment is over can still be completed', async () => {
+    // Its native bar is opaque then: it must not stay as the ink had it.
+    mockGlass = false;
     const app = await celebrate();
+    const { title, hideBackButton, translucent, backgroundColor } = topBar('today');
     // A notification touched meanwhile opened a fiche, under the ink.
     await followLink(`/item/${items[0]!.id}`);
     await goOn(FLOODS + THERE_MS + LEAVES);
     expect([moment(), app.pathname()]).toEqual([null, `/item/${items[0]!.id}`]);
     await goBack();
-    expect(app.pathname()).toBe('/review');
+    // As it was, and no longer ink.
+    expect([app.pathname(), screen.queryByTestId('review-ink', hidden)]).toEqual(['/review', null]);
+    expect(screen.getByText('Tout est vu')).toBeOnTheScreen();
+    expect(topBar('today')).toMatchObject({ title, hideBackButton, translucent, backgroundColor });
 
     app.writes.answer(done(null));
     expect(headerDone()).toBeEnabled();
@@ -358,6 +377,10 @@ describe('The moment is for everyone', () => {
     expect(inMoment().queryAllByTestId(/^(word|crossing-way|crossing-bubbles)$/, hidden)).toEqual(
       [],
     );
+    // Its texts are whole: iOS breaks their lines, and leaves no word alone on the second of two.
+    for (const text of allTexts(moment())) {
+      expect(text).toHaveProp('lineBreakStrategyIOS', 'push-out');
+    }
 
     await touchMoment();
     await settle(1_000);

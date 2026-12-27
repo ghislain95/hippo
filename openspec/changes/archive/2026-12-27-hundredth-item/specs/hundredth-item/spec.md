@@ -80,12 +80,17 @@ The count SHALL be made on the server alone: only the hundred reaches the app, n
 - **THEN** both answers are `200` with the date recorded, and `hundred` is null, then 200
 
 ### Requirement: Ink floods the screen of the iPhone that completed the review
-When a completion is answered a hundred while the review is shown, ink SHALL flood the whole screen from its middle, the native bar included, in less than a second; then the hundred SHALL be written (« Cent. »), then « Cent choses que tu n'as plus besoin de retenir. », word after word, while the mascot dives across among bubbles. The front of the ink SHALL be edged in ivory, so that it is seen over the night too, and what is written SHALL keep 4.5:1. The moment SHALL last about five seconds, or until a touch, then fade, and the review closes as it does without it. The place of the cards is forgotten as soon as the answer is there: nothing done during the moment can undo the completion. It MUST NOT take a touch while the ink spreads: a second tap on « Terminer la revue » would close it unseen. Its time SHALL be counted by the clock, and only while the app is in front: put aside, the moment is still there when it comes back. Without a hundred, or from a server that does not answer any, the review closes at once (RG-153, RG-71, RG-148, ADR-0051).
+When a completion is answered a hundred while the review is shown, ink SHALL flood the whole screen from its middle, the native bar included, in less than a second; then the hundred SHALL be written (« Cent. »), then « Cent choses que tu n'as plus besoin de retenir. », word after word, while the mascot dives across among bubbles. The front of the ink SHALL be edged in ivory, so that it is seen over the night too, and what is written SHALL keep 4.5:1. The moment SHALL last about five seconds, or until a touch. What is written then fades off the ink, and the screen of the review, ink all over with neither its title nor its buttons, goes back as it does without a hundred: once covered, the review MUST NOT be seen again before it closes. If another screen came over it meanwhile, it is not closed, and is found again as it was. The place of the cards is forgotten as soon as the answer is there: nothing done during the moment can undo the completion. It MUST NOT take a touch while the ink spreads: a second tap on « Terminer la revue » would close it unseen. Its time SHALL be counted by the clock, and only while the app is in front: put aside, the moment is still there when it comes back. Without a hundred, or from a server that does not answer any, the review closes at once (RG-153, RG-71, RG-148, ADR-0051).
 
 #### Scenario: The ink says the hundred, then the review closes
 - **GIVEN** a review on its last page, and a server that answers `hundred` 100
 - **WHEN** « Terminer la revue » is pressed, and nothing touched since
 - **THEN** the ink spreads from the middle over the whole screen, « Cent. » and « Cent choses que tu n'as plus besoin de retenir. » are read on it, the clock is ivory, and Aujourd'hui is shown after five seconds, the moment gone
+
+#### Scenario: The review is not seen again once the ink is there
+- **GIVEN** a review completed from its first card, from the night, then from its list, with then without reduced motion
+- **WHEN** a completion is answered 100, and the moment goes to its end
+- **THEN** from when the ink is in place until Aujourd'hui is shown, neither a card, « Tout est vu », the title nor « Terminer » is there, the whole screen is ink, and the clock is ivory
 
 #### Scenario: A touch closes the moment
 - **GIVEN** the moment shown over the list of a review, the ink in place
@@ -126,12 +131,17 @@ The hundred SHALL be written in words up to nine thousand nine hundred, as Frenc
 - **THEN** they are « Cent », « Deux cents », « Neuf cents », « Mille », « Mille cent », « Deux mille », « Deux mille trois cents » and « 10 000 », each followed by « . », then by « choses que tu n'as plus besoin de retenir. »
 
 ### Requirement: The moment is for everyone
-With reduced motion the ink SHALL be there in a fade, with the whole text and the mascot still, and not take a touch in its first half second; it lasts as long. With VoiceOver on, the moment SHALL be there at once, be one element that says the hundred and its sentence, take the focus, answer from the start, and stay until it is closed, by a double tap or by the gesture that goes back: a time would cut it. At the accessibility text sizes the text SHALL come alone and whole. At any size, a text taller than the screen SHALL scroll, and the moment then stay until it is touched. The night under the ink SHALL rest, and the mascot and its bubbles be taken away once it is across (RG-153, ADR-0051).
+With reduced motion the ink SHALL be there in a fade, with the whole text and the mascot still, the clock turning ivory with it, and not take a touch in its first half second; it lasts as long. At the standard text sizes, « retenir. » MUST NOT be left alone on the last line of the sentence; with reduced motion, on two lines. With VoiceOver on, the moment SHALL be there at once, be one element that says the hundred and its sentence, take the focus, answer from the start, and stay until it is closed, by a double tap or by the gesture that goes back: a time would cut it. At the accessibility text sizes the text SHALL come alone and whole. At any size, a text taller than the screen SHALL scroll, and the moment then stay until it is touched. The night under the ink SHALL rest, and the mascot and its bubbles be taken away once it is across (RG-153, ADR-0051).
 
 #### Scenario: With reduced motion the ink and its text are there at once
 - **GIVEN** iOS set to reduce motion
 - **WHEN** a completion is answered 100, and the screen touched at once, then a second later
 - **THEN** the ink, both texts and the mascot are there from the first drawing, nothing moves, and only the second touch closes the moment
+
+#### Scenario: « retenir. » is not left alone on the last line
+- **GIVEN** the sentence of a hundred at the standard text size, on two lines whose last one would be « retenir. »
+- **WHEN** iOS has measured its words
+- **THEN** it is still on two lines, about as long, and no word enters a second time
 
 #### Scenario: VoiceOver reads the moment and closes it
 - **GIVEN** VoiceOver on

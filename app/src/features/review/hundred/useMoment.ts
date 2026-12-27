@@ -23,16 +23,20 @@ const NEXT = { floods: 'there', there: 'leaves', leaves: 'over' } as const;
 /**
  * The moment of a hundredth item, by the clock (hundredth-item design D7): whatever stops a movement, it
  * comes and goes. `onOver` is told once it is over, in the drawing without it: iOS takes it away before
- * the review goes back (D6).
+ * the review goes back (D6). The ink then stays on the review until it is closed, or `uncover` is called.
  *
  * Its time runs only while the app is in front, and that of its phase starts again when it comes back:
  * iOS lets the timers of a suspended app all fire as it wakes, and the moment would go unseen. With
  * VoiceOver it is there at once and has no time: only a touch closes it. Nor has a text one must scroll
  * to read (`stay`).
  */
-export function useMoment(onOver: () => void): {
+export function useMoment(onOver: (uncover: () => void) => void): {
   /** What is shown; null before the moment and after it. */
   moment: ShownMoment | null;
+  /** Ink hides all of the review: from when it has spread until the review is closed. */
+  covered: boolean;
+  /** Ink is under the clock: as `covered`, and from the start with reduced motion, where it does not spread. */
+  clockOnInk: boolean;
   start: (hundred: number) => void;
   /**
    * The screen was touched, or VoiceOver asked to go back: it leaves. Not while the ink floods: a second
@@ -78,7 +82,7 @@ export function useMoment(onOver: () => void): {
   const tell = useEffectEvent(onOver);
   useEffect(() => {
     if (over) {
-      tell();
+      tell(() => setState(null));
     }
   }, [over]);
 
@@ -94,7 +98,10 @@ export function useMoment(onOver: () => void): {
     () => setState((now) => (now === null ? null : { ...now, stays: true })),
     [],
   );
+  const covered = state !== null && state.phase !== 'floods';
   return {
+    covered,
+    clockOnInk: covered || (state !== null && reducedMotion),
     moment:
       state === null || state.phase === 'over'
         ? null

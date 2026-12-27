@@ -43,7 +43,7 @@ type Props = ShownMoment & {
  * The moment of a hundredth item, over the whole screen and its native bar (RG-153, hundredth-item design
  * D6): mounted while it lasts. Transparent, it leaves the review to be seen until the ink covers it, and
  * the colour of the clock to the screen under it: that one says it (`ScreenStatusBar`), `ModalStatusBar`
- * would do nothing here.
+ * would do nothing here. What it fades off is that screen turned to ink (`HeldInk`), never the review.
  */
 export function HundredMoment(props: Props) {
   return (
@@ -121,7 +121,11 @@ function Surface({ hundred, phase, onTouch, onTall }: Props) {
                 text={title}
                 wait={TITLE_WAITS}
                 write={(text) => (
-                  <Title size={large ? 'subheading' : 'display'} style={styles.written}>
+                  <Title
+                    size={large ? 'subheading' : 'display'}
+                    lineBreakStrategyIOS="push-out"
+                    style={styles.written}
+                  >
                     {text}
                   </Title>
                 )}
@@ -130,7 +134,11 @@ function Surface({ hundred, phase, onTouch, onTall }: Props) {
                 <Words
                   text={sentence}
                   wait={SENTENCE_WAITS}
-                  write={(text) => <ThemedText style={styles.written}>{text}</ThemedText>}
+                  write={(text) => (
+                    <ThemedText lineBreakStrategyIOS="push-out" style={styles.written}>
+                      {text}
+                    </ThemedText>
+                  )}
                 />
               </View>
             </Pressable>

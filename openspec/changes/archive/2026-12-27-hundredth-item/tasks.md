@@ -40,3 +40,9 @@ Before each group: `graphify check-update .`, then `graphify affected` on what i
 - [x] 5.3 `make check` is green.
 - [x] 5.4 `/opsx:verify`: every scenario of the deltas named by a test.
 - [x] 5.5 `/dod-check` passes (`make check` green, definition of done in `docs/dev/workflow.md`).
+
+## 6. After the first look on the simulator (27 December 2026)
+
+- [x] 6.1 Failing test on the review held as it closes, then `covered`, `HeldInk` and the emptied bar (D6): « The review is not seen again once the ink is there ».
+- [x] 6.2 Failing tests, then `clockOnInk` (D6) and `balancedWidth` (D9).
+- [x] 6.3 The specs `hundredth-item` and `ink-drawings`, `docs/dev/conventions-app.md`, `docs/spec-v1.md` and `docs/glossary.md` say it.
