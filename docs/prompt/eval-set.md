@@ -525,6 +525,8 @@ Seuils du second passage, trois essais par cas, écrits avant de le lancer. `con
 
 Seuil encore manqué : on s'arrête, et on le dit à Ghislain.
 
+**Second passage, le 27 décembre 2026** ([rapport](../../backend/testdata/eval/reports/2026-12-27-prompt-v14.md)), trois essais par cas, 0,0193 $. **Le premier seuil est manqué** : une fiche du cas 90 sur trois donne encore « 0 commentaires » pour un fait. Tous les autres seuils sont tenus, la coupure est signalée six fois sur six. La suite attend le choix de Ghislain.
+
 ## L'essai de la recherche demandée
 
 La consigne de la recherche que la note demande (RG-158) a son propre essai, `make try-asked`, payant et lancé par Ghislain ou avec son accord : les [huit cas](asked/README.md#cas-dessai) de `backend/testdata/asked/`. C'est le code de `make try-web`, avec une autre consigne et d'autres cas : la vraie requête, la vraie lecture et les vrais contrôles du service. **Seuils et plafonds écrits avant l'essai, le 26 décembre 2026.**
