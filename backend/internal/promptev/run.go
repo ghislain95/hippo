@@ -256,7 +256,7 @@ func playCase(ctx context.Context, cfg Config, paris *time.Location, c Case, mod
 
 	source := sourceOf(c)
 	m := &meter{Analyzer: cfg.Analyzer, model: model, leftUSD: leftUSD, dryRun: cfg.DryRun, sourceBytes: int64(len(source.Source) + len(source.Spoken) + len(source.Screen))}
-	if c.Input.Kind == capture.KindImage {
+	if c.Input.Image != "" {
 		m.images = 1
 	}
 	classes := &logClasses{}
@@ -563,6 +563,9 @@ func (e *environment) capture(ctx context.Context, service *capture.Service, c C
 	switch in.Kind {
 	case capture.KindLink:
 		captured, err = service.Capture(ctx, e.userID, capture.Request{URL: &in.URL, UserNote: optional(in.UserNote)})
+		if err == nil && in.Image != "" {
+			err = e.sharePreview(ctx, service, captured.Item.ID, c)
+		}
 		written = store.Extraction{
 			Mode: in.Extraction, Title: optional(in.Title), SiteName: optional(in.SiteName),
 			ContentText: optional(in.Content), ContentTruncated: in.Truncated,
@@ -637,17 +640,35 @@ func (e *environment) hear(ctx context.Context, itemID, transcript string) error
 	return e.store.SettleTranscription(ctx, e.userID, call, store.Heard{Outcome: store.VoiceRead, Transcript: transcript})
 }
 
-func (e *environment) captureImage(ctx context.Context, service *capture.Service, c Case) (capture.Result, error) {
+// upload writes the image of c to a temporary file of the assets directory, as a request does.
+func (e *environment) upload(c Case) (*assetfs.Upload, error) {
 	content, err := os.ReadFile(c.file(c.Input.Image))
 	if err != nil {
-		return capture.Result{}, fmt.Errorf("read the image: %w", err)
+		return nil, fmt.Errorf("read the image: %w", err)
 	}
 	upload, err := e.assets.CreateTemp()
 	if err != nil {
-		return capture.Result{}, err
+		return nil, err
 	}
 	if _, err := upload.Write(content); err != nil {
-		return capture.Result{}, errors.Join(err, upload.Remove())
+		return nil, errors.Join(err, upload.Remove())
+	}
+	return upload, nil
+}
+
+// sharePreview sends the image of c as the preview of its post, the item itemID (RG-154).
+func (e *environment) sharePreview(ctx context.Context, service *capture.Service, itemID string, c Case) error {
+	upload, err := e.upload(c)
+	if err != nil {
+		return err
+	}
+	return service.AddSharePreview(ctx, e.userID, itemID, upload)
+}
+
+func (e *environment) captureImage(ctx context.Context, service *capture.Service, c Case) (capture.Result, error) {
+	upload, err := e.upload(c)
+	if err != nil {
+		return capture.Result{}, err
 	}
 	return service.CaptureImage(ctx, e.userID, capture.ImageRequest{Image: upload, UserNote: optional(c.Input.UserNote)})
 }

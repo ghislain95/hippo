@@ -23,7 +23,6 @@ import Animated from 'react-native-reanimated';
 
 import { filingHref } from '@/features/classification';
 import { WritePending } from '@/features/classification/WritePending';
-import type { Cover } from '@/features/covers/coverOf';
 import { FicheCover } from '@/features/covers/FicheCover';
 import { useSeen } from '@/features/navigation/useSeen';
 import { CopyGate } from '@/features/offline/CopyGate';
@@ -100,7 +99,7 @@ import { useFicheActions, type FicheActions } from './useFicheActions';
 import { useFicheStrokes } from './useFicheStrokes';
 import { useFicheEntry } from '@/features/offline/useFicheEntry';
 import { useReadingPosition, type Reading } from './useReadingPosition';
-import { useSteadyCover } from './useSteadyCover';
+import { useSteadyCover, type FicheTop } from './useSteadyCover';
 import { WebSupplement } from './WebSupplement';
 
 /** What a bar laid at the bottom of the fiche is given. */
@@ -151,7 +150,7 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
         : { analyzedAt, status: item.read_status, progress: item.read_progress },
     [item, analyzedAt],
   );
-  const cover = useSteadyCover(item, reading !== null && fiche.settled);
+  const { image, cover } = useSteadyCover(item, reading !== null && fiche.settled);
   const scrollRef = useRef<ScrollViewInstance | null>(null);
   const [bottomBarHeight, setBottomBarHeight] = useBarHeight();
   const contents = useContentsOf(entry);
@@ -380,6 +379,7 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
                     >
                       <FicheContent
                         entry={entry}
+                        image={image}
                         cover={cover}
                         scrolled={scrolled}
                         coverStretches={Bar === undefined && !zoomed}
@@ -455,10 +455,9 @@ function hasPlaceRead({ read_status, read_progress }: FicheEntry['item']): boole
   return read_status === 'read' || read_progress >= PLACE_THRESHOLD;
 }
 
-type ContentProps = {
+/** Its image and its cover are not the item's at any time: `useSteadyCover`. */
+type ContentProps = FicheTop & {
   entry: FicheEntry;
-  /** Not the item's at any time: `useSteadyCover`. */
-  cover: Cover | null;
   /** How far the fiche is from its top. */
   scrolled: ScrollDistance;
   /** Not in a fiche that grew from a card: pulling it down closes it. */
@@ -478,6 +477,7 @@ type ContentProps = {
  */
 const FicheContent = memo(function FicheContent({
   entry,
+  image,
   cover,
   scrolled,
   coverStretches,
@@ -490,7 +490,6 @@ const FicheContent = memo(function FicheContent({
 }: ContentProps) {
   const theme = useTheme();
   const { item } = entry;
-  const [asset] = item.assets;
   const analysis = analysisStateOf(item, { offline });
   const withFiche = hasFiche(item);
   const analyzing = actions.pending === 'analyze';
@@ -500,7 +499,9 @@ const FicheContent = memo(function FicheContent({
   const opensOriginal = item.url !== null && isOpenable(item.url);
   return (
     <>
-      {item.kind !== 'image' ? (
+      {image !== null ? (
+        <ItemImage asset={image} label={item.title} />
+      ) : item.kind === 'image' ? null : (
         <FicheCover
           id={item.id}
           cover={cover}
@@ -510,8 +511,6 @@ const FicheContent = memo(function FicheContent({
           bleed={theme.spacing.lg}
           stretches={coverStretches}
         />
-      ) : asset === undefined ? null : (
-        <ItemImage asset={asset} label={item.title} />
       )}
       <FicheHeader
         entry={entry}

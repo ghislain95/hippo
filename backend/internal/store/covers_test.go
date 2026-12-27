@@ -148,7 +148,7 @@ func TestKeepCover(t *testing.T) {
 			if kept, err := e.st.KeepCover(t.Context(), e.users[0], id, newCover(t, e.st, e.users[0])); err != nil || kept {
 				t.Errorf("%s: KeepCover = %t, %v; want nothing kept", name, kept, err)
 			}
-			if outcome, err := e.st.WriteNoCover(t.Context(), e.users[0], id, true); err != nil || outcome != "" {
+			if outcome, err := e.st.WriteNoCover(t.Context(), e.users[0], id, true, true); err != nil || outcome != "" {
 				t.Errorf("%s: WriteNoCover = %q, %v; want nothing written", name, outcome, err)
 			}
 			for _, user := range e.users {
@@ -166,7 +166,7 @@ func TestKeepCover(t *testing.T) {
 		e := newResultsEnv(t)
 		covered, none := e.extractedLink(t, e.users[0]), e.extractedLink(t, e.users[0])
 		first := storetest.GiveCover(t, e.st, e.users[0], covered)
-		if outcome, err := e.st.WriteNoCover(t.Context(), e.users[0], none, false); err != nil || outcome != store.CoverNone {
+		if outcome, err := e.st.WriteNoCover(t.Context(), e.users[0], none, false, false); err != nil || outcome != store.CoverNone {
 			t.Fatalf("WriteNoCover = %q, %v", outcome, err)
 		}
 		for _, id := range []string{covered, none} {
@@ -174,7 +174,7 @@ func TestKeepCover(t *testing.T) {
 			if kept, err := e.st.KeepCover(t.Context(), e.users[0], id, newCover(t, e.st, e.users[0])); err != nil || kept {
 				t.Errorf("KeepCover = %t, %v; want nothing kept", kept, err)
 			}
-			if outcome, err := e.st.WriteNoCover(t.Context(), e.users[0], id, true); err != nil || outcome != "" {
+			if outcome, err := e.st.WriteNoCover(t.Context(), e.users[0], id, true, true); err != nil || outcome != "" {
 				t.Errorf("WriteNoCover = %q, %v; want nothing written", outcome, err)
 			}
 			if after := storetest.Cover(t, e.path, e.users[0], id); *after != *before {
@@ -195,7 +195,7 @@ func TestWriteNoCover(t *testing.T) {
 			id := e.extractedLink(t, e.users[0])
 			before, sequence := e.item(t, e.users[0], id), store.SequenceForTest(t, e.st)
 			e.clock.Advance(time.Minute)
-			if _, err := e.st.WriteNoCover(t.Context(), e.users[0], id, later); err != nil {
+			if _, err := e.st.WriteNoCover(t.Context(), e.users[0], id, false, later); err != nil {
 				t.Fatal(err)
 			}
 			if after := e.item(t, e.users[0], id); !reflect.DeepEqual(after, before) {
@@ -211,7 +211,7 @@ func TestWriteNoCover(t *testing.T) {
 		e := newResultsEnv(t)
 		id := e.extractedLink(t, e.users[0])
 		for try, want := range []string{store.CoverLater, store.CoverLater, store.CoverNone, ""} {
-			if got, err := e.st.WriteNoCover(t.Context(), e.users[0], id, true); err != nil || got != want {
+			if got, err := e.st.WriteNoCover(t.Context(), e.users[0], id, false, true); err != nil || got != want {
 				t.Errorf("try %d: WriteNoCover = %q, %v; want %q", try+1, got, err, want)
 			}
 		}
@@ -223,7 +223,7 @@ func TestWriteNoCover(t *testing.T) {
 	t.Run("a cover may come at a later try", func(t *testing.T) {
 		e := newResultsEnv(t)
 		id := e.extractedLink(t, e.users[0])
-		if _, err := e.st.WriteNoCover(t.Context(), e.users[0], id, true); err != nil {
+		if _, err := e.st.WriteNoCover(t.Context(), e.users[0], id, false, true); err != nil {
 			t.Fatal(err)
 		}
 		cover := storetest.GiveCover(t, e.st, e.users[0], id)
@@ -292,12 +292,12 @@ func TestNextImageWithoutCover(t *testing.T) {
 		}
 		storetest.AddAsset(t, e.path, user, images[3], "7ZZZZZZZZZZZZZZZZZZZZZZZZZ", "later.png")
 		for _, look := range []string{images[5], images[5], images[4]} { // the two newest are to try again
-			if _, err := e.st.WriteNoCover(t.Context(), user, look, true); err != nil {
+			if _, err := e.st.WriteNoCover(t.Context(), user, look, true, true); err != nil {
 				t.Fatal(err)
 			}
 		}
 		storetest.GiveCover(t, e.st, user, images[0])
-		if _, err := e.st.WriteNoCover(t.Context(), user, images[1], false); err != nil {
+		if _, err := e.st.WriteNoCover(t.Context(), user, images[1], true, false); err != nil {
 			t.Fatal(err)
 		}
 		e.clock.Advance(time.Hour)
@@ -311,7 +311,7 @@ func TestNextImageWithoutCover(t *testing.T) {
 			if want == "" {
 				break
 			}
-			if _, err := e.st.WriteNoCover(t.Context(), user, got, true); err != nil {
+			if _, err := e.st.WriteNoCover(t.Context(), user, got, true, true); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -322,7 +322,7 @@ func TestNextImageWithoutCover(t *testing.T) {
 		id := e.extractedImage(t, e.users[0])
 		night := e.clock.Now()
 		e.clock.Advance(time.Minute)
-		if _, err := e.st.WriteNoCover(t.Context(), e.users[0], id, true); err != nil {
+		if _, err := e.st.WriteNoCover(t.Context(), e.users[0], id, true, true); err != nil {
 			t.Fatal(err)
 		}
 		if got := next(t, e, e.users[0], night); got != "" {
@@ -343,7 +343,7 @@ func TestNextImageWithoutCover(t *testing.T) {
 			images = append(images, e.extractedImage(t, user))
 		}
 		for _, look := range []string{images[4], images[4], images[1], images[3]} {
-			if _, err := e.st.WriteNoCover(t.Context(), user, look, true); err != nil {
+			if _, err := e.st.WriteNoCover(t.Context(), user, look, true, true); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -373,10 +373,10 @@ func TestNextImageWithoutCover(t *testing.T) {
 		}
 	})
 
-	t.Run("never what may have no cover, nor a link, nor another user's", func(t *testing.T) {
+	t.Run("never what may have no cover, nor a link without image, nor another user's", func(t *testing.T) {
 		e := newResultsEnv(t)
 		e.uncoverable(t)
-		storetest.AddAsset(t, e.path, e.users[0], e.extractedLink(t, e.users[0]), "7ZZZZZZZZZZZZZZZZZZZZZZZZZ", "link.png")
+		e.extractedLink(t, e.users[0])
 		if got := next(t, e, e.users[0], e.clock.Now().Add(day)); got != "" {
 			t.Errorf("image %s, want none", got)
 		}
@@ -401,12 +401,12 @@ func TestLinksWithoutCover(t *testing.T) {
 			links = append(links, e.extractedLink(t, user))
 		}
 		for _, look := range []string{links[5], links[5], links[4]} { // the two newest are to try again
-			if _, err := e.st.WriteNoCover(t.Context(), user, look, true); err != nil {
+			if _, err := e.st.WriteNoCover(t.Context(), user, look, false, true); err != nil {
 				t.Fatal(err)
 			}
 		}
 		storetest.GiveCover(t, e.st, user, links[0])
-		if _, err := e.st.WriteNoCover(t.Context(), user, links[1], false); err != nil {
+		if _, err := e.st.WriteNoCover(t.Context(), user, links[1], false, false); err != nil {
 			t.Fatal(err)
 		}
 		e.clock.Advance(time.Hour)
@@ -444,7 +444,7 @@ func TestLinksWithoutCover(t *testing.T) {
 		id := e.extractedLink(t, e.users[0])
 		night := e.clock.Now()
 		e.clock.Advance(time.Minute)
-		if _, err := e.st.WriteNoCover(t.Context(), e.users[0], id, true); err != nil {
+		if _, err := e.st.WriteNoCover(t.Context(), e.users[0], id, false, true); err != nil {
 			t.Fatal(err)
 		}
 		if links, err := e.st.LinksWithoutCover(t.Context(), e.users[0], night, nil, 10); err != nil || len(links) != 0 {
@@ -455,9 +455,10 @@ func TestLinksWithoutCover(t *testing.T) {
 		}
 	})
 
-	t.Run("never what may have no cover, nor kept news, nor an image, nor another user's", func(t *testing.T) {
+	t.Run("never what may have no cover, nor kept news, nor what holds an image, nor another user's", func(t *testing.T) {
 		e := newResultsEnv(t)
 		e.uncoverable(t)
+		storetest.AddAsset(t, e.path, e.users[0], e.extractedLink(t, e.users[0]), "7ZZZZZZZZZZZZZZZZZZZZZZZZZ", "preview.png")
 		address := "https://example.com/image"
 		pictured := image(t, e.st, e.users[0], nil)
 		pictured.URL, pictured.NormalizedURL = &address, &address // no capture gives one: the kind alone decides

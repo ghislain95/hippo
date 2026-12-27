@@ -10,14 +10,24 @@ enum CaptureSession {
   static let textResourceTimeout: TimeInterval = 30
   /// The whole upload of an image: the server allows 5 minutes, plus a margin.
   static let imageResourceTimeout: TimeInterval = 330
+  /// The whole upload of a share preview, on the time the system grants (`SharePreview`).
+  static let sharePreviewTimeout: TimeInterval = 15
 
   static func configuration(for body: RequestBody) -> URLSessionConfiguration {
+    switch body {
+    case .json: configuration(resourceTimeout: textResourceTimeout)
+    case .multipart: configuration(resourceTimeout: imageResourceTimeout)
+    }
+  }
+
+  static var sharePreviewConfiguration: URLSessionConfiguration {
+    configuration(resourceTimeout: sharePreviewTimeout)
+  }
+
+  private static func configuration(resourceTimeout: TimeInterval) -> URLSessionConfiguration {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.timeoutIntervalForRequest = requestTimeout
-    switch body {
-    case .json: configuration.timeoutIntervalForResource = textResourceTimeout
-    case .multipart: configuration.timeoutIntervalForResource = imageResourceTimeout
-    }
+    configuration.timeoutIntervalForResource = resourceTimeout
     configuration.waitsForConnectivity = false
     configuration.urlCache = nil
     configuration.requestCachePolicy = .reloadIgnoringLocalCacheData

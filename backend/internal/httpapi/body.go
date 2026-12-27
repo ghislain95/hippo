@@ -330,11 +330,19 @@ func isJSON(r *http.Request) bool {
 }
 
 // readsJSON tells whether the generated decoder reads the body as JSON. Only POST /api/items
-// declares two media types, and chooses by the Content-Type; every other operation declares
-// application/json alone, and its generated code decodes the body as JSON whatever the header
-// says, so the bound and the strict decoding must not depend on it either.
+// declares two media types, and chooses by the Content-Type. The body of a share preview is a
+// picture whatever the header says. Every other operation declares application/json alone, and its
+// generated code decodes the body as JSON whatever the header says too, so the bound and the strict
+// decoding must not depend on it either.
 func readsJSON(r *http.Request) bool {
-	return isJSON(r) || r.Pattern != createItemPattern
+	switch r.Pattern {
+	case createItemPattern:
+		return isJSON(r)
+	case putSharePreviewPattern:
+		return false
+	default:
+		return true
+	}
 }
 
 // strictJSONBodies bounds every body read as JSON (readsJSON) to maxJSONBody and, for the
@@ -431,6 +439,8 @@ const (
 	createItemPattern = "POST /api/items"
 	getAssetPattern   = "GET /api/assets/{asset_id}"
 	updateItemPattern = "PATCH /api/items/{item_id}"
+	// putSharePreviewPattern has a picture as its body (link-preview, E7-07).
+	putSharePreviewPattern = "PUT /api/items/{item_id}/share-preview"
 	// updateReadingProgressPattern is PUT /progress (edit-and-delete, E4-04).
 	updateReadingProgressPattern = "PUT /api/items/{item_id}/progress"
 	// completeReviewPattern is POST /done (morning-review, E4-06).
@@ -495,6 +505,8 @@ func boundTransfers(logger *slog.Logger, limits exportLimits) MiddlewareFunc {
 				}
 				r.Body = http.MaxBytesReader(w, r.Body, maxMultipartBody)
 				extendDeadlines(w, r, logger, transferTimeout, true)
+			case r.Pattern == putSharePreviewPattern:
+				extendDeadlines(w, r, logger, transferTimeout, true) // readImage bounds its body
 			case r.Pattern == getAssetPattern:
 				extendDeadlines(w, r, logger, transferTimeout, false)
 			case r.Pattern == analyzeItemPattern:
@@ -588,15 +600,8 @@ func readImageForm(reader *multipart.Reader, assets *assetfs.Dir) (imageForm, er
 				continue
 			}
 			imageSeen = true
-			if form.image, err = assets.CreateTemp(); err != nil {
-				return form, fmt.Errorf("read image capture: %w", err)
-			}
-			source := &trackedReader{reader: io.LimitReader(part, capture.MaxImageSize+1)}
-			if _, err := io.Copy(form.image, source); err != nil {
-				if source.err != nil {
-					return form, readFault(source.err)
-				}
-				return form, fmt.Errorf("read image capture: %w", err)
+			if form.image, err = readImage(part, assets); err != nil {
+				return form, err
 			}
 			if form.image.Size() > capture.MaxImageSize {
 				// The rest of the part is skipped by NextPart, within the body limit.
@@ -627,6 +632,25 @@ func readImageForm(reader *multipart.Reader, assets *assetfs.Dir) (imageForm, er
 		return form, &formError{fault: faultStructure}
 	}
 	return form, nil
+}
+
+// readImage copies body, an image, to a temporary file of assets as it arrives, never more than 20 MB + 1
+// bytes: the domain refuses one over 20 MB by its size. The caller removes the file (Remove), given with
+// an error too unless it is nil. A *formError is a body that could not be read; any other error is a
+// failure of the server (the disk).
+func readImage(body io.Reader, assets *assetfs.Dir) (*assetfs.Upload, error) {
+	image, err := assets.CreateTemp()
+	if err != nil {
+		return nil, fmt.Errorf("read image: %w", err)
+	}
+	source := &trackedReader{reader: io.LimitReader(body, capture.MaxImageSize+1)}
+	if _, err := io.Copy(image, source); err != nil {
+		if source.err != nil {
+			return image, readFault(source.err)
+		}
+		return image, fmt.Errorf("read image: %w", err)
+	}
+	return image, nil
 }
 
 // readFault is the refusal of a body whose reading failed: over the limit, or else malformed,

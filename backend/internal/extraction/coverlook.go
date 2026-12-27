@@ -16,11 +16,11 @@ import (
 
 // This file looks for the cover of an item (RG-147). For a link (item-covers design D3 to D6): one request
 // for the image its page gives, under the address policy of a page (RG-27), a reduced copy made in a
-// bounded child, the file, then its row. For a captured image (image-covers design D1 to D3): the same from
-// its own file, without any request. It runs once the item is extracted, in the goroutine of the worker:
-// nothing it meets changes the extraction, nor the captured image. No cover goes to an AI (RG-12): nothing
-// here talks to one, and the store gives nobody but its owner the way to its file. Its logs hold no
-// address, host, title nor path.
+// bounded child, the file, then its row. For a captured image (image-covers design D1 to D3) and for the
+// shared preview of a post (link-preview design D5): the same from its own file, without any request. It
+// runs once the item is extracted, in the goroutine of the worker: nothing it meets changes the extraction,
+// nor the image. No cover goes to an AI (RG-12): nothing here talks to one, and the store gives nobody but
+// its owner the way to its file. Its logs hold no address, host, title nor path.
 
 const (
 	// CoverTimeout bounds the download of an image; MaxCoverSize is the largest one.
@@ -50,9 +50,9 @@ func CoverLimits() imagecopy.Limits {
 	}
 }
 
-// CapturedLimits are the bounds of the copy of a captured image: it reads the photos that the copy for the
-// AI reads (imagecopy.DefaultLimits), and gives a cover like the others. Its child holds 256 MiB: it runs
-// apart from the other large ones (image-covers design D4).
+// CapturedLimits are the bounds of the copy of an image of an item, captured or shared as a preview: it
+// reads the photos that the copy for the AI reads (imagecopy.DefaultLimits), and gives a cover like the
+// others. Its child holds 256 MiB: it runs apart from the other large ones (image-covers design D4).
 func CapturedLimits() imagecopy.Limits {
 	limits := CoverLimits()
 	limits.MaxPixels, limits.Memory, limits.Timeout = imagecopy.MaxPixels, imagecopy.ChildMemoryLimit, imagecopy.Timeout
@@ -79,7 +79,7 @@ type CoverCopier interface {
 type CoverOptions struct {
 	Files    CoverFiles
 	Copier   CoverCopier // of the image a page gives, under CoverLimits in production
-	Captured CoverCopier // of a captured image, under CapturedLimits in production, one large child at a time
+	Captured CoverCopier // of an image of an item, under CapturedLimits in production, one large child at a time
 	// Timeout bounds the download of an image; 0 means CoverTimeout.
 	Timeout time.Duration
 }
@@ -90,6 +90,7 @@ type coverLook struct {
 	reason  string // for the logs
 	status  int    // the HTTP status of the last answer, 0 without one
 	stopped bool   // the worker is stopping
+	ofImage bool   // at the image of the item, not at its page
 	// nasFault tells that the network, the disk or the store of the NAS failed, refused that Instagram asks
 	// to wait or to log in.
 	nasFault, refused bool
@@ -116,6 +117,8 @@ func refusedBy(refusal string, status int) coverLook {
 }
 
 // coverOf looks for the cover of item, just extracted as out. A note and a link alone have none (RG-125).
+// A post whose preview came before its extraction is left to coverPreviews: the store takes no row of its
+// page.
 func (w *Worker) coverOf(ctx context.Context, userID string, item store.QueuedItem, out outcome) {
 	if w.covers == nil {
 		return
@@ -159,17 +162,43 @@ func (w *Worker) coverOfImage(ctx context.Context, userID, itemID string) {
 	w.settleCover(ctx, userID, itemID, w.copyImage(ctx, userID, itemID, path), start)
 }
 
-// copyImage keeps the copy of the captured image at path as the cover of itemID. Nothing is asked of a site.
+// coverPreviews makes the covers of the shared previews of userID never looked at, each once, even one
+// whose look the store did not take (link-preview design D5). What fails is left to the night, among the
+// captured images.
+func (w *Worker) coverPreviews(ctx context.Context, userID string) {
+	var last *store.ImageWithoutCover
+	for {
+		preview, err := w.store.NextPreviewWithoutCover(ctx, userID, last)
+		if err != nil && ctx.Err() == nil {
+			w.logStoreError(ctx, "next preview without cover", "", err)
+		}
+		if err != nil || preview == nil {
+			return
+		}
+		last = preview
+		start := w.now()
+		look := w.copyImage(ctx, userID, preview.ItemID, preview.Path)
+		if look.stopped {
+			return
+		}
+		w.settleCover(ctx, userID, preview.ItemID, look, start)
+	}
+}
+
+// copyImage keeps the copy of the image at path as the cover of itemID. Nothing is asked of a site.
 // What the NAS prevented is to make again: a file that does not open, a cover the store did not take, and a
 // child killed from outside or out of time, which a night with more memory or less to do may let end. What
 // the child says of the image settles it, its limits of memory and of pixels included.
 func (w *Worker) copyImage(ctx context.Context, userID, itemID, path string) coverLook {
 	image, err := w.covers.Files.Open(path)
 	if err != nil {
-		return faultOfNAS(reasonStorageUnavailable)
+		look := faultOfNAS(reasonStorageUnavailable)
+		look.ofImage = true
+		return look
 	}
 	defer func() { _ = image.Close() }() // read-only
 	look := w.keepCopy(ctx, w.covers.Captured, userID, itemID, image)
+	look.ofImage = true
 	if look.nasFault || look.reason == imagecopy.ReasonCopyFailed || look.reason == imagecopy.ReasonTimeout {
 		look.outcome = store.CoverLater
 	}
@@ -185,13 +214,13 @@ func (w *Worker) settleCover(ctx context.Context, userID, itemID string, look co
 	if look.outcome != store.CoverKept {
 		writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 		defer cancel()
-		written, err := w.store.WriteNoCover(writeCtx, userID, itemID, look.outcome == store.CoverLater)
+		written, err := w.store.WriteNoCover(writeCtx, userID, itemID, look.ofImage, look.outcome == store.CoverLater)
 		if err != nil {
 			w.logStoreError(ctx, "write no cover", itemID, err)
 			return false
 		}
 		if written == "" {
-			return true // deleted or settled meanwhile
+			return true // deleted, settled or given a preview meanwhile
 		}
 		look.outcome = written // none at the last try
 	}

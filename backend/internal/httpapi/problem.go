@@ -23,6 +23,7 @@ const (
 	problemTypeAlreadySubmitted = "urn:hippo:problem:already-submitted"
 	problemTypeAnalysisBusy     = "urn:hippo:problem:analysis-busy"
 	problemTypeAnalysisDown     = "urn:hippo:problem:analysis-unavailable"
+	problemTypeNoSharePreview   = "urn:hippo:problem:no-share-preview"
 	problemTypeNotRetryable     = "urn:hippo:problem:not-retryable"
 
 	problemTypeInvalidTag         = "urn:hippo:problem:invalid-tag"

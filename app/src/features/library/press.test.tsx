@@ -8,7 +8,7 @@ import { styleOf } from '@/testing/renderApp';
 
 import { OptionRow } from '@/features/classification/OptionRow';
 import { ItemImage } from '@/features/fiche/ItemImage';
-import { anItem } from '@/features/offline/__fixtures__/builders';
+import { anAsset, anItem } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { DEFAULT_GESTURES } from '@/features/offline/useGestures';
 import { CheckRow } from '@/features/shopping/CheckRow';
@@ -88,14 +88,7 @@ describe('What is pressed gives way under the finger', () => {
 
 test('with reduced motion, the image of an item answers the finger by its opacity', async () => {
   jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(true);
-  const asset = {
-    id: 'A1',
-    mime_type: 'image/png',
-    width: 800,
-    height: 600,
-    size_bytes: 5_000,
-  } as const;
-  await showEntries({ items: [anItem()] }, () => <ItemImage asset={asset} label="Photo" />);
+  await showEntries({ items: [anItem()] }, () => <ItemImage asset={anAsset('A1')} label="Photo" />);
   jest.useFakeTimers();
   const image = screen.getByRole('button', { name: "Agrandir l'image" });
   expect(styleOf(image).opacity).toBe(1);

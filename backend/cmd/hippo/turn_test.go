@@ -91,6 +91,13 @@ func (h *heldChildren) copying(ctx context.Context, t *testing.T, c extraction.C
 	return done
 }
 
+// previewCopier copies a shared preview where a copy of an image is asked.
+type previewCopier struct{ turnCopier }
+
+func (c previewCopier) Copy(ctx context.Context, asset, out *os.File) (imagecopy.Result, error) {
+	return c.CopyPreview(ctx, asset, out)
+}
+
 // grabbing starts a grab by g, whose error is sent once it is over.
 func (h *heldChildren) grabbing(ctx context.Context, g turnGrabber) <-chan error {
 	done := make(chan error, 1)
@@ -209,6 +216,20 @@ func TestLargeChildrenTakeTurns(t *testing.T) {
 		held.started(t, "third")
 		held.end(t, "third", 0)
 		if err := errors.Join(over(t, first), over(t, third)); err != nil {
+			t.Error(err)
+		}
+	})
+
+	t.Run("the copy of a shared preview takes its turn too", func(t *testing.T) {
+		held, turn := newHeldChildren(t), newHeavyTurn()
+		first := held.copying(t.Context(), t, turn.copier(held.copier("first")))
+		held.started(t, "first")
+		preview := held.copying(t.Context(), t, previewCopier{turn.copier(held.copier("preview"))})
+		held.waits(t, "preview")
+		held.end(t, "first", 0)
+		held.started(t, "preview")
+		held.end(t, "preview", 0)
+		if err := errors.Join(over(t, first), over(t, preview)); err != nil {
 			t.Error(err)
 		}
 	})

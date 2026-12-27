@@ -83,6 +83,14 @@ func TestLoad(t *testing.T) {
 		{name: "a missing image", input: object{"kind": "image", "image": "photo.png"}, expected: linkExpected, want: "photo.png"},
 		{name: "an image out of its folder", input: object{"kind": "image", "image": "../photo.png"}, expected: linkExpected, want: "image"},
 		{name: "an image case without image", input: object{"kind": "image"}, expected: linkExpected, want: "image"},
+		// Of the links, only a post of Reddit has an image, its shared preview (RG-154).
+		{name: "another link with an image", input: linkInput.with("image", "photo.png"), expected: linkExpected, want: "image", files: map[string][]byte{"photo.png": imagetest.PNG(8, 8)}},
+		{
+			name: "a post of Reddit with an image and a full extraction", input: redditInput.with("extraction", "full").with("content", "x"),
+			expected: linkExpected, want: "image", files: map[string][]byte{"preview.png": imagetest.PNG(8, 8)},
+		},
+		{name: "a post of Reddit whose preview is missing", input: redditInput, expected: linkExpected, want: "preview.png"},
+		{name: "a post of Reddit whose preview is out of its folder", input: redditInput.with("image", "../preview.png"), expected: linkExpected, want: "image"},
 		{name: "no acceptable type", input: linkInput, expected: linkExpected.without("types"), want: "types"},
 		{name: "no acceptable category", input: linkInput, expected: linkExpected.without("categories"), want: "categories"},
 		{

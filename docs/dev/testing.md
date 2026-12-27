@@ -77,7 +77,7 @@ Sous le détecteur de concurrence, décoder une vidéo fictive prend des seconde
 
 ```bash
 make test-backend                                  # go test -race -cover ./... (avec -tags=noasm)
-make test-backend PART=httpapi                     # une partie, comme un des quatre jobs de test de la CI : httpapi, store, analysis ou others (tout le reste)
+make test-backend PART=httpapi                     # une partie, comme un des cinq jobs de test de la CI : httpapi, store, analysis, promptev ou others (tout le reste)
 cd backend && go test -tags noasm -race -run 'TestCapture/rejects' ./internal/httpapi/
 cd backend && go test -tags noasm -race -coverprofile=coverage.out ./... && go tool cover -func=coverage.out
 ```

@@ -31,6 +31,19 @@ struct CaptureSessionTests {
     #expect(CaptureSession.configuration(for: multipart).timeoutIntervalForResource == 330)
   }
 
+  @Test("a share preview stores nothing either, and ends within 30 seconds, picture and request")
+  func sharePreviewLimits() {
+    let configuration = CaptureSession.sharePreviewConfiguration
+
+    #expect(configuration.urlCache == nil)
+    #expect(configuration.httpShouldSetCookies == false)
+    #expect(configuration.waitsForConnectivity == false)
+    #expect(configuration.timeoutIntervalForRequest == 10)
+    #expect(SharePreview.pictureTimeout < SharePreview.providerTimeout)
+    #expect(SharePreview.providerTimeout == 15)
+    #expect(SharePreview.providerTimeout + configuration.timeoutIntervalForResource <= 30)
+  }
+
   @Test("an HTTP answer keeps its status and its body")
   func httpAnswer() throws {
     let url = try #require(URL(string: "https://hippo.example.ts.net/api/items"))

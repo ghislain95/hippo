@@ -1,6 +1,6 @@
 import type { components } from '@/api/schema.gen';
 
-import { isUnopenedRedditPost } from './origin';
+import { redditSourceOf } from './origin';
 import { analysisTexts, failureReasons, menuTexts, noticeTexts } from './texts';
 
 type Item = components['schemas']['Item'];
@@ -33,6 +33,7 @@ export type AnalysisStateView = {
 
 type ItemFacts = Pick<
   Item,
+  | 'kind'
   | 'site_name'
   | 'extraction_mode'
   | 'fiche'
@@ -43,6 +44,8 @@ type ItemFacts = Pick<
   | 'content_issue'
   | 'content_truncated'
   | 'last_error'
+  | 'analyzed_at'
+  | 'assets'
 >;
 
 function hasFiche(item: ItemFacts): boolean {
@@ -66,8 +69,9 @@ export function noticesOf(item: ItemFacts): Notice[] {
   if (item.content_ok === false) {
     const reason = item.content_issue?.trim();
     const lines: string[] = reason ? [reason, noticeTexts.partialHint] : [noticeTexts.partialHint];
-    if (isUnopenedRedditPost(item)) {
-      lines.push(noticeTexts.redditHint);
+    const source = redditSourceOf(item);
+    if (source !== null) {
+      lines.push(noticeTexts.redditHint[source]);
     }
     notices.push({ key: 'partial', title: noticeTexts.partial, lines });
   }

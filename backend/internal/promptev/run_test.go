@@ -219,15 +219,32 @@ func TestPlay(t *testing.T) {
 		}
 	})
 
-	t.Run("an image that cannot be copied is never sent", func(t *testing.T) {
+	t.Run("the shared preview of a post is sent with its link", func(t *testing.T) {
 		t.Parallel()
 		folder := t.TempDir()
-		writeCase(t, folder, "01-image", object{"kind": "image", "image": "photo.png"}, linkExpected,
-			map[string][]byte{"photo.png": imagetest.PNG(64, 32)[:60]})
+		writeCase(t, folder, "01-post", redditInput, linkExpected, map[string][]byte{"preview.png": imagetest.PNG(1024, 1024)})
 		service := analysistest.New(nil)
-		_, err := promptev.Play(context.Background(), config(t, service), load(t, folder))
-		if err == nil || !strings.Contains(err.Error(), "01-image") || service.Messages() != 0 {
-			t.Errorf("Play = %v after %d calls", err, service.Messages())
+		service.ScriptMessages(analysistest.Answered(answered(t, tipAnswer())))
+		run := play(t, service, load(t, folder), nil)
+		if len(run.Results) != 1 || run.Results[0].Outcome != promptev.OutcomeValid {
+			t.Fatalf("results = %+v", run.Results)
+		}
+		request := string(service.MessageBodies()[0])
+		if !strings.Contains(request, "forme: link") || !strings.Contains(request, "site: Reddit · r/example") || strings.Count(request, `"type":"image"`) != 1 {
+			t.Error("the post or its preview is not in its request")
+		}
+	})
+
+	t.Run("an image that cannot be copied is never sent", func(t *testing.T) {
+		t.Parallel()
+		for name, input := range map[string]object{"01-image": {"kind": "image", "image": "photo.png"}, "01-post": redditInput.with("image", "photo.png")} {
+			folder := t.TempDir()
+			writeCase(t, folder, name, input, linkExpected, map[string][]byte{"photo.png": imagetest.PNG(64, 32)[:60]})
+			service := analysistest.New(nil)
+			_, err := promptev.Play(context.Background(), config(t, service), load(t, folder))
+			if err == nil || !strings.Contains(err.Error(), name) || service.Messages() != 0 {
+				t.Errorf("%s: Play = %v after %d calls", name, err, service.Messages())
+			}
 		}
 	})
 
