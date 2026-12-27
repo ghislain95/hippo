@@ -1,7 +1,7 @@
 # ink-drawings Specification
 
 ## Purpose
-The drawings of the app: the mascot, its poses and when it moves, the ink line that ends a surface of colour, the stroke under the title of a block, and the ink pattern each item has of its own. They are images made beforehand from vectors (ADR-0056); they carry no information and are silent to VoiceOver.
+The drawings of the app: the mascot, its poses and when it moves, the ink line that ends a surface of colour, the stroke under the title of a block, the thread of the mornings of a followed event, and the ink pattern each item has of its own. They are images made beforehand from vectors (ADR-0056); they carry no information and are silent to VoiceOver.
 
 ## Requirements
 
@@ -200,3 +200,10 @@ Under « L'édition du matin », « À lire » and « Remonté à la surface »,
 #### Scenario: The scroll draws no stroke again
 - **WHEN** Aujourd'hui, then a fiche of fifteen sections at its first reading, is scrolled from its top to its end
 - **THEN** no stroke is drawn again by React, and nothing is written for one that is whole or not started
+
+### Requirement: The thread of a story is drawn by hand
+The thread of a followed event SHALL be one drawing for fifteen mornings, that waves around its middle and crosses it at each morning, so that a dot is on the ink wherever it is. It SHALL be tinted by the app and silent to VoiceOver (ADR-0056).
+
+#### Scenario: The ink passes under each morning
+- **WHEN** the image of the thread is read
+- **THEN** its ink is at mid-height at each of its fifteen mornings, has no gap from the first to the last, and is cut nowhere
