@@ -3,7 +3,13 @@
 import { fireEvent, screen, within } from 'expo-router/testing-library';
 
 import { inlineText } from '@/features/fiche/templates/inlineText';
-import { anItem, type Fiche, type Item } from '@/features/offline/__fixtures__/builders';
+import {
+  anAsset,
+  anItem,
+  type Asset,
+  type Fiche,
+  type Item,
+} from '@/features/offline/__fixtures__/builders';
 import { searchText } from '@/features/offline/searchText';
 import {
   inLibraryList,
@@ -78,6 +84,11 @@ export type ExampleName = keyof typeof EXAMPLES;
 /** When the example fiches were analysed. */
 export const ANALYZED_AT = '2026-11-20T03:00:00Z';
 
+/** The share preview of a post of Reddit (RG-154) that came before `ANALYZED_AT`: the fiche was written from it. */
+export const READ_PREVIEW = aSharePreview('2026-11-19T20:00:00Z');
+/** One that came since: the fiche was written without it. */
+export const UNREAD_PREVIEW = aSharePreview('2026-11-20T20:00:00Z');
+
 /** An analysed item with a fiche. */
 export function anAnalysedItem(fiche: unknown, overrides: Partial<Item> = {}): Item {
   return anItem({
@@ -87,6 +98,11 @@ export function anAnalysedItem(fiche: unknown, overrides: Partial<Item> = {}): I
     fiche: fiche as Fiche,
     ...overrides,
   });
+}
+
+/** The share preview the iPhone made of a post of Reddit, received at `created_at`. */
+export function aSharePreview(created_at: string): Asset {
+  return anAsset('P1', { created_at, width: 1024, height: 1024 });
 }
 
 /** A text of a fiche as it is read: its marks of bold and code left out. */

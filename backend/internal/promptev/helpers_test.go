@@ -49,11 +49,16 @@ func (o object) raw(t *testing.T) []byte {
 	return raw
 }
 
-// linkInput and linkExpected are a valid link case, which tipAnswer passes.
+// linkInput and linkExpected are a valid link case, which tipAnswer passes, as redditInput is.
 var (
 	linkInput = object{
 		"kind": "link", "url": "https://example.com/douche", "site_name": "Maison Claire", "title": "Détartrer une douche",
 		"extraction": "full", "content": "Le vinaigre blanc chaud dissout le calcaire. Laisser agir 15 minutes.",
+	}
+	// redditInput is the link of an invented post of Reddit with its shared preview, preview.png.
+	redditInput = object{
+		"kind": "link", "url": "https://www.reddit.com/r/example/comments/abc1/heron_lantern/", "site_name": "Reddit · r/example",
+		"title": "Heron lantern", "extraction": "fallback", "image": "preview.png",
 	}
 	linkExpected = object{
 		"types": []string{"tip"}, "categories": []string{"Maison & quotidien › Ménage"}, "content_ok": true,

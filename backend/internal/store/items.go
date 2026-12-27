@@ -389,20 +389,8 @@ func (s *Store) RetryItem(ctx context.Context, userID, id string) (Item, error) 
 	if err != nil {
 		return Item{}, err
 	}
-	result, err := tx.ExecContext(ctx,
-		`UPDATE items SET status = 'extracted', batch_id = NULL, attempts = 0, last_error = NULL, updated_at = ?, change_seq = ?
-		 WHERE user_id = ? AND id = ? AND status IN ('failed', 'analyzed') AND is_private = 0 AND deleted_at IS NULL`,
-		s.now().UTC().Format(TimeLayout), seq, userID, id)
-	if err != nil {
+	if err := requeue(ctx, tx, userID, id, s.now().UTC(), seq); err != nil {
 		return Item{}, fmt.Errorf("retry item: %w", err)
-	}
-	n, err := result.RowsAffected()
-	if err != nil {
-		return Item{}, fmt.Errorf("retry item: %w", err)
-	}
-	if n != 1 {
-		// itemByID read the item retryable in this transaction: a programming error.
-		return Item{}, fmt.Errorf("retry item: %d rows written, want 1", n)
 	}
 	if item, err = itemByID(ctx, tx, userID, id); err != nil {
 		return Item{}, err

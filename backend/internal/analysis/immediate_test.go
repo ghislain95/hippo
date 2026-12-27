@@ -963,6 +963,11 @@ func (c privateDuringCopy) Copy(ctx context.Context, asset, out *os.File) (image
 	return c.ImageCopier.Copy(ctx, asset, out)
 }
 
+func (c privateDuringCopy) CopyPreview(ctx context.Context, asset, out *os.File) (imagecopy.Result, error) {
+	c.makePrivate(ctx)
+	return c.ImageCopier.CopyPreview(ctx, asset, out)
+}
+
 // TestImmediateStops is not parallel: one of its scenarios runs on one processor
 // (runtime.GOMAXPROCS), a setting of the whole process.
 func TestImmediateStops(t *testing.T) {

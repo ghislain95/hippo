@@ -18,10 +18,13 @@ type Asset = components['schemas']['Asset'];
 /** Without its size (HEIC, WebP), an image is shown in this ratio, whole. */
 const DEFAULT_RATIO = 4 / 3;
 
+/** Of the place kept for an image that is not loaded: a square, as the share preview of a post. */
+const TALLEST_PLACE = 1;
+
 /**
- * The image of an image item, on top of its fiche (G5, design D15): loaded on demand with the
- * token; not loaded, it says so, and is asked again after the next sync that succeeds; pressed, it
- * is shown full screen (RG-45).
+ * The image of an item, on top of its fiche: the one captured (G5, design D15), or the share preview
+ * of a post of Reddit (RG-154). Loaded on demand with the token; not loaded, it says so, and is
+ * asked again after the next sync that succeeds; pressed, it is shown full screen (RG-45).
  */
 export function ItemImage({ asset, label }: { asset: Asset; label: string }) {
   const theme = useTheme();
@@ -38,18 +41,26 @@ export function ItemImage({ asset, label }: { asset: Asset; label: string }) {
       <View
         style={[
           styles.missing,
-          {
-            gap: theme.spacing.sm,
-            padding: theme.spacing.xl,
-            borderRadius: theme.radius.card,
-            backgroundColor: theme.colors.surface,
-          },
+          { borderRadius: theme.radius.card, backgroundColor: theme.colors.surface },
         ]}
       >
-        <Icon name="photo" size="heading" />
-        <ThemedText size="callout" color="textMuted">
-          {imageTexts.unavailable}
-        </ThemedText>
+        {/* The place of the image, so that it comes back without moving the text (RG-76), but never
+            taller than a square: offline, a long screenshot would leave an empty screen before the
+            text. A sibling of what is said, laid over it, and not its frame: a text taller than the
+            place is not cut. */}
+        <View
+          testID="item-image-place"
+          style={[styles.image, { aspectRatio: Math.max(ratio, TALLEST_PLACE) }]}
+        />
+        <View
+          testID="item-image-missing"
+          style={[styles.said, { gap: theme.spacing.sm, padding: theme.spacing.xl }]}
+        >
+          <Icon name="photo" size="heading" />
+          <ThemedText size="callout" color="textMuted">
+            {imageTexts.unavailable}
+          </ThemedText>
+        </View>
       </View>
     );
   }
@@ -89,5 +100,11 @@ const styles = StyleSheet.create({
   },
   missing: {
     alignItems: 'center',
+    flexDirection: 'row',
+  },
+  said: {
+    alignItems: 'center',
+    marginLeft: '-100%',
+    width: '100%',
   },
 });

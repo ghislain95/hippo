@@ -12,9 +12,10 @@
 // Readability, golang.org/x/net/html and the PDF reader (docs/dev/conventions-backend.md).
 //
 // Once a link is extracted, the worker keeps a small copy of the image its page gives, its cover, under
-// the same address policy; once a captured image is, a small copy of itself, without any request (RG-147).
-// At each CatchUp, once a night, it does so for some of the items already there, behind the captures. No
-// cover ever goes to an AI.
+// the same address policy; once a captured image is, a small copy of itself, without any request (RG-147),
+// and so for the preview of a post of Reddit that the iPhone made, once it is received (RG-154). At each
+// CatchUp, once a night, it does so for some of the items already there, behind the captures. No cover ever
+// goes to an AI.
 //
 // Before it loads the page of an article kept from an edition, the worker finds out whether its site
 // lets the AI read it, and keeps the link alone when it does not (RG-112, RG-125).
@@ -92,7 +93,7 @@ type Options struct {
 	After func(time.Duration) <-chan time.Time
 	// Now is time.Now when nil; it measures the durations logged, and dates the nights of CatchUp.
 	Now func() time.Time
-	// Covers keeps the cover of each link and of each captured image (RG-147); nil keeps none.
+	// Covers keeps the cover of each link, captured image and shared preview (RG-147); nil keeps none.
 	Covers *CoverOptions
 
 	afterPass  func() // called after each pass; tests wait on it instead of sleeping
@@ -235,18 +236,9 @@ const (
 	stepStorage             // the NAS cannot store a PDF: go on with the items that need no file, pause after the pass
 )
 
-// pass extracts the queued items of every user, each user's on their own (RG-90). A network
-// outage does not stop it at once: it still tries outageProbes links of other hosts, which tell
-// an outage of the NAS (they fail too) from a site that fails alone (they succeed), skipping
-// the links of the hosts that failed; then it returns stepOutage, so that the worker pauses.
-func (w *Worker) pass(ctx context.Context) (result step) {
-	outage := false
-	// storageFull: a PDF could not be stored. The pass goes on, notes, images and pages need no
-	// file, and a later PDF is refused by the free space check after its headers; the worker
-	// pauses after the pass.
-	storageFull := false
-	failedHosts := map[string]bool{}
-	probes := 0
+// pass extracts the queued items of every user, then makes the covers of the shared previews that wait
+// for one, whatever the extraction met: they ask nothing of the network (link-preview design D5).
+func (w *Worker) pass(ctx context.Context) step {
 	defer w.afterPass()
 	users, err := w.store.UserIDs(ctx)
 	if err != nil {
@@ -256,6 +248,27 @@ func (w *Worker) pass(ctx context.Context) (result step) {
 		w.logStoreError(ctx, "list users for extraction", "", err)
 		return stepNext
 	}
+	result := w.extractQueued(ctx, users)
+	if w.covers != nil {
+		for _, userID := range users {
+			w.coverPreviews(ctx, userID)
+		}
+	}
+	return result
+}
+
+// extractQueued extracts the queued items of users, each user's on their own (RG-90). A network
+// outage does not stop it at once: it still tries outageProbes links of other hosts, which tell
+// an outage of the NAS (they fail too) from a site that fails alone (they succeed), skipping
+// the links of the hosts that failed; then it returns stepOutage, so that the worker pauses.
+func (w *Worker) extractQueued(ctx context.Context, users []string) step {
+	outage := false
+	// storageFull: a PDF could not be stored. The pass goes on, notes, images and pages need no
+	// file, and a later PDF is refused by the free space check after its headers; the worker
+	// pauses after the pass.
+	storageFull := false
+	failedHosts := map[string]bool{}
+	probes := 0
 	for _, userID := range users {
 		after := ""
 		for {

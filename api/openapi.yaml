@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hippo API
-  version: 0.28.0
+  version: 0.29.0
   summary: Personal second brain — capture, nightly analysis, reading.
   description: |
     Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share
@@ -63,13 +63,14 @@ info:
     | `unknown-content-type` | 400 | The content type is unknown, deleted or merged (RG-57, RG-72) |
     | `unknown-tag` | 400 | The tag is unknown, merged or another user's (RG-74, RG-90) |
     | `image-too-large` | 413 | The image exceeds 20 MB (RG-02) |
-    | `private-item` | 409 | A private item is never sent to the AI nor reanalysed (RG-12, RG-14, RG-33) |
+    | `private-item` | 409 | A private item is never sent to the AI nor reanalysed (RG-12, RG-14, RG-33), nor takes a share preview (RG-154) |
     | `link-only-item` | 409 | An article kept from an edition whose site refuses the AI is never sent to it (RG-33, RG-125) |
     | `budget-exceeded` | 409 | The monthly AI budget is reached (RG-81) |
     | `not-ready` | 409 | The item is still being extracted (RG-33) |
     | `already-submitted` | 409 | The item is already in tonight's batch (RG-33) |
     | `analysis-busy` | 409 | Another analysis is running (RG-33) |
     | `analysis-unavailable` | 503 | No usable answer can come from the AI service (RG-33) |
+    | `no-share-preview` | 409 | Only a post of Reddit takes a share preview (RG-154) |
     | `not-retryable` | 409 | Only a failed or analysed item can be queued again (RG-35) |
     | `name-taken` | 409 | Another category under the same parent, another content type, or another tag of the user has this normalised name: at a creation, a renaming, a move or an arrangement (RG-54, RG-72, RG-74, RG-132). Another followed topic has it (RG-126) |
     | `category-loop` | 400 | A category can be placed neither under itself nor under a category below it, by an edit or by an arrangement (RG-51, RG-132) |
@@ -512,6 +513,49 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/items/{item_id}/share-preview:
+    parameters:
+      - $ref: "#/components/parameters/ItemId"
+    put:
+      operationId: putSharePreview
+      summary: Add the preview the iPhone made of a shared post
+      description: |
+        Adds a picture to the item of a post of Reddit as its image: the preview the iPhone makes
+        of a link when it is shared (RG-154, ADR-0058). The share extension sends it after the
+        capture, which never waits for it. The body is the picture itself, JPEG, PNG, HEIC or
+        WebP recognised by its content, 20 MB at most (RG-02); the upload has 5 minutes.
+
+        An item keeps its first preview: one that holds an image already answers `204` and
+        nothing is written. Accepted for a public `queued`, `extracted` or `failed` item, whose
+        status does not change; an `analyzed` one, shared again, goes back to the nightly queue
+        with its fiche kept until the new one, which can happen once. The analysis that follows
+        sends a copy of the picture to the AI (RG-38), and its cover is made from it (RG-147).
+        An unknown, deleted, another user's (RG-90) or malformed `item_id` answers `404`.
+      tags: [items]
+      requestBody:
+        required: true
+        content:
+          image/*:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "204":
+          description: The item holds a preview, this one or an earlier one.
+        "400":
+          description: "`unsupported-image`; `about:blank` for a body cut before its end."
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "`private-item`, `link-only-item`, `already-submitted`, `no-share-preview`."
+          $ref: "#/components/responses/Problem"
+        "413":
+          description: "`image-too-large` for a picture over 20 MB."
+          $ref: "#/components/responses/Problem"
+
   /api/items/{item_id}/web-supplement:
     parameters:
       - $ref: "#/components/parameters/ItemId"
@@ -590,7 +634,8 @@ paths:
         client waits seven and a half. Accepted for an `extracted`,
         `analyzed` (immediate reanalysis) or `failed` public item; a `failed` item counts its
         attempts from zero. Whatever the outcome of the response, the answer is `200` with the
-        item as the calls left it: `analyzed` for a valid response; one attempt counted, back to
+        item as the calls left it: `analyzed` for a valid response, or `extracted` with its new fiche
+        when a share preview came during the call, which the next night reads (RG-154); one attempt counted, back to
         `extracted` with any fiche kept or `failed` at the third, for each invalid response or a
         request the service refuses as invalid; as RG-36 for a response cut by its output cap.
         A reanalysis keeps the fields corrected by hand, the annotations, the capture note,
@@ -2594,11 +2639,19 @@ components:
 
     Asset:
       type: object
-      description: An image of an item, stored on the NAS.
-      required: [id, mime_type, width, height, size_bytes]
+      description: |
+        An image of an item, stored on the NAS: the one captured, or the share preview of a post of
+        Reddit (RG-154).
+      required: [id, mime_type, width, height, size_bytes, created_at]
       properties:
         id:
           $ref: "#/components/schemas/Ulid"
+        created_at:
+          type: string
+          format: date-time
+          description: |
+            When Hippo received it. A share preview that came after the `analyzed_at` of its item was
+            not read by the analysis that wrote its fiche (RG-145, RG-154).
         mime_type:
           type: string
           description: The type recognised from the content of the file (RG-02).
