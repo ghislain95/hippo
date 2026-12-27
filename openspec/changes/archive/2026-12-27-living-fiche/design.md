@@ -41,7 +41,7 @@ A mapper of Reanimated runs each time a value it reads changes. Two hundred para
 - `InkedReveal` is a `Reveal` that holds paragraphs. It works out `reached` for its own: the distance shown so far, held between the moment its top comes into view and the moment its last paragraph is whole. Outside these points the value does not change, so none of its paragraphs is called (the rule `InkStroke` already lives by).
 - An image therefore costs one function a section, as the strokes do, and those of the one or two sections being crossed. Once a section is passed, its paragraphs are never called again.
 - `InkedColumn` is a view between the two (a list, a box): a paragraph is laid out in its parent, and its place is the sum. It tells its own section alone when it moves, where `RevealColumn` has the whole screen looked at again: a fiche has thirty of them, laid out at the same time.
-- Outside an `InkedReveal` that enters, the three are plain views, or nothing: `Inked` gives back its children, so a fiche already read has the tree it has today.
+- Where no ink is to be taken, `InkedReveal` is a `Reveal`, `InkedColumn` a plain view, and `Inked` gives back its children: a fiche already read has the tree it has today.
 
 `Reveal.tsx` only exports its two contexts, their types and `createColumn`: what the other screens use does not change.
 

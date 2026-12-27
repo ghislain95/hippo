@@ -1,7 +1,7 @@
 # ink-drawings Specification
 
 ## Purpose
-The drawings of the app: the mascot, its poses and when it moves, the ink line that ends a surface of colour, the stroke under the title of a block, and the ink pattern each item has of its own. They are images made beforehand from vectors (ADR-0056); they carry no information and are silent to VoiceOver.
+The drawings of the app: the mascot, its poses and when it moves, the ink line that ends a surface of colour, the stroke under the title of a block, one under a fiche included, and the ink pattern each item has of its own. They are images made beforehand from vectors (ADR-0056); they carry no information and are silent to VoiceOver.
 
 ## Requirements
 
@@ -102,7 +102,7 @@ The app SHALL draw for a category a pattern of ink curves that depends on its id
 - **THEN** the curves cover the whole frame
 
 ### Requirement: The mascot keeps to a few places
-Outside the launch screen, Aujourd'hui, « Plonger », the cards of an edition and the sea of the library, the mascot SHALL be shown in four places only: awake over a library that holds nothing yet, asleep over a review with nothing new and at the end of a review, where it is awake first when its last card has just been passed (`review-screen`), diving over a search or filters that find nothing. In Aujourd'hui it SHALL be in the scene and, small, at the tip of the ink thread (`today-thread`). In the sea that ends the library it SHALL swim across, behind the near wave (`library-shelves`). In « Plonger » it SHALL dive along its line, then sleep at its bottom (RG-152). In the cards of an edition it SHALL read at the foot of the event in front, under what is written, and on the last card, where it sleeps once the edition is read; as a card is swiped away its mascot goes under the water before another comes out of it (`story-screen`). It MUST NOT be shown with an error, a refusal or a wait, nor be seen twice at once on one screen, but for the moment it falls asleep, in « Plonger » or at the end of a review. At the accessibility text sizes these four places, the thread, the sea, « Plonger » and the cards of an edition SHALL do without it: the text takes its room.
+Outside the launch screen, Aujourd'hui, « Plonger », the cards of an edition, the sea of the library and the end of a fiche, the mascot SHALL be shown in four places only: awake over a library that holds nothing yet, asleep over a review with nothing new and at the end of a review, where it is awake first when its last card has just been passed (`review-screen`), diving over a search or filters that find nothing. In Aujourd'hui it SHALL be in the scene and, small, at the tip of the ink thread (`today-thread`). In the sea that ends the library it SHALL swim across, behind the near wave (`library-shelves`). In « Plonger » it SHALL dive along its line, then sleep at its bottom (RG-152). At the end of a fiche read for the first time it SHALL look over the bar at its bottom for a moment, then go (`item-fiche`). In the cards of an edition it SHALL read at the foot of the event in front, under what is written, and on the last card, where it sleeps once the edition is read; as a card is swiped away its mascot goes under the water before another comes out of it (`story-screen`). It MUST NOT be shown with an error, a refusal or a wait, nor be seen twice at once on one screen, but for the moment it falls asleep, in « Plonger » or at the end of a review. At the accessibility text sizes these four places, the thread, the sea, « Plonger », the cards of an edition and the end of a fiche SHALL do without it: the text takes its room.
 
 #### Scenario: The mascot is in its four places
 - **WHEN** « Encore rien à ranger », « Tout est vu » on a review opened there, « Rien de neuf » and « Aucun résultat » are shown
@@ -177,7 +177,7 @@ Awake, reading or diving, wherever it moves by itself, the mascot SHALL undulate
 - **THEN** its body has the same shape before the first moment and after the last
 
 ### Requirement: A stroke of ink underlines the title of a block
-Under « L'édition du matin », « À lire » and « Remonté à la surface », and under the title of each section of a fiche, a short stroke drawn by hand SHALL be in the ink of the thread. On Aujourd'hui, and in a fiche of which nothing was read when its item was opened, it SHALL be drawn from its left end to its right as its title goes up the screen, from the bottom of what is seen to three quarters of it, and go back with the finger; at the end of the page every stroke SHALL be whole, however short the page. Everywhere else it SHALL be whole and still. It is a decoration: VoiceOver MUST NOT meet it, and it says nothing (ADR-0056).
+Under « L'édition du matin », « À lire » and « Remonté à la surface », under the title of each section of a fiche and of each block below it, and under the name of a step of « Pas à pas », a short stroke drawn by hand SHALL be in the ink of the thread. On Aujourd'hui, and in a fiche of which nothing was read when its item was opened, it SHALL be drawn from its left end to its right as its title goes up the screen, from the bottom of what is seen to three quarters of it, and go back with the finger; at the end of the page every stroke SHALL be whole, however short the page. In « Pas à pas » it SHALL draw itself when its page is first shown (`step-by-step`). Everywhere else it SHALL be whole and still. It is a decoration: VoiceOver MUST NOT meet it, and it says nothing (ADR-0056).
 
 #### Scenario: The stroke is drawn as its title goes up the screen
 - **GIVEN** « À lire » below the visible area
@@ -190,7 +190,7 @@ Under « L'édition du matin », « À lire » and « Remonté à la surface »,
 - **THEN** every stroke is whole
 
 #### Scenario: Where nothing enters, the stroke is whole and still
-- **WHEN** a fiche already read is opened, then scrolled
+- **WHEN** a fiche already read is opened, then scrolled to what is under it
 - **THEN** every stroke is whole from the first drawing, and none moves
 
 #### Scenario: VoiceOver does not meet the stroke

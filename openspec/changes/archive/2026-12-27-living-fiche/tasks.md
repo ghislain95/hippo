@@ -34,11 +34,11 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided »)
 ## 6. Documentation
 
 - [x] 6.1 `docs/glossary.md` (the places of « Mascotte », « Encre du paragraphe »), `docs/dev/conventions-app.md` (« Mouvement »: table of movements, bricks), `docs/spec-v1.md` (fiche), `docs/dev/testing.md` if a helper is added.
-- [ ] 6.2 `docs/backlog.md` (E10-17) at the archive only.
+- [x] 6.2 `docs/backlog.md` (E10-17) at the archive only.
 
 ## 7. Integration checks
 
-- [ ] 7.1 The whole suite of the app once, then what is left of `make check`.
+- [x] 7.1 The whole suite of the app once, then what is left of `make check`.
 - [x] 7.2 `code-reviewer`, `/web-design-guidelines` and `/review-animations`, findings settled.
-- [ ] 7.3 `/opsx:verify`: every scenario of the deltas named by a test.
-- [ ] 7.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 7.3 `/opsx:verify`: every scenario of the deltas named by a test.
+- [x] 7.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
