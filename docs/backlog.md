@@ -612,7 +612,7 @@ RG-03 · RG-37 · RG-39 · RG-41 · ADR-0043
 
 RG-154 · RG-26 · RG-112
 
-✅ Terminé le 27 décembre 2026 par les changes `reddit-posts` ([archive](../openspec/changes/archive/2026-12-26-reddit-posts/proposal.md)) et `link-preview` ([archive](../openspec/changes/archive/2026-12-27-link-preview/proposal.md)).
+✅ Terminé le 27 décembre 2026 par les changes `reddit-posts` ([archive](../openspec/changes/archive/2026-12-26-reddit-posts/proposal.md)), `link-preview` ([archive](../openspec/changes/archive/2026-12-27-link-preview/proposal.md)) et `preview-note-requests` ([archive](../openspec/changes/archive/2026-12-27-preview-note-requests/proposal.md)).
 
 Demandé par Ghislain le 26 décembre 2026 : une publication Reddit partagée ne donnait rien. En deux moitiés :
 
