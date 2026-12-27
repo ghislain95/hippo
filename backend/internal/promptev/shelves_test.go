@@ -8,6 +8,7 @@ import (
 
 	"github.com/ghislain95/hippo/backend/internal/analysis/analysistest"
 	"github.com/ghislain95/hippo/backend/internal/analysis/envelopetest"
+	"github.com/ghislain95/hippo/backend/internal/capture/imagetest"
 	"github.com/ghislain95/hippo/backend/internal/promptev"
 )
 
@@ -16,7 +17,11 @@ import (
 func playOne(t *testing.T, input, expected object, answers ...object) (promptev.Result, string) {
 	t.Helper()
 	folder, service := t.TempDir(), analysistest.New(nil)
-	writeCase(t, folder, "01-link", input, expected, nil)
+	var files map[string][]byte
+	if name, ok := input["image"].(string); ok {
+		files = map[string][]byte{name: imagetest.PNG(8, 8)}
+	}
+	writeCase(t, folder, "01-link", input, expected, files)
 	var scripted []analysistest.Answer
 	for _, a := range answers {
 		scripted = append(scripted, analysistest.Answered(answered(t, a)))

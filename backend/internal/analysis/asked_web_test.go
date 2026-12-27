@@ -162,6 +162,33 @@ func TestRequestedSearchFollowsTheAnalysis(t *testing.T) {
 		e.followed(t, time.Hour, 2)
 	})
 
+	t.Run("The search of a post of Reddit holds what its preview says", func(t *testing.T) {
+		e := newAskingEnv(t)
+		e.ai.ScriptMessages(answered("Fictor est gratuit."))
+		const question = "Quel est le prix du Fictor 4200 ?"
+		id := e.post(t, e.userID, 1, ptr("Cherche le prix, c'est pour Nino"), imagetest.PNG(8, 8))
+		e.analysed(t, id, e.tip(t, "Fictor 4200", "Fictor 4200 compile.\nNino compile aussi.").requesting(question, ""))
+		e.followed(t, time.Minute, 1)
+		e.wantRequest(t, id, store.RequestWeb, store.RequestAnswered, "Fictor est gratuit.")
+		body := string(e.ai.MessageBodies()[0])
+		if !strings.Contains(body, question) || strings.Contains(body, "Nino") {
+			t.Errorf("the search sent %s, want its question, and nothing of the rest of the note", body)
+		}
+	})
+
+	t.Run("A post of Reddit made private asks nothing, its preview included", func(t *testing.T) {
+		e := newAskingEnv(t)
+		e.analysedFiche(t, "Parlotte", "Parlotte discute.")
+		id := e.post(t, e.userID, 1, ptr("Cherche le prix. Compare avec Parlotte."), imagetest.PNG(8, 8))
+		e.analysed(t, id, e.tip(t, "Fictor", "Fictor compile.").requesting(searchPrice, "Parlotte"))
+		e.wantRequest(t, id, store.RequestWeb, store.RequestWaiting)
+		e.wantRequest(t, id, store.RequestCompare, store.RequestWaiting)
+		if _, err := e.st.SetPrivate(t.Context(), e.userID, id, true); err != nil {
+			t.Fatal(err)
+		}
+		e.followed(t, time.Minute, 0)
+	})
+
 	t.Run("a night and a model are kept with the answer", func(t *testing.T) {
 		e := newAskingEnv(t)
 		e.ai.ScriptMessages(answered("Fictor est gratuit."))

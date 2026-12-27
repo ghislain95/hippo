@@ -89,7 +89,7 @@ func NewAskedWebRequest(model string, p prompt.Web, item store.WebItem, passages
 		return WebRequest{}, ErrRequestNotSent
 	}
 	asking := factcheck.Asking{Note: *item.Note, Request: passages, Sources: textsOf(item.SiteName, item.Sources)}
-	if item.URL == "" { // an image, whose only text is what the AI read of it
+	if !hasText(item.Sources) { // an image or a shared preview, whose only text is what the AI read of it
 		asking.Read = []string{item.Title, item.Fiche}
 	}
 	if !asking.Allows(item.Question) {

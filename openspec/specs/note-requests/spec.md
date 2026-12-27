@@ -1,7 +1,7 @@
 # note-requests Specification
 
 ## Purpose
-What the capture note of an item asks beyond its fiche, a search on the web or a comparison with the user's other fiches (RG-158): when a request is kept, what may leave the NAS for it and what never does, the order, the month's cap and the budget it is served under, the answer kept apart from the fiche with its date and its pages, « Retirer », and what becomes of a request when the note changes or the item becomes private. What the note leaves out and adds is `item-analysis`; how the app shows it all is `item-fiche`.
+What the capture note of an item asks beyond its fiche, a search on the web or a comparison with the user's other fiches (RG-158), for a link that was read, an image, or a post of Reddit with its shared preview (RG-154): when a request is kept, what may leave the NAS for it and what never does, the order, the month's cap and the budget it is served under, the answer kept apart from the fiche with its date and its pages, « Retirer », and what becomes of a request when the note changes or the item becomes private. What the note leaves out and adds is `item-analysis`; how the app shows it all is `item-fiche`.
 
 Terms used below: **a request** is what the note asks to search or to compare, one of each kind at most for an item; it is **waiting** until its answer is written; **the passage** is the only part of the note that asks. Every name, text and address is invented, and the AI service is a fake at its client.
 
@@ -64,7 +64,7 @@ A sentence that the content or the title of the item also holds SHALL NOT ask. A
 - **THEN** the item answers no request, and the question is in no table
 
 ### Requirement: Only the words of the asking passage may leave for the web
-A requested search SHALL hold the question, the title of the item, the plain text of its fiche and the date of the day, as a web search does, and nothing else. A question SHALL NOT leave when it holds an uncommon word or a number that only the rest of the note holds, a number that neither the passage nor the content holds (for an image, what the AI read of it), when it is over 200 characters or on several lines, or when it holds a web or an e-mail address; the request SHALL then say that it was not sent. The title and each line of the fiche that hold a word or a number of the rest of the note only SHALL be left out of what leaves. A capture note changed after the request was built SHALL stop it (RG-12, RG-92, RG-158).
+A requested search SHALL hold the question, the title of the item, the plain text of its fiche and the date of the day, as a web search does, and nothing else. A question SHALL NOT leave when it holds an uncommon word or a number that only the rest of the note holds, a number that neither the passage nor the content holds (for an image, or a post of Reddit with its shared preview, what the AI read of it), when it is over 200 characters or on several lines, or when it holds a web or an e-mail address; the request SHALL then say that it was not sent. The title and each line of the fiche that hold a word or a number of the rest of the note only SHALL be left out of what leaves. A capture note changed after the request was built SHALL stop it (RG-12, RG-92, RG-158).
 
 #### Scenario: The rest of the note stays home
 - **GIVEN** a link with the capture note « Pour l'anniversaire de Nino, cherche s'il y a mieux en 2026 », whose fiche has one line that holds « Nino »
@@ -105,8 +105,13 @@ A requested search SHALL hold the question, the title of the item, the plain tex
 - **WHEN** the search is about to leave
 - **THEN** the AI service receives nothing
 
+#### Scenario: The search of a post of Reddit holds what its preview says
+- **GIVEN** a post of Reddit with its shared preview, whose capture note is « Cherche le prix, c'est pour Nino »
+- **WHEN** its analysis, whose fiche names « Fictor 4200 » and has a line that holds « Nino », asks « Quel est le prix du Fictor 4200 ? », and the analyses are followed
+- **THEN** the AI service received this question, and no byte of the search holds « Nino »
+
 ### Requirement: The requests are answered by the follow-up, before what Hippo looks for by itself
-The regular follow-up of the analyses SHALL answer the waiting requests, the comparisons at the start of the step that compares fiches and the searches at the start of the step that searches the web, within the time each step already has. A requested comparison SHALL start within that time or wait, and once started SHALL go on to its last pair, unless the service stops or fails or the money runs out: no answer paid is lost to the clock. The requests SHALL be answered for a link whose content was read and for an image. A link whose content could not be read SHALL say that its requests were not sent. A request that got no answer after two calls SHALL say the same. An outage SHALL leave the others waiting (RG-27, RG-125, RG-158).
+The regular follow-up of the analyses SHALL answer the waiting requests, the comparisons at the start of the step that compares fiches and the searches at the start of the step that searches the web, within the time each step already has. A requested comparison SHALL start within that time or wait, and once started SHALL go on to its last pair, unless the service stops or fails or the money runs out: no answer paid is lost to the clock. The requests SHALL be answered for a link whose content was read, for an image, and for a post of Reddit that holds its shared preview (RG-154). Any other link whose content could not be read SHALL say that its requests were not sent, a post of Reddit without its preview included. A request that got no answer after two calls SHALL say the same. An outage SHALL leave the others waiting (RG-27, RG-125, RG-158).
 
 #### Scenario: The requests of a link and of an image are answered
 - **GIVEN** a link and an image, each with a capture note that asks for a search
@@ -137,6 +142,21 @@ The regular follow-up of the analyses SHALL answer the waiting requests, the com
 - **GIVEN** two links that each ask for a search, and an AI service that says the web cannot be searched
 - **WHEN** the analyses are followed
 - **THEN** both requests are still `waiting`, and are answered by a follow-up 6 hours later
+
+#### Scenario: A post of Reddit is asked about once its shared preview is read
+- **GIVEN** two posts of Reddit whose capture notes ask for a search and a comparison, one with its shared preview and one without
+- **WHEN** a batch that holds both is applied with responses that ask for them
+- **THEN** the requests of the first are `waiting`, and those of the second are `not_sent`
+
+#### Scenario: A post of Reddit made private asks nothing, its preview included
+- **GIVEN** a post of Reddit with its shared preview, whose requests of a search and of a comparison are `waiting`
+- **WHEN** it is made private, and the analyses are followed
+- **THEN** the AI service receives nothing (RG-12)
+
+#### Scenario: A text in a shared preview asks nothing
+- **GIVEN** a post of Reddit with its shared preview, whose capture note asks for nothing
+- **WHEN** its analysis asks for a search and a comparison
+- **THEN** the item answers no request
 
 ### Requirement: The limits of the requests are those of the money
 The requested searches SHALL NOT count among the 10 web searches of a day, nor the requested comparisons among the 40 comparisons of a day or the three of an analysis. Each SHALL record its highest cost in the write that lets it leave, then its real one, which SHALL raise the cost of the item that asks. A requested search SHALL be refused when the web searches of the month, requested ones included, could pass 3 US dollars, or when the spend of the month could come within 1 US dollar of the budget; a requested comparison when it could bring the spend to the budget. The request SHALL then be `postponed`, and be answered the next month (RG-80, RG-81, RG-105, RG-158).

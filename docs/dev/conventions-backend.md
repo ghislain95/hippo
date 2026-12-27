@@ -231,6 +231,7 @@ Les images sont sur le disque, sous `DATA_DIR/assets`, référencées par la tab
   - `store.AddSharePreview` décide de tout dans une seule transaction : les refus, l'image, l'oubli de la couverture, et la remise en file d'un élément déjà analysé (`requeue`, la même que « Relancer »). Un élément n'a qu'un aperçu : le second répond `204` sans rien écrire.
   - C'est une ligne d'`assets` : une image d'élément n'est donc plus toujours une image **capturée**. Un code qui veut une image capturée demande `kind = 'image'`, jamais la présence d'une ligne.
   - **Une requête à l'IA dit combien d'images elle portait**, comme elle dit la note de capture : un aperçu arrivé après elle attend la nuit suivante, sinon la fiche se dirait écrite d'après un aperçu que l'IA n'a pas lu.
+  - Les demandes de la note (RG-158, change `preview-note-requests`) sont suivies pour un lien sans texte qui a une image, donc une publication Reddit avec son aperçu, comme pour une image capturée (`noteAsks`). Le jeu de test du prompt a la même règle (`promptev/note.go`).
   - Sa couverture est une copie de lui, faite à la fin de chaque passe du worker (`coverPreviews`), sans aucune demande à Reddit.
 - Droits : fichiers `0640`, dossiers `0750`.
 - Le chemin est construit à partir d'identifiants du serveur uniquement, jamais d'une valeur de la requête ; la lecture passe par `os.Root` sur `DATA_DIR/assets`.

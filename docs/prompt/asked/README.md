@@ -27,10 +27,10 @@ Celle du [complément web](../web/README.md#structure-dune-requête), à l'octet
 {"date":"26 décembre 2026","titre":"Orane, pour sauvegarder un NAS","question":"Existe-t-il en 2026 un outil de sauvegarde plus simple qu'Orane pour un NAS ?","fiche":"…"}
 ```
 
-- **Question** : `note_search`, telle que l'analyse l'a écrite. Elle a déjà passé ses propres gardes : un **passage** de la note demande vraiment quelque chose, chaque nombre vient de ce passage, du contenu ou, pour une image, de ce que l'IA y a lu, et aucun mot ne vient du reste de la note.
+- **Question** : `note_search`, telle que l'analyse l'a écrite. Elle a déjà passé ses propres gardes : un **passage** de la note demande vraiment quelque chose, chaque nombre vient de ce passage, du contenu ou, pour une image ou l'aperçu d'une publication Reddit, de ce que l'IA y a lu, et aucun mot ne vient du reste de la note.
 - **Titre et fiche** : une ligne qui reprend un mot que seul **le reste** de la note contient, hors du passage, ne part pas.
 - **Rien d'autre** : ni la note, ni le passage, ni annotations, ni adresse, ni catégorie, ni tags, ni contenu extrait, ni aucune autre fiche (RG-12, RG-92).
-- **Pour un lien dont le contenu a été lu, ou une image.** Jamais pour un élément de forme `note`, un lien seul, un lien sans contenu lu, ni un élément privé.
+- **Pour un lien dont le contenu a été lu, une image, ou une publication Reddit avec son aperçu de partage** (RG-154). Jamais pour un élément de forme `note`, un lien seul, un autre lien sans contenu lu, ni un élément privé.
 
 **Limite connue** : un prénom juste après le mot qui demande, « cherche Maud à la gare », ou écrit sans majuscule, reste dans le passage. Le code le laisse passer, seul le [prompt d'analyse](../system-prompt.md) l'interdit. « Cherche un cadeau pour Nino » ne laisse partir que « Cherche un cadeau ».
 
