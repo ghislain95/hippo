@@ -30,8 +30,8 @@ func asksOf(search, compare *string) []store.NoteAsk {
 
 // noteAsks are the requests of a that the capture note of item asks for itself, whose texts are src, with
 // their passages. The text of a note item is its content, and asks nothing. A request whose question may not
-// leave, or whose item has no text of its source (RG-27) or is kept alone (RG-125), is kept as refused, on
-// one short line: the user must know that Hippo heard it. The words to compare with never leave.
+// leave, or whose item is kept alone (RG-125) or gave the AI nothing of its source (RG-27), is kept as refused,
+// on one short line: the user must know that Hippo heard it. The words to compare with never leave.
 func noteAsks(a store.Analysis, item store.AnalysisQueueItem, src store.ItemSources) []store.NoteAsk {
 	if item.UserNote == nil || item.Kind == capture.KindNote {
 		return nil
@@ -39,10 +39,11 @@ func noteAsks(a store.Analysis, item store.AnalysisQueueItem, src store.ItemSour
 	texts := textsOf(item.SiteName, src)
 	request := factcheck.RequestIn(*item.UserNote, pageTexts(item, src)...)
 	asking := factcheck.Asking{Note: *item.UserNote, Request: factcheck.RequestOf(factcheck.RequestWeb, request), Sources: texts}
-	if item.Kind == capture.KindImage {
+	if !hasText(src) {
 		asking.Read = []string{a.Title, a.SearchText}
 	}
-	answerable := !item.LinkOnly && (item.Kind == capture.KindImage || hasText(src))
+	// The picture of a link is the shared preview of a post of Reddit: no other link holds one (RG-154).
+	answerable := !item.LinkOnly && (item.Kind == capture.KindImage || len(item.Assets) > 0 || hasText(src))
 
 	var asks []store.NoteAsk
 	for _, ask := range a.Asks {

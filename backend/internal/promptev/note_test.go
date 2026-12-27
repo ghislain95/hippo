@@ -151,6 +151,17 @@ func TestNoteTextsOfACase(t *testing.T) {
 		}
 	})
 
+	t.Run("a post of Reddit is asked about from its shared preview", func(t *testing.T) {
+		t.Parallel()
+		const question = "Quel est le prix du Fictor 4200 ?"
+		input := redditInput.with("user_note", "Cherche le prix. Compare avec Parlotte.")
+		answer := tipAnswer().with("title", "Fictor 4200").with("note_search", question).with("note_compare", "Parlotte")
+		result, _ := playOne(t, input, linkExpected.with("searched", []string{"4200"}).with("compared_with", []string{"Parlotte"}), answer)
+		if a := result.Answer; a.Note.Search != question || a.Note.Compare != "Parlotte" {
+			t.Errorf("kept %+v, want the question and the comparison", a.Note)
+		}
+	})
+
 	t.Run("a case without a capture note keeps none", func(t *testing.T) {
 		t.Parallel()
 		nothing := linkExpected.with("nothing_searched", true).with("nothing_compared", true)
