@@ -12,7 +12,7 @@ import './DiveScene';
 import './DiveWater';
 import './useArrived';
 import './useJump';
-import './useNight';
+import './useLight';
 
 // After what is above, which has the real engine by then: `renderApp` loads a library that puts the
 // mock back for what is loaded after it.
@@ -43,7 +43,7 @@ import {
   showDive,
   WINDOW,
 } from './__fixtures__/dive';
-import { NIGHT, seaOf } from './light';
+import { NIGHT, waterOf } from './light';
 import { MASCOT, partsOf } from './places';
 
 jest.unmock('react-native-reanimated');
@@ -353,7 +353,7 @@ describe('The light falls with the months', () => {
       for (let at = 0; at <= BOTTOM; at += 68) {
         await scrollTo(at);
         darkness.push(darknessDrawn());
-        const water = blend(NIGHT, seaOf(scheme), darkness.at(-1)!);
+        const water = blend(NIGHT, waterOf(scheme), darkness.at(-1)!);
 
         const written = [
           topBar('library').titleColor,

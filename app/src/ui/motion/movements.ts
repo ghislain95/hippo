@@ -66,6 +66,11 @@ export const movements = {
   /** A large surface. */
   sheet: { duration: 420, curve: [0.32, 0.72, 0, 1] },
   /**
+   * The water of « Plonger » that clears when one goes back to its surface: seen behind a page that is
+   * there after the time of a leap, it holds nothing. As the swell, or all of it would be over at once.
+   */
+  climb: { duration: 900, curve: SWELL },
+  /**
    * The night that rises over the whole screen at the end of a review (`features/review/end`): the way is
    * long, and it is seen once a day.
    */
@@ -499,6 +504,22 @@ export function ambientOf({
     animationDirection: 'alternate',
     animationDelay: -rest * duration,
     animationIterationCount: rounds * ways + rest,
+  };
+}
+
+/**
+ * `ambientOf` about its place and without end, for what goes far enough to be seen to jump, were it put
+ * back there as its screen leaves. As `driftOf`, take `plays` away and not the movement: it stops where
+ * it is, and goes on from there. With reduced motion it never plays, or the caller leaves it out.
+ */
+export function swingOf({
+  plays,
+  ...swing
+}: Omit<Parameters<typeof ambientOf>[0], 'rest'> & { plays: boolean }): CSSAnimationProperties {
+  return {
+    ...ambientOf({ ...swing, rest: 0.5 }),
+    animationIterationCount: 'infinite',
+    animationPlayState: plays ? 'running' : 'paused',
   };
 }
 

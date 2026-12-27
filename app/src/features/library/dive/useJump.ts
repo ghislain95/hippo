@@ -7,7 +7,7 @@ import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import type { Places } from './places';
 import type { DiveStop } from './stops';
-import type { useNight } from './useNight';
+import type { Light } from './useLight';
 
 /** How long a stop is held at its place after the last thing that moved it. */
 const HOLDS_MS = 1_000;
@@ -19,7 +19,7 @@ type Options = {
   /** Null when the heights are not known in advance: a stop never drawn is reached by steps. */
   places: Places | null;
   distance: ScrollDistance;
-  night: Pick<ReturnType<typeof useNight>, 'hold' | 'release'>;
+  light: Pick<Light, 'hold' | 'release'>;
 };
 
 /**
@@ -32,13 +32,13 @@ type Options = {
  */
 export function useJump<Row>(
   list: RefObject<FlatList<Row> | null>,
-  { stops, bar, places, distance, night }: Options,
+  { stops, bar, places, distance, light }: Options,
 ) {
   const { height: window } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
   const { style, leap, leaping } = useLeap();
   const held = useRef<{ key: string; until: number } | null>(null);
-  const { hold, release: releaseNight } = night;
+  const { hold, release: releaseLight } = light;
   /** The stops as the list has them now. */
   const listed = useRef(stops);
   useLayoutEffect(() => {
@@ -57,10 +57,10 @@ export function useJump<Row>(
       hold();
       leap(way === null ? null : way > 0 ? 'down' : 'up', () => {
         land(false);
-        releaseNight();
+        releaseLight('sheet');
       });
     },
-    [distance, hold, leap, leaping, reducedMotion, releaseNight, window],
+    [distance, hold, leap, leaping, reducedMotion, releaseLight, window],
   );
 
   const placeOf = useCallback(

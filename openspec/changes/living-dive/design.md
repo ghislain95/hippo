@@ -37,7 +37,9 @@ Light on a light water cannot be read through: at 5.20:1, ivory rays at a tenth 
 
 `Rays`: five views without children, each with one `radial-gradient(50% 100% at 50% 0%, …)` written in the ink itself, as `Shade` does. An ellipse from the top fades on its sides and at its foot by itself: no blur, no mask. Their places are shares of the width, those of the mock-up; they open like a fan of 7° a ray, and start half a ray apart at least on the narrowest iPhone, so that two never add up to more than one.
 
-- The group leaves slower than the page (`useParallax`, -0.18 of the way), and each ray sways about its top (`ambientOf`, ±3.5°, its own duration, one to the left as the next one goes to the right). Transforms alone.
+- The group leaves slower than the page (`useParallax`, -0.18 of the way), and each ray sways about its top (`swingOf`, ±3.5°, its own duration, one to the left as the next one goes to the right). Transforms alone.
+- `swingOf` (`movements.ts`) is `ambientOf` without end, which one stops and never takes away, as the sea of the library did by hand: a ray put back at its place while a fiche comes over it would be seen to jump by twenty points.
+- `dive-water` is cut at its edges, as its strip is: the rays go past them, and beside the screen that comes in there is the one it covers.
 - **They fade under a veil**: a plain view of the colour of the surface, between them and the night, whose opacity is `distance / 900`, up to 1. What is seen is the same as if they faded, and nothing that has a gradient is drawn again.
 - `useLight` (`useNight` before) holds and releases the night and the veil together during a leap: both are the light. The way of the group is that of the veil, and not of the scroll, or a leap from the surface would take the rays away at once.
 - Once the veil is whole, `useAmbient` is `covered` for them: they do not sway behind it.
@@ -54,7 +56,7 @@ Light on a light water cannot be read through: at 5.20:1, ivory rays at a tenth 
 - **Their strength is in their colour, and does not follow the scroll**: the same grain is seen more and more as the water darkens around it. An animated opacity would be on 54 views, or on three groups each drawn apart by iOS.
 - `useCarried(distance)` (`ui/motion/`) adds up the scroll, each step capped at 60 points: a thrown screen streams, a list sent elsewhere moves the dust by one step at most. The place of a layer is `carried × share` modulo its period, always counted up from it, since the way is negative as soon as one goes back above where one came in (shares 0.2, 0.42, 0.72). So the dust has no place of its own at the top of the screen: nothing tells two of its places apart, and `app-motion` says so.
 - `stream(by)` adds a movement of its own to it: what makes the climb (D6).
-- They float by themselves: `ambientOf` on a view in each layer, a few points up and down, each depth at its pace.
+- They float by themselves: `swingOf` on a view in each layer, a few points up and down, each depth at its pace.
 - Not in the strip: a grain behind the clock would look like a dead pixel.
 - Not drawn with reduced motion.
 
@@ -63,12 +65,11 @@ Light on a light water cannot be read through: at 5.20:1, ivory rays at a tenth 
 ### D4 — The halo
 
 `Halo`: a view without children, a circle in `radial-gradient`, `#7DBDB8` at 0.42 in its middle, 0.13 at a bit more than half, 0 at its edge. Its radius is `places.mascot`, the height of the mascot under the bar: it ends right where the strip starts, and needs no second drawing.
-- Three views, one job each: the outer one follows the line (`along`) and, at the bottom, the one that sleeps, which is in the list: `min(0, places.bottom.y - distance)` up. The next one has the strength, the third one swells and has the gradient.
-
+- Two views: the outer one has its place and its strength, the inner one swells and has the gradient, which iOS would draw again at each change of an opacity of its own.
 - In `DiveScene`, first of what is on the page: under the line and the mascot, over the dust, and it leaves with the page during a leap.
-- Across, `along` of `useAlongLine`: the same value as the mascot, on the same line. At the bottom the line ends in the middle, at the height of the one that sleeps.
+- Across, `xAt` of the line, as the mascot. At the bottom the line ends in the middle, at the height of the one that sleeps, which is in the list: the halo goes up with it when the page is pulled past its end, by `min(0, places.bottom.y - distance)`.
 - Strength: `(darkness - 0.12) × 1.5`, from 0 to 1, times whether the mascot is seen (`followed`, by the same `turn`).
-- ±4 % of its size while the screen is seen (`ambientOf`).
+- ±4 % of its size while the screen is seen (`swingOf`).
 - With reduced motion no mascot dives: a still halo is drawn behind the sleeper, in `DiveBottom`.
 
 ### D5 — The body and the wake

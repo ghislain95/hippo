@@ -4,14 +4,14 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided »)
 
 ## 1. The light
 
-- [ ] 1.1 Failing tests, `light.test.ts`: « The texts are readable at every depth » with the rays, the halo and the grains; the table of the months on the new water.
-- [ ] 1.2 `light.ts`: `waterOf`, the strengths of the rays, of the halo and of the dust (D1); `useLight` in place of `useNight` (D2). The tests of the light pass.
-- [ ] 1.3 Failing tests, `water.test.tsx`: « The rays fade on the way down », « The rays are still with reduced motion », two rays that never add up to more than one, no gradient under an opacity that moves, the rays of « What is no longer seen costs nothing ». Then `Rays` and their veil, in the page and in the strip (D2).
+- [x] 1.1 Failing tests, `light.test.ts`: « The texts are readable at every depth » with the rays, the halo and the grains; the table of the months on the new water.
+- [x] 1.2 `light.ts`: `waterOf`, the strengths of the rays, of the halo and of the dust (D1); `useLight` in place of `useNight` (D2). The tests of the light pass.
+- [x] 1.3 Failing tests, `water.test.tsx`: « The rays fade on the way down », « The rays are still with reduced motion », two rays that never add up to more than one, no gradient under an opacity that moves, the rays of « What is no longer seen costs nothing ». Then `Rays` and their veil, in the page and in the strip (D2).
 
 ## 2. The dust
 
-- [ ] 2.1 Failing tests: `useCarried` (« What floats is not shaken by a list sent elsewhere », a stream added, nothing at rest); « The nearer the dust, the faster it goes », « The dust never runs out », « A jump does not shake the dust », « Without dust with reduced motion ».
-- [ ] 2.2 `useCarried`, `Dust` (D3). The tests pass.
+- [x] 2.1 Failing tests: `useCarried` (« What floats is not shaken by a list sent elsewhere », a stream added, nothing at rest); « The nearer the dust, the faster it goes », « The dust never runs out », « A jump does not shake the dust », « Without dust with reduced motion ».
+- [x] 2.2 `useCarried`, `Dust` (D3). The tests pass.
 
 ## 3. The mascot, its halo and its wake
 
