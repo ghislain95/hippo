@@ -25,7 +25,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// The scenarios of openspec/changes/link-preview/specs/share-preview, one subtest each, named after it: the
+// The scenarios of openspec/specs/share-preview, one subtest each, named after it: the
 // real API, store and assets directory; the real worker, copier and nightly pass where a scenario needs them.
 // Every community, post and picture is invented.
 

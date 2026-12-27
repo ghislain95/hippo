@@ -18,7 +18,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// The scenarios of openspec/changes/link-preview/specs/item-analysis, one subtest each, named after it, and
+// The scenarios of openspec/specs/item-analysis, one subtest each, named after it, and
 // that of share-preview that comes while the night makes its batch; « A preview made private is never sent »
 // goes through the API (internal/httpapi, TestPrivateSharePreview).
 

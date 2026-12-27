@@ -612,10 +612,13 @@ RG-03 · RG-37 · RG-39 · RG-41 · ADR-0043
 
 RG-154 · RG-26 · RG-112
 
+✅ Terminé le 27 décembre 2026 par les changes `reddit-posts` ([archive](../openspec/changes/archive/2026-12-26-reddit-posts/proposal.md)) et `link-preview` ([archive](../openspec/changes/archive/2026-12-27-link-preview/proposal.md)).
+
 Demandé par Ghislain le 26 décembre 2026 : une publication Reddit partagée ne donnait rien. En deux moitiés :
 
 - Le titre abrégé et la communauté sont lus dans l'adresse, sans ouvrir la publication : change `reddit-posts`, ✅ le 26 décembre 2026.
-- L'aperçu fait par l'iPhone au partage est montré dans la fiche et lu par l'IA, jamais pour un élément privé (RG-12) : change `link-preview`, en cours.
+- L'aperçu fait par l'iPhone au partage est montré dans la fiche et lu par l'IA, jamais pour un élément privé (RG-12) : change `link-preview`. Trois essais payants, 0,05 $ en tout.
+- Reste, dans un change à part : une demande écrite dans la note (« cherche… », « compare… ») suivie pour une publication qui a un aperçu, comme pour une photo (RG-158, décidé par Ghislain le 26 décembre 2026).
 
 ### E7-08 — Personnaliser une fiche · à estimer
 

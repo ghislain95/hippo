@@ -14,7 +14,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// What becomes of a shared preview behind the API: its cover (openspec/changes/link-preview/specs/item-covers)
+// What becomes of a shared preview behind the API: its cover (openspec/specs/item-covers)
 // and the mandatory test of RG-12 for it (specs/item-analysis), from the capture to an AI service that keeps
 // every byte, the worker, the copier, the pass and SQLite being real. One subtest per scenario, named after it.
 

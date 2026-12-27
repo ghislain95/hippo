@@ -1,7 +1,7 @@
 # item-analysis Specification
 
 ## Purpose
-Describes how an item is analysed by the AI: which items are sent each night, the guards checked before any send, the request built for each item, the copy of an image sent to the AI, the submission of the batch, the guarantee that a private item never leaves the NAS, the follow-up of a batch until it ends, the reading, repair, validation and application of its results (cut responses, errors, requests the service did not process, unavailable results) the free sections of a fiche, what the model writes in the wrong place included, the check of a fiche against its content and its second pass, what the capture note leaves out, adds and asks, the analysis dates of a user, which strictly increase, the tokens and cost recorded for it, and what each item has cost; the immediate analysis of one item by a direct call, its guards (private item, statuses, budget, one analysis at a time), its outcomes and its cost, « Relancer » and the reanalysis queued for the night, and the month's spend over batches and immediate calls. The budget alert in Réglages is added by a later story.
+Describes how an item is analysed by the AI: which items are sent each night, the guards checked before any send, the request built for each item, the copy of an image sent to the AI, that of the shared preview of a post of Reddit included (RG-154), the submission of the batch, the guarantee that a private item never leaves the NAS, the follow-up of a batch until it ends, the reading, repair, validation and application of its results (cut responses, errors, requests the service did not process, unavailable results) the free sections of a fiche, what the model writes in the wrong place included, the check of a fiche against its content and its second pass, what the capture note leaves out, adds and asks, the analysis dates of a user, which strictly increase, the tokens and cost recorded for it, and what each item has cost; the immediate analysis of one item by a direct call, its guards (private item, statuses, budget, one analysis at a time), its outcomes and its cost, « Relancer » and the reanalysis queued for the night, and the month's spend over batches and immediate calls. The budget alert in Réglages is added by a later story.
 
 ## Requirements
 
@@ -178,7 +178,7 @@ Each request SHALL carry the item id as `custom_id`, the configured model, the `
 - **THEN** in the input schema of its request, `extra_sections` is the last member and a required one of the `tutorial`, `tip`, `recipe`, `place`, `resource` and `note` fiches, and neither the `tech_article` nor the `generic` fiche has it
 
 ### Requirement: The item message describes the item by its form
-The user message SHALL start with an `<element>` block of `key: value` lines in the order `forme`, `url`, `site`, `titre_original`, `extraction`, `contenu_tronqué`, `type_choisi`, `catégorie_choisie`, `note_de_capture`, leaving out every absent field. `type_choisi` SHALL be the key of the type and `catégorie_choisie` the id of the main category, each only when the user corrected this field by hand; an item sent back to À trier SHALL have no `catégorie_choisie`. A link SHALL add its extracted content in a `<contenu>` block when it has one, then, for a reel, its transcript in a `<transcription>` block when it has one, in the message of a second pass too; a note SHALL put its text in `<contenu>` and carry no `note_de_capture`; an image SHALL follow the `<element>` block with its image. `extraction` SHALL read `complète`, `repli sur les métadonnées` or `aucune` (RG-03, RG-23, RG-24, RG-26, RG-60, RG-106).
+The user message SHALL start with an `<element>` block of `key: value` lines in the order `forme`, `url`, `site`, `titre_original`, `extraction`, `contenu_tronqué`, `aperçu_de_partage`, `type_choisi`, `catégorie_choisie`, `note_de_capture`, leaving out every absent field but the last (RG-155). `aperçu_de_partage` SHALL be there only for a link that holds a shared preview (RG-154). `type_choisi` SHALL be the key of the type and `catégorie_choisie` the id of the main category, each only when the user corrected this field by hand; an item sent back to À trier SHALL have no `catégorie_choisie`. A link SHALL add its extracted content in a `<contenu>` block when it has one, then, for a reel, its transcript in a `<transcription>` block when it has one, in the message of a second pass too; a note SHALL put its text in `<contenu>` and carry no capture note; an image SHALL follow the `<element>` block with its image. `extraction` SHALL read `complète`, `repli sur les métadonnées` or `aucune` (RG-03, RG-23, RG-24, RG-26, RG-60, RG-106, RG-154, RG-155).
 
 #### Scenario: A fully extracted link
 - **GIVEN** an `extracted` public link with a site name, a title from its page, extracted content, content not truncated and a capture note
@@ -188,7 +188,7 @@ The user message SHALL start with an `<element>` block of `key: value` lines in 
 #### Scenario: A fallback link without content
 - **GIVEN** an `extracted` public link in fallback whose title is still its host name, without content and without capture note
 - **WHEN** the pass runs
-- **THEN** its `<element>` block has `forme: link`, its URL, `site:`, `extraction: repli sur les métadonnées` and `contenu_tronqué: non`, no `titre_original`, no `note_de_capture`, and the message has no `<contenu>` block
+- **THEN** its `<element>` block has `forme: link`, its URL, `site:`, `extraction: repli sur les métadonnées` and `contenu_tronqué: non`, no `titre_original`, `note_de_capture: aucune`, and the message has no `<contenu>` block
 
 #### Scenario: A truncated content is flagged
 - **GIVEN** an `extracted` public link whose content was truncated
@@ -203,7 +203,7 @@ The user message SHALL start with an `<element>` block of `key: value` lines in 
 #### Scenario: A note
 - **GIVEN** an `extracted` public note whose text is two lines
 - **WHEN** the pass runs
-- **THEN** its message has `forme: note` and `extraction: aucune`, no `url`, `site`, `titre_original`, `contenu_tronqué` nor `note_de_capture`, and the two lines inside `<contenu>`
+- **THEN** its message has `forme: note` and `extraction: aucune`, no `url`, `site`, `titre_original` nor `contenu_tronqué`, `note_de_capture: aucune`, and the two lines inside `<contenu>`
 
 #### Scenario: An image with a capture note
 - **GIVEN** an `extracted` public image with a capture note
@@ -456,7 +456,7 @@ Each item's result SHALL be written in its own transaction, only while the item 
 - **THEN** the AI service receives no call and the batch's tokens and cost are unchanged
 
 ### Requirement: A valid response is written to the item
-A response that passes the validation SHALL set the item `analyzed` with its type, main category, other categories, subjects, question, tags, title, fiche, language, freshness, content flag and issue, the model, prompt version and envelope version of its batch, the version of its fiche schema, its search text, `analyzed_at`, a later `updated_at` and a greater `change_seq`, and SHALL reset `attempts`, `last_error` and the cut-retry flag. When the item already had a fiche, its reading position SHALL be set to 0, its read status unchanged (RG-34, RG-37, RG-50, RG-62, RG-64, ADR-0007, ADR-0035).
+A response that passes the validation SHALL set the item `analyzed` with its type, main category, other categories, subjects, question, tags, title, fiche, language, freshness, content flag and issue, the model, prompt version and envelope version of its batch, the version of its fiche schema, its search text, `analyzed_at`, a later `updated_at` and a greater `change_seq`, and SHALL reset `attempts`, `last_error` and the cut-retry flag. That of an immediate analysis whose request was made before the shared preview of its item came SHALL set the same, and leave the item `extracted` (`share-preview`). When the item already had a fiche, its reading position SHALL be set to 0, its read status unchanged (RG-34, RG-37, RG-50, RG-62, RG-64, RG-154, ADR-0007, ADR-0035).
 
 #### Scenario: A valid response analyses the item
 - **GIVEN** a `submitted` public item and a valid response choosing the type `tip`, an existing category, two tags, a title, a `tip` fiche, language `en`, freshness `timeless`, `content_ok` true
@@ -898,7 +898,7 @@ An immediate analysis SHALL run only while no other immediate analysis, nightly 
 - **THEN** the answer is `409` with the problem type `urn:hippo:problem:analysis-busy`, and no call is made for it
 
 ### Requirement: The outcome of a direct call follows the batch outcomes
-The response to the first call of an immediate analysis SHALL be validated and applied as a result line of a batch, whatever the starting status, and the answer SHALL be `200` with the item: valid, `analyzed`; invalid (asked again at once, next requirements), or refused by the service with `400` `invalid_request_error` not about billing, credit or a spend limit, one attempt, back to `extracted` with any fiche kept, `failed` at the third; cut, as RG-36. A `failed` item SHALL count its attempts from zero (RG-35, RG-36).
+The response to the first call of an immediate analysis SHALL be validated and applied as a result line of a batch, whatever the starting status, and the answer SHALL be `200` with the item: valid, `analyzed`, or `extracted` when a shared preview came after its request (`share-preview`); invalid (asked again at once, next requirements), or refused by the service with `400` `invalid_request_error` not about billing, credit or a spend limit, one attempt, back to `extracted` with any fiche kept, `failed` at the third; cut, as RG-36. A `failed` item SHALL count its attempts from zero (RG-35, RG-36, RG-154).
 
 #### Scenario: An invalid response counts an attempt
 - **GIVEN** an `extracted` public item with `attempts` 0, a first response holding only text, and no usable answer to the retry
@@ -2768,3 +2768,54 @@ The capture note of a private item SHALL never reach an AI service, whether it w
 - **GIVEN** an analysed link whose `note_left_out` and `note_added` each hold a word of their own, whose fiche lacks a figure of its content, made private before its second pass
 - **WHEN** the analyses are followed
 - **THEN** no byte the AI service received since holds either word
+
+### Requirement: The AI receives the shared preview of a public link
+The request of a public link that holds a shared preview SHALL carry, after its `<element>` block, the copy of the picture made as for a captured image: upright, 1568 pixels at most on its longer side, a JPEG without metadata. The copy SHALL NOT show the line of the votes and the comments at the bottom of the picture, whose count is false: a thin line, alone at the very bottom of a square picture, under a wide empty band. A picture without such a line SHALL be copied whole, the stored picture SHALL NOT change, and the copy of a captured image SHALL keep every line. The `<element>` block SHALL be the one of the same link without preview, with one line more, `aperçu_de_partage`: it SHALL say, as facts and not as orders, that the picture is the preview made by the iPhone, that the number of comments it shows is not reliable, and that a text which stops in the middle of a sentence is cut (RG-37). The message of any other item SHALL hold no such line. A picture that cannot be copied SHALL leave the request without the picture, its line staying, and the other items unaffected. This SHALL hold for the nightly batch, an immediate analysis and an answer asked again (RG-154, RG-38, RG-35, ADR-0058).
+
+#### Scenario: The night sends the preview with its post
+- **GIVEN** an `extracted` public post of Reddit with a preview of 1024 × 1024 and a capture note, and another link without preview
+- **WHEN** the pass runs
+- **THEN** the request of the first holds its address, its site, its note and one JPEG of 1024 × 1024 without metadata, never the title made from its address as an original title, and the second holds no image
+
+#### Scenario: The AI is told what a preview gets wrong
+- **GIVEN** an `extracted` public post of Reddit with a preview, the same without, another link, a note and a captured image
+- **WHEN** the pass runs
+- **THEN** the `<element>` block of the first holds one line `aperçu_de_partage`, after `contenu_tronqué`, and no other request holds one
+
+#### Scenario: The line of the votes and the comments is not sent
+- **GIVEN** an `extracted` public post of Reddit whose preview ends with the line of its votes and comments, and a captured image of the same bytes
+- **WHEN** the pass runs
+- **THEN** the picture of the post has its other lines and an empty bottom, that of the captured image has every line, and the stored preview is byte-identical to the one received
+
+#### Scenario: A preview without that line is sent whole
+- **GIVEN** an `extracted` public post of Reddit whose preview is a view of a video, wider than high, with a line of text at its bottom
+- **WHEN** the pass runs
+- **THEN** its picture has that line
+
+#### Scenario: An immediate analysis sends the preview
+- **GIVEN** an `extracted` public post of Reddit that holds a preview
+- **WHEN** it is analysed at once, and the first answer is rejected
+- **THEN** both calls hold one JPEG of the preview
+
+#### Scenario: A preview that cannot be copied is left out
+- **GIVEN** an `extracted` public post of Reddit whose preview is a PNG cut after its header, and another item
+- **WHEN** the pass runs
+- **THEN** the batch holds both requests, the first with its line `aperçu_de_partage` and without image, and a log line gives its item id and the reason `undecodable`
+
+### Requirement: The shared preview of a private item never reaches an AI
+No request to an AI service SHALL hold the picture of a private item, its id nor any of its bytes, whatever the moment the item was made private before the send: by the nightly batch, by an immediate analysis, or when an answer is asked again (RG-12, RG-154).
+
+#### Scenario: A preview made private is never sent
+- **GIVEN** a post of Reddit that holds a preview, checked Privé while it waits, and a public one
+- **WHEN** the pass runs, then the first is asked to be analysed at once
+- **THEN** the batch holds only the second, the immediate analysis answers `409` `private-item`, and no byte of the picture of the first left
+
+#### Scenario: A preview made private before the send leaves the batch
+- **GIVEN** two posts of Reddit with a preview, selected and submitted by the pass, one of which is checked Privé before the batch is sent
+- **WHEN** the pass sends its batch
+- **THEN** the batch holds only the picture of the other
+
+#### Scenario: A preview made private during its analysis is not sent again
+- **GIVEN** a post of Reddit with a preview, checked Privé during its immediate analysis, whose answer is rejected
+- **WHEN** the answer would be asked again
+- **THEN** no second call leaves

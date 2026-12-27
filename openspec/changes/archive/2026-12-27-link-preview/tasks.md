@@ -28,10 +28,10 @@ Before starting: read RG-154, RG-12, RG-38, RG-147, ADR-0058, proposal.md and de
 
 ## 5. Integration
 
-- [ ] 5.1 `code-reviewer`, `/opsx:verify`, the targets of `make check` one by one, `make build-ios-sim`.
+- [x] 5.1 `code-reviewer`, `/opsx:verify`, the targets of `make check` one by one, `make build-ios-sim`.
 - [x] 5.2 The paid trial on fictional pictures (cases 90 to 93 of the eval set), $0.05 at most, once `capture-note` is merged (agreed by Ghislain on 26 December 2026): $0.0076, one fiche takes « 0 commentaires » for a fact.
 - [x] 5.2a The line `aperçu_de_partage` of the message (choice of Ghislain, design D4), with its test, and the lists of forbidden words of the four cases.
 - [x] 5.2b The second paid trial, launched by Ghislain on 27 December 2026: $0.0193, one fiche of twelve still takes « 0 commentaires » for a fact, every other threshold holds.
 - [x] 5.2c The line of the votes and the comments out of the copy of a preview (choice of Ghislain, design D4), its scenarios first; the two expectations that refused good fiches loosened (his choice too).
 - [x] 5.2d The third paid trial, launched by Ghislain on 27 December 2026: $0.0192, no blocking failure, every threshold holds.
-- [ ] 5.3 `/dod-check`; the pull request without auto-merge, seen on the simulator before the merge.
+- [x] 5.3 `/dod-check`; the pull request without auto-merge, seen on the simulator before the merge.

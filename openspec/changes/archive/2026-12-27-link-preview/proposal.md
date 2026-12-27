@@ -1,6 +1,6 @@
 # Proposal
 
-> Tried twice on the simulator on 26 December 2026: what the preview holds, then whether the extension finishes once its sheet is closed. Ghislain agreed on 26 December 2026 to the way the preview tool presents itself, for Reddit only, and to the preview in the export: [ADR-0058](../../../docs/adr/0058-apercu-de-lien-par-l-iphone.md).
+> Tried twice on the simulator on 26 December 2026: what the preview holds, then whether the extension finishes once its sheet is closed. Ghislain agreed on 26 December 2026 to the way the preview tool presents itself, for Reddit only, and to the preview in the export: [ADR-0058](../../../../docs/adr/0058-apercu-de-lien-par-l-iphone.md).
 
 ## Why
 
