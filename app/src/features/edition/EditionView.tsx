@@ -8,8 +8,9 @@ import { DEFAULT_GESTURES, useGestures } from '@/features/offline/useGestures';
 import { useKeptPages } from '@/features/offline/useKept';
 import { InkStroke } from '@/ui/art/InkStroke';
 import { ThreadGap } from '@/ui/art/InkThread';
+import { ElasticReveal } from '@/ui/motion/ElasticReveal';
 import { EntranceScope } from '@/ui/motion/EntranceScope';
-import { Reveal, RevealColumn } from '@/ui/motion/Reveal';
+import { RevealColumn } from '@/ui/motion/Reveal';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
@@ -75,7 +76,7 @@ export function EditionView({
   const shared = { edition, states, gestures, reducedMotion, pages, lines };
   return (
     <RevealColumn testID="edition-view" style={{ gap: theme.spacing.xl }}>
-      <Reveal testID="edition-head" style={{ gap: theme.spacing.xxs }}>
+      <ElasticReveal testID="edition-head" style={{ gap: theme.spacing.xxs }}>
         {title === null ? null : (
           <View>
             <EditionTitle title={title} wasShown={wasShown} />
@@ -85,18 +86,20 @@ export function EditionView({
         <ThemedText size="callout" color="textMuted">
           {summaryOf(edition, unread)}
         </ThemedText>
-      </Reveal>
+      </ElasticReveal>
       <FollowedSection {...shared} />
       {hasFollowed(edition) ? <ThreadGap gap="xl" /> : null}
-      <Reveal testID="edition-general">
+      <ElasticReveal testID="edition-general">
         <EditionSection of="general" stories={edition.general} {...shared} />
-      </Reveal>
+      </ElasticReveal>
       <ThreadGap gap="xl" />
-      <Reveal testID="edition-tech">
+      <ElasticReveal testID="edition-tech">
         <EditionSection of="tech" stories={edition.tech} {...shared} />
-      </Reveal>
-      {proposes ? <LessProposal /> : null}
-      <EditionEnd ref={endText} end={end} next={next} onFinish={onFinish} />
+      </ElasticReveal>
+      <ElasticReveal testID="edition-foot" enters={false} style={{ gap: theme.spacing.xl }}>
+        {proposes ? <LessProposal /> : null}
+        <EditionEnd ref={endText} end={end} next={next} onFinish={onFinish} />
+      </ElasticReveal>
       <FollowCards madeAt={edition.made_at} lines={lines} end={endText} bring={bring} />
       <SettleLine madeAt={edition.made_at} lines={lines} reducedMotion={reducedMotion} />
     </RevealColumn>

@@ -12,7 +12,7 @@ export const CARD_PAN = {
   speed: 600,
   /** The speed that calls back a card past the third: gentler than a throw. */
   recall: 200,
-  /** How much of the finger's way a card still goes on the left, past the third. */
+  /** How much of the finger's way a card still goes on a side where it stays, past the third. */
   resistance: 0.35,
   /** The least distance of a throw, in points. */
   least: 40,
@@ -26,21 +26,28 @@ export const CARD_PAN = {
 export type CardOutcome = 'right' | 'left' | 'back';
 
 /**
+ * What a card does on a side (today-pile design D1): it goes off, it acts and comes back to its place, or
+ * nothing, and it does not move there.
+ */
+export type CardWay = 'leaves' | 'stays' | null;
+export type CardWays = { right: CardWay; left: CardWay };
+
+/**
  * What a card let go at `dx` points of its place does, the finger having moved it by `moved`, at
  * `speed` points a second, on a screen of this `width`. It goes past the third, or thrown the way it
  * was moving. The last movement wins: called back, it comes back from anywhere, and so does a card
- * caught far from its place and moved towards it. `goesLeft`: a card may have nothing to do there.
+ * caught far from its place and moved towards it. On a side where it has nothing to do, it comes back.
  */
 export function outcomeOf(
   dx: number,
   moved: number,
   speed: number,
   width: number,
-  goesLeft: boolean,
+  ways: CardWays,
 ): CardOutcome {
   'worklet';
   const distance = Math.abs(dx);
-  if (distance === 0 || dx * moved < 0 || (dx < 0 && !goesLeft)) {
+  if (distance === 0 || dx * moved < 0 || (dx > 0 ? ways.right : ways.left) === null) {
     return 'back';
   }
   const outwards = dx > 0 ? speed : -speed;
@@ -55,23 +62,28 @@ export function outcomeOf(
 }
 
 /**
- * Where a card is for a finger that took it `finger` points away. On the left, past the third, it
- * resists: it opens a sheet there and never leaves.
+ * Where a card is for a finger that took it `finger` points away. On a side where it stays, past the
+ * third, it resists: it does something there and never leaves.
  */
-export function heldAt(finger: number, width: number, goesLeft: boolean): number {
+export function heldAt(finger: number, width: number, ways: CardWays): number {
   'worklet';
-  const third = width * CARD_PAN.share;
-  if (finger >= -third) {
-    return goesLeft ? finger : Math.max(0, finger);
+  const way = finger > 0 ? ways.right : ways.left;
+  if (way === null) {
+    return 0;
   }
-  return goesLeft ? -third + (finger + third) * CARD_PAN.resistance : 0;
+  const beyond = Math.abs(finger) - width * CARD_PAN.share;
+  return way === 'leaves' || beyond <= 0
+    ? finger
+    : finger - Math.sign(finger) * beyond * (1 - CARD_PAN.resistance);
 }
 
 /** The other way round, for a card taken again where it is: it must not jump. */
-export function takenAt(place: number, width: number): number {
+export function takenAt(place: number, width: number, ways: CardWays): number {
   'worklet';
-  const third = width * CARD_PAN.share;
-  return place >= -third ? place : -third + (place + third) / CARD_PAN.resistance;
+  const beyond = Math.abs(place) - width * CARD_PAN.share;
+  return (place > 0 ? ways.right : ways.left) !== 'stays' || beyond <= 0
+    ? place
+    : place + Math.sign(place) * beyond * (1 / CARD_PAN.resistance - 1);
 }
 
 /** How much a card turns at `dx` points of its place, in degrees. */

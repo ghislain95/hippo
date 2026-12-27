@@ -4,6 +4,10 @@ import { AccessibilityInfo, StyleSheet } from 'react-native';
 import * as ReactNative from 'react-native';
 
 import { drawnStyle, givenAnimation, resetReducedMotion } from '@/testing/motion';
+// What Aujourd'hui, mounted under the library, gives to the bricks of the shelves.
+import '@/features/today/usePageScroll';
+import '@/ui/art/InkThread';
+import '@/ui/motion/ElasticReveal';
 import './Shore';
 
 // After what is above, which has the real engine by then: `renderApp` loads a library that puts the

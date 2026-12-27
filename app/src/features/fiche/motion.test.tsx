@@ -228,12 +228,13 @@ describe('The cover of a fiche fills the width and follows the scroll', () => {
   test('The cover still stretches in a fiche opened by a push', async () => {
     mockPulled = 50;
     const cut = () => styleOf(screen.getByTestId('cover-frame', hidden));
-    const [touched, chosen, listed] = ['Un', 'Deux', 'Trois'].map((title) =>
+    // The last one is the newest, in front of the pile; opened, it leaves its place to the one before.
+    const [listed, chosen, touched] = ['Un', 'Deux', 'Trois'].map((title) =>
       aFiche(genericExample(), { title, cover: aCover('C1') }),
     );
     const app = await renderApp({ ...accepted, content: { items: [touched!, chosen!, listed!] } });
 
-    await press(inTab('today').getByRole('button', { name: /^Un, / }));
+    await press(inTab('today').getByRole('button', { name: /^Trois, / }));
     expect(app.pathname()).toBe(`/item/${touched!.id}`);
     expect(cut()).not.toHaveProperty('transform');
     await goBack();
@@ -244,7 +245,7 @@ describe('The cover of a fiche fills the width and follows the scroll', () => {
     await goBack();
 
     await openList({ kind: 'all' });
-    await press(inLibraryList().getByRole('button', { name: /^Trois, / }));
+    await press(inLibraryList().getByRole('button', { name: /^Un, / }));
     expect(app.pathname()).toBe(`/item/${listed!.id}`);
     expect(cut()).toHaveProperty('transform');
     expect(grownScreens()).toEqual([`/item/${touched!.id}`]);

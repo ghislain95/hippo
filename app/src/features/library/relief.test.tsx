@@ -9,10 +9,8 @@ import { styleOf } from '@/testing/renderApp';
 
 import { anItem } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import { DEFAULT_GESTURES } from '@/features/offline/useGestures';
 import { BudgetAlert } from '@/features/settings/BudgetAlert';
 import { ForgottenBlock } from '@/features/today/ForgottenBlock';
-import { ItemCard } from '@/features/today/ItemCard';
 import { ResumeCard } from '@/features/today/ResumeCard';
 import { holdPress, takeByScroll, wait } from '@/testing/press';
 import { layersOf, levelOf, raisedIn } from '@/testing/relief';
@@ -39,7 +37,6 @@ const COUNTS = { all: 3, toRead: 3, inProgress: 1, pinned: 0, unsorted: 2 };
 const showAll = () =>
   showEntries({ items: [anItem({ title: 'Le pain au levain' })] }, (entry) => (
     <>
-      <ItemCard entry={entry} gestures={DEFAULT_GESTURES.item} reducedMotion={false} />
       <ResumeCard entry={entry} reducedMotion={false} />
       <ForgottenBlock entry={entry} now={Date.parse('2026-12-07T10:00:00Z')} />
       <CategoryTile
@@ -58,14 +55,15 @@ const showAll = () =>
     </>
   ));
 
-/** What holds a card that swipes: that of « À lire », then « Reprendre la lecture ». */
-const swipeRows = () => screen.getAllByTestId('swipe-row');
-
 /** What is pressed, by what casts its shadow, and its level. */
 const surfaces = () =>
   [
-    [screen.getByTestId('reading-card'), swipeRows()[0]!, 'card'],
-    [screen.getByRole('button', { name: /^Reprendre la lecture/ }), swipeRows()[1]!, 'card'],
+    // In what holds a card that swipes.
+    [
+      screen.getByRole('button', { name: /^Reprendre la lecture/ }),
+      screen.getByTestId('swipe-row'),
+      'card',
+    ],
     [screen.getByTestId('forgotten-card'), null, 'card'],
     [screen.getByTestId('tile'), null, 'card'],
     [screen.getByRole('button', { name: /^À lire, / }), null, 'row'],
@@ -119,18 +117,19 @@ describe('What is pressed goes down one level', () => {
   });
 
   test('A swiped card keeps its shadow', async () => {
-    await showEntries({ items: [anItem({ title: 'Le pain au levain' })] }, (entry) => (
-      <ItemCard entry={entry} gestures={DEFAULT_GESTURES.item} reducedMotion={false} />
+    const item = anItem({ read_status: 'in_progress', read_progress: 0.4 });
+    await showEntries({ items: [item] }, (entry) => (
+      <ResumeCard entry={entry} reducedMotion={false} />
     ));
-    const card = screen.getByTestId('reading-card');
+    const card = screen.getByRole('button', { name: /^Reprendre la lecture/ });
     const row = screen.getByTestId('swipe-row');
     const before = layersOf(row);
     expect(before).toHaveLength(1);
     // Round as the card: the shadow is around its place.
     expect(styleOf(row)).toMatchObject({ borderRadius: styleOf(card).borderRadius });
 
-    expect(await startSwipe(card, 'right', 0.2)).toBe(true);
-    expect(offsetOf(card)).toBeGreaterThan(0);
+    expect(await startSwipe(card, 'left', 0.2)).toBe(true);
+    expect(offsetOf(card)).toBeLessThan(0);
     expect(underSwipe()).not.toBeNull();
     expect(raisedIn(row)).toEqual([row]);
     expect(layersOf(row)).toEqual(before);
@@ -138,6 +137,6 @@ describe('What is pressed goes down one level', () => {
     await releaseSwipe();
     expect(raisedIn(row)).toEqual([row]);
     expect(layersOf(row)).toEqual(before);
-    expect(within(row).getByTestId('reading-card')).toBe(card);
+    expect(within(row).getByRole('button', { name: /^Reprendre la lecture/ })).toBe(card);
   });
 });

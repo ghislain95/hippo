@@ -32,7 +32,7 @@ import {
 import { offsetOf, startSwipe } from '@/testing/swipe';
 import tokens from '@/ui/theme/tokens.json';
 
-import { queued, readingTitles } from './__fixtures__/reading';
+import { pileTitles, queued } from './__fixtures__/reading';
 
 const NOW = '2026-12-16T09:00:00+01:00';
 const DAY_MS = 86_400_000;
@@ -96,7 +96,7 @@ describe('An item forgotten comes back up', () => {
     // As many as « À lire » shows, all old enough.
     await show([40, 41, 42].map((days) => captured(days)));
 
-    expect(readingTitles()).toHaveLength(3);
+    expect(await pileTitles()).toHaveLength(3);
     expect(today().queryByTestId('today-forgotten', hidden)).toBeNull();
     expect(today().queryByText(HEADING, hidden)).toBeNull();
   });
@@ -114,9 +114,11 @@ describe('An item forgotten comes back up', () => {
 
     expect(shownTitle()).toBe(other);
     // Read, without a place to go back to: it is nowhere on the page.
-    expect(readingTitles()).not.toContain(first);
+    const pile = await pileTitles();
+    expect(pile).toHaveLength(5);
+    expect(pile).not.toContain(first);
     expect(today().queryByRole('button', { name: /^Reprendre la lecture/ })).toBeNull();
-    expect(readingTitles()).not.toContain(other);
+    expect(pile).not.toContain(other);
 
     await press(card());
     await settle();

@@ -15,10 +15,13 @@ import { drawnStyle } from '@/testing/motion';
 import { followNativeScroll } from '@/testing/nativeScroll';
 import { INK_LINE } from '@/ui/art/InkLine';
 import * as inkPattern from '@/ui/art/InkPattern';
+import { categoryPattern } from '@/ui/art/patternOf';
 import { CATEGORY_PALETTE } from '@/ui/categoryPalette';
 import { categoryFill, contrast } from '@/ui/colour';
 import * as headerIcons from '@/ui/headerIcon';
 import * as largeTitle from '@/ui/largeTitle';
+import '@/ui/art/InkThread';
+import '@/ui/motion/ElasticReveal';
 import '@/ui/motion/Odometer';
 
 import { act, fireEvent, screen, within } from 'expo-router/testing-library';
@@ -366,17 +369,17 @@ describe('The page of a category opens on a header in its colour', () => {
   });
 
   test('the line of the sync is under it, in the colours of the page', async () => {
-    await showPage();
+    await showPage(undefined, { server: (server) => server.answer(answers.noAnswer()) });
 
-    const line = page().getByText('À jour');
+    const line = page().getByText(/^Hors ligne/);
     expect(line).toBeVisible();
     expect(styleOf(line).color).toBe(tokens.colors.light.textMuted);
-    expect(within(header()).queryByText('À jour')).toBeNull();
+    expect(within(header()).queryByText(/^Hors ligne/)).toBeNull();
     const texts = readTexts(drawn('library-list')).map(textOf);
-    expect(texts.indexOf('À jour')).toBe(texts.indexOf('1 élément') + 1);
+    expect(texts[texts.indexOf('1 élément') + 1]).toMatch(/^Hors ligne/);
 
     await openList({ kind: 'all' });
-    expect(page().getByText('À jour')).toBeVisible();
+    expect(page().getByText(/^Hors ligne/)).toBeVisible();
   });
 
   test('its drawings are hidden from VoiceOver and take no touch', async () => {
@@ -744,6 +747,10 @@ describe('The bar is readable on the header and past it', () => {
       await setHeaderHeight(height);
     }
     expect(drawings).not.toHaveBeenCalled();
+    // Aujourd'hui, whose own bar is told its height too, draws its cards again; this page does not.
+    const header = categoryPattern(aRoot(ORANGE).id).id;
+    expect(curves.mock.calls.filter(([{ id }]) => id === header)).toEqual([]);
+    curves.mockClear();
     items.mockClear();
 
     const drawnAt: number[] = [];

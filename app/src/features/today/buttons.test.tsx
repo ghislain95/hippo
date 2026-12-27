@@ -1,4 +1,4 @@
-// The two buttons under each card of « À lire » (item-gestures, today-scene design D11), on the app's
+// The buttons under the pile of « À lire » (item-gestures, today-pile design D4), on the app's
 // real routes, a real copy and a real queue; every title is fictitious.
 import { fireEvent, within } from 'expo-router/testing-library';
 import { AccessibilityInfo, useColorScheme } from 'react-native';
@@ -9,6 +9,7 @@ import { anItem } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import type { ItemGestureAction } from '@/features/offline/useGestures';
 import { writeAnswers } from '@/testing/fakeWrites';
+import { letGo, takeCard } from '@/testing/pan';
 import {
   actionsOf,
   chooseAction,
@@ -20,7 +21,6 @@ import {
   styleOf,
   textOf,
 } from '@/testing/renderApp';
-import { liftSwipe, releaseSwipe, startSwipe } from '@/testing/swipe';
 import { contrast } from '@/ui/colour';
 import tokens from '@/ui/theme/tokens.json';
 
@@ -28,10 +28,15 @@ import {
   buttonsRow,
   buttonUnder,
   cardOf,
+  frontTitle,
   hidden,
   items,
+  nextTitle,
+  pileTitles,
+  placeShown,
+  pressNext,
   queued,
-  readingTitles,
+  sideWord,
   touch,
   unanswered,
   wordsUnder,
@@ -80,8 +85,8 @@ describe('Two buttons under a card do what its swipes do', () => {
 
     await touch(buttonUnder('Élément 1', 'Lu'));
 
-    expect(readingTitles()).toEqual([2, 3, 4, 5, 6].map((n) => `Élément ${n}`));
-    expect(today().queryAllByTestId('card-buttons', hidden)).toHaveLength(5);
+    expect([frontTitle(), nextTitle()]).toEqual(['Élément 2', 'Élément 3']);
+    expect(wordsUnder('Élément 2')).toEqual(['Lu', 'Épingler']);
     expect(toastText()).toBe('Lu.');
     expect(await queued(app)).toEqual([
       { itemId: six[0]!.id, kind: 'reading', body: { read_status: 'read' } },
@@ -89,9 +94,10 @@ describe('Two buttons under a card do what its swipes do', () => {
     expect(app.pathname()).toBe('/');
     // With its « Annuler », as after the swipe.
     await settle(400);
+    expect(await pileTitles()).toEqual([2, 3, 4, 5, 6].map((n) => `Élément ${n}`));
     await pressUndo();
     await settle();
-    expect(readingTitles()[0]).toBe('Élément 1');
+    expect(frontTitle()).toBe('Élément 1');
   });
 
   test('The second button does what the swipe to the left does', async () => {
@@ -102,7 +108,7 @@ describe('Two buttons under a card do what its swipes do', () => {
     // Its own state is seen on it.
     const pinned = buttonUnder('Élément 1', 'Ne plus épingler');
     expect(symbolsIn(pinned)).toEqual([{ name: 'pin.fill', tintColor: light.accent }]);
-    expect(readingTitles()).toEqual(['Élément 1', 'Élément 2']);
+    expect([frontTitle(), nextTitle()]).toEqual(['Élément 1', 'Élément 2']);
     expect(toastText()).toBe('Épinglé.');
 
     await settle(1_000);
@@ -126,8 +132,26 @@ describe('Two buttons under a card do what its swipes do', () => {
       itemGestures: { right: 'none', left: 'none' },
       ...unanswered,
     });
-    expect(readingTitles()).toEqual(['Élément 1']);
     expect(buttonsRow('Élément 1')).toBeNull();
+  });
+
+  test('the place is there without them, on the trailing side', async () => {
+    await renderApp({
+      content: { items: items(2) },
+      itemGestures: { right: 'none', left: 'none' },
+      ...unanswered,
+    });
+
+    expect([wordsUnder('Élément 1'), placeShown()]).toEqual([[], '1 sur 2']);
+    expect(styleOf(today().getByTestId('reading-next', hidden)).marginLeft).toBe('auto');
+  });
+
+  test('The buttons are there once', async () => {
+    await renderApp({ content: { items: items(5) }, ...unanswered });
+
+    expect(today().getAllByTestId('card-buttons', hidden)).toHaveLength(1);
+    expect(within(block()).getAllByText('Lu', hidden)).toHaveLength(2);
+    expect(wordsUnder('Élément 1')).toEqual(['Lu', 'Épingler']);
   });
 
   test('The buttons follow the setting chosen on the other iPhone', async () => {
@@ -137,10 +161,9 @@ describe('Two buttons under a card do what its swipes do', () => {
       ...unanswered,
     });
 
-    expect(readingTitles()).toHaveLength(2);
-    for (const title of readingTitles()) {
-      expect(wordsUnder(title)).toEqual(['Épingler', 'Corriger']);
-    }
+    expect(wordsUnder('Élément 1')).toEqual(['Épingler', 'Corriger']);
+    await pressNext();
+    expect(wordsUnder('Élément 2')).toEqual(['Épingler', 'Corriger']);
   });
 
   test('« Annuler » brings back a card read by its button', async () => {
@@ -148,16 +171,16 @@ describe('Two buttons under a card do what its swipes do', () => {
     const app = await renderApp({ content: { items: two }, ...unanswered });
 
     await touch(buttonUnder('Élément 1', 'Lu'), 500);
-    expect(readingTitles()).toEqual(['Élément 2']);
+    expect([frontTitle(), placeShown()]).toEqual(['Élément 2', null]);
     await pressUndo();
     await settle();
 
-    expect(readingTitles()).toEqual(['Élément 1', 'Élément 2']);
+    expect([frontTitle(), nextTitle()]).toEqual(['Élément 1', 'Élément 2']);
     expect(wordsUnder('Élément 1')).toEqual(['Lu', 'Épingler']);
 
     await settle(1_000);
     await touch(buttonUnder('Élément 1', 'Lu'));
-    expect(readingTitles()).toEqual(['Élément 2']);
+    expect([frontTitle(), placeShown()]).toEqual(['Élément 2', null]);
     expect((await queued(app)).at(-1)).toEqual({
       itemId: two[0]!.id,
       kind: 'reading',
@@ -194,36 +217,37 @@ describe('Two buttons under a card do what its swipes do', () => {
       app.server.itemGestures.kept = { right, left };
       await app.syncs({});
     };
-    const onEveryCard = (words: string[]) =>
-      expect(readingTitles().map(wordsUnder)).toEqual(readingTitles().map(() => words));
+    const shown = (title: string, words: string[]) => {
+      expect(frontTitle()).toBe(title);
+      expect(wordsUnder(title)).toEqual(words);
+    };
     /** Presses a button of the first card by its side, whatever its word. */
     const pressFirst = async (side: 0 | 1) => {
-      const [title] = readingTitles();
-      const button = within(buttonsRow(title!)!).getAllByRole('button', hidden)[side];
+      const button = within(buttonsRow(frontTitle()!)!).getAllByRole('button', hidden)[side];
       await touch(button!);
       await settle(1_000);
     };
-    onEveryCard(['Lu', 'Lu']);
+    shown('Élément 1', ['Lu', 'Lu']);
     // The second one reads as the first does.
     await pressFirst(1);
-    expect(readingTitles()[0]).toBe('Élément 2');
+    shown('Élément 2', ['Lu', 'Lu']);
 
     await setTo('pin', 'read');
-    onEveryCard(['Épingler', 'Lu']);
+    shown('Élément 2', ['Épingler', 'Lu']);
     await pressFirst(0);
-    expect([readingTitles()[0], isPinned('Élément 2')]).toEqual(['Élément 2', true]);
+    shown('Élément 2', ['Ne plus épingler', 'Lu']);
     await pressFirst(1);
-    expect(readingTitles()[0]).toBe('Élément 3');
+    shown('Élément 3', ['Épingler', 'Lu']);
 
     await setTo('pin', 'pin');
-    onEveryCard(['Épingler', 'Épingler']);
+    shown('Élément 3', ['Épingler', 'Épingler']);
     await setTo('pin', 'none');
-    onEveryCard(['Épingler']);
+    shown('Élément 3', ['Épingler']);
     await pressFirst(0);
-    expect([readingTitles()[0], isPinned('Élément 3')]).toEqual(['Élément 3', true]);
+    shown('Élément 3', ['Ne plus épingler']);
 
     await setTo('none', 'none');
-    expect(readingTitles().map(buttonsRow)).toEqual(readingTitles().map(() => null));
+    shown('Élément 3', []);
     expect((await queued(app)).map(({ itemId, body }) => [itemId, body])).toEqual([
       [six[0]!.id, { read_status: 'read' }],
       [six[1]!.id, { is_pinned: true }],
@@ -235,26 +259,20 @@ describe('Two buttons under a card do what its swipes do', () => {
   test.each([
     [{ right: 'read', left: 'pin' }, ['checkmark.circle', 'pin']],
     [{ right: 'annotate', left: 'correct' }, null],
-  ] as const)('each shows the icon and the word of its swipe: %o', async (itemGestures, known) => {
+  ] as const)('each shows its icon and the word of its swipe: %o', async (itemGestures, known) => {
     await renderApp({ content: { items: items(1) }, itemGestures, ...unanswered });
     const shown = wordsUnder('Élément 1').map((word) => ({
       word,
       icons: symbolsIn(buttonUnder('Élément 1', word)),
     }));
 
-    const swiped = [];
-    for (const side of ['right', 'left'] as const) {
-      await startSwipe(cardOf('Élément 1'), side, 0.2);
-      const under = today().getByTestId('swipe-background', hidden);
-      swiped.push({
-        word: textOf(under),
-        icons: symbolsIn(under).map(({ name }) => ({ name, tintColor: light.textMuted })),
-      });
-      await releaseSwipe();
-      await settle(1_000);
+    expect(shown.map(({ word }) => word)).toEqual([
+      sideWord('right')?.word,
+      sideWord('left')?.word,
+    ]);
+    for (const { icons } of shown) {
+      expect(icons).toEqual([{ name: expect.any(String), tintColor: light.textMuted }]);
     }
-
-    expect(shown).toEqual(swiped);
     if (known !== null) {
       expect(shown.map(({ icons }) => icons[0]?.name)).toEqual(known);
     }
@@ -268,13 +286,14 @@ describe('Two buttons under a card do what its swipes do', () => {
       const [first, second] = [items(1)[0]!, items(2, { is_pinned: true })[1]!];
       await renderApp({ content: { items: [first, second] }, ...unanswered });
 
-      // Against their card, and apart from the next one, as far as two cards were without them.
-      expect(styleOf(today().getByTestId('reading-cards', hidden)).gap).toBe(tokens.spacing.md);
-      // The large card, then one of the others: their texts do not have the same inner margin.
+      // Against their card, whose text the first icon is under.
       for (const [title, icon] of [
         ['Élément 1', { name: 'pin', tintColor: colours.textMuted }],
         ['Élément 2', { name: 'pin.fill', tintColor: colours.accent }],
       ] as const) {
+        if (frontTitle() !== title) {
+          await pressNext();
+        }
         const row = styleOf(buttonsRow(title)!);
         expect([row.marginTop, row.paddingTop, row.gap, row.rowGap]).toEqual([
           undefined,
@@ -325,18 +344,14 @@ describe('Two buttons under a card do what its swipes do', () => {
   test('they are out of what slides and of what opens the item', async () => {
     const app = await renderApp({ content: { items: items(2) }, ...unanswered });
 
-    for (const title of readingTitles()) {
-      const row = buttonsRow(title)!;
-      const around = [];
-      for (let view = row.parent; view !== null; view = view.parent) {
-        around.push(view.props.testID);
-      }
-      expect(around).toContain('reading-part');
-      expect(around).not.toContain('swipe-row');
-      expect(around).not.toContain('reading-card');
-      expect(within(cardOf(title)).queryAllByRole('button', hidden)).toEqual([]);
+    const around = [];
+    for (let view = buttonsRow('Élément 1')!.parent; view !== null; view = view.parent) {
+      around.push(view.props.testID);
     }
-    await touch(buttonUnder('Élément 2', 'Épingler'));
+    expect(around).toContain('reading-part');
+    expect(around).not.toContain('reading-deck');
+    expect(within(cardOf('Élément 1')).queryAllByRole('button', hidden)).toEqual([]);
+    await touch(buttonUnder('Élément 1', 'Épingler'));
     expect(app.pathname()).toBe('/');
   });
 });
@@ -347,18 +362,29 @@ describe('A second touch on a button does nothing', () => {
     const app = await renderApp({ content: { items: three }, ...unanswered });
 
     await touch(buttonUnder('Élément 1', 'Lu'), 200);
-    expect(readingTitles()).toEqual(['Élément 2', 'Élément 3']);
+    expect([frontTitle(), nextTitle()]).toEqual(['Élément 2', 'Élément 3']);
     await touch(buttonUnder('Élément 2', 'Lu'), 0);
     await touch(cardOf('Élément 2'), 0);
 
-    expect(readingTitles()).toEqual(['Élément 2', 'Élément 3']);
+    expect([frontTitle(), nextTitle()]).toEqual(['Élément 2', 'Élément 3']);
     expect(app.pathname()).toBe('/');
     expect(await queued(app)).toHaveLength(1);
 
     await settle(1_000);
     await touch(buttonUnder('Élément 2', 'Lu'));
-    expect(readingTitles()).toEqual(['Élément 3']);
+    expect([frontTitle(), nextTitle()]).toEqual(['Élément 3', null]);
     expect((await queued(app)).map(({ itemId }) => itemId)).toEqual([three[0]!.id, three[1]!.id]);
+  });
+
+  test('« Suivante » touched twice passes two cards', async () => {
+    const app = await renderApp({ content: { items: items(4) }, ...unanswered });
+    const next = () => touch(today().getByTestId('reading-next', hidden));
+
+    await next();
+    await next();
+
+    expect([frontTitle(), placeShown()]).toEqual(['Élément 3', '3 sur 4']);
+    expect(await queued(app)).toEqual([]);
   });
 
   test('« Épingler » touched twice pins the item', async () => {
@@ -417,8 +443,8 @@ describe('A second touch on a button does nothing', () => {
     async (way) => {
       await renderApp({ content: { items: items(1) }, ...unanswered });
       if (way === 'a swipe') {
-        await startSwipe(cardOf('Élément 1'), 'left', 0.5);
-        await liftSwipe();
+        await takeCard(-0.5);
+        await letGo();
       } else if (way === 'the menu') {
         await chooseInMenu('Élément 1', 'Épingler');
       } else {
@@ -454,15 +480,18 @@ describe('A second touch on a button does nothing', () => {
     await renderApp({ content: { items: items(4) }, ...unanswered });
     const taken = () => block().props.pointerEvents ?? 'auto';
 
-    await startSwipe(cardOf('Élément 1'), 'left', 0.5);
-    await liftSwipe();
+    await takeCard(-0.5);
+    await letGo();
     await settle(50);
     expect(isPinned('Élément 1')).toBe(true);
     expect(taken()).toBe('auto');
     await settle(1_000);
+    await pressNext();
+    expect(taken()).toBe('auto');
     await chooseInMenu('Élément 2', 'Épingler');
     expect(isPinned('Élément 2')).toBe(true);
     expect(taken()).toBe('auto');
+    await pressNext();
     await chooseAction(cardOf('Élément 3'), 'Épingler');
     expect(taken()).toBe('auto');
     await settle();
@@ -470,27 +499,28 @@ describe('A second touch on a button does nothing', () => {
   });
 });
 
-describe('VoiceOver reaches every action of a card without a swipe', () => {
+describe('VoiceOver reads the card in front and reaches its actions', () => {
   test('The buttons under a card add nothing for VoiceOver', async () => {
     await renderApp({ content: { items: items(2) }, ...unanswered });
 
-    const read = within(block())
-      .getAllByRole(/^(header|button)$/)
-      .map((element) => String(element.props.accessibilityLabel ?? textOf(element)).split(',')[0]);
-    expect(read).toEqual(['À lire', 'Tout voir (2)', 'Élément 1', 'Élément 2']);
-    for (const title of readingTitles()) {
-      expect(actionsOf(cardOf(title))).toEqual([
-        'Épingler',
-        'Annoter',
-        'Marquer comme lu',
-        'Corriger…',
-      ]);
-      const { accessibilityElementsHidden, importantForAccessibility } = buttonsRow(title)!.props;
-      expect([accessibilityElementsHidden, importantForAccessibility]).toEqual([
-        true,
-        'no-hide-descendants',
-      ]);
-    }
+    const read = within(block()).getAllByRole(/^(header|button)$/);
+    expect(
+      read.map((one) => String(one.props.accessibilityLabel ?? textOf(one)).split(',')[0]),
+    ).toEqual(['À lire', 'Tout voir (2)', 'Élément 1']);
+    expect(cardOf('Élément 1').props.accessibilityValue).toEqual({ text: '1 sur 2' });
+    expect(actionsOf(cardOf('Élément 1'))).toEqual([
+      'Épingler',
+      'Annoter',
+      'Marquer comme lu',
+      'Corriger…',
+      'Suivante',
+    ]);
+    const { accessibilityElementsHidden, importantForAccessibility } =
+      buttonsRow('Élément 1')!.props;
+    expect([accessibilityElementsHidden, importantForAccessibility]).toEqual([
+      true,
+      'no-hide-descendants',
+    ]);
   });
 });
 

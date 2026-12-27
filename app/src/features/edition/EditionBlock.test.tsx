@@ -686,14 +686,13 @@ describe('The previous mornings stay readable', () => {
     expect(marksSent(app)).toEqual([]);
   });
 
-  test('the line stays in the margins at the largest text size', async () => {
+  test('the tile stays in the margins at the largest text size', async () => {
     await setFontScale(3.1);
     await showEdition([anEdition(DAY), anEdition('2026-12-15')]);
 
     // Jest measures nothing: the text must give way, or the row is as wide as its whole text.
-    const line = today().getByRole('button', { name: PAST });
-    expect(styleOf(line).maxWidth).toBe('100%');
-    expect(styleOf(within(line).getByText(PAST)).flexShrink).toBe(1);
+    const tile = today().getByRole('button', { name: PAST });
+    expect(styleOf(within(tile).getByText(PAST)).flex).toBe(1);
   });
 
   test("Yesterday's edition shown is not a previous morning", async () => {

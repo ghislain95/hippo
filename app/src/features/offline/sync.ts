@@ -93,6 +93,8 @@ export type SyncState = {
   itemsReceived?: number;
   /** When the last sync succeeded, in milliseconds since the Unix epoch. */
   lastSuccessMs: number | null;
+  /** While syncing or resyncing: when it started (`performance.now`), and what the copy was worth then. */
+  run?: { startedAt: number; before: SyncState };
 };
 
 /** What the copy remembers of its syncs. */
@@ -195,7 +197,6 @@ export class SyncEngine {
   private readonly now: () => number;
   private readonly timeoutMs: number;
   private state: SyncState = { kind: 'never', lastSuccessMs: null };
-  private started = false;
   private readonly listeners = new Set<() => void>();
   private readonly appliedListeners = new Set<() => void>();
   private opened: Promise<Stores | null> | null = null;
@@ -307,12 +308,6 @@ export class SyncEngine {
       this.listeners.delete(listener);
     };
   };
-
-  /**
-   * Whether a sync has started since the launch: until then, « up to date » only tells what the
-   * copy remembered (library design D5).
-   */
-  hasStarted = (): boolean => this.started;
 
   /**
    * Called when the visible copy changed: after an incremental page that holds rows and at the
@@ -920,6 +915,7 @@ export class SyncEngine {
     let restarted = false;
     let rows = 0;
     let items = 0;
+    const said = { startedAt: performance.now(), before: resting };
     // A full sync that will replace a copy already synced is a full resync, whether it starts
     // after a refused token or resumes one cut before (D10).
     const progress = () =>
@@ -928,8 +924,8 @@ export class SyncEngine {
         rowsReceived: rows,
         itemsReceived: items,
         lastSuccessMs,
+        run: said,
       });
-    this.started = true;
     progress();
 
     for (;;) {

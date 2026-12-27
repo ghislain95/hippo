@@ -3,6 +3,7 @@
 import { screen } from 'expo-router/testing-library';
 
 import { anItem } from '@/features/offline/__fixtures__/builders';
+import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { statsAnswers } from '@/testing/fakeStats';
 import { headerTitles, inTab, press, renderApp, textOf } from '@/testing/renderApp';
@@ -23,6 +24,7 @@ describe("Aujourd'hui alerts when the budget is reached", () => {
       content: { items: [anItem({ title: 'Élément 1' })] },
       stats: statsAnswers.stats({ budget_reached: true }),
       now: '2026-12-07T10:00:00+01:00',
+      server: (server) => server.answer(answers.noAnswer()),
     });
 
     const alert = budgetAlert();
@@ -33,9 +35,9 @@ describe("Aujourd'hui alerts when the budget is reached", () => {
     );
     // Under the sync line, above the blocks.
     const order = today()
-      .getAllByText(new RegExp(`^(${ALERT_TITLE}|À lire)$|^À jour`))
+      .getAllByText(new RegExp(`^(${ALERT_TITLE}|À lire)$|^Hors ligne`))
       .map(textOf)
-      .map((text) => (text.startsWith('À jour') ? 'sync' : text));
+      .map((text) => (text.startsWith('Hors ligne') ? 'sync' : text));
     expect(order).toEqual(['sync', ALERT_TITLE, 'À lire']);
   });
 

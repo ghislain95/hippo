@@ -3,9 +3,11 @@ import { Image, StyleSheet, View, type ImageRequireSource } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useDerivedValue,
+  useSharedValue,
   type SharedValue,
 } from 'react-native-reanimated';
 
+import { useSlack } from '@/ui/motion/elastic';
 import { usePlaceInPage } from '@/ui/motion/Reveal';
 import type { ScrollDistance } from '@/ui/motion/scroll';
 import { drawnOf, THREAD } from '@/ui/motion/thread';
@@ -37,7 +39,10 @@ export type Thread = {
 
 const ThreadContext = createContext<Thread | null>(null);
 
-/** Around the blocks of a page that the ink thread links, in its `RevealScope`; without it, none does. */
+/**
+ * Around the blocks of a page that the ink thread links, in its `RevealScope`; without it, none does. Its
+ * rooms (`ThreadGap`) have to be in an `ElasticPage` too.
+ */
 export const ThreadScope = ThreadContext.Provider;
 
 type GapProps = {
@@ -47,7 +52,8 @@ type GapProps = {
 
 /**
  * The room between two blocks of a page where the ink thread crosses it (living-today design D6), the
- * more the page is scrolled, with the mascot at its tip. Right between the two, in their column. Outside
+ * more the page is scrolled, with the mascot at its tip. Right between the two, in their column: a fast
+ * scroll moves it as it does them (today-pile design D7). Outside
  * a `ThreadScope` and at the accessibility text sizes it is not there: the blocks keep their distance.
  */
 export const ThreadGap = memo(function ThreadGap({ gap }: GapProps) {
@@ -62,7 +68,19 @@ function Room({ thread, gap }: GapProps & { thread: Thread }) {
   const { top, rank, onLayout } = usePlaceInPage();
   // Drawn to the right. The first one goes to the left, from where the mascot of the scene went under;
   // then each starts on the side where the one above it ended.
-  const side = useAnimatedStyle(() => ({ transform: [{ scaleX: rank.get() % 2 === 0 ? -1 : 1 }] }));
+  const height = useSharedValue(THREAD.height);
+  const slack = useSlack({ top, height });
+  // What is above the first one stays: up, it is what the room holds that goes with the block under it, cut
+  // at the top of the room.
+  const room = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: rank.get() === 0 ? Math.max(slack.get(), 0) : slack.get() },
+      { scaleX: rank.get() % 2 === 0 ? -1 : 1 },
+    ],
+  }));
+  const held = useAnimatedStyle(() => ({
+    transform: [{ translateY: rank.get() === 0 ? Math.min(slack.get(), 0) : 0 }],
+  }));
   const page = colors.background;
   return (
     <Animated.View
@@ -76,10 +94,10 @@ function Room({ thread, gap }: GapProps & { thread: Thread }) {
         styles.room,
         // From one block to the other, and from one edge of the screen to the other.
         { marginVertical: -spacing[gap], marginHorizontal: -spacing.lg },
-        side,
+        room,
       ]}
     >
-      <View testID="thread-room" collapsable={false} style={styles.whole}>
+      <Animated.View testID="thread-room" collapsable={false} style={[styles.whole, held]}>
         {reducedMotion ? (
           <Crossing />
         ) : (
@@ -98,7 +116,7 @@ function Room({ thread, gap }: GapProps & { thread: Thread }) {
             },
           ]}
         />
-      </View>
+      </Animated.View>
     </Animated.View>
   );
 }

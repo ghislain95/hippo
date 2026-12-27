@@ -11,6 +11,7 @@ import '@/features/today/scene/TodayScene';
 import '@/features/today/usePageScroll';
 import '@/ui/art/InkStroke';
 import '@/ui/art/InkThread';
+import '@/ui/motion/ElasticReveal';
 import '@/ui/motion/CardDeck';
 import { HELD_LIGHT } from '@/ui/motion/HeldLight';
 import '@/ui/motion/Pressable';
@@ -32,6 +33,7 @@ import { categoryFill, contrast } from '@/ui/colour';
 import { themeFor } from '@/ui/theme/theme';
 
 import {
+  inDeck,
   at,
   copyWithBlock,
   itemCard,
@@ -83,7 +85,7 @@ type Host = ReturnType<typeof screen.getByTestId>;
 
 /** The card in front, whole. */
 const front = () =>
-  screen
+  inDeck()
     .getAllByTestId(/^card:/, hidden)
     .find(({ props }) => props.pointerEvents === 'auto') as Host;
 const inFront = (testID: string) => within(front()).getByTestId(testID, hidden);
@@ -220,16 +222,18 @@ describe('Three levels of ink raise what opens on a page', () => {
       /** The card in front, then the next one. */
       const levels = () =>
         [0, 1].map((index) => {
-          const card = screen.getAllByTestId(/^card:/, hidden).at(-1 - index)!;
+          const card = inDeck()
+            .getAllByTestId(/^card:/, hidden)
+            .at(-1 - index)!;
           const raised = raisedIn(card).filter((host) => (drawnStyle(host).opacity ?? 1) > 0);
           return raised.map((host) => [levelOf(host, scheme), layersOf(host).length]);
         });
 
       expect(levels()).toEqual([[['card', 1]], [['card', 1]]]);
       // The one behind is cut to the size of the one in front, inside its shadow.
-      const [behind] = screen.getAllByTestId(/^card:/, hidden);
+      const [behind] = inDeck().getAllByTestId(/^card:/, hidden);
       expect(styleOf(behind!).overflow).toBeUndefined();
-      expect(raisedIn(screen.getByTestId('deck-edge', hidden))).toEqual([]);
+      expect(raisedIn(inDeck().getByTestId('deck-edge', hidden))).toEqual([]);
 
       // The next one keeps it in front.
       await pressCard('Bien rangé');

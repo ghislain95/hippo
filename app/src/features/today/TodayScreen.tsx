@@ -6,6 +6,7 @@ import { ToSendBlock } from '@/features/capture/ToSendBlock';
 import { EditionBlock } from '@/features/edition/EditionBlock';
 import { isToRead } from '@/features/edition/stories';
 import { CopyGate } from '@/features/offline/CopyGate';
+import type { LibraryEntry } from '@/features/offline/queries';
 import { ResyncNotice } from '@/features/offline/ResyncNotice';
 import { SyncLine } from '@/features/offline/SyncLine';
 import { useCopyGate } from '@/features/offline/useCopyGate';
@@ -15,10 +16,12 @@ import { useStats } from '@/features/settings/useStats';
 import { StrokeScope } from '@/ui/art/InkStroke';
 import { ThreadGap, ThreadScope } from '@/ui/art/InkThread';
 import { formatToday, parisTime } from '@/ui/dates';
-import { Reveal, RevealScope } from '@/ui/motion/Reveal';
+import { ElasticPage, ElasticReveal } from '@/ui/motion/ElasticReveal';
+import { RevealScope } from '@/ui/motion/Reveal';
 import { Screen } from '@/ui/Screen';
 import { ScrollToTop } from '@/ui/ScrollToTop';
 import { StateMessage } from '@/ui/StateMessage';
+import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useBring } from '@/ui/useBring';
 import { useNow } from '@/ui/useNow';
 import { useStillWhileOpening } from '@/ui/useStillWhileOpening';
@@ -34,6 +37,8 @@ import { TodayScene } from './scene/TodayScene';
 import { usePageScroll } from './usePageScroll';
 import { useToday } from './useToday';
 
+const NONE: LibraryEntry[] = [];
+
 /**
  * Aujourd'hui, the screen the app opens on. Its scene says the review of the night when one waits
  * (RG-70); then come the captures to send (RG-06), the morning edition (RG-122), what there is to
@@ -41,7 +46,8 @@ import { useToday } from './useToday';
  * when it has nothing to show (RG-100, RG-101); « Rien à lire » looks at the two reading blocks and
  * at an edition to read. The budget alert reads the statistics (RG-81, settings design D3). An ink
  * thread links the blocks to read, in the rooms between them (living-today design D6), and a stroke is
- * drawn under their titles (touch-and-depth design D5). Laid over the page, the strip of sea that stays
+ * drawn under their titles (touch-and-depth design D5); a fast scroll stretches all that is under the first
+ * room (today-pile design D7). Laid over the page, the strip of sea that stays
  * at its top once the scene is passed.
  */
 export function TodayScreen() {
@@ -56,7 +62,9 @@ export function TodayScreen() {
   const screen = useRef<ScrollViewInstance>(null);
   // Without the edition, the reader would be left below the end of the page; only a press animates.
   const [back, setBack] = useState({ times: 0, animated: false });
-  const { scene, reveals, thread, strokes, screen: scrolled, settle } = usePageScroll();
+  const { scene, reveals, thread, page, screen: scrolled, settle } = usePageScroll();
+  // Without the rooms of the thread, the first block would go over what is above it.
+  const still = useAccessibilityTextSize();
   const { greets } = scene;
   const bring = useBring(screen, settle);
   const onFinished = useCallback(() => {
@@ -72,65 +80,76 @@ export function TodayScreen() {
   return (
     <RevealScope value={reveals}>
       <ThreadScope value={thread}>
-        <StrokeScope page={strokes}>
-          <SceneClock>
-            <Screen ref={screen} testID="today-screen" {...scrolled}>
-              <ScrollToTop screen={screen} when={back.times} animated={back.animated} />
-              <TodayScene
-                date={formatToday(now)}
-                text={
-                  gate === 'blank' ? undefined : gate === 'content' ? sceneText(today.value) : null
-                }
-                scroll={scene}
-              />
-              <SyncLine />
-              {stats?.budget_reached ? (
-                <BudgetAlert onPress={() => router.navigate('/settings')} />
-              ) : null}
-              {/* Outside the gate: a capture made before the first sync is shown too. */}
-              <ToSendBlock />
-              {gate !== 'content' ? (
-                <CopyGate gate={gate} />
-              ) : (
-                <>
-                  <ResyncNotice />
-                  {editions.value ? (
-                    <EditionBlock
-                      now={now}
-                      held={editions.value}
-                      onFinished={onFinished}
-                      onChanged={onChanged}
-                      bring={bring}
+        <StrokeScope page={page}>
+          <ElasticPage page={page} bar={scene.bar} still={still}>
+            <SceneClock>
+              <Screen ref={screen} testID="today-screen" {...scrolled}>
+                <ScrollToTop screen={screen} when={back.times} animated={back.animated} />
+                <TodayScene
+                  date={formatToday(now)}
+                  text={
+                    gate === 'blank'
+                      ? undefined
+                      : gate === 'content'
+                        ? sceneText(today.value)
+                        : null
+                  }
+                  scroll={scene}
+                />
+                <SyncLine />
+                {stats?.budget_reached ? (
+                  <BudgetAlert onPress={() => router.navigate('/settings')} />
+                ) : null}
+                {/* Outside the gate: a capture made before the first sync is shown too. */}
+                <ToSendBlock />
+                {gate !== 'content' ? (
+                  <CopyGate gate={gate} />
+                ) : (
+                  <>
+                    <ResyncNotice />
+                    {editions.value ? (
+                      <EditionBlock
+                        now={now}
+                        held={editions.value}
+                        onFinished={onFinished}
+                        onChanged={onChanged}
+                        bring={bring}
+                      />
+                    ) : null}
+                    <ResumeBlock entry={today.value?.resume ?? null} />
+                    <ReadingBlock
+                      entries={today.value?.reading ?? NONE}
+                      total={today.value?.toRead ?? 0}
+                      position={scene.position}
                     />
-                  ) : null}
-                  <ResumeBlock entry={today.value?.resume ?? null} />
-                  {today.value && today.value.reading.length > 0 ? (
-                    <>
-                      <ThreadGap gap="lg" />
-                      <ReadingBlock entries={today.value.reading} total={today.value.toRead} />
-                    </>
-                  ) : null}
-                  {today.value?.forgotten ? (
-                    <>
-                      <ThreadGap gap="lg" />
-                      <Reveal testID="today-forgotten">
-                        <ForgottenBlock entry={today.value.forgotten} now={now} />
-                      </Reveal>
-                    </>
-                  ) : null}
-                  {today.settled &&
-                  !today.value?.resume &&
-                  !today.value?.reading.length &&
-                  (editions.answered || editions.unavailable) &&
-                  !isToRead(editions.value?.edition ?? null) ? (
-                    <StateMessage icon="checkmark" title="Rien à lire" text={CAPTURE_EXPLANATION} />
-                  ) : null}
-                </>
-              )}
-            </Screen>
-            {/* After the page, which the native screen looks for first. */}
-            <SceneStrip scroll={scene} />
-          </SceneClock>
+                    {today.value?.forgotten ? (
+                      <>
+                        <ThreadGap gap="lg" />
+                        <ElasticReveal testID="today-forgotten">
+                          <ForgottenBlock entry={today.value.forgotten} now={now} />
+                        </ElasticReveal>
+                      </>
+                    ) : null}
+                    {today.settled &&
+                    !today.value?.resume &&
+                    !today.value?.reading.length &&
+                    (editions.answered || editions.unavailable) &&
+                    !isToRead(editions.value?.edition ?? null) ? (
+                      <ElasticReveal testID="today-empty" enters={false} onlyDown>
+                        <StateMessage
+                          icon="checkmark"
+                          title="Rien à lire"
+                          text={CAPTURE_EXPLANATION}
+                        />
+                      </ElasticReveal>
+                    ) : null}
+                  </>
+                )}
+              </Screen>
+              {/* After the page, which the native screen looks for first. */}
+              <SceneStrip scroll={scene} />
+            </SceneClock>
+          </ElasticPage>
         </StrokeScope>
       </ThreadScope>
     </RevealScope>

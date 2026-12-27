@@ -9,6 +9,7 @@ import '@/features/today/usePageScroll';
 import '@/ui/art/InkStroke';
 import '@/ui/art/InkThread';
 import '@/ui/motion/CardDeck';
+import '@/ui/motion/ElasticReveal';
 import '@/ui/motion/Pressable';
 import '@/ui/motion/TrackedScrollView';
 import '@/ui/Screen';

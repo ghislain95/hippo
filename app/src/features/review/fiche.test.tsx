@@ -57,6 +57,7 @@ import {
   cardShown,
   copyWithBlock,
   headerDone,
+  inDeck,
   itemCard,
   itemRow,
   MONDAY,
@@ -355,7 +356,7 @@ describe('A fiche opened from a card of the review can be settled there', () => 
     await openCard();
     /** The card in front of the review, under the fiche. */
     const under = () =>
-      screen
+      inDeck()
         .getAllByTestId(/^card:/, { includeHiddenElements: true })
         .filter((node) => node.props.pointerEvents === 'auto')
         .map((node) => String(node.props.testID));

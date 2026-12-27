@@ -6,12 +6,14 @@ import {
   useRef,
   useState,
   type ReactElement,
+  type ComponentProps,
   type ReactNode,
 } from 'react';
 import { StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withDecay,
   withSpring,
@@ -24,16 +26,16 @@ import { tick } from '@/ui/haptics';
 import { useShadow } from '@/ui/relief';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
-import type { TextColorName } from '@/ui/theme/theme';
+import type { ShadowLevel, TextColorName } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
-import { CARD_PAN, HOLD, leanTowards, tiltOf } from './cardPan';
+import { CARD_PAN, HOLD, leanTowards, tiltOf, type CardWay } from './cardPan';
 import { DeckEdge } from './DeckEdge';
 import { HoldScope, type Hold } from './held';
 import { movements, throwSpring, timingOf } from './movements';
-import { lowerAt, scaleAt } from './pile';
-import type { ScrollPosition } from './scroll';
+import { behindAt, scaleAt } from './pile';
+import type { ScrollDistance, ScrollPosition } from './scroll';
 import { useCardPan } from './useCardPan';
 
 /** How far a card without a goal goes, in widths of the screen: out of it, however it is turned. */
@@ -55,38 +57,65 @@ export type CardGoal = { x: number; y: number; scale: number };
 export type DeckBox = { y: number; width: number; height: number };
 export const NOT_MEASURED: DeckBox = { y: 0, width: 0, height: 0 };
 
-type Side = { word: string; color: TextColorName };
+/**
+ * What a card does on a side. `leaves`: it goes off by there; else it comes back to its place. By default,
+ * it leaves by the right alone.
+ */
+type Side = { word: string; color: TextColorName; leaves?: boolean };
 
 /** What each side does; null where the card does not go. */
-export type Sides = { right: Side; left: Side | null };
+export type Sides = { right: Side | null; left: Side | null };
+
+const wayOf = (side: Side | null, leaves: boolean): CardWay =>
+  side === null ? null : (side.leaves ?? leaves) ? 'leaves' : 'stays';
 
 type Props<Card extends { key: string }> = {
-  /** Every card, in order. The same array as long as they are the same cards. */
+  /** What the tests find this deck and its pan by, where two are mounted: the review is over Aujourd'hui. */
+  testName?: string;
+  /**
+   * Every card, in order. Another array starts anew, unless the cards already passed are the same: the one
+   * in front and those that follow may change, even behind one on its way out.
+   */
   cards: readonly Card[];
   /** The place of the card shown, from 0; the end after them all. */
   front: number;
   /** How far the scroll view around the deck is scrolled. */
   position: ScrollPosition;
-  /** What covers the top of that scroll view: at its top, its position is minus this. */
-  topInset: number;
+  /**
+   * What covers the top of that scroll view: at its top, its position is minus this. Without it, the words
+   * of the sides stay at the top of the card, which is no longer than the screen.
+   */
+  topInset?: number;
   /** The place of the deck, kept by the screen, which `goalOf` may need. */
   box: DeckBox;
   onBox: (box: DeckBox) => void;
   sidesOf: (card: Card) => Sides;
-  /** Where a card passed goes; null: out of the screen by the right. */
-  goalOf: (card: Card) => CardGoal | null;
-  /** The card was let go to a side. It is shown until `front` changes. */
+  /**
+   * Where a card passed goes; null: out of the screen by the right, or 'left'. One that a finger sends
+   * without a goal goes by the side it is on.
+   */
+  goalOf: (card: Card) => CardGoal | 'left' | null;
+  /** The card was let go to a side. It is shown until `front` changes, whether it leaves or not. */
   onRight: (card: Card) => void;
   onLeft: (card: Card) => void;
   /** No finger takes the card in front: something is typed on it. */
   locked?: boolean;
   /** A finger is laid on the card in front, whatever it does next: scroll, press or take it. */
-  onTouch: (card: Card) => void;
+  onTouch?: (card: Card) => void;
+  /** No finger is on it any more: lifted, or taken by the scroll or by iOS. */
+  onRelease?: () => void;
   /**
    * The card would go to its goal, let go now, or is on its way there (true); it came back, or it is
    * gone (false).
    */
-  onAim: (card: Card, aims: boolean) => void;
+  onAim?: (card: Card, aims: boolean) => void;
+  /**
+   * How much the cards behind are fanned out above the one in front, from 0, hidden behind it, to 1
+   * (today-pile design D5); without it, they show under it by their lower edge.
+   */
+  fan?: ScrollDistance;
+  /** The colour of the sheet that stands for a card two places behind; the one of a card without it. */
+  colourOf?: (card: Card) => string;
   /** A card. `takesFocus`: it just took the place of another, and VoiceOver goes to it. */
   renderCard: (card: Card, takesFocus: boolean) => ReactNode;
   /** In place of a card, after the last one; null when the screen draws its end itself. */
@@ -110,11 +139,13 @@ type Role = 'front' | 'next' | 'leaving';
  * Cards shown one at a time, over the next one (review-deck design D8, D9, D12). The one in front
  * follows a finger sideways; passed, it leaves over the next one, which is in its place and usable at
  * once. Three are drawn at most: the one in front, the next, the one leaving. Each keeps its view
- * from one to the other. The one after the next shows by its edge, an empty sheet (`DeckEdge`). Held, the
+ * from one to the other. The one after the next shows by an empty sheet (`DeckEdge`): its edge, or its
+ * corner in a pile that fans out. Held, the
  * card in front leans towards the finger (living-review design D1). With reduced motion, a card stays
  * flat, and fades where it is.
  */
 export function CardDeck<Card extends { key: string }>({
+  testName = 'card',
   cards,
   front,
   position,
@@ -127,14 +158,17 @@ export function CardDeck<Card extends { key: string }>({
   onRight,
   onLeft,
   onTouch,
+  onRelease,
   onAim,
+  fan,
+  colourOf,
   renderCard,
   renderEnd,
 }: Props<Card>) {
   const reducedMotion = useReducedMotion();
   // The buttons follow the card closely at these sizes: only the next one shows.
   const piled = !useAccessibilityTextSize() && !reducedMotion;
-  const edgeAt = (index: number) => (piled ? cards[index]?.key : undefined);
+  const edgeAt = (index: number) => (piled ? cards[index] : undefined);
   /** How much of its way to its place the next card has done, under a finger that takes the first. */
   const lift = useSharedValue(0);
   const [shown, setShown] = useState<Shown<Card>>({
@@ -145,9 +179,15 @@ export function CardDeck<Card extends { key: string }>({
     changed: false,
   });
   // Set while drawing, as React advises: the card that leaves is never missing for a moment.
-  if (shown.cards !== cards) {
+  if (shown.cards !== cards && !goesOn(shown, cards, front)) {
     setShown({ cards, front, leaving: null, returning: false, changed: false });
-  } else if (shown.front !== front) {
+  } else if (shown.front === front) {
+    if (shown.cards !== cards) {
+      // Another card in front was not passed nor called back: it is simply there.
+      const replaced = shown.cards[front]?.key !== cards[front]?.key;
+      setShown({ ...shown, cards, ...(replaced ? { returning: false, changed: false } : null) });
+    }
+  } else {
     const passed = front > shown.front;
     setShown({
       cards,
@@ -177,7 +217,7 @@ export function CardDeck<Card extends { key: string }>({
   ];
   return (
     <View
-      testID="card-deck"
+      testID={`${testName}-deck`}
       // Only its cards take a touch: what the screen draws under it does, once they are gone.
       pointerEvents="box-none"
       style={styles.deck}
@@ -189,16 +229,18 @@ export function CardDeck<Card extends { key: string }>({
       {/* The first drawn is the lowest: a card never changes its place among the others. */}
       {[
         // The one that was there, until a card that comes back has pushed it away.
-        { key: shown.returning ? edgeAt(front + 3) : undefined, leaves: true },
-        { key: edgeAt(front + 2), leaves: false },
-      ].map(({ key, leaves }) =>
-        key === undefined ? null : (
+        { card: shown.returning ? edgeAt(front + 3) : undefined, leaves: true },
+        { card: edgeAt(front + 2), leaves: false },
+      ].map(({ card, leaves }) =>
+        card === undefined ? null : (
           <DeckEdge
-            key={`edge:${key}`}
+            key={`edge:${card.key}`}
             comesFrom={shown.returning ? 1 : 3}
             leaves={leaves}
             lift={lift}
             height={box.height}
+            fan={fan}
+            colour={colourOf?.(card)}
           />
         ),
       )}
@@ -207,6 +249,7 @@ export function CardDeck<Card extends { key: string }>({
         return card === undefined ? null : (
           <DeckSlot
             key={card.key}
+            testName={testName}
             name={card.key}
             role={role}
             returning={shown.returning}
@@ -218,11 +261,13 @@ export function CardDeck<Card extends { key: string }>({
             sides={sidesOf(card)}
             goal={goalOf(card)}
             lift={lift}
+            fan={fan}
             onRight={() => onRight(card)}
             onLeft={() => onLeft(card)}
-            onTouch={() => onTouch(card)}
+            onTouch={() => onTouch?.(card)}
+            onRelease={() => onRelease?.()}
+            onAim={(aims) => onAim?.(card, aims)}
             locked={locked}
-            onAim={(aims) => onAim(card, aims)}
           >
             {renderCard(card, role === 'front' && shown.changed)}
           </DeckSlot>
@@ -232,7 +277,25 @@ export function CardDeck<Card extends { key: string }>({
   );
 }
 
+/**
+ * Whether another array of cards is the same pile a step further, or back, or where it was: the cards
+ * passed before or after that step are the same, so the one that leaves or comes back too. A pile that
+ * nobody went through goes on whatever its cards.
+ */
+function goesOn<Card extends { key: string }>(
+  shown: Shown<Card>,
+  cards: readonly Card[],
+  front: number,
+): boolean {
+  const passed = shown.cards.slice(0, Math.max(shown.front, front));
+  return (
+    Math.abs(front - shown.front) <= 1 &&
+    passed.every(({ key }, index) => cards[index]?.key === key)
+  );
+}
+
 type SlotProps = {
+  testName: string;
   name: string;
   role: Role;
   returning: boolean;
@@ -241,21 +304,24 @@ type SlotProps = {
   piled: boolean;
   box: DeckBox;
   position: ScrollPosition;
-  topInset: number;
+  topInset?: number;
   sides: Sides;
-  goal: CardGoal | null;
+  goal: CardGoal | 'left' | null;
   locked: boolean;
   /** The one of the deck: written by the card in front, read by the next. */
   lift: SharedValue<number>;
+  fan?: ScrollDistance;
   onRight: () => void;
   onLeft: () => void;
   onTouch: () => void;
+  onRelease: () => void;
   onAim: (aims: boolean) => void;
   children: ReactNode;
 };
 
 /** One card and where it is: behind, in front, under the finger, on its way out or back. */
 function DeckSlot({
+  testName,
   name,
   role,
   returning,
@@ -268,16 +334,23 @@ function DeckSlot({
   goal,
   locked,
   lift,
+  fan,
   onRight,
   onLeft,
   onTouch,
+  onRelease,
   onAim,
   children,
 }: SlotProps) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
-  const { x: goalX, y: goalY, scale: goalScale } = goal ?? { x: width * OUT, y: 0, scale: 1 };
-  const hasGoal = goal !== null;
+  const out = width * OUT;
+  const hasGoal = goal !== null && goal !== 'left';
+  const {
+    x: goalX,
+    y: goalY,
+    scale: goalScale,
+  } = hasGoal ? goal : { x: goal === 'left' ? -out : out, y: 0, scale: 1 };
   const fades = hasGoal || reducedMotion;
   const back = role === 'front' && returning;
 
@@ -302,16 +375,16 @@ function DeckSlot({
 
   const third = width * CARD_PAN.share;
   /**
-   * Sends it away: at the speed of the finger that threw it, or by its button (null). `at`: where the
-   * screen is scrolled.
+   * Sends it away: at the speed of the finger that threw it, by the `side` it is on, or by its button
+   * (null). `at`: where the screen is scrolled.
    */
   const leave = useCallback(
-    (speed: number | null, at: number) => {
+    (speed: number | null, at: number, side: 1 | -1 = 1) => {
       'worklet';
       leftAt.set(at);
       held.set(withTiming(0, entering));
       if (speed !== null) {
-        pull.set(Math.max(pull.get(), third));
+        pull.set(side * Math.max(side * pull.get(), third));
       }
       if (reducedMotion) {
         gone.set(withTiming(1, fading));
@@ -322,7 +395,7 @@ function DeckSlot({
         lift.set(withTiming(1, entering));
       }
       if (speed !== null && !hasGoal) {
-        x.set(withSpring(goalX, { ...throwSpring, velocity: speed }));
+        x.set(withSpring(side * out, { ...throwSpring, velocity: speed }));
         gone.set(withSpring(1, throwSpring));
         return;
       }
@@ -332,7 +405,7 @@ function DeckSlot({
       }
       x.set(withTiming(goalX, leaving));
       // A goal is told from the top of the screen; without one, it leaves at the height it is.
-      y.set(withTiming(hasGoal ? goalY + at + topInset : 0, leaving));
+      y.set(withTiming(hasGoal ? goalY + at + (topInset ?? 0) : 0, leaving));
       gone.set(withTiming(1, leaving));
     },
     [
@@ -344,6 +417,7 @@ function DeckSlot({
       held,
       leftAt,
       lift,
+      out,
       pull,
       push,
       reducedMotion,
@@ -369,7 +443,7 @@ function DeckSlot({
       x.set(x.get() + push.get() * (1 - gone.get()));
       push.set(0);
       // What the pile did of its way under the finger is done. The card in front, the last to be told,
-      // takes `lift` back.
+      // takes `lift` back. (One that the copy puts behind while a finger holds the front starts ahead by it.)
       depth.set(Math.max(0, depth.get() - lift.get()));
       if (!behind) {
         lift.set(again ? withTiming(0, entering) : 0);
@@ -393,9 +467,9 @@ function DeckSlot({
 
   // The latest, by functions that never change: a screen drawn again under a finger does not
   // configure its pan anew.
-  const sideways = useRef({ onRight, onLeft, onTouch, onAim });
+  const sideways = useRef({ onRight, onLeft, onTouch, onRelease, onAim });
   useLayoutEffect(() => {
-    sideways.current = { onRight, onLeft, onTouch, onAim };
+    sideways.current = { onRight, onLeft, onTouch, onRelease, onAim };
   });
   const aim = useCallback((aims: boolean) => sideways.current.onAim(aims), []);
 
@@ -445,22 +519,35 @@ function DeckSlot({
     },
     [aim],
   );
-  const goRight = useCallback(() => {
-    sent.current = true;
-    setThrown((times) => times + 1);
-    aim(true);
-    sideways.current.onRight();
-  }, [aim]);
-  const goLeft = useCallback(() => {
-    aim(false);
-    sideways.current.onLeft();
-  }, [aim]);
+  const act = useCallback((side: 'right' | 'left') => {
+    const { onRight: right, onLeft: left } = sideways.current;
+    return side === 'right' ? right() : left();
+  }, []);
+  const goOff = useCallback(
+    (side: 'right' | 'left') => {
+      sent.current = true;
+      setThrown((times) => times + 1);
+      aim(true);
+      act(side);
+    },
+    [act, aim],
+  );
+  const stay = useCallback(
+    (side: 'right' | 'left') => {
+      aim(false);
+      act(side);
+    },
+    [act, aim],
+  );
   const comeBack = useCallback(() => aim(false), [aim]);
   const touch = useCallback(() => sideways.current.onTouch(), []);
+  const release = useCallback(() => sideways.current.onRelease(), []);
   const pan = useCardPan({
+    testID: `${testName}-pan`,
     enabled: role === 'front' && !locked,
     width,
-    goesLeft: sides.left !== null,
+    right: wayOf(sides.right, true),
+    left: wayOf(sides.left, false),
     reducedMotion,
     hold,
     size,
@@ -471,29 +558,41 @@ function DeckSlot({
     position,
     leftAt,
     onTouch: touch,
+    onRelease: release,
     onCross: cross,
-    onRight: goRight,
-    onLeft: goLeft,
+    onLeave: goOff,
+    onStay: stay,
     onBack: comeBack,
   });
 
+  // Apart from the style: in its place, it is the same at each image of a scroll, and nothing is drawn.
+  const scrolled = useDerivedValue(() => {
+    const at = leftAt.get();
+    return at === null ? 0 : position.get() - at;
+  });
   const centre = { x: box.width / 2, y: box.height / 2 };
   const pose = useAnimatedStyle(() => {
-    const [out, taken] = [gone.get(), grip.get() ?? centre];
-    const dx = x.get() + push.get() * (1 - out);
+    const [passed, taken] = [gone.get(), grip.get() ?? centre];
+    const dx = x.get() + push.get() * (1 - passed);
     const deep = Math.max(0, depth.get() - lift.get());
-    const at = leftAt.get();
-    const tilt = reducedMotion ? 0 : tiltOf(dx, width) * (fades ? 1 - out : 1);
-    const seen = !fades ? 1 : reducedMotion ? 1 - out : Math.min(1, (1 - out) / (1 - FADES_FROM));
-    const shrunk = reducedMotion ? 1 : 1 - (1 - goalScale) * out;
+    // A pile that fans out stays closed where the cards behind have no room to show.
+    const open = fan === undefined ? null : piled ? fan.get() : 0;
+    const behind = behindAt(deep, size.get().height, open);
+    const half = size.get().height / 2;
+    const tilt = reducedMotion ? 0 : tiltOf(dx, width) * (fades ? 1 - passed : 1);
+    const seen = !fades
+      ? 1
+      : reducedMotion
+        ? 1 - passed
+        : Math.min(1, (1 - passed) / (1 - FADES_FROM));
+    const shrunk = reducedMotion ? 1 : 1 - (1 - goalScale) * passed;
     return {
       // The one after the next takes the place of the edge, or comes out of nothing while it rises.
       opacity: seen * Math.max(0, Math.min(1, (piled ? 3 : 2) - deep)),
       transform: [
         // The screen that goes back to its top under a card on its way out does not take it along.
         {
-          translateY:
-            y.get() + lowerAt(deep, size.get().height) + (at === null ? 0 : position.get() - at),
+          translateY: y.get() + behind.lower + scrolled.get(),
         },
         { translateX: dx },
         // It turns around the finger, which never slides on it, or around its centre.
@@ -502,6 +601,10 @@ function DeckSlot({
         { rotate: `${tilt}deg` },
         { translateX: centre.x - taken.x },
         { translateY: -taken.y },
+        // Behind, around its centre, wherever a finger took it before.
+        { translateY: half },
+        { rotate: `${behind.turn}deg` },
+        { translateY: -half },
         { scale: scaleAt(deep) * shrunk },
       ],
     };
@@ -524,7 +627,6 @@ function DeckSlot({
   });
   const lifted = useAnimatedStyle(() => ({ opacity: held.get() }));
   const corner = { borderRadius: theme.radius.card };
-  const [shadow, raised] = [useShadow('card'), useShadow('held')];
 
   // The height it had in front, kept while it leaves: the deck then has the one of the next card.
   const [height, setHeight] = useState<number>();
@@ -556,12 +658,9 @@ function DeckSlot({
           testID="card-lean"
           style={[role === 'next' ? styles.next : styles.front, leaning]}
         >
-          <View testID="card-shadow" style={[styles.next, corner, shadow]} />
+          <CardShadow testID="card-shadow" level="card" />
           {role === 'next' ? null : (
-            <Animated.View
-              testID="card-shadow-held"
-              style={[styles.next, corner, raised, lifted]}
-            />
+            <CardShadow testID="card-shadow-held" level="held" style={lifted} />
           )}
           {/* Longer than the card in front, the next one would show under it: it is cut. */}
           <View style={role === 'next' ? [styles.next, corner, styles.cut] : styles.front}>
@@ -569,18 +668,17 @@ function DeckSlot({
           </View>
           {role === 'next' ? null : (
             <>
-              <SideWord
-                side="right"
-                does={sides.right}
-                {...{ pull, width, box, position, topInset }}
-              />
-              {sides.left === null ? null : (
-                <SideWord
-                  side="left"
-                  does={sides.left}
-                  {...{ pull, width, box, position, topInset }}
-                />
-              )}
+              {(['right', 'left'] as const).map((side) => {
+                const does = sides[side];
+                return does === null ? null : (
+                  <SideWord
+                    key={side}
+                    side={side}
+                    does={does}
+                    {...{ pull, width, box, position, topInset }}
+                  />
+                );
+              })}
             </>
           )}
         </Animated.View>
@@ -588,6 +686,25 @@ function DeckSlot({
     </GestureDetector>
   );
 }
+
+/** The shadow of a card at a level: a view of its own, the only one drawn again when the light changes. */
+function CardShadow({ testID, level, style }: CardShadowProps) {
+  const theme = useTheme();
+  const shadow = useShadow(level);
+  return (
+    <Animated.View
+      testID={testID}
+      style={[styles.next, { borderRadius: theme.radius.card }, shadow, style]}
+    />
+  );
+}
+
+type CardShadowProps = {
+  testID: string;
+  level: ShadowLevel;
+  /** How much of it is seen; whole without it. */
+  style?: ComponentProps<typeof Animated.View>['style'];
+};
 
 type SideWordProps = Pick<SlotProps, 'box' | 'position' | 'topInset'> & {
   side: 'right' | 'left';
@@ -604,12 +721,16 @@ function SideWord({ side, does, pull, width, box, position, topInset }: SideWord
   const theme = useTheme();
   const colour = theme.colors[does.color];
   const top = box.y;
+  // Apart from the style: as long as the top of the card is seen, nothing is drawn as the screen scrolls.
+  const down = useDerivedValue(() =>
+    topInset === undefined ? 0 : Math.max(0, position.get() + topInset - top),
+  );
   const shown = useAnimatedStyle(() => {
     const pulled = side === 'right' ? pull.get() : -pull.get();
     const near = Math.max(0, pulled / (width * CARD_PAN.share));
     return {
       opacity: near >= 1 ? 1 : near * NEARLY,
-      transform: [{ translateY: Math.max(0, position.get() + topInset - top) }],
+      transform: [{ translateY: down.get() }],
     };
   });
   return (

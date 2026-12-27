@@ -77,9 +77,11 @@ aroundEachTest();
 /** The name of a view that casts a shadow: its testID, else what VoiceOver says first. */
 const nameOf = (host: Host) =>
   String(host.props.testID ?? host.props.accessibilityLabel ?? 'group').split(/, |\. /)[0]!;
+/** What is seen to cast a shadow: the card in front of a pile has a second one, that a finger brings. */
+const seenRaised = (root: Host = screen.root!) =>
+  raisedIn(root).filter((host) => styleOf(host).opacity !== 0);
 /** Every view of the app that casts a shadow, with its level. */
-const relief = (root: Host = screen.root!) =>
-  raisedIn(root).map((host) => [nameOf(host), levelOf(host)]);
+const relief = (root?: Host) => seenRaised(root).map((host) => [nameOf(host), levelOf(host)]);
 
 /** Nine categories, the first with two of its own, types and tags. */
 const nine = (): Category[] => [
@@ -145,9 +147,12 @@ describe('Three levels of ink raise what opens on a page', () => {
   test('What opens on a page is raised at its level', async () => {
     await showWhole();
     expect(relief()).toEqual([
-      // « Reprendre la lecture », then the five of « À lire »: what holds a card that swipes casts its
-      // shadow.
-      ...Array<unknown>(6).fill(['swipe-row', 'card']),
+      // « Régler ta veille », an access.
+      ['edition-tile', 'row'],
+      // « Reprendre la lecture »: what holds a card that swipes casts its shadow.
+      ['swipe-row', 'card'],
+      // « À lire »: the next card, then the one in front.
+      ...Array<unknown>(2).fill(['card-shadow', 'card']),
       ['forgotten-card', 'card'],
     ]);
 
@@ -183,14 +188,16 @@ describe('Three levels of ink raise what opens on a page', () => {
       ['Budget du mois atteint', 'row'],
       ['to-send', 'row'],
       [expect.stringMatching(/^Édition/), 'row'],
-      ['swipe-row', 'card'],
+      ['edition-tile', 'row'],
+      ['edition-tile', 'row'],
+      ['card-shadow', 'card'],
     ]);
   });
 
   test('What is flat stays flat', async () => {
     // The events of the edition: lines written on the page.
     await showWhole();
-    expect(relief(today().getByTestId('edition'))).toEqual([]);
+    expect(relief(today().getByTestId('edition-view'))).toEqual([]);
 
     // What is above the page adds nothing to what is raised under it.
     const under = relief().length;
@@ -217,10 +224,10 @@ describe('Three levels of ink raise what opens on a page', () => {
 describe('Relief has a limit', () => {
   test('Each surface casts one shadow', async () => {
     await showWhole();
-    const page = raisedIn(screen.root!);
-    // One for each card: « À lire » shows five of them at most.
-    expect(page).toHaveLength(7);
-    expect(page.map((host) => layersOf(host).length)).toEqual(Array(7).fill(1));
+    const page = seenRaised();
+    // One for the tile under the edition and one for each card, the two of « À lire » that are drawn.
+    expect(page).toHaveLength(5);
+    expect(page.map((host) => layersOf(host).length)).toEqual(Array(5).fill(1));
 
     await showShelves({ content: library() });
     const raised = raisedIn(shelves());
@@ -305,7 +312,6 @@ describe('A shadow takes nothing from what is written', () => {
     // A text in `accent` has less to spare: each one that follows a surface, as far as its screen puts it.
     const pages: [() => Promise<unknown>, RegExp[]][] = [
       [showWhole, [/^Tout voir/]],
-      [showOthers, [/^Nouvelles suivies/]],
       [() => showShelves({ content: library() }), [/^Organiser$/, /^Tout replier$/]],
       [showShopping, [/^Retirer les cochés$/]],
     ];
@@ -359,7 +365,7 @@ describe("On Aujourd'hui the shadows follow the sun", () => {
         at[time] = cast();
         expect(raisedIn(screen.root!).map((host) => levelOf(host, scheme))).toContain('card');
       }
-      expect(at['06:00']!.length).toBeGreaterThan(5);
+      expect(at['06:00']!.length).toBeGreaterThan(4);
       expect(at['06:00']!.every(([x]) => x > 1)).toBe(true);
       expect(at['12:17']!.every(([x]) => Math.abs(x) < 1)).toBe(true);
       expect(at['18:30']!.every(([x]) => x < -1)).toBe(true);
@@ -392,7 +398,7 @@ describe("On Aujourd'hui the shadows follow the sun", () => {
     await showAt('22:00', { content: { items: everyItem() } });
     const shadows = () => raisedIn(screen.root!).map((host) => layersOf(host));
     const before = shadows();
-    expect(before.length).toBeGreaterThan(5);
+    expect(before.length).toBeGreaterThan(4);
 
     await advance(60_000);
 

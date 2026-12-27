@@ -11,6 +11,7 @@ import {
 } from '@/features/classification/sheet/__fixtures__/filingSheet';
 import { aCategory, anItem, type Category } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
+import { cardOf, pressNext } from '@/features/today/__fixtures__/reading';
 import { writeAnswers } from '@/testing/fakeWrites';
 import {
   categoryIconIn,
@@ -173,8 +174,11 @@ describe('The icon of a category is shown wherever the category is', () => {
       await settle();
     };
 
-    expect(iconOf(inTab('today'), 'Rangé')).toEqual(inline);
-    expect(iconOf(inTab('today'), 'Sans catégorie')).toBeNull();
+    // In the pile of « À lire », once the two that failed are passed.
+    await pressNext();
+    await pressNext();
+    expect(categoryIconIn(cardOf('Sans catégorie'))).toBeNull();
+    expect(categoryIconIn(cardOf('Rangé'))).toEqual(inline);
 
     // At the left of a row, in its square at any level; the path is in its label.
     await openList({ kind: 'all' });

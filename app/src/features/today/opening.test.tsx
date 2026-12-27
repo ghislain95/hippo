@@ -31,14 +31,15 @@ import {
   within,
   type App,
 } from '@/testing/renderApp';
-import { releaseSwipe, startSwipe } from '@/testing/swipe';
 
 import {
   buttonUnder,
   cardOf,
   hidden,
+  placeShown,
   queued,
   readingTitles,
+  swipeCard,
   touch,
   unanswered,
 } from './__fixtures__/reading';
@@ -110,8 +111,7 @@ describe('A card opens by growing from its place', () => {
     const app = await show([item!]);
     const isPinned = () => within(cardOf('Élément 1')).queryByLabelText('Épinglé', hidden) !== null;
 
-    await startSwipe(cardOf('Élément 1'), 'left', 0.5);
-    await releaseSwipe();
+    await swipeCard('left');
     expect(isPinned()).toBe(true);
     await touch(buttonUnder('Élément 1', 'Ne plus épingler'), 400);
     expect(isPinned()).toBe(false);
@@ -226,6 +226,7 @@ describe('A screen goes back into its own card or into none', () => {
       await open(cardOf('Élément 1'));
 
       expect(readingTitles()).toEqual(['Élément 2', 'Élément 3']);
+      expect(placeShown()).toBe('1 sur 2');
       expect(resumeCard()).toBeNull();
       await expectStillPage(app);
     });
@@ -257,12 +258,14 @@ describe('A screen goes back into its own card or into none', () => {
       return before;
     };
     const expectStill = (before: string) => {
-      expect(readingTitles()).toEqual(['Élément 1', 'Élément 2', 'Élément 3']);
+      expect(readingTitles()).toEqual(['Élément 1', 'Élément 2']);
+      expect(placeShown()).toBe('1 sur 3');
       expect(resumeCard()).toBeNull();
       expect(screenText(page())).toBe(before);
     };
     const expectUpToDate = () => {
       expect(readingTitles()).toEqual(['Élément 2', 'Élément 3']);
+      expect(placeShown()).toBe('1 sur 2');
       expect(resumeCard()).toBeNull();
     };
 
@@ -321,6 +324,7 @@ describe('A touch right after a return is not lost', () => {
     const { app, items } = await comeBack();
 
     await press(cardOf('Élément 2'));
+    await touch(today().getByTestId('reading-next', hidden));
     await press(cardOf('Élément 3'));
     expect(app.pathname()).toBe(pathOf(items[0]));
     await endReturn();
@@ -344,9 +348,9 @@ describe('A touch right after a return is not lost', () => {
     await settle(1_000);
 
     expect(await queued(app)).toHaveLength(2);
-    expect(readingTitles()).toEqual(['Élément 2', 'Élément 3', 'Élément 4']);
+    expect([...readingTitles(), placeShown()]).toEqual(['Élément 2', 'Élément 3', '1 sur 3']);
     await endOpening();
-    expect(readingTitles()).toEqual(['Élément 3', 'Élément 4']);
+    expect([...readingTitles(), placeShown()]).toEqual(['Élément 3', 'Élément 4', '1 sur 2']);
   });
 
   test('A return called off keeps no touch', async () => {
@@ -406,6 +410,7 @@ describe('A touch right after a return is not lost', () => {
     await endReturn();
 
     await press(cardOf('Élément 2'));
+    await touch(today().getByTestId('reading-next', hidden));
     await press(cardOf('Élément 3'));
     expect(app.pathname()).toBe(pathOf(items[1]));
 

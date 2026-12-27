@@ -7,7 +7,7 @@ import { useOpenLibrary } from '@/features/library/openLibrary';
 import { ShelfSection } from '@/features/library/shelves/ShelfSection';
 import { CopyGate, gateMessages } from '@/features/offline/CopyGate';
 import { listContentTypes } from '@/features/offline/queries';
-import { SyncLine } from '@/features/offline/SyncLine';
+import { SyncLineOf, useSaidSync } from '@/features/offline/SyncLine';
 import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useCopyQuery } from '@/features/offline/useCopyQuery';
 import { useShoppingList } from '@/features/offline/useShoppingList';
@@ -143,18 +143,7 @@ export function ShoppingScreen() {
           paddingBottom: theme.spacing.lg + keyboardHeight,
         }}
       >
-        <View style={[styles.line, { columnGap: theme.spacing.xs }]}>
-          <SyncLine />
-          {list === undefined || list.waiting === 0 ? null : (
-            <ThemedText
-              size="caption"
-              color="textMuted"
-              accessibilityLabel={waitingText(list.waiting)}
-            >
-              {`· ${waitingText(list.waiting)}`}
-            </ThemedText>
-          )}
-        </View>
+        <Worth waiting={list?.waiting ?? 0} />
         {isUnavailable ? <CopyGate gate="unavailable" /> : null}
         {isUnavailable || list === undefined ? null : (
           <>
@@ -243,6 +232,22 @@ function NothingToBuy() {
         />
       )}
     </StateMessage>
+  );
+}
+
+/** What the list is worth: the line of the sync, then how many changes wait; nothing without either. */
+function Worth({ waiting }: { waiting: number }) {
+  const theme = useTheme();
+  const said = useSaidSync();
+  return said === null && waiting === 0 ? null : (
+    <View testID="shopping-worth" style={[styles.line, { columnGap: theme.spacing.xs }]}>
+      {said === null ? null : <SyncLineOf {...said} />}
+      {waiting === 0 ? null : (
+        <ThemedText size="caption" color="textMuted" accessibilityLabel={waitingText(waiting)}>
+          {said === null ? waitingText(waiting) : `· ${waitingText(waiting)}`}
+        </ThemedText>
+      )}
+    </View>
   );
 }
 

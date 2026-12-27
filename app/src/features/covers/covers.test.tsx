@@ -30,7 +30,6 @@ import {
 } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import type { LibraryEntry } from '@/features/offline/queries';
-import { DEFAULT_GESTURES } from '@/features/offline/useGestures';
 import { ItemCard } from '@/features/today/ItemCard';
 import { writeAnswers } from '@/testing/fakeWrites';
 import {
@@ -91,7 +90,7 @@ const row = () => inLibraryList().getByTestId('item-row');
 const fiche = () => screen.getByTestId('fiche-scroll');
 
 const drawCard = (entry: LibraryEntry) => (
-  <ItemCard entry={entry} gestures={DEFAULT_GESTURES.item} reducedMotion />
+  <ItemCard entry={entry} takesFocus={false} onAction={() => undefined} />
 );
 const drawRow = (entry: LibraryEntry) => <ItemRow entry={entry} q="" />;
 
@@ -143,14 +142,13 @@ describe('The app shows the cover, or the pattern of the item, in one place', ()
     const link = { title: TITLE, category_id: 1, cover: C1 };
     await renderApp({ content: { items: [anItem(link), anItem(link)], categories: [DEV] } });
 
-    const cards = inTab('today').getAllByTestId('reading-card');
-    // Behind its title on the first, which is large; beside it on the other.
-    const frames = [StyleSheet.absoluteFill, { width: sizes.row, height: sizes.row }];
+    // The one in front, then the next, drawn already: each behind its title.
+    const cards = inTab('today').getAllByTestId('reading-card', hidden);
     expect(cards).toHaveLength(2);
-    for (const [index, shown] of cards.entries()) {
+    for (const shown of cards) {
       expect(drawn(imageIn(shown)).props.source).toEqual(source);
-      expect(styleOf(drawn(frameIn(shown)))).toMatchObject(frames[index]!);
-      expect(within(shown).getByText('Dev')).toBeVisible();
+      expect(styleOf(drawn(frameIn(shown)))).toMatchObject(StyleSheet.absoluteFill);
+      expect(within(shown).getByText('Dev', hidden)).toBeTruthy();
       expect(categoryIconIn(shown)?.symbol).toBe('folder');
     }
   });
@@ -220,9 +218,9 @@ describe('The app shows the cover, or the pattern of the item, in one place', ()
       expect(screen.queryAllByTestId('cover-image', hidden)).toEqual([]);
     };
 
-    for (const [draw, button, side] of [
-      [drawCard, 'reading-card', sizes.row],
-      [drawRow, 'item-row', sizes.target],
+    for (const [draw, button, frame] of [
+      [drawCard, 'reading-card', StyleSheet.absoluteFill],
+      [drawRow, 'item-row', { width: sizes.target, height: sizes.target }],
     ] as const) {
       await drawAlone(
         items.map(([item]) => item),
@@ -237,7 +235,7 @@ describe('The app shows the cover, or the pattern of the item, in one place', ()
           layers,
           drawing: { ...onDev, symbols: [symbol] },
         });
-        expect(styleOf(drawn(frameIn(shown!)))).toMatchObject({ width: side, height: side });
+        expect(styleOf(drawn(frameIn(shown!)))).toMatchObject(frame);
       }
       expectNoImage();
     }

@@ -4,6 +4,10 @@ import { AccessibilityInfo } from 'react-native';
 
 import { drawnStyle, resetReducedMotion } from '@/testing/motion';
 import '@/ui/motion/elastic';
+// What Aujourd'hui, mounted under the library, gives to the bricks of the shelves.
+import '@/features/today/usePageScroll';
+import '@/ui/art/InkThread';
+import '@/ui/motion/ElasticReveal';
 import '@/ui/motion/Parted';
 import '@/ui/motion/scroll';
 import './Shore';

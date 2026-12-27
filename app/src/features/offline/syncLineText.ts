@@ -5,9 +5,8 @@ import { formatCopyDate } from '@/ui/dates';
 export function syncLineText(state: SyncState, now: number): string | null {
   switch (state.kind) {
     case 'never':
-      return null;
     case 'upToDate':
-      return 'À jour';
+      return null;
     case 'syncing': {
       const items = state.itemsReceived ?? 0;
       return items === 0

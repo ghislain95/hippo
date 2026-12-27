@@ -10,9 +10,8 @@ import { OptionRow } from '@/features/classification/OptionRow';
 import { ItemImage } from '@/features/fiche/ItemImage';
 import { anAsset, anItem } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import { DEFAULT_GESTURES } from '@/features/offline/useGestures';
 import { CheckRow } from '@/features/shopping/CheckRow';
-import { ItemCard } from '@/features/today/ItemCard';
+import { ResumeCard } from '@/features/today/ResumeCard';
 import { holdPress } from '@/testing/press';
 import { ChoiceRow } from '@/ui/ChoiceRow';
 
@@ -34,7 +33,7 @@ describe('What is pressed gives way under the finger', () => {
   test('A card and a row that open something give way', async () => {
     await showEntries({ items: [anItem({ title: 'Le pain au levain' })] }, (entry) => (
       <>
-        <ItemCard entry={entry} gestures={DEFAULT_GESTURES.item} reducedMotion={false} />
+        <ResumeCard entry={entry} reducedMotion={false} />
         <ItemRow entry={entry} q="" />
       </>
     ));
@@ -42,12 +41,13 @@ describe('What is pressed gives way under the finger', () => {
     // From here only: the copy they come from is read on real timers.
     jest.useFakeTimers();
     // A card that swipes gives way with what holds it, and its shadow.
-    for (const [testID, gives] of [
-      ['reading-card', 'swipe-row'],
-      ['item-row', 'item-row'],
+    const resume = screen.getByRole('button', { name: /^Reprendre la lecture/ });
+    for (const [control, gives] of [
+      [resume, 'swipe-row'],
+      [screen.getByTestId('item-row'), 'item-row'],
     ] as const) {
       expect(transformOf(screen.getByTestId(gives))).toEqual([{ scale: 1 }]);
-      await holdPress(screen.getByTestId(testID));
+      await holdPress(control);
       expect(transformOf(screen.getByTestId(gives))).toEqual([{ scale: 0.97 }]);
     }
   });
@@ -55,13 +55,14 @@ describe('What is pressed gives way under the finger', () => {
   test('a card that swipes keeps its size with reduced motion', async () => {
     jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(true);
     await showEntries({ items: [anItem({ title: 'Le pain au levain' })] }, (entry) => (
-      <ItemCard entry={entry} gestures={DEFAULT_GESTURES.item} reducedMotion />
+      <ResumeCard entry={entry} reducedMotion />
     ));
 
     jest.useFakeTimers();
-    await holdPress(screen.getByTestId('reading-card'));
-    for (const testID of ['swipe-row', 'reading-card']) {
-      expect(transformOf(screen.getByTestId(testID))).toBeUndefined();
+    const resume = screen.getByRole('button', { name: /^Reprendre la lecture/ });
+    await holdPress(resume);
+    for (const host of [screen.getByTestId('swipe-row'), resume]) {
+      expect(transformOf(host)).toBeUndefined();
     }
   });
 

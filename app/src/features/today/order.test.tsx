@@ -51,14 +51,14 @@ const showAll = (options: AppOptions = {}) =>
 
 describe("Aujourd'hui keeps one order", () => {
   test("Aujourd'hui is in order", async () => {
-    await showAll();
+    await showAll({ server: (server) => server.answer(answers.noAnswer()) });
 
     await captureLink('https://example.com/a');
 
     const blocks = [
       'Mercredi 16 décembre',
       'Revue de la nuit',
-      'À jour',
+      'Hors ligne',
       'Budget du mois atteint',
       'À envoyer · 1',
       "L'édition du matin",

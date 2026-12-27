@@ -487,27 +487,14 @@ describe('The blocks under the scene enter once', () => {
     await showEdition({ general: stories(6) }, { content: { items: [resumed, ...toRead] } });
     expect(today().getByRole('header', { name: /Spring Boot 4/ })).toBeVisible();
     await layOutScene();
-    // Card by card, each with its buttons: whole, it is taller than the screen and would never enter.
-    await layOut('today-reading', 2_020, 1_130);
+    await layOut('today-reading', 2_020, 460);
     await layOut('reading-head', 0, 44);
-    await layOut('reading-cards', 56, 1_074);
-    const parts = () => today().getAllByTestId('reading-part', hidden);
-    const places = [
-      [0, 286],
-      [310, 172],
-    ];
-    for (const [index, [y, height]] of places.entries()) {
-      await fireEvent(parts()[index]!, 'layout', {
-        nativeEvent: { layout: { x: 0, y, width: PHONE.width, height } },
-      });
-    }
+    await layOut('reading-part', 56, 404);
     await advance(50);
-    const opacities = () => parts().map((part) => drawnStyle(part).opacity);
-    expect(opacities()).toEqual([0, 0]);
-    for (const part of parts()) {
-      expect(within(part).getByTestId('reading-card', hidden)).toBeTruthy();
-      expect(within(part).getByTestId('card-buttons', hidden)).toBeTruthy();
-    }
+    const pile = within(drawn('reading-part'));
+    expect(pile.getAllByTestId('reading-card', hidden)).toHaveLength(2);
+    expect(pile.getByTestId('card-buttons', hidden)).toBeTruthy();
+    expect(shown('reading-part')).toBe(0);
 
     // Its title first, with « Tout voir ».
     const head = within(drawn('reading-head'));
@@ -518,28 +505,22 @@ describe('The blocks under the scene enter once', () => {
     expect(shown('reading-head')).toBe(0);
     await scrollTo(comesAt(2_020) + 10);
     await advance(400);
-    expect([shown('reading-head'), ...opacities()]).toEqual([1, 0, 0]);
+    expect([shown('reading-head'), shown('reading-part')]).toEqual([1, 0]);
 
+    // Then the pile with its buttons.
     const at = comesAt(2_020 + 56);
     await drag(at - 60, at - 20);
-    expect(opacities()).toEqual([0, 0]);
+    expect(shown('reading-part')).toBe(0);
     await scrollTo(at + 10);
     await advance(400);
-    expect(opacities()).toEqual([1, 0]);
-
-    await scrollTo(at + 310 - 20);
-    expect(opacities()).toEqual([1, 0]);
-    await scrollTo(at + 310 + 10);
-    await advance(400);
-    expect(opacities()).toEqual([1, 1]);
+    expect(shown('reading-part')).toBe(1);
 
     // Once: away, then back, they are there.
     await scrollTo(0);
     await scrollTo(at - 20);
-    expect(shown('reading-head')).toBe(1);
-    expect(opacities()).toEqual([1, 1]);
+    expect([shown('reading-head'), shown('reading-part')]).toEqual([1, 1]);
     await scrollTo(at + 10);
-    expect(opacities()).toEqual([1, 1]);
+    expect(shown('reading-part')).toBe(1);
     expect(today().getByRole('header', { name: /Spring Boot 4/ })).toBeVisible();
   });
 

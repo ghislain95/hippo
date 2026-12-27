@@ -65,7 +65,9 @@ async function show(page: Page, laidOut = true): Promise<void> {
       await layOut('edition', page.edition, 1_900);
     }
     await layOut('edition-view', past ? page.edition : 0, END.y + END.height);
-    await layOut('edition-end', END.y, END.height);
+    // In the block that a fast scroll moves, whose place counts too.
+    await layOut('edition-foot', END.y, END.height);
+    await layOut('edition-end', 0, END.height);
     await advance(50);
   }
 }

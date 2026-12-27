@@ -39,12 +39,6 @@ export function useIsOffline(): () => boolean {
   return useCallback(() => engine.getState().kind === 'offline', [engine]);
 }
 
-/** Whether a sync has started since the launch. */
-export function useSyncStarted(): boolean {
-  const engine = useSyncEngine();
-  return useSyncExternalStore(engine.subscribe, engine.hasStarted);
-}
-
 /** The state of the sync, for the screens. */
 export function useSyncState(): SyncState {
   const engine = useSyncEngine();

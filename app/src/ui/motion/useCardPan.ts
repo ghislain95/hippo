@@ -9,20 +9,25 @@ import {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { CARD_PAN, heldAt, outcomeOf, takenAt } from './cardPan';
+import { CARD_PAN, heldAt, outcomeOf, takenAt, type CardWay } from './cardPan';
 import type { Hold } from './held';
 import { settleSpring, timingOf } from './movements';
 import type { ScrollPosition } from './scroll';
 
 const entering = timingOf('enter');
 
+/** Further than any finger goes, in points. */
+const NEVER = 100_000;
+
 type Options = {
+  testID: string;
   /** The card in front alone is taken. */
   enabled: boolean;
   /** The width of the screen. */
   width: number;
-  /** Whether it has something to do on the left: it does not move there otherwise. */
-  goesLeft: boolean;
+  /** What it does on each side. */
+  right: CardWay;
+  left: CardWay;
   /** It goes straight back to its place. */
   reducedMotion: boolean;
   /** What the finger does to the card, which this writes while it holds it. */
@@ -31,7 +36,10 @@ type Options = {
   size: SharedValue<{ width: number; height: number }>;
   /** How far the finger took it, for the words of its sides. */
   pull: SharedValue<number>;
-  /** How much of its way to its place the next card has done, from 0 to 1: whole at the third. */
+  /**
+   * How much of its way to its place the next card has done, from 0 to 1: whole at the third, on a side
+   * where this one leaves.
+   */
   lift: SharedValue<number>;
   /** Where the finger holds it, from its top left corner: it turns around that point. Null before. */
   grip: SharedValue<{ x: number; y: number } | null>;
@@ -39,16 +47,20 @@ type Options = {
   /** Null as long as the card is not on its way out. */
   leftAt: SharedValue<number | null>;
   /**
-   * Sends the card away at this speed, from where the screen is scrolled. A worklet: the card never
-   * waits for React.
+   * Sends the card away at this speed, by the side it is on (1 on the right, -1 on the left), from where
+   * the screen is scrolled. A worklet: the card never waits for React.
    */
-  leave: (speed: number, at: number) => void;
+  leave: (speed: number, at: number, side: 1 | -1) => void;
   /** A finger is laid on it, whatever it does next. */
   onTouch: () => void;
-  /** It crossed a third, either way: let go now, it would go to the right (`aims`) or not. */
+  /** It is not any more: lifted, or taken by the scroll or by iOS. */
+  onRelease: () => void;
+  /** It crossed a third, either way: let go now, it would leave (`aims`) or not. */
   onCross: (aims: boolean) => void;
-  onRight: () => void;
-  onLeft: () => void;
+  /** It leaves by this side. */
+  onLeave: (side: 'right' | 'left') => void;
+  /** Let go to this side, it does something there and comes back. */
+  onStay: (side: 'right' | 'left') => void;
   /** It comes back without doing anything. */
   onBack: () => void;
 };
@@ -58,9 +70,11 @@ type Options = {
  * stay to the scroll, the left edge to iOS. Interrupted by iOS, it does nothing.
  */
 export function useCardPan({
+  testID,
   enabled,
   width,
-  goesLeft,
+  right,
+  left,
   reducedMotion,
   hold,
   size,
@@ -71,9 +85,10 @@ export function useCardPan({
   leftAt,
   leave,
   onTouch,
+  onRelease,
   onCross,
-  onRight,
-  onLeft,
+  onLeave,
+  onStay,
   onBack,
 }: Options) {
   /** Where the finger would be for the card to be where it was taken: on its way back, maybe. */
@@ -85,16 +100,15 @@ export function useCardPan({
   const config = useMemo(() => {
     const { slop } = CARD_PAN;
     const third = width * CARD_PAN.share;
+    const ways = { right, left };
     return {
       // One pan at a time: the tests find it by this name.
-      testID: enabled ? 'card-pan' : undefined,
+      testID: enabled ? testID : undefined,
       enabled,
       maxPointers: 1,
       hitSlop: { left: -CARD_PAN.edge },
       failOffsetY: [-slop, slop] as [number, number],
-      ...(goesLeft
-        ? { activeOffsetX: [-slop, slop] as [number, number] }
-        : { activeOffsetX: slop, failOffsetX: -slop }),
+      ...sidesTaken(right !== null, left !== null),
       // iOS tells it as the finger touches, before it is known to go sideways.
       onBegin: (event: { x: number; y: number }) => {
         'worklet';
@@ -116,7 +130,7 @@ export function useCardPan({
         if (!reducedMotion) {
           held.set(withTiming(1, entering));
         }
-        start.set(takenAt(x.get(), width));
+        start.set(takenAt(x.get(), width, ways));
         // Setting it stops the way back.
         x.set(x.get());
         if (start.get() === 0) {
@@ -130,14 +144,15 @@ export function useCardPan({
           return;
         }
         went.set(event.translationY);
-        const dx = heldAt(start.get() + event.translationX, width, goesLeft);
+        const dx = heldAt(start.get() + event.translationX, width, ways);
         x.set(dx);
         pull.set(dx);
-        lift.set(Math.max(0, Math.min(1, dx / third)));
+        const leaves = (dx > 0 ? right : left) === 'leaves';
+        lift.set(leaves ? Math.min(1, Math.abs(dx) / third) : 0);
         const side = dx >= third ? 1 : dx <= -third ? -1 : 0;
         if (side !== beyond.get()) {
           beyond.set(side);
-          scheduleOnRN(onCross, side === 1);
+          scheduleOnRN(onCross, side !== 0 && leaves);
         }
       },
       onDeactivate: (event: { translationX: number; velocityX: number; canceled: boolean }) => {
@@ -149,48 +164,56 @@ export function useCardPan({
         }
         const speed = event.velocityX;
         const moved = event.translationX;
-        const dx = heldAt(start.get() + moved, width, goesLeft);
-        const outcome = event.canceled ? 'back' : outcomeOf(dx, moved, speed, width, goesLeft);
-        if (outcome === 'right') {
-          leave(speed, position.get());
-          scheduleOnRN(onRight);
+        const dx = heldAt(start.get() + moved, width, ways);
+        const outcome = event.canceled ? 'back' : outcomeOf(dx, moved, speed, width, ways);
+        if (outcome !== 'back' && ways[outcome] === 'leaves') {
+          leave(speed, position.get(), outcome === 'right' ? 1 : -1);
+          scheduleOnRN(onLeave, outcome);
           return;
         }
-        // Reanimated drops a speed that goes away from their place.
+        // Reanimated drops a speed that goes away from their place. `lift` grows either way.
         for (const [value, per] of [
           [x, 1],
           [pull, 1],
-          [lift, third],
+          [lift, dx < 0 ? -third : third],
         ] as const) {
           value.set(reducedMotion ? 0 : withSpring(0, { ...settleSpring, velocity: speed / per }));
         }
-        scheduleOnRN(outcome === 'left' ? onLeft : onBack);
+        if (outcome === 'back') {
+          scheduleOnRN(onBack);
+        } else {
+          scheduleOnRN(onStay, outcome);
+        }
       },
       // Lifted, taken by the scroll or by iOS, before the card was taken or after.
       onFinalize: () => {
         'worklet';
         held.set(withTiming(0, entering));
         went.set(withTiming(0, entering));
+        scheduleOnRN(onRelease);
       },
     };
   }, [
+    testID,
     beyond,
     enabled,
     from,
-    goesLeft,
     grip,
     held,
     leave,
+    left,
     leftAt,
     lift,
     onBack,
     onCross,
-    onLeft,
-    onRight,
+    onLeave,
+    onRelease,
+    onStay,
     onTouch,
     position,
     pull,
     reducedMotion,
+    right,
     size,
     start,
     went,
@@ -199,4 +222,24 @@ export function useCardPan({
   ]);
 
   return usePanGesture(config);
+}
+
+/**
+ * How far sideways iOS gives the finger to the card, and to what is around it on a side where the card has
+ * nothing to do. With nothing on either, the card is never taken: it only leans while it is held.
+ */
+function sidesTaken(right: boolean, left: boolean) {
+  const { slop } = CARD_PAN;
+  if (right && left) {
+    return { activeOffsetX: [-slop, slop] as [number, number] };
+  }
+  if (right || left) {
+    return right
+      ? { activeOffsetX: slop, failOffsetX: -slop }
+      : { activeOffsetX: -slop, failOffsetX: slop };
+  }
+  return {
+    activeOffsetX: [-NEVER, NEVER] as [number, number],
+    failOffsetX: [-slop, slop] as [number, number],
+  };
 }

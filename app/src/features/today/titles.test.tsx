@@ -237,7 +237,10 @@ describe('The title of a block rises from behind its line', () => {
 
     expect(head.getAllByRole('header', { name: 'À lire' })).toHaveLength(1);
     expect(head.getByRole('button', { name: /^Tout voir/ })).toBeTruthy();
-    expect(styleOf(drawn('reading-head'))).toMatchObject({ flexDirection: 'row' });
+    // On the view that a fast scroll moves, which holds them.
+    expect(styleOf(head.getByTestId('elastic-block', hidden))).toMatchObject({
+      flexDirection: 'row',
+    });
     // Level with it: as much above the title as its stroke takes under it.
     const stroke = head.getByTestId('ink-stroke', hidden);
     const { height, marginTop } = styleOf(stroke);

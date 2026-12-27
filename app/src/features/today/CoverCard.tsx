@@ -15,15 +15,13 @@ type Props = {
   size: keyof typeof PICTURE_HEIGHT;
   /** Why the item is here, over its title. */
   overline?: { icon: IconName; text: string };
-  /** The picture fades in, for a card already on the screen that becomes large. */
-  appears?: boolean;
   /** The foot, on the surface of the theme: nothing to press in it. */
   children: ReactNode;
 };
 
 /**
  * The least height of the picture, by the size of the title. Three lines of the smaller one hold in it,
- * so that the next item to lead moves nothing.
+ * so that the next card of the pile moves nothing.
  */
 const PICTURE_HEIGHT = { subheading: 208, body: 160 };
 
@@ -31,7 +29,7 @@ const PICTURE_HEIGHT = { subheading: 208, body: 160 };
  * What a large card of Aujourd'hui draws (today-scene design D7): the cover of its item, which
  * carries its title, then its foot. It says nothing of how the card is touched, nor of its frame.
  */
-export function CoverCard({ entry, size, overline, appears, children }: Props) {
+export function CoverCard({ entry, size, overline, children }: Props) {
   const theme = useTheme();
   const accessibilitySize = useAccessibilityTextSize();
   return (
@@ -40,7 +38,6 @@ export function CoverCard({ entry, size, overline, appears, children }: Props) {
         entry={entry}
         size={size}
         minHeight={PICTURE_HEIGHT[size]}
-        appears={appears}
         above={
           overline === undefined ? null : (
             <View style={[styles.row, { gap: theme.spacing.sm }]}>

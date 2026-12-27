@@ -12,6 +12,7 @@ import { SENDING, WritePending } from '@/features/classification/WritePending';
 import { useSeen } from '@/features/navigation/useSeen';
 import type { CategoryNode } from '@/features/offline/categoryTree';
 import type { ReviewEntry } from '@/features/offline/queries';
+import { ofCards, placeOfCard } from '@/ui/deckTexts';
 import { FloatingBar } from '@/ui/glass/FloatingBar';
 import { hasGlass } from '@/ui/glass/Glass';
 import { useBarHeight } from '@/ui/glass/measures';
@@ -43,7 +44,7 @@ import { Night } from './end/Night';
 import { useNightfall } from './end/useNightfall';
 import type { ShownProposal } from './ProposalCard';
 import { ReviewCard } from './ReviewCard';
-import { CORRECT_ITEM, deckTexts, ofCards, placeText } from './texts';
+import { CORRECT_ITEM, deckTexts } from './texts';
 import { TextAction } from './TextAction';
 import { useDock } from './useDock';
 
@@ -320,7 +321,10 @@ function useVisibleHeight(headerHeight: number): number {
 type CardProps = Props & { card: DeckCard };
 
 /** What a card does on each side, as its buttons say it: a proposal has nothing on the left. */
-function sidesOf(card: DeckCard, { isTreated }: Pick<Props, 'isTreated'>): Sides {
+function sidesOf(
+  card: DeckCard,
+  { isTreated }: Pick<Props, 'isTreated'>,
+): Sides & { right: NonNullable<Sides['right']> } {
   if (card.kind === 'item') {
     return {
       right: { word: deckTexts.pass, color: 'success' },
@@ -349,7 +353,7 @@ function Card(props: CardProps & { takesFocus: boolean; onNameLaidOut: () => voi
   const extras = {
     actions,
     takesFocus,
-    place: placeText(front + 1, cards.length),
+    place: placeOfCard(front + 1, cards.length),
     inFront: cards[front] === card,
     onNameLaidOut,
   };

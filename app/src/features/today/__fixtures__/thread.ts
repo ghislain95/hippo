@@ -104,7 +104,12 @@ async function layOutColumn(
 }
 
 /** Of the page laid out: where its rooms are, from top to bottom, and how far it can be scrolled. */
-export const page = { rooms: [] as number[], end: 0 };
+export const page = {
+  rooms: [] as number[],
+  end: 0,
+  /** Where each block is, down the page, and how high. */
+  blocks: {} as Record<string, { y: number; height: number }>,
+};
 
 /** What iOS lays out under the scene, the scene being laid out already, before any image is drawn. */
 export async function placePage(from = FIRST, others: typeof HEIGHTS = {}): Promise<void> {
@@ -121,6 +126,11 @@ export async function placePage(from = FIRST, others: typeof HEIGHTS = {}): Prom
   const content = yOf('end') + 16;
   await tellContent(content);
   page.end = Math.max(content - visible(), 0);
+  page.blocks = Object.fromEntries(
+    [...column, ...inEdition.map(({ id, y }) => ({ id, y: yOf('edition') + y }))].map(
+      ({ id, y }) => [id, { y, height: heights[id] ?? 0 }],
+    ),
+  );
   page.rooms = [...column, ...inEdition.map(({ id, y }) => ({ id, y: yOf('edition') + y }))]
     .filter(({ id }) => id === GAP)
     .map(({ y }) => y)

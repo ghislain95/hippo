@@ -47,6 +47,7 @@ import { PATTERN, patternOf } from '@/ui/art/patternOf';
 import tokens from '@/ui/theme/tokens.json';
 
 import {
+  inDeck,
   at,
   bottomDone,
   cardShown,
@@ -162,7 +163,7 @@ const card = () => {
 const button = (name: string) => today().getByRole('button', { name });
 const texts = (count: number) => Array.from({ length: count }, (_, index) => `Texte ${index}`);
 /** Every card drawn: the one shown, the next one, the one leaving. */
-const drawnCards = () => screen.queryAllByTestId(/^card:/, { includeHiddenElements: true });
+const drawnCards = () => inDeck().queryAllByTestId(/^card:/, { includeHiddenElements: true });
 /** The labels of the views VoiceOver was sent to since the last call. */
 function focused(): string[] {
   const { mock } = jest.mocked(AccessibilityInfo.sendAccessibilityEvent);

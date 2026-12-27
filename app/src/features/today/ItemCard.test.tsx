@@ -16,8 +16,7 @@ import {
 } from '@/features/offline/__fixtures__/builders';
 import { syncLast, tearDown } from '@/features/offline/__fixtures__/harness';
 import type { LibraryEntry } from '@/features/offline/queries';
-import { DEFAULT_GESTURES } from '@/features/offline/useGestures';
-import { categoryIconIn, styleOf, within } from '@/testing/renderApp';
+import { categoryIconIn, within } from '@/testing/renderApp';
 import tokens from '@/ui/theme/tokens.json';
 
 import { ItemCard } from './ItemCard';
@@ -33,7 +32,7 @@ const JAVA = aCategory(2, 'Java & Spring', { parent_id: 1 });
 const ARTICLE = aContentType('tech_article', 'Article technique');
 
 const card = (entry: LibraryEntry) => (
-  <ItemCard entry={entry} gestures={DEFAULT_GESTURES.item} reducedMotion={false} />
+  <ItemCard entry={entry} takesFocus={false} onAction={() => undefined} />
 );
 
 const showCards = (items: Item[], categories: Category[] = [], contentTypes: ContentType[] = []) =>
@@ -146,10 +145,6 @@ describe('A card tells what the item is', () => {
     expect(within(cardOf('Ouverte')).getByText('Lu')).toBeVisible();
     expect(within(cardOf('Ouverte')).queryByText(/%/)).toBeNull();
     expect(within(cardOf('Ouverte')).queryByTestId('progress-bar')).toBeNull();
-    const titleColour = (title: string) => styleOf(within(cardOf(title)).getByText(title)).color;
-    for (const read of ['Commencée', 'Terminée', 'Ouverte']) {
-      expect(titleColour(read)).toBe(tokens.colors.light.textMuted);
-    }
     expect(within(cardOf('Terminée')).queryByLabelText(/Épinglé|Privé/)).toBeNull();
     expect(within(cardOf('Épingle')).queryByText(/Lu|%/)).toBeNull();
   });

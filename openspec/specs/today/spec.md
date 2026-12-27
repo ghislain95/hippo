@@ -1,7 +1,7 @@
 # today Specification
 
 ## Purpose
-The screen the app opens on: the captures still to send, the night's review to go over, the morning edition (`edition-screen`) and what there is to read today, down to one item forgotten (RG-151), from the local copy, headed by the budget alert while the monthly budget is reached. Each block is independent and absent when it has nothing to show, but for the edition, whose absence may be told (RG-122).
+The screen the app opens on: the captures still to send, the night's review to go over, the morning edition (`edition-screen`) and what there is to read today, as a pile of cards gone through one at a time (RG-100), down to one item forgotten (RG-151), from the local copy, headed by the budget alert while the monthly budget is reached. Each block is independent and absent when it has nothing to show, but for the edition, whose absence may be told (RG-122). A fast scroll stretches the page under its scene.
 
 Terms used below: **the copy** is the app's local copy (`offline-cache`); an item **has a fiche** once analysed, its fiche kept while a new analysis is queued. Every scenario runs in jest on a real SQLite copy filled by fake sync pages.
 
@@ -49,12 +49,12 @@ Aujourd'hui SHALL show the item to resume with its title, category path, type, r
 - **THEN** « Reprendre la lecture » shows the second, then is absent
 
 ### Requirement: « À lire » shows the newest items ready to read
-Aujourd'hui SHALL show the items to read that have a fiche, newest capture first, five at most, in a block absent when there is none, with « Tout voir (n) », n being the number of items to read of the library, pending items included (RG-100).
+Aujourd'hui SHALL show the items to read that have a fiche as one pile of cards, the newest capture on top, five at most, in a block absent when there is none: one card is whole, the others are behind it. With two or more, the block SHALL say the place of the card in front, « 1 sur 5 ». It SHALL have « Tout voir (n) », n being the number of items to read of the library, pending items included (RG-100).
 
 #### Scenario: À lire shows five items at most, newest first
 - **GIVEN** seven analysed items to read, two pending items, one item in progress and one read
-- **WHEN** Aujourd'hui is shown
-- **THEN** the five newest analysed items to read are shown in order, and « Tout voir (9) »
+- **WHEN** Aujourd'hui is shown, then « Suivante » pressed until the first card is back
+- **THEN** the five newest analysed items to read were in front in order, one at a time, with « 1 sur 5 » to « 5 sur 5 », and « Tout voir (9) » was there all along
 
 #### Scenario: An item analysed again keeps its place
 - **GIVEN** an item to read with a fiche, queued again for analysis
@@ -175,7 +175,7 @@ A card of Aujourd'hui SHALL show « En attente » for a pending item; « Échec 
 - **THEN** the first shows « À trier », the second « Dev » only
 
 ### Requirement: A card is one accessible button
-A card of Aujourd'hui SHALL be one button whose label holds the whole title, the category path, the type, and every state it shows; the title SHALL be cut after three lines at the standard text sizes only, never at the accessibility sizes. A card of « À lire » SHALL also offer, as custom actions, the actions of its long-press menu but « Ouvrir » (`item-gestures`) (RG-77, RG-11, RG-137).
+A card of Aujourd'hui SHALL be one button whose label holds the whole title, the category path, the type, and every state it shows; the title SHALL be cut after three lines at the standard text sizes only, never at the accessibility sizes. The card in front of « À lire » SHALL also say its place, and offer, as custom actions, the actions of its long-press menu but « Ouvrir », then « Suivante » (`item-gestures`) (RG-77, RG-11, RG-100, RG-137).
 
 #### Scenario: A card is read as one button
 - **GIVEN** a pinned private item in progress
@@ -295,7 +295,7 @@ Aujourd'hui SHALL show, each only when it has something to show: the scene, the 
 - **THEN** « Revue de la nuit », « À envoyer », « L'édition du matin », « Reprendre la lecture », « À lire » and « Remonté à la surface » are shown in this order
 
 ### Requirement: The large cards of Aujourd'hui carry their title on their cover
-« Reprendre la lecture » and the first card of « À lire » SHALL be large: the cover of their item, or its pattern (`item-covers`), with its title written on it. The other cards of « À lire » and the item that comes back up SHALL show it beside their title. A title on a picture SHALL have a contrast of 4.5:1 at least whatever the picture, a white one included. At the accessibility text sizes the cards SHALL have no picture (RG-100, RG-101, RG-147).
+« Reprendre la lecture » and the cards of « À lire » SHALL be large: the cover of their item, or its pattern (`item-covers`), with its title written on it. The item that comes back up SHALL show it beside its title. A title on a picture SHALL have a contrast of 4.5:1 at least whatever the picture, a white one included. At the accessibility text sizes the cards SHALL have no picture (RG-100, RG-101, RG-147).
 
 #### Scenario: A title is readable on a white picture
 - **WHEN** the colour of a title and what is laid under it are checked over a white picture, then over a black one
@@ -304,30 +304,7 @@ Aujourd'hui SHALL show, each only when it has something to show: the scene, the 
 #### Scenario: The cards leave their pictures at the largest texts
 - **GIVEN** an item in progress and two items to read, all with a cover
 - **WHEN** Aujourd'hui is shown at an accessibility text size
-- **THEN** no picture is shown, and the titles of the three cards have no limit of lines
-
-### Requirement: The first card of « À lire » leads
-At the standard text sizes the first card of « À lire » SHALL be large, and the others SHALL not. When the first one leaves the block, the next SHALL take its place and be large in the same change, its title and its buttons there at once and its picture alone fading in, at once with reduced motion; when it comes back by « Annuler », it SHALL lead again. At the accessibility text sizes no card SHALL lead (RG-100, RG-137).
-
-#### Scenario: The first card is large, the others are not
-- **GIVEN** the default setting, and six items to read, all with a cover
-- **WHEN** Aujourd'hui is shown
-- **THEN** the card of the newest shows its image over the whole width with its title on it, the four others show theirs beside their title, and each of the five has its two buttons under it
-
-#### Scenario: The next card leads once the first is read
-- **GIVEN** the same items, and a server that does not answer
-- **WHEN** the first is marked read, and « Annuler » is still offered
-- **THEN** the second is the first card and the only large one, and the sixth item came up last, its cover beside its title
-
-#### Scenario: « Annuler » gives its place back to the first card
-- **GIVEN** the first card just marked read, the second one large
-- **WHEN** « Annuler » is pressed
-- **THEN** the first card is back, the only large one, and the second shows its cover beside its title
-
-#### Scenario: Only the picture of the new first card fades in
-- **GIVEN** three items to read with a cover
-- **WHEN** the first is marked read, then the next one with reduced motion
-- **THEN** both times the title and the buttons of the new first card were there at once, and its picture faded in the first time and was there at once the second
+- **THEN** no picture is shown, and the titles of the cards have no limit of lines, that of the second item to read once it is in front too
 
 ### Requirement: An item forgotten comes back up
 Aujourd'hui SHALL show last, under « Remonté à la surface », one item to read that has a fiche, was captured more than 30 days ago, and is not among those of « À lire »: drawn from the copy, without the network nor the AI, the same all day by the date of the phone unless an item enters the draw or leaves it, and the same on every iPhone whose copy holds the same items. An item that enters SHALL take its place or change nothing, and one that leaves SHALL change nothing unless it is the one shown. The 30 days SHALL be counted in days of the phone, so that no item becomes old enough in the middle of one. Once it is no longer to read, which opening it is enough for, another SHALL take its place; without any, the block SHALL be absent. It SHALL say how long ago the item was captured, and open its fiche; it has neither swipe, button nor menu (RG-75, RG-100, RG-151).
@@ -414,3 +391,98 @@ The scene of Aujourd'hui (`today-scene`) SHALL say the date of the day and one t
 - **GIVEN** a copy without any review to do, and « Spring Boot » opened, then left without a scroll
 - **WHEN** Aujourd'hui is shown
 - **THEN** the date is the header of the scene, which has no button
+
+### Requirement: The pile of « À lire » is gone through without an action
+« Suivante », beside the place of the card in front, SHALL bring the next card in front and put the one passed behind the last: after the last card comes the first. It MUST NOT write nor change anything. With one item there SHALL be neither a place nor « Suivante ». The card in front SHALL stay in front while other cards leave the pile or come behind it, and when Aujourd'hui is left and shown again; an item newer than all those of the pile SHALL come in front, unless a finger is on the card there: it then waits for its turn. When the item of the card in front leaves, opened or no longer to read, the one that followed it SHALL be in front (RG-75, RG-100).
+
+#### Scenario: « Suivante » passes a card and writes nothing
+- **GIVEN** three items to read, and a server that does not answer
+- **WHEN** « Suivante » is pressed
+- **THEN** the second item is in front with « 2 sur 3 », the three are still to read, no message is shown, and nothing was queued
+
+#### Scenario: After the last card comes the first
+- **GIVEN** two items to read
+- **WHEN** « Suivante » is pressed twice
+- **THEN** the second item was in front, then the first is again, with « 1 sur 2 »
+
+#### Scenario: One item alone has neither a place nor « Suivante »
+- **GIVEN** one item to read
+- **WHEN** Aujourd'hui is shown
+- **THEN** its card has its two buttons, and neither « 1 sur 1 » nor « Suivante » is there
+
+#### Scenario: The card in front stays while another leaves the pile
+- **GIVEN** three items to read, the second in front
+- **WHEN** a sync brings the first read
+- **THEN** the second is still in front, with « 1 sur 2 »
+
+#### Scenario: A newer item comes in front
+- **GIVEN** three items to read, the second in front
+- **WHEN** a sync brings a newer item with a fiche
+- **THEN** it is in front, with « 1 sur 4 »
+
+#### Scenario: A newer item waits while a finger is on the card in front
+- **GIVEN** three items to read, and a finger that rests on the card in front
+- **WHEN** a sync brings a newer item with a fiche, then the finger is lifted
+- **THEN** the first card is still in front, with « 2 sur 4 »
+
+#### Scenario: The next card is in front once a fiche is closed
+- **GIVEN** three items to read
+- **WHEN** the card in front is touched, and its fiche closed
+- **THEN** the second item is in front, with « 1 sur 2 »
+
+### Requirement: The next card of « À lire » is there at once
+The card after the one in front SHALL be drawn whole behind it. When the one in front leaves, by an action or by « Suivante », the next SHALL take its place at once, its title, its picture and the buttons under it usable before the other is out of sight. An item that comes back, by « Annuler » or because the iPhone could not keep the action, SHALL be in front again (RG-100, RG-137).
+
+#### Scenario: The next card is in front once the first is read
+- **GIVEN** the default setting, six items to read, all with a cover, and a server that does not answer
+- **WHEN** the first is marked read, and « Annuler » is still offered
+- **THEN** the second is in front with « 1 sur 5 », its cover, which was drawn already, over the whole width, « Lu » under it reads it, and the sixth item came last in the pile
+
+#### Scenario: « Annuler » puts the card back in front
+- **GIVEN** the first card just marked read, the second in front
+- **WHEN** « Annuler » is pressed
+- **THEN** the first is in front again, with « 1 sur 5 », and the second is the next one
+
+#### Scenario: A card that could not be marked read comes back
+- **GIVEN** two items to read, and a copy that cannot be written
+- **WHEN** the card in front is swiped to the right beyond a third
+- **THEN** it is in front again, at its place, and the iPhone says that nothing was kept
+
+### Requirement: The pile fans out as it comes up the screen
+At the standard text sizes, as the pile comes up the screen, the cards behind the one in front SHALL show above it, turned a little to one side, then to the other: the next one by the top of its picture, the one after by a sheet of the colour of its category. They SHALL be hidden behind it while the pile is at the bottom of the screen, and MUST NOT go over the title of the block. With reduced motion and at the accessibility text sizes the pile SHALL NOT fan out (RG-100, ADR-0051).
+
+#### Scenario: The cards behind come out as the pile comes up
+- **GIVEN** three items to read, each in a category of its own
+- **WHEN** Aujourd'hui is scrolled until the pile, which was at the bottom of the screen, is in its middle
+- **THEN** the two behind were hidden, then show above the first by some points, turned each to its side, the third by a sheet of the colour of its category, and neither reaches « À lire »
+
+#### Scenario: The pile does not fan out with reduced motion
+- **GIVEN** iOS set to reduce motion, and three items to read
+- **WHEN** Aujourd'hui is scrolled to the pile
+- **THEN** no card is turned nor shows above the one in front
+
+### Requirement: Aujourd'hui is stretched by a fast scroll
+While Aujourd'hui is scrolled fast, its blocks, from the first room of the ink thread on, SHALL spread by a part of the speed, 34 points at most for each, so that the room between two of them grows and none ever goes over another, and be at their place again within half a second once the scroll stops. The scene and what is above that room SHALL NOT move. Nothing SHALL move at rest, out of sight, when the page is pulled below its top, at the accessibility text sizes, nor with reduced motion; the previous mornings SHALL NOT be stretched (ADR-0051).
+
+#### Scenario: The blocks of Aujourd'hui spread and never overlap
+- **GIVEN** Aujourd'hui with an edition of two sections, an item in progress, items to read and an item that comes back up
+- **WHEN** it is thrown down, then up, at 3 000 points a second
+- **THEN** at each image each block in sight is moved by 34 points at most, and by no less than the one above it
+
+#### Scenario: The blocks of Aujourd'hui are back once the scroll stops
+- **GIVEN** Aujourd'hui thrown at 3 000 points a second
+- **WHEN** the finger stops it, and half a second goes by
+- **THEN** every block is at its place, and nothing is written any more
+
+#### Scenario: The scene keeps its place under a fast scroll
+- **GIVEN** a server that does not answer, and a link to send
+- **WHEN** Aujourd'hui is thrown up at 3 000 points a second
+- **THEN** neither the scene, « Hors ligne » nor « À envoyer » is moved, and no block goes over them
+
+#### Scenario: Aujourd'hui is one block with reduced motion and with large texts
+- **WHEN** Aujourd'hui is thrown at 3 000 points a second with reduced motion, then at an accessibility text size
+- **THEN** no block leaves its place
+
+#### Scenario: A previous morning is not stretched
+- **WHEN** an edition opened from « Matins précédents » is thrown at 3 000 points a second
+- **THEN** none of its sections leaves its place

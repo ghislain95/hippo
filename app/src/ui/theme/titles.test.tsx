@@ -87,10 +87,10 @@ describe('Titles are in the title font', () => {
       'Brumal 5.0 est sorti',
       "C'est tout pour ce matin",
       'À lire',
-      // The first card is large; « Pain perdu », on the next one, is a text.
+      // The pile, every card of which is large: the next one, drawn under the one in front.
+      'Pain perdu',
       'Tarte tatin',
     ]);
-    expect(inTab('today').getByText('Pain perdu')).toBeVisible();
     for (const title of ["Aujourd'hui", 'Bibliothèque']) {
       expect(barOf(title)).toMatchObject({ titleFontFamily: FONT });
     }

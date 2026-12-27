@@ -1,7 +1,7 @@
 // A finger that takes the card in front sideways (`ui/motion/CardDeck`), as Gesture Handler tells it.
 // The thresholds of iOS (12 points sideways, given up after 12 points up or down) are the library's:
 // jest starts where the pan does. Only with fake timers. Imported by tests only.
-import { act } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
 import { Dimensions } from 'react-native';
 import {
   createGestureController,
@@ -19,6 +19,15 @@ const tell = (event: () => void) =>
 /** What is pressed just before or after the finger lets go, React drawing nothing in between. */
 type Around = { before?: () => void; after?: () => void };
 
+/**
+ * The pan of the deck on top: the one of the review, which is over Aujourd'hui, else that of « À lire ». It
+ * throws when no finger takes the card there (`locked`): the finger never reaches the deck under it.
+ */
+function thePan(): GestureController {
+  const review = screen.queryByTestId('card-deck', { includeHiddenElements: true });
+  return createGestureController(review === null ? 'reading-pan' : 'card-pan');
+}
+
 let held: { finger: GestureController; dx: number } | null = null;
 
 const points = (share: number) => share * Dimensions.get('window').width;
@@ -28,7 +37,7 @@ const points = (share: number) => share * Dimensions.get('window').width;
  * point of it. What lifts it, or takes it for the scroll: `leaveCard`.
  */
 export async function touchCard(at = { x: 0, y: 0 }): Promise<void> {
-  const finger = createGestureController('card-pan');
+  const finger = thePan();
   await tell(() => finger.begin(at));
   held = { finger, dx: 0 };
 }
@@ -46,7 +55,7 @@ export async function leaveCard(): Promise<void> {
  */
 export async function takeCard(share: number, at = { x: 0, y: 0 }): Promise<void> {
   // Resolved at each event: the pan of the card in front then.
-  const finger = createGestureController('card-pan');
+  const finger = thePan();
   await tell(() => {
     finger.begin(at);
     finger.activate({ ...at, translationX: 0, translationY: 0, velocityX: 0 });
