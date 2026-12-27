@@ -4,7 +4,7 @@
 import { render } from '@testing-library/react-native';
 import { cleanup, fireEvent, screen } from 'expo-router/testing-library';
 import { act, type ReactNode } from 'react';
-import { Dimensions, StyleSheet, View } from 'react-native';
+import { Dimensions, StyleSheet, useColorScheme, View } from 'react-native';
 
 import {
   anAnalysedItem,
@@ -123,7 +123,10 @@ async function failsToSync(app: App): Promise<void> {
   expect(app.engine.getState().kind).toBe('failed');
 }
 
-beforeEach(() => setFontScale(1));
+beforeEach(async () => {
+  jest.mocked(useColorScheme).mockReturnValue('light');
+  await setFontScale(1);
+});
 
 afterEach(async () => {
   await setFontScale();
@@ -168,6 +171,37 @@ describe('The app shows the cover, or the pattern of the item, in one place', ()
     expect(parts).toEqual(['category-icon', 'row-texts', 'cover']);
     expect(categoryIconIn(shown)?.symbol).toBe('folder');
   });
+
+  test.each(['light', 'dark'] as const)(
+    'a cover the colour of what carries it is seen by its edge, in the %s theme',
+    async (scheme) => {
+      jest.mocked(useColorScheme).mockReturnValue(scheme);
+      for (const cover of [C1, null]) {
+        await drawAlone([anItem({ title: TITLE, category_id: 1, cover })], (entry) =>
+          (['row', 'card', 'review'] as const).map((place) => (
+            <CoverImage
+              key={place}
+              id={entry.summary.id}
+              cover={cover}
+              kind={entry.summary.kind}
+              colour={entry.category?.color}
+              place={place}
+            />
+          )),
+        );
+
+        const frames = screen.getAllByTestId('cover', hidden);
+        expect(frames).toHaveLength(3);
+        expect(screen.queryAllByTestId('cover-image', hidden)).toHaveLength(cover === null ? 0 : 3);
+        for (const frame of frames) {
+          expect(styleOf(frame)).toMatchObject({
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: tokens.colors[scheme].border,
+          });
+        }
+      }
+    },
+  );
 
   test('The fiche of a link shows its cover on top', async () => {
     await openFiche([

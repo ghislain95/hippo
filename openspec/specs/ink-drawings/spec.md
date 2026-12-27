@@ -1,7 +1,7 @@
 # ink-drawings Specification
 
 ## Purpose
-The drawings of the app: the mascot, its poses and when it moves, the ink line that ends a surface of colour, the stroke under the title of a block, one under a fiche included, the thread of the mornings of a followed event, and the ink pattern each item has of its own. They are images made beforehand from vectors (ADR-0056); they carry no information and are silent to VoiceOver.
+The drawings of the app: the mascot, its poses, how its body undulates and when it moves, the ink line that ends a surface of colour, the stroke under the title of a block, one under a fiche included, the thread of the mornings of a followed event, and the ink pattern each item has of its own. They are images made beforehand from vectors (ADR-0056); they carry no information and are silent to VoiceOver.
 
 ## Requirements
 
@@ -161,7 +161,7 @@ Outside the launch screen, Aujourd'hui, « Plonger », the cards of an edition, 
 - **THEN** no mascot is over the ink while it spreads, one dives across once the ink covers the night, from beyond the left edge to beyond the right one, and none is there any more before the ink fades
 
 ### Requirement: The body of the mascot undulates as one drawing
-Awake, reading or diving, wherever it moves by itself, the mascot SHALL undulate from the neck to the tail, the more the nearer to the tail, its head keeping its shape; asleep it SHALL not, nor on the line of « Plonger », which the scroll alone moves. It MUST look like one drawing at every moment: no part missing, no step in its outline. At rest its body SHALL have the shape it has at the start and at the end of a movement, so that it neither starts nor stops with a jump (ADR-0051, ADR-0056).
+Awake, reading or diving, wherever it moves by itself, the mascot SHALL undulate from the neck to the tail, the more the nearer to the tail, its head keeping its shape; asleep it SHALL not. On the line of « Plonger » it SHALL undulate by the way that the scroll makes it go, and by itself as well for the minute that a decoration lives. It MUST look like one drawing at every moment: no part missing, no step in its outline. It SHALL neither start nor stop with a jump: at rest its body has the shape it has at the start and at the end of a movement, and on a line the one it had when it stopped (ADR-0051, ADR-0056).
 
 #### Scenario: The body undulates and the head does not
 - **GIVEN** the mascot awake on the screen shown
@@ -180,6 +180,11 @@ Awake, reading or diving, wherever it moves by itself, the mascot SHALL undulate
 #### Scenario: The body starts and rests without a jump
 - **WHEN** the mascot starts to move, then has moved for a minute
 - **THEN** its body has the same shape before the first moment and after the last
+
+#### Scenario: On a line the body stops as it is
+- **GIVEN** the mascot on the line of « Plonger », the screen shown
+- **WHEN** the screen is scrolled, then left alone until the minute is over
+- **THEN** its body goes on undulating from the shape the scroll gave it, then keeps the last one, without a jump
 
 ### Requirement: A stroke of ink underlines the title of a block
 Under « L'édition du matin », « À lire » and « Remonté à la surface », under the title of each section of a fiche and of each block below it, and under the name of a step of « Pas à pas », a short stroke drawn by hand SHALL be in the ink of the thread. On Aujourd'hui, and in a fiche of which nothing was read when its item was opened, it SHALL be drawn from its left end to its right as its title goes up the screen, from the bottom of what is seen to three quarters of it, and go back with the finger; at the end of the page every stroke SHALL be whole, however short the page. In « Pas à pas » it SHALL draw itself when its page is first shown (`step-by-step`). Everywhere else it SHALL be whole and still. It is a decoration: VoiceOver MUST NOT meet it, and it says nothing (ADR-0056).

@@ -51,10 +51,9 @@ export const DiveScene = memo(function DiveScene({
         toSurface={toSurface}
       />
       {places === null ? null : (
-        <>
+        <DiveMascot places={places} bar={bar} distance={followed.distance} arrived={arrived}>
           <DiveLine places={places} bar={bar} pulled={followed.pulled} crossed={crossed} />
-          <DiveMascot places={places} bar={bar} distance={followed.distance} arrived={arrived} />
-        </>
+        </DiveMascot>
       )}
     </>
   );

@@ -56,4 +56,34 @@ describe('A floating control is in the glass of iOS, or on a plain surface', () 
     const { color } = StyleSheet.flatten(screen.getByText('Corriger').props.style);
     expect(contrast(String(color), colors.surface)).toBeGreaterThanOrEqual(4.5);
   });
+
+  test.each(['glass', 'ink'] as const)(
+    'Over dark water it is dark in the light theme: %s',
+    async (kind) => {
+      const { colors, onAction } = themeFor('dark');
+      const button = (disabled: boolean) => (
+        <BarButton
+          kind={kind}
+          ground="dark"
+          icon="arrow.up"
+          label="Remonter"
+          accessibilityLabel="Remonter à la surface"
+          disabled={disabled}
+          onPress={() => undefined}
+        />
+      );
+      const colour = () => StyleSheet.flatten(screen.getByText('Remonter').props.style).color;
+      await render(button(false));
+      expect(screen.getByRole('button', { name: 'Remonter à la surface' })).toBeVisible();
+      expect(colour()).toBe(kind === 'ink' ? onAction : colors.text);
+      if (kind === 'glass') {
+        expect(ground()).toHaveProp('colorScheme', 'dark');
+      } else {
+        const { backgroundColor } = styleOf(screen.getByTestId('bar-control-ink'));
+        expect(backgroundColor).toBe(colors.action);
+      }
+      await screen.rerender(button(true));
+      expect(colour()).toBe(colors.textMuted);
+    },
+  );
 });

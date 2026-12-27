@@ -2,6 +2,7 @@ import { StyleSheet, useWindowDimensions } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { DECORATION } from '@/ui/art/decoration';
+import { seeThrough } from '@/ui/colour';
 import { driftOf } from '@/ui/motion/movements';
 
 import { LIVELY, SHADE, shadeOf } from './light';
@@ -9,12 +10,6 @@ import type { Sun } from './moments';
 
 /** A band comes back every `period` points, `reach` on each side of its middle; as slow as the waves. */
 const BANDS = { period: 240, reach: 96, duration: 29_000 };
-
-/** The ink of a band, `opacity` of 1, as `#RRGGBBAA`. */
-const inkOf = (opacity: number) =>
-  `${SHADE.colour}${Math.round(opacity * 255)
-    .toString(16)
-    .padStart(2, '0')}`;
 
 type Props = {
   sun: Sun;
@@ -34,8 +29,7 @@ export function Shade({ sun, moves }: Props) {
     return null;
   }
   const { period, reach, duration } = BANDS;
-  // In the ink itself: iOS would draw a view that is not opaque apart.
-  const [dark, clear] = [inkOf(SHADE.opacity * strength), inkOf(0)];
+  const [dark, clear] = [SHADE.opacity * strength, 0].map((ink) => seeThrough(SHADE.colour, ink));
   const bands = Array.from(
     { length: Math.ceil((width + period) / period) },
     (_, band) =>

@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 
 import { Pressable } from '@/ui/motion/Pressable';
+import { themeFor } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
@@ -29,6 +30,8 @@ type Props = {
   style?: StyleProp<ViewStyle>;
   /** How what is in it is laid out, from its middle. */
   contentStyle?: StyleProp<ViewStyle>;
+  /** What it is on, when that is not the page: deep water is dark in the light theme too. */
+  ground?: 'light' | 'dark';
 };
 
 /**
@@ -44,8 +47,10 @@ export function BarControl({
   disabled = false,
   style,
   contentStyle,
+  ground,
 }: Props) {
   const theme = useTheme();
+  const { colors } = ground === undefined ? theme : themeFor(ground);
   const reducedMotion = useReducedMotion();
   const minHeight = useBarControlSize();
   const radius = minHeight / 2;
@@ -69,7 +74,7 @@ export function BarControl({
           </View>
         );
         return kind === 'glass' ? (
-          <Glass radius={radius} style={styles.ground}>
+          <Glass radius={radius} ground={ground} style={styles.ground}>
             {content}
           </Glass>
         ) : (
@@ -80,8 +85,8 @@ export function BarControl({
               {
                 borderRadius: radius,
                 borderWidth: disabled ? StyleSheet.hairlineWidth : 0,
-                borderColor: theme.colors.border,
-                backgroundColor: disabled ? theme.colors.surface : theme.colors.action,
+                borderColor: colors.border,
+                backgroundColor: disabled ? colors.surface : colors.action,
               },
             ]}
           >

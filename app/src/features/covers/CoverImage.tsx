@@ -134,13 +134,18 @@ function frameOf(place: Place, covered: boolean, theme: Theme): ViewStyle {
   if (place === 'behind') {
     return StyleSheet.absoluteFill;
   }
-  const borderRadius = theme.radius.tile;
+  const shape = {
+    borderRadius: theme.radius.tile,
+    // It is on a surface that its picture may have the colour of: a white page, on a white row.
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.colors.border,
+  };
   if (place === 'review') {
     // Never the ratio of the image: the texts of two cards with a cover start at the same height.
-    return { aspectRatio: covered ? REVIEW_RATIO : REVIEW_BAND_RATIO, borderRadius };
+    return { ...shape, aspectRatio: covered ? REVIEW_RATIO : REVIEW_BAND_RATIO };
   }
   const side = place === 'card' ? theme.sizes.row : theme.sizes.target;
-  return { width: side, height: side, borderRadius };
+  return { ...shape, width: side, height: side };
 }
 
 const styles = StyleSheet.create({

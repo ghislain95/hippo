@@ -2,6 +2,7 @@ import { GlassView, isGlassEffectAPIAvailable } from 'expo-glass-effect';
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { themeFor } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useReducedTransparency } from '@/ui/useReducedTransparency';
 
@@ -10,6 +11,8 @@ type Props = {
   radius: number;
   /** Where its children are, never a colour nor an opacity: iOS draws no glass under an opacity of 0. */
   style?: StyleProp<ViewStyle>;
+  /** What it is on, when that is not the page: deep water is dark in the light theme too. */
+  ground?: 'light' | 'dark';
 };
 
 /** Whether iOS has glass (26): the native bars then let what is under them through. */
@@ -21,15 +24,16 @@ export const hasGlass = isGlassEffectAPIAvailable;
  * with an edge. It never answers the finger itself, as that of iOS can: the control on it does, and it
  * may hold two. The only importer of expo-glass-effect (glass-bars design D2).
  */
-export function Glass({ children, radius, style }: Props) {
-  const theme = useTheme();
+export function Glass({ children, radius, style, ground }: Props) {
+  const own = useTheme();
+  const { scheme, colors } = ground === undefined ? own : themeFor(ground);
   const reducedTransparency = useReducedTransparency();
   if (hasGlass() && !reducedTransparency) {
     return (
       <GlassView
         testID="glass"
         glassEffectStyle="regular"
-        colorScheme={theme.scheme}
+        colorScheme={scheme}
         style={[style, { borderRadius: radius }]}
       >
         {children}
@@ -44,8 +48,8 @@ export function Glass({ children, radius, style }: Props) {
         {
           borderRadius: radius,
           borderWidth: StyleSheet.hairlineWidth,
-          borderColor: theme.colors.border,
-          backgroundColor: theme.colors.surface,
+          borderColor: colors.border,
+          backgroundColor: colors.surface,
         },
       ]}
     >

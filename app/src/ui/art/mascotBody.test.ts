@@ -9,18 +9,23 @@ import { AT_REST, leanOf, stripsOf, type Strip } from '@/ui/motion/sway';
 import { bodies, STRIPS } from './mascotCut';
 import { mascotPoses } from './mascotPoses';
 
-type Drawn = [pose: keyof typeof bodies, strips: number];
-/** At the size of its images, brought whole to the one it has on the screen; five for a small one. */
+type Drawn = [pose: keyof typeof bodies, strips: number, bend?: number];
+/**
+ * At the size of its images, brought whole to the one it has on the screen; five for a small one, which
+ * bends more to be seen: the last one is that of « Plonger ».
+ */
 const DRAWN: Drawn[] = [
   ['awake', STRIPS],
   ['reading', STRIPS],
   ['diving', STRIPS],
   ['diving', STRIPS / 2],
+  ['diving', STRIPS / 2, 1.6],
 ];
 
-function bodyOf(pose: keyof typeof bodies, count: number) {
+function bodyOf(pose: keyof typeof bodies, count: number, bend = 1) {
   const { size, ...body } = bodies[pose];
-  return { size, down: body.axis === 'down', ...stripsOf(body, size, count) };
+  const bent = { ...body, amplitude: body.amplitude * bend };
+  return { size, down: body.axis === 'down', ...stripsOf(bent, size, count) };
 }
 
 /** Where a strip starts and ends along the body, from the top of the head. */
@@ -54,8 +59,8 @@ test('The strips meet at every moment', () => {
   DRAWN.forEach(meets);
 });
 
-function meets([pose, count]: Drawn) {
-  const { size, down, strips } = bodyOf(pose, count);
+function meets([pose, count, bend = 1]: Drawn) {
+  const { size, down, strips } = bodyOf(pose, count, bend);
   const given = strips.map(swayOf);
   const tail: number[] = [];
   for (let moment = 0; moment < 60; moment += 1) {
@@ -73,7 +78,7 @@ function meets([pose, count]: Drawn) {
 
   // And it does move: some 8 points each way at the tail of the largest.
   const length = down ? size.height : size.width;
-  const most = 0.0297 * length * (pose === 'reading' ? 0.7 : 1);
+  const most = 0.0297 * length * (pose === 'reading' ? 0.7 : 1) * bend;
   expect(Math.max(...tail)).toBeCloseTo(most, 0);
   expect(Math.min(...tail)).toBeCloseTo(-most, 0);
 }
