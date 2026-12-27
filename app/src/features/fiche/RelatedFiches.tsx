@@ -3,6 +3,7 @@ import { useState, type Ref } from 'react';
 import { Pressable as PlainPressable, StyleSheet, View, type ViewInstance } from 'react-native';
 
 import type { FicheEntry } from '@/features/offline/queries';
+import { Inked } from '@/ui/motion/Inked';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -59,23 +60,24 @@ export function RelatedFiches({ entry, offline }: Props) {
       headingRef={endLine}
     >
       {shown.map((link, index) => (
-        <LinkRow
-          key={link.id}
-          ref={lines[index]}
-          link={link}
-          first={index === 0}
-          offline={offline}
-          busy={busy}
-          pending={pending?.otherId === link.id}
-          // Another item: `navigate` opens it above this fiche, once for two presses in a row.
-          onOpen={() => router.navigate({ pathname: '/item/[id]', params: { id: link.id } })}
-          onRemove={() =>
-            remove({ itemId, otherId: link.id }, () => {
-              leftAt[index]?.();
-              leaving();
-            })
-          }
-        />
+        <Inked key={link.id}>
+          <LinkRow
+            ref={lines[index]}
+            link={link}
+            first={index === 0}
+            offline={offline}
+            busy={busy}
+            pending={pending?.otherId === link.id}
+            // Another item: `navigate` opens it above this fiche, once for two presses in a row.
+            onOpen={() => router.navigate({ pathname: '/item/[id]', params: { id: link.id } })}
+            onRemove={() =>
+              remove({ itemId, otherId: link.id }, () => {
+                leftAt[index]?.();
+                leaving();
+              })
+            }
+          />
+        </Inked>
       ))}
       {others === 0 ? null : (
         <PlainPressable

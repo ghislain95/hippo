@@ -1,5 +1,4 @@
-import { View } from 'react-native';
-
+import { Inked, InkedColumn } from '@/ui/motion/Inked';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { BulletRow } from './BulletRow';
@@ -13,12 +12,14 @@ type Props = {
 export function TextList({ items }: Props) {
   const theme = useTheme();
   return (
-    <View style={{ gap: theme.spacing.sm }}>
+    <InkedColumn style={{ gap: theme.spacing.sm }}>
       {items.map((item, index) => (
-        <BulletRow key={index}>
-          <FicheText text={item} />
-        </BulletRow>
+        <Inked key={index}>
+          <BulletRow>
+            <FicheText text={item} />
+          </BulletRow>
+        </Inked>
       ))}
-    </View>
+    </InkedColumn>
   );
 }

@@ -11,6 +11,7 @@ import { recipeSheetHref } from '@/features/shopping/RecipeSheet';
 import { onSavedPortions } from '@/features/shopping/savedPortions';
 import { Button } from '@/ui/Button';
 import { Entrance } from '@/ui/motion/Entrance';
+import { Inked } from '@/ui/motion/Inked';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -177,9 +178,11 @@ export function RecipeTemplate({ fiche, itemId, onOpenSheet }: { fiche: Fiche } 
             onOpen={stepMode.open}
           />
           {factor === 1 ? null : (
-            <ThemedText size="caption" color="textMuted">
-              {stepsPortionsText(portions)}
-            </ThemedText>
+            <Inked>
+              <ThemedText size="caption" color="textMuted">
+                {stepsPortionsText(portions)}
+              </ThemedText>
+            </Inked>
           )}
           <NumberedList items={steps} editsOf={editsOf} />
         </Anchor>

@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
+import { Inked } from '@/ui/motion/Inked';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -29,6 +30,7 @@ export function ItemText({ item, onEdit }: Props) {
   return (
     <Anchor
       id="note"
+      enters
       style={{
         gap: theme.spacing.xs,
         padding: theme.spacing.lg,
@@ -40,7 +42,9 @@ export function ItemText({ item, onEdit }: Props) {
         <Heading title={isNote ? noteTexts.note : noteTexts.capture} />
         <EditLink label={isNote ? noteTexts.editNote : noteTexts.editCapture} onPress={onEdit} />
       </View>
-      <ThemedText selectable>{item.user_note}</ThemedText>
+      <Inked>
+        <ThemedText selectable>{item.user_note}</ThemedText>
+      </Inked>
     </Anchor>
   );
 }

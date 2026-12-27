@@ -1,5 +1,4 @@
-import { View } from 'react-native';
-
+import { Inked, InkedColumn } from '@/ui/motion/Inked';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { FicheText } from './FicheText';
@@ -17,12 +16,14 @@ type Props = {
 export function NumberedList({ items, editsOf }: Props) {
   const theme = useTheme();
   return (
-    <View style={{ gap: theme.spacing.md }}>
+    <InkedColumn style={{ gap: theme.spacing.md }}>
       {items.map((item, index) => (
-        <MarkedRow key={index} mark={<StepNumber number={index + 1} />}>
-          <FicheText text={item} editsOf={editsOf} />
-        </MarkedRow>
+        <Inked key={index}>
+          <MarkedRow mark={<StepNumber number={index + 1} />}>
+            <FicheText text={item} editsOf={editsOf} />
+          </MarkedRow>
+        </Inked>
       ))}
-    </View>
+    </InkedColumn>
   );
 }

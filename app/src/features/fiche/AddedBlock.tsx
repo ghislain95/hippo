@@ -2,7 +2,9 @@ import { useCallback, type ReactNode, type RefCallback } from 'react';
 import { StyleSheet, View, type ViewInstance } from 'react-native';
 
 import { WritePending } from '@/features/classification/WritePending';
+import { InkStroke } from '@/ui/art/InkStroke';
 import type { CardColours } from '@/ui/colour';
+import { Inked, InkedColumn } from '@/ui/motion/Inked';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
@@ -21,7 +23,7 @@ type BlockProps = {
   colours?: CardColours;
   /** Also given the view of the heading. */
   headingRef?: RefCallback<ViewInstance>;
-  /** The rows of its card; the lines between them are theirs. */
+  /** The rows of its card, each in an `Inked`; the lines between them are theirs. */
   children: ReactNode;
 };
 
@@ -29,7 +31,7 @@ type BlockProps = {
  * What the AI adds to a fiche from elsewhere than its source, apart from it (RG-145): what it found
  * on the web, what the user's other fiches bring, what it answers to his note (RG-158). A heading, its
  * origin in words, a card. Below the template, where it moves neither the text nor the reading
- * position.
+ * position. It enters as a section does (living-fiche design D4).
  */
 export function AddedBlock({ id, heading, origin, colours, headingRef, children }: BlockProps) {
   const theme = useTheme();
@@ -43,19 +45,26 @@ export function AddedBlock({ id, heading, origin, colours, headingRef, children 
     [headingRef, title],
   );
   return (
-    <Anchor id={id} style={{ gap: theme.spacing.sm }}>
-      <View style={{ gap: theme.spacing.xxs }}>
-        {/* A view of its own, that VoiceOver can go to; not a `SectionTitle`, read a second time. */}
-        <View ref={ref} accessible accessibilityRole="header" accessibilityLabel={heading}>
-          <Title size="subheading">{heading}</Title>
+    <Anchor id={id} enters style={{ gap: theme.spacing.sm }}>
+      <InkedColumn style={{ gap: theme.spacing.xxs }}>
+        <View>
+          {/* A view of its own, that VoiceOver can go to; not a `SectionTitle`, read a second time. */}
+          <View ref={ref} accessible accessibilityRole="header" accessibilityLabel={heading}>
+            <Title size="subheading" rises="part">
+              {heading}
+            </Title>
+          </View>
+          <InkStroke />
         </View>
         {origin === undefined ? null : (
-          <ThemedText size="callout" color="textMuted">
-            {origin}
-          </ThemedText>
+          <Inked>
+            <ThemedText size="callout" color="textMuted">
+              {origin}
+            </ThemedText>
+          </Inked>
         )}
-      </View>
-      <View
+      </InkedColumn>
+      <InkedColumn
         testID={`added-card-${id}`}
         style={[
           styles.card,
@@ -67,7 +76,7 @@ export function AddedBlock({ id, heading, origin, colours, headingRef, children 
         ]}
       >
         {children}
-      </View>
+      </InkedColumn>
     </Anchor>
   );
 }

@@ -15,7 +15,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { Reveal } from '@/ui/motion/Reveal';
+import { InkedReveal } from '@/ui/motion/Inked';
 
 /** What VoiceOver goes to: the text of a heading, or the view around the title of the item. */
 type Title = TextInstance | ViewInstance;
@@ -88,7 +88,7 @@ export function useAnchorTitle(): RefCallback<TextInstance> | undefined {
 type Props = {
   /** Its key in the « Sommaire »: the one of `outlineOf` or of `belowOf`. */
   id: string;
-  /** A section of the template: it enters once, when the user first scrolls to it. */
+  /** It enters once, when the user first scrolls to it, and its paragraphs take their ink (`Inked`). */
   enters?: boolean;
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
@@ -106,7 +106,7 @@ export function Anchor({ id, enters = false, style, children }: Props) {
     const { y, height } = event.nativeEvent.layout;
     anchors?.place(id, { y, height });
   };
-  const Block = enters ? Reveal : View;
+  const Block = enters ? InkedReveal : View;
   return (
     <TitleContext.Provider value={title}>
       <Block testID={`fiche-anchor-${id}`} onLayout={onLayout} style={style}>

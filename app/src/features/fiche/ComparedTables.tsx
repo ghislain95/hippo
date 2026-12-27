@@ -7,6 +7,7 @@ import {
   type TextStyle,
 } from 'react-native';
 
+import { Inked, InkedColumn } from '@/ui/motion/Inked';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -31,7 +32,7 @@ export function ComparedTables({ tables }: { tables: readonly ComparedTable[] })
   const { width, fontScale } = useWindowDimensions();
   const stacked = width / fontScale < COLUMNS_FROM;
   return tables.map(({ id, title, rows }) => (
-    <View
+    <InkedColumn
       key={id}
       // Below each, the last included: « Retirer » is not one more row.
       style={{
@@ -39,16 +40,20 @@ export function ComparedTables({ tables }: { tables: readonly ComparedTable[] })
         borderBottomColor: theme.colors.border,
       }}
     >
-      <Header
-        title={title}
-        stacked={stacked}
-        // Another item: `navigate` opens it above this fiche, once for two presses in a row.
-        onOpen={() => router.navigate({ pathname: '/item/[id]', params: { id } })}
-      />
+      <Inked>
+        <Header
+          title={title}
+          stacked={stacked}
+          // Another item: `navigate` opens it above this fiche, once for two presses in a row.
+          onOpen={() => router.navigate({ pathname: '/item/[id]', params: { id } })}
+        />
+      </Inked>
       {rows.map((row, at) => (
-        <Row key={`${at} ${row.aspect}`} row={row} title={title} stacked={stacked} />
+        <Inked key={`${at} ${row.aspect}`}>
+          <Row row={row} title={title} stacked={stacked} />
+        </Inked>
       ))}
-    </View>
+    </InkedColumn>
   ));
 }
 

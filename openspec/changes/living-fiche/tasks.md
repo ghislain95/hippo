@@ -10,9 +10,9 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided »)
 
 ## 2. The text of a fiche
 
-- [ ] 2.1 Failing tests: « Every template has paragraphs that take their ink », « A scroll made by the fiche leaves no paragraph pale », « A fiche already read has all its ink ».
-- [ ] 2.2 The template as a column (D4); `Anchor`, `Part`, the lists, the steps, the ingredients, the links, the code, `FallbackTemplate` (D3).
-- [ ] 2.3 Failing test: « The essential takes its ink from its first line to its last »; `Lead`.
+- [x] 2.1 Failing tests: « Every template has paragraphs that take their ink », « A scroll made by the fiche leaves no paragraph pale », « A fiche already read has all its ink ».
+- [x] 2.2 The template as a column (D4); `Anchor`, `Part`, the lists, the steps, the ingredients, the links, the code, `FallbackTemplate` (D3).
+- [x] 2.3 Failing test: « The essential takes its ink from its first line to its last »; `Lead`.
 
 ## 3. The cover
 
@@ -21,8 +21,8 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided »)
 
 ## 4. Under the fiche
 
-- [ ] 4.1 Failing tests: the three scenarios of « What is under a fiche comes as its sections do »; the stroke of these blocks, whole and still in a fiche already read.
-- [ ] 4.2 `AddedBlock` and what it holds, the annotations, the note, the two titles. As they are: the tests of the « Sommaire », of the removals and of the focus of VoiceOver.
+- [x] 4.1 Failing tests: the three scenarios of « What is under a fiche comes as its sections do »; the stroke of these blocks, whole and still in a fiche already read.
+- [x] 4.2 `AddedBlock` and what it holds, the annotations, the note, the two titles. As they are: the tests of the « Sommaire », of the removals and of the focus of VoiceOver.
 
 ## 5. The end, and « Pas à pas »
 
