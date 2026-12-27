@@ -1,6 +1,6 @@
 // A text that enters word after word (hundredth-item design D9), on the real engine of Reanimated. jest
 // plays no CSS animation: what is checked is the movement the engine is given, and what is there without.
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Profiler } from 'react';
 import { StyleSheet, Text } from 'react-native';
 
@@ -79,4 +79,36 @@ test('with reduced motion it is one text, there at once', async () => {
   );
   expect(words()).toHaveLength(0);
   expect(written()).toContain('Cent.');
+});
+
+/** iOS says how wide the row is, then each of its words. */
+async function laidOut(room: number, widths: number[]): Promise<void> {
+  const tell = (view: ReturnType<typeof screen.getByTestId>, width: number) =>
+    fireEvent(view, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width, height: 22 } } });
+  await tell(screen.getByTestId('words'), room);
+  for (const [order, word] of words().entries()) {
+    await tell(word, widths[order]!);
+  }
+}
+/** What the row leaves empty on each of its sides. */
+const sides = () => StyleSheet.flatten(screen.getByTestId('words').props.style).paddingHorizontal;
+// « Cent choses que tu n'as plus besoin de retenir. », at some eight points a letter.
+const WIDTHS = [40, 56, 32, 24, 40, 40, 56, 24, 64];
+
+test('« retenir. » is not left alone on the last line: the lines are about as long', async () => {
+  await render(<Words text={SENTENCE} wait={800} write={write} />);
+  expect(sides()).toBe(0);
+  const before = words().map((word) => givenAnimation(word));
+
+  await laidOut(320, WIDTHS);
+  // 192 points, « Cent choses que tu n'as », then 184: in 320, the last line would be « retenir. ».
+  const row = 320 - 2 * Number(sides());
+  expect(row).toBeGreaterThanOrEqual(192);
+  expect(row).toBeLessThan(192 + 40);
+  // None enters again.
+  expect(words().map((word) => givenAnimation(word))).toEqual(before);
+
+  // In a wider row: all on one line, in its whole width.
+  await laidOut(800, WIDTHS);
+  expect(sides()).toBe(0);
 });

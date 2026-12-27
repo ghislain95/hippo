@@ -112,10 +112,18 @@ In `ReviewScreen`, beside its content, as « Pas à pas » and an image do.
 
 - **It covers everything**: `transparent` presents over the full screen (`RCTModalHostViewComponentView.mm`, `presentationConfiguration`), so over the native bar, and the gesture that goes back is under it. `animationType="none"`: the ink brings itself.
 - **The alert of « Réessayer » does not prevent it**: React Native shows it in a window of its own (`RCTAlertController.mm:20-51`).
-- **The clock is not its own.** iOS asks a presented screen for the colour of the clock only when it is `.fullScreen` (Apple, `modalPresentationCapturesStatusBarAppearance`, false by default, set nowhere in React Native). So `ModalStatusBar` would do nothing here: `ReviewScreen` mounts its `<ScreenStatusBar ground="dark" />` for the moment too, as for the night, once `floods` is over. From the list in the light theme, ivory from the start would be on a light ground until the ink is there, half a second later.
+- **The clock is not its own.** iOS asks a presented screen for the colour of the clock only when it is `.fullScreen` (Apple, `modalPresentationCapturesStatusBarAppearance`, false by default, set nowhere in React Native). So `ModalStatusBar` would do nothing here: `ReviewScreen` mounts its `<ScreenStatusBar ground="dark" />` for the moment too, as for the night, once `floods` is over. From the list in the light theme, ivory from the start would be on a light ground until the ink is there, half a second later. With reduced motion the ink is whole from the start, and so is the ivory (`clockOnInk`).
 - **VoiceOver**: `accessibilityViewIsModal` on its root, a net under what iOS does.
 
-**Closing.** The moment is taken away, then, in an effect of the drawing without it, `useCloseSheet` closes the review: iOS is told in that order. `useCompleteReview` no longer closes: it answers `{ hundred }`, or null when nothing was completed; the screen forgets the cards at once, then shows the moment, or closes. What is answered is read by `hundred/hundredOf.ts`, pure: anything but a hundred is none, and the review closes as before. While the moment is there both « Terminer » are off, without « Envoi au serveur… »: nothing waits any more (`finished`, beside `pending`). If the screen is no longer the one shown (`useIsShown`), neither happens and the name is kept (D3).
+**Closing.** The moment is taken away, then, in an effect of the drawing without it, `useCloseSheet` closes the review: iOS is told in that order.
+
+**The review is not seen again** (changed after the first look on the simulator, 27 December 2026). As first built, the ink faded off the review: it was there, over, for some 0.4 s, « Terminer la revue » lit again, then went back, and in the light theme the clock was ivory on ivory. So once the ink covers it (`covered`, from `there` until it is gone), the screen itself is ink: `HeldInk`, over all that it draws, and a native bar without a title, a way back nor « Terminer ». At `leaves`, the ink of the moment fades over the same ink: only what is written is seen to go. Then the `Modal` leaves, and a screen of ink goes back, in one movement.
+
+- **Over the content, not instead of it**: a review under another screen when the moment ends is not closed, and is found as it was (`uncover`); and nothing heavy is taken down as the words enter. It takes the touches, and VoiceOver reads nothing under it.
+- **The bar is emptied, not hidden**: to hide it as the review leaves, then show the one of Aujourd'hui, is a second movement of iOS. Transparent, for an iPhone without glass, whose bar is opaque.
+- *Rejected*: the moment over the whole navigation, the review gone under it without a movement, the ink then fading off Aujourd'hui. The moment would live outside the screen that starts it, over any other one opened meanwhile, and the review would close before it is over.
+
+`useCompleteReview` no longer closes: it answers `{ hundred }`, or null when nothing was completed; the screen forgets the cards at once, then shows the moment, or closes. What is answered is read by `hundred/hundredOf.ts`, pure: anything but a hundred is none, and the review closes as before. While the moment is there both « Terminer » are off, without « Envoi au serveur… »: nothing waits any more (`finished`, beside `pending`). If the screen is no longer the one shown (`useIsShown`), neither happens and the name is kept (D3).
 
 *Rejected*:
 - **`FullWindowOverlay`** of react-native-screens: over a screen that does not know it, VoiceOver and the clock would be ours to settle, without a precedent here nor a simulator to see it.
@@ -130,7 +138,7 @@ In `ReviewScreen`, beside its content, as « Pas à pas » and an image do.
 | --- | --- | --- |
 | `floods` | 820 ms (`flood`) | The ink spreads. **No touch is taken**: this is the guard against a second tap on « Terminer la revue », as the night takes none while it moves. The whole surface has `pointerEvents` none until `there`, so that a finger laid meanwhile does not count either, even lifted after |
 | `there` | 3,900 ms | The words enter, the mascot crosses. A touch goes to the next phase |
-| `leaves` | 420 ms (`sheet`) | All fades together, from where it is |
+| `leaves` | 420 ms (`sheet`) | All fades together, from where it is, over the same ink (D6) |
 
 - **Reduced motion**: the ink and all that is on it are there from the first drawing, in a `fade`; `floods` lasts `RISES_MS`, 520 ms, as on the night, and `leaves` 160 ms.
 - **VoiceOver**: `there` at once, without a time: only a double tap or the gesture that goes back (`onAccessibilityEscape`) closes it. Followed while it is shown (`useScreenReader`).
@@ -153,6 +161,7 @@ In `ReviewScreen`, beside its content, as « Pas à pas » and an image do.
 - **« Cent. »** by `ui/Title`, in a fourth size, `display`, 58 (mock-up: 58). At the accessibility sizes, `subheading`, as the sea of the library: conventions-app measured « Automobile », ten letters, at 364 points there at the largest size, and no word here has more than six.
 - **The sentence** by `ThemedText`, `body`, ivory (`ON_PICTURE`), 14:1 on the ink.
 - **Word after word** (`ui/motion/Words`): a row that wraps, a view a word, each by `entranceOf` with its own wait: 500 ms for the title, 800 for the sentence, 45 between two (mock-up). Not `Entrance`, whose cascade stops at five. The row is drawn twice in the same turn, unseen at first, as a `Title` that rises: Reanimated lays the first image of a movement over the next drawing, and the words would be seen for an image before they wait for their turn. If nothing plays, they are there. With reduced motion, one text.
+- **Lines about as long** (« retenir. » was alone on the last one, seen on the simulator): once iOS has measured the words, `balancedWidth` finds the least width that makes no more lines, and the row leaves the rest as a padding, while the words still wait for their turn. At the standard sizes « retenir. » is then never alone, whatever the hundred; at the accessibility sizes, on three lines and more, it still can be (measured on the Mac with the fonts, not on iOS). With reduced motion, `lineBreakStrategyIOS="push-out"` asks iOS not to leave it alone, which it does on two lines only: from 2,200 on, at the largest standard size, it can be alone on a third.
 - **One element for VoiceOver**: the whole surface is the `Pressable`, a button whose label is both texts, and whose hint is « Ferme la revue. »: with VoiceOver, nothing else ends the moment.
 - **Never cut**: a `ScrollView`, and in it the `Pressable`, at least as high as the window. The text starts at 58 % of it, under the way of the mascot; at the accessibility sizes it is alone, in the middle.
 
@@ -175,6 +184,7 @@ In `ReviewScreen`, beside its content, as « Pas à pas » and an image do.
 | 1.5 s with reduced motion | 3.9 s, as with it | Ten words do not read in 1.5 s, and a touch closes it |
 | Bubbles by 4, 13 times | Six groups of three | D10 |
 | A button « Le centième élément » opens it | « Terminer la revue » | RG-153 |
+| The ink fades off the last page, which stays | The screen is ink, and goes back | D6: the review is over |
 
 The time is that of the mock-up: its 3.9 s start once the ink has spread (`great`, the timer is in `finished.then`), so 5.1 s in all, with the fade.
 
@@ -204,7 +214,7 @@ To add to `docs/glossary.md`:
 
 1. From the night, both themes: the ink is seen to spread, its edge fine and round, no flash at its start nor at its end.
 2. From the list and from « Terminer » of the bar, light theme: the bar and its buttons are under the ink, the clock ivory.
-3. The end: fade, then the review goes back, without a jump nor a second movement.
+3. The end, from a card in the light theme, then from the night, with then without reduced motion: the words fade, then a screen of ink goes back, in one movement. Neither the review nor « Terminer » is seen again; the clock is read all along.
 4. A quick double tap on « Terminer la revue »; a touch as the words enter; a pull from the left edge.
 5. The mascot over the text on the smallest iPhone; its bubbles behind it.
 6. VoiceOver: read whole, closed by a double tap, then by the two-finger gesture. The focus on Aujourd'hui after is what to look at first: React Native gives it back to « Terminer la revue » as that screen goes.

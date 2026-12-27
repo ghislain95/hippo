@@ -37,13 +37,15 @@ const appBecomes = (state: AppStateStatus) =>
 const turn = (setting: Parameters<typeof tellSetting>[0], on: boolean) =>
   act(async () => tellSetting(setting, on));
 
-/** The screen of a review, before any moment. */
-async function follow() {
-  const over = jest.fn();
+/** The screen of a review, before any moment; it `closes` when it is told to, but under another screen. */
+async function follow({ closes = true } = {}) {
+  const over = jest.fn((uncover: () => void) => (closes ? undefined : uncover()));
   const { result } = await renderHook(() => useMoment(over));
   return {
     phase: () => result.current.moment?.phase ?? null,
     hundred: () => result.current.moment?.hundred,
+    /** What the ink hides: the clock, then all of the review. */
+    inked: () => [result.current.clockOnInk, result.current.covered],
     start: (hundred: number) => act(async () => result.current.start(hundred)),
     touch: () => act(async () => result.current.touch()),
     stay: () => act(async () => result.current.stay()),
@@ -261,4 +263,43 @@ test('a review completed again later has a moment of its own', async () => {
   await moment.touch();
   await wait(LEAVES);
   expect([moment.phase(), moment.closed()]).toEqual([null, 2]);
+});
+
+test('the ink stays on a review that closes, until it is gone', async () => {
+  const moment = await follow();
+  expect(moment.inked()).toEqual([false, false]);
+  await moment.start(100);
+  expect([moment.phase(), moment.inked()]).toEqual(['floods', [false, false]]);
+  for (const [lasts, phase] of [
+    [FLOODS, 'there'],
+    [THERE_MS, 'leaves'],
+    [LEAVES, null],
+    [60_000, null],
+  ] as const) {
+    await wait(lasts);
+    expect([moment.phase(), moment.inked()]).toEqual([phase, [true, true]]);
+  }
+  expect(moment.closed()).toBe(1);
+});
+
+test('with reduced motion the ink is under the clock from the start, and lets the review be seen as it fades in', async () => {
+  const moment = await follow();
+  await turn('reduceMotionChanged', true);
+  expect(moment.inked()).toEqual([false, false]);
+  await moment.start(100);
+  expect([moment.phase(), moment.inked()]).toEqual(['floods', [true, false]]);
+  await wait(RISES_MS);
+  expect([moment.phase(), moment.inked()]).toEqual(['there', [true, true]]);
+});
+
+test('a review that does not close is found again without its ink, and can have another moment', async () => {
+  const moment = await follow({ closes: false });
+  for (const hundred of [100, 200]) {
+    await moment.start(hundred);
+    for (const lasts of [FLOODS, THERE_MS, LEAVES]) {
+      await wait(lasts);
+    }
+    expect([moment.phase(), moment.inked()]).toEqual([null, [false, false]]);
+    expect(moment.closed()).toBe(hundred / 100);
+  }
 });
