@@ -4,8 +4,8 @@ Ghislain chose on the mock-up on 25 December 2026 (`proposal.md`, « Decided by 
 
 ## 1. The two warnings
 
-- [ ] 1.1 Failing tests: « The card of a failure is seen on the page », « The card of a disagreement is seen on the page ».
-- [ ] 1.2 `FeedTrouble`, `Disagreement` (D7).
+- [x] 1.1 Failing tests: « The card of a failure is seen on the page », « The card of a disagreement is seen on the page ».
+- [x] 1.2 `FeedTrouble`, `Disagreement` (D7).
 
 ## 2. « Nouvelles suivies »
 

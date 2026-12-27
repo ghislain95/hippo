@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { tint } from '@/ui/colour';
+import { markedCard } from '@/ui/colour';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -25,6 +25,7 @@ export function Disagreement({ sentences, sources }: Props) {
   if (sentences.length === 0) {
     return null;
   }
+  const { ground, edge } = markedCard(theme.colors.warning, theme.colors.surface);
   return (
     <View
       testID="disagreement"
@@ -35,8 +36,9 @@ export function Disagreement({ sentences, sources }: Props) {
         paddingHorizontal: theme.spacing.md,
         paddingBottom: theme.spacing.xs,
         borderRadius: theme.radius.control,
-        // At `MAX_TINT`: the warning and the texts keep 4.5:1 on it (`Disagreement.test`).
-        backgroundColor: tint(theme.colors.warning, theme.colors.surface),
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: edge,
+        backgroundColor: ground,
       }}
     >
       <ThemedText size="caption" weight="semibold" color="warning" accessibilityRole="header">
