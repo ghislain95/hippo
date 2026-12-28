@@ -5,6 +5,7 @@ import { anItem, lastPage, type Item } from '@/features/offline/__fixtures__/bui
 import { answers, TEST_TOKEN, type Answer } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { statsAnswers } from '@/testing/fakeStats';
+import { symbolsOf } from '@/ui/__fixtures__/state';
 import {
   goBack,
   inTab,
@@ -14,6 +15,7 @@ import {
   renderApp,
   settle,
   shownTab,
+  styleOf,
   tabSets,
   textOf,
   topTitle,
@@ -109,6 +111,28 @@ describe('Réglages shows the state of the server and of the copy', () => {
 
     expect(screen.getByText('Jamais')).toBeVisible();
     expect(screen.getByText('0')).toBeVisible();
+  });
+
+  test('The wheel of a sync takes the place of the icon', async () => {
+    const app = await showSettings();
+    const held = app.server.hold();
+    app.server.answer(held.answer);
+    const button = () => screen.getByRole('button', { name: 'Synchroniser maintenant' });
+    const wheel = () => within(button()).queryByTestId('action-wheel');
+    const width = () => styleOf(within(button()).getByTestId('action-icon')).width;
+    expect([symbolsOf(button()), wheel()]).toEqual([['arrow.triangle.2.circlepath'], null]);
+    const place = width();
+    expect(place).toEqual(expect.any(Number));
+
+    await press(button());
+    expect(symbolsOf(button())).toEqual([]);
+    expect(wheel()).toBeOnTheScreen();
+    expect(width()).toBe(place);
+
+    await act(async () => held.release(answers.page(lastPage({}, 'T3'))));
+    await settle();
+    expect([symbolsOf(button()), wheel()]).toEqual([['arrow.triangle.2.circlepath'], null]);
+    expect(width()).toBe(place);
   });
 
   test('Réglages asks for a sync', async () => {
@@ -250,11 +274,11 @@ describe('Réglages reads well with VoiceOver', () => {
     await press(button());
 
     expect(button().props.accessibilityState).toEqual({ disabled: true, busy: true });
-    expect(within(button()).getByTestId('sync-spinner')).toBeOnTheScreen();
+    expect(within(button()).getByTestId('action-wheel')).toBeOnTheScreen();
     await act(async () => held.release(answers.page(lastPage({}, 'T3'))));
     await settle();
     expect(button().props.accessibilityState).toEqual({ disabled: false, busy: false });
-    expect(within(button()).queryByTestId('sync-spinner')).toBeNull();
+    expect(within(button()).queryByTestId('action-wheel')).toBeNull();
   });
 
   test('a value still awaited is read « en attente »', async () => {

@@ -52,6 +52,8 @@ type Props = {
   itemId: string;
   /** What was touched to come here: the kind shown first. */
   opensOn: FilingKind;
+  /** The word that was touched to come here. */
+  title: string;
 };
 
 /**
@@ -61,7 +63,7 @@ type Props = {
  * The kinds and the field stay over the list, and the button at the bottom; at the accessibility sizes
  * all of it scrolls and the button is in the bar of the sheet (design D6).
  */
-export function FilingSheet({ itemId, opensOn }: Props) {
+export function FilingSheet({ itemId, opensOn, title }: Props) {
   const theme = useTheme();
   const router = useRouter();
   const large = useAccessibilityTextSize();
@@ -179,14 +181,14 @@ export function FilingSheet({ itemId, opensOn }: Props) {
     <>
       <Stack.Screen
         options={{
-          title: filingTexts.title,
+          title,
           headerLeft: () => (
             <HeaderButton label={filingTexts.cancel} onPress={() => router.back()} />
           ),
           headerRight: large
             ? () => (
                 <HeaderButton
-                  label={filingTexts.title}
+                  label={filingTexts.save}
                   bold
                   disabled={draft === null || inactive}
                   onPress={item.save}

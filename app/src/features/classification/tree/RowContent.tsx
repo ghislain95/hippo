@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Badge } from '@/ui/Badge';
@@ -7,6 +7,9 @@ import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import type { TextColorName } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
+
+/** A point of the row, from its top left corner. */
+export type Place = { x: number; y: number };
 
 /** What a row of a tree that unfolds shows, whatever a touch on it does. */
 export type RowContentProps = {
@@ -20,6 +23,12 @@ export type RowContentProps = {
   /** Whether it is unfolded; undefined for a row that does not unfold. */
   expanded?: boolean;
   reducedMotion?: boolean;
+  /**
+   * The room of a plus laid over the row (`TypesRow`), right after its name, before what a folded row
+   * alone says, and where it starts, at half its height. Kept folded too: nothing moves when the plus
+   * comes, nor is under it.
+   */
+  plus?: { room: number; onPlace: (place: Place) => void };
 };
 
 type Props = RowContentProps & {
@@ -50,21 +59,44 @@ export function RowContent({
   path = null,
   arrow = true,
   wraps = false,
+  plus,
 }: Props) {
   const theme = useTheme();
   const { fontScale } = useWindowDimensions();
   const large = useAccessibilityTextSize();
   const unfolds = expanded !== undefined;
+  const boxed = large || wraps;
+  // iOS places the room in the box of the texts, and tells the two in any order.
+  const box = useRef<Place>({ x: 0, y: 0 });
+  const room = useRef<Place | null>(null);
+  const tellPlace = () => {
+    if (room.current !== null) {
+      const { x, y } = boxed ? box.current : { x: 0, y: 0 };
+      plus?.onPlace({ x: x + room.current.x, y: y + room.current.y });
+    }
+  };
 
   const texts = (
     <>
       <ThemedText
-        weight={expanded === true ? 'semibold' : 'regular'}
+        // Beside a plus it keeps its weight: a wider name would move it, or send the number under it.
+        weight={expanded === true && plus === undefined ? 'semibold' : 'regular'}
         color={color}
         style={styles.name}
       >
         {name}
       </ThemedText>
+      {plus === undefined ? null : (
+        <View
+          testID="plus-room"
+          onLayout={({ nativeEvent }) => {
+            room.current = nativeEvent.layout;
+            tellPlace();
+          }}
+          // Without a height: the row stays as high as the others.
+          style={{ width: plus.room }}
+        />
+      )}
       {mark === undefined ? null : <Badge label={mark} color="accent" />}
       {badge === undefined || large ? null : <Badge label={badge} color="warning" />}
       {count === null ? null : (
@@ -88,10 +120,18 @@ export function RowContent({
   return (
     <>
       {leading}
-      {large || wraps ? (
+      {boxed ? (
         // A name keeps its words whole: its number goes under it when both do not fit on a line.
         <View
           testID="shelf-texts"
+          onLayout={
+            plus === undefined
+              ? undefined
+              : ({ nativeEvent }) => {
+                  box.current = nativeEvent.layout;
+                  tellPlace();
+                }
+          }
           style={[
             styles.texts,
             styles.filling,

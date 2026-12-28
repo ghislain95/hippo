@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useRef } from 'react';
 
-import { filingHref } from '@/features/classification';
+import { correctHref } from '@/features/classification';
 import { annotationsHref } from '@/features/fiche/AnnotationsSheet';
 import { notKept, saidWhenLost } from '@/features/fiche/notKept';
 import { itemDoneTexts } from '@/features/fiche/texts';
@@ -45,10 +45,10 @@ async function kept(write: Promise<void>): Promise<boolean> {
 }
 
 /**
- * What does the actions of the items of Aujourd'hui (today-pile design D3): read, unread, stop resuming,
- * pin and unpin through the queue of the item writes (`useItemWrites`, RG-102), with or without network;
- * annotate and correct open their sheet, without a message. The swipes, the buttons, the long-press menu
- * and VoiceOver all run these.
+ * What does the actions of the items of Aujourd'hui and of the library (today-pile design D3): read,
+ * unread, stop resuming, pin and unpin through the queue of the item writes (`useItemWrites`, RG-102),
+ * with or without network; annotate and correct open their sheet, without a message. The swipes, the
+ * buttons, the long-press menu and VoiceOver all run these.
  */
 export function useItemRunner(): RunItemAction {
   const writes = useItemWrites();
@@ -123,7 +123,7 @@ export function useItemRunner(): RunItemAction {
           router.navigate(annotationsHref(id));
           return true;
         case 'correct':
-          router.navigate(filingHref(id));
+          router.navigate(correctHref(id));
           return true;
       }
     },

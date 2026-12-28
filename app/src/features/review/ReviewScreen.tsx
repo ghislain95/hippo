@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
-import { filingHref } from '@/features/classification';
+import { correctHref } from '@/features/classification';
 import { onMerged } from '@/features/classification/mergeEvents';
 import { useCloseSheet, useIsShown } from '@/features/classification/useCloseSheet';
 import { WritePending } from '@/features/classification/WritePending';
@@ -357,7 +357,7 @@ export function ReviewScreen() {
         onTouch={deck.touched}
         onCorrect={(id) => {
           deck.correcting(id);
-          router.navigate(filingHref(id));
+          router.navigate(correctHref(id));
         }}
         onShowList={() => {
           setRenamed(null);

@@ -13,7 +13,9 @@ import {
   press,
   pressTab,
   settle,
+  textOf,
   topTitle,
+  within,
   type App,
 } from '@/testing/renderApp';
 
@@ -140,11 +142,65 @@ describe('The page shows the same links from two sides', () => {
   test('a user who follows nothing can create a topic and add a source', async () => {
     await openNews(aChoices({ proposed: sixteenTopics() }));
 
-    expect(page().getByText('Tu ne suis aucun thème.')).toBeVisible();
     expect(row('Créer un thème')).toBeEnabled();
     await pressSources();
-    expect(page().getByText("Tu n'as aucune source.")).toBeVisible();
     expect(row('Ajouter une source')).toBeEnabled();
+  });
+
+  /** The plus of a side, on the line of its title. */
+  const plusBeside = (title: string, name: string) => {
+    const line = page().getByTestId('plus-heading');
+    expect(within(line).getByRole('header', { name: title })).toBeVisible();
+    return within(line).getByRole('button', { name });
+  };
+  /** The titles and the buttons of the page, in the order of VoiceOver. */
+  const order = () =>
+    page()
+      .getAllByRole(/^(header|button)$/)
+      .map((node) => String(node.props.accessibilityLabel ?? textOf(node)));
+
+  test('Each side has its plus beside its title', async () => {
+    const app = await openNews(
+      aChoices({
+        topics: fiveTopics([1]),
+        feeds: [aFeed(1, 'Zinc'), aFeed(2, 'Panne', failing(3)), aGeneralFeed(3, 'La Dune')],
+      }),
+    );
+
+    const create = plusBeside('Ce que tu suis', 'Créer un thème');
+    expect(create).toHaveStyle({ minWidth: 44, minHeight: 44 });
+    expect(page().queryByText('Créer un thème')).toBeNull();
+    const first = order().findIndex((name) => name.startsWith(fiveTopics()[0]!.name));
+    expect(order().indexOf('Créer un thème')).toBe(order().indexOf('Ce que tu suis') + 1);
+    expect(order().indexOf('Créer un thème')).toBeLessThan(first);
+    await press(create);
+    expect(app.pathname()).toBe('/news-topic');
+    await press(button('Annuler'));
+    await settle();
+
+    await pressSources();
+    const add = plusBeside('Tes sources', 'Ajouter une source');
+    expect(add).toHaveStyle({ minWidth: 44, minHeight: 44 });
+    expect(page().queryByText('Ajouter une source')).toBeNull();
+    const shown = order();
+    const at = shown.indexOf('Tes sources');
+    expect(shown.slice(at, at + 3)).toEqual(['Tes sources', 'Ajouter une source', 'À regarder']);
+    await press(add);
+    expect(app.pathname()).toBe('/news-feed');
+  });
+
+  test('A side with nothing says what to do', async () => {
+    await openNews(aChoices({ proposed: sixteenTopics() }));
+
+    plusBeside('Ce que tu suis', 'Créer un thème');
+    expect(groupUnder('Ce que tu suis')[0]).toBe(
+      'Tu ne suis aucun thème. Touche + pour en créer un.',
+    );
+    await pressSources();
+    plusBeside('Tes sources', 'Ajouter une source');
+    expect(groupUnder('Tes sources')).toEqual([
+      "Tu n'as aucune source. Touche + pour en ajouter une.",
+    ]);
   });
 });
 
@@ -183,6 +239,19 @@ describe('The choices are changed online only', () => {
 
     expect(isOn(switchOf('Zinc'))).toBe(true);
     expect(alertsShown()).toEqual([]);
+  });
+
+  test('Offline the plus is greyed', async () => {
+    const app = await reopenedOffline();
+
+    for (const name of ['Créer un thème', 'Ajouter une source']) {
+      expect(row(name)).toBeDisabled();
+      expect(row(name).props.accessibilityState).toMatchObject({ disabled: true });
+      await press(row(name));
+      await settle();
+      expect(app.pathname()).toBe('/news');
+      await pressSources();
+    }
   });
 
   test('back online, « Réessayer » turns the gestures on again', async () => {

@@ -1,4 +1,5 @@
-// Every text of « Ranger » (filing-sheet), and « Aussi dans » wherever an item is shown. Pure.
+// Every text of the sheet that files an item (filing-sheet), and « Aussi dans » wherever an item is
+// shown. Pure.
 import { oneLine } from './names';
 import type { AlertText } from './problems';
 
@@ -6,7 +7,11 @@ import type { AlertText } from './problems';
 const NO_BREAK_SPACE = '\u00a0';
 
 export const filingTexts = {
+  /** Its title says what was touched: the category or the type, or a « Corriger ». */
   title: 'Ranger',
+  correctTitle: 'Corriger',
+  /** Its button in the bar, at the accessibility text sizes, whatever its title. */
+  save: 'Ranger',
   type: 'Type',
   cancel: 'Annuler',
   main: 'Principale',

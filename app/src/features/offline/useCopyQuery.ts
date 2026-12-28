@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, replaceEqualDeep, useQuery } from '@tanstack/react-query';
 import { useContext } from 'react';
 
 import type { CacheDb } from '@/features/offline/db/CacheDb';
@@ -23,11 +23,17 @@ export type CopyQuery<T> = {
  * answer kept while another is read, read again when the visible copy changed (the provider
  * invalidates the keys) and only while the screen's tab is shown; not at all with `enabled` false.
  * `kept`: the last answer stays however long nothing shows it, for one that is not read again.
+ * `share`: gives a new answer the objects of the one before that it holds unchanged; by default those
+ * at the same place.
  */
 export function useCopyQuery<T>(
   key: readonly unknown[],
   read: (db: CacheDb) => Promise<T>,
-  { enabled = true, kept = false }: { enabled?: boolean; kept?: boolean } = {},
+  {
+    enabled = true,
+    kept = false,
+    share = replaceEqualDeep,
+  }: { enabled?: boolean; kept?: boolean; share?: (before: T, now: T) => T } = {},
 ): CopyQuery<T> {
   const database = useOfflineDatabase();
   const query = useQuery({
@@ -41,6 +47,7 @@ export function useCopyQuery<T>(
     networkMode: 'always',
     // The copy only changes with a notification of the engine.
     staleTime: Infinity,
+    structuralSharing: (before, now) => shared(before, now as Answer<T>, share),
     ...(kept ? { gcTime: Infinity } : {}),
     placeholderData: keepPreviousData,
     subscribed: useContext(TabFocusContext),
@@ -52,4 +59,13 @@ export function useCopyQuery<T>(
     settled: query.isSuccess && !query.isFetching && !query.isPlaceholderData && !query.isStale,
     answered: query.data !== undefined && !query.isPlaceholderData,
   };
+}
+
+function shared<T>(before: unknown, now: Answer<T>, share: (before: T, now: T) => T): Answer<T> {
+  const was = before as Answer<T> | undefined;
+  if (!was?.available || !now.available) {
+    return now;
+  }
+  const value = share(was.value, now.value);
+  return value === was.value ? was : { available: true, value };
 }

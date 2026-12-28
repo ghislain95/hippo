@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { menuTexts } from '@/features/fiche/texts';
 import { useSyncSelector } from '@/features/offline/useSyncState';
@@ -6,6 +6,7 @@ import { RowGroup } from '@/ui/RowGroup';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
+import { SettingsAction } from './SettingsAction';
 import { exportProgressText, exportTexts } from './texts';
 import { useExport } from './useExport';
 
@@ -18,33 +19,17 @@ export function ExportSection() {
   const { state, start } = useExport();
   const offline = useSyncSelector((s) => s.kind === 'offline');
   const running = state.kind === 'running';
-  const disabled = offline || running;
-  const label = running ? exportProgressText(state.bytesWritten) : exportTexts.action;
   return (
     <RowGroup title={exportTexts.title} footnote={exportTexts.footnote}>
       <View testID="export-row">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          accessibilityState={{ disabled, busy: running }}
-          accessibilityHint={offline && !running ? menuTexts.needsNetwork : undefined}
-          disabled={disabled}
+        <SettingsAction
+          icon="square.and.arrow.up"
+          label={running ? exportProgressText(state.bytesWritten) : exportTexts.action}
+          busy={running}
+          disabled={offline || running}
+          hint={offline && !running ? menuTexts.needsNetwork : undefined}
           onPress={start}
-          style={({ pressed }) => ({
-            alignItems: 'center',
-            flexDirection: 'row',
-            gap: theme.spacing.sm,
-            minHeight: theme.sizes.target,
-            paddingHorizontal: theme.spacing.lg,
-            paddingVertical: theme.spacing.md,
-            backgroundColor: pressed ? theme.colors.border : undefined,
-          })}
-        >
-          {running ? <ActivityIndicator color={theme.colors.textMuted} /> : null}
-          <ThemedText color={disabled ? 'textMuted' : 'accent'} style={{ flexShrink: 1 }}>
-            {label}
-          </ThemedText>
-        </Pressable>
+        />
         {offline && !running ? (
           <ThemedText
             size="caption"

@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useCallback, useRef, useState, type RefCallback } from 'react';
 import { StyleSheet, View, type ViewInstance } from 'react-native';
 
+import { cardMenu, type ItemAction } from '@/features/item-actions/itemActions';
 import {
   categoryPath,
   filingLabel,
@@ -31,7 +32,6 @@ import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { CoverCard } from './CoverCard';
-import { cardMenu, type ItemAction } from './itemActions';
 import { useItemActions } from './useItemActions';
 
 type Props = {
@@ -131,7 +131,11 @@ export function ResumeCard({ entry, reducedMotion, onLeft, ref }: Props) {
               backgroundColor: pressed ? theme.colors.border : theme.colors.surface,
             }}
           >
-            <CoverCard entry={entry} size="subheading" overline={{ icon: 'clock', text: HEADING }}>
+            <CoverCard
+              entry={entry}
+              size="subheading"
+              overline={{ icon: 'circle.lefthalf.filled', text: HEADING }}
+            >
               {about.length === 0 ? null : (
                 <View style={[styles.row, { gap: theme.spacing.xs }]}>
                   {category === null ? null : (

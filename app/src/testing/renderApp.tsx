@@ -260,6 +260,8 @@ jest.mock('@/features/fiche/FicheMenu', () => {
               Pressable,
               {
                 key: action.key,
+                // The icon iOS draws beside its title.
+                testID: `symbol:${action.icon}`,
                 accessibilityRole: 'button',
                 accessibilityLabel: action.title,
                 accessibilityState: { disabled: action.disabled },
@@ -1145,6 +1147,16 @@ export function menuChildStylesOf(testID: string): unknown[] {
   return mockApp.menuChildren
     .filter((props) => props.testID === testID)
     .map((props) => props.style);
+}
+
+/**
+ * The accessibility label of each child of the context menu whose `testID` is `testID`, since the app
+ * started: one per drawing of that child, to count what is drawn again.
+ */
+export function menuLabelsOf(testID: string): string[] {
+  return mockApp.menuTitles
+    .filter((menu) => menu.testID === testID)
+    .map(({ label }) => String(label));
 }
 
 /**

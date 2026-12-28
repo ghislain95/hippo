@@ -12,3 +12,8 @@ export function filingHref(itemId: string, kind?: FilingKind): Href {
   const path = `/filing/${encodeURIComponent(itemId)}` as const;
   return kind === undefined ? path : `${path}?kind=${kind}`;
 }
+
+/** The same sheet, on its categories, titled « Corriger »: for whatever has this name. */
+export function correctHref(itemId: string): Href {
+  return `/filing/${encodeURIComponent(itemId)}?as=correct`;
+}

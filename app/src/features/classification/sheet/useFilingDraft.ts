@@ -75,13 +75,18 @@ export function useFilingDraft(itemId: string, { hold }: Pick<Writing, 'hold'>) 
   /** Writes `values` over `before`; whether the sheet leaves, everything being kept. */
   const write = async (before: Draft, values: Draft): Promise<boolean> => {
     message.begins();
+    const changes = {
+      filing: !sameFiling(values.filing, before.filing),
+      contentType: values.contentType !== null && values.contentType !== before.contentType,
+      tags: !sameTags(values.tags, before.tags),
+    };
     // Asked together: each is in the queue even if the copy is slow to show the one before.
     const [filing, contentType, tags] = await Promise.allSettled([
-      sameFiling(values.filing, before.filing) ? null : writes.setFiling(itemId, values.filing),
-      values.contentType === null || values.contentType === before.contentType
-        ? null
-        : writes.setContentType(itemId, values.contentType),
-      sameTags(values.tags, before.tags) ? null : writes.setTags(itemId, [...values.tags]),
+      changes.filing ? writes.setFiling(itemId, values.filing) : null,
+      changes.contentType && values.contentType !== null
+        ? writes.setContentType(itemId, values.contentType)
+        : null,
+      changes.tags ? writes.setTags(itemId, [...values.tags]) : null,
     ]);
     // What is in the queue is what the item is now.
     const after: Draft = {
@@ -91,7 +96,8 @@ export function useFilingDraft(itemId: string, { hold }: Pick<Writing, 'hold'>) 
     };
     const { late } = message.ends({ before, after });
     if ([filing, contentType, tags].every(isKept)) {
-      announceFiled({ kind: 'filed', itemId, late });
+      const changed = Object.values(changes).includes(true);
+      announceFiled({ kind: 'filed', itemId, late, changed });
       close();
       return true;
     }

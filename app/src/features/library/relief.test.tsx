@@ -16,7 +16,7 @@ import { holdPress, takeByScroll, wait } from '@/testing/press';
 import { layersOf, levelOf, raisedIn } from '@/testing/relief';
 import { offsetOf, releaseSwipe, startSwipe, underSwipe } from '@/testing/swipe';
 
-import { showEntries } from './__fixtures__/entries';
+import { NO_GESTURES, showEntries } from './__fixtures__/entries';
 import { ItemRow } from './ItemRow';
 import { CategoryTile } from './shelves/CategoryTile';
 import { Shortcuts } from './shelves/Shortcuts';
@@ -51,7 +51,7 @@ const showAll = () =>
       />
       <Shortcuts counts={COUNTS} onOpen={nothing} />
       <BudgetAlert onPress={nothing} />
-      <ItemRow entry={entry} q="" last />
+      <ItemRow entry={entry} q="" gestures={NO_GESTURES} last />
     </>
   ));
 

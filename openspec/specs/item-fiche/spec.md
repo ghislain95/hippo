@@ -951,7 +951,7 @@ A reel with a screen text SHALL offer « Lire la transcription et l'écran », o
 - **THEN** no button opens the sheet, and the sheet says the same as for an item that is gone
 
 ### Requirement: A fiche opened from a card of the review can be settled there
-A fiche opened from a card of the review SHALL show « Plus tard », « Corriger » and « Bien rangé » in a bar at its bottom, whatever the scroll, as long as the copy holds the item; at the accessibility text sizes, the bar SHALL end the fiche instead of covering it; opened from anywhere else, the list of the review included, it MUST NOT show them. « Bien rangé » SHALL close the fiche, then, once it is closed, pass its card (`review-screen`), without waiting more than a second for iOS to tell it; « Plus tard » SHALL do the same and put its card off; « Corriger » SHALL open the sheet « Ranger » (`filing-sheet`) above the fiche, which stays open and is not left for it, whatever is filed: filing passes no card there; pressed while that sheet opens, « Plus tard » and « Bien rangé » SHALL do nothing. Once the server has accepted to analyse the item again tonight, that fiche SHALL close by itself, if it is still the screen shown; opened from anywhere else, it stays. Two quick presses on what opens a sheet, here or anywhere in a fiche, SHALL open it once. The bar MUST NOT hide the end of the fiche, which SHALL be counted as seen only above it. Nothing else changes: the whole fiche is there, opening it starts its reading, closing it records its position (RG-33, RG-60, RG-75, RG-76, RG-148).
+A fiche opened from a card of the review SHALL show « Plus tard », « Corriger » and « Bien rangé » in a bar at its bottom, whatever the scroll, as long as the copy holds the item; at the accessibility text sizes, the bar SHALL end the fiche instead of covering it; opened from anywhere else, the list of the review included, it MUST NOT show them. « Bien rangé » SHALL close the fiche, then, once it is closed, pass its card (`review-screen`), without waiting more than a second for iOS to tell it; « Plus tard » SHALL do the same and put its card off; « Corriger » SHALL open the sheet « Corriger » (`filing-sheet`) above the fiche, which stays open and is not left for it, whatever is filed: filing passes no card there; pressed while that sheet opens, « Plus tard » and « Bien rangé » SHALL do nothing. Once the server has accepted to analyse the item again tonight, that fiche SHALL close by itself, if it is still the screen shown; opened from anywhere else, it stays. Two quick presses on what opens a sheet, here or anywhere in a fiche, SHALL open it once. The bar MUST NOT hide the end of the fiche, which SHALL be counted as seen only above it. Nothing else changes: the whole fiche is there, opening it starts its reading, closing it records its position (RG-33, RG-60, RG-75, RG-76, RG-148).
 
 #### Scenario: Bien rangé in the fiche closes it and passes the card
 - **GIVEN** a review showing the card of Helm, then Tarte tatin, and the fiche of Helm opened from its card
@@ -971,7 +971,7 @@ A fiche opened from a card of the review SHALL show « Plus tard », « Corriger
 #### Scenario: Bien rangé pressed while Corriger opens does nothing, and answers once it is closed
 - **GIVEN** the fiche of Helm opened from its card
 - **WHEN** « Corriger » then « Bien rangé » are pressed before the sheet covers them, the sheet closed with « Annuler », and « Bien rangé » pressed again
-- **THEN** the sheet « Ranger » was shown, then the fiche of Helm, then the review on its next card
+- **THEN** the sheet « Corriger » was shown, then the fiche of Helm, then the review on its next card
 
 #### Scenario: Two presses on Corriger open one sheet
 - **GIVEN** the card of Helm, then its fiche opened from it
@@ -1435,12 +1435,12 @@ A fiche opened before any of it was read SHALL bring in turn its header with its
 - **THEN** the first time a veil of the colour of the page goes down off its essential, whose text is one text, selectable and whole for VoiceOver from the start; the second time there is no veil, nor with reduced motion
 
 ### Requirement: The fiche opens the sheet that files its item
-Touching the category of the header, « À trier » included, or « Aussi dans », and « Corriger… » in the menu, SHALL open the sheet « Ranger » of the item on « Catégorie » (`filing-sheet`), for any item of the copy, private ones included. Touching the type, or « Choisir un type » when the item has none, SHALL open it on « Type ». The fiche SHALL then show the item as filed, with or without network, and MUST NOT propose an analysis (RG-13, RG-50, RG-57, RG-60, RG-63, RG-102).
+Touching the category of the header, « À trier » included, or « Aussi dans », SHALL open the sheet « Ranger » of the item on « Catégorie » (`filing-sheet`), for any item of the copy, private ones included. Touching the type, or « Choisir un type » when the item has none, SHALL open it on « Type ». « Corriger… » in the menu SHALL open the same sheet on « Catégorie », titled « Corriger ». The fiche SHALL then show the item as filed, with or without network, and MUST NOT propose an analysis (RG-13, RG-50, RG-57, RG-60, RG-63, RG-102).
 
 #### Scenario: Each way in opens the sheet on its kind
 - **GIVEN** the fiche of an item in Dev, and in Infra as another category, of type Astuce
 - **WHEN** its category, « Aussi dans Infra », its type, then « Corriger… » of the menu are touched, the sheet closed each time
-- **THEN** « Ranger » was opened on « Catégorie », « Catégorie », « Type », « Catégorie », and nothing was written
+- **THEN** the sheet was « Ranger » on « Catégorie », « Ranger » on « Catégorie », « Ranger » on « Type », then « Corriger » on « Catégorie », and nothing was written
 
 #### Scenario: An item in À trier is filed without network
 - **GIVEN** the fiche of a private item without category, and a server that does not answer

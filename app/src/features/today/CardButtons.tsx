@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
+import type { ItemAction } from '@/features/item-actions/itemActions';
 import { NEXT_CARD, ofCards } from '@/ui/deckTexts';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/motion/Pressable';
@@ -7,7 +8,6 @@ import { RollingNumber } from '@/ui/motion/RollingNumber';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import type { ItemAction } from './itemActions';
 import type { Way } from './pileOrder';
 
 /**

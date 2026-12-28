@@ -24,6 +24,7 @@ import { tearDown } from '@/features/offline/__fixtures__/harness';
 import type { CacheDb } from '@/features/offline/db/CacheDb';
 import { letGo, takeCard, touchCard } from '@/testing/pan';
 import {
+  headerTitles,
   chooseAction,
   goBack,
   press,
@@ -143,6 +144,7 @@ describe('Bien rangé or a filing goes to the next card and records nothing', ()
   test('A card filed in the sheet goes to its new category by itself', async () => {
     const app = await show([helm(), tatin()]);
     await openSheet();
+    expect(headerTitles()).toContain('Corriger');
     await move('Cuisine');
 
     await saveOnly(app, 'Ranger dans Cuisine');

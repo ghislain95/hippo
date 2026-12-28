@@ -31,6 +31,7 @@ import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
 import { openReview } from '@/testing/openReview';
 import {
+  headerTitles,
   alertsShown,
   allTexts,
   chooseFromMenu,
@@ -198,6 +199,7 @@ describe('A fiche opened from a card of the review can be settled there', () => 
 
     await pressBar('Corriger');
     expect(app.pathname()).toBe(`/filing/${helm.id}`);
+    expect(headerTitles()).toContain('Corriger');
     await giveType('Article technique');
     await save();
 
@@ -265,6 +267,7 @@ describe('A fiche opened from a card of the review can be settled there', () => 
     await press(pass);
     await settle();
     expect(app.pathname()).toBe(`/filing/${helm.id}`);
+    expect(headerTitles()).toContain('Corriger');
     await press(screen.getByRole('button', { name: 'Annuler' }));
     await settle();
     expect(app.pathname()).toBe(`/item/${helm.id}`);

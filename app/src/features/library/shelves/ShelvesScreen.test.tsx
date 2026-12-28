@@ -1,5 +1,5 @@
 // The first screen of the library, its shelves (library-shelves), on the app's real routes.
-import { act, isHiddenFromAccessibility, screen } from 'expo-router/testing-library';
+import { act, fireEvent, isHiddenFromAccessibility, screen } from 'expo-router/testing-library';
 import { AccessibilityInfo, Animated, View, type ViewProps } from 'react-native';
 
 import * as bandTitle from '@/features/library/BandTitle';
@@ -72,7 +72,6 @@ const button = (name: string | RegExp) => shelves().getByRole('button', { name }
 /** A row of the shelves, by its name. */
 const row = (name: string) => button(new RegExp(`^${name}, `));
 const SHORTCUTS = ['À lire', 'En cours', 'Épinglés', 'À trier', 'Tous les éléments'];
-const HELP = 'Appui long sur une catégorie, un type ou un tag pour le gérer.';
 /** The sea a library with one item, which has its fiche, ends in. */
 const SEA = ['1 chose dort là-dessous.', 'Plonger dans ta mémoire'];
 
@@ -142,7 +141,6 @@ describe('The library opens on its shelves', () => {
       ...['Catégories', 'Organiser'],
       ...['Cuisine', '0', 'Tech', '1'],
       ...['Types', '1', 'Tags', '1'],
-      HELP,
       ...SEA,
     ]);
   });
@@ -923,7 +921,9 @@ describe.each(SHOWN)('A proposal is told, folded or not, %s', (_, scale) => {
   });
 });
 
-describe('Types are listed under their row', () => {
+describe('The types are listed under their row, which has a plus', () => {
+  const hidden = { includeHiddenElements: true };
+
   test('Types are listed by name with their counts and badge', async () => {
     await showShelves({
       content: {
@@ -945,27 +945,106 @@ describe('Types are listed under their row', () => {
     ).toEqual(['Guide vidéo, proposé, 1 élément', 'Tuto, 2 éléments']);
   });
 
-  test('Nouveau type comes last and opens the creation sheet', async () => {
-    const app = await showShelves({
-      content: {
-        contentTypes: [aContentType('recipe', 'Recette'), aContentType('tutorial', 'Tuto')],
-      },
+  /** iOS lays out the line of « Types »: where its name ends, and the box of its texts, if it has one. */
+  async function layOutTypes(at: { x: number; y: number }, box?: { x: number; y: number }) {
+    const layout = (place: { x: number; y: number }) => ({
+      nativeEvent: { layout: { width: 44, height: 0, ...place } },
     });
-    expect(shelves().queryByRole('button', { name: 'Nouveau type' })).toBeNull();
+    const line = within(row('Types'));
+    await fireEvent(line.getByTestId('plus-room', hidden), 'layout', layout(at));
+    if (box !== undefined) {
+      await fireEvent(line.getByTestId('shelf-texts'), 'layout', layout(box));
+    }
+  }
+  const plus = () => shelves().queryByRole('button', { name: 'Nouveau type' });
 
-    await unfold('Types');
+  test('The plus of Types opens the creation sheet', async () => {
+    // A standard text size, then the largest: there, the name and the room are in a box of their own.
+    for (const { scale, name, box } of [
+      { scale: 1, name: { x: 70, y: 26 }, box: undefined },
+      { scale: 3.571, name: { x: 160, y: 40 }, box: { x: 16, y: 8 } },
+    ]) {
+      await setPhone(402, scale);
+      const app = await showShelves({
+        content: {
+          contentTypes: [aContentType('recipe', 'Recette'), aContentType('tutorial', 'Tuto')],
+        },
+      });
+      await layOutTypes(name, box);
+      expect(plus()).toBeNull();
 
-    const shown = texts();
-    expect(shown.slice(shown.indexOf('Tuto'))).toEqual(['Tuto', '0', 'Nouveau type', HELP]);
-    // Set in as the types above it, and as easy to touch.
-    expect(styleOf(button('Nouveau type'))).toMatchObject({
-      paddingLeft: styleOf(row('Tuto')).paddingLeft,
-      minHeight: tokens.sizes.subshelf,
-    });
+      await unfold('Types');
 
-    await press(button('Nouveau type'));
-    expect(app.pathname()).toBe('/type/new');
-    expect(headerTitles()).toContain('Nouveau type');
+      expect(plus()).toBeVisible();
+      expect(styleOf(plus()!)).toMatchObject({ minWidth: 44, minHeight: 44 });
+      // A button of its own over the line, not one in it, out of the reach of VoiceOver.
+      expect(within(row('Types')).queryByRole('button', { name: 'Nouveau type' })).toBeNull();
+      // From the end of the name, centred on it, in the room the line keeps for it.
+      const place = styleOf(shelves().getByTestId('types-plus'));
+      const size = Number(place.width);
+      expect(size).toBeGreaterThanOrEqual(44);
+      expect(place).toMatchObject({
+        position: 'absolute',
+        left: name.x + (box?.x ?? 0),
+        top: name.y + (box?.y ?? 0) - size / 2,
+      });
+      const room = within(row('Types')).getByTestId('plus-room', hidden);
+      expect(styleOf(room).width).toBe(size);
+      // No row says it again: the last type ends the list.
+      const shown = texts();
+      expect(shown.slice(shown.indexOf('Tuto'))).toEqual(['Tuto', '0']);
+
+      await press(plus()!);
+      expect(app.pathname()).toBe('/type/new');
+      expect(headerTitles()).toContain('Nouveau type');
+
+      await press(screen.getByRole('button', { name: 'Annuler' }));
+      expect(app.pathname()).toBe('/library');
+      expect(isUnfolded('Types')).toBe(true);
+    }
+  });
+
+  test('The line of Types folds beside its plus', async () => {
+    for (const scale of [1, 3.571]) {
+      await setPhone(393, scale);
+      const app = await showShelves({
+        content: {
+          contentTypes: [
+            aContentType('tutorial', 'Tuto'),
+            // Said on the folded line only: nothing it takes away may move the plus.
+            aContentType('video_guide', 'Guide vidéo', { status: 'proposed' }),
+          ],
+        },
+      });
+      const inLine = () => within(row('Types'));
+      /** All that places the name, the plus, the number and the arrow, the weight of the name included. */
+      const line = () => {
+        const room = inLine().getByTestId('plus-room', hidden);
+        const name = inLine().getByText('Types');
+        const beside = room.parent!.children;
+        return {
+          row: styleOf(row('Types')),
+          name: styleOf(name),
+          number: styleOf(inLine().getByText('2')),
+          room: styleOf(room),
+          roomAfterName: beside.indexOf(room) - beside.indexOf(name),
+        };
+      };
+      const folded = line();
+      expect(folded.roomAfterName).toBe(1);
+      expect(inLine().getByText('1 proposé')).toBeVisible();
+
+      await unfold('Types');
+      expect(plus()).not.toBeNull();
+      expect(inLine().queryByText('1 proposé')).toBeNull();
+      expect(line()).toEqual(folded);
+
+      await unfold('Types');
+      expect(isUnfolded('Types')).toBe(false);
+      expect(plus()).toBeNull();
+      expect(line()).toEqual(folded);
+      expect(app.pathname()).toBe('/library');
+    }
   });
 });
 
@@ -1300,7 +1379,7 @@ describe.each(SHOWN)('The shelves follow the copy, online or not, %s', (_, scale
 });
 
 describe.each(SHOWN)(
-  'The shelves say where their gestures are and how to create a category, %s',
+  'Every shelf has its gestures, and a plus creates a category, %s',
   (_, scale) => {
     beforeEach(() => setPhone(402, scale));
 
@@ -1324,7 +1403,7 @@ describe.each(SHOWN)(
       expect(isUnfolded('Dev')).toBe(false);
     });
 
-    test('The help line is shown below the content', async () => {
+    test('No line explains the long press', async () => {
       await showShelves({
         content: {
           categories: [CUISINE],
@@ -1335,11 +1414,12 @@ describe.each(SHOWN)(
       });
       await unfoldAll();
       expect(texts()).toEqual(expect.arrayContaining(['Cuisine', 'Recette', 'pain']));
-      expect(texts().slice(-3)).toEqual([HELP, ...SEA]);
-
-      await showShelves({ content: {} });
-      expect(button('Nouvelle catégorie')).toBeVisible();
-      expect(shelves().queryByText(HELP)).toBeNull();
+      expect(texts().filter((text) => /appui long|appuie longtemps/i.test(text))).toEqual([]);
+      // Nothing between the last shelf and the sea.
+      expect(texts().slice(-4)).toEqual(['pain', '1', ...SEA]);
+      for (const shelf of [row('Cuisine'), row('Recette'), button('pain, 1 élément')]) {
+        expect(actionsOf(shelf).length).toBeGreaterThan(0);
+      }
     });
 
     test('Nouvelle catégorie opens the creation sheet', async () => {

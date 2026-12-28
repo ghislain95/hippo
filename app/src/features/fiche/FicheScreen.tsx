@@ -21,7 +21,7 @@ import {
 } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { filingHref } from '@/features/classification';
+import { correctHref } from '@/features/classification';
 import { WritePending } from '@/features/classification/WritePending';
 import { FicheCover } from '@/features/covers/FicheCover';
 import { useSeen } from '@/features/navigation/useSeen';
@@ -110,7 +110,7 @@ import { WebSupplement } from './WebSupplement';
 /** What a bar laid at the bottom of the fiche is given. */
 export type FicheBarProps = {
   itemId: string;
-  /** Opens « Ranger », which is not leaving the fiche. */
+  /** Opens the sheet « Corriger », which is not leaving the fiche. */
   onCorrect: () => void;
   /** Floating over the bottom of the screen; at the accessibility text sizes, it ends the fiche. */
   fixed: boolean;
@@ -294,7 +294,7 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
         itemId={id}
         fixed={barFixed}
         aside={barFixed ? readingBar : null}
-        onCorrect={() => openSheet(filingHref(id))}
+        onCorrect={() => openSheet(correctHref(id))}
         onHeight={setBottomBarHeight}
         onInk={ink.set}
       />
@@ -330,7 +330,7 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
       read: changeRead,
       // The position is still recorded while the fiche is open: a read item stays read (RG-75).
       stopResuming: () => void writes.forceReadStatus(id, 'read').catch(ignore),
-      correct: () => openSheet(filingHref(id)),
+      correct: () => openSheet(correctHref(id)),
       retry: actions.retry,
       analyze: actions.analyze,
       delete: actions.delete,

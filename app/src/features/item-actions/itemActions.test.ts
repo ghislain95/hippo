@@ -110,7 +110,7 @@ describe('The actions of an item', () => {
       gesture: null,
       title: 'Ne plus reprendre',
       word: 'Ne plus reprendre',
-      icon: 'clock.badge.xmark',
+      icon: 'xmark.circle',
       colour: 'accent',
       leaves: true,
     });

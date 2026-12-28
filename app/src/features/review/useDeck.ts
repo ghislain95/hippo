@@ -47,7 +47,7 @@ export type ShownDeck = {
   later: (key?: string) => void;
   /** Undoes the last thing done to a card. */
   back: () => void;
-  /** To call as « Corriger » opens « Ranger » from a card: filed there, it passes by itself. */
+  /** To call as « Corriger » opens its sheet from a card: filed there, it passes by itself. */
   correcting: (itemId: string) => void;
   /** To call as a finger is laid on the card in front: it does not pass by itself any more. */
   touched: () => void;

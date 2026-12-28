@@ -14,7 +14,13 @@ import { allTexts, categoryIconIn, styleOf, textOf, within } from '@/testing/ren
 import { tint } from '@/ui/colour';
 import tokens from '@/ui/theme/tokens.json';
 
-import { drawEntries, entryOf, setFontScale, showEntries } from './__fixtures__/entries';
+import {
+  drawEntries,
+  entryOf,
+  NO_GESTURES,
+  setFontScale,
+  showEntries,
+} from './__fixtures__/entries';
 import { ItemRow } from './ItemRow';
 
 beforeEach(() => setFontScale(1));
@@ -30,7 +36,7 @@ const DEV = aCategory(1, 'Dev');
 const JAVA = aCategory(2, 'Java & Spring', { parent_id: 1, icon: 'book', display_icon: 'book' });
 const ARTICLE = aContentType('tech_article', 'Article technique');
 
-const row = (entry: LibraryEntry) => <ItemRow entry={entry} q="" />;
+const row = (entry: LibraryEntry) => <ItemRow entry={entry} q="" gestures={NO_GESTURES} />;
 
 const showRows = (
   items: Item[],
@@ -145,7 +151,7 @@ describe('A row tells what the item is', () => {
 
   test('the searched words are marked in its title', async () => {
     await showRows([anItem({ title: 'Kubernetes en production' })], [], [], (entry) => (
-      <ItemRow entry={entry} q="kube" />
+      <ItemRow entry={entry} q="kube" gestures={NO_GESTURES} />
     ));
 
     expect(within(entryOf('Kubernetes')).getByText('Kube')).toBeVisible();

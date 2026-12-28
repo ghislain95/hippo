@@ -1,4 +1,5 @@
 import type { CardTab } from './card/cardState';
+import { filingTexts } from './filingTexts';
 import { FILING_KINDS, type FilingKind } from './sheet/FilingKinds';
 
 /** A category or tag id of a route, null unless a positive integer. */
@@ -25,6 +26,11 @@ export function typeKeyOf(param: string | string[] | undefined): string | null {
 /** What « Ranger » opens on (`filingHref`): the categories, unless its route names another kind. */
 export function filingKindOf(param: string | string[] | undefined): FilingKind {
   return FILING_KINDS.find((kind) => kind === param) ?? 'category';
+}
+
+/** What the sheet is titled: « Corriger » from a « Corriger » (`correctHref`), else « Ranger ». */
+export function filingTitleOf(param: string | string[] | undefined): string {
+  return param === 'correct' ? filingTexts.correctTitle : filingTexts.title;
 }
 
 /** The tab the card of a category opens on: the place for « Déplacer vers… », else its colour. */

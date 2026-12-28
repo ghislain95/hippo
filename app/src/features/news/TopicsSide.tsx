@@ -7,11 +7,11 @@ import { RowGroup } from '@/ui/RowGroup';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import { ActionRow } from './ActionRow';
 import { proposedTopics, sourceGroups, type NewsChoices, type NewsTopic } from './choices';
 import { EmptyRow } from './EmptyRow';
 import { FilledCard } from './FilledCard';
 import { GENERAL_LOOK, lookOf } from './looks';
+import { PlusHeading } from './PlusHeading';
 import { ProposedCard } from './ProposedCard';
 import { costText, failingCount, newsTexts, sourceCount, spoken } from './texts';
 import { WeightGauge } from './WeightGauge';
@@ -30,10 +30,20 @@ export function TopicsSide({ choices, editable }: Props) {
   const { topics } = choices;
   return (
     <>
-      <Cards title={newsTexts.news}>
+      <Cards heading={<RowGroup title={newsTexts.news} />}>
         <GeneralCard choices={choices} />
       </Cards>
-      <Cards title={newsTexts.followed} footnote={newsTexts.perMorning}>
+      <Cards
+        heading={
+          <PlusHeading
+            title={newsTexts.followed}
+            plus={newsTexts.create}
+            disabled={!editable}
+            onPress={() => router.navigate('/news-topic')}
+          />
+        }
+        footnote={newsTexts.perMorning}
+      >
         {topics.length === 0 ? (
           <RowGroup>
             <EmptyRow text={newsTexts.noTopic} />
@@ -42,14 +52,6 @@ export function TopicsSide({ choices, editable }: Props) {
         {topics.map((topic, index) => (
           <TopicCard key={topic.id} topic={topic} editable={editable} order={index + 1} />
         ))}
-        <RowGroup>
-          <ActionRow
-            label={newsTexts.create}
-            icon="plus"
-            disabled={!editable}
-            onPress={() => router.navigate('/news-topic')}
-          />
-        </RowGroup>
       </Cards>
       <Proposals choices={choices} editable={editable} after={topics.length + 1} />
       <Cost choices={choices} />
@@ -59,18 +61,18 @@ export function TopicsSide({ choices, editable }: Props) {
 
 /** What is under a title of the side, a card or a group under the other. */
 function Cards({
-  title,
+  heading,
   footnote,
   children,
 }: {
-  title: string;
+  heading: ReactNode;
   footnote?: string;
   children: ReactNode;
 }) {
   const theme = useTheme();
   return (
     <View style={{ gap: theme.spacing.md }}>
-      <RowGroup title={title} />
+      {heading}
       {children}
       {footnote === undefined ? null : <RowGroup footnote={footnote} />}
     </View>
@@ -135,7 +137,7 @@ function Proposals({ choices, editable, after }: Props & { after: number }) {
     return null;
   }
   return (
-    <Cards title={newsTexts.proposed}>
+    <Cards heading={<RowGroup title={newsTexts.proposed} />}>
       <View style={[styles.proposals, { gap: theme.spacing.md }]}>
         {proposals.map(({ key, name, feeds }, index) => (
           <ProposedCard

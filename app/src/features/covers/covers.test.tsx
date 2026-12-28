@@ -12,7 +12,7 @@ import {
   openFiche,
   techArticleFiche,
 } from '@/features/fiche/__fixtures__/fiche';
-import { setFontScale, showEntries } from '@/features/library/__fixtures__/entries';
+import { NO_GESTURES, setFontScale, showEntries } from '@/features/library/__fixtures__/entries';
 import { ItemRow } from '@/features/library/ItemRow';
 import {
   aCategory,
@@ -92,7 +92,7 @@ const fiche = () => screen.getByTestId('fiche-scroll');
 const drawCard = (entry: LibraryEntry) => (
   <ItemCard entry={entry} takesFocus={false} onAction={() => undefined} />
 );
-const drawRow = (entry: LibraryEntry) => <ItemRow entry={entry} q="" />;
+const drawRow = (entry: LibraryEntry) => <ItemRow entry={entry} q="" gestures={NO_GESTURES} />;
 
 /** Draws one card, or one row, for each item of a new copy, instead of what was drawn. */
 async function drawAlone(

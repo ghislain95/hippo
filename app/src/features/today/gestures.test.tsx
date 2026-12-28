@@ -14,6 +14,7 @@ import { heldCopy } from '@/features/library/__fixtures__/heldCopy';
 import { writeAnswers } from '@/testing/fakeWrites';
 import { readingServer } from '@/testing/readingServer';
 import {
+  headerTitles,
   actionsOf,
   alertsShown,
   chooseAction,
@@ -238,6 +239,7 @@ describe('Each action of a card does what its name says', () => {
     await swipeCard('left');
 
     expect(app.pathname()).toBe(`/filing/${item!.id}`);
+    expect(headerTitles()).toContain('Corriger');
     expect(toastText()).toBeNull();
     expect(await queued(app)).toEqual([]);
   });

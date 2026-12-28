@@ -1,5 +1,5 @@
 // « Corriger… » from the list of the review (review-correct design D1 to D3): an item's card offers
-// « Ouvrir » and « Corriger… » by its context menu and to VoiceOver; « Ranger » opens above the review
+// « Ouvrir » and « Corriger… » by its context menu and to VoiceOver; the sheet « Corriger » opens above the review
 // and writes through the queue, with or without network (RG-60, RG-71, RG-73, RG-102). The native
 // menu is replaced by its card in jest: its gestures are reached through the card's actions.
 import { screen, within } from 'expo-router/testing-library';
@@ -28,6 +28,7 @@ import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
 import {
+  headerTitles,
   actionsOf,
   alertsShown,
   chooseAction,
@@ -132,6 +133,7 @@ describe('An item of the review can be corrected from its context menu', () => {
     await settle();
 
     expect(app.pathname()).toBe(`/filing/${helm.id}`);
+    expect(headerTitles()).toContain('Corriger');
     // Above the review, which stays mounted under the sheet (hidden from the queries meanwhile).
     expect(screen.getByTestId('review-screen', { includeHiddenElements: true })).toBeOnTheScreen();
     expect(kindValues()).toEqual(['Catégorie, Kubernetes', 'Type, Tuto', 'Tags, helm, kubernetes']);

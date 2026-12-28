@@ -292,7 +292,7 @@ No log line of the app SHALL hold a title, a category, type or tag name, a propo
 - **THEN** no console output holds `Tarte tatin`, `Pâtisserie`, `Desserts` nor the `reviewed_until`
 
 ### Requirement: An item of the review can be corrected from its context menu
-A long press on an item of « Rangés cette nuit » SHALL open its native menu with « Ouvrir » and « Corriger… », offered to VoiceOver as actions of its card too. « Ouvrir » SHALL do what a touch does; « Corriger… » SHALL open the sheet « Ranger » of the item above the review (`filing-sheet`), whose writes are queued, with or without network. Back on the review, the review shown MUST NOT be read again, and the list SHALL stay where it was, showing the item as the copy holds it with its pending writes (RG-50, RG-60, RG-71, RG-73, RG-102).
+A long press on an item of « Rangés cette nuit » SHALL open its native menu with « Ouvrir » and « Corriger… », offered to VoiceOver as actions of its card too. « Ouvrir » SHALL do what a touch does; « Corriger… » SHALL open the sheet « Corriger » of the item above the review (`filing-sheet`), whose writes are queued, with or without network. Back on the review, the review shown MUST NOT be read again, and the list SHALL stay where it was, showing the item as the copy holds it with its pending writes (RG-50, RG-60, RG-71, RG-73, RG-102).
 
 #### Scenario: The menu of an item offers Ouvrir and Corriger
 - **GIVEN** the review screen showing Helm
@@ -307,7 +307,7 @@ A long press on an item of « Rangés cette nuit » SHALL open its native menu w
 #### Scenario: Corriger opens the item's sheet above the review
 - **GIVEN** the review screen showing Helm in Kubernetes, type Tuto, with the tags `kubernetes` and `helm`
 - **WHEN** « Corriger… » is chosen in Helm's menu
-- **THEN** the sheet « Ranger » is shown with « Kubernetes », « Tuto », `kubernetes` and `helm`
+- **THEN** the sheet « Corriger » is shown with « Kubernetes », « Tuto », `kubernetes` and `helm`
 
 #### Scenario: Annuler comes back to the review without writing
 - **GIVEN** the sheet of Helm opened from the review, Cuisine touched in it
@@ -480,7 +480,7 @@ A finger that moves sideways SHALL move the card with it. Let go past a third of
 #### Scenario: A card taken to the left opens Corriger and comes back
 - **GIVEN** the card of Helm
 - **WHEN** it is taken past a third of the width to the left and let go, then the sheet is closed with « Annuler »
-- **THEN** the sheet « Ranger » of Helm was shown, the card of Helm is shown again, at the same place, and nothing was sent
+- **THEN** the sheet « Corriger » of Helm was shown, the card of Helm is shown again, at the same place, and nothing was sent
 
 #### Scenario: A card let go too early comes back
 - **GIVEN** the card of Helm
@@ -720,7 +720,7 @@ The cards SHALL draw the one shown, the next one and the one leaving or going to
 - **THEN** the edge holds nothing to read nor to touch, then is not there, both times
 
 ### Requirement: Bien rangé or a filing goes to the next card and records nothing
-Under the card of an item, « Bien rangé » SHALL pass it and show the next one, and « Corriger » SHALL open its sheet « Ranger » above the review (`filing-sheet`). Closed by « Annuler » or by pulling it down, the same card SHALL be shown. Closed by its button, even without a change, the card SHALL show its new filing, then pass by itself once the sheet is gone, within a second, unless something else is done meanwhile: a finger laid on the card SHALL keep it. « Annuler » of its message SHALL bring it back when it is the last one passed. An item filed from its fiche or from the list MUST NOT pass its card, and « Annuler » of that filing MUST NOT bring a card back. Under the card of a proposal, « Plus tard », then « Suivante » once it is treated, SHALL pass it; a treated proposal stays in place and MUST NOT pass by itself. Passing a card MUST NOT send nor queue anything: only « Terminer » records the review (RG-60, RG-71, RG-73, RG-102, RG-148).
+Under the card of an item, « Bien rangé » SHALL pass it and show the next one, and « Corriger » SHALL open its sheet, titled « Corriger », above the review (`filing-sheet`). Closed by « Annuler » or by pulling it down, the same card SHALL be shown. Closed by its button, even without a change, the card SHALL show its new filing, then pass by itself once the sheet is gone, within a second, unless something else is done meanwhile: a finger laid on the card SHALL keep it. « Annuler » of its message SHALL bring it back when it is the last one passed. An item filed from its fiche or from the list MUST NOT pass its card, and « Annuler » of that filing MUST NOT bring a card back. Under the card of a proposal, « Plus tard », then « Suivante » once it is treated, SHALL pass it; a treated proposal stays in place and MUST NOT pass by itself. Passing a card MUST NOT send nor queue anything: only « Terminer » records the review (RG-60, RG-71, RG-73, RG-102, RG-148).
 
 #### Scenario: Bien rangé shows the next card and sends nothing
 - **GIVEN** a review showing Helm, then Tarte tatin

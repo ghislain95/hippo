@@ -14,7 +14,7 @@ import type { ShortcutKind } from './useShelves';
 
 const shortcuts: { kind: ShortcutKind; icon: IconName }[] = [
   { kind: 'toRead', icon: 'book' },
-  { kind: 'inProgress', icon: 'clock' },
+  { kind: 'inProgress', icon: 'circle.lefthalf.filled' },
   { kind: 'pinned', icon: 'pin' },
   { kind: 'unsorted', icon: 'tray' },
 ];

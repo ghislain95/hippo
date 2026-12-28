@@ -9,7 +9,12 @@ import { setUp, syncLast, type Harness } from '@/features/offline/__fixtures__/h
 import { listItems, type LibraryEntry } from '@/features/offline/queries';
 import { SyncContext } from '@/features/offline/useSyncState';
 
+import type { RowGestures } from '../ItemRow';
+
 type Content = Parameters<typeof syncLast>[1];
+
+/** For a row drawn alone, whose menu is not what is tested. */
+export const NO_GESTURES: RowGestures = { run: async () => undefined, seen: () => undefined };
 
 /** Fills a new copy with `content` and draws each of its items. */
 export async function showEntries(
