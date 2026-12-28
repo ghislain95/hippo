@@ -626,7 +626,7 @@ RG-03 · RG-41 · RG-44 · RG-60 · RG-63 · RG-78 · RG-102 · RG-145 · RG-163
 
 Idée de Ghislain, 26 décembre 2026 : modifier une fiche, modifier son titre, l'annoter, et plus largement personnaliser ce que l'IA a écrit. Cadré avec lui le 28 décembre 2026, en deux livraisons. Le texte de Hippo est toujours gardé et peut être remis ; ce que l'utilisateur écrit ne part jamais à l'IA.
 
-1. **Le titre** : codé par le change `item-title` ([proposal](../openspec/changes/item-title/proposal.md)), pas encore livré.
+1. **Le titre** : ✅ 28 décembre 2026, change `item-title` ([archive](../openspec/changes/archive/2026-12-28-item-title/proposal.md)). Le NAS se met à jour d’abord, puis l’appli se réinstalle.
 2. **Les passages** : reste à faire, dans un second change, sur les mêmes composants. Modifier, annoter, ajouter, retirer. Décidé par Ghislain le 28 décembre 2026 :
    - toucher un passage le soulève ;
    - un bouton remet le texte de Hippo ;

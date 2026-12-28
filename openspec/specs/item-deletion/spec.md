@@ -202,3 +202,11 @@ Deleting a reel SHALL remove its screen outcome and its written and shown texts 
 - **GIVEN** an analysed reel with its transcript and its screen text, whose screen calls cost 0.003
 - **WHEN** the user deletes it, then sends a sync and reads the statistics
 - **THEN** the sync answers its tombstone without any screen text, the database holds no part of it, and `month_cost_usd` still holds the 0.003
+
+### Requirement: Both titles go with their item
+Deleting an item SHALL clear the title of its user and the one Hippo gave (RG-79, RG-163).
+
+#### Scenario: Neither title is left
+- **GIVEN** an item whose title the user changed
+- **WHEN** the user deletes it
+- **THEN** its tombstone holds neither of the two titles
