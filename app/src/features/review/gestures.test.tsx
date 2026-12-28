@@ -13,6 +13,7 @@ import {
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
+import { openReview } from '@/testing/openReview';
 import {
   alertsShown,
   answerPrompt,
@@ -42,7 +43,6 @@ import {
   showCards,
   showList,
   showReview,
-  today,
 } from './__fixtures__/review';
 
 afterEach(async () => {
@@ -382,13 +382,10 @@ describe("Merging a proposal goes through the library's merge sheet and stays sh
       writes: (writes) =>
         writes.answer(writeAnswers.ok(review), writeAnswers.ok(review), writeAnswers.ok(tuto())),
     });
-    const block = () => today().getByRole('button', { name: /^Faire la revue, / });
-    await press(block());
-    await settle();
+    await openReview();
     await act(async () => router.back());
     await settle();
-    await press(block());
-    await settle();
+    await openReview();
     expect(listening).toBe(1);
     await showAll();
 

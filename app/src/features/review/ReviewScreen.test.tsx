@@ -6,6 +6,7 @@ import { aCategory, aContentType, anItem, aTag } from '@/features/offline/__fixt
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
 import { writeAnswers } from '@/testing/fakeWrites';
+import { openReview } from '@/testing/openReview';
 import { headerTitles, press, renderApp, settle, shownTab, styleOf } from '@/testing/renderApp';
 import { aReview } from '@/testing/review';
 import tokens from '@/ui/theme/tokens.json';
@@ -71,8 +72,7 @@ describe('The review screen reads the review from the server, once per opening',
     });
     const syncsBefore = app.server.requests.length;
 
-    await press(today().getByRole('button', { name: /^Faire la revue, / }));
-    await settle();
+    await openReview();
 
     expect(app.pathname()).toBe('/review');
     expect(shownTab()).toBe('today');
@@ -89,15 +89,12 @@ describe('The review screen reads the review from the server, once per opening',
       content: copyWithBlock(),
       writes: (writes) => writes.answer(writeAnswers.ok(aReview()), writeAnswers.ok(aReview())),
     });
-    const block = () => today().getByRole('button', { name: /^Faire la revue, / });
-    await press(block());
-    await settle();
+    await openReview();
     await act(async () => router.back());
     await settle();
     expect(app.pathname()).toBe('/');
 
-    await press(block());
-    await settle();
+    await openReview();
 
     expect(requested(app)).toEqual([
       ['GET', '/api/review'],

@@ -13,6 +13,7 @@ import { aCategory, anItem, type Category } from '@/features/offline/__fixtures_
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { cardOf, pressNext } from '@/features/today/__fixtures__/reading';
 import { writeAnswers } from '@/testing/fakeWrites';
+import { openReview } from '@/testing/openReview';
 import {
   categoryIconIn,
   inLibraryList,
@@ -199,8 +200,7 @@ describe('The icon of a category is shown wherever the category is', () => {
     await back();
 
     await pressTab('today');
-    await press(inTab('today').getByRole('button', { name: /^Faire la revue, / }));
-    await settle();
+    await openReview();
     const review = () => within(screen.getByTestId('review-screen'));
     const pressReview = (name: string) => press(inTab('today').getByRole('button', { name }));
     // One card at a time, the item without a category first, then the list.

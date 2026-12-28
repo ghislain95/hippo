@@ -8,6 +8,7 @@ import { faultyDb, type Faults } from '@/features/offline/__fixtures__/faultyDb'
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { SCHEMA_VERSION } from '@/features/offline/schema';
 import { writeAnswers } from '@/testing/fakeWrites';
+import { openReview } from '@/testing/openReview';
 import {
   alertsShown,
   goBack,
@@ -31,7 +32,6 @@ import {
   pressCard,
   sentWrites,
   showReview,
-  today,
 } from './__fixtures__/review';
 
 afterEach(async () => {
@@ -62,8 +62,6 @@ const analysedAgain = (item: Item): Item => ({
   updated_at: at('05:00'),
 });
 
-const block = () => today().getByRole('button', { name: /^Faire la revue/ });
-
 /** The app on Aujourd'hui, its copy holding `held`. */
 const launch = (held: Item[], options: AppOptions = {}): Promise<App> =>
   renderApp({
@@ -75,8 +73,7 @@ const launch = (held: Item[], options: AppOptions = {}): Promise<App> =>
 /** Opens the review from the scene, the server answering `answer`. */
 async function open(app: App, answer: Answer): Promise<void> {
   app.writes.answer(writeAnswers.ok(aReview(answer)));
-  await press(block());
-  await settle();
+  await openReview();
 }
 
 async function leave(): Promise<void> {

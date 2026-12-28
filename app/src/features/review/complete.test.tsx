@@ -10,6 +10,7 @@ import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { captureConsole } from '@/testing/captureConsole';
 import { writeAnswers } from '@/testing/fakeWrites';
+import { openReview } from '@/testing/openReview';
 import {
   alertsShown,
   answerPrompt,
@@ -125,8 +126,7 @@ describe('Terminer completes the review with the date it was answered', () => {
           ),
         ),
     });
-    await press(today().getByRole('button', { name: /^Faire la revue, / }));
-    await settle();
+    await openReview();
     app.writes.answer(writeAnswers.ok({ last_review_at: at('02:00') }));
     app.server.answer(answers.page(lastPage({ lastReviewAt: at('02:00') }, 'T5')));
 
@@ -149,8 +149,7 @@ describe('Terminer completes the review with the date it was answered', () => {
           ),
         ),
     });
-    await press(today().getByRole('button', { name: /^Faire la revue, / }));
-    await settle();
+    await openReview();
     await app.syncs({ items: [anItem({ analyzed_at: at('09:00') })] });
     app.writes.answer(writeAnswers.ok({ last_review_at: at('02:01') }));
     app.server.answer(answers.page(lastPage({ lastReviewAt: at('02:01') }, 'T5')));

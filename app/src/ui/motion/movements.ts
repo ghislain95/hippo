@@ -84,6 +84,18 @@ export const movements = {
   crossing: { duration: 2_700, curve: [0.35, 0.1, 0.55, 0.95] },
   /** The bubbles it leaves behind, which are gone with it. */
   bubble: { duration: 800, curve: SOFT },
+  /**
+   * The sea that goes down again over the review it brought (`ui/art/RisingSea`): the curve of `leave`,
+   * over a whole screen. It holds no touch once iOS shows the review.
+   */
+  ebb: { duration: 700, curve: [0.4, 0, 0.2, 1] },
+  /** The mascot that dives across that sea: a whole window, and gone before the sea is. */
+  sail: { duration: 1_000, curve: [0.35, 0.1, 0.6, 0.95] },
+  /**
+   * What comes up out of the water as it goes down (`Surfacing`): it holds nothing, and is soft at both
+   * ends, or it would be there before the water leaves it to be seen.
+   */
+  surface: { duration: 620, curve: SWELL },
   /** The mascot that stretches before it falls asleep, there and back. */
   yawn: { duration: 1_100, curve: SWELL },
   /** The mascot that looks over an edge, looks around and goes: once a fiche, and it holds nothing. */
@@ -115,25 +127,30 @@ export type Movement = keyof typeof movements;
 /** The curve and the duration of a movement. */
 const movement = (name: Movement): { duration: number; curve: Curve } => movements[name];
 
-/** How long after its start (ms) a movement has done this `part` of its way, from 0 to 1. */
-export function whenOf(name: Movement, part: number): number {
-  const {
-    duration,
-    curve: [x1, y1, x2, y2],
-  } = movement(name);
+/** How much of its time a curve has taken to do this `part` of its way, or the other way round, from 0 to 1. */
+function onCurve([x1, y1, x2, y2]: Curve, asked: 'time' | 'way', part: number): number {
   const at = (one: number, two: number, step: number) =>
     3 * one * step * (1 - step) ** 2 + 3 * two * step ** 2 * (1 - step) + step ** 3;
+  const time = (step: number) => at(x1, x2, step);
+  const way = (step: number) => at(y1, y2, step);
+  const [known, told] = asked === 'time' ? [way, time] : [time, way];
   let [low, high] = [0, 1];
-  // Its way only grows with the step: halved twenty times, it is there to a millionth.
+  // Both only grow with the step: halved twenty times, it is there to a millionth.
   for (let turn = 0; turn < 20; turn += 1) {
     const half = (low + high) / 2;
-    if (at(y1, y2, half) < part) {
+    if (known(half) < part) {
       low = half;
     } else {
       high = half;
     }
   }
-  return duration * at(x1, x2, high);
+  return told(high);
+}
+
+/** How long after its start (ms) a movement has done this `part` of its way, from 0 to 1. */
+export function whenOf(name: Movement, part: number): number {
+  const { duration, curve } = movement(name);
+  return duration * onCurve(curve, 'time', part);
 }
 
 /**
@@ -496,6 +513,99 @@ export function bubblesOf(wait: number, aside: number): CSSAnimationProperties {
     animationDuration: duration,
     animationTimingFunction: cubicBezier(...curve),
     animationDelay: wait,
+  };
+}
+
+/** From one place to another, up and down, once, and it stays there. */
+function rideOf(name: 'tide' | 'ebb', from: number, to: number): CSSAnimationProperties {
+  const { duration, curve } = movement(name);
+  return {
+    animationName: {
+      from: { transform: [{ translateY: from }] },
+      to: { transform: [{ translateY: to }] },
+    },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...curve),
+    animationFillMode: 'forwards',
+  };
+}
+
+/**
+ * The sea that rises over the whole screen (`ui/art/RisingSea`, rising-sea design D9), from `way` points
+ * under its place, at the pace of the night of the review. Never with reduced motion: there is no sea.
+ */
+export const tideOf = (way: number): CSSAnimationProperties => rideOf('tide', way, 0);
+
+/**
+ * The same sea that goes down again by its whole `way`: for a view around the one that rises, which may
+ * not have ended. Never with reduced motion.
+ */
+export const ebbOf = (way: number): CSSAnimationProperties => rideOf('ebb', 0, way);
+
+/** How far beyond each edge of the window the middle of the mascot is, at the ends of its way, in points. */
+const SAIL = 110;
+
+/** How far the mascot is under its place as it sails across, in points, and how it leans. */
+const ARCH = {
+  comes: { under: 120, lean: '-16deg' },
+  top: { under: -30, lean: '-6deg' },
+  goes: { under: 40, lean: '14deg' },
+} as const;
+
+/**
+ * What sails across a window of this width, once (`ui/art/RisingSea`, rising-sea design D9): in one step,
+ * as `crossOf`. It then stays beyond the edge. Never with reduced motion: the caller leaves it out.
+ */
+export function sailOf(width: number): CSSAnimationProperties {
+  const { duration, curve } = movement('sail');
+  const at = (part: number) => ({ transform: [{ translateX: sailAt(width, part).translateX }] });
+  return {
+    animationName: { from: at(0), to: at(1) },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...curve),
+    animationFillMode: 'forwards',
+  };
+}
+
+/**
+ * Its arc, in a view of its own inside the one that sails: up, over the top halfway through its time,
+ * where one does stop, and down. Never with reduced motion.
+ */
+export function archOf(): CSSAnimationProperties {
+  const at = ({ under, lean }: { under: number; lean: string }) => ({
+    transform: [{ translateY: under }, { rotate: lean }],
+  });
+  return {
+    animationName: { from: at(ARCH.comes), '50%': at(ARCH.top), to: at(ARCH.goes) },
+    animationDuration: movements.sail.duration,
+    animationTimingFunction: cubicBezier(...SWELL),
+    animationFillMode: 'forwards',
+  };
+}
+
+/** How far from the middle of its way what sails across is, this `part` of it done, in points. */
+export function sailAt(width: number, part: number): { translateX: number; translateY: number } {
+  const time = onCurve(movements.sail.curve, 'time', part);
+  const [from, to, since] = time < 0.5 ? [ARCH.comes, ARCH.top, 0] : [ARCH.top, ARCH.goes, 0.5];
+  const done = onCurve(SWELL, 'way', 2 * (time - since));
+  return {
+    translateX: (2 * part - 1) * (width / 2 + SAIL),
+    translateY: from.under + (to.under - from.under) * done,
+  };
+}
+
+/**
+ * What comes up out of the water (`Surfacing`, rising-sea design D10): from under its place to a little
+ * over it, then back. Its place is its own: nothing is missing if it is not played. Never with reduced
+ * motion: there is no water.
+ */
+export function surfacingOf(): CSSAnimationProperties {
+  const { duration, curve } = movement('surface');
+  const at = (translateY: number) => ({ transform: [{ translateY }] });
+  return {
+    animationName: { from: at(240), '72%': at(-14), to: at(0) },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...curve),
   };
 }
 

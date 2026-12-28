@@ -10,6 +10,7 @@ import { aCategory, anItem, type Item } from '@/features/offline/__fixtures__/bu
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { lookOf, ON_WATER } from '@/features/today/scene/moments';
 import { writeAnswers } from '@/testing/fakeWrites';
+import { openReview } from '@/testing/openReview';
 import {
   allTexts,
   goBack,
@@ -377,8 +378,7 @@ describe('The night rises at the end of the review', () => {
     await pressCard('Bien rangé');
     await goBack();
     app.writes.answer(writeAnswers.ok(aReview({ items })));
-    await press(today().getByRole('button', { name: /^Faire la revue/ }));
-    await settle();
+    await openReview();
     await layOutAll();
 
     expect([tide()[0], touches(), poses()]).toEqual([0, 'auto', ['asleep']]);

@@ -13,6 +13,7 @@ import {
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { analysed, at, drawnBefore, MONDAY, TITLE } from '@/features/review/__fixtures__/review';
+import { openReview } from '@/testing/openReview';
 import {
   headerTitles,
   inTab,
@@ -299,11 +300,7 @@ describe('« Faire la revue » opens the review', () => {
   test('The button of the scene opens the review', async () => {
     const app = await showToday(sixToReview());
 
-    await press(
-      scene().getByRole('button', {
-        name: 'Faire la revue, 6 éléments rangés, 1 catégorie et 1 type proposés',
-      }),
-    );
+    await openReview('Faire la revue, 6 éléments rangés, 1 catégorie et 1 type proposés');
 
     expect(app.pathname()).toBe('/review');
     expect(shownTab()).toBe('today');

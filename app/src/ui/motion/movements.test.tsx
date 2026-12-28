@@ -13,14 +13,20 @@ import { drawnStyle, swingAt } from '@/testing/motion';
 
 import {
   ambientOf,
+  archOf,
   bubblesOf,
   crossingAt,
   crossOf,
   driftOf,
+  ebbOf,
   floodOf,
   movements,
   settleSpring,
+  surfacingOf,
+  sailAt,
+  sailOf,
   swingOf,
+  tideOf,
   tiltOf,
   whenOf,
   yawnOf,
@@ -160,6 +166,77 @@ test('bubbles come out, rise by 90 points, and are gone', () => {
   expect(from!.transform.slice(0, 2)).toEqual([{ translateX: 0 }, { translateY: 0 }]);
   expect(to!.transform.slice(0, 2)).toEqual([{ translateX: 8 }, { translateY: -90 }]);
   expect([animationDelay, animationDuration]).toEqual([1_200, 800]);
+});
+
+test('the sea rises from under the screen to its place, then goes back by the same way', () => {
+  const ends = (from: number, to: number) => ({
+    from: { transform: [{ translateY: from }] },
+    to: { transform: [{ translateY: to }] },
+  });
+
+  expect(tideOf(966)).toEqual({
+    animationName: ends(966, 0),
+    animationDuration: 760,
+    animationTimingFunction: cubicBezier(0.32, 0.72, 0, 1),
+    animationFillMode: 'forwards',
+  });
+  // It falls at the pace of what a control sends away, over a longer way.
+  expect(ebbOf(966)).toEqual({
+    animationName: ends(0, 966),
+    animationDuration: 700,
+    animationTimingFunction: cubicBezier(...movements.leave.curve),
+    animationFillMode: 'forwards',
+  });
+});
+
+test('what sails across goes from beyond an edge to beyond the other without a stop', () => {
+  for (const width of [375, 402, 1_024]) {
+    const beyond = width / 2 + 110;
+    expect(sailOf(width)).toEqual({
+      animationName: {
+        from: { transform: [{ translateX: -beyond }] },
+        to: { transform: [{ translateX: beyond }] },
+      },
+      animationDuration: 1_000,
+      animationTimingFunction: cubicBezier(0.35, 0.1, 0.6, 0.95),
+      animationFillMode: 'forwards',
+    });
+  }
+});
+
+test('its arc is a view of its own: up, over the top, and down', () => {
+  const at = (translateY: number, rotate: string) => ({ transform: [{ translateY }, { rotate }] });
+  expect(archOf()).toEqual({
+    animationName: { from: at(120, '-16deg'), '50%': at(-30, '-6deg'), to: at(40, '14deg') },
+    animationDuration: 1_000,
+    animationTimingFunction: cubicBezier(0.45, 0, 0.55, 1),
+    animationFillMode: 'forwards',
+  });
+});
+
+test('the place of what sails is told at any part of its way', () => {
+  const places = [0, 0.25, 0.5, 0.75, 1].map((part) => sailAt(402, part));
+
+  expect(places.map(({ translateX }) => translateX)).toEqual([-311, -155.5, 0, 155.5, 311]);
+  expect(places[0]!.translateY).toBeCloseTo(120, 3);
+  expect(places[4]!.translateY).toBeCloseTo(40, 3);
+  // Halfway through its time, it is at the top of its arc: a little past half of its way.
+  const heights = Array.from({ length: 101 }, (_, part) => sailAt(402, part / 100).translateY);
+  const top = heights.indexOf(Math.min(...heights));
+  expect(heights[top]).toBeCloseTo(-30, 0);
+  expect(whenOf('sail', top / 100)).toBeCloseTo(500, -1);
+  // Up all along, then down all along.
+  expect(heights.slice(0, top + 1)).toEqual(heights.slice(0, top + 1).toSorted((a, b) => b - a));
+  expect(heights.slice(top)).toEqual(heights.slice(top).toSorted((a, b) => a - b));
+});
+
+test('what comes up out of the water goes a little over its place, then rests there', () => {
+  const at = (translateY: number) => ({ transform: [{ translateY }] });
+  expect(surfacingOf()).toEqual({
+    animationName: { from: at(240), '72%': at(-14), to: at(0) },
+    animationDuration: 620,
+    animationTimingFunction: cubicBezier(0.45, 0, 0.55, 1),
+  });
 });
 
 test('what drifts goes by one period without end, at an even pace, from its own place', () => {

@@ -1,7 +1,7 @@
 # today Specification
 
 ## Purpose
-The screen the app opens on: the captures still to send, the night's review to go over, the morning edition (`edition-screen`) and what there is to read today, as a pile of cards gone through one at a time (RG-100), down to one item forgotten (RG-151), from the local copy, headed by the budget alert while the monthly budget is reached. Each block is independent and absent when it has nothing to show, but for the edition, whose absence may be told (RG-122). A fast scroll stretches the page under its scene.
+The screen the app opens on: the captures still to send, the night's review to go over, the morning edition (`edition-screen`) and what there is to read today, as a pile of cards gone through one at a time (RG-100), down to one item forgotten (RG-151), from the local copy, headed by the budget alert while the monthly budget is reached. Each block is independent and absent when it has nothing to show, but for the edition, whose absence may be told (RG-122). A fast scroll stretches the page under its scene. The sea that « Faire la revue » makes rise is in `rising-sea`.
 
 Terms used below: **the copy** is the app's local copy (`offline-cache`); an item **has a fiche** once analysed, its fiche kept while a new analysis is queued. Every scenario runs in jest on a real SQLite copy filled by fake sync pages.
 
@@ -253,7 +253,7 @@ The scene SHALL say « Revue de la nuit », « J'ai rangé N éléments. » and,
 - **THEN** the scene says « J'ai rangé 1 élément. »
 
 ### Requirement: « Faire la revue » opens the review
-Pressing « Faire la revue » in the scene SHALL open the review screen in the Aujourd'hui tab; its accessibility label SHALL say its counts (RG-70).
+Pressing « Faire la revue » in the scene SHALL open the review screen in the Aujourd'hui tab, under the sea that rises (`rising-sea`); its accessibility label SHALL say its counts (RG-70).
 
 #### Scenario: The button of the scene opens the review
 - **GIVEN** a copy with six items analysed since the review date, one proposed category and one proposed type

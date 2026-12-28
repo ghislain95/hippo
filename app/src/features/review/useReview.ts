@@ -95,23 +95,12 @@ async function readReview(signal: AbortSignal): Promise<ReviewRead> {
 /**
  * The review, read from the server once per opening and never again while the screen stays
  * (review design D7): the `reviewed_until` sent must be the one of the list the user saw (RG-71).
- * Online only, never kept: a new opening reads it again. A sync is requested at the opening, so
- * that the copy holds the proposals and items the review names.
+ * Online only, never kept: it lives as long as someone observes it, the sea that opens the review
+ * (`ReadAhead`), then the review, which starts no other. Left by both, it is aborted and forgotten.
  */
-export function useReview(): {
-  read: ReviewRead | undefined;
-  /**
-   * The cards already passed, read along with the review: no card shows then changes. None when a
-   * busy copy does not give them in time; it keeps them.
-   */
-  kept: readonly PassedCard[];
-  /** When the review shown was read: one per read, the key of what the copy names in it. */
-  readAt: number;
-  retry: () => void;
-} {
-  const requestSync = useRequestSync();
+export function useReviewRead() {
   const { takeUp } = usePassedCards();
-  const query = useQuery({
+  return useQuery({
     queryKey: ['review'],
     queryFn: async ({ signal }) => {
       const read = await readReview(signal);
@@ -127,6 +116,25 @@ export function useReview(): {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+}
+
+/**
+ * The review for its screen, with what goes with it (`useReviewRead`). A sync is requested at the
+ * opening, so that the copy holds the proposals and items the review names.
+ */
+export function useReview(): {
+  read: ReviewRead | undefined;
+  /**
+   * The cards already passed, read along with the review: no card shows then changes. None when a
+   * busy copy does not give them in time; it keeps them.
+   */
+  kept: readonly PassedCard[];
+  /** When the review shown was read: one per read, the key of what the copy names in it. */
+  readAt: number;
+  retry: () => void;
+} {
+  const requestSync = useRequestSync();
+  const query = useReviewRead();
 
   useEffect(() => {
     void requestSync();

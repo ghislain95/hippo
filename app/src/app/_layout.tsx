@@ -12,6 +12,7 @@ import { MorningNotifications } from '@/features/notification/MorningNotificatio
 import { clearLeftoverPhotos } from '@/features/offline/queue/captureFiles';
 import { ReplayRefusals } from '@/features/offline/ReplayRefusals';
 import { SyncProvider } from '@/features/offline/SyncProvider';
+import { RisingSeaProvider } from '@/features/review/opening/RisingSeaProvider';
 import { createThemeChoiceStore } from '@/features/settings/deviceSettings';
 import { sheetTexts } from '@/features/shopping/texts';
 import { useBarTitles } from '@/ui/largeTitle';
@@ -73,74 +74,80 @@ function RootStack() {
           <LibraryFilters>
             <NewsNotices>
               <ThemeProvider value={navigationTheme}>
-                {/* Above the tabs; a sheet, drawn by iOS, covers it: the message of an action on an event. */}
-                <ToastProvider>
-                  <Stack
-                    screenOptions={{
-                      ...barTitles,
-                      // Over a page; the tabs have their own (`(tabs)/_layout`).
-                      ...statusBarOn(theme.scheme),
-                      contentStyle: { backgroundColor: theme.colors.background },
-                    }}
-                  >
-                    <Stack.Screen name="(tabs)" options={{ title: 'Hippo', headerShown: false }} />
-                    <Stack.Screen name="settings" options={{ ...sheet, title: 'Réglages' }} />
-                    <Stack.Screen name="gesture-side" options={sheet} />
-                    <Stack.Screen name="notification-hour" options={sheet} />
-                    <Stack.Screen
-                      name="capture"
-                      options={{ ...sheet, sheetAllowedDetents: [1], title: captureTexts.title }}
-                    />
-                    <Stack.Screen
-                      name="filter"
-                      options={{
-                        ...sheet,
-                        contentStyle: { backgroundColor: theme.colors.surface },
+                {/* Over all of it, a message included, while the sea opens the review. */}
+                <RisingSeaProvider>
+                  {/* Above the tabs; a sheet, drawn by iOS, covers it: the message of an action on an event. */}
+                  <ToastProvider>
+                    <Stack
+                      screenOptions={{
+                        ...barTitles,
+                        // Over a page; the tabs have their own (`(tabs)/_layout`).
+                        ...statusBarOn(theme.scheme),
+                        contentStyle: { backgroundColor: theme.colors.background },
                       }}
-                    />
-                    <Stack.Screen name="category/new" options={sheet} />
-                    <Stack.Screen name="category/[id]" options={sheet} />
-                    <Stack.Screen name="type/new" options={sheet} />
-                    <Stack.Screen name="type/edit/[key]" options={sheet} />
-                    <Stack.Screen
-                      name="merge/[kind]/[id]"
-                      options={{
-                        ...sheet,
-                        contentStyle: { backgroundColor: theme.colors.surface },
-                      }}
-                    />
-                    <Stack.Screen
-                      name="arrange"
-                      options={{ presentation: 'fullScreenModal', title: 'Organiser' }}
-                    />
-                    <Stack.Screen name="move/[id]" options={sheet} />
-                    <Stack.Screen name="annotations/[id]" options={sheet} />
-                    {/* Whole: its starters are under its field, above the keyboard. */}
-                    <Stack.Screen
-                      name="note/[id]"
-                      options={{ ...sheet, sheetAllowedDetents: [1] }}
-                    />
-                    <Stack.Screen name="transcript/[id]" options={sheet} />
-                    <Stack.Screen name="contents/[id]" options={sheet} />
-                    <Stack.Screen
-                      name="shopping/[id]"
-                      options={{ ...sheet, sheetAllowedDetents: [1], title: sheetTexts.title }}
-                    />
-                    <Stack.Screen
-                      name="filing/[id]"
-                      options={{ ...sheet, sheetAllowedDetents: [1] }}
-                    />
-                    <Stack.Screen
-                      name="news-topic"
-                      options={{ ...sheet, sheetAllowedDetents: [1] }}
-                    />
-                    <Stack.Screen
-                      name="news-feed"
-                      options={{ ...sheet, sheetAllowedDetents: [1] }}
-                    />
-                    <Stack.Screen name="+not-found" options={{ title: '' }} />
-                  </Stack>
-                </ToastProvider>
+                    >
+                      <Stack.Screen
+                        name="(tabs)"
+                        options={{ title: 'Hippo', headerShown: false }}
+                      />
+                      <Stack.Screen name="settings" options={{ ...sheet, title: 'Réglages' }} />
+                      <Stack.Screen name="gesture-side" options={sheet} />
+                      <Stack.Screen name="notification-hour" options={sheet} />
+                      <Stack.Screen
+                        name="capture"
+                        options={{ ...sheet, sheetAllowedDetents: [1], title: captureTexts.title }}
+                      />
+                      <Stack.Screen
+                        name="filter"
+                        options={{
+                          ...sheet,
+                          contentStyle: { backgroundColor: theme.colors.surface },
+                        }}
+                      />
+                      <Stack.Screen name="category/new" options={sheet} />
+                      <Stack.Screen name="category/[id]" options={sheet} />
+                      <Stack.Screen name="type/new" options={sheet} />
+                      <Stack.Screen name="type/edit/[key]" options={sheet} />
+                      <Stack.Screen
+                        name="merge/[kind]/[id]"
+                        options={{
+                          ...sheet,
+                          contentStyle: { backgroundColor: theme.colors.surface },
+                        }}
+                      />
+                      <Stack.Screen
+                        name="arrange"
+                        options={{ presentation: 'fullScreenModal', title: 'Organiser' }}
+                      />
+                      <Stack.Screen name="move/[id]" options={sheet} />
+                      <Stack.Screen name="annotations/[id]" options={sheet} />
+                      {/* Whole: its starters are under its field, above the keyboard. */}
+                      <Stack.Screen
+                        name="note/[id]"
+                        options={{ ...sheet, sheetAllowedDetents: [1] }}
+                      />
+                      <Stack.Screen name="transcript/[id]" options={sheet} />
+                      <Stack.Screen name="contents/[id]" options={sheet} />
+                      <Stack.Screen
+                        name="shopping/[id]"
+                        options={{ ...sheet, sheetAllowedDetents: [1], title: sheetTexts.title }}
+                      />
+                      <Stack.Screen
+                        name="filing/[id]"
+                        options={{ ...sheet, sheetAllowedDetents: [1] }}
+                      />
+                      <Stack.Screen
+                        name="news-topic"
+                        options={{ ...sheet, sheetAllowedDetents: [1] }}
+                      />
+                      <Stack.Screen
+                        name="news-feed"
+                        options={{ ...sheet, sheetAllowedDetents: [1] }}
+                      />
+                      <Stack.Screen name="+not-found" options={{ title: '' }} />
+                    </Stack>
+                  </ToastProvider>
+                </RisingSeaProvider>
               </ThemeProvider>
             </NewsNotices>
           </LibraryFilters>

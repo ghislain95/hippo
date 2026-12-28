@@ -1,5 +1,5 @@
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement, type RefObject } from 'react';
 import {
   StyleSheet,
   useWindowDimensions,
@@ -22,6 +22,7 @@ import { CardDeck, NOT_MEASURED, type Sides } from '@/ui/motion/CardDeck';
 import { whenOf } from '@/ui/motion/movements';
 import { RollingNumber } from '@/ui/motion/RollingNumber';
 import { useScrollPosition } from '@/ui/motion/scroll';
+import { Surfacing } from '@/ui/motion/Surfacing';
 import { TrackedScrollView } from '@/ui/motion/TrackedScrollView';
 import { ScrollToTop } from '@/ui/ScrollToTop';
 import { useBottomInset } from '@/ui/tabBar';
@@ -42,6 +43,7 @@ import type { EndProps } from './end/EndTexts';
 import { LastPage } from './end/LastPage';
 import { Night } from './end/Night';
 import { useNightfall } from './end/useNightfall';
+import { useOpening } from './opening/openingSea';
 import type { ShownProposal } from './ProposalCard';
 import { ReviewCard } from './ReviewCard';
 import { CORRECT_ITEM, deckTexts } from './texts';
@@ -133,7 +135,11 @@ export function ReviewDeck(props: Props) {
   const position = useScrollPosition(-headerHeight);
   const screen = useRef<ScrollViewInstance>(null);
   const [barHeight, setBarHeight] = useBarHeight();
-  const [box, setBox] = useState(NOT_MEASURED);
+  const { covers, onFall } = useOpening();
+  // The cards tell their place in what brings them up (`Surfacing`), which has its own in the page.
+  const [deckBox, setDeckBox] = useState(NOT_MEASURED);
+  const [deckTop, setDeckTop] = useState(0);
+  const box = useMemo(() => ({ ...deckBox, y: deckTop + deckBox.y }), [deckBox, deckTop]);
   /** The card past the third under the finger, then on its way: its category comes and stands out. */
   const [aiming, setAiming] = useState<string | null>(null);
   const card = cards[front];
@@ -239,29 +245,35 @@ export function ReviewDeck(props: Props) {
           )}
           <TextAction label={deckTexts.all} onPress={onShowList} ground={ground} />
         </View>
-        <CardDeck
-          cards={cards}
-          front={front}
-          position={position}
-          topInset={headerHeight}
-          box={box}
-          onBox={setBox}
-          sidesOf={(shown) => sidesOf(shown, props)}
-          goalOf={dock.goalOf}
-          locked={typing}
-          onRight={({ key }) => onPass(key)}
-          onLeft={(shown) => (shown.kind === 'item' ? onCorrect(shown.id) : undefined)}
-          onTouch={props.onTouch}
-          onAim={({ key }, aims) =>
-            setAiming((before) => (aims ? key : before === key ? null : before))
-          }
-          renderCard={(shown, takesFocus) => (
-            <Card card={shown} takesFocus={takesFocus} onNameLaidOut={reveal} {...props} />
-          )}
-          renderEnd={(takesFocus) =>
-            accessibilitySize ? <LastPage {...end} takesFocus={takesFocus} /> : null
-          }
-        />
+        <Surfacing
+          under={() => covers() && card !== undefined}
+          onFall={onFall}
+          onLayout={({ nativeEvent: { layout } }) => setDeckTop(layout.y)}
+        >
+          <CardDeck
+            cards={cards}
+            front={front}
+            position={position}
+            topInset={headerHeight}
+            box={box}
+            onBox={setDeckBox}
+            sidesOf={(shown) => sidesOf(shown, props)}
+            goalOf={dock.goalOf}
+            locked={typing}
+            onRight={({ key }) => onPass(key)}
+            onLeft={(shown) => (shown.kind === 'item' ? onCorrect(shown.id) : undefined)}
+            onTouch={props.onTouch}
+            onAim={({ key }, aims) =>
+              setAiming((before) => (aims ? key : before === key ? null : before))
+            }
+            renderCard={(shown, takesFocus) => (
+              <Card card={shown} takesFocus={takesFocus} onNameLaidOut={reveal} {...props} />
+            )}
+            renderEnd={(takesFocus) =>
+              accessibilitySize ? <LastPage {...end} takesFocus={takesFocus} /> : null
+            }
+          />
+        </Surfacing>
         {accessibilitySize && card !== undefined ? <Buttons card={card} {...props} /> : null}
       </TrackedScrollView>
       {hasBar ? (

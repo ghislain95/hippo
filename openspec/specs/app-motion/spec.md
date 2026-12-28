@@ -1,7 +1,7 @@
 # app-motion Specification
 
 ## Purpose
-Says what moves in the app and what does not: a control that gives way under the finger and answers with a drop of ink, content that enters once, at the opening or when it first comes into view, a title that rises from behind its line, a drawing that follows the scroll, a number that rolls to its new value, one whose digits all turn as it comes with its screen, and how each behaves when iOS is set to reduce motion. No information is carried by a movement alone. Every scenario runs in jest; what only a device can show is listed in the design of the change.
+Says what moves in the app and what does not: a control that gives way under the finger and answers with a drop of ink, content that enters once, at the opening or when it first comes into view, a title that rises from behind its line, a drawing that follows the scroll, a number that rolls to its new value, one whose digits all turn as it comes with its screen, the one movement that holds a screen back, and how each behaves when iOS is set to reduce motion. No information is carried by a movement alone. Every scenario runs in jest; what only a device can show is listed in the design of the change.
 
 ## Requirements
 
@@ -121,7 +121,7 @@ A drawing that follows the scroll of a screen SHALL move by a fixed share of the
 - **THEN** it moves with the finger and is back where it was, then moves by what a fast finger does in one image, no more
 
 ### Requirement: A movement never holds an action nor an information
-An action SHALL run as soon as the finger lets go, whatever moves, and what enters SHALL be on the screen, readable by VoiceOver, before it has finished entering. No information SHALL be carried by a movement alone: a number that rolls is told whole to VoiceOver from its first image, and is there for the eye in less than two seconds, or at once with reduced motion (ADR-0051).
+An action SHALL run as soon as the finger lets go, whatever moves, and what enters SHALL be on the screen, readable by VoiceOver, before it has finished entering. One movement alone SHALL hold a screen back: the sea that rises from « Faire la revue » shows the review once it covers the window, less than half a second after the touch, and what the review reads SHALL NOT wait for it (`rising-sea`). No information SHALL be carried by a movement alone: a number that rolls is told whole to VoiceOver from its first image, and is there for the eye in less than two seconds, or at once with reduced motion (ADR-0051).
 
 #### Scenario: An action does not wait for the movement
 - **WHEN** a button is pressed and let go
@@ -130,6 +130,10 @@ An action SHALL run as soon as the finger lets go, whatever moves, and what ente
 #### Scenario: What enters is there before it has finished entering
 - **WHEN** lines start to enter
 - **THEN** the text of every line is already on the screen
+
+#### Scenario: The sea holds the review for less than half a second
+- **WHEN** « Faire la revue » is pressed on a window of 375 by 667 points, then of 440 by 956
+- **THEN** the server has received the read of the review at once, and the review is opened less than 500 ms after the touch, each time
 
 ### Requirement: What is further down enters once, when it first comes into view
 In a screen that asks for it, a part laid out below the visible area at the opening SHALL rise by 24 points and fade in the first time a scroll by the user brings it into view, and never again. It SHALL be simply there, without any movement, when it was visible at the opening, even behind the bars at the bottom, when it is taller than the visible area, when iOS is set to reduce motion, when VoiceOver runs, and when the scroll goes over 1 500 points a second. Any scroll made by the app SHALL first put every part at its place. A part whose place is not known MUST be visible. A part that the user passed MUST be visible at the latest when the finger lets the screen go, then when the screen stops, even if the engine of the movements was told nothing of the scroll (ADR-0051).
