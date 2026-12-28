@@ -182,7 +182,7 @@ A failed item that is private SHALL be listed with « Privé · jamais relancé 
 - **THEN** « Privé · jamais relancé » is visible, no « Relancer » is shown and no retry request is sent
 
 ### Requirement: The export asks first, then shares the archive
-« Exporter en Markdown » SHALL first ask « Exporter toutes les fiches ? », saying the archive holds the private items and leaves the NAS if saved to iCloud Drive; on « Exporter » it SHALL download `GET /api/export` with the token into the app's caches, showing the megabytes received, then open the iOS share sheet with the file (RG-91, RG-92).
+« Exporter en Markdown » SHALL first ask « Exporter toutes les fiches ? », saying the archive holds the private items and leaves the NAS if saved to iCloud Drive; on « Exporter » it SHALL download `GET /api/export` with the token into the app's caches, showing the megabytes received, then open the iOS share sheet with the file. Its icon SHALL stand before its words; while the archive is prepared, a wheel SHALL take the place of the icon (RG-91, RG-92).
 
 #### Scenario: The export asks for a confirmation
 - **WHEN** « Exporter en Markdown » is pressed
@@ -201,6 +201,10 @@ A failed item that is private SHALL be listed with « Privé · jamais relancé 
 - **GIVEN** the export confirmed and its download running
 - **WHEN** the download has received 2.4 MB
 - **THEN** « Préparation de l'archive… 2,4 Mo » is visible and the export cannot be pressed again
+
+#### Scenario: The wheel of the export takes the place of the icon
+- **WHEN** Réglages is shown, the export confirmed, then the share sheet closed
+- **THEN** the icon was before « Exporter en Markdown », then the wheel alone in a place of the same width while the archive was prepared, then the icon again
 
 ### Requirement: An archive is shared only if it is complete
 After the download, the app SHALL check that the saved file is a complete zip archive (its end-of-central-directory record present, and the central directory it points to inside the file) before opening the share sheet; an incomplete or unreadable file SHALL count as a failed export, since a connection cut may reach the app as a clean end (backlog E4-10, RG-91).

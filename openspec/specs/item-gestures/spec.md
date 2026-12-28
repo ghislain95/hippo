@@ -81,7 +81,7 @@ The card in front of the pile, swiped to the right or to the left, SHALL follow 
 - **THEN** it came back with its pin the first time, and went off by the left, read, the second
 
 ### Requirement: Each action of a card does what its name says
-« Lu » SHALL force the reading status of an item to read, and « Non lu » of a read item to read; « Épingler » SHALL pin an item not pinned and « Ne plus épingler » unpin a pinned one; « Annoter » SHALL open the annotations sheet of the item and « Corriger » its sheet « Ranger » (`filing-sheet`), without a message, the card staying in front. An item marked read SHALL leave the block; a pinned one SHALL stay in front (RG-60, RG-75, RG-77, RG-78, RG-100, RG-137).
+« Lu » SHALL force the reading status of an item to read, and « Non lu » of a read item to read; « Épingler » SHALL pin an item not pinned and « Ne plus épingler » unpin a pinned one; « Annoter » SHALL open the annotations sheet of the item and « Corriger » the sheet that files it, titled « Corriger » (`filing-sheet`), without a message, the card staying in front. An item marked read SHALL leave the block; a pinned one SHALL stay in front (RG-60, RG-75, RG-77, RG-78, RG-100, RG-137).
 
 #### Scenario: A swipe on a pinned item unpins it
 - **GIVEN** the default setting, and a pinned item to read
@@ -96,7 +96,7 @@ The card in front of the pile, swiped to the right or to the left, SHALL follow 
 #### Scenario: A swipe opens the correction sheet
 - **GIVEN** the setting `{"right":"read","left":"correct"}`, and an item to read
 - **WHEN** its card is swiped to the left beyond a third
-- **THEN** « Corriger » was shown in grey, the sheet « Ranger » of that item is open, and nothing was queued
+- **THEN** « Corriger » was shown in grey, the sheet « Corriger » of that item is open, and nothing was queued
 
 #### Scenario: Read and pin work without network
 - **GIVEN** the default setting, two items to read, and a server that does not answer
