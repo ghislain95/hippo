@@ -291,6 +291,13 @@ describe('What floats at the bottom lets the page be read around it', () => {
 });
 
 describe('A floating control is in the glass of iOS, or on a plain surface', () => {
+  /** The one glass of the bar of the review, which « Corriger » shares with « Plus tard ». */
+  const pillOfCorrect = () => {
+    const glass = within(screen.getByTestId('review-bar')).getByTestId('glass');
+    expect(within(glass).getByRole('button', { name: 'Corriger' })).toBeVisible();
+    return glass;
+  };
+
   test('Reduced transparency takes the glass away', async () => {
     const listened = jest.mocked(AccessibilityInfo.addEventListener).mock.calls;
     listened.length = 0;
@@ -303,8 +310,7 @@ describe('A floating control is in the glass of iOS, or on a plain surface', () 
         expect(told).toHaveLength(1);
         told.forEach(([, listener]) => (listener as unknown as (r: boolean) => void)(reduced));
       });
-    const correct = () => screen.getByRole('button', { name: 'Corriger' });
-    const ground = () => within(correct()).getByTestId('glass');
+    const ground = pillOfCorrect;
     expect(ground().type).toMatch(/GlassEffect/);
 
     await reduceTransparency(true);
@@ -324,7 +330,7 @@ describe('A floating control is in the glass of iOS, or on a plain surface', () 
     await showCard('dark');
     const inButton = (name: string) => within(screen.getByRole('button', { name }));
 
-    expect(inButton('Corriger').getByTestId('glass')).toHaveProp('colorScheme', 'dark');
+    expect(pillOfCorrect()).toHaveProp('colorScheme', 'dark');
     expect(inButton('Bien rangé').queryByTestId('glass')).toBeNull();
     expect(styleOf(inButton('Bien rangé').getByTestId('bar-control-ink'))).toMatchObject({
       backgroundColor: tokens.colors.dark.action,

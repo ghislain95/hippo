@@ -43,7 +43,7 @@ export const ReviewItemRow = memo(function ReviewItemRow({ entry }: Props) {
       {
         key: 'correct',
         title: CORRECT_ITEM,
-        icon: 'slider.horizontal.3',
+        icon: 'pencil',
         onPress: () => router.navigate(filingHref(summary.id)),
       },
     ],

@@ -395,7 +395,7 @@ describe('The review screen says when it cannot show a review', () => {
     expect(inReview().getByText('Pas de réseau')).toBeVisible();
     expect(inReview().getByText(NO_NETWORK)).toBeVisible();
     expect(headerDone()).toBeNull();
-    expect(today().queryByText('Tout voir')).toBeNull();
+    expect(today().queryByText('Liste')).toBeNull();
     expect(bottomDone()).toBeNull();
 
     await press(inReview().getByRole('button', { name: 'Réessayer' }));
@@ -446,7 +446,7 @@ describe('An empty review says there is nothing new and can still be completed',
 
     expect(inReview().getByText('Rien de neuf')).toBeVisible();
     expect(inReview().getByText('Aucun élément rangé depuis ta dernière revue.')).toBeVisible();
-    expect(today().queryByText('Tout voir')).toBeNull();
+    expect(today().queryByText('Liste')).toBeNull();
     expect(itemCard()).toBeNull();
     expect(headerDone()).not.toBeNull();
   });

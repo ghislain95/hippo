@@ -99,12 +99,12 @@ export async function showReview(
 
 /** Shows the list of the review, whose cards are shown. */
 export async function showAll(): Promise<void> {
-  await press(today().getByRole('button', { name: 'Tout voir' }));
+  await press(today().getByRole('button', { name: 'Liste' }));
 }
 
 /** Comes back from the list to the cards. */
 export async function showCards(): Promise<void> {
-  await press(today().getByRole('button', { name: 'En cartes' }));
+  await press(today().getByRole('button', { name: 'Cartes' }));
 }
 
 /** The app opened on the list of the review, which the server answers `answer`. */

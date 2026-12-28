@@ -71,7 +71,7 @@ export function ficheActions({ item, offline }: MenuInput): FicheAction[] {
     ...(placeKept(item)
       ? [action('stopResuming', menuTexts.stopResuming, 'clock.badge.xmark')]
       : []),
-    action('correct', menuTexts.correct, 'slider.horizontal.3'),
+    action('correct', menuTexts.correct, 'pencil'),
   ];
   if (item.status === 'analyzed' && !item.is_private) {
     actions.push(

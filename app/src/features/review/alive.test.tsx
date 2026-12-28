@@ -243,8 +243,8 @@ describe('A card passed goes to its category, shown once it received one', () =>
     await settle();
     expect(givenAnimation(inTile(TECH, 'dock-arrival'))).not.toBeNull();
 
-    await press(screen.getByRole('button', { name: 'Tout voir' }));
-    await press(screen.getByRole('button', { name: 'En cartes' }));
+    await press(screen.getByRole('button', { name: 'Liste' }));
+    await press(screen.getByRole('button', { name: 'Cartes' }));
     await layOut();
 
     expect(givenAnimation(inTile(TECH, 'dock-arrival'))).toBeNull();

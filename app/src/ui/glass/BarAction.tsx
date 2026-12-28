@@ -10,26 +10,44 @@ import { useReducedMotion } from '@/ui/useReducedMotion';
 
 type Props = {
   icon: IconName;
-  /** Short: it has the width of its column, and goes to a second line rather than being cut. */
+  /** Short: it has the width of its column, and goes to a second line rather than being cut, unless `oneLine`. */
   word: string;
+  /**
+   * Its word stays on one line, off the sides of the glass: where the bar is short of room, at a large text
+   * size, the words of the actions side by side get smaller, all by about as much. For words that are not cut in two.
+   */
+  oneLine?: boolean;
   colour: TextColorName;
-  /** It is done, and a touch undoes it: its word, its icon and its colour show it too. */
-  done: boolean;
-  /** What VoiceOver reads, then what it says of a touch: what it does, or why it cannot. */
-  label: string;
-  hint: string | undefined;
+  /**
+   * It is done, and a touch undoes it: its word, its icon and its colour show it too. Absent for what is never
+   * done nor undone.
+   */
+  done?: boolean;
+  /** What VoiceOver reads, its word by default, then what it says of a touch: what it does, or why it cannot. */
+  label?: string;
+  hint?: string;
   /** How many times it was done here: its icon swells when this grows. */
-  count: number;
+  count?: number;
   onPress: () => void;
 };
 
 /**
- * One of the actions that share the `Glass` of a `FloatingBar`, in columns of the same width: its icon
- * over its word (news-cards design D7). One that cannot be done is muted by its colour and still takes
- * the touch, to say why. It alone answers the finger, not the glass; with reduced motion, what is drawn
- * in it is paler.
+ * One of the actions that share the `Glass` of a `FloatingBar`, in columns of the same width, or as wide
+ * as their words with `oneLine`: its icon over its word (news-cards design D7). One that cannot be done
+ * is muted by its colour and still takes the touch, to say why. It alone answers the finger, not the
+ * glass; with reduced motion, what is drawn in it is paler.
  */
-export function BarAction({ icon, word, colour, done, label, hint, count, onPress }: Props) {
+export function BarAction({
+  icon,
+  word,
+  oneLine = false,
+  colour,
+  done,
+  label = word,
+  hint,
+  count = 0,
+  onPress,
+}: Props) {
   const { sizes, spacing } = useTheme();
   const reducedMotion = useReducedMotion();
   return (
@@ -40,7 +58,11 @@ export function BarAction({ icon, word, colour, done, label, hint, count, onPres
       accessibilityState={{ selected: done }}
       onPress={onPress}
       drop={null}
-      style={[styles.column, { minHeight: sizes.target }]}
+      style={[
+        styles.column,
+        { minHeight: sizes.target },
+        oneLine && [styles.asItsWord, { paddingHorizontal: spacing.xs }],
+      ]}
     >
       {({ pressed }) => (
         <View
@@ -58,7 +80,15 @@ export function BarAction({ icon, word, colour, done, label, hint, count, onPres
           <Swell testID="bar-action-icon" count={count} wait={0}>
             <Icon name={icon} size="subheading" color={colour} />
           </Swell>
-          <ThemedText size="caption" weight="semibold" color={colour} style={styles.word}>
+          <ThemedText
+            size="caption"
+            weight="semibold"
+            color={colour}
+            {...(oneLine
+              ? { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.7 }
+              : null)}
+            style={styles.word}
+          >
             {word}
           </ThemedText>
         </View>
@@ -74,6 +104,10 @@ const styles = StyleSheet.create({
     flexBasis: 0,
     flexGrow: 1,
     flexShrink: 1,
+  },
+  // From the width of its word: what is missing is taken from each in proportion.
+  asItsWord: {
+    flexBasis: 'auto',
   },
   content: {
     alignItems: 'center',

@@ -21,9 +21,9 @@ Versions: React Native 0.88.2, Reanimated 4.7.1.
 
 ### D1 — The pile is an order, a mark and a history
 
-`Deck` holds, for one read: `cards` (the passed ones first, then the one in front and those behind), `passed` (what is kept, as today, parallel to the start of `cards`), `putOff` (keys marked), `aside` (cards laid aside, out of `cards`) and `steps`, what « Précédente » undoes, last at the end.
+`Pile` (`cardSteps.ts`) holds, for one read: `cards` (the passed ones first, then the one in front and those behind), `passed` (what is kept, as today, parallel to the start of `cards`), `marked` (keys of the cards put off), `aside` (cards laid aside, out of `cards`), `steps`, what « Précédente » undoes, last at the end, `left` (keys of the items that left the review), `asked` (what is kept of those to be analysed again tonight) and `last`, the last thing done, for the movement and the messages.
 
-| Done | `cards` | `putOff` | `aside` | step |
+| Done | `cards` | `marked` | `aside` | step |
 | --- | --- | --- | --- | --- |
 | passed | same | same | same | `passed` |
 | put off, others behind it, not marked | the front card goes last | + key | same | `later` |
@@ -32,7 +32,7 @@ Versions: React Native 0.88.2, Reanimated 4.7.1.
 
 « Précédente » reverses the last step: LIFO, so the card put off is the last one of `cards`, and the one laid aside the last of `aside`. A start with cards kept as passed starts with as many `passed` steps. The number of cards said is `cards.length + aside.length`. A filing undone (`usePassedOnceFiled`) calls back only when the last step is the passing of that very card.
 
-The transitions are pure functions in a module of their own, tested without React. The hook keeps `setDeck`, the kept cards, the events.
+The transitions are pure functions in a module of their own, tested without React. The hook keeps the state, the kept cards, the events.
 
 *Rejected*: rotating an index over an array that does not move: the place said, the last card and « Précédente » would each need a rule.
 
@@ -48,7 +48,7 @@ A card put off is not passed: nothing is written, and the review opened again sh
 
 `ReviewBar` listens too: `analysisAsked` for its item closes the fiche (`useCloseSheet`, only while it is the screen shown). A deletion already closes it.
 
-The review takes the card away once the fiche is closed: `usePassedInFiche` becomes the one place where what was settled in a fiche waits for `transitionEnd` or 800 ms, for four outcomes: `passed`, `later`, `deleted`, `analysisAsked`. Told while the review already has the focus, it is done at once.
+The review takes the card away once the fiche is closed: `usePassedInFiche` becomes `useSettledInFiche`, the one place where what was settled in a fiche waits for `transitionEnd` or 800 ms, for four outcomes: `passed`, `later`, `deleted`, `analysisAsked`. Told later than that, the fiche left before the server answered, it is done at once: each time the review gets the focus back, it waits for that same end, whether something is already told or not. By item, the last outcome is kept, but `passed` and `later` never replace `deleted` nor `analysisAsked`: an analysis may be accepted under the sheet of « Corriger », where the fiche does not close, and « Bien rangé » pressed after.
 
 *Rejected*: reading it from the copy (« held before, no longer held »): right for a deletion, impossible for an analysis asked, and it says nothing of the moment. *Rejected*: reading the review again: it would lose the order and the proposals treated.
 
@@ -62,7 +62,9 @@ While its fiche closes, the card keeps the last face the copy gave it: `ReviewCa
 
 `out` and `in` use what exists: the card leaves (`leaving`, which becomes a card instead of an index, since it is no longer in `cards`) or comes back by its goal. `goalOf` answers for it: laid aside, up and a little smaller; asked again tonight, up, smaller, to the right; deleted, dissolved: 72 % of its size, 40 points lower, fading all the way (a goal says from which part of its way it fades, 0.85 today). With reduced motion, `under` and `over` are a card that fades, as a card passed.
 
-`ScrollToTop` follows the number of gestures, not `front`, which a card put off does not change.
+`ScrollToTop` follows the number of times another card came in front, not `front`, which a card put off does not change, and which a card gone from behind it does.
+
+At the accessibility sizes too, where the pile does not step aside, a card put off fades in its place.
 
 ### D5 — The pile that steps aside
 
@@ -88,14 +90,16 @@ over / under : t < .475
 - **Drawn**: the new front and the next are cards; the seats 2 or 3 left are empty sheets (`DeckEdge`), as at rest; the card put off is drawn whole until the end, then only if it is the next one (a pile of two). Each has, over its lower edge, a strip of 14 points in the colour of its category (`edgeColourOf`), seen as much as `open`.
 - **Over, then under**: `zIndex`, by the clock at 0.475 of the duration. The card and the pile barely touch then, so an image late is not seen.
 - **By the clock**: the seats are taken back by a timer, as the leaving card is today: whatever stops the movement, the cards are at their place.
-- **Something else done meanwhile**: the state changes at once. A card passed: `t` goes to its end in the time of `enter`, and the card leaves from where it is. Another put off: a new movement starts with the pile already aside (`open` starts from where it was); the card on its way is dropped.
+- **Something else done meanwhile**: the state changes at once. A card passed: `t` goes to its end in the time of `enter`, and the card leaves from where it is; three cards at most being drawn, the next one stays an edge until then. The same card called back: it turns round from where it is. Another put off: a new movement starts with the pile already aside (its first part starts from where `open` was, the last one is the same); the card on its way is dropped. A card still on its way out as one is put off, or brought back, goes on to its goal: the next one stays an edge until then, so that no more than three are drawn. « Réduire les animations » or the size of the text changed meanwhile: the movement is forgotten, and does not go on if the setting comes back.
+- **With the styles, not before**: `useAnimatedStyle` gives a style its new function in a `useEffect` (`react-native-reanimated/src/hook/useAnimatedStyle.ts`, 4.7.1: `startMapper` in the effect on `dependencies`), and after a timer React may let iOS draw between the effects of layout and that one. What a pose reads with its seat, the clock (`useShuffle`, back to 0 at the end included) and the depth a card ends at (`DeckSlot`, `DeckEdge`), is therefore set in a `useEffect` too: all of it goes to the UI thread in one batch (`react-native-worklets/src/threads.native.ts`, `flushUIQueue`). Only the scroll is read in the effect of layout, before the screen goes back to its top.
+- **A card that left keeps its goal**: once it is `leaving`, `DeckSlot` holds the goal it left for, whatever is done to the next card, so one that dissolves never flies off with another. A front card without a seat (called back while the pile is still aside) is over the pile, at the top level.
 - **No finger** on the cards while it lasts: a card at 62 % of its size, on the move, would be caught by accident. The buttons answer.
 
 *Rejected*: an overlay with copies of the cards: every card would be drawn twice, and the covers with them. *Rejected*: blocking the buttons for a second (`app-motion`, « A movement never holds an action »).
 
 ### D6 — The bar
 
-`ItemButtons`: a `FloatingBar` with a `Glass` pill holding two `BarAction` (« Plus tard » `clock`, « Corriger » `pencil`), then the ink `BarButton` « Bien rangé », of the same width as the pill when nothing else is there. At the accessibility sizes, three `Button`, « Bien rangé » last. In the fiche, the ring of the reading bar stays at the right. Judged at 375 points of width with the ring: words go to a second line, never cut.
+`ItemButtons`: a `FloatingBar` with a `Glass` pill holding two `BarAction` (« Plus tard » `clock`, « Corriger » `pencil`), then the ink `BarButton` « Bien rangé », of the same width as the pill, beside the ring too: with the width of its text first, it would leave under 40 points to each word of the pill at 375 points. At the accessibility sizes, three `Button`, « Bien rangé » last. In the fiche, the ring of the reading bar stays at the right. The two words stay on one line (`oneLine` of `BarAction`): each action takes the width of its word, and where the pill is short of room, at the largest standard text size beside the ring, both words get smaller by about as much, down to 0.7, rather than touch the glass or each other (seen on the simulator: « Corriger » cannot go to a second line).
 
 `TextAction` gets an icon: « Liste » `list.bullet`, « Cartes » `rectangle.stack`. « Corriger » is `pencil` in every menu.
 
@@ -105,7 +109,7 @@ over / under : t < .475
 
 ### D8 — The messages
 
-« Remise en bas de la pile. » and « Mise de côté jusqu'à la fin. » with « Annuler » (`undoAfter: UNDO_AFTER_MS`, the bar being near), `about: 'review-later'`: any other gesture on the cards takes it away (`useToastBack`), so « Annuler » always undoes the last step. The second is not shown when it leads to the last page, which says it. « Analyse cette nuit. Elle reviendra demain. » has no « Annuler ». A deletion says nothing more: it was confirmed, and the card is seen to go; VoiceOver goes to the next card.
+« Remise en bas de la pile. » and « Mise de côté jusqu'à la fin. » with « Annuler » (`undoAfter: UNDO_AFTER_MS`, the bar being near), `about: 'review-later'`: any other gesture on the cards takes it away (`useToastBack`), so « Annuler » always undoes the last step. The second is not shown when it leads to the last page, which says it. The message leaves with the cards too: the review left, another screen over it, or the list, where nobody would see what « Annuler » undoes. « Analyse cette nuit. Elle reviendra demain. » has no « Annuler », and stays its time. A deletion says nothing more: it was confirmed, and the card is seen to go; VoiceOver goes to the next card.
 
 ## Risks
 

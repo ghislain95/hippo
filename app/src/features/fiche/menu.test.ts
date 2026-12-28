@@ -50,7 +50,7 @@ describe('ficheActions, the menu of a fiche (design D13)', () => {
         key: 'correct',
         title: 'Corriger…',
         subtitle: null,
-        icon: 'slider.horizontal.3',
+        icon: 'pencil',
         destructive: false,
         disabled: false,
       },

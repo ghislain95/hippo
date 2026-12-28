@@ -34,6 +34,7 @@ import {
   chooseAction,
   goBack,
   press,
+  screenText,
   scrollCommands,
   setHeaderHeight,
   setSafeArea,
@@ -577,7 +578,7 @@ describe.each(LAST_PAGES)(
       expect(bottomDone()).toBeVisible();
       expect(headerDone()).not.toBeNull();
       expect(button('Précédente')).toBeEnabled();
-      expect(button('Tout voir')).toBeVisible();
+      expect(button('Liste')).toBeVisible();
       expect(place()).toBeNull();
       expect(sentWrites(app)).toEqual([]);
     });
@@ -693,6 +694,16 @@ describe('Few cards are drawn whatever the number of items', () => {
 
     expect([cardShown(), place()]).toEqual(['Élément 3', '4 sur 1000']);
     expect(counts).toEqual([2, 3, 3, 3]);
+
+    for (let later = 0; later < 3; later += 1) {
+      await fireEvent.press(button('Plus tard'));
+      counts.push(drawnCards().length);
+    }
+    expect([cardShown(), place()]).toEqual(['Élément 6', '4 sur 1000']);
+    // Passed while the pile is aside, it leaves over the one that goes under.
+    await fireEvent.press(button('Bien rangé'));
+    counts.push(drawnCards().length);
+    expect(counts.slice(4)).toEqual([3, 3, 3, 3]);
     expect(rowTitles()).toEqual([]);
   });
 });
@@ -715,17 +726,19 @@ describe('The cards are usable with large texts, VoiceOver and reduced motion', 
     }
     expect(card().queryByTestId('cover', { includeHiddenElements: true })).toBeNull();
     const scrolled = inReview();
-    for (const name of ['Corriger', 'Bien rangé']) {
+    for (const name of ['Plus tard', 'Corriger', 'Bien rangé']) {
       expect(scrolled.getByRole('button', { name })).toBeVisible();
     }
-    expect(drawnBefore(essential, 'Corriger')).toBe(true);
+    expect(drawnBefore(essential, 'Plus tard')).toBe(true);
+    const lines = screenText(screen.getByTestId('review-screen')).split('\n');
+    expect(lines.slice(-3)).toEqual(['Plus tard', 'Corriger', 'Bien rangé']);
   });
 
   test('VoiceOver has every gesture as an action', async () => {
     const app = await showItems([filed('A'), filed('B'), filed('C')]);
-    expect(actionsOf(itemCard()!)).toEqual(['Bien rangé', 'Corriger…']);
+    expect(actionsOf(itemCard()!)).toEqual(['Bien rangé', 'Plus tard', 'Corriger…']);
     await pressCard('Bien rangé');
-    expect(actionsOf(itemCard()!)).toEqual(['Bien rangé', 'Corriger…', 'Précédente']);
+    expect(actionsOf(itemCard()!)).toEqual(['Bien rangé', 'Plus tard', 'Corriger…', 'Précédente']);
 
     await chooseAction(itemCard()!, 'Corriger…');
     await settle();
@@ -736,6 +749,10 @@ describe('The cards are usable with large texts, VoiceOver and reduced motion', 
 
     await chooseAction(itemCard()!, 'Bien rangé');
     expect([cardShown(), place()]).toEqual(['C', '3 sur 3']);
+    await chooseAction(itemCard()!, 'Précédente');
+    expect([cardShown(), place()]).toEqual(['B', '2 sur 3']);
+    await chooseAction(itemCard()!, 'Plus tard');
+    expect([cardShown(), place()]).toEqual(['C', '2 sur 3']);
     await chooseAction(itemCard()!, 'Précédente');
     expect([cardShown(), place()]).toEqual(['B', '2 sur 3']);
     expect(sentWrites(app)).toEqual([]);

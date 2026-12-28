@@ -12,7 +12,7 @@ import { layersOf, levelOf } from '@/testing/relief';
 import { themeFor } from '@/ui/theme/theme';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
-import { CardDeck, NOT_MEASURED, type CardGoal, type Sides } from './CardDeck';
+import { CardDeck, NOT_MEASURED, type CardGoal, type CardMove, type Sides } from './CardDeck';
 import { GestureRoot } from './GestureRoot';
 import { FAN } from './pile';
 import { useScrollPosition, type ScrollPosition } from './scroll';
@@ -36,6 +36,8 @@ const onRight = jest.fn();
 const onLeft = jest.fn();
 const onAim = jest.fn();
 const onTouch = jest.fn();
+/** Asked where a card goes: its key, and how it leaves or comes back when it is told. */
+const onGoal = jest.fn();
 
 type Props = {
   front: number;
@@ -47,8 +49,31 @@ type Props = {
   /** The pile fans out, its last sheet in this colour. */
   colour?: string;
   right?: (card: { key: string }) => void;
+  move?: CardMove | null;
 };
 const four = cardsOf(4);
+/** The colour of the lower edge of each card in the pile aside. */
+const EDGES: Record<string, string> = { a: 'red', b: 'green', c: 'blue', d: 'gold', e: 'grey' };
+
+/**
+ * What each card looks like, by its key, once React has drawn and run its effects of layout but none of
+ * the others, where Reanimated gives a style its new function (`useAnimatedStyle`): iOS may draw then.
+ */
+let between: Record<string, ReturnType<typeof look>>[] = [];
+function Between() {
+  // Those that clean up run before any that starts.
+  useEffect(() => () => {
+    requestAnimationFrame(() => {
+      const keys = drawn().map((name) => name.replace('card:', ''));
+      between.push(
+        Object.fromEntries(
+          [...keys, ...(edge() === null ? [] : ['edge'])].map((key) => [key, look(key)]),
+        ),
+      );
+    });
+  });
+  return null;
+}
 
 function Deck({
   front,
@@ -58,6 +83,7 @@ function Deck({
   sides,
   colour,
   right = onRight,
+  move,
 }: Props) {
   // As the screen it is in, which read the setting of iOS before.
   useReducedMotion();
@@ -72,6 +98,8 @@ function Deck({
     <CardDeck
       cards={cards}
       front={front}
+      move={move}
+      edgeColourOf={({ key }) => (key === 'z' ? undefined : EDGES[key])}
       position={position}
       topInset={100}
       box={box}
@@ -84,13 +112,19 @@ function Deck({
       }
       fan={colour === undefined ? undefined : open}
       colourOf={colour === undefined ? undefined : () => colour}
-      goalOf={() => goal}
+      goalOf={(card, way) => {
+        onGoal(card.key, way);
+        return goal;
+      }}
       onRight={right}
       onLeft={onLeft}
       onAim={onAim}
       onTouch={onTouch}
       renderCard={(card, takesFocus) => (
-        <Text testID={takesFocus ? 'takes-focus' : undefined}>{card.key}</Text>
+        <>
+          <Text testID={takesFocus ? 'takes-focus' : undefined}>{card.key}</Text>
+          <Between />
+        </>
       )}
       renderEnd={() => <Text>Fin</Text>}
     />
@@ -148,6 +182,7 @@ beforeEach(() => {
   onLeft.mockClear();
   onAim.mockClear();
   onTouch.mockClear();
+  onGoal.mockClear();
   reduceMotion(false);
 });
 
@@ -1374,6 +1409,530 @@ describe('With reduced motion', () => {
     await letGo();
     await advance(16);
 
+    expect(look('a')).toEqual(AT_REST);
+  });
+});
+
+describe('The pile steps aside to let a card go under it', () => {
+  /** The cards of a pile, in the order of `keys`, `a` being in front. */
+  const pile = (keys: string) => [...keys].map((key) => ({ key }));
+  /** Put off: the first one of `keys` goes last. */
+  const putOff = (keys: string): Props => ({
+    front: 0,
+    cards: pile(keys.slice(1) + keys[0]),
+    move: { key: keys[0]!, way: 'under' },
+  });
+  const level = (key: string) => StyleSheet.flatten(slot(key)!.props.style).zIndex;
+  /** Where the resting pile has a card, this deep. */
+  const resting = (depth: number) => ({
+    x: 0,
+    y: expect.closeTo(depth * (8 + 0.05 * HEIGHT), 6),
+    turn: 0,
+    scale: Number((1 - 0.05 * depth).toFixed(4)),
+    opacity: 1,
+  });
+  const strips = () =>
+    screen
+      .queryAllByTestId('shuffle-strip', hidden)
+      .map((node) => [
+        String(StyleSheet.flatten(node.props.style).backgroundColor),
+        drawnStyle(node).opacity,
+      ]);
+  const measured = async () => {
+    await fireEvent(screen.getByTestId('card-deck'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 400, height: HEIGHT } },
+    });
+  };
+  /** A pile laid out, `keys` in order. */
+  const showPile = async (keys: string) => {
+    const deck = await show({ front: 0, cards: pile(keys) });
+    await measured();
+    for (const key of keys.slice(0, 2)) {
+      await layOut(key);
+    }
+    if (edge() !== null) {
+      await layOut('edge');
+    }
+    return deck;
+  };
+
+  test('the card is drawn out on the left, over the others, then goes under them', async () => {
+    const { to } = await showPile('abcde');
+
+    await to(putOff('abcde'));
+    await advance(480);
+    expect(look('a').x).toBeCloseTo(-0.41 * 400, 0);
+    expect(look('a').scale).toBeCloseTo(0.64, 2);
+    expect([look('b').x, look('c').x, look('edge').x]).toEqual(
+      [0, 0, 0].map(() => expect.closeTo(0.23 * 400, 0)),
+    );
+    expect(level('a')).toBeGreaterThan(level('b')!);
+    expect(level('b')).toBeGreaterThan(level('c')!);
+    // Four edges, each in the colour of its card.
+    expect(strips().sort()).toEqual([
+      ['blue', 1],
+      ['gold', 1],
+      ['green', 1],
+      ['red', 1],
+    ]);
+
+    await advance(100);
+    expect(level('a')).toBeLessThan(level('c')!);
+
+    await advance(600);
+    await layOut('c');
+    expect(drawn()).toEqual(['card:c', 'card:b']);
+    expect(look('b')).toEqual(AT_REST);
+    expect(look('c')).toEqual(resting(1));
+    expect(look('edge')).toEqual(resting(2));
+    expect(strips()).toEqual([]);
+    expect(level('b')).toBeUndefined();
+  });
+
+  test('nothing jumps as the seats are given, nor as they are taken back', async () => {
+    const { to } = await showPile('abcd');
+    const before = [look('a'), look('b')];
+    await to(putOff('abcd'));
+    await advance(16);
+    [look('a'), look('b')].forEach((now, index) => {
+      expect(now.x).toBeCloseTo(before[index]!.x, 0);
+      expect(now.y).toBeCloseTo(before[index]!.y, 0);
+      expect(now.scale).toBeCloseTo(before[index]!.scale, 2);
+    });
+
+    await advance(1_016);
+    const last = [look('b'), look('edge')];
+    await advance(200);
+    [look('b'), look('edge')].forEach((now, index) => {
+      expect(now.x).toBeCloseTo(last[index]!.x, 0);
+      expect(now.y).toBeCloseTo(last[index]!.y, 0);
+      expect(now.scale).toBeCloseTo(last[index]!.scale, 2);
+    });
+  });
+
+  test('nor in an image drawn before the seats reach the UI thread', async () => {
+    const { to } = await showPile('abcde');
+    const shown = () => {
+      const keys = drawn().map((name) => name.replace('card:', ''));
+      return Object.fromEntries(keys.map((key) => [key, look(key)]));
+    };
+    /** Goes on by frames for `ms`: how far the furthest card was then from where it was a frame before. */
+    const jumps = async (ms: number) => {
+      const seen: number[] = [];
+      let before = shown();
+      for (let at = 0; at < ms; at += 8) {
+        between = [];
+        await advance(8);
+        for (const [key, now] of between.flatMap((image) => Object.entries(image))) {
+          const was = before[key] ?? now;
+          seen.push(Math.abs(now.x - was.x), Math.abs(now.y - was.y));
+        }
+        before = shown();
+      }
+      expect(seen).not.toEqual([]);
+      return Math.max(...seen);
+    };
+    const away = { front: 0, cards: pile('bcdea') };
+    const back: Props = { front: 0, cards: pile('abcde'), move: { key: 'a', way: 'over' } };
+
+    // It starts, then ends.
+    await to({ ...away, move: { key: 'a', way: 'under' } });
+    expect(await jumps(40)).toBeLessThan(1);
+    await advance(960);
+    expect(await jumps(100)).toBeLessThan(1);
+    await advance(5_000);
+    await to(back);
+    expect(await jumps(40)).toBeLessThan(1);
+    await advance(700);
+    expect(await jumps(100)).toBeLessThan(1);
+
+    // Turned round, then another one put off, the pile being aside.
+    await advance(5_000);
+    await to({ ...away, move: { key: 'a', way: 'under' } });
+    await advance(350);
+    await to(back);
+    expect(await jumps(40)).toBeLessThan(12);
+    await advance(5_000);
+    await to({ ...away, move: { key: 'a', way: 'under' } });
+    await advance(400);
+    await to(putOff('bcdea'));
+    expect(await jumps(40)).toBeLessThan(12);
+  });
+
+  test('two cards change places', async () => {
+    const { to } = await showPile('ab');
+
+    await to(putOff('ab'));
+    await advance(480);
+    expect(look('a').x).toBeLessThan(-100);
+    expect(look('b').x).toBeGreaterThan(50);
+    await advance(1_000);
+
+    expect(look('b')).toEqual(AT_REST);
+    expect(look('a')).toEqual(resting(1));
+  });
+
+  test('brought back, it goes the same way round, over the others', async () => {
+    const { to } = await showPile('abcde');
+    await to(putOff('abcde'));
+    await advance(6_000);
+
+    await to({ front: 0, cards: pile('abcde'), move: { key: 'a', way: 'over' } });
+    await layOut('a');
+    await advance(16);
+    // It comes from under the pile, where it is not seen.
+    expect(look('a').opacity).toBeLessThan(0.1);
+    await advance(400);
+    expect(look('a').x).toBeCloseTo(-0.41 * 400, -1);
+    expect(level('a')).toBeLessThan(level('b')!);
+    await advance(50);
+    expect(level('a')).toBeGreaterThan(level('b')!);
+    await advance(350);
+
+    expect(look('a')).toEqual(AT_REST);
+    expect(look('b')).toEqual(resting(1));
+    expect(drawn()).toEqual(['card:b', 'card:a']);
+  });
+
+  test('called back on its way, it turns round from where it is', async () => {
+    const { to } = await showPile('abcde');
+    await to(putOff('abcde'));
+    await advance(460);
+    const { x } = look('a');
+    expect(x).toBeLessThan(-150);
+
+    await to({ front: 0, cards: pile('abcde'), move: { key: 'a', way: 'over' } });
+    await advance(16);
+    expect(Math.abs(look('a').x - x)).toBeLessThan(5);
+    await advance(800);
+    expect(look('a')).toEqual(AT_REST);
+  });
+
+  test('a card passed meanwhile leaves at once, and the pile goes to its place', async () => {
+    const { to } = await showPile('abcde');
+    await to(putOff('abcde'));
+    await advance(300);
+    const aside = look('b');
+
+    await to({ front: 1, cards: pile('bcdea'), move: null });
+    await advance(16);
+    expect(look('b').x).toBeGreaterThan(aside.x - 10);
+    expect(slot('c')).toHaveProp('accessibilityElementsHidden', false);
+    expect(drawn().length).toBeLessThanOrEqual(3);
+    // The pile is back, then the one that leaves is gone.
+    await advance(300);
+    await advance(600);
+
+    expect(drawn()).toEqual(['card:d', 'card:c']);
+    expect(look('c')).toEqual(AT_REST);
+    await layOut('d');
+    expect(look('d')).toEqual(resting(1));
+  });
+
+  test('a card on its way out goes on as the next one is put off, or brought back', async () => {
+    const goal = { x: 200, y: 400, scale: 0.2 };
+    const { to } = await showPile('abcde');
+    await to({ front: 1, goal, cards: pile('abcde') });
+    await advance(100);
+    const { y } = look('a');
+
+    await to({ front: 1, goal, cards: pile('acdeb'), move: { key: 'b', way: 'under' } });
+    await advance(50);
+    expect(look('a').y).toBeGreaterThan(y);
+    expect(level('a')).toBeGreaterThan(level('b')!);
+    expect(drawn().sort()).toEqual(['card:a', 'card:b', 'card:c']);
+    await to({ front: 1, goal, cards: pile('abcde'), move: { key: 'b', way: 'over' } });
+    await advance(50);
+    expect(look('a').scale).toBeLessThan(0.7);
+    expect(drawn()).toHaveLength(3);
+
+    await advance(300);
+    expect(slot('a')).toBeNull();
+    await advance(1_000);
+    expect(drawn()).toEqual(['card:c', 'card:b']);
+    expect(look('b')).toEqual(AT_REST);
+  });
+
+  test('one that goes out of the pile keeps its way as the next one is put off', async () => {
+    const { to } = await showPile('abcd');
+    await to({ front: 0, cards: pile('bcd'), move: { key: 'a', way: 'out' } });
+    await advance(100);
+    onGoal.mockClear();
+
+    await to(putOff('bcd'));
+    await advance(50);
+
+    expect(slot('a')).not.toBeNull();
+    expect(onGoal.mock.calls.filter(([key]) => key === 'a')).toContainEqual(['a', 'out']);
+    expect(onGoal.mock.calls).not.toContainEqual(['a', undefined]);
+  });
+
+  test('one that dissolves keeps its goal, whatever is done to the next one', async () => {
+    const fading = { x: 0, y: 40, scale: 0.72, dissolves: true };
+    const { to } = await showPile('abcd');
+    await to({
+      front: 0,
+      goal: fading,
+      cards: pile('bcd'),
+      move: { key: 'a', way: 'out' },
+    });
+    await advance(150);
+    const opacity = Number(look('a').opacity);
+    expect(opacity).toBeLessThan(0.9);
+
+    await to({ ...putOff('bcd'), goal: { x: 0, y: -900, scale: 0.9 } });
+    await advance(16);
+    expect(look('a').opacity).toBeLessThanOrEqual(opacity);
+    expect(look('a').y).toBeLessThan(41);
+  });
+
+  test.each([
+    ['turned round on its way', 600],
+    ['brought back once it was over', 6000],
+  ])(
+    'a card called back while the pile is still aside for one %s comes over it',
+    async (_, wait) => {
+      const { to } = await showPile('abcde');
+      await to({ front: 1, cards: pile('abcde') });
+      await advance(600);
+      await to({ front: 1, cards: pile('acdeb'), move: { key: 'b', way: 'under' } });
+      await advance(wait);
+      await to({ front: 1, cards: pile('abcde'), move: { key: 'b', way: 'over' } });
+      await advance(200);
+
+      await to({ front: 0, cards: pile('abcde'), move: null });
+      await advance(16);
+      const all = screen.getAllByTestId(/^(card:|deck-edge)/, hidden);
+      const called = all.findIndex((view) => view.props.testID === 'card:a');
+      const heightOf = (view: (typeof all)[number]) =>
+        Number(StyleSheet.flatten(view.props.style).zIndex ?? 0);
+      expect(all.length).toBeGreaterThan(2);
+      // Of two on the same level, the last drawn is over the other.
+      all.forEach((view, rank) => {
+        if (rank !== called) {
+          expect(heightOf(all[called]!)).toBeGreaterThanOrEqual(heightOf(view));
+          if (heightOf(view) === heightOf(all[called]!)) {
+            expect(called).toBeGreaterThan(rank);
+          }
+        }
+      });
+    },
+  );
+
+  test.each(['the size of the text', '« Réduire les animations »'])(
+    'the pile that %s closes meanwhile does not go on once it opens again',
+    async (setting) => {
+      const { to } = await showPile('abcde');
+      const change = (closed: boolean) =>
+        act(async () => {
+          if (setting === 'the size of the text') {
+            Dimensions.set({ window: { ...window, fontScale: closed ? 2 : 1 } });
+          } else {
+            jest
+              .mocked(AccessibilityInfo.addEventListener)
+              .mock.calls.forEach(([type, listener]) => {
+                if (type === 'reduceMotionChanged') {
+                  (listener as (reduced: boolean) => void)(closed);
+                }
+              });
+          }
+        });
+      await to(putOff('abcde'));
+      await advance(300);
+      await change(true);
+      await advance(50);
+      expect(strips()).toEqual([]);
+      expect(look('b')).toMatchObject({ x: 0, scale: 1 });
+
+      await change(false);
+      await advance(50);
+      expect(strips()).toEqual([]);
+      expect(slot('b')).toHaveProp('pointerEvents', 'auto');
+
+      // Nor does the next one start from it.
+      await to({ front: 0, cards: pile('abcde'), move: { key: 'a', way: 'over' } });
+      await advance(32);
+      expect(look('b').x).toBeLessThan(10);
+      expect(look('a').opacity).toBeLessThan(0.1);
+      await advance(1_000);
+      expect(look('a')).toEqual(AT_REST);
+    },
+  );
+
+  test('another one put off meanwhile starts with the pile already aside', async () => {
+    const { to } = await showPile('abcde');
+    await to(putOff('abcde'));
+    await advance(400);
+    expect(look('c').x).toBeCloseTo(0.23 * 400, 0);
+
+    await to(putOff('bcdea'));
+    await advance(16);
+    expect(look('c').x).toBeCloseTo(0.23 * 400, 0);
+    expect(slot('a')).toBeNull();
+    await advance(1_100);
+
+    expect(drawn()).toEqual(['card:d', 'card:c']);
+    expect(look('c')).toEqual(AT_REST);
+  });
+
+  test('one soon after another goes faster, a later one does not', async () => {
+    const { to } = await showPile('abcde');
+    /** How long the pile is aside (ms), once this is done. */
+    const lasts = async (next: Props) => {
+      await to(next);
+      let ms = 0;
+      for (; strips().length > 0; ms += 10) {
+        await advance(10);
+      }
+      return ms;
+    };
+
+    const first = await lasts(putOff('abcde'));
+    await advance(2_000 - first);
+    const second = await lasts(putOff('bcdea'));
+    await advance(5_000 - second);
+    const third = await lasts(putOff('cdeab'));
+
+    expect(first).toBe(1_050);
+    expect(second).toBe(680);
+    expect(third).toBe(first);
+  });
+
+  test('no finger takes a card until the pile is back', async () => {
+    const { to } = await showPile('abc');
+    await to(putOff('abc'));
+    await advance(300);
+    expect(slot('b')).toHaveProp('pointerEvents', 'none');
+    expect(() => getByGestureTestId('card-pan')).toThrow();
+
+    await advance(1_000);
+    expect(slot('b')).toHaveProp('pointerEvents', 'auto');
+    expect(getByGestureTestId('card-pan')).toHaveProperty('config.enabled', true);
+  });
+
+  test('a card read down is drawn out from where it is seen, and ends at its place', async () => {
+    const { to } = await showPile('ab');
+    await act(async () => scroll.set(200));
+    await to(putOff('ab'));
+    // The screen goes back to its top for the next card.
+    await act(async () => scroll.set(-100));
+    await advance(16);
+    expect(look('a').y).toBeLessThan(-200);
+
+    await advance(1_500);
+    expect(look('a')).toEqual(resting(1));
+  });
+
+  test('With reduced motion a card put off fades in place', async () => {
+    reduceMotion(true);
+    const { to } = await showPile('abc');
+
+    await to(putOff('abc'));
+    expect(slot('b')).toHaveProp('pointerEvents', 'auto');
+    expect(look('b')).toEqual(AT_REST);
+    await advance(100);
+    const { opacity, ...place } = look('a');
+    expect(place).toEqual({ x: 0, y: 0, turn: 0, scale: 1 });
+    expect(opacity).toBeGreaterThan(0);
+    expect(opacity).toBeLessThan(1);
+    expect(strips()).toEqual([]);
+    await advance(400);
+    expect(slot('a')).toBeNull();
+  });
+
+  test('of two cards, the one that fades is not drawn twice, and waits behind', async () => {
+    reduceMotion(true);
+    const { to } = await showPile('ab');
+
+    await to(putOff('ab'));
+    expect(drawn()).toEqual(['card:b', 'card:a']);
+    await advance(1_000);
+
+    expect(drawn()).toEqual(['card:a', 'card:b']);
+    expect(look('b')).toEqual(AT_REST);
+  });
+
+  test('at the accessibility sizes a card fades in its place, the pile staying', async () => {
+    const { to } = await showPile('abc');
+    await act(async () => Dimensions.set({ window: { ...window, fontScale: 2 } }));
+    await to(putOff('abc'));
+    await advance(150);
+
+    expect(look('a')).toMatchObject({ x: 0, scale: 1 });
+    expect(look('a').opacity).toBeLessThan(1);
+    expect(strips()).toEqual([]);
+    await advance(400);
+    expect(slot('a')).toBeNull();
+  });
+
+  test('left meanwhile, the screen keeps no timer', async () => {
+    const { to } = await showPile('abc');
+    await advance(1_000);
+    // The one of Reanimated for its next image.
+    const atRest = jest.getTimerCount();
+    await to(putOff('abc'));
+    await advance(300);
+    await screen.unmount();
+    await advance(32);
+    expect(jest.getTimerCount()).toBe(atRest);
+  });
+});
+
+describe('A card leaves the pile, or comes back in it', () => {
+  test('gone from the cards, it goes to its goal, the next one in its place', async () => {
+    const goal = { x: 30, y: -400, scale: 0.9 };
+    const { to } = await show({ front: 0, goal });
+    await layOut('a');
+    await layOut('b');
+
+    await to({ front: 0, goal, cards: four.slice(1), move: { key: 'a', way: 'out' } });
+    expect(slot('b')).toHaveProp('pointerEvents', 'auto');
+    await advance(200);
+    expect(look('a').y).toBeLessThan(-100);
+    expect(look('a').scale).toBeLessThan(1);
+    await advance(400);
+    expect(slot('a')).toBeNull();
+    expect(look('b')).toEqual(AT_REST);
+    expect(screen.getByTestId('takes-focus')).toHaveTextContent('b');
+  });
+
+  test('one that dissolves fades all the way, from where it is seen', async () => {
+    const goal = { x: 0, y: 40, scale: 0.72, dissolves: true };
+    const { to } = await show({ front: 0, goal });
+    await layOut('a');
+    await act(async () => scroll.set(200));
+
+    await to({ front: 0, goal, cards: four.slice(1), move: { key: 'a', way: 'out' } });
+    await advance(140);
+    const { opacity, scale, y } = look('a');
+    expect(opacity).toBeLessThan(0.7);
+    expect(opacity).toBeGreaterThan(0.1);
+    expect(scale).toBeLessThan(0.95);
+    expect(scale).toBeGreaterThan(0.72);
+    expect(y).toBeGreaterThan(0);
+    expect(y).toBeLessThan(40);
+  });
+
+  test('the last one leaves over the end, and comes back from where it went', async () => {
+    const goal = { x: 0, y: -400, scale: 0.9 };
+    const one = cardsOf(1);
+    const { to } = await show({ front: 0, goal, cards: one });
+
+    await to({ front: 0, goal, cards: [], move: { key: 'a', way: 'out' } });
+    expect(screen.getByText('Fin')).toBeVisible();
+    await advance(400);
+    expect(slot('a')).toBeNull();
+
+    await to({ front: 0, goal, cards: one, move: { key: 'a', way: 'in' } });
+    await advance(16);
+    expect(look('a').y).toBeLessThan(-200);
+    await advance(400);
+    expect(look('a')).toEqual(AT_REST);
+  });
+
+  test('what was done before the deck was shown does not move it', async () => {
+    await show({ front: 0, move: { key: 'd', way: 'under' } });
+    expect(drawn()).toEqual(['card:b', 'card:a']);
     expect(look('a')).toEqual(AT_REST);
   });
 });

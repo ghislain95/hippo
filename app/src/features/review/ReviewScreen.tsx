@@ -54,6 +54,7 @@ import {
   reviewSubtitle,
   typeLine,
 } from './texts';
+import { itemCardKey } from './deck';
 import {
   proposalKey,
   treatedAnnouncement,
@@ -63,6 +64,7 @@ import {
 } from './treated';
 import { useCompleteReview } from './useCompleteReview';
 import { useDeck } from './useDeck';
+import { useDeckMessages } from './useDeckMessages';
 import { useProposalGestures } from './useProposalGestures';
 import { useReview, type Review } from './useReview';
 import { useReviewEntries } from './useReviewEntries';
@@ -71,6 +73,7 @@ type ItemSummary = components['schemas']['ItemSummary'];
 
 const NO_ITEM: ItemSummary[] = [];
 const NO_ROOT: CategoryNode[] = [];
+const NONE_LEFT: ReadonlySet<string> = new Set();
 
 /** The proposals of a review, categories then types in the order answered (review design D6). */
 function proposalsOf(review: Review, paths: Record<number, string>): ShownProposal[] {
@@ -151,6 +154,12 @@ export function ReviewScreen() {
   // Never kept: the review always opens on its cards.
   const [listShown, setListShown] = useState(false);
   const deck = useDeck(review, kept, byId, { isRead, onCards: !listShown });
+  const left = deck?.left ?? NONE_LEFT;
+  /** The items that have not left the review since it was read: deleted, or to be analysed again. */
+  const here = useMemo(
+    () => (entries ?? []).filter(({ summary }) => !left.has(itemCardKey(summary.id))),
+    [entries, left],
+  );
   const waits = state === null && (entries === null || byId === null || deck === null);
   /** None as it opens under the sea, then that of iOS: it is asked again to close. */
   const animation = useUnderSea(!waits);
@@ -233,10 +242,20 @@ export function ReviewScreen() {
     start(completed.hundred);
   };
 
+  const back = () => {
+    setRenamed(null);
+    deck?.back();
+  };
+  useDeckMessages({
+    last: deck?.last ?? null,
+    ended: deck?.front === deck?.cards.length,
+    onCards: !listShown,
+    onBack: back,
+  });
+
   const nothing = review?.last_review_at === null ? NOTHING_YET : NOTHING_SINCE_LAST;
   const shared = {
-    subtitle:
-      review === undefined ? null : reviewSubtitle(items.length, review.last_review_at, now),
+    subtitle: review === undefined ? null : reviewSubtitle(here.length, review.last_review_at, now),
     nothing: items.length === 0 ? nothing : null,
     pending,
     finished: celebrated,
@@ -288,7 +307,7 @@ export function ReviewScreen() {
         </View>
       </Message>
     );
-  } else if (deck.cards.length === 0) {
+  } else if (items.length === 0 && proposals.length === 0) {
     content = (
       <Message>
         <WritePending pending={pending} />
@@ -300,7 +319,7 @@ export function ReviewScreen() {
       <ReviewList
         {...shared}
         proposals={proposals}
-        entries={entries}
+        entries={here}
         onShowCards={() => setListShown(false)}
       />
     );
@@ -310,6 +329,12 @@ export function ReviewScreen() {
         {...shared}
         cards={deck.cards}
         front={deck.front}
+        count={deck.count}
+        turns={deck.turns}
+        canGoBack={deck.canGoBack}
+        waiting={deck.aside}
+        marked={deck.marked}
+        last={deck.last}
         ended={ended}
         onEnd={() => setEnded(true)}
         entries={byId}
@@ -321,10 +346,12 @@ export function ReviewScreen() {
           setRenamed(null);
           deck.pass(key);
         }}
-        onBack={() => {
+        onLater={(key) => {
           setRenamed(null);
-          deck.back();
+          deck.later(key);
         }}
+        onBack={back}
+        onKeep={close}
         typing={!large && renamed !== null && !treated.has(renamed)}
         typed={nameBlock}
         onTouch={deck.touched}

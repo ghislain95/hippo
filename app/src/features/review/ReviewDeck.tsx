@@ -12,13 +12,20 @@ import { SENDING, WritePending } from '@/features/classification/WritePending';
 import { useSeen } from '@/features/navigation/useSeen';
 import type { CategoryNode } from '@/features/offline/categoryTree';
 import type { ReviewEntry } from '@/features/offline/queries';
+import { categoryFill } from '@/ui/colour';
 import { ofCards, placeOfCard } from '@/ui/deckTexts';
 import { FloatingBar } from '@/ui/glass/FloatingBar';
 import { hasGlass } from '@/ui/glass/Glass';
 import { useBarHeight } from '@/ui/glass/measures';
 import { PageFade } from '@/ui/glass/PageFade';
 import type { SpokenAction } from '@/ui/menuAccessibility';
-import { CardDeck, NOT_MEASURED, type Sides } from '@/ui/motion/CardDeck';
+import {
+  CardDeck,
+  NOT_MEASURED,
+  type CardGoal,
+  type CardMove,
+  type Sides,
+} from '@/ui/motion/CardDeck';
 import { whenOf } from '@/ui/motion/movements';
 import { RollingNumber } from '@/ui/motion/RollingNumber';
 import { useScrollPosition } from '@/ui/motion/scroll';
@@ -37,6 +44,7 @@ import { useRevealFocused } from '@/ui/useRevealFocused';
 import { useScreenReader } from '@/ui/useScreenReader';
 
 import { ItemButtons, ProposalButton } from './CardButtons';
+import type { Done } from './cardSteps';
 import { CategoryDock } from './CategoryDock';
 import type { DeckCard } from './deck';
 import type { EndProps } from './end/EndTexts';
@@ -69,6 +77,18 @@ type Props = {
   cards: readonly DeckCard[];
   /** The place of the card shown, from 0; the last page after them all. */
   front: number;
+  /** How many cards the review has: those of the pile, and those laid aside. */
+  count: number;
+  /** How many times another card came in front. */
+  turns: number;
+  /** How many wait for the last page, laid aside. */
+  waiting: number;
+  /** The keys of the cards put off. */
+  marked: ReadonlySet<string>;
+  /** The last thing done to a card, another object each time. */
+  last: Done | null;
+  /** « Précédente » has something to undo. */
+  canGoBack: boolean;
   entries: ReadonlyMap<string, ReviewEntry>;
   /** The root categories of the library, in its order. */
   roots: readonly CategoryNode[];
@@ -89,6 +109,8 @@ type Props = {
   onEnd: () => void;
   /** Passes the card in front, this one only when a key is given. */
   onPass: (key?: string) => void;
+  /** « Plus tard »: puts the card in front off, this one only when a key is given. */
+  onLater: (key?: string) => void;
   onBack: () => void;
   /** Something is typed on the card in front, in `typed`: no finger takes it, and it is seen whole. */
   typing: boolean;
@@ -98,6 +120,8 @@ type Props = {
   onCorrect: (id: string) => void;
   onShowList: () => void;
   onFinish: () => void;
+  /** « Garder pour demain »: leaves the review as it is. */
+  onKeep: () => void;
   /** The night of the last page is behind the native bar, or no longer. */
   onNight: (night: BehindBar | null) => void;
 };
@@ -109,8 +133,8 @@ export type BehindBar = 'whole' | 'scrolls';
 const LINES = 104;
 
 /**
- * The review card by card (RG-148, review-deck design D1, D11): « Précédente », the place, « Tout
- * voir », then one card, then, floating over the page, the row of the categories the cards go to and
+ * The review card by card (RG-148, review-deck design D1, D11): « Précédente », the place,
+ * « Liste », then one card, then, floating over the page, the row of the categories the cards go to and
  * the buttons. At the accessibility text sizes the buttons follow the card in the scroll: fixed, they
  * could cover half the screen. What a finger does to a card and how it leaves are `CardDeck`'s; each
  * gesture has its button and its action of VoiceOver. After the last card, the night (`Night`).
@@ -118,15 +142,17 @@ const LINES = 104;
 export function ReviewDeck(props: Props) {
   const { subtitle, cards, front, pending, onNight } = props;
   const { onPass, onBack, onCorrect, onShowList, typing, typed } = props;
-  const { nothing, untreated, finished, covered, ended, onEnd, onFinish } = props;
+  const { nothing, waiting, untreated, finished, covered, ended, onEnd, onFinish, onKeep } = props;
   // Named one by one: a prop of the deck that the last page does not read would go down to its texts.
   const end: EndProps = {
     nothing,
+    waiting,
     untreated,
     pending: pending || finished,
     ended,
     onEnd,
     onFinish,
+    onKeep,
   };
   const theme = useTheme();
   const accessibilitySize = useAccessibilityTextSize();
@@ -143,6 +169,8 @@ export function ReviewDeck(props: Props) {
   /** The card past the third under the finger, then on its way: its category comes and stands out. */
   const [aiming, setAiming] = useState<string | null>(null);
   const card = cards[front];
+  const { last } = props;
+  const move = useMemo(() => moveOf(last), [last]);
   const window = useWindowDimensions();
   /** The lines over the cards, from under the native bar. */
   const lines = box.y > 0 ? box.y : LINES * window.fontScale;
@@ -171,7 +199,11 @@ export function ReviewDeck(props: Props) {
     { box, headerHeight, visibleHeight, barHeight, night: night.up },
   );
   /** On the last page the bar keeps the buttons of the last card: it goes down, and comes back with it. */
-  const barCard = card ?? cards.at(-1);
+  const [lastCard, setLastCard] = useState(card);
+  if (card !== undefined && lastCard !== card) {
+    setLastCard(card);
+  }
+  const barCard = card ?? lastCard ?? cards.at(-1);
   const hasBar = barCard !== undefined && !accessibilitySize;
   const barGone = card === undefined;
   /** How high what floats over the page is: the buttons, and the row, alone as the last card lands. */
@@ -229,8 +261,8 @@ export function ReviewDeck(props: Props) {
         <View style={[styles.top, { columnGap: theme.spacing.md }]}>
           <TextAction
             label={deckTexts.back}
-            back
-            disabled={front === 0}
+            icon="chevron.left"
+            disabled={!props.canGoBack}
             onPress={onBack}
             ground={ground}
           />
@@ -238,12 +270,17 @@ export function ReviewDeck(props: Props) {
             <RollingNumber
               testID="review-place"
               value={front + 1}
-              after={ofCards(cards.length)}
+              after={ofCards(props.count)}
               size="callout"
               color="textMuted"
             />
           )}
-          <TextAction label={deckTexts.all} onPress={onShowList} ground={ground} />
+          <TextAction
+            label={deckTexts.all}
+            icon="list.bullet"
+            onPress={onShowList}
+            ground={ground}
+          />
         </View>
         <Surfacing
           under={() => covers() && card !== undefined}
@@ -253,12 +290,14 @@ export function ReviewDeck(props: Props) {
           <CardDeck
             cards={cards}
             front={front}
+            move={move}
             position={position}
             topInset={headerHeight}
             box={box}
             onBox={setDeckBox}
             sidesOf={(shown) => sidesOf(shown, props)}
-            goalOf={dock.goalOf}
+            goalOf={(shown, way) => (way === undefined ? dock.goalOf(shown) : awayOf(last, window))}
+            edgeColourOf={(shown) => edgeColourOf(shown, props.entries) ?? theme.colors.soft}
             locked={typing}
             onRight={({ key }) => onPass(key)}
             onLeft={(shown) => (shown.kind === 'item' ? onCorrect(shown.id) : undefined)}
@@ -284,7 +323,7 @@ export function ReviewDeck(props: Props) {
         />
       ) : null}
       {/* Another card starts at its top. */}
-      <ScrollToTop screen={screen} when={front} animated={false} />
+      <ScrollToTop screen={screen} when={props.turns} animated={false} />
       <ScrollToTop screen={screen} when={typedOnce.ends} animated />
       {dock.present ? (
         <CategoryDock
@@ -344,6 +383,47 @@ function useVisibleHeight(headerHeight: number): number {
 
 type CardProps = Props & { card: DeckCard };
 
+/** What `CardDeck` is told of the last thing done; null for a card passed or called back, which it sees. */
+function moveOf(last: Done | null): CardMove | null {
+  switch (last?.kind) {
+    case 'later':
+      return { key: last.key, way: 'under' };
+    case 'laterUndone':
+      return { key: last.key, way: 'over' };
+    case 'aside':
+      return { key: last.key, way: 'out' };
+    case 'asideUndone':
+      return { key: last.key, way: 'in' };
+    case 'deleted':
+    case 'asked':
+      return last.seen ? { key: last.key, way: 'out' } : null;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Where a card that goes out of the pile ends (review-later design D4): out of the screen by its top, laid
+ * aside, and smaller, to the right, for an item to be analysed again; one deleted dissolves where it is.
+ */
+function awayOf(last: Done | null, window: { width: number; height: number }): CardGoal {
+  if (last?.kind === 'deleted') {
+    return { x: 0, y: 40, scale: 0.72, dissolves: true };
+  }
+  return last?.kind === 'asked'
+    ? { x: 0.3 * window.width, y: -window.height, scale: 0.6 }
+    : { x: 0, y: -window.height, scale: 0.9 };
+}
+
+/** The colour of the edge of a card in the pile aside: the one of its category; undefined without any. */
+function edgeColourOf(
+  card: DeckCard,
+  entries: ReadonlyMap<string, ReviewEntry>,
+): string | undefined {
+  const category = card.kind === 'item' ? entries.get(card.id)?.category : null;
+  return category ? categoryFill(category.color).fill : undefined;
+}
+
 /** What a card does on each side, as its buttons say it: a proposal has nothing on the left. */
 function sidesOf(
   card: DeckCard,
@@ -363,21 +443,23 @@ function sidesOf(
 
 /** A card, in front, behind or leaving; its actions are those of the one in front, the only one read. */
 function Card(props: CardProps & { takesFocus: boolean; onNameLaidOut: () => void }) {
-  const { card, cards, front, entries, proposals, takesFocus, onNameLaidOut } = props;
-  const { renderProposal, onPass, onBack, onCorrect } = props;
+  const { card, cards, front, count, canGoBack, entries, proposals, takesFocus } = props;
+  const { onNameLaidOut } = props;
+  const { marked, renderProposal, onPass, onLater, onBack, onCorrect } = props;
   const actions: SpokenAction[] = [
     { key: 'pass', title: sidesOf(card, props).right.word, onPress: () => onPass(card.key) },
   ];
   if (card.kind === 'item') {
+    actions.push({ key: 'later', title: deckTexts.later, onPress: () => onLater(card.key) });
     actions.push({ key: 'correct', title: CORRECT_ITEM, onPress: () => onCorrect(card.id) });
   }
-  if (front > 0) {
+  if (canGoBack) {
     actions.push({ key: 'back', title: deckTexts.back, onPress: onBack });
   }
   const extras = {
     actions,
     takesFocus,
-    place: placeOfCard(front + 1, cards.length),
+    place: placeOfCard(front + 1, count),
     inFront: cards[front] === card,
     onNameLaidOut,
   };
@@ -389,6 +471,7 @@ function Card(props: CardProps & { takesFocus: boolean; onNameLaidOut: () => voi
         actions={extras.actions}
         takesFocus={takesFocus}
         place={extras.place}
+        marked={marked.has(card.key)}
       />
     );
   }
@@ -396,9 +479,13 @@ function Card(props: CardProps & { takesFocus: boolean; onNameLaidOut: () => voi
   return proposal === undefined ? null : renderProposal(proposal, extras);
 }
 
-function Buttons({ card, isTreated, onCorrect, onPass }: CardProps) {
+function Buttons({ card, isTreated, onLater, onCorrect, onPass }: CardProps) {
   return card.kind === 'item' ? (
-    <ItemButtons even onCorrect={() => onCorrect(card.id)} onPass={() => onPass()} />
+    <ItemButtons
+      onLater={() => onLater()}
+      onCorrect={() => onCorrect(card.id)}
+      onPass={() => onPass()}
+    />
   ) : (
     <ProposalButton treated={isTreated(card.key)} onPass={() => onPass()} />
   );

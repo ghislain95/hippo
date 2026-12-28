@@ -557,7 +557,7 @@ describe('A card passed goes to its category, shown once it received one', () =>
     // Above the bar, and the content scrolls clear of both.
     expect(Number(paddingBottom)).toBe(16 + 70 + Number(height));
     expect(Number(bottom)).toBeGreaterThanOrEqual(70);
-    await press(screen.getByRole('button', { name: 'Tout voir' }));
+    await press(screen.getByRole('button', { name: 'Liste' }));
     expect(dock()).toBeNull();
   });
 
