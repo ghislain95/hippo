@@ -122,12 +122,24 @@ export type ReadingPosition = {
    * D8).
    */
   ended: Live<boolean>;
+  /**
+   * Whether the end of the fiche shows now, whatever brought it there and whether it is read: at once in
+   * one that holds in the screen (fiche-end design D2).
+   */
+  atEnd: Live<boolean>;
   /** « Reprendre à N % », while offered (RG-76). */
   offer: number | null;
   acceptOffer: () => void;
   dismissOffer: () => void;
   /** Turns the recording off until the fiche is opened again: a forced Non lu, a deletion. */
   stop: () => void;
+  /**
+   * « J'ai lu » (fiche-end design D1): records the position reached, for its place to be the one of now,
+   * then turns the recording off, as `stop`. `goOn` turns it on again if it was, for a write that the
+   * iPhone could not keep; `wasToRead`, whether the item was to read when it was opened, with its fiche
+   * or not yet, or is so again since (« Garder à lire »).
+   */
+  finish: () => { recorded: Promise<void>; goOn: () => void; wasToRead: boolean };
   /**
    * Tells that the fiche opens one of its own sheets (Annoter, Corriger): the focus it loses then
    * is not leaving the fiche, which is not read for it (RG-76).
@@ -190,10 +202,16 @@ export function useReadingPosition(
   const insetTop = useHeaderHeight();
   const bottom = useBottomInset();
   const insetBottom = bottom + coveredBottom;
+  const [atEnd] = useState(() => createLive(false));
+  const tellEnd = useCallback(() => {
+    const position = measure(metrics.current);
+    atEnd.set(position !== null && (position.short || Math.round(position.value * 100) === 100));
+  }, [atEnd]);
   useEffect(() => {
     metrics.current.insetTop = insetTop;
     metrics.current.insetBottom = insetBottom;
-  }, [insetTop, insetBottom]);
+    tellEnd();
+  }, [insetTop, insetBottom, tellEnd]);
   /** The last position at which the reading counted; null until a scroll below the top. */
   const current = useRef<number | null>(null);
   const mode = useRef<Mode>({ kind: 'still' });
@@ -214,6 +232,8 @@ export function useReadingPosition(
   const [ended] = useState(() => createLive(false));
   /** Not read yet when it was opened, or analysed: its end is still to be reached. */
   const toFinish = useRef(false);
+  /** The item was « À lire » when it was opened, before its opening made it read. */
+  const openedToRead = useRef(false);
   useLayoutEffect(() => {
     const mine = measured.current;
     percent.set(
@@ -283,6 +303,7 @@ export function useReadingPosition(
     }
     last.current = opening.progress;
     toFinish.current = opening.status !== 'read';
+    openedToRead.current = opening.status === 'to_read';
     if (opening.status === 'to_read') {
       // Rejects only when the copy is unavailable: the screen already says so.
       writes.startReading(itemId, opening.analyzedAt).catch(() => undefined);
@@ -407,6 +428,7 @@ export function useReadingPosition(
     const m = metrics.current;
     m.offsetY = contentOffset.y;
     m.height = layoutMeasurement?.height ?? m.height;
+    tellEnd();
     if (!counts()) {
       return;
     }
@@ -520,22 +542,47 @@ export function useReadingPosition(
   const stop = useCallback(() => {
     recording.current = false;
   }, []);
+  const finish = useCallback(() => {
+    const [was, before] = [recording.current, last.current];
+    const reached = current.current;
+    // Back at its very top, it keeps the place it had, which leaving it would take away.
+    if (reached !== null && moved(last.current, reached) && !placeGoes(last.current, reached)) {
+      record(reached, false);
+    }
+    recording.current = false;
+    return {
+      recorded: untold.current ?? Promise.resolve(),
+      // One opened before its analysis is still « À lire » now: nothing has read it.
+      wasToRead: openedToRead.current || latest.current?.status === 'to_read',
+      goOn: () => {
+        recording.current = was;
+        // What was just recorded may not have been kept either.
+        last.current = before;
+      },
+    };
+  }, [record]);
   const openSheet = useCallback(() => {
     sheetOpen.current = true;
   }, []);
-  const onTemplateLayout = useCallback((event: LayoutChangeEvent) => {
-    const { y, height } = event.nativeEvent.layout;
-    metrics.current.templateTop = y;
-    metrics.current.templateBottom = y + height;
-  }, []);
+  const onTemplateLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const { y, height } = event.nativeEvent.layout;
+      metrics.current.templateTop = y;
+      metrics.current.templateBottom = y + height;
+      tellEnd();
+    },
+    [tellEnd],
+  );
 
   return {
     percent,
     ended,
+    atEnd,
     offer,
     acceptOffer,
     dismissOffer: () => setOfferClosed(true),
     stop,
+    finish,
     openSheet,
     frame,
     jump,
@@ -561,6 +608,7 @@ export function useReadingPosition(
     },
     onLayout: (event) => {
       metrics.current.height = event.nativeEvent.layout.height;
+      tellEnd();
     },
     onTemplateLayout,
     onContentSizeChange: (_width, height) => {

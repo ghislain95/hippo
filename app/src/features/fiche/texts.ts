@@ -344,6 +344,34 @@ export const readingTexts = {
   dismissResume: 'Fermer la reprise',
 } as const;
 
+/** The end of a fiche (RG-162): the button of its bar, and the block after all there is to read. */
+export const endTexts = {
+  read: "J'ai lu",
+  heading: 'Et maintenant ?',
+  keep: 'Garder à lire',
+  /** Above the title of the next fiche, before its minutes. */
+  next: 'À lire ensuite',
+} as const;
+
+/** « À lire ensuite · 4 min », above the title of the next fiche; its reading time may be unknown. */
+export function nextText(minutes: number | null): string {
+  return minutes === null ? endTexts.next : `${endTexts.next} · ${minutesText(minutes)}`;
+}
+
+/** The next fiche, read as one button. */
+export function nextLabel(title: string, minutes: number | null): string {
+  return [endTexts.next, title, ...(minutes === null ? [] : [`${minutes} min`])].join(', ');
+}
+
+/** What « Lu », « Épingler », their opposite and « Ne plus reprendre » say they did (item-gestures). */
+export const itemDoneTexts = {
+  read: 'Lu.',
+  unread: 'Non lu.',
+  pinned: 'Épinglé.',
+  unpinned: 'Plus épinglé.',
+  stopped: 'Plus à reprendre.',
+} as const;
+
 /** « Reprendre à N % » (E3): the drawn text, its percent sign never alone on a line. */
 export function resumeText(percent: number): string {
   return `Reprendre à ${percent}${NO_BREAK_SPACE}%`;

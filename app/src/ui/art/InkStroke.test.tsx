@@ -7,19 +7,21 @@ import Animated from 'react-native-reanimated';
 
 import { resetReducedMotion } from '@/testing/motion';
 import { followNativeScroll } from '@/testing/nativeScroll';
-import { strokeDrawn } from '@/testing/title';
+import { dotDrawn, strokeDrawn } from '@/testing/title';
 import { Reveal, RevealScope, useReveals } from '@/ui/motion/Reveal';
 import { useFollowedScroll } from '@/ui/motion/scroll';
 import { useMeasuredPage } from '@/ui/motion/usePageEnd';
+import { STROKE, STROKE_BOX } from '@/ui/motion/stroke';
 import tokens from '@/ui/theme/tokens.json';
 
-import { InkStroke, StrokeScope } from './InkStroke';
+import { InkStroke, SelfDrawnStroke, StrokeScope } from './InkStroke';
 
 jest.unmock('react-native-reanimated');
 
 const hidden = { includeHiddenElements: true };
 const stroke = () => screen.getByTestId('ink-stroke', hidden);
 const drawn = () => strokeDrawn(stroke());
+const dot = () => dotDrawn(stroke());
 const image = () => StyleSheet.flatten(screen.getByTestId('stroke-image', hidden).props.style);
 
 /** What shows of the page, how far it is scrolled at its end, and where its part is. */
@@ -82,28 +84,61 @@ test('it is drawn from its left end as its title goes up, and goes back with it'
   await layOut();
   expect(drawn()).toBe(0);
 
-  // Its title from the bottom of what is seen to three quarters of it.
+  // Its title from a tenth above the bottom of what is seen to under a quarter from its top.
   const at = (down: number) => scroll(TOP - down * VISIBLE);
-  for (const [down, share] of [
-    [0.98, 0],
-    [0.91, 0.25],
-    [0.85, 0.5],
-    [0.79, 0.75],
-    [0.72, 1],
-    [0.1, 1],
-    [0.85, 0.5],
-    [0.99, 0],
+  for (const [down, share, ofDot] of [
+    [0.91, 0, 0],
+    [0.78, 0.25, 0],
+    [0.66, 0.5, 0],
+    [0.54, 0.75, 0],
+    [0.4, 1, 0.25],
+    [0.34, 1, 0.5],
+    [0.21, 1, 1],
+    [0.1, 1, 1],
+    [0.66, 0.5, 0],
+    [0.99, 0, 0],
   ] as const) {
     await at(down);
-    expect(drawn()).toBeCloseTo(share, 10);
+    expect([down, drawn(), dot()]).toEqual([
+      down,
+      expect.closeTo(share, 10),
+      expect.closeTo(ofDot, 10),
+    ]);
   }
 });
 
-test('it is of the ink of the thread, 74 points by 9, right under its title', async () => {
+test('it is of the ink of the thread, right under its title', async () => {
   await render(<InkStroke />);
 
-  expect(image().tintColor).toBe(tokens.colors.light.accent);
-  expect(StyleSheet.flatten(stroke().props.style)).toEqual({ width: 74, height: 9, marginTop: 4 });
+  const { width, height, under, dot: point } = STROKE;
+  expect(image()).toMatchObject({ tintColor: tokens.colors.light.accent, width, height });
+  expect(StyleSheet.flatten(stroke().props.style)).toEqual({ ...STROKE_BOX, marginTop: under });
+  // A round dot of the same ink, after the wave, where its drawing says.
+  expect(StyleSheet.flatten(screen.getByTestId('stroke-dot', hidden).props.style)).toMatchObject({
+    position: 'absolute',
+    left: point.x - point.radius,
+    top: point.y - point.radius,
+    width: 2 * point.radius,
+    height: 2 * point.radius,
+    borderRadius: point.radius,
+    backgroundColor: tokens.colors.light.accent,
+  });
+});
+
+test('the dot is never cut by what draws the wave', async () => {
+  await render(<Page>{underATitle}</Page>);
+
+  for (
+    let view = screen.getByTestId('stroke-dot', hidden).parent;
+    view !== null;
+    view = view.parent
+  ) {
+    expect(StyleSheet.flatten(view.props.style)?.overflow).not.toBe('hidden');
+    if (view === stroke()) {
+      return;
+    }
+  }
+  throw new Error('The dot is not in the stroke');
 });
 
 test('it is whole and nothing moves it outside a screen that draws it', async () => {
@@ -117,35 +152,37 @@ test('it is whole and nothing moves it outside a screen that draws it', async ()
     ),
   })) {
     await render(<View key={name}>{still}</View>);
-    expect([name, drawn()]).toEqual([name, null]);
+    expect([name, drawn(), dot()]).toEqual([name, null, null]);
     await screen.unmount();
   }
 });
 
 test('it waits for the measure of its page, then is where its title is', async () => {
   await render(<Page>{underATitle}</Page>);
-  const seen = [drawn()];
-  await scroll(TOP - 0.91 * VISIBLE);
-  seen.push(drawn());
+  const seen = [drawn(), dot()];
+  await scroll(TOP - 0.4 * VISIBLE);
+  seen.push(drawn(), dot());
 
   await layOut();
-  expect(seen).toEqual([0, 0]);
-  expect(drawn()).toBeCloseTo(0.25, 10);
+  expect(seen).toEqual([0, 0, 0, 0]);
+  expect(drawn()).toBe(1);
+  expect(dot()).toBeCloseTo(0.25, 10);
 });
 
 test('a block that comes in a page already measured never shows it whole, then back', async () => {
   await render(<Page>{null}</Page>);
   await fireEvent(screen.getByTestId('page'), 'layout', {});
-  await scroll(TOP - 0.91 * VISIBLE);
+  await scroll(TOP - 0.4 * VISIBLE);
 
   await screen.rerender(<Page>{underATitle}</Page>);
-  const seen = [drawn()];
+  const seen = [drawn(), dot()];
   await act(async () => jest.advanceTimersByTime(16));
-  seen.push(drawn());
+  seen.push(drawn(), dot());
   // As soon as iOS lays it out, it is where its title is.
   await layOut();
-  expect(seen).toEqual([0, 0]);
-  expect(drawn()).toBeCloseTo(0.25, 10);
+  expect(seen).toEqual([0, 0, 0, 0]);
+  expect(drawn()).toBe(1);
+  expect(dot()).toBeCloseTo(0.25, 10);
 });
 
 test('with reduced motion it is whole at once, followed while the app runs', async () => {
@@ -162,7 +199,39 @@ test('with reduced motion it is whole at once, followed while the app runs', asy
     });
 
   await reduce(true);
-  expect(drawn()).toBeNull();
+  expect([drawn(), dot()]).toEqual([null, null]);
   await reduce(false);
-  expect(drawn()).toBe(0);
+  expect([drawn(), dot()]).toEqual([0, 0]);
+});
+
+describe('a stroke that draws itself, in « Pas à pas »', () => {
+  const transitionOf = (testID: string) =>
+    StyleSheet.flatten(screen.getByTestId(testID, hidden).props.jestInlineStyle) as Record<
+      string,
+      unknown
+    >;
+
+  test('its wave takes 360 ms, and its dot the last part of them', async () => {
+    await render(<SelfDrawnStroke there={false} />);
+    expect(dot()).toBe(0);
+    await screen.rerender(<SelfDrawnStroke there />);
+
+    expect(dot()).toBe(1);
+    expect(transitionOf('unrolled')).toMatchObject({ transitionDuration: 360 });
+    const { transitionDuration, transitionDelay } = transitionOf('stroke-dot');
+    expect(Number(transitionDelay) + Number(transitionDuration)).toBe(360);
+    expect(Number(transitionDelay)).toBeGreaterThan(180);
+  });
+
+  test('with reduced motion it is whole at once', async () => {
+    jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(true);
+    await render(<SelfDrawnStroke there={false} />);
+    await act(async () => jest.advanceTimersByTime(20));
+    await screen.rerender(<SelfDrawnStroke there />);
+
+    expect(dot()).toBe(1);
+    for (const testID of ['unrolled', 'stroke-dot']) {
+      expect(transitionOf(testID)?.transitionDuration).toBeUndefined();
+    }
+  });
 });

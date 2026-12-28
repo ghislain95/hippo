@@ -3,6 +3,7 @@ import {
   StyleSheet,
   View,
   type AccessibilityValue,
+  type LayoutChangeEvent,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -20,6 +21,8 @@ type Props = {
   /** In glass; or filled with ink, ivory in the dark theme, for the main action of a bar. */
   kind: 'glass' | 'ink';
   onPress: () => void;
+  /** Where it is in its bar. */
+  onLayout?: (event: LayoutChangeEvent) => void;
   /** What VoiceOver says when what is written is not enough. */
   accessibilityLabel?: string;
   /** What it says after its name, when that changes. */
@@ -42,6 +45,7 @@ export function BarControl({
   children,
   kind,
   onPress,
+  onLayout,
   accessibilityLabel,
   accessibilityValue,
   disabled = false,
@@ -61,6 +65,7 @@ export function BarControl({
       accessibilityValue={accessibilityValue}
       disabled={disabled}
       onPress={onPress}
+      onLayout={onLayout}
       drop={null}
       style={[{ minHeight }, style]}
     >

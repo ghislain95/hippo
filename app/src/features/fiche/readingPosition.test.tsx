@@ -1,10 +1,10 @@
 // The reading of a fiche (RG-75, RG-76, item-fiche design D12): what opening records, the position
 // measured on the template only, recorded every five seconds, at 95 % and when leaving, and the
 // offer to resume. On the app's real routes, the writes answered by FakeWrites.
-import { act, screen } from 'expo-router/testing-library';
-import { AppState } from 'react-native';
+import { screen } from 'expo-router/testing-library';
 
 import { busyCopy } from '@/features/classification/__fixtures__/followedItem';
+import { goToBackground } from '@/features/fiche/__fixtures__/ending';
 import { anAnalysedItem, genericExample, openFiche } from '@/features/fiche/__fixtures__/fiche';
 import { anItem, lastPage, type Item } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
@@ -76,22 +76,6 @@ const progressBodies = (app: App) =>
     .map((request) => request.body);
 
 const queuedBodies = async (app: App) => (await app.queue.pending()).map(({ body }) => body);
-
-/** The app goes to the background: the listeners still subscribed, as iOS would call them. */
-async function goToBackground(): Promise<void> {
-  const listen = jest.mocked(AppState.addEventListener);
-  const live = listen.mock.calls.filter(
-    ([event], index) =>
-      event === 'change' &&
-      jest.mocked(listen.mock.results[index]?.value.remove).mock.calls.length === 0,
-  );
-  await act(async () => {
-    for (const [, listener] of live) {
-      listener('background');
-    }
-  });
-  await settle();
-}
 
 /** The row of an item in the library. */
 const row = (title: string) =>

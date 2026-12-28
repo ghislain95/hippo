@@ -2,15 +2,15 @@ import { useRouter } from 'expo-router';
 import { useCallback, useRef } from 'react';
 
 import { filingHref } from '@/features/classification';
-import { tell } from '@/features/classification/dialogs';
 import { annotationsHref } from '@/features/fiche/AnnotationsSheet';
-import { followTexts } from '@/features/follow/texts';
+import { notKept, saidWhenLost } from '@/features/fiche/notKept';
+import { itemDoneTexts } from '@/features/fiche/texts';
 import type { LibraryEntry } from '@/features/offline/queries';
 import type { KeptPlace } from '@/features/offline/reading';
 import { useItemWrites } from '@/features/offline/useItemWrites';
 import { useToast } from '@/ui/Toast';
 
-import { itemDoneTexts, type ItemAction } from './itemActions';
+import type { ItemAction } from './itemActions';
 
 type Options = {
   /** How long before « Annuler » answers, when it is given. */
@@ -30,9 +30,6 @@ export type RunItemAction = (
   options?: Options,
 ) => Promise<boolean>;
 
-/** The queue could not be written: nothing was done, and the gesture says so. */
-const notKept = () => tell({ title: followTexts.notKept, message: followTexts.notKeptHint });
-
 /**
  * Whether the write was kept by the queue; when it was not (the copy unavailable), says so. Only
  * the write is caught: what follows it is not a failure of the iPhone.
@@ -45,11 +42,6 @@ async function kept(write: Promise<void>): Promise<boolean> {
     notKept();
     return false;
   }
-}
-
-/** An « Annuler » that the iPhone could not keep says so, as the gesture itself does. */
-function told(undone: Promise<unknown>): void {
-  undone.catch(notKept);
 }
 
 /**
@@ -74,7 +66,7 @@ export function useItemRunner(): RunItemAction {
     async (id, action, { undoAfter, onUndo } = {}) => {
       const undoing = (undo: () => Promise<void>) => () => {
         onUndo?.();
-        told(undo());
+        saidWhenLost(undo());
       };
       switch (action.key) {
         case 'read': {

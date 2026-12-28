@@ -111,6 +111,7 @@ describe('Titles are in the title font', () => {
       'Liens',
       'Noté par toi',
       "L'original",
+      'Et maintenant ?',
     ]);
 
     await showReview(aReview({ items: [anItem({ title: 'Tarte tatin' })] }));

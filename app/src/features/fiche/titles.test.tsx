@@ -6,7 +6,15 @@ import { AccessibilityInfo, ScrollView, StyleSheet } from 'react-native';
 
 import { drawnStyle, givenAnimation, resetReducedMotion } from '@/testing/motion';
 import { followNativeScroll } from '@/testing/nativeScroll';
-import { aroundTitle, strokeDrawn, strokeWrites, titleBelow, titleOpening } from '@/testing/title';
+import {
+  aroundTitle,
+  dotDrawn,
+  dotWrites,
+  strokeDrawn,
+  strokeWrites,
+  titleBelow,
+  titleOpening,
+} from '@/testing/title';
 // What moves here, before the app, whose test library puts the mock of Reanimated back for what is
 // loaded after it. The screen itself has what these give it; Aujourd'hui, under the other tab, has strokes
 // too.
@@ -127,8 +135,9 @@ afterEach(async () => {
 const strokes = () =>
   within(screen.getByTestId('fiche-scroll')).getAllByTestId('ink-stroke', hidden);
 /** The stroke under the heading of each part. */
-const drawnUnder = () =>
-  parts().map((part) => strokeDrawn(within(part).getAllByTestId('ink-stroke', hidden)[0]!));
+const strokeUnder = (part: Host) => within(part).getAllByTestId('ink-stroke', hidden)[0]!;
+const drawnUnder = () => parts().map((part) => strokeDrawn(strokeUnder(part)));
+const dotsUnder = () => parts().map((part) => dotDrawn(strokeUnder(part)));
 
 describe('The titles of a fiche rise at its first reading', () => {
   test('The titles of a fiche rise at its first reading', async () => {
@@ -274,31 +283,51 @@ describe('A stroke of ink underlines the title of each section', () => {
     await openFiche([aFiche({}, fifteen())], accepted);
     // Before iOS lays anything out: one that will be drawn is never seen whole, then going back.
     expect(drawnUnder()).toEqual(Array(15).fill(0));
+    expect(dotsUnder()).toEqual(Array(15).fill(0));
     // The title of the last one never leaves the bottom of the screen.
     const end = await layOutParts({ after: 40 });
-    // The first section is 200 points down, of 675 that show: its stroke is whole.
+    // The first section is 200 points down, of 675 that show: its wave is whole, its dot nearly.
     expect(drawnUnder()).toEqual([1, ...Array<number>(14).fill(0)]);
+    expect(dotsUnder()[0]).toBeCloseTo((0.46 - TEMPLATE / VISIBLE) / 0.24, 5);
+    expect(dotsUnder().slice(1)).toEqual(Array(14).fill(0));
 
     const at = (part: number, down: number) => TEMPLATE + part * APART - down * VISIBLE;
-    await scrollTo(at(3, 0.85));
+    await scrollTo(at(3, 0.66));
     expect(drawnUnder().slice(0, 5)).toEqual([1, 1, 1, expect.closeTo(0.5, 5), 0]);
+    expect(dotsUnder().slice(0, 5)).toEqual([1, 1, 1, 0, 0]);
     await scrollTo(at(3, 0.99));
     expect(drawnUnder()[3]).toBe(0);
 
     // Its own comes with the last points of the fiche, that the bars do not cover.
     await scrollTo(end - 40);
-    expect(drawnUnder()[14]).toBeGreaterThan(0.5);
-    expect(drawnUnder()[14]).toBeLessThan(1);
+    expect(drawnUnder()[14]).toBe(1);
+    expect(dotsUnder()[14]).toBeGreaterThan(0.5);
+    expect(dotsUnder()[14]).toBeLessThan(1);
     await scrollTo(end);
     // Those under the template too, a little further down.
-    for (const testID of ['fiche-noted', 'fiche-original']) {
+    for (const testID of ['fiche-noted', 'fiche-original', 'next-block']) {
       await fireEvent(screen.getByTestId(testID), 'layout', {
         nativeEvent: { layout: { x: 0, y: end + VISIBLE - 30, width: 370, height: 30 } },
       });
     }
     await advance(50);
-    expect(strokes()).toHaveLength(17);
-    expect(strokes().map(strokeDrawn)).toEqual(Array(17).fill(1));
+    expect(strokes()).toHaveLength(18);
+    expect(strokes().map(strokeDrawn)).toEqual(Array(18).fill(1));
+    expect(strokes().map(dotDrawn)).toEqual(Array(18).fill(1));
+  });
+
+  test('The dot comes last', async () => {
+    await openFiche([aFiche({}, fifteen())], accepted);
+    await layOutParts();
+    const at = (down: number) => TEMPLATE + 3 * APART - down * VISIBLE;
+    const third = () => [drawnUnder()[3], dotsUnder()[3]];
+
+    await scrollTo(at(0.95));
+    expect(third()).toEqual([0, 0]);
+    await scrollTo(at(0.5));
+    expect(third()).toEqual([expect.closeTo(5 / 6, 5), 0]);
+    await scrollTo(at(0.2));
+    expect(third()).toEqual([1, 1]);
   });
 
   test('what the reading bar covers does not count as seen', async () => {
@@ -318,7 +347,7 @@ describe('A stroke of ink underlines the title of each section', () => {
       const drawn = drawnUnder()[3]!;
       expect(drawn).toBeGreaterThan(0);
       expect(drawn).toBeLessThan(1);
-      return down / (0.97 - 0.24 * drawn);
+      return down / (0.9 - 0.48 * drawn);
     };
 
     await barIs(40);
@@ -367,12 +396,13 @@ describe('A stroke of ink underlines the title of each section', () => {
     await openFiche([aFiche(inProgress(0.4), fifteen())], accepted);
     // From the first drawing, before iOS lays anything out.
     expect(strokes().length).toBeGreaterThanOrEqual(15);
-    expect(strokes().every((stroke) => strokeDrawn(stroke) === null)).toBe(true);
+    const still = (one: Host) => strokeDrawn(one) === null && dotDrawn(one) === null;
+    expect(strokes().every(still)).toBe(true);
     const end = await layOutParts();
     const followed = jest.mocked(stroke.strokeTipOf).mockClear();
     for (const distance of [end / 3, end, 0]) {
       await scrollTo(distance);
-      expect(strokes().every((one) => strokeDrawn(one) === null)).toBe(true);
+      expect(strokes().every(still)).toBe(true);
     }
     // Nor is anything worked out for them at each image.
     expect(followed).not.toHaveBeenCalled();
@@ -412,11 +442,15 @@ describe('A stroke of ink underlines the title of each section', () => {
     await scrollFiche(-IPHONE.headerHeight + 1);
     drawings.mockClear();
 
-    const read = () =>
-      strokes().map((stroke) => [strokeDrawn(stroke), strokeWrites(stroke)] as const);
+    // Each wave, then each dot: whole or not started, nothing is written over it.
+    const read = () => [
+      ...strokes().map((stroke) => [strokeDrawn(stroke), strokeWrites(stroke)] as const),
+      ...strokes().map((stroke) => [dotDrawn(stroke), [dotWrites(stroke)]] as const),
+    ];
     let before = read();
     let written = 0;
-    for (let distance = 0; distance <= end; distance += 60) {
+    // From the first image that moves: at rest, a dot may be on its way.
+    for (let distance = 60; distance <= end; distance += 60) {
       await scrollTo(distance, 50);
       const now = read();
       now.forEach(([drawnNow, writes], index) => {
@@ -432,7 +466,7 @@ describe('A stroke of ink underlines the title of each section', () => {
     }
 
     expect(written).toBeGreaterThan(14);
-    expect(drawnUnder()).toEqual(Array(15).fill(1));
+    expect([drawnUnder(), dotsUnder()]).toEqual([Array(15).fill(1), Array(15).fill(1)]);
     expect(drawings).not.toHaveBeenCalled();
   });
 });

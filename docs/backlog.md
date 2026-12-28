@@ -701,6 +701,7 @@ Validée par Ghislain sur maquette le 22 décembre 2026. La direction artistique
 | E10-19 | Trier sans se bloquer, retours d'usage de Ghislain du 28 décembre 2026, première livraison : dans la revue, « Plus tard » remet une carte en bas de la pile, les cartes repoussées se gardent pour demain, un élément supprimé ou envoyé à l'analyse de la nuit quitte la revue, trois actions lisibles sous une carte (RG-70, RG-71, RG-148) | `review-later` | ✅ 28 décembre 2026 ([archive](../openspec/changes/archive/2026-12-28-review-later/proposal.md)) |
 | E10-20 | Deuxième livraison : choisir plusieurs catégories et en créer une se voit dans « Corriger », une seule carte pour créer, modifier et déplacer une catégorie, avec l'arbre dedans, et un « + » dans la Bibliothèque (RG-50, RG-51, RG-59, RG-74) | à créer | 📋 Décidée, à faire |
 | E10-21 | Troisième livraison : le reste de l'audit des signes et des gestes (un « + » sur « Types » et « Ta veille », un menu ⋯ là où tout passait par l'appui long, le même menu sur les lignes de la Bibliothèque, l'horloge gardée pour ce qui attend) | à créer | 📋 Décidée, à faire |
+| E10-22 | La fin d'une fiche, retours d'usage de Ghislain du 28 décembre 2026 : « J'ai lu » toujours à portée du pouce, la mascotte qui reste les yeux au ras de la barre, « Et maintenant ? » avec la prochaine fiche à lire, le trait sous les titres en vaguelettes, dessiné plus lentement et fini par un point (RG-75, RG-162) | `fiche-end` | ✅ 28 décembre 2026 ([archive](../openspec/changes/archive/2026-12-28-fiche-end/proposal.md)) |
 
 ---
 

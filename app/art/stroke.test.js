@@ -21,8 +21,9 @@ test('the stroke is as large as the app shows it, three pixels by point', () => 
 
 test('it goes from one end to the other without a gap, and nothing of it is cut', () => {
   const inked = columns.map((column) => inkOf(column) / 3);
-  // As wide as its frame, to the round of its ends.
-  expect(inked.slice(6, -6).every((width) => width > 2.5 && width < 4)).toBe(true);
+  // As wide as its frame, to the round of its ends. Seen straight up, its three points are a little more
+  // where the small waves go up and down.
+  expect(inked.slice(6, -6).every((width) => width > 2.5 && width < 4.5)).toBe(true);
   expect([inked[0], inked.at(-1)].every((width) => width < 1)).toBe(true);
   // Above and below, the edges of the image are clear.
   expect([inkOf(rows[0]), inkOf(rows.at(-1))]).toEqual([0, 0]);

@@ -1,9 +1,10 @@
 // The actions of an item of « À lire » (reading-gestures design D7, D9): one list for the swipes,
 // the menu and VoiceOver, its titles and icons those of the fiche's menu.
 import { ficheActions } from '@/features/fiche/menu';
+import { itemDoneTexts } from '@/features/fiche/texts';
 import { anItem, type Item } from '@/features/offline/__fixtures__/builders';
 
-import { actionFor, itemActions, itemActionTexts, itemDoneTexts } from './itemActions';
+import { actionFor, itemActions, itemActionTexts } from './itemActions';
 
 const item = (overrides: Partial<Item> = {}) => anItem({ title: 'Le Phare du Nord', ...overrides });
 

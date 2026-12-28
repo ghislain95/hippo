@@ -31,14 +31,16 @@ type Props = {
   top: number;
   /** `bubblesOf`, made once by the caller: given again, it would play again. */
   rising: CSSAnimationProperties;
+  /** Of its edge: ivory, for a dark ground. */
+  colour?: string;
 };
 
 /**
- * Three bubbles that the mascot leaves behind as it goes across a dark ground (`Crossing`, `RisingSea`):
+ * Three bubbles that the mascot leaves behind (`Crossing`, `RisingSea`, `MascotPeek`):
  * unseen until the engine plays their movement, and after it. That one is on the view around them, which
  * has no edge of its own: iOS would make it again at each change of its opacity.
  */
-export function BubbleGroup({ testID, order, left, top, rising }: Props) {
+export function BubbleGroup({ testID, order, left, top, rising, colour = ON_PICTURE }: Props) {
   return (
     <Animated.View testID={testID} style={[styles.group, { left, top }, rising]}>
       {GROUPS[order % GROUPS.length]?.map(([x, y, size]) => (
@@ -52,6 +54,7 @@ export function BubbleGroup({ testID, order, left, top, rising }: Props) {
               width: size,
               height: size,
               borderRadius: size / 2,
+              borderColor: colour,
             },
           ]}
         />
@@ -69,7 +72,6 @@ const styles = StyleSheet.create({
   },
   bubble: {
     position: 'absolute',
-    borderColor: ON_PICTURE,
     borderWidth: 1.4,
   },
 });

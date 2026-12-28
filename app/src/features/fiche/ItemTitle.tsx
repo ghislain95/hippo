@@ -9,8 +9,8 @@ import { useTitleOf } from './Anchor';
 import { TOP } from './contents';
 
 /**
- * What is laid over the bottom of the fiche, offered to VoiceOver at its title: « Reprendre à N % »
- * and « Sommaire », each only while its button is there. A context: when one goes, the title alone is
+ * What is laid over the bottom of the fiche, offered to VoiceOver at its title: « Reprendre à N % »,
+ * « Sommaire » and « J'ai lu », each only while its button is there. A context: when one goes, the title alone is
  * drawn again, not the fiche.
  */
 export const TitleActionsContext = createContext<readonly SpokenAction[]>([]);

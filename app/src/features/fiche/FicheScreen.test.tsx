@@ -762,8 +762,13 @@ describe('The fiche ends with what its item has cost', () => {
     ]);
 
     expect(fiche().getByText("Coût de l'analyse : 0,0014 $")).toBeVisible();
-    expect(allTexts(screen.getByTestId('fiche-scroll')).slice(-2).map(textOf)).toEqual([
+    expect(allTexts(screen.getByTestId('fiche-scroll')).slice(-7).map(textOf)).toEqual([
       "Ouvrir l'original",
+      'Et maintenant ?',
+      "J'ai lu",
+      'Épingler',
+      'Annoter',
+      'Garder à lire',
       `Coût de l'analyse${NO_BREAK_SPACE}: 0,0014${NO_BREAK_SPACE}$`,
     ]);
   });
@@ -858,14 +863,15 @@ describe('The screens log nothing', () => {
 
 describe('A sheet of the fiche opens once', () => {
   test.each([
-    ['Ranger', /^Ranger, /, '/filing/'],
-    ['the type', /^Type, /, '/filing/'],
-    ['the annotations', 'Ajouter une annotation', '/annotations/'],
-    ['Annoter in the menu', 'Annoter', '/annotations/'],
-    ['the capture note', 'Modifier la note de capture', '/note/'],
-    ['Ma note in the menu', 'Ma note', '/note/'],
-    ['Corriger in the menu', 'Corriger…', '/filing/'],
-  ])('two presses in a row on %s open one sheet', async (_sheet, name, path) => {
+    ['Ranger', /^Ranger, /, '/filing/', 'fiche-scroll'],
+    ['the type', /^Type, /, '/filing/', 'fiche-scroll'],
+    ['the annotations', 'Ajouter une annotation', '/annotations/', 'fiche-scroll'],
+    ['Annoter in the menu', 'Annoter', '/annotations/', 'fiche-menu'],
+    ['Annoter under « Et maintenant ? »', 'Annoter', '/annotations/', 'next-block'],
+    ['the capture note', 'Modifier la note de capture', '/note/', 'fiche-scroll'],
+    ['Ma note in the menu', 'Ma note', '/note/', 'fiche-menu'],
+    ['Corriger in the menu', 'Corriger…', '/filing/', 'fiche-menu'],
+  ])('two presses in a row on %s open one sheet', async (_sheet, name, path, place) => {
     const item = anAnalysedItem(genericExample(), {
       category_id: 1,
       content_type: 'note',
@@ -874,7 +880,7 @@ describe('A sheet of the fiche opens once', () => {
     const app = await openFiche([item], {
       content: { categories: [aCategory(1, 'Dev')], contentTypes: [aContentType('note', 'Note')] },
     });
-    const opener = screen.getByRole('button', { name });
+    const opener = within(screen.getByTestId(place)).getByRole('button', { name });
 
     await act(async () => {
       opener.props.onClick(pressEvent);

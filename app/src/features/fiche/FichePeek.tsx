@@ -1,38 +1,41 @@
-import { useEffect, useState } from 'react';
-
 import { MascotPeek } from '@/ui/art/MascotPeek';
-import { PEEK_MS } from '@/ui/motion/movements';
+import { useAmbient } from '@/ui/art/useAmbient';
 import { useBottomInset } from '@/ui/tabBar';
-import { useAccessibilityTextSize } from '@/ui/textScale';
-import { useReducedMotion } from '@/ui/useReducedMotion';
+import { useTheme } from '@/ui/theme/useTheme';
 
-import type { Live } from './live';
+import { useLive, type Live } from './live';
+import type { Peek } from './usePeek';
 
-type Props = {
-  /** Whether the user has reached the end of the fiche: told once a fiche (`useReadingPosition`). */
-  ended: Live<boolean>;
-  /** The height of the bar that floats over the bottom of the fiche; 0 without one. */
+/** The button in ink of what floats at the bottom of the fiche: its middle, from the left of its bar. */
+export type InkPlace = { middle: number; height: number };
+
+type Props = Pick<Peek, 'place' | 'behind'> & {
+  /** The height of what floats over the bottom of the fiche. */
   over: number;
+  /** What it comes from behind; null until iOS has laid it out. */
+  ink: Live<InkPlace | null>;
 };
 
 /**
- * The mascot that looks over the bar when the end of a fiche is reached, then leaves nothing behind
- * (living-fiche design D8); over the lower edge of the screen without a bar. Drawn again alone, and only
- * then. Neither with reduced motion nor at the accessibility text sizes, whose text needs the room.
+ * The mascot that looks over the bar at the end of a fiche, and stays there (living-fiche design D8,
+ * fiche-end design D5): from behind the button in ink, which hides where it is cut, halfway up. Drawn
+ * again alone, when it goes somewhere else. It bobs and blinks for a minute at most, each time it comes,
+ * and until it is out of sight: its bob taken away on its way, it would jump.
  */
-export function FichePeek({ ended, over }: Props) {
+export function FichePeek({ place, behind, over, ink }: Props) {
+  const { spacing } = useTheme();
   const inset = useBottomInset();
-  const reducedMotion = useReducedMotion();
-  const large = useAccessibilityTextSize();
-  const comes = !reducedMotion && !large;
-  const [peeks, setPeeks] = useState(false);
-  useEffect(() => ended.subscribe(() => setPeeks(comes && ended.get())), [ended, comes]);
-  useEffect(() => {
-    if (!peeks) {
-      return undefined;
-    }
-    const gone = setTimeout(() => setPeeks(false), PEEK_MS);
-    return () => clearTimeout(gone);
-  }, [peeks]);
-  return peeks ? <MascotPeek bottom={over === 0 ? 0 : inset + over} /> : null;
+  const now = useLive(place);
+  const hides = useLive(ink);
+  const { moves } = useAmbient({ covered: !useLive(behind) });
+  return now === null || hides === null ? null : (
+    <MascotPeek
+      bottom={inset + over}
+      // Its bar is this far from the side of the screen (`FloatingBar`).
+      middle={spacing.lg + hides.middle}
+      sunk={hides.height / 2}
+      place={now}
+      moves={moves}
+    />
+  );
 }

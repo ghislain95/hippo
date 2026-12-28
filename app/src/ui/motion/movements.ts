@@ -45,6 +45,8 @@ export const movements = {
   fall: { duration: 620, curve: SOFT },
   /** A pen that draws a small sign from its left end (`Unrolled`). */
   trace: { duration: 360, curve: SOFT },
+  /** The dot that ends a sign the pen has just drawn (`dotOf`): in the last part of the same time. */
+  dot: { duration: 130, curve: OUT },
   /**
    * A title that rises from behind its line at an opening: as long as it is seen to come, and it holds
    * nothing.
@@ -105,8 +107,8 @@ export const movements = {
   surface: { duration: 620, curve: SWELL },
   /** The mascot that stretches before it falls asleep, there and back. */
   yawn: { duration: 1_100, curve: SWELL },
-  /** The mascot that looks over an edge, looks around and goes: once a fiche, and it holds nothing. */
-  peek: { duration: 2_600, curve: SWELL },
+  /** Each step of the mascot that looks over an edge (`peekOf`): rare, and it holds nothing. */
+  peek: { duration: 700, curve: OUT },
   /** The neighbours of a tile that make room as its page grows from it, and that come back with it. */
   aside: { duration: 460, curve: OUT },
   /** The blocks of a list that a fast scroll spread, back at their place once it stops. */
@@ -203,13 +205,24 @@ export function timingOf(name: Movement): WithTimingConfig {
  */
 export function transitionOf(
   name: Movement,
-  property: 'transform' | 'opacity',
+  property: 'transform' | 'opacity' | ['transform', 'opacity'],
 ): CSSTransitionProperties {
   const { duration, curve } = movement(name);
   return {
     transitionProperty: property,
     transitionDuration: duration,
     transitionTimingFunction: cubicBezier(...curve),
+  };
+}
+
+/**
+ * The dot that a pen sets down at the end of what `trace` draws, there as soon as that is: for the scale of
+ * the dot, from 0. Not for reduced motion: the caller leaves it out.
+ */
+export function dotOf(): CSSTransitionProperties {
+  return {
+    ...transitionOf('dot', 'transform'),
+    transitionDelay: movements.trace.duration - movements.dot.duration,
   };
 }
 
@@ -619,33 +632,55 @@ export function surfacingOf(): CSSAnimationProperties {
 /** How long the mascot waits before it looks over an edge (ms): what brought it has come to rest. */
 const PEEK_WAIT = 260;
 
-/** How high the frame is that the mascot looks over the edge of, and how far under it it waits, in points. */
-export const PEEK = { height: 76, under: 80 };
-
-/** When the mascot that looks over an edge is gone (ms). */
-export const PEEK_MS = PEEK_WAIT + movements.peek.duration;
+/**
+ * How high the frame is that the mascot looks over an edge in, and how much of it is over that edge, whole
+ * and to its eyes, in points (fiche-end design D5).
+ */
+export const PEEK = { frame: 104, whole: 80, eyes: 41 };
 
 /**
- * The mascot looks over an edge (`MascotPeek`): it comes up from under it, sways while it looks around,
- * and goes. Its place before and after is under the edge. Reanimated plays the curve at each step.
- * Never with reduced motion: the caller leaves it out.
+ * What the mascot does at an edge (`MascotPeek`): it `greets`, whole, then sinks to its eyes; it `watches`
+ * from there; it goes `under`; it `jumps`, and is back at its eyes.
  */
-export function peekOf(): CSSAnimationProperties {
-  const { duration, curve } = movement('peek');
-  const at = (translateY: number, rotate: string) => ({ transform: [{ translateY }, { rotate }] });
-  return {
-    animationName: {
-      from: { ...at(PEEK.under, '6deg'), animationTimingFunction: cubicBezier(...OUT) },
-      '20%': at(4, '-5deg'),
-      '50%': at(8, '4deg'),
-      '78%': at(4, '-3deg'),
-      to: at(PEEK.under, '3deg'),
-    },
-    animationDuration: duration,
-    animationTimingFunction: cubicBezier(...curve),
-    animationDelay: PEEK_WAIT,
-  };
+export type PeekPlace = 'greets' | 'watches' | 'under' | 'jumps';
+
+/** One of its steps: how much of it is over the edge, how it leans (degrees), when (ms), and its pace. */
+type PeekStep = { above: number; lean: number; wait: number; takes: number; pace: Movement };
+
+/**
+ * The steps of the mascot at an edge, each from where it is, once what it comes from behind is there.
+ * `sunk` is how far under the edge it is cut: `under` is lower. Never with reduced motion: it does not
+ * come.
+ */
+export function peekOf(place: PeekPlace, sunk = 0): PeekStep[] {
+  const step = (above: number, lean: number, wait = 0, takes = movements.peek.duration) => ({
+    above,
+    lean,
+    wait,
+    takes,
+    pace: 'peek' as Movement,
+  });
+  switch (place) {
+    case 'greets':
+      return [
+        step(PEEK.whole, -5, PEEK_WAIT),
+        step(PEEK.whole - 4, 4, 100),
+        step(PEEK.eyes, 0, 200),
+      ];
+    case 'watches':
+      return [step(PEEK.eyes, 0, PEEK_WAIT)];
+    case 'under':
+      return [{ ...step(-sunk - 10, 6, 0, PEEK_UNDER_MS), pace: 'leave' }];
+    case 'jumps':
+      return [step(98, -10, 0, 210), step(84, 8, 0, 210), step(PEEK.eyes, 0, 0, 180)];
+  }
 }
+
+/** How long it takes to go under (ms): what hides it stays as long. */
+export const PEEK_UNDER_MS = movements.leave.duration;
+
+/** How long its jump lasts (ms). */
+export const PEEK_JUMP_MS = 600;
 
 /**
  * The veil that goes down off a text (`InkFall`), `wait` ms later: from over it to under it. The two ends
@@ -710,8 +745,8 @@ export function ambientOf({
   duration,
   rest,
 }: {
-  from: Step;
-  to: Step;
+  from: Step | Step[];
+  to: Step | Step[];
   duration: number;
   rest: 0 | 0.5;
 }): CSSAnimationProperties {
@@ -720,7 +755,7 @@ export function ambientOf({
   // A second less: the timer that takes it away may be a few images early.
   const rounds = Math.floor((AMBIENT_MS - 1_000) / (ways * duration));
   return {
-    animationName: { from: { transform: [from] }, to: { transform: [to] } },
+    animationName: { from: { transform: [from].flat() }, to: { transform: [to].flat() } },
     animationDuration: duration,
     animationTimingFunction: cubicBezier(...SWELL),
     animationDirection: 'alternate',

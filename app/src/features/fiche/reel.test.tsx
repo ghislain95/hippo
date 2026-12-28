@@ -116,11 +116,16 @@ describe('The fiche of a reel says what it was written from', () => {
     expect(fiche().getByText('Sources : légende, voix')).toBeVisible();
     expect(
       allTexts(screen.getByTestId('fiche-scroll'))
-        .slice(-4)
+        .slice(-9)
         .map((text) => textOf(text).replace(/\s/g, ' ')),
     ).toEqual([
       "Ouvrir l'original",
       READ_TRANSCRIPT,
+      'Et maintenant ?',
+      "J'ai lu",
+      'Épingler',
+      'Annoter',
+      'Garder à lire',
       'Sources : légende, voix',
       "Coût de l'analyse : 0,0053 $",
     ]);
@@ -171,11 +176,16 @@ describe('The fiche of a reel says what it was written from', () => {
 
     expect(
       allTexts(screen.getByTestId('fiche-scroll'))
-        .slice(-4)
+        .slice(-9)
         .map((text) => textOf(text).replace(/\s/g, ' ')),
     ).toEqual([
       "Ouvrir l'original",
       READ_BOTH,
+      'Et maintenant ?',
+      "J'ai lu",
+      'Épingler',
+      'Annoter',
+      'Garder à lire',
       'Sources : légende, voix, écran',
       "Coût de l'analyse : 0,0089 $",
     ]);

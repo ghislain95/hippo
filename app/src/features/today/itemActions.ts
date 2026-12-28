@@ -54,15 +54,6 @@ export const itemActionTexts = {
   } satisfies Record<ItemGesture, string>,
 } as const;
 
-/** What « Lu », « Épingler », their opposite and « Ne plus reprendre » say they did (item-gestures). */
-export const itemDoneTexts = {
-  read: 'Lu.',
-  unread: 'Non lu.',
-  pinned: 'Épinglé.',
-  unpinned: 'Plus épinglé.',
-  stopped: 'Plus à reprendre.',
-} as const;
-
 type ActionItem = Pick<
   ItemSummary,
   'kind' | 'status' | 'is_private' | 'is_pinned' | 'read_status' | 'read_progress'
