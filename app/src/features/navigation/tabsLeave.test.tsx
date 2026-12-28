@@ -11,6 +11,7 @@ import { copyWithBlock, itemCard, showReview } from '@/features/review/__fixture
 import { anItem, type Item } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
+import { openReview } from '@/testing/openReview';
 import {
   callOffReturn,
   chooseFromMenu,
@@ -121,11 +122,9 @@ describe('The tabs leave where one reads or sorts', () => {
         },
       },
     );
-    const today = () => inTab('today');
     expect(tabsHidden()).toBe(false);
 
-    await press(today().getByRole('button', { name: /^Faire la revue/ }));
-    await settle();
+    await openReview();
     expect([app.pathname(), tabsHidden()]).toEqual(['/review', true]);
     await goBack();
     expect([app.pathname(), tabsHidden()]).toEqual(['/', false]);

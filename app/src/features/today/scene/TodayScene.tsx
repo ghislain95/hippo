@@ -1,8 +1,10 @@
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { useIsShown } from '@/features/classification/useCloseSheet';
 import { NO_BREAK_SPACE } from '@/features/library/itemText';
+import { useOpenReview } from '@/features/review/opening/openingSea';
 import { DECORATION } from '@/ui/art/decoration';
 import { Bubbles } from '@/ui/art/Bubbles';
 import { INK_LINE, InkLine } from '@/ui/art/InkLine';
@@ -78,6 +80,24 @@ export function TodayScene({ date, text, scroll }: Props) {
   const dateRight = underDate ? spacing.lg : right + width + spacing.sm;
   const above = mascot - TAIL;
   const { dive, answering, seen, onPress } = useSceneMascot(scroll, above);
+
+  const router = useRouter();
+  const isShown = useIsShown();
+  const openReview = useOpenReview();
+  // Here, and not where it is pressed: a sync may take the button away while the sea rises.
+  const open = (opens: Href) => {
+    if (opens !== '/review') {
+      router.navigate(opens);
+      return;
+    }
+    openReview(look, (abandon) => {
+      if (isShown()) {
+        router.navigate(opens);
+      } else {
+        abandon();
+      }
+    });
+  };
 
   return (
     <>
@@ -195,10 +215,10 @@ export function TodayScene({ date, text, scroll }: Props) {
               testID="scene-waiting"
               style={[styles.waiting, { gap: spacing.xs }]}
             >
-              <Said text={UNKNOWN_TEXT} large={large} />
+              <Said text={UNKNOWN_TEXT} large={large} onOpen={open} />
             </View>
           ) : (
-            <Said text={text} large={large} />
+            <Said text={text} large={large} onOpen={open} />
           )}
           <InkLine />
         </View>
@@ -208,8 +228,15 @@ export function TodayScene({ date, text, scroll }: Props) {
 }
 
 /** What there is to do: the mascot says it, a button does it. */
-function Said({ text, large }: { text: SceneText; large: boolean }) {
-  const router = useRouter();
+function Said({
+  text,
+  large,
+  onOpen,
+}: {
+  text: SceneText;
+  large: boolean;
+  onOpen: (opens: Href) => void;
+}) {
   const { spacing } = useTheme();
   const { overline, sentence, holdsTitle, isPrivate, detail, action } = text;
   return (
@@ -246,7 +273,7 @@ function Said({ text, large }: { text: SceneText; large: boolean }) {
         <Button
           label={action.label}
           accessibilityLabel={action.accessibilityLabel}
-          onPress={() => router.navigate(action.opens)}
+          onPress={() => onOpen(action.opens)}
           ground="dark"
         />
       </View>

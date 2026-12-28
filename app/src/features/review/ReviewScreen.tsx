@@ -41,6 +41,7 @@ import { dropCompletionName } from './hundred/completionName';
 import { HeldInk } from './hundred/HeldInk';
 import { HundredMoment } from './hundred/HundredMoment';
 import { useMoment } from './hundred/useMoment';
+import { useUnderSea } from './opening/useUnderSea';
 import { ProposalCard, type ShownProposal } from './ProposalCard';
 import { ReviewDeck, type BehindBar, type CardExtras } from './ReviewDeck';
 import { ReviewList } from './ReviewList';
@@ -146,9 +147,13 @@ export function ReviewScreen() {
   const review = read?.kind === 'done' ? read.review : undefined;
   const items = review?.items ?? NO_ITEM;
   const { entries, byId, isRead, categoryPaths, roots = NO_ROOT } = useEntries(items, readAt);
+  const state = read === undefined ? null : readStateOf(read);
   // Never kept: the review always opens on its cards.
   const [listShown, setListShown] = useState(false);
   const deck = useDeck(review, kept, byId, { isRead, onCards: !listShown });
+  const waits = state === null && (entries === null || byId === null || deck === null);
+  /** None as it opens under the sea, then that of iOS: it is asked again to close. */
+  const animation = useUnderSea(!waits);
   // Whatever is shown since: the last page enters once a review.
   const [ended, setEnded] = useState(false);
   /** The night of the last page is behind the native bar. */
@@ -264,7 +269,6 @@ export function ReviewScreen() {
   };
 
   let content: ReactElement;
-  const state = read === undefined ? null : readStateOf(read);
   if (state !== null) {
     content = (
       <Message>
@@ -342,6 +346,7 @@ export function ReviewScreen() {
     <>
       <Stack.Screen
         options={{
+          animation,
           // Said by the screen, which stays, and each time whole: what a screen was given is kept once
           // the one that gave it is gone (living-review design D9). Nothing of it is left on the ink, with
           // which the screen goes back (hundredth-item design D6).

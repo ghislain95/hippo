@@ -28,6 +28,7 @@ import {
 import { answers, TEST_SERVER_URL, TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
+import { openReview } from '@/testing/openReview';
 import {
   actionsOf,
   chooseAction,
@@ -673,8 +674,7 @@ describe('The review opens on its cards', () => {
     expect(app.pathname()).toBe('/');
     app.writes.answer(writeAnswers.ok(aReview({ items: [item] })));
 
-    await press(today().getByRole('button', { name: /^Faire la revue, / }));
-    await settle();
+    await openReview();
 
     expect(cardShown()).toBe('Helm');
   });
@@ -843,8 +843,7 @@ describe.each(LAST_PAGES)('Tout est vu enters once, with a single vibration, %s'
     expect(success()).toBe(1);
     await goBack();
     app.writes.answer(writeAnswers.ok(aReview({ items })));
-    await press(today().getByRole('button', { name: /^Faire la revue/ }));
-    await settle();
+    await openReview();
     expect(inReview().getByText('Tout est vu')).toBeVisible();
 
     await pressCard('Précédente');

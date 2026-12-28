@@ -29,6 +29,7 @@ import {
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
+import { openReview } from '@/testing/openReview';
 import {
   alertsShown,
   allTexts,
@@ -522,8 +523,7 @@ describe('A fiche opened from a card of the review can be settled there', () => 
     await goBack();
 
     await pressTab('today');
-    await press(today().getByRole('button', { name: /^Faire la revue, / }));
-    await settle();
+    await openReview();
     await showAll();
     await press(itemRow('Helm'));
     await settle();

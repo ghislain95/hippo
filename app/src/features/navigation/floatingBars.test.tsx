@@ -16,9 +16,9 @@ import {
   showReview,
 } from '@/features/review/__fixtures__/review';
 import { writeAnswers } from '@/testing/fakeWrites';
+import { openReview } from '@/testing/openReview';
 import {
   goBack,
-  inTab,
   inTop,
   press,
   setSafeArea,
@@ -216,8 +216,7 @@ describe('What floats at the bottom lets the page be read around it', () => {
     await pressCard('Bien rangé');
     await goBack();
     app.writes.answer(writeAnswers.ok(aReview({ items: [helm] })));
-    await press(inTab('today').getByRole('button', { name: /^Faire la revue/ }));
-    await settle();
+    await openReview();
     expect(screen.getByText('Tout est vu')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Bien rangé' })).toBeNull();
 

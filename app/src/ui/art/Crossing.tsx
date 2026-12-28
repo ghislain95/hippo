@@ -11,10 +11,10 @@ import {
   tiltOf,
   whenOf,
 } from '@/ui/motion/movements';
-import { ON_PICTURE } from '@/ui/onPicture';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
+import { BubbleGroup } from './BubbleGroup';
 import { DECORATION } from './decoration';
 import { Mascot } from './Mascot';
 
@@ -36,25 +36,6 @@ const WAKE = [
 
 /** They come out from under its tail: once its middle is that much further on its way. */
 const TAIL = 0.12;
-
-/** The bubbles of a group, which comes back every third one: their place around its middle, their size. */
-const GROUPS = [
-  [
-    [-13, 6, 8],
-    [3, -7, 5],
-    [12, 9, 11],
-  ],
-  [
-    [-9, -8, 4],
-    [5, 3, 12],
-    [16, -10, 6],
-  ],
-  [
-    [-15, -2, 10],
-    [0, 10, 5],
-    [10, -6, 7],
-  ],
-] as const;
 
 /**
  * The mascot dives across the window, once, when it is first drawn (hundredth-item design D10), on a dark
@@ -111,31 +92,14 @@ function CrossingMascot({ width }: { width: number }) {
   return (
     <>
       {wake.map(({ place, rising }, index) => (
-        <Animated.View
+        <BubbleGroup
           key={index}
           testID="crossing-bubbles"
-          style={[
-            styles.group,
-            { left: width / 2 + place.translateX, top: HEIGHT / 2 + place.translateY },
-            rising,
-          ]}
-        >
-          {GROUPS[index % GROUPS.length]?.map(([left, top, size]) => (
-            <View
-              key={left}
-              style={[
-                styles.bubble,
-                {
-                  left: left - size / 2,
-                  top: top - size / 2,
-                  width: size,
-                  height: size,
-                  borderRadius: size / 2,
-                },
-              ]}
-            />
-          ))}
-        </Animated.View>
+          order={index}
+          left={width / 2 + place.translateX}
+          top={HEIGHT / 2 + place.translateY}
+          rising={rising}
+        />
       ))}
       <Animated.View
         testID="crossing-way"
@@ -167,17 +131,5 @@ const styles = StyleSheet.create({
     right: 0,
     height: HEIGHT,
     alignItems: 'center',
-  },
-  group: {
-    position: 'absolute',
-    width: 0,
-    height: 0,
-    // Unseen until the engine plays its movement, and after it.
-    opacity: 0,
-  },
-  bubble: {
-    position: 'absolute',
-    borderColor: ON_PICTURE,
-    borderWidth: 1.4,
   },
 });

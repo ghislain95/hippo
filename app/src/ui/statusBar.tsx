@@ -13,9 +13,11 @@ import { useTheme } from './theme/useTheme';
 
 /** What is under the clock: a dark ground, or a light one. */
 type Ground = 'light' | 'dark';
-type Told = readonly { id: string; ground: Ground }[];
+/** `holds`: it wins over those mounted since (`StatusBarHeld`). */
+type Telling = { ground: Ground; holds: boolean };
+type Told = readonly ({ id: string } & Telling)[];
 
-const TellContext = createContext<(id: string, ground: Ground | null) => void>(() => undefined);
+const TellContext = createContext<(id: string, telling: Telling | null) => void>(() => undefined);
 const GroundContext = createContext<Ground | null>(null);
 
 /**
@@ -27,23 +29,22 @@ const GroundContext = createContext<Ground | null>(null);
 export function StatusBarProvider({ children }: { children: ReactNode }) {
   const [told, setTold] = useState<Told>([]);
   const tell = useCallback(
-    (id: string, ground: Ground | null) =>
+    (id: string, telling: Telling | null) =>
       setTold((before) => {
-        if (ground === null) {
+        if (telling === null) {
           return before.filter((one) => one.id !== id);
         }
         // One that changes its ground keeps its place.
         return before.some((one) => one.id === id)
-          ? before.map((one) => (one.id === id ? { id, ground } : one))
-          : [...before, { id, ground }];
+          ? before.map((one) => (one.id === id ? { id, ...telling } : one))
+          : [...before, { id, ...telling }];
       }),
     [],
   );
+  const heard = told.find(({ holds }) => holds) ?? told.at(-1);
   return (
     <TellContext.Provider value={tell}>
-      <GroundContext.Provider value={told.at(-1)?.ground ?? null}>
-        {children}
-      </GroundContext.Provider>
+      <GroundContext.Provider value={heard?.ground ?? null}>{children}</GroundContext.Provider>
     </TellContext.Provider>
   );
 }
@@ -54,11 +55,33 @@ export function StatusBarProvider({ children }: { children: ReactNode }) {
  * (`@/features/navigation`), which knows when it is shown. Draws nothing.
  */
 export function StatusBarOver({ ground }: { ground: Ground }) {
+  useTelling(ground, false);
+  return null;
+}
+
+/**
+ * Keeps the colour the clock and the battery have as it is mounted, whatever screen comes or goes, until
+ * it is gone: for what passes under them too fast. iOS fades from a colour to the other in 0.4 s
+ * (`RNSScreenWindowTraits.mm`): there and back in less, they would be a grey that is read on nothing.
+ * Draws nothing.
+ */
+export function StatusBarHeld() {
+  const [ground] = useState(useGround());
+  useTelling(ground, true);
+  return null;
+}
+
+function useTelling(ground: Ground, holds: boolean): void {
   const id = useId();
   const tell = useContext(TellContext);
-  useLayoutEffect(() => tell(id, ground), [tell, id, ground]);
+  useLayoutEffect(() => tell(id, { ground, holds }), [tell, id, ground, holds]);
   useLayoutEffect(() => () => tell(id, null), [tell, id]);
-  return null;
+}
+
+/** What is under the clock: what the screen seen tells, else the page. */
+function useGround(): Ground {
+  const { scheme } = useTheme();
+  return useContext(GroundContext) ?? scheme;
 }
 
 /**
@@ -81,6 +104,5 @@ export const statusBarOn = (ground: Ground) => options[ground];
 
 /** That option for the tabs: what the screen seen has under its clock, else the page. */
 export function useTabsStatusBar(): ReturnType<typeof statusBarOn> {
-  const { scheme } = useTheme();
-  return statusBarOn(useContext(GroundContext) ?? scheme);
+  return statusBarOn(useGround());
 }
