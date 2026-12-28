@@ -28,7 +28,7 @@ Each test is named after its scenario, written first and seen to fail. On the Ma
 
 - [x] 4.1 `code-reviewer` on the uncommitted diff, `/web-design-guidelines` and `/review-animations`, findings settled.
 - [x] 4.2 The list « To see on the simulator » of `design.md`, by the main session, in a production build.
-- [ ] 4.3 `make check` is green.
+- [x] 4.3 `make check` is green.
 - [x] 4.4 `/opsx:verify`: every scenario of the deltas named by a test.
 - [x] 4.5 `doc-keeper` reads again what the change wrote: glossary, spec, conventions, RG-148.
-- [ ] 4.6 `/dod-check` passes (`make check` green, definition of done in `docs/dev/workflow.md`).
+- [x] 4.6 `/dod-check` passes (`make check` green, definition of done in `docs/dev/workflow.md`).

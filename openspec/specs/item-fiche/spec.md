@@ -951,7 +951,7 @@ A reel with a screen text SHALL offer « Lire la transcription et l'écran », o
 - **THEN** no button opens the sheet, and the sheet says the same as for an item that is gone
 
 ### Requirement: A fiche opened from a card of the review can be settled there
-A fiche opened from a card of the review SHALL show « Corriger » and « Bien rangé » in a bar at its bottom, whatever the scroll, as long as the copy holds the item; at the accessibility text sizes, the bar SHALL end the fiche instead of covering it; opened from anywhere else, the list of the review included, it MUST NOT show them. « Bien rangé » SHALL close the fiche, then, once it is closed, pass its card (`review-screen`), without waiting more than a second for iOS to tell it; « Corriger » SHALL open the sheet « Ranger » (`filing-sheet`) above the fiche, which stays open and is not left for it, whatever is filed: the card is passed by « Bien rangé » alone there; pressed while that sheet opens, « Bien rangé » SHALL do nothing. Two quick presses on what opens a sheet, here or anywhere in a fiche, SHALL open it once. The bar MUST NOT hide the end of the fiche, which SHALL be counted as seen only above it. Nothing else changes: the whole fiche is there, opening it starts its reading, closing it records its position (RG-60, RG-75, RG-76, RG-148).
+A fiche opened from a card of the review SHALL show « Plus tard », « Corriger » and « Bien rangé » in a bar at its bottom, whatever the scroll, as long as the copy holds the item; at the accessibility text sizes, the bar SHALL end the fiche instead of covering it; opened from anywhere else, the list of the review included, it MUST NOT show them. « Bien rangé » SHALL close the fiche, then, once it is closed, pass its card (`review-screen`), without waiting more than a second for iOS to tell it; « Plus tard » SHALL do the same and put its card off; « Corriger » SHALL open the sheet « Ranger » (`filing-sheet`) above the fiche, which stays open and is not left for it, whatever is filed: filing passes no card there; pressed while that sheet opens, « Plus tard » and « Bien rangé » SHALL do nothing. Once the server has accepted to analyse the item again tonight, that fiche SHALL close by itself, if it is still the screen shown; opened from anywhere else, it stays. Two quick presses on what opens a sheet, here or anywhere in a fiche, SHALL open it once. The bar MUST NOT hide the end of the fiche, which SHALL be counted as seen only above it. Nothing else changes: the whole fiche is there, opening it starts its reading, closing it records its position (RG-33, RG-60, RG-75, RG-76, RG-148).
 
 #### Scenario: Bien rangé in the fiche closes it and passes the card
 - **GIVEN** a review showing the card of Helm, then Tarte tatin, and the fiche of Helm opened from its card
@@ -966,7 +966,7 @@ A fiche opened from a card of the review SHALL show « Corriger » and « Bien r
 #### Scenario: Corriger in the fiche opens the sheet and keeps the fiche
 - **GIVEN** the fiche of Helm opened from its card, and a server that accepts writes
 - **WHEN** « Corriger » is pressed, the type changed to Article technique, and the button of the sheet pressed
-- **THEN** the fiche of Helm is still shown, with « Article technique » and its two buttons, and going back shows the card of Helm with « Article technique »
+- **THEN** the fiche of Helm is still shown, with « Article technique » and its three buttons, and going back shows the card of Helm with « Article technique »
 
 #### Scenario: Bien rangé pressed while Corriger opens does nothing, and answers once it is closed
 - **GIVEN** the fiche of Helm opened from its card
@@ -986,12 +986,12 @@ A fiche opened from a card of the review SHALL show « Corriger » and « Bien r
 #### Scenario: At the largest text sizes the bar ends the fiche instead of covering it
 - **GIVEN** the fiche of Helm opened from its card
 - **WHEN** it is shown at a standard text size, then at an accessibility size
-- **THEN** « Corriger » and « Bien rangé » are over the bottom of the screen, their height left free under the fiche, then are the last lines of the fiche, nothing being covered
+- **THEN** « Plus tard », « Corriger » and « Bien rangé » are over the bottom of the screen, their height left free under the fiche, then are the last lines of the fiche, nothing being covered
 
 #### Scenario: A fiche opened from elsewhere has no such bar
 - **GIVEN** the same item in « À lire », in the Bibliothèque and in the list of the review
 - **WHEN** its fiche is opened from each
-- **THEN** « Bien rangé » is absent from the three
+- **THEN** « Bien rangé » and « Plus tard » are absent from the three
 
 #### Scenario: The fiche opened from a card is whole
 - **GIVEN** the example fiche of each content type, in a review
@@ -1017,6 +1017,16 @@ A fiche opened from a card of the review SHALL show « Corriger » and « Bien r
 - **GIVEN** a review showing the card of an item to read, with a fiche
 - **WHEN** the card is touched, then the user goes back
 - **THEN** the item is in progress, and the card alone, before the touch, had changed nothing
+
+#### Scenario: Plus tard in the fiche closes it and puts the card off
+- **GIVEN** a review of Helm, then Tarte tatin, and the fiche of Helm opened from its card
+- **WHEN** « Plus tard » is pressed in the fiche
+- **THEN** the card of Helm is still shown as the fiche closes, then Tarte tatin with « 1 sur 2 » and « Remise en bas de la pile. »
+
+#### Scenario: A fiche to be analysed again tonight closes only over its card
+- **GIVEN** the same analysed item opened from its card, then from the Bibliothèque
+- **WHEN** « Réanalyser cette nuit » is chosen in each and accepted
+- **THEN** the first fiche closed by itself, and the second is still shown
 
 ### Requirement: The essential comes first in every fiche
 A fiche SHALL show, in this order: its essential, in larger text and without a box; its facts; its main gesture, when it has one; its sections. The essential SHALL be « TL;DR » (`tech_article`), « Objectif » (`tutorial`), « Astuce » (`tip`), « À faire » (`place`), « C'est quoi » (`resource`), « L'idée » (`note`) and the summary (`generic`); a recipe SHALL start with its portions and its times. An essential of more than 240 characters SHALL be shown whole, in the size of the text. A type created by the user or proposed by the AI, whose fiche is `generic`, SHALL be shown the same way as any other (RG-41, RG-42, RG-43, ADR-0011).
