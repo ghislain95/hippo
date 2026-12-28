@@ -10,7 +10,7 @@ import {
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { imageOptions, setUp, syncLast, tearDown } from '@/features/offline/__fixtures__/harness';
 import { createItemWrites } from '@/features/offline/itemWrites';
-import { itemToResume, listItems } from '@/features/offline/queries';
+import { getFicheEntry, itemToResume, listItems } from '@/features/offline/queries';
 import { createSyncEngine } from '@/features/offline/sync';
 import { writeAnswers } from '@/testing/fakeWrites';
 
@@ -34,6 +34,55 @@ describe('The item writes of RG-102 are queued and shown at once', () => {
     expect(
       (await h.queue.pending()).map((write) => [write.itemId, write.body, write.acceptedMs]),
     ).toEqual([[item.id, { is_pinned: true }, null]]);
+  });
+
+  const HIPPO = 'Pain sans pétrissage';
+  const MINE = 'Le pain du dimanche';
+  const titlesOf = async (h: Awaited<ReturnType<typeof setUp>>, filter: object) =>
+    (await listItems(h.db, filter)).map(({ summary }) => summary.title);
+
+  test('A title written without network', async () => {
+    const item = anItem({ title: HIPPO });
+    const h = await setUp();
+    await syncLast(h, { items: [item] }, 'T1');
+    h.writes.networkOff = true;
+
+    await createItemWrites(h.engine).setTitle(item.id, MINE);
+
+    expect(await titlesOf(h, {})).toEqual([MINE]);
+    expect(await titlesOf(h, { q: 'dimanche' })).toEqual([MINE]);
+    expect(await titlesOf(h, { q: 'pétrissage' })).toEqual([]);
+    expect(
+      (await getFicheEntry(h.db, await h.queue.pendingFor(item.id), item.id))?.item,
+    ).toMatchObject({
+      title: MINE,
+      given_title: HIPPO,
+      user_edited: ['title'],
+    });
+    await h.engine.idle();
+    expect((await h.queue.pending()).map(({ body, acceptedMs }) => [body, acceptedMs])).toEqual([
+      [{ title: MINE }, null],
+    ]);
+  });
+
+  test('The title of Hippo put back without network', async () => {
+    const item = anItem({ title: MINE, given_title: HIPPO, user_edited: ['title'] });
+    const h = await setUp();
+    await syncLast(h, { items: [item] }, 'T1');
+    h.writes.networkOff = true;
+
+    await createItemWrites(h.engine).setTitle(item.id, null);
+
+    expect(await titlesOf(h, {})).toEqual([HIPPO]);
+    expect(
+      (await getFicheEntry(h.db, await h.queue.pendingFor(item.id), item.id))?.item,
+    ).toMatchObject({
+      title: HIPPO,
+      given_title: null,
+      user_edited: [],
+    });
+    await h.engine.idle();
+    expect((await h.queue.pending()).map(({ body }) => body)).toEqual([{ title: null }]);
   });
 
   test('A write cut between the queue and the copy is shown at the next opening', async () => {

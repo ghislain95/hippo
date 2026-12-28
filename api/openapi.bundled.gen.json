@@ -310,7 +310,7 @@
       "patch": {
         "operationId": "updateItem",
         "summary": "Correct, pin, annotate an item",
-        "description": "Applies every member of the body in one write, all or nothing: when one member is\nrefused, nothing is applied. An absent member changes nothing; `null` clears\n`category_id` (back to À trier), `annotations` and `user_note`; `null` for any other\nmember answers `400 about:blank`. A write advances `updated_at` and the modification\nsequence once; a body that changes nothing writes nothing (RG-77, RG-78).\n\n**Corrections** (RG-60): a `content_type`, `category_id`, `secondary_category_ids` or\n`tags` set to a value different from the current one adds `content_type`, `category` (for\nthe main category and the others alike) or `tags` to `user_edited`, once; the current value\nsent again records nothing (tags and other categories compared as sets). No reanalysis\noverwrites a correction (RG-61). A content type or category may be a proposed one; choosing\nit does not accept it. Changing the content type keeps the\nfiche with its own template and queues no reanalysis (RG-63): render by\n`fiche.template`. An unknown or deleted content type answers `unknown-content-type`; an\nunknown, deleted or another user's category answers `unknown-category` (RG-90).\n\n**Categories** (RG-50): `category_id` is the main one; it leaves the others as they are, but\nthe one that becomes the main one. `secondary_category_ids` replaces the others, as a set:\na repeated id counts once, the main one is left out, at any place of the tree. `null` for\n`category_id` takes the item out of every category. Other categories for an item left\nwithout a main one answer `no-main-category`.\n\n**Tags** replace the item's tags by name: each name is normalised as the AI's tags are\n(lower case, no accent, spaces and `_` as dashes, 40 characters at most, RG-58),\nduplicates merged, a name without a live tag of the user creating one. `[]` removes\nevery tag. A name that stays empty or holds another character than unaccented\nlower-case letters, digits and dashes answers `invalid-tag`; more than 5 distinct names\nonce normalised answer `too-many-tags`.\n\n**Annotations and note**: `annotations` and `user_note` are trimmed (RG-09), inner\nwhitespace kept; blank clears them. For a `note` item, `user_note` is its text: blank or\n`null` answers `empty-note` (RG-02). Until the item is first analysed, a new `user_note`\nrecomputes its provisional title as a capture does (RG-26); a link's title never\nfollows its note. Nothing is reanalysed. `user_note_bases` are the notes the change may have\nstarted from, several when the client does not know which of its former changes the server\naccepted: what sharing the link again added since (RG-04) is then kept after the new note,\nand the same body sent twice applies once; a note changed\notherwise since is replaced, or left when `user_note` clears it: the user did not see it.\nWithout `user_note`, empty or longer than 20, they answer `400 about:blank`. A request that\nthe new note no longer makes leaves `requests` when it has no answer; an answer stays until\n`removeRequestAnswer` (RG-158).\n\n**Privacy**: changing the private flag never changes the processing status (RG-14).\nUnchecking private puts an item without fiche back in the analysis queue: an\n`extracted` item that is no longer private is selected by the nightly batch again. An\nanalysed item keeps its fiche and is not reanalysed (reanalysis is asked by hand); a\n`failed` item waits for « Relancer » (RG-35). Checking private keeps the status and the\nfiche, cancels a queued reanalysis, keeps the item from the AI (RG-12), and removes its\nlinks with other items, on both sides; making it public again brings none back by itself\n(RG-144). It also cancels the requests of its note that wait, and takes what its fiche gave\nout of the comparisons of the other items; the answers of its own requests stay (RG-158).\n",
+        "description": "Applies every member of the body in one write, all or nothing: when one member is\nrefused, nothing is applied. An absent member changes nothing; `null` clears\n`category_id` (back to À trier), `annotations` and `user_note`, and puts back Hippo's `title`;\n`null` for any other\nmember answers `400 about:blank`. A write advances `updated_at` and the modification\nsequence once; a body that changes nothing writes nothing (RG-77, RG-78).\n\n**Corrections** (RG-60): a `content_type`, `category_id`, `secondary_category_ids` or\n`tags` set to a value different from the current one adds `content_type`, `category` (for\nthe main category and the others alike) or `tags` to `user_edited`, once; the current value\nsent again records nothing (tags and other categories compared as sets). No reanalysis\noverwrites a correction (RG-61). A content type or category may be a proposed one; choosing\nit does not accept it. Changing the content type keeps the\nfiche with its own template and queues no reanalysis (RG-63): render by\n`fiche.template`. An unknown or deleted content type answers `unknown-content-type`; an\nunknown, deleted or another user's category answers `unknown-category` (RG-90).\n\n**Title** (RG-163, ADR-0060): any live item may have a title of its user, whatever its status\nand its privacy. Each run of whitespace becomes one space, the edges are trimmed; blank or\nlonger than 1,000 characters answers `400 about:blank`. A title different from the current one\nadds `title` to `user_edited`, and `given_title` keeps the one Hippo gave. `null`, or the title\nof `given_title`, puts Hippo's back and takes `title` out of `user_edited`. Neither an\nextraction, an analysis nor a changed note replaces a title of the user; it never leaves for\nthe AI (RG-12).\n\n**Categories** (RG-50): `category_id` is the main one; it leaves the others as they are, but\nthe one that becomes the main one. `secondary_category_ids` replaces the others, as a set:\na repeated id counts once, the main one is left out, at any place of the tree. `null` for\n`category_id` takes the item out of every category. Other categories for an item left\nwithout a main one answer `no-main-category`.\n\n**Tags** replace the item's tags by name: each name is normalised as the AI's tags are\n(lower case, no accent, spaces and `_` as dashes, 40 characters at most, RG-58),\nduplicates merged, a name without a live tag of the user creating one. `[]` removes\nevery tag. A name that stays empty or holds another character than unaccented\nlower-case letters, digits and dashes answers `invalid-tag`; more than 5 distinct names\nonce normalised answer `too-many-tags`.\n\n**Annotations and note**: `annotations` and `user_note` are trimmed (RG-09), inner\nwhitespace kept; blank clears them. For a `note` item, `user_note` is its text: blank or\n`null` answers `empty-note` (RG-02). Until the item is first analysed, a new `user_note`\nrecomputes its provisional title as a capture does (RG-26); a link's title never\nfollows its note. Nothing is reanalysed. `user_note_bases` are the notes the change may have\nstarted from, several when the client does not know which of its former changes the server\naccepted: what sharing the link again added since (RG-04) is then kept after the new note,\nand the same body sent twice applies once; a note changed\notherwise since is replaced, or left when `user_note` clears it: the user did not see it.\nWithout `user_note`, empty or longer than 20, they answer `400 about:blank`. A request that\nthe new note no longer makes leaves `requests` when it has no answer; an answer stays until\n`removeRequestAnswer` (RG-158).\n\n**Privacy**: changing the private flag never changes the processing status (RG-14).\nUnchecking private puts an item without fiche back in the analysis queue: an\n`extracted` item that is no longer private is selected by the nightly batch again. An\nanalysed item keeps its fiche and is not reanalysed (reanalysis is asked by hand); a\n`failed` item waits for « Relancer » (RG-35). Checking private keeps the status and the\nfiche, cancels a queued reanalysis, keeps the item from the AI (RG-12), and removes its\nlinks with other items, on both sides; making it public again brings none back by itself\n(RG-144). It also cancels the requests of its note that wait, and takes what its fiche gave\nout of the comparisons of the other items; the answers of its own requests stay (RG-158).\n",
         "tags": [
           "items"
         ],
@@ -2819,7 +2819,8 @@
         "enum": [
           "content_type",
           "category",
-          "tags"
+          "tags",
+          "title"
         ]
       },
       "ReelSources": {
@@ -3407,6 +3408,7 @@
           "kind",
           "source",
           "title",
+          "given_title",
           "url",
           "site_name",
           "user_note",
@@ -3462,7 +3464,14 @@
           },
           "title": {
             "type": "string",
-            "description": "Original title before analysis, then the title written by the AI."
+            "description": "Title shown: the one of the user when `user_edited` holds `title`, else Hippo's, original before the analysis, then written by the AI (RG-163)."
+          },
+          "given_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Title Hippo gave, kept up to date, while the item has one of its user; null otherwise (RG-163)."
           },
           "url": {
             "type": [
@@ -3873,6 +3882,13 @@
               "format": "int64",
               "minimum": 1
             }
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Title of the user, on one line, 1 to 1,000 characters once cleaned; null, or the title of `given_title`, puts Hippo's back (RG-163)."
           },
           "tags": {
             "type": "array",

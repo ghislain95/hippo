@@ -65,4 +65,5 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0057](0057-barres-flottantes-en-verre.md) | Une seule barre en bas, en verre, et les onglets s'effacent pour lire ou trier | Accepté | Appli |
 | [0058](0058-apercu-de-lien-par-l-iphone.md) | L'aperçu d'une publication Reddit, fait par l'iPhone et lu par l'IA | Accepté | Capture, IA, données |
 | [0059](0059-note-de-capture-consigne.md) | La note de capture commande l'analyse, le contenu jamais | Accepté | IA, données |
+| [0060](0060-ecrire-par-dessus-l-ia.md) | Ce que l'utilisateur écrit dans une fiche se pose par-dessus le texte de l'IA, jamais à sa place | Accepté, complète 0007 | Données, IA, appli |
 | [0061](0061-demandes-de-la-note.md) | Une note peut demander une recherche ou une comparaison ; seul le passage qui demande peut partir | Accepté, amende 0055 | IA, données |

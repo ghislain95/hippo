@@ -162,6 +162,69 @@ describe('overlayItem, the item as the copy shows it (design D5)', () => {
     });
   });
 
+  // As `PATCH title` does (item-title design D2): « Modifié par toi » and « Remettre » are right before the sync.
+  describe('a title of the user', () => {
+    const HIPPO = 'Pain sans pétrissage';
+    const MINE = 'Le pain du dimanche';
+    const own = { title: MINE, given_title: HIPPO, user_edited: ['tags', 'title'] as const };
+    const titled = (from: Partial<Item>, ...titles: (string | null)[]) => {
+      const before = anItem({ title: HIPPO, user_edited: ['tags'], ...from });
+      const writes = titles.map((title) => write(before, { kind: 'title', body: { title } }));
+      const { title, given_title, user_edited } = overlayItem(before, writes, TAGS).shown;
+      return { title, given_title, user_edited };
+    };
+    const hippos = { title: HIPPO, given_title: null, user_edited: ['tags'] };
+
+    test.each<[string, Partial<Item>, (string | null)[], object]>([
+      ['a first one keeps the one of Hippo', {}, [MINE], own],
+      ['a second one keeps it still', {}, ['Un essai', MINE], own],
+      [
+        'a second one, the first being on the server',
+        { ...own, title: 'Un essai' } as never,
+        [MINE],
+        own,
+      ],
+      ['put back', own as never, [null], hippos],
+      ['put back before anything was sent', {}, [MINE, null], hippos],
+      ['the one of Hippo written again', own as never, [HIPPO], hippos],
+      ['the same one again', own as never, [MINE], own],
+      ['the one of Hippo, never changed', {}, [HIPPO], hippos],
+      ['nothing to put back', {}, [null], hippos],
+    ])('%s', (_what, from, titles, expected) => {
+      expect(titled(from, ...titles)).toEqual(expected);
+    });
+
+    test('the title of Hippo put back is the last one he gave', () => {
+      const again = { ...own, given_title: 'Pain au levain' } as never;
+
+      expect(titled(again, null).title).toBe('Pain au levain');
+      expect(titled(again, 'Samedi').given_title).toBe('Pain au levain');
+    });
+
+    // The one Hippo read on a page may hold several spaces, that nobody sees (`planTitle` of the server).
+    test('a title is compared word for word, and the one of Hippo comes back as he wrote it', () => {
+      const SPACED = 'Pain  sans\u00a0 pétrissage ';
+      const spaced = { title: SPACED, given_title: null, user_edited: ['tags'] };
+
+      expect(titled({ title: SPACED }, HIPPO)).toEqual(spaced);
+      expect(titled({ ...own, given_title: SPACED } as never, HIPPO)).toEqual(spaced);
+      expect(titled({ ...own, title: 'Le  pain du dimanche' } as never, MINE)).toEqual({
+        ...own,
+        title: 'Le  pain du dimanche',
+      });
+    });
+
+    test('an item an older server answered says nothing of its title', () => {
+      const { given_title: _, ...older } = anItem({ title: HIPPO });
+      const shown = (title: string | null) =>
+        overlayItem(older as Item, [write(older as Item, { kind: 'title', body: { title } })], TAGS)
+          .shown;
+
+      expect(shown(MINE)).toMatchObject({ title: MINE, given_title: HIPPO });
+      expect(shown(null)).toEqual(older);
+    });
+  });
+
   test.each<[string, Partial<Item>, ItemPatch, [number | null, number[]]]>([
     ['the main one and the others', {}, { category_id: 4, secondary_category_ids: [3] }, [4, [3]]],
     [

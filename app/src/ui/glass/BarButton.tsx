@@ -15,6 +15,8 @@ type Props = {
   even?: boolean;
   /** Nothing else is in its bar: its sides are wider, for a text on two lines. */
   alone?: boolean;
+  /** Its icon alone, for one that says it all: its label is left to VoiceOver. */
+  wordless?: boolean;
   /** Muted, and does nothing. */
   disabled?: boolean;
   /** What VoiceOver says when the label alone is ambiguous. */
@@ -36,8 +38,9 @@ export function BarButton({
   label,
   even = false,
   alone = false,
+  wordless = false,
   disabled = false,
-  accessibilityLabel,
+  accessibilityLabel = wordless ? label : undefined,
   ground,
   onPress,
   onLayout,
@@ -63,9 +66,11 @@ export function BarButton({
       }}
     >
       <Icon name={icon} size="callout" weight="semibold" tintColor={colour} />
-      <ThemedText size="callout" weight="semibold" style={[styles.label, { color: colour }]}>
-        {label}
-      </ThemedText>
+      {wordless ? null : (
+        <ThemedText size="callout" weight="semibold" style={[styles.label, { color: colour }]}>
+          {label}
+        </ThemedText>
+      )}
     </BarControl>
   );
 }

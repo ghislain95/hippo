@@ -20,22 +20,33 @@ export type Peek = {
  * Where the mascot is at the end of a fiche (fiche-end design D5, RG-162): it greets the first time the end
  * is reached by reading, stays as long as the end is shown, goes under above it, and comes back without its
  * greeting. Another analysis starts again. Neither with reduced motion nor at the accessibility text sizes,
- * whose text needs the room. Not a state: the fiche is not drawn again for it.
+ * whose text needs the room. `away`: what it comes from behind has left, and another mascot may come: it
+ * goes under, then is gone, and comes back with its button. Not a state: the fiche is not drawn again for it.
  */
-export function usePeek({ ended, atEnd }: Pick<ReadingPosition, 'ended' | 'atEnd'>): Peek {
+export function usePeek(
+  { ended, atEnd }: Pick<ReadingPosition, 'ended' | 'atEnd'>,
+  away: boolean,
+): Peek {
   const reducedMotion = useReducedMotion();
   const large = useAccessibilityTextSize();
   const comes = !reducedMotion && !large;
   const [place] = useState(() => createLive<PeekPlace | null>(null));
   const [behind] = useState(() => createLive(false));
   const greeted = useRef(false);
+  /** Not a dependency: what makes it jump would be another function, and the fiche drawn again for it. */
+  const isAway = useRef(away);
 
   useEffect(() => {
     let leaving: ReturnType<typeof setTimeout> | undefined;
     const forget = place.subscribe(() => {
       clearTimeout(leaving);
       if (place.get() === 'under') {
-        leaving = setTimeout(() => behind.set(false), PEEK_UNDER_MS);
+        leaving = setTimeout(() => {
+          behind.set(false);
+          if (isAway.current) {
+            place.set(null);
+          }
+        }, PEEK_UNDER_MS);
       } else {
         behind.set(place.get() !== null);
       }
@@ -50,6 +61,8 @@ export function usePeek({ ended, atEnd }: Pick<ReadingPosition, 'ended' | 'atEnd
     const now = place.get();
     if (!comes) {
       place.set(null);
+    } else if (isAway.current) {
+      place.set(now === null ? null : 'under');
     } else if (now === 'jumps') {
       // Until it is over.
     } else if (!ended.get()) {
@@ -68,6 +81,11 @@ export function usePeek({ ended, atEnd }: Pick<ReadingPosition, 'ended' | 'atEnd
     const forget = [ended.subscribe(follow), atEnd.subscribe(follow)];
     return () => forget.forEach((stop) => stop());
   }, [follow, ended, atEnd]);
+
+  useEffect(() => {
+    isAway.current = away;
+    follow();
+  }, [away, follow]);
 
   const jump = useCallback(() => {
     const now = place.get();

@@ -151,7 +151,8 @@ export interface paths {
          * Correct, pin, annotate an item
          * @description Applies every member of the body in one write, all or nothing: when one member is
          *     refused, nothing is applied. An absent member changes nothing; `null` clears
-         *     `category_id` (back to À trier), `annotations` and `user_note`; `null` for any other
+         *     `category_id` (back to À trier), `annotations` and `user_note`, and puts back Hippo's `title`;
+         *     `null` for any other
          *     member answers `400 about:blank`. A write advances `updated_at` and the modification
          *     sequence once; a body that changes nothing writes nothing (RG-77, RG-78).
          *
@@ -164,6 +165,14 @@ export interface paths {
          *     fiche with its own template and queues no reanalysis (RG-63): render by
          *     `fiche.template`. An unknown or deleted content type answers `unknown-content-type`; an
          *     unknown, deleted or another user's category answers `unknown-category` (RG-90).
+         *
+         *     **Title** (RG-163, ADR-0060): any live item may have a title of its user, whatever its status
+         *     and its privacy. Each run of whitespace becomes one space, the edges are trimmed; blank or
+         *     longer than 1,000 characters answers `400 about:blank`. A title different from the current one
+         *     adds `title` to `user_edited`, and `given_title` keeps the one Hippo gave. `null`, or the title
+         *     of `given_title`, puts Hippo's back and takes `title` out of `user_edited`. Neither an
+         *     extraction, an analysis nor a changed note replaces a title of the user; it never leaves for
+         *     the AI (RG-12).
          *
          *     **Categories** (RG-50): `category_id` is the main one; it leaves the others as they are, but
          *     the one that becomes the main one. `secondary_category_ids` replaces the others, as a set:
@@ -1736,7 +1745,7 @@ export interface components {
          * @description A field the user corrected by hand (RG-60). `category` stands for the main category and the others together.
          * @enum {string}
          */
-        CorrectedField: "content_type" | "category" | "tags";
+        CorrectedField: "content_type" | "category" | "tags" | "title";
         /** @description What the fiche of an Instagram reel or post was written from (RG-104, RG-106, RG-107). */
         ReelSources: {
             /** @description Its caption was read. */
@@ -1973,8 +1982,10 @@ export interface components {
             id: components["schemas"]["Ulid"];
             kind: components["schemas"]["ItemKind"];
             source: components["schemas"]["CaptureSource"];
-            /** @description Original title before analysis, then the title written by the AI. */
+            /** @description Title shown: the one of the user when `user_edited` holds `title`, else Hippo's, original before the analysis, then written by the AI (RG-163). */
             title: string;
+            /** @description Title Hippo gave, kept up to date, while the item has one of its user; null otherwise (RG-163). */
+            given_title: string | null;
             /** @description Original URL, as captured (link items). */
             url: string | null;
             /** @description Name of the site of a link. `Reddit · r/<community>`, `Reddit · u/<name>` or `Reddit · publication`, in `fallback`, says that a post of Reddit was named by an address and never opened (RG-154). */
@@ -2118,6 +2129,8 @@ export interface components {
             category_id?: number | null;
             /** @description Replaces the other categories of the item: live categories of the user, active or proposed, as a set from which the main one is left out. `[]` removes them all. At most 50 ids, a technical bound; refused for an item left without a main category. */
             secondary_category_ids?: number[];
+            /** @description Title of the user, on one line, 1 to 1,000 characters once cleaned; null, or the title of `given_title`, puts Hippo's back (RG-163). */
+            title?: string | null;
             /** @description Replaces the tags of the item by name: normalised as the AI's (RG-58), duplicates merged, unknown names created; 0 to 5 distinct tags once normalised, so a longer list whose names merge is accepted. `[]` removes every tag. */
             tags?: string[];
             is_pinned?: boolean;

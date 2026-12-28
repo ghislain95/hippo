@@ -16,7 +16,15 @@ const TEST_ID = 'fiche-review-bar';
  * above the fiche, « Plus tard » and « Bien rangé » back to the review, which then puts the card off or
  * passes it; at their right, what the fiche itself keeps at hand.
  */
-export function ReviewBar({ itemId, fixed, aside, onCorrect, onHeight, onInk }: FicheBarProps) {
+export function ReviewBar({
+  itemId,
+  fixed,
+  aside,
+  gone,
+  onCorrect,
+  onHeight,
+  onInk,
+}: FicheBarProps) {
   const isShown = useIsShown();
   const close = useCloseSheet();
   // Once: a second press, before the fiche is closed, would leave the review too.
@@ -50,7 +58,7 @@ export function ReviewBar({ itemId, fixed, aside, onCorrect, onHeight, onInk }: 
     />
   );
   return fixed ? (
-    <FloatingBar testID={TEST_ID} onHeight={onHeight}>
+    <FloatingBar testID={TEST_ID} gone={gone} onHeight={onHeight}>
       {buttons}
       {aside}
     </FloatingBar>

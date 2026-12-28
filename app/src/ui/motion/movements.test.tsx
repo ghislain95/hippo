@@ -20,6 +20,7 @@ import {
   driftOf,
   ebbOf,
   floodOf,
+  keyboardTimingOf,
   movements,
   settleSpring,
   surfacingOf,
@@ -263,4 +264,19 @@ test('what drifts the other way stays over the same ground', () => {
   );
 
   expect(back).toEqual({ ...there, animationDirection: 'reverse' });
+});
+
+test('what goes with the keyboard slows down all the way, and ends at its place', () => {
+  const { duration, easing } = keyboardTimingOf(383) as {
+    duration: number;
+    easing: (part: number) => number;
+  };
+  expect(duration).toBe(383);
+  const way = Array.from({ length: 21 }, (_, step) => easing(step / 20));
+  expect([way[0], way.at(-1)]).toEqual([0, 1]);
+  // Never past its place, and no jump at the end.
+  expect(way).toEqual(way.toSorted((one, other) => one - other));
+  expect(1 - way.at(-2)!).toBeLessThan(0.005);
+  // Two thirds of the way in a quarter of the time.
+  expect(easing(0.25)).toBeCloseTo(0.66, 1);
 });

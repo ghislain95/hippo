@@ -16,6 +16,7 @@ import { useTheme } from '@/ui/theme/useTheme';
 import { useLive, type Live } from './live';
 import { ItemTitle } from './ItemTitle';
 import { headerTexts, pendingLine, readLabel } from './texts';
+import { hippoTitleOf } from './titleWrites';
 
 type Props = {
   entry: FicheEntry;
@@ -91,7 +92,7 @@ export function FicheHeader({ entry, showPending, percent, onOpenSheet, onLayout
           </View>
         </HeaderLine>
       )}
-      <ItemTitle title={item.title} />
+      <ItemTitle title={item.title} given={hippoTitleOf(item)} />
       {percent === null ? (
         <HeaderLine label={typeLabel} onPress={chooseType}>
           {typeText}

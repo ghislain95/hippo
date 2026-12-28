@@ -137,6 +137,7 @@ describe('What can be undone loses nothing', () => {
     ['a category', { category_id: 1 }],
     ['a tag', { tag_ids: [1] }],
     ['a pin', { is_pinned: true }],
+    ['a title of its user', { given_title: 'Titre de la page', user_edited: ['title'] }],
     ['the batch of the night', { status: 'submitted' }],
   ])('not %s', async (_name, overrides) => {
     expect(await undoable(await phone(aKeptItem(overrides)))).toBe(false);
@@ -152,6 +153,13 @@ describe('What can be undone loses nothing', () => {
     // A tag the copy does not hold yet.
     await writes.setTags(item.id, ['potager']);
     expect(await undoable(h)).toBe(false);
+    await writes.setTags(item.id, []);
+    expect(await undoable(h)).toBe(true);
+    await writes.setTitle(item.id, 'À lire ce soir');
+    expect(await undoable(h)).toBe(false);
+    await writes.setTitle(item.id, null);
+    expect(await undoable(h)).toBe(true);
+    await writes.setTags(item.id, ['potager']);
     // The same on the answer of the server, which knows nothing of the write.
     const stores = (await h.engine.stores()) as Stores;
     expect(await isUndoable(stores, { ...item, is_pinned: false })).toBe(false);

@@ -3,7 +3,7 @@
  */
 // The stroke under the title of a block is one image, that the app cuts as it draws it (touch-and-depth
 // design D5): its size is told twice, and an image cut short would only be seen on a screen.
-const { STROKE } = require('../src/ui/motion/stroke');
+const { MARGIN_STROKE, STROKE } = require('../src/ui/motion/stroke');
 
 const readPng = require('./readPng');
 
@@ -27,4 +27,22 @@ test('it goes from one end to the other without a gap, and nothing of it is cut'
   expect([inked[0], inked.at(-1)].every((width) => width < 1)).toBe(true);
   // Above and below, the edges of the image are clear.
   expect([inkOf(rows[0]), inkOf(rows.at(-1))]).toEqual([0, 0]);
+});
+
+test('the stroke of the margin goes from its top to its bottom, and nothing of it is cut', () => {
+  const margin = readPng('art/margin-stroke.png');
+  const inkAt = (x, y) => margin.pixel(x, y)[3] / 255;
+  expect([margin.width, margin.height]).toEqual([
+    3 * MARGIN_STROKE.width,
+    3 * MARGIN_STROKE.height,
+  ]);
+  const across = Array.from({ length: margin.height }, (_, y) =>
+    inkOf(Array.from({ length: margin.width }, (__, x) => inkAt(x, y))),
+  );
+  expect(across.slice(9, -9).every((ink) => ink / 3 > 2 && ink / 3 < 3.5)).toBe(true);
+  const sides = Array.from({ length: margin.height }, (_, y) => [
+    inkAt(0, y),
+    inkAt(margin.width - 1, y),
+  ]);
+  expect(sides.flat().every((ink) => ink === 0)).toBe(true);
 });

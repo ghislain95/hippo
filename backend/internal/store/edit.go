@@ -45,6 +45,9 @@ type ItemEdit struct {
 	SecondaryCategoryIDs *[]int64
 	// Tags are the item's tags by name, already normalised and distinct; empty removes them.
 	Tags *[]string
+	// Title is the title of the user, on one line and never empty, cleaned by the caller; cleared, Hippo's is
+	// put back, and so it is by a title that says the same (RG-163).
+	Title Change[string]
 	// IsPinned pins or unpins the item (RG-77).
 	IsPinned *bool
 	// Annotations are trimmed by the caller; cleared, none (RG-78).
@@ -58,9 +61,9 @@ type ItemEdit struct {
 	RebaseNote func(stored *string, now time.Time) *string
 	// IsPrivate changes the privacy flag (RG-14).
 	IsPrivate *bool
-	// ProvisionalTitle computes the title of an item never analysed from its kind, its new
-	// note and its creation date (RG-26); false keeps the current title. Called only when the
-	// note changes and analyzed_at is NULL; nil keeps the title.
+	// ProvisionalTitle computes the title that Hippo gives to an item never analysed from its kind, its
+	// new note and its creation date (RG-26); false keeps the current one. Called only when the note
+	// changes and analyzed_at is NULL; nil keeps the title. That of the user stays (RG-163).
 	ProvisionalTitle func(kind string, note *string, createdAt time.Time) (string, bool)
 	// SaysAddition tells whether note, the new one, still says added, what former, the one it replaces, added
 	// to the content (Item.NoteAdded): else the edit empties it (RG-155, capture-note design D7). Called only
@@ -84,18 +87,19 @@ func (e ItemEdit) keepsAddition(added string, former, note *string) bool {
 }
 
 // Fields of user_edited this edit may add, in the order they are added (RG-60).
-var editedOrder = []string{editedContentType, editedCategory, editedTags}
+var editedOrder = []string{editedContentType, editedCategory, editedTags, editedTitle}
 
 // EditItem applies edit to the live item itemID of userID in one write transaction, all or
 // nothing (edit-and-delete design D2). It returns ErrNotFound for an unknown, deleted or another
 // user's item; ErrUnknownContentType, ErrUnknownCategory, ErrNoMainCategory or ErrEmptyNote for a
-// refused member; nothing is written then. A content type, category or tag set different from the
-// current one adds content_type, category or tags to user_edited once, the current value sent again
+// refused member; nothing is written then. A content type, category, tag set or title different from the
+// current one adds content_type, category, tags or title to user_edited once, the current value sent again
 // adds nothing (RG-60, decision Q1); tags and other categories compare as a set, and the main
 // category and the others are one value, category (ADR-0052, filing.after). Missing tags are
-// created, each with its own change_seq, only when the set changes. A body that changes nothing writes nothing;
+// created, each with its own change_seq, only when the set changes. The title of Hippo is kept beside the one
+// of the user; put back, title leaves user_edited (RG-163, planTitle). A body that changes nothing writes nothing;
 // otherwise the item gets one new change_seq and updated_at. When the note changes and the item
-// was never analysed, its title is recomputed by edit.ProvisionalTitle (RG-26); when it no longer says
+// was never analysed, the title of Hippo is recomputed by edit.ProvisionalTitle (RG-26); when it no longer says
 // what it added, by edit.SaysAddition, that text is emptied with it (RG-155), and each request it no longer
 // makes, by edit.StillAsks, is cancelled (RG-158). Checking Privé
 // cancels a queued reanalysis, as SetPrivate does (RG-14, design D6 of analyze-and-retry). Nothing
@@ -136,12 +140,15 @@ func (s *Store) EditItem(ctx context.Context, userID, itemID string, edit ItemEd
 	// transaction, the tag one reading the row already written. Every editable column is
 	// written with its final value, unchanged ones with the value read above.
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE items SET type_id = ?, category_id = ?, is_pinned = ?, annotations = ?, title = ?,
-		   `+replaceNote+`note_added = ?, is_private = ?, user_edited = ?, updated_at = ?, change_seq = ?
+		`UPDATE items SET type_id = ?, category_id = ?, is_pinned = ?, annotations = ?,
+		   `+setHippoTitle+replaceNote+`note_added = ?, is_private = ?, user_edited = ?, updated_at = ?, change_seq = ?
 		 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`,
-		plan.typeID, plan.filing.main, boolInt(plan.isPinned), plan.annotations, plan.title,
+		plan.typeID, plan.filing.main, boolInt(plan.isPinned), plan.annotations, plan.hippoTitle, plan.hippoTitle,
 		plan.userNote, plan.userNote, plan.userNote, plan.noteAdded,
 		boolInt(plan.isPrivate), plan.userEdited, date, seq, userID, itemID); err != nil {
+		return Item{}, fmt.Errorf("edit item: %w", err)
+	}
+	if err := writeTitle(ctx, tx, userID, itemID, plan.title, edit.Title.Value); err != nil {
 		return Item{}, fmt.Errorf("edit item: %w", err)
 	}
 	if plan.tags != nil {
@@ -195,7 +202,8 @@ type editPlan struct {
 	userNote       *string
 	noteChanges    bool
 	noteAdded      *string
-	title          string
+	hippoTitle     *string // the title that the changed note gives, nil for none
+	title          titleChange
 	isPrivate      bool
 	userEdited     string // JSON array
 	tags           *[]string
@@ -215,7 +223,7 @@ func planEdit(ctx context.Context, tx *sql.Tx, item Item, edit ItemEdit, now tim
 	}
 	plan := editPlan{
 		typeID: typeID, filing: filingOf(item), isPinned: item.IsPinned, annotations: item.Annotations,
-		userNote: item.UserNote, noteAdded: item.NoteAdded, title: item.Title, isPrivate: item.IsPrivate,
+		userNote: item.UserNote, noteAdded: item.NoteAdded, isPrivate: item.IsPrivate,
 	}
 	edited := map[string]bool{}
 
@@ -269,7 +277,7 @@ func planEdit(ctx context.Context, tx *sql.Tx, item Item, edit ItemEdit, now tim
 			}
 			if item.AnalyzedAt == nil && edit.ProvisionalTitle != nil {
 				if title, ok := edit.ProvisionalTitle(item.Kind, note, item.CreatedAt); ok {
-					plan.title = title
+					plan.hippoTitle = &title
 				}
 			}
 		}
@@ -280,6 +288,14 @@ func planEdit(ctx context.Context, tx *sql.Tx, item Item, edit ItemEdit, now tim
 	}
 
 	userEdited := slices.Clone(item.UserEdited)
+	switch plan.title = planTitle(item, edit.Title, plan.hippoTitle); plan.title {
+	case titleByUser:
+		edited[editedTitle] = true
+	case titleBack:
+		plan.changed = true
+		userEdited = slices.DeleteFunc(userEdited, func(field string) bool { return field == editedTitle })
+	case titleKept:
+	}
 	for _, field := range editedOrder {
 		if edited[field] {
 			plan.changed = true

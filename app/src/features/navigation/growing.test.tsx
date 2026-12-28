@@ -276,5 +276,13 @@ describe('Pulling the list syncs', () => {
     await press(cardOf('Élément 1'));
     await settle();
     expect(closeFrom()).toEqual([null, { maxX: 32 }]);
+    // While its title is lifted, a finger that goes down over it closes nothing.
+    const lifts = (name: string) =>
+      press(inTop('today').getByRole('button', { name, includeHiddenElements: true }));
+    await press(within(inTop('today').getByTestId('fiche-header')).getByText('Élément 1'));
+    expect(closeFrom()).toEqual([{ maxX: 32 }, { maxX: 32 }]);
+    await lifts('Fermer');
+    await settle();
+    expect(closeFrom()).toEqual([null, { maxX: 32 }]);
   });
 });

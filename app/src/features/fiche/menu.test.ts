@@ -8,8 +8,8 @@ const item = (overrides: Partial<Item> = {}) =>
 const keys = (overrides: Partial<Item>, offline = false) =>
   ficheActions({ item: item(overrides), offline }).map((action) => action.key);
 
-const ALL = ['pin', 'annotate', 'note', 'read', 'correct', 'retry', 'analyze', 'delete'];
-const WITHOUT_ANALYSIS = ['pin', 'annotate', 'note', 'read', 'correct', 'delete'];
+const ALL = ['pin', 'annotate', 'note', 'read', 'title', 'correct', 'retry', 'analyze', 'delete'];
+const WITHOUT_ANALYSIS = ['pin', 'annotate', 'note', 'read', 'title', 'correct', 'delete'];
 
 describe('ficheActions, the menu of a fiche (design D13)', () => {
   test('an analysed public item offers every action, in order, with its texts', () => {
@@ -43,6 +43,14 @@ describe('ficheActions, the menu of a fiche (design D13)', () => {
         title: 'Marquer comme lu',
         subtitle: null,
         icon: 'checkmark.circle',
+        destructive: false,
+        disabled: false,
+      },
+      {
+        key: 'title',
+        title: 'Modifier le titre',
+        subtitle: null,
+        icon: 'character.cursor.ibeam',
         destructive: false,
         disabled: false,
       },
@@ -118,6 +126,7 @@ describe('ficheActions, the menu of a fiche (design D13)', () => {
       'note',
       'read',
       'stopResuming',
+      'title',
       'correct',
       'retry',
       'analyze',
@@ -166,6 +175,7 @@ describe('ficheActions, the menu of a fiche (design D13)', () => {
       ['annotate', false, null],
       ['note', false, null],
       ['read', false, null],
+      ['title', false, null],
       ['correct', false, null],
       ['retry', true, 'Disponible avec le réseau'],
       ['analyze', true, 'Disponible avec le réseau'],

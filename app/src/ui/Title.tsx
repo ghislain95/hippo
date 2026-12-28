@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState, type ComponentProps, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View, type TextStyle } from 'react-native';
 import Animated, { useAnimatedStyle, type CSSAnimationProperties } from 'react-native-reanimated';
 
 import { useEntranceName } from './motion/EntranceScope';
@@ -60,26 +60,35 @@ function useAccentRoom(size: TextProps['size']): number {
   return ACCENT_ROOM * titleSizes[size] * fontScale;
 }
 
-/** `framed`: what is around it takes its margin. */
-function TitleText({ size, style, framed = false, ...props }: TextProps & { framed?: boolean }) {
+/** How the text of a title is drawn. */
+function useTitleText(size: TextProps['size']) {
   const theme = useTheme();
   const fontSize = theme.titleSizes[size];
   // iOS draws in the padding too; the margin takes it back, so that the title keeps its place.
   const room = useAccentRoom(size);
+  return {
+    fontFamily: theme.fonts.title,
+    fontSize,
+    lineHeight: LINE * fontSize,
+    paddingTop: room,
+    marginTop: -room,
+  };
+}
+
+/** The same with its weight and its colour: for a field that has the words of a title at their place. */
+export function useTitleStyle(size: TextProps['size']): TextStyle {
+  const { colors } = useTheme();
+  return { ...useTitleText(size), fontWeight: '700', color: colors.text };
+}
+
+/** `framed`: what is around it takes its margin. */
+function TitleText({ size, style, framed = false, ...props }: TextProps & { framed?: boolean }) {
+  const { marginTop, ...title } = useTitleText(size);
   return (
     <ThemedText
       {...props}
       weight="bold"
-      style={StyleSheet.compose(
-        {
-          fontFamily: theme.fonts.title,
-          fontSize,
-          lineHeight: LINE * fontSize,
-          paddingTop: room,
-          ...(framed ? {} : { marginTop: -room }),
-        },
-        style,
-      )}
+      style={StyleSheet.compose(framed ? title : { ...title, marginTop }, style)}
     />
   );
 }

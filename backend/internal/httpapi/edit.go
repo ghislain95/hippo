@@ -55,6 +55,7 @@ func patchFromBody(body ItemPatch) editing.Patch {
 		CategoryID:           changeOf(body.CategoryId),
 		SecondaryCategoryIDs: body.SecondaryCategoryIds,
 		Tags:                 body.Tags,
+		Title:                changeOf(body.Title),
 		IsPinned:             body.IsPinned,
 		Annotations:          changeOf(body.Annotations),
 		UserNote:             changeOf(body.UserNote),

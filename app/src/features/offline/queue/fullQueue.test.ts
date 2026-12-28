@@ -30,7 +30,11 @@ import {
   tempFolder,
 } from '@/features/offline/__fixtures__/harness';
 import { faultyDb } from '@/features/offline/__fixtures__/faultyDb';
-import { createQueueVersion6, FORMER_QUEUES } from '@/features/offline/__fixtures__/olderQueue';
+import {
+  createQueueVersion6,
+  createQueueVersion7,
+  FORMER_QUEUES,
+} from '@/features/offline/__fixtures__/olderQueue';
 import { imageFileName } from '@/features/offline/captures';
 import type { CacheDb } from '@/features/offline/db/CacheDb';
 import { openQueueInCaches } from '@/features/offline/db/openQueueInCaches';
@@ -244,6 +248,34 @@ describe('The queue keeps what waits when it learns the note', () => {
       );
     await expect(row('user_note')).rejects.toThrow(/UNIQUE/);
     await expect(row('unknown')).rejects.toThrow(/CHECK/);
+  });
+
+  test('Writes that waited before the title are still there', async () => {
+    const folder = tempFolder();
+    const item = analysed('Pain sans pétrissage');
+    const older = await createQueueVersion7(folder, FINGERPRINT);
+    const former = new WriteQueue(older);
+    await former.setPinned(item.id, true, 1);
+    await former.setUserNote(item.id, { text: 'Avec le four.', from: null }, 2);
+    await former.recordPosition(item.id, 0.42, ANALYZED_AT, 3);
+    const before = await former.pending();
+    await expect(former.setTitle(item.id, 'Trop tôt', 4)).rejects.toThrow(/CHECK/);
+    await older.close();
+
+    const h = await setUp(folder);
+    await h.queue.setTitle(item.id, 'Le pain du dimanche', 5);
+
+    expect((await h.queue.pending()).slice(0, -1)).toEqual(before);
+    h.server.fallback = () => answers.page(lastPage({ items: [item] }, 'T1'));
+    h.writes.fallback = accepting;
+    await h.engine.sync();
+    await h.engine.idle();
+    expect(h.writes.requests.map(({ body }) => body)).toEqual([
+      { is_pinned: true },
+      { user_note: 'Avec le four.', user_note_bases: [null] },
+      { read_progress: 0.42 },
+      { title: 'Le pain du dimanche' },
+    ]);
   });
 
   test('a queue whose writes have all left takes new ones', async () => {

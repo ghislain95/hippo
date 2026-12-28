@@ -12,7 +12,7 @@ import (
 // built again.
 var ErrTitleWithdrawn = errors.New("the title of an item may no longer leave")
 
-// ShownItem is an item whose title the référentiel shows.
+// ShownItem is an item whose title the référentiel shows: the one Hippo gave (hippoTitle).
 type ShownItem struct {
 	ID, Title string
 }
@@ -35,7 +35,7 @@ const mayLeave = `is_private = 0 AND link_only = 0 AND deleted_at IS NULL`
 func (s *Store) FiledItems(ctx context.Context, userID string, shown int) (map[int64]FiledItems, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT category_id, total, id, title FROM (
-		   SELECT category_id, id, title, COUNT(*) OVER (PARTITION BY category_id) AS total,
+		   SELECT category_id, id, `+hippoTitle+` AS title, COUNT(*) OVER (PARTITION BY category_id) AS total,
 		          ROW_NUMBER() OVER (PARTITION BY category_id ORDER BY
 		            EXISTS (SELECT 1 FROM json_each(items.user_edited) WHERE value = '`+editedCategory+`') DESC,
 		            analyzed_at DESC, id) AS place

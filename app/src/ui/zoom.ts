@@ -125,14 +125,15 @@ const FROM_EDGE = { unstable_dismissalBoundsRect: { maxX: 32 } };
  * edge only, and a pull is left to the list. Nothing after a push. A frame late: expo-router 58.1.2
  * loses what is asked at the first drawing, before it knows that the screen grew. A leaf, after the
  * list: its context is another object at each drawing, and a screen that also gives options to its native
- * bar would draw itself without end.
+ * bar would draw itself without end. `asked` false: a finger closes it from anywhere, as any screen that
+ * grew.
  */
-export function ClosesFromEdge(): null {
+export function ClosesFromEdge({ asked = true }: { asked?: boolean }): null {
   const [drawn, setDrawn] = useState(false);
   useEffect(() => {
     const frame = requestAnimationFrame(() => setDrawn(true));
     return () => cancelAnimationFrame(frame);
   }, []);
-  usePreventZoomTransitionDismissal(drawn ? FROM_EDGE : undefined);
+  usePreventZoomTransitionDismissal(drawn && asked ? FROM_EDGE : undefined);
   return null;
 }

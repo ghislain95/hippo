@@ -7,9 +7,11 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
 	"github.com/ghislain95/hippo/backend/internal/capture"
+	"github.com/ghislain95/hippo/backend/internal/extraction"
 	"github.com/ghislain95/hippo/backend/internal/naming"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
@@ -38,6 +40,7 @@ type Patch struct {
 	CategoryID           store.Change[int64]
 	SecondaryCategoryIDs *[]int64
 	Tags                 *[]string
+	Title                store.Change[string]
 	IsPinned             *bool
 	Annotations          store.Change[string]
 	UserNote             store.Change[string]
@@ -58,6 +61,7 @@ func (p Patch) members() []string {
 		{"category_id", p.CategoryID.Set},
 		{"secondary_category_ids", p.SecondaryCategoryIDs != nil},
 		{"tags", p.Tags != nil},
+		{"title", p.Title.Set},
 		{"is_pinned", p.IsPinned != nil},
 		{"annotations", p.Annotations.Set},
 		{"user_note", p.UserNote.Set},
@@ -74,14 +78,15 @@ func (p Patch) members() []string {
 // Edit applies p to the item itemID of userID, all or nothing (E4-03, edit-and-delete design
 // D2, D4), and returns the item as stored. The shape is checked first (*ValidationError: no
 // member, no base, too many, or one without a note, malformed content type key, too many other categories
-// or an id below 1 among them), then the tags (ErrInvalidTag, ErrTooManyTags); the annotations and the note
+// or an id below 1 among them, a title blank or longer than extraction.MaxTitleLength once on one line,
+// RG-163), then the tags (ErrInvalidTag, ErrTooManyTags); the annotations and the note
 // are trimmed, blank clearing them (RG-09, RG-78). The store refuses an unknown item (store.ErrNotFound),
 // content type (store.ErrUnknownContentType) or category (store.ErrUnknownCategory), other categories
 // without a main one (store.ErrNoMainCategory) and a note emptied (ErrEmptyNote), and records the
 // corrections (RG-60). With the notes it may have been written from, a new note keeps after it what sharing the link
 // again added since (RG-04, capture.RebaseNote). Until the item is first analysed, a new
-// note recomputes its provisional title (RG-26). A new note that no longer says what the former one added,
-// or that loses a word of it, takes it away (RG-155). Nothing is queued for analysis (RG-63).
+// note recomputes the provisional title of Hippo (RG-26), never the one of the user (RG-163). A new note
+// that no longer says what the former one added, or that loses a word of it, takes it away (RG-155). Nothing is queued for analysis (RG-63).
 func (s *Service) Edit(ctx context.Context, userID, itemID string, p Patch) (store.Item, error) {
 	members := p.members()
 	if len(members) == 0 {
@@ -107,10 +112,18 @@ func (s *Service) Edit(ctx context.Context, userID, itemID string, p Patch) (sto
 			return store.Item{}, &ValidationError{Field: "secondary_category_ids", Reason: "an id below 1"}
 		}
 	}
+	if p.Title.Value != nil {
+		title := strings.Join(strings.Fields(*p.Title.Value), " ")
+		if n := utf8.RuneCountInString(title); n == 0 || n > extraction.MaxTitleLength {
+			return store.Item{}, &ValidationError{Field: "title", Reason: "blank, or too long"}
+		}
+		p.Title.Value = &title
+	}
 	edit := store.ItemEdit{
 		ContentType:          p.ContentType,
 		CategoryID:           p.CategoryID,
 		SecondaryCategoryIDs: p.SecondaryCategoryIDs,
+		Title:                p.Title,
 		IsPinned:             p.IsPinned,
 		Annotations:          trimmed(p.Annotations),
 		UserNote:             trimmed(p.UserNote),

@@ -45,6 +45,7 @@ describe('WriteQueue, the queuing rules (design D3)', () => {
     await queue.setContentType(A, 'tutorial', 4);
     await queue.setTags(A, ['go', 'java'], 5);
     await queue.setUserNote(A, { text: 'Cherche le prix.', from: null }, 6);
+    await queue.setTitle(A, 'Le pain du dimanche', 7);
 
     expect(await rows(queue)).toEqual([
       ['A', 'pin', { is_pinned: true }],
@@ -53,6 +54,7 @@ describe('WriteQueue, the queuing rules (design D3)', () => {
       ['A', 'content_type', { content_type: 'tutorial' }],
       ['A', 'tags', { tags: ['go', 'java'] }],
       ['A', 'user_note', { user_note: 'Cherche le prix.', user_note_bases: [null] }],
+      ['A', 'title', { title: 'Le pain du dimanche' }],
     ]);
     const [pin] = await queue.pending();
     expect(pin).toMatchObject({ itemId: A, writtenMs: 1, acceptedMs: null, analyzedAt: null });
@@ -117,6 +119,21 @@ describe('WriteQueue, the queuing rules (design D3)', () => {
     await queue.forceReadStatus(A, 'to_read', 3);
 
     expect(await rows(queue)).toEqual([['A', 'unread', { read_status: 'to_read' }]]);
+  });
+
+  test('a title is written on one line, and the last one alone waits', async () => {
+    const queue = await newQueue();
+    await queue.setTitle(A, '  Le pain\n\tdu\u00a0 dimanche ', 1);
+    await queue.setTitle(B, 'À lire', 2);
+    expect(await rows(queue, A)).toEqual([['A', 'title', { title: 'Le pain du dimanche' }]]);
+
+    // Hippo's put back: told as such, not as nothing to do.
+    await queue.setTitle(A, null, 3);
+
+    expect(await rows(queue)).toEqual([
+      ['B', 'title', { title: 'À lire' }],
+      ['A', 'title', { title: null }],
+    ]);
   });
 
   test('a position after Non lu is a second row', async () => {

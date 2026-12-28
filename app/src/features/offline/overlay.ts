@@ -6,6 +6,7 @@ import { answeredAlone } from '@/features/offline/noteRequests';
 import type { QueuedWrite } from '@/features/offline/queue/WriteQueue';
 import { nextReading, type ReadingState, type ReadingWrite } from '@/features/offline/reading';
 import { tablesOf, type CopyTarget } from '@/features/offline/schema';
+import { cleanTitle } from '@/features/offline/titleText';
 
 type Item = components['schemas']['Item'];
 
@@ -14,7 +15,7 @@ export type Overlay = { shown: Item; extraTagNames: string[] };
 
 /**
  * The server's item with its writes of the queue applied in `seq` order, pending and accepted
- * alike (item-fiche design D5): pin, annotations, capture note with what it added and, cleared, what it
+ * alike (item-fiche design D5): title, pin, annotations, capture note with what it added and, cleared, what it
  * asked, categories, type, tags (each name to the id of the copy's tag of that exact name, a name without
  * tag kept apart), and the reading as the server will compute it (RG-75, `nextReading`), dated when the
  * write was made. A position measured on another fiche than the item's (another analysis date) is ignored
@@ -30,6 +31,11 @@ export function overlayItem(
   const own = writes.filter((write) => write.itemId === item.id).sort((a, b) => a.seq - b.seq);
   for (const write of own) {
     switch (write.kind) {
+      case 'title':
+        if (write.body.title !== undefined) {
+          applyTitle(shown, write.body.title);
+        }
+        break;
       case 'pin':
         if (write.body.is_pinned !== undefined) {
           shown.is_pinned = write.body.is_pinned;
@@ -102,6 +108,30 @@ export function overlayItem(
     }
   }
   return { shown, extraTagNames };
+}
+
+/**
+ * A title written, or Hippo's put back, as the server does it (item-title design D2): the one of Hippo
+ * written again puts it back, and null changes nothing where it is already there. Two titles that say the
+ * same are the same, whatever their spaces: the one of Hippo may hold several in a row.
+ */
+function applyTitle(item: Item, title: string | null): void {
+  // Absent from an item an older server answered: its title is Hippo's.
+  const own = (item.given_title as string | null | undefined) ?? null;
+  const given = own ?? item.title;
+  const others = item.user_edited.filter((field) => field !== 'title');
+  if (title !== null && cleanTitle(title) !== cleanTitle(given)) {
+    if (cleanTitle(title) === cleanTitle(item.title)) {
+      return;
+    }
+    item.title = title;
+    item.given_title = given;
+    item.user_edited = [...others, 'title'];
+  } else if (own !== null) {
+    item.title = own;
+    item.given_title = null;
+    item.user_edited = others;
+  }
 }
 
 /**

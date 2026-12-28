@@ -24,6 +24,7 @@ Regarder les images avant de committer : aucun bord coupé, l'œil à sa place, 
 | `dive-line-end.svg` | Sa fin : la même courbe jusqu'au milieu du fond, puis ce qui passe sous la mascotte endormie                                                                                                    |
 | `ink-thread.svg`    | Le fil d'encre, entre deux blocs d'Aujourd'hui : la même courbe (`crossing`), dans un intervalle de 72 points. L'appli l'étire et la retourne un bloc sur deux.                                 |
 | `ink-stroke.svg`    | Le trait d'encre, sous le titre d'un bloc : des vaguelettes régulières, 70 points sur 9. Son point est posé par l'appli                                                                         |
+| `margin-stroke.svg` | Le trait dans la marge de ce que l'utilisateur a écrit, de haut en bas. L'appli l'étire à la hauteur du texte (`MarginStroke`).                                                                 |
 | `story-thread.svg`  | Le fil des matins d'une nouvelle suivie : 14 pas de 24 points, un par jour. Il croise son milieu à chaque pas, là où l'appli pose un point (`StoryThread`).                                     |
 | `patterns.mjs`      | Les courbes des motifs, calculées à partir d'un nombre                                                                                                                                          |
 | `icon/*.svg`        | L'icône (claire, sombre, teintée), 1 024 pixels, et le dessin du lancement, large de 440 points comme le plus large iPhone : 1 320 pixels                                                       |
@@ -45,4 +46,5 @@ Un dessin d'une seule couleur (lignes, vagues, motifs) est un **masque** : sa co
 - **Le fil d'encre** : sa courbe ne change pas sans `crossing`, ni sa taille, son trait et ses deux bouts sans `THREAD` (`app/src/ui/motion/thread.ts`). `thread.test.js` les compare, et vérifie que le petit hippocampe sort tout entier de l'intervalle avant de passer derrière un bloc : à revoir si `SWIMMER` (`app/src/ui/art/ThreadMascot.tsx`) change.
 - **Le fil des matins** : ni son nombre de pas ni sa hauteur ne changent sans `STORY_THREAD` (`app/src/ui/art/StoryThread.tsx`). `storyThread.test.js` vérifie que l'encre passe sous chaque point, sans trou ni bord coupé.
 - **Le trait d'encre** : sa taille ne change pas sans `STROKE` (`app/src/ui/motion/stroke.ts`). `stroke.test.js` les compare, et vérifie que rien n'est coupé.
+- **Le trait de la marge** : sa largeur ne change pas sans `MARGIN_STROKE` (`app/src/ui/motion/stroke.ts`). `stroke.test.js` les compare, et vérifie qu'il n'a ni trou ni bord coupé.
 - **Un motif** : `SEEDS` dans `patterns.mjs`. Le changer change les courbes d'éléments déjà vus.

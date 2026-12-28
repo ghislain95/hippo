@@ -22,7 +22,7 @@ type DeletedCover struct{ ID, Path string }
 
 // DeleteItem deletes the item itemID of userID for good, in one write transaction (E4-05,
 // RG-79, edit-and-delete design D6). The row stays as a tombstone for the sync until the purge:
-// deleted_at and updated_at now, a new change_seq, every content column cleared (title, text,
+// deleted_at and updated_at now, a new change_seq, every content column cleared (both titles, text,
 // note, annotations, URL and normalised URL, extraction, fiche, classification, pin, date of the
 // last reading write, cost, question to search, comparisons, web supplement and its marks), the identity and the processing columns kept, so that a batch result
 // that comes back for it still finds a deleted row. Its tags, other categories, subjects, asset rows, cover,
@@ -79,7 +79,7 @@ func (s *Store) DeleteItem(ctx context.Context, userID, itemID string) (DeletedI
 		   screen_outcome = NULL, screen_at = NULL, screen_text = NULL, screen_shown = NULL, screen_model = NULL,
 		   screen_prompt_version = NULL, web_question = NULL, related_analyzed_at = NULL,
 		   web_supplement = NULL, web_text = '', web_searched_at = NULL, web_model = NULL, web_prompt_version = NULL,
-		   web_analyzed_at = NULL, web_removed = 0, note_left_out = NULL, note_added = NULL
+		   web_analyzed_at = NULL, web_removed = 0, note_left_out = NULL, note_added = NULL, given_title = NULL
 		 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`,
 		date, date, seq, userID, itemID); err != nil {
 		return DeletedItem{}, fmt.Errorf("delete item: %w", err)

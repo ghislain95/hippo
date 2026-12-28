@@ -49,13 +49,16 @@ import { StateMessage } from '@/ui/StateMessage';
 import { useWithoutTabs } from '@/ui/tabBar';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import { ClosesFromEdge } from '@/ui/zoom';
 
 import { AnalysisState } from './AnalysisState';
 import { AnchorsContext, useAnchors } from './Anchor';
 import { Annotations } from './Annotations';
 import { annotationsHref } from './AnnotationsSheet';
 import { BarTitle } from './BarTitle';
-import { countOf } from './contents';
+import { countOf, TOP } from './contents';
+import { frameIn } from './editing/place';
+import { barIsAway, useLift } from './editing/useLift';
 import { FicheFooter } from './FicheFooter';
 import { FinishButton } from './FinishButton';
 import { FicheMenu, type FicheMenuProps } from './FicheMenu';
@@ -64,7 +67,7 @@ import { FicheNotices } from './FicheNotices';
 import { FichePeek, type InkPlace } from './FichePeek';
 import { ItemImage } from './ItemImage';
 import { ItemText } from './ItemText';
-import { TitleActionsContext } from './ItemTitle';
+import { TitleActionsContext, TitleChangeContext } from './ItemTitle';
 import { createLive, type Live } from './live';
 import { ficheActions, type FicheActionKey } from './menu';
 import { analysisStateOf, noticesOf } from './notices';
@@ -95,6 +98,7 @@ import {
   readingTexts,
   resumeLabel,
 } from './texts';
+import { TitleLayer } from './TitleLayer';
 import { transcriptHref } from './TranscriptSheet';
 import { useContents } from './useContents';
 import { useContentsOf } from './useContentsOf';
@@ -105,6 +109,7 @@ import { useFicheEntry } from '@/features/offline/useFicheEntry';
 import { usePeek } from './usePeek';
 import { useReadingPosition, type Reading } from './useReadingPosition';
 import { useSteadyCover, type FicheTop } from './useSteadyCover';
+import { useTitleChange } from './useTitleChange';
 import { WebSupplement } from './WebSupplement';
 
 /** What a bar laid at the bottom of the fiche is given. */
@@ -116,6 +121,8 @@ export type FicheBarProps = {
   fixed: boolean;
   /** Fixed, what stands at its right: the reading bar, round; null without one. */
   aside: ReactNode;
+  /** Fixed, it has left the fiche, which stays (`FloatingBar`): a passage of it is being written. */
+  gone: boolean;
   /** Fixed, its height, as `FloatingBar` tells it: left free under the fiche, it is not seen. */
   onHeight: (height: number) => void;
   /** Fixed, where its button in ink is, at each layout: the mascot comes from behind it. */
@@ -137,8 +144,9 @@ type Props = {
  * what was found on the web, the user's other fiches, what they noted, the original and the transcript,
  * « Et maintenant ? », the sources of a reel, and the cost. Floating at its bottom: the reading bar and
  * « J'ai lu », or `bar` with the reading bar, round, beside its buttons, and above them the offer to
- * resume. With large texts `bar` ends the fiche instead, and the reading bar is round in a corner. A fiche
- * without a reading bar has its progress under the native bar.
+ * resume. Over all of it, the title being written (`TitleLayer`). With large texts `bar` ends the fiche
+ * instead, and the reading bar is round in a corner. A fiche without a reading bar has its progress under the
+ * native bar.
  */
 export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
   /** It goes back into its card: what is under it has its tabs. */
@@ -191,11 +199,24 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
     beforeScroll: reveals.settle,
   });
   const actions = useFicheActions(id, position.stop);
-  const { place: mascot, behind, jump } = usePeek(position);
+  const anchors = useAnchors();
+  /** The passage lifted from the fiche by a touch, its title for now, drawn by the layer over it (RG-163). */
+  const lift = useLift(
+    useCallback((key: string) => frameIn(scrollRef.current, anchors.titleOf(key)), [anchors]),
+  );
+  const { lifted } = lift;
+  /** What the layer writes over: words typed are not lost with a copy that does not answer for a moment. */
+  const [held, setHeld] = useState(item);
+  if (item !== null && item !== held) {
+    setHeld(item);
+  }
+  const barGone = barIsAway(lifted);
+  const { place: mascot, behind, jump } = usePeek(position, lifted?.wrote === true);
   /** Not a state: the mascot alone is drawn again for it. */
   const [ink] = useState(() => createLive<InkPlace | null>(null));
   const finish = useFinished(id, position, jump);
   const writes = useItemWrites();
+  const titleChange = useTitleChange(item, writes, lift, anchors);
   const router = useRouter();
   const titleBottom = useRef<number | null>(null);
   const [titlePassed] = useState(() => createLive(false));
@@ -225,7 +246,6 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
     [keepReading, router],
   );
 
-  const anchors = useAnchors();
   const { here, open, track, serve, forget } = useContents(
     id,
     { contents, on: analyzedAt },
@@ -253,6 +273,7 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
       : [{ key: 'resume', title: resumeLabel(position.offer), onPress: position.acceptOffer }]),
     ...(count === null ? [] : [{ key: 'contents', title: contentsTexts.title, onPress: open }]),
     ...(finishes ? [{ key: 'finish', title: endTexts.read, onPress: finish }] : []),
+    { key: 'title', title: menuTexts.title, onPress: () => lift.write(TOP) },
   ];
   // A corner, not a band: its height is left free under the content, and still counts as seen.
   const inCorner = barFixed ? null : readingBar;
@@ -294,6 +315,7 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
         itemId={id}
         fixed={barFixed}
         aside={barFixed ? readingBar : null}
+        gone={barGone}
         onCorrect={() => openSheet(correctHref(id))}
         onHeight={setBottomBarHeight}
         onInk={ink.set}
@@ -330,6 +352,7 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
       read: changeRead,
       // The position is still recorded while the fiche is open: a read item stays read (RG-75).
       stopResuming: () => void writes.forceReadStatus(id, 'read').catch(ignore),
+      title: () => lift.write(TOP),
       correct: () => openSheet(correctHref(id)),
       retry: actions.retry,
       analyze: actions.analyze,
@@ -347,7 +370,8 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
   return (
     <>
       <BarTitle title={item?.title ?? ''} passed={titlePassed} />
-      {menu === null ? null : <FicheMenu pin={menu.pin} actions={menu.actions} />}
+      {/* While one writes, nothing else is done to the fiche. */}
+      {menu === null || barGone ? null : <FicheMenu pin={menu.pin} actions={menu.actions} />}
       <Animated.ScrollView
         ref={followedRef}
         testID="fiche-scroll"
@@ -394,35 +418,37 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
           <CopyGate gate={gate} />
         ) : entry !== null ? (
           <AnchorsContext.Provider value={anchors}>
-            <TitleActionsContext.Provider value={titleActions}>
-              {/* None in a fiche already read: its sections listen to no scroll. */}
-              <RevealScope value={plays === true ? reveals : null}>
-                <StrokeScope page={plays === true ? page : null}>
-                  <InkScope position={plays === true ? scrolled : null}>
-                    {/* From the review, the zoom of iOS brings the first screen. */}
-                    <EntranceScope
-                      plays={plays === true && Bar === undefined}
-                      entrance="firstReading"
-                    >
-                      <FicheContent
-                        entry={entry}
-                        image={image}
-                        cover={cover}
-                        scrolled={scrolled}
-                        coverStretches={Bar === undefined && !zoomed}
-                        offline={fiche.offline}
-                        actions={actions}
-                        endActions={finishes ? endActions : null}
-                        onOpenSheet={openSheet}
-                        percent={position.percent}
-                        onHeaderLayout={onHeaderLayout}
-                        onTemplateLayout={onTemplateLayout}
-                      />
-                    </EntranceScope>
-                  </InkScope>
-                </StrokeScope>
-              </RevealScope>
-            </TitleActionsContext.Provider>
+            <TitleChangeContext.Provider value={titleChange.title}>
+              <TitleActionsContext.Provider value={titleActions}>
+                {/* None in a fiche already read: its sections listen to no scroll. */}
+                <RevealScope value={plays === true ? reveals : null}>
+                  <StrokeScope page={plays === true ? page : null}>
+                    <InkScope position={plays === true ? scrolled : null}>
+                      {/* From the review, the zoom of iOS brings the first screen. */}
+                      <EntranceScope
+                        plays={plays === true && Bar === undefined}
+                        entrance="firstReading"
+                      >
+                        <FicheContent
+                          entry={entry}
+                          image={image}
+                          cover={cover}
+                          scrolled={scrolled}
+                          coverStretches={Bar === undefined && !zoomed}
+                          offline={fiche.offline}
+                          actions={actions}
+                          endActions={finishes ? endActions : null}
+                          onOpenSheet={openSheet}
+                          percent={position.percent}
+                          onHeaderLayout={onHeaderLayout}
+                          onTemplateLayout={onTemplateLayout}
+                        />
+                      </EntranceScope>
+                    </InkScope>
+                  </StrokeScope>
+                </RevealScope>
+              </TitleActionsContext.Provider>
+            </TitleChangeContext.Provider>
           </AnchorsContext.Provider>
         ) : fiche.settled ? (
           // The message has its own sides: with those of the page too, « bibliothèque. » would be cut at
@@ -434,9 +460,9 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
         {barFixed ? null : bottomBar}
       </Animated.ScrollView>
       {/* After the scroll view, which the native screen looks for first. */}
-      {floats ? <PageFade height={covered} /> : null}
+      {floats ? <PageFade height={covered} gone={barGone} /> : null}
       {/* Before the bars, that it comes up from behind. */}
-      <FichePeek place={mascot} behind={behind} over={covered} ink={ink} />
+      <FichePeek place={mascot} behind={behind} over={covered} ink={ink} gone={barGone} />
       {count === null ? (
         <ReadingProgress
           percent={position.percent}
@@ -463,6 +489,7 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
       ) : readingBar === null && !finishes ? null : (
         <FloatingBar
           testID={readingBar === null ? 'fiche-finish-bar' : 'fiche-reading-bar'}
+          gone={barGone}
           onHeight={setBottomBarHeight}
         >
           {readingBar}
@@ -471,6 +498,20 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
           ) : null}
         </FloatingBar>
       )}
+      {/* Over all of it: what it lifts is drawn in its place, and the rest fades. */}
+      {held === null || lifted === null ? null : (
+        <TitleLayer
+          key={lifted.run}
+          lift={lift}
+          lifted={lifted}
+          item={held}
+          change={titleChange}
+          top={barHeight}
+          mascotWaits={behind}
+        />
+      )}
+      {/* A finger that goes down over the layer closes nothing. */}
+      {zoomed ? <ClosesFromEdge asked={lifted !== null} /> : null}
       {/* Under one from the review, the tabs are away too. */}
       {zoomed && Bar === undefined ? <ClosingWatch onChange={setClosing} /> : null}
     </>

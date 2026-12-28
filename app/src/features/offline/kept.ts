@@ -177,6 +177,8 @@ export async function isUndoable(stores: Stores, item: Item, tagIds?: TagIds): P
     !isAnalysed(shown) &&
     !shown.is_private &&
     !shown.is_pinned &&
+    // Absent from an item an older server answered.
+    (shown.given_title ?? null) === null &&
     // Without a fiche, only the user gives a type.
     shown.content_type === null &&
     shown.category_id === null &&

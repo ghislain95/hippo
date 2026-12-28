@@ -17,11 +17,11 @@ type AnalysisQueueItem struct {
 	Kind             string
 	URL              *string // as captured
 	SiteName         *string
-	Title            string
+	Title            string // the one Hippo gave (hippoTitle): that of the user never leaves
 	ExtractionMode   *string
 	ContentTruncated bool
 	UserNote         *string
-	// TitleByAI tells that an analysis wrote the title, after reading the capture note of then: a word it
+	// TitleByAI tells that an analysis wrote Title, after reading the capture note of then: a word it
 	// alone holds may be the note's (RG-12).
 	TitleByAI         bool
 	IncompleteRetried bool // the response was cut once already: the cap is doubled (RG-36)
@@ -47,7 +47,7 @@ type AnalysisQueueItem struct {
 }
 
 // analysisItemColumns are the columns of an AnalysisQueueItem, read by scanAnalysisItem.
-const analysisItemColumns = `id, kind, url, site_name, title, extraction_mode, content_truncated, user_note, incomplete_retried,
+const analysisItemColumns = `id, kind, url, site_name, ` + hippoTitle + `, extraction_mode, content_truncated, user_note, incomplete_retried,
 	is_private, link_only, status, voice_outcome, screen_outcome, user_edited,
 	(SELECT t.key FROM content_types t WHERE t.id = items.type_id), category_id, analyzed_at IS NOT NULL`
 

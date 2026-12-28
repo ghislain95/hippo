@@ -1,7 +1,7 @@
 // What a scroll draws again (RG-41, RG-75, fiche-redesign design D7): the reading bar, the
 // percentage of the header, the title of the native bar; never a part of the fiche. And the whole
 // of a very long fiche, drawn at its opening.
-import { screen } from 'expo-router/testing-library';
+import { fireEvent, screen } from 'expo-router/testing-library';
 
 import { anAnalysedItem, genericExample, openFiche } from '@/features/fiche/__fixtures__/fiche';
 import { setFontScale } from '@/features/library/__fixtures__/entries';
@@ -11,7 +11,9 @@ import { writeAnswers } from '@/testing/fakeWrites';
 import {
   ficheProgress,
   layOutFiche,
+  moveKeyboard,
   press,
+  pressAlertButton,
   screenText,
   scrollFiche,
   settle,
@@ -116,6 +118,30 @@ describe('A scroll does not redraw the fiche', () => {
     expect(ficheProgress()).toBe(100);
     expect(screen.getByLabelText('Lu')).toBeVisible();
     expect(mockDrawn).not.toHaveBeenCalledWith(expect.stringMatching(/^Partie/));
+  });
+
+  test('Changing the title redraws no part of the fiche while one writes', async () => {
+    await setFontScale(1);
+    await openFiche([reading({ ...genericExample(), sections: sections(15) })], {
+      writes: (writes) => {
+        writes.networkOff = true;
+      },
+    });
+    await settle();
+    expect(mockDrawn).toHaveBeenCalledWith('Partie 15');
+    mockDrawn.mockClear();
+
+    await press(within(screen.getByTestId('fiche-header')).getByText('Conférence Go'));
+    await press(screen.getByRole('button', { name: 'Modifier' }));
+    await fireEvent.changeText(screen.getByLabelText('Titre'), 'Une conférence');
+    await moveKeyboard(336);
+    await press(screen.getByRole('button', { name: 'Annuler' }));
+    await pressAlertButton('Abandonner');
+    await settle();
+    await settle();
+
+    expect(screen.queryByTestId('passage-layer')).toBeNull();
+    expect(mockDrawn).not.toHaveBeenCalled();
   });
 
   test('A fiche of 40,000 characters is whole', async () => {
