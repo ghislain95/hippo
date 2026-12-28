@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { useState, type Ref } from 'react';
+import { StyleSheet, type ViewInstance } from 'react-native';
 
 import { ContextMenu, type MenuAction } from '@/ui/ContextMenu';
 import { useIndentation } from '@/ui/indentation';
@@ -14,7 +14,11 @@ type Props = RowContentProps & {
   testID?: string;
   label: string;
   onPress: () => void;
-  /** The gestures of the row: its context menu and its accessibility actions (explore design D4). */
+  ref?: Ref<ViewInstance>;
+  /**
+   * The gestures of the row: its context menu and its accessibility actions (explore design D4). Greyed
+   * while they are still to come.
+   */
   actions?: MenuAction[];
   /** The AI's reason, above the menu of a proposal. */
   menuTitle?: string;
@@ -26,14 +30,13 @@ type Props = RowContentProps & {
   accent?: boolean;
 };
 
-const NO_ACTION: MenuAction[] = [];
-
 /** A row of the shelves: a touch unfolds it or opens its list, a long press its gestures. */
 export function ShelfRow({
+  ref,
   testID,
   label,
   onPress,
-  actions = NO_ACTION,
+  actions,
   menuTitle,
   depth = 0,
   first = false,
@@ -51,6 +54,7 @@ export function ShelfRow({
   return (
     <ContextMenu actions={actions} title={menuTitle}>
       <Pressable
+        ref={ref}
         testID={testID}
         // `role`, not `accessibilityRole`: the link of the context menu passes `role="link"` to
         // the row, and a prop of the row itself wins over it.

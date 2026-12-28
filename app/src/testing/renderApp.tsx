@@ -153,12 +153,12 @@ jest.mock('@/ui/ContextMenu', () => {
   const { GrowingLink } = jest.requireActual<typeof import('./fakeZoom')>('./fakeZoom');
   return {
     ContextMenu: ({
-      actions,
+      actions = [],
       title,
       opens,
       children,
     }: {
-      actions: { title: string; disabled?: boolean; onPress: () => void }[];
+      actions?: { title: string; disabled?: boolean; onPress: () => void }[];
       title?: string;
       opens?: import('@/ui/zoom').Opening;
       children: ReactElement<Record<string, unknown>>;

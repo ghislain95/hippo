@@ -1,10 +1,17 @@
 import { Stack, useRouter } from 'expo-router';
-import { useRef } from 'react';
-import { ScrollView, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
+import { useEffect, useEffectEvent, useMemo, useRef } from 'react';
+import {
+  Keyboard,
+  ScrollView,
+  View,
+  type ScrollViewInstance,
+  type ViewInstance,
+} from 'react-native';
 
 import type { components } from '@/api/schema.gen';
 import { CopyGate } from '@/features/offline/CopyGate';
 import type { CategoryNode } from '@/features/offline/categoryTree';
+import type { Filing } from '@/features/offline/itemCategories';
 import { BarButton } from '@/ui/glass/BarButton';
 import { FloatingBar } from '@/ui/glass/FloatingBar';
 import { useBarHeight } from '@/ui/glass/measures';
@@ -20,18 +27,22 @@ import { useKeyboardHeight } from '@/ui/useKeyboardHeight';
 import { useRevealFocused } from '@/ui/useRevealFocused';
 
 import { findInTree } from '../categoryChanges';
+import { onCreated, type CreatedEvent } from '../createdEvents';
+import { placeOffered } from '../creation';
 import { categoriesOf } from '../filing';
 import { filingTexts, notFound, saveLabel } from '../filingTexts';
+import { useFlightPlace } from '../flight/flight';
 import { oneLine } from '../names';
+import { useIsShown } from '../useCloseSheet';
+import { CategoryChips } from './CategoryChips';
 import { CategoryChoices } from './CategoryChoices';
 import { CreationBlock } from './CreationBlock';
 import { FilingField } from './FilingField';
 import { FilingHead, useHeadHeight } from './FilingHead';
 import { FilingKinds, type FilingKind } from './FilingKinds';
-import { PlaceView } from './PlaceView';
 import { TagChoices } from './TagChoices';
 import { TypeChoices } from './TypeChoices';
-import { useChoices } from './useChoices';
+import { useChoices, useFiledKind } from './useChoices';
 import { useCreation } from './useCreation';
 import { useFilingDraft, type Draft } from './useFilingDraft';
 import { useShownRow } from './useShownRow';
@@ -60,53 +71,106 @@ export function FilingSheet({ itemId, opensOn }: Props) {
   const { opened, draft, tree } = item;
 
   const keyboardHeight = useKeyboardHeight();
-  const [headHeight, setHeadHeight] = useHeadHeight();
+  const field = useFiledKind(opensOn);
+  const { kind, typed, chips } = field;
+  const [headHeight, setHeadHeight, headTold] = useHeadHeight(chips);
   const [barHeight, setBarHeight] = useBarHeight();
   const floats = !large && draft !== null;
   const covered = { headHeight: floats ? headHeight : 0, bottom: floats ? barHeight : 0 };
   const scroll = useRef<ScrollViewInstance>(null);
   const content = useRef<ViewInstance>(null);
   const row = useRef<ViewInstance>(null);
-  const { shown, ...list } = useShownRow({ scroll, content, row, ...covered, keyboardHeight });
-  const reveal = useRevealFocused(scroll, content);
-  const choices = useChoices({ ...item, isWriting: writing.isWriting }, { opensOn, ...list });
-  const { kind, search } = choices;
+  const { shown, ...list } = useShownRow({
+    scroll,
+    content,
+    row,
+    ...covered,
+    headTold,
+    chips,
+    keyboardHeight,
+    onPlaced: useFlightPlace(),
+  });
+  const isOnTop = useIsShown();
+  // The keyboard of the card over the sheet is not its own.
+  const typedIn = useMemo(
+    () => ({
+      get current() {
+        return isOnTop() ? scroll.current : null;
+      },
+    }),
+    [isOnTop],
+  );
+  const reveal = useRevealFocused(typedIn, content);
+  /** Another text is another name: what refused the last one no longer holds. */
+  const forgetTaken = useRef<() => void>(() => undefined);
+  const choices = useChoices(
+    { ...item, isWriting: writing.isWriting },
+    { field, ...list, onTyped: () => forgetTaken.current() },
+  );
+  const { search } = choices;
   const creation = useCreation({
     kind,
-    typed: choices.typed,
-    hasNoCategory: search.categories?.length === 0,
-    main: draft?.filing.main ?? null,
-    library: item,
+    typed,
+    types: item.types,
     writing,
-    onAsk: list.toEnd,
-    onArrived: list.toTop,
-    onCategory: choices.onCategoryCreated,
     onType: choices.onTypeCreated,
   });
 
-  if (creation.elsewhere) {
-    return <PlaceView creation={creation} />;
-  }
+  useEffect(() => {
+    forgetTaken.current = creation.forgetTaken;
+  });
 
+  /** The card of a new category, over the sheet: what is typed is its name. */
+  const newCategory = () => {
+    // Two touches at once open one: `navigate` goes to the same route.
+    if (writing.isWriting()) {
+      return;
+    }
+    Keyboard.dismiss();
+    const { name } = creation;
+    const parent = placeOffered(tree, draft?.filing.main ?? null);
+    router.navigate({
+      pathname: '/category/new',
+      params: {
+        item: itemId,
+        ...(name === '' ? {} : { name }),
+        ...(parent === null ? {} : { parent: String(parent) }),
+      },
+    });
+  };
+  const hear = useEffectEvent(({ category, itemId: of, shown: isStill }: CreatedEvent) => {
+    if (of !== itemId) {
+      return false;
+    }
+    choices.onCategoryCreated(category, isStill);
+    return true;
+  });
+  useEffect(() => onCreated((event) => hear(event)), []);
+
+  const filed = draft === null ? [] : categoriesIn(tree, draft.filing);
   const head =
     draft === null ? null : (
       <>
         <FilingKinds
-          values={valuesOf(draft, tree, item.types)}
+          values={valuesOf(draft, filed, item.types)}
+          several={filed.length > 1}
           open={kind}
           onOpen={choices.open}
           disabled={creation.sending}
         />
+        {chips ? (
+          <CategoryChips categories={filed} onTakeOut={choices.takeOut} disabled={inactive} />
+        ) : null}
         <FilingField
           kind={kind}
-          value={choices.typed}
-          onChange={(text) => {
-            creation.forgetTaken();
-            choices.type(text);
-          }}
+          value={typed}
+          onChange={choices.onChangeText}
+          onFocus={choices.onFocus}
           onReturn={choices.onReturn}
           error={creation.error}
           editable={!creation.sending}
+          onNew={kind === 'category' ? newCategory : undefined}
+          disabled={inactive}
         />
       </>
     );
@@ -141,11 +205,8 @@ export function FilingSheet({ itemId, opensOn }: Props) {
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
         onLayout={list.onLayout}
-        onContentSizeChange={(_, height) => {
-          if (!list.onContentSizeChange(height)) {
-            reveal();
-          }
-        }}
+        onScroll={list.onScroll}
+        onContentSizeChange={reveal}
         scrollIndicatorInsets={{ top: covered.headHeight, bottom: covered.bottom }}
       >
         <View
@@ -154,7 +215,8 @@ export function FilingSheet({ itemId, opensOn }: Props) {
           style={{
             gap: theme.spacing.lg,
             paddingHorizontal: theme.spacing.lg,
-            paddingTop: floats ? headHeight : theme.spacing.sm,
+            // Clear of the fade: the bar may be a little less high than it is said to be.
+            paddingTop: floats ? headHeight + theme.spacing.lg : theme.spacing.sm,
             // The button is under the keyboard while it is up.
             paddingBottom: Math.max(covered.bottom, keyboardHeight) + theme.spacing.lg,
           }}
@@ -205,7 +267,13 @@ export function FilingSheet({ itemId, opensOn }: Props) {
               </Entrance>
             </EntranceScope>
           )}
-          {draft === null ? null : <CreationBlock creation={creation} />}
+          {draft === null ? null : (
+            <CreationBlock
+              creation={creation}
+              onNewCategory={kind === 'category' ? newCategory : undefined}
+              disabled={inactive}
+            />
+          )}
         </View>
       </ScrollView>
       {floats && opened !== null ? (
@@ -216,7 +284,10 @@ export function FilingSheet({ itemId, opensOn }: Props) {
             <BarButton
               kind="ink"
               icon="checkmark"
-              label={saveLabel(nameOf(tree, draft.filing.main), opened.filing.main === null)}
+              label={saveLabel(
+                filed.map(({ name }) => oneLine(name)),
+                opened.filing.main === null,
+              )}
               alone
               disabled={inactive}
               onPress={item.save}
@@ -228,18 +299,18 @@ export function FilingSheet({ itemId, opensOn }: Props) {
   );
 }
 
-function nameOf(tree: CategoryNode[], id: number | null): string | null {
-  const found = id === null ? null : findInTree(tree, id);
-  return found === null ? null : oneLine(found.category.name);
+/** The categories of a filing, the main one first. */
+function categoriesIn(tree: CategoryNode[], filing: Filing): CategoryNode[] {
+  return categoriesOf(filing).flatMap((id) => findInTree(tree, id)?.category ?? []);
 }
 
 /** What the draft holds of each kind: « IA, Infra », the main category first. */
 function valuesOf(
-  { filing, contentType, tags }: Draft,
-  tree: CategoryNode[],
+  { contentType, tags }: Draft,
+  categories: readonly CategoryNode[],
   types: readonly components['schemas']['ContentType'][],
 ): Record<FilingKind, string> {
-  const names = categoriesOf(filing).flatMap((id) => nameOf(tree, id) ?? []);
+  const names = categories.map(({ name }) => oneLine(name));
   const type = types.find(({ key }) => key === contentType);
   return {
     category: names.join(', ') || filingTexts.toSort,

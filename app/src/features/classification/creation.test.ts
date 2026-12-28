@@ -13,17 +13,14 @@ import {
 import { CATEGORY_PALETTE } from '@/ui/categoryPalette';
 
 import {
-  freePlaces,
   isNameTaken,
   leftEmpty,
-  placesOffered,
-  placesShown,
+  placeOffered,
   rootColour,
   stillAwaited,
   stillAwaitedTypes,
   withCreated,
   withCreatedType,
-  type PlacesTouched,
 } from './creation';
 
 const BLUE = '#3F71D3';
@@ -172,167 +169,18 @@ describe('withCreatedType', () => {
   });
 });
 
-describe('placesOffered', () => {
+describe('placeOffered', () => {
   const tree = treeOf(tech, dev, java, maison, travaux, outils);
-  /** The names of the places, « Premier niveau » for the first level. */
-  const offered = (name: string, main: number | null, among = tree) =>
-    placesOffered(name, among, main).map((place) => place?.name ?? 'Premier niveau');
 
-  test('the top of the branch of the item is chosen first', () => {
-    expect(offered('Électricité', travaux.id)).toEqual([
-      'Maison',
-      'Premier niveau',
-      'Travaux',
-      'Tech',
-    ]);
-    // Dev, between the two, is for « Ailleurs… ».
-    expect(offered('Tests', java.id)).toEqual([
-      'Tech',
-      'Premier niveau',
-      'Java & Spring',
-      'Maison',
-    ]);
+  test('the top of the branch of the item', () => {
+    expect(placeOffered(tree, java.id)).toBe(tech.id);
+    expect(placeOffered(tree, travaux.id)).toBe(maison.id);
+    expect(placeOffered(tree, maison.id)).toBe(maison.id);
   });
 
-  test('an item in a root has it once', () => {
-    expect(offered('Jardin', maison.id)).toEqual(['Maison', 'Premier niveau', 'Tech']);
-  });
-
-  test('the first level is chosen first for an item without category, or whose category is gone', () => {
-    expect(offered('Astronomie', null)).toEqual(['Premier niveau', 'Maison', 'Tech']);
-    expect(offered('Astronomie', 99)).toEqual(['Premier niveau', 'Maison', 'Tech']);
-  });
-
-  test('a place where the name is taken is left out, the next one being chosen', () => {
-    expect(offered(' OUTILS', travaux.id)).toEqual(['Premier niveau', 'Travaux', 'Tech']);
-    expect(offered('tech', travaux.id)).toEqual(['Maison', 'Travaux', 'Tech']);
-  });
-
-  test('no place is left when the name is taken in each', () => {
-    const twice = treeOf(maison, aCategory(90, 'Maison', { parent_id: maison.id }));
-
-    expect(offered('Maison', null, twice)).toEqual([]);
-  });
-
-  test('a name taken by a proposed category is taken', () => {
-    const proposed = treeOf(maison, { ...outils, status: 'proposed' });
-
-    expect(offered('Outils', null, proposed)).toEqual(['Premier niveau']);
-  });
-
-  test('a copy without any category offers the first level', () => {
-    expect(offered('Maison', null, [])).toEqual(['Premier niveau']);
-  });
-});
-
-describe('freePlaces', () => {
-  const tree = treeOf(tech, dev, java, maison, travaux, outils);
-  const free = (name: string, among = tree) => {
-    const { root, rows } = freePlaces(name, among);
-    return [root, ...rows.map(({ category, parents }) => pathOf(category, parents))];
-  };
-
-  test('every category at any level, and the first level', () => {
-    expect(free('Tests')).toEqual([true, ...paths(tree)]);
-  });
-
-  test('without those where the name is taken', () => {
-    expect(free('outils')).toEqual([true, ...paths(tree).filter((path) => path !== 'Maison')]);
-    expect(free('TECH')).toEqual([false, ...paths(tree)]);
-  });
-});
-
-describe('placesShown', () => {
-  const tree = treeOf(tech, dev, java, maison, travaux, outils);
-  const shown = (name: string, main: number | null, touched?: PlacesTouched) => {
-    const { places, chosen, hasMore } = placesShown(name, tree, main, touched);
-    return { ids: places.map((place) => place?.category.id ?? null), chosen, hasMore };
-  };
-  const { id: TOP } = maison;
-
-  test('those offered, the first one chosen until another is', () => {
-    const { ids, chosen, hasMore } = shown('Tests', travaux.id);
-
-    expect(ids).toEqual(placesOffered('Tests', tree, travaux.id).map((place) => place?.id ?? null));
-    expect(chosen).toBe(TOP);
-    expect(hasMore).toBe(true);
-    // The line keeps its order under the finger.
-    expect(shown('Tests', travaux.id, { picked: null })).toEqual({ ids, chosen: null, hasMore });
-  });
-
-  test('one brought from « Ailleurs… » comes first, whatever is touched next', () => {
-    const { ids } = shown('Tests', travaux.id);
-    const withJava = [java.id, ...ids];
-
-    expect(shown('Tests', travaux.id, { picked: java.id, brought: java.id })).toEqual({
-      ids: withJava,
-      chosen: java.id,
-      hasMore: true,
-    });
-    expect(shown('Tests', travaux.id, { picked: null, brought: java.id })).toMatchObject({
-      ids: withJava,
-      chosen: null,
-    });
-    // One the line had goes first too, once.
-    expect(shown('Tests', travaux.id, { picked: TOP, brought: tech.id }).ids).toEqual([
-      tech.id,
-      ...ids.filter((id) => id !== tech.id),
-    ]);
-  });
-
-  test('one picked where the name is now taken, or that is gone, is forgotten', () => {
-    expect(shown('Outils', travaux.id, { picked: TOP }).chosen).toBeNull();
-    expect(shown('tech', null, { picked: null }).chosen).toBe(TOP);
-    expect(shown('Tests', travaux.id, { picked: 999 }).chosen).toBe(TOP);
-  });
-
-  describe('once a creation was tried', () => {
-    const tried = (name: string, place: number | null) => ({ tried: { name, place } });
-    const state = (name: string, main: number | null, touched: PlacesTouched) => {
-      const { chosen, arrived } = placesShown(name, tree, main, touched);
-      return { chosen, arrived };
-    };
-
-    test('none is chosen for the user when the name is taken there', () => {
-      expect(state('outils', null, tried('Outils', TOP))).toEqual({
-        chosen: undefined,
-        arrived: true,
-      });
-      // One touched is.
-      expect(state('Outils', null, { ...tried('Outils', TOP), picked: tech.id })).toEqual({
-        chosen: tech.id,
-        arrived: true,
-      });
-      expect(
-        state('Outils', null, { ...tried('Outils', TOP), picked: TOP }).chosen,
-      ).toBeUndefined();
-    });
-
-    test('the place tried stays chosen while the name is free there', () => {
-      expect(state('Tests', java.id, tried('Tests', TOP))).toEqual({ chosen: TOP, arrived: false });
-      // Offered no more, it is still shown.
-      expect(shown('Tests', null, tried('Tests', dev.id)).ids[0]).toBe(dev.id);
-    });
-
-    test('nor when the place is gone, which is not an arrival', () => {
-      expect(state('Tests', null, tried('Tests', 999))).toEqual({
-        chosen: undefined,
-        arrived: false,
-      });
-    });
-
-    test('another name starts from the beginning', () => {
-      expect(state('Essais', travaux.id, tried('Tests', java.id))).toEqual({
-        chosen: TOP,
-        arrived: false,
-      });
-    });
-  });
-
-  test('without any category, the first level alone', () => {
-    const { places, chosen, hasMore } = placesShown('Maison', [], null);
-
-    expect({ places, chosen, hasMore }).toEqual({ places: [null], chosen: null, hasMore: false });
+  test('the first level without a category, or with one that is gone', () => {
+    expect(placeOffered(tree, null)).toBeNull();
+    expect(placeOffered(tree, 99)).toBeNull();
   });
 });
 

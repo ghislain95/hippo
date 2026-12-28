@@ -26,6 +26,7 @@ import { useTheme } from '@/ui/theme/useTheme';
 import { ElasticShelves, ShelfPart } from './ElasticShelves';
 import { ShelvesContent } from './ShelvesContent';
 import { Shortcuts } from './Shortcuts';
+import { useLandingPlace } from './useLandingPlace';
 import { useLeavingSearchBar } from './useLeavingSearchBar';
 import { useShelves } from './useShelves';
 
@@ -49,6 +50,7 @@ export function ShelvesScreen() {
   const content = gate === 'content';
   const shown = content && !searching ? shelves.value : undefined;
   const actions = useClassificationActions();
+  const landing = useLandingPlace(folding.unfold);
   // Kept by the screen: its number rolls once, whatever is searched after.
   const [seaRead, setSeaRead] = useState(false);
   const onSeaRead = useCallback(() => setSeaRead(true), []);
@@ -95,6 +97,7 @@ export function ShelvesScreen() {
                     seaRead={seaRead}
                     onSeaRead={onSeaRead}
                     onOpen={openLibrary}
+                    landing={landing}
                   />
                 )}
               </ElasticShelves>

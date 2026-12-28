@@ -1,3 +1,4 @@
+import type { CardTab } from './card/cardState';
 import { FILING_KINDS, type FilingKind } from './sheet/FilingKinds';
 
 /** A category or tag id of a route, null unless a positive integer. */
@@ -24,6 +25,11 @@ export function typeKeyOf(param: string | string[] | undefined): string | null {
 /** What « Ranger » opens on (`filingHref`): the categories, unless its route names another kind. */
 export function filingKindOf(param: string | string[] | undefined): FilingKind {
   return FILING_KINDS.find((kind) => kind === param) ?? 'category';
+}
+
+/** The tab the card of a category opens on: the place for « Déplacer vers… », else its colour. */
+export function cardTabOf(param: string | string[] | undefined): CardTab {
+  return param === 'place' ? 'place' : 'look';
 }
 
 /** The source of a merge sheet: a category or tag id, or a type key (contract's pattern). */

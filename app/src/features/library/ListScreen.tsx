@@ -2,6 +2,7 @@ import { useLayoutEffect, useState } from 'react';
 import { View, type ViewStyle } from 'react-native';
 
 import { oneLine } from '@/features/classification/names';
+import { WritePending } from '@/features/classification/WritePending';
 import { ResyncNotice } from '@/features/offline/ResyncNotice';
 import { SyncLineOf, useSaidSync } from '@/features/offline/SyncLine';
 import { useCopyGate } from '@/features/offline/useCopyGate';
@@ -21,6 +22,7 @@ import { useLibraryFilters, useListPage } from './LibraryFilters';
 import { OfflineSearchNotice } from './OfflineSearchNotice';
 import { CategoryBar } from './page/CategoryBar';
 import { CategoryHeader } from './page/CategoryHeader';
+import { usePageMenu } from './page/usePageMenu';
 import { PageSummary } from './PageSummary';
 import { resultCount } from './resultCount';
 import { scopeTitle } from './scope';
@@ -44,6 +46,7 @@ export function ListScreen() {
   const content = gate === 'content';
   const { scope } = page;
   const category = list.category?.category;
+  const { menu, pending } = usePageMenu(scope);
 
   // What the copy gave last: a category it no longer holds keeps its name and its colour.
   const [last, setLast] = useState<{ name: string; colour: string } | null>(null);
@@ -81,7 +84,7 @@ export function ListScreen() {
           colour === null ? (
             <ListBar title={title} filterable={content} />
           ) : (
-            <CategoryBar title={title} filterable={content} colour={colour} />
+            <CategoryBar title={title} filterable={content} colour={colour} menu={menu} />
           )
         }
         header={
@@ -95,6 +98,11 @@ export function ListScreen() {
               </CategoryHeader>
             ) : null}
             <SyncTop content={content} inset={inset} />
+            {ofCategory && pending ? (
+              <View style={inset}>
+                <WritePending pending />
+              </View>
+            ) : null}
             {/* Wrapped, they have no limit of height: on the page, in its colours. */}
             {large ? subcategories : null}
             {content ? (

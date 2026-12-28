@@ -12,7 +12,7 @@ import {
   type PageContent,
 } from '@/features/offline/__fixtures__/builders';
 import { NO_BREAK_SPACE } from '@/features/library/itemText';
-import { press, settle, within, type App, type AppOptions } from '@/testing/renderApp';
+import { press, screenText, settle, within, type App, type AppOptions } from '@/testing/renderApp';
 
 import { following } from '../../__fixtures__/followedItem';
 
@@ -114,16 +114,28 @@ export const isChecked = (name: string) => category(name).props.accessibilitySta
 /** What a finger finds in a category. */
 export const nameOf = (row: ReturnType<typeof category>) =>
   within(row).getByTestId('category-name');
-export const boxOf = (row: ReturnType<typeof category>) => within(row).getByTestId('category-box');
+/** The plus at its end, or its check; the main category has none. */
+export const plusOf = (row: ReturnType<typeof category>) =>
+  within(row).getByTestId('category-plus');
+/** The symbols drawn in it, by their name for iOS. */
+export const symbolsIn = (row: ReturnType<typeof category>): string[] =>
+  row.queryAll((node) => /SymbolModule/.test(node.type)).map(({ props }) => String(props.name));
 export const arrowOf = (row: ReturnType<typeof category>) =>
   within(row).getByTestId('category-arrow');
 
 export const move = (name: string) => press(nameOf(category(name)));
+/** Touches the plus of each, or its check. */
 export const check = async (...names: string[]) => {
   for (const name of names) {
-    await press(boxOf(category(name)));
+    await press(plusOf(category(name)));
   }
 };
+
+/** The categories of the draft over the field, as they are written; empty without any. */
+export const chips = (): string[] =>
+  screen.queryAllByTestId('filing-chip').map((chip) => screenText(chip).replaceAll('\n', ' '));
+/** Touches the cross of a chip. */
+export const takeOut = (name: string) => press(button(`Retirer ${name}`));
 export const unfold = (name: string) => press(arrowOf(category(name)));
 
 /** What VoiceOver reads of every category shown, in order. */
@@ -147,9 +159,9 @@ export const shownFiling = () => {
   return [checked.filter(isMain).map(first), checked.filter((label) => !isMain(label)).map(first)];
 };
 
-/** « Catégorie », « Type » or « Tags », with its value. */
+/** « Catégorie », « Type » or « Tags », with its value; « Catégories » once there are two. */
 export const kind = (label: string) =>
-  screen.getByRole('button', { name: new RegExp(`^${label}, `) });
+  screen.getByRole('button', { name: new RegExp(`^${label.replace(/s$/, '')}s?, `) });
 export const kindValues = () =>
   ['Catégorie', 'Type', 'Tags'].map((label) => String(kind(label).props.accessibilityLabel));
 export const openKind = (label: string) => press(kind(label));
@@ -165,6 +177,8 @@ export async function giveType(name: string): Promise<void> {
 
 export const field = () => screen.getByLabelText('Chercher ou créer');
 export async function typeText(text: string): Promise<void> {
+  // Never typed in without it: what comes before is what iOS gives back (`useSettledField`).
+  await fireEvent(field(), 'focus');
   await fireEvent.changeText(field(), text);
   await settle(50);
 }
@@ -173,24 +187,18 @@ export async function pressReturn(): Promise<void> {
   await settle(50);
 }
 
-/** « Créer « Électricité » »: the row that asks where, or the button that creates. */
+/** « Créer « Électricité » »: the row that opens the card of a category, or creates the type. */
 export const createLabel = (name: string) => `Créer «${NO_BREAK_SPACE}${name}${NO_BREAK_SPACE}»`;
 export const creates = (name: string) => screen.queryByRole('button', { name: createLabel(name) });
 export const create = async (name: string): Promise<void> => {
   await press(button(createLabel(name)));
   await settle();
 };
-
-/** The places offered under « Où la mettre ? », in order; the chosen one marked by a star. */
-export const places = (): string[] =>
-  within(screen.getByTestId('places'))
-    .getAllByRole('button')
-    .map(
-      ({ props }) =>
-        `${String(props.accessibilityLabel)}${props.accessibilityState.selected ? '*' : ''}`,
-    );
-export const choosePlace = (name: string) =>
-  press(within(screen.getByTestId('places')).getByRole('button', { name }));
+/** « Nouvelle », beside the field. */
+export async function newCategory(): Promise<void> {
+  await press(button('Nouvelle catégorie'));
+  await settle();
+}
 
 /** The button at the bottom, by what it says. */
 export const button = (name: string | RegExp) => screen.getByRole('button', { name });

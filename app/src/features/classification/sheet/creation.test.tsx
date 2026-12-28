@@ -1,5 +1,7 @@
-// « Ranger » creates a category or a type where it is wanted (filing-sheet design D2, D5): online, at
-// once, then the item goes there. What is created stays, whatever happens to the item.
+// « Ranger » creates a category by its card, over the sheet, and a type where it is wanted
+// (filing-sheet, category-card design D1, D8): online, at once, then the item goes there. What is created
+// stays, whatever happens to the item.
+import { router } from 'expo-router';
 import { act, fireEvent, screen } from 'expo-router/testing-library';
 import { AccessibilityInfo, Keyboard } from 'react-native';
 
@@ -15,30 +17,27 @@ import { resetReducedMotion } from '@/testing/motion';
 import {
   alertsShown,
   goBack,
-  headerTitles,
   inLibraryList,
-  moveKeyboard,
   press,
-  setHeaderHeight,
-  setSafeArea,
   scrollCommands,
   settle,
-  styleOf,
   swipeSheetDown,
   within,
   type App,
 } from '@/testing/renderApp';
 
+import * as card from '../__fixtures__/categoryCard';
+import { announceCreated } from '../createdEvents';
 import { busyCopy } from '../__fixtures__/followedItem';
 import { WRITE_TIMEOUT_MS } from '../useClassificationWrites';
 import {
   announcements,
   anItemIn,
+  arrowOf,
   button,
   cancel,
   category,
   check,
-  choosePlace,
   create,
   createLabel,
   creates,
@@ -56,8 +55,9 @@ import {
   list,
   MAISON,
   move,
+  newCategory,
   openKind,
-  places,
+  openSheet,
   pressReturn,
   save,
   showFiche,
@@ -66,6 +66,7 @@ import {
   TECH,
   type,
   typeText,
+  unfold,
 } from './__fixtures__/filingSheet';
 
 const TRAVAUX = 4;
@@ -84,13 +85,14 @@ const HOUSE = [
   aCategory(DEV, 'Dev', { parent_id: TECH }),
   aCategory(JAVA, 'Java & Spring', { parent_id: DEV }),
 ];
-const WHERE = 'Où la mettre ?';
-const AI_READS = "L'IA lira ce nom pour ranger tes éléments.";
+const NAME_TAKEN = 'urn:hippo:problem:name-taken';
+const AI_READS = "L'IA lit le nom et la description pour ranger.";
 const NO_NETWORK =
   'Pas de réseau : tu peux ranger dans ce qui existe. Créer demande le serveur.'.replace(
     ' :',
     `${NO_BREAK_SPACE}:`,
   );
+const CARD_OFFLINE = 'Pas de réseau. Créer et modifier demandent le serveur.';
 const SENDING = 'Envoi au serveur…';
 const quoted = (name: string) => `«${NO_BREAK_SPACE}${name}${NO_BREAK_SPACE}»`;
 const existsNow = (name: string) => `${quoted(name)} existe maintenant, sans élément.`;
@@ -103,13 +105,19 @@ const sent = (app: App) =>
 const creations = (app: App) => app.writes.requests.filter(({ method }) => method === 'POST');
 const filings = (app: App) =>
   app.writes.requests.filter(({ method }) => method === 'PATCH').map(({ body }) => body);
+const isCardShown = () => screen.queryByTestId('category-card') !== null;
 
+/** Types a name that nothing has, and opens its card. */
+async function openCard(name: string): Promise<void> {
+  await typeText(name);
+  await create(name);
+}
 /** The sheet of an item in Travaux, where Électricité has just been created under Maison. */
 async function createdElectricite(): Promise<App> {
   const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
   app.writes.answer(writeAnswers.created(electricite));
-  await typeText('Électricité');
-  await create('Électricité');
+  await openCard('Électricité');
+  await card.pressAction();
   return app;
 }
 
@@ -126,7 +134,7 @@ afterEach(async () => {
 });
 
 describe('A category that does not exist is created where it is wanted', () => {
-  test('A near name is shown before a creation', async () => {
+  test('a near name is shown before what creates another', async () => {
     const app = await showSheet(anItemIn(MAISON), {
       categories: [...HOUSE, aCategory(30, 'Recette')],
     });
@@ -137,12 +145,6 @@ describe('A category that does not exist is created where it is wanted', () => {
     expect(near!.props.accessibilityLabel).toBe('Recette, 0 élément');
     expect(last).toBe(creates('Recettes'));
     expect(more).toEqual([]);
-    expect(screen.queryByText(WHERE)).toBeNull();
-
-    await create('Recettes');
-    // It asks where: nothing is created yet.
-    expect(screen.getByText(WHERE)).toBeVisible();
-    expect(isShown('Recette')).toBe(true);
     expect(sent(app)).toEqual([]);
   });
 
@@ -152,24 +154,19 @@ describe('A category that does not exist is created where it is wanted', () => {
 
     await typeText('Électricité');
     expect(list().getByText('Aucune catégorie de ce nom.')).toBeVisible();
-    expect(list().getByText(WHERE)).toBeVisible();
-    expect(list().getByText(AI_READS)).toBeVisible();
-    expect(places()).toEqual([
-      'Dans Maison*',
-      'Premier niveau',
-      'Dans Maison › Travaux',
-      'Dans Cuisine',
-      'Dans Tech',
-      'Ailleurs…',
-    ]);
     await create('Électricité');
+    expect(card.field('Nom').props.value).toBe('Électricité');
+    expect(card.path()).toBe('Maison ›');
+    expect(card.shownTab()).toEqual(['Où la mettre']);
+    expect(sent(app)).toEqual([]);
+    await card.pressAction();
 
     expect(sent(app)).toEqual([
       ['POST', '/api/categories', { name: 'Électricité', parent_id: MAISON }],
     ]);
+    expect(isCardShown()).toBe(false);
     expect(typed()).toBe('');
     expect(shownFiling()).toEqual([['Électricité'], []]);
-    expect(within(category('Électricité')).getByText('Principale')).toBeVisible();
     expect(labels()).toEqual([
       'Cuisine, 0 élément',
       'Maison, 1 élément',
@@ -181,47 +178,76 @@ describe('A category that does not exist is created where it is wanted', () => {
 
     await save('Ranger dans Électricité');
     expect(filings(app)).toEqual([filed(NEW)]);
+    // One message: the card said nothing of its own.
     expect(toastText()).toBe('Rangé dans Électricité.');
   });
 
   test('the others of the item stay, as with a touch on a name', async () => {
     const app = await showSheet(anItemIn(TRAVAUX, [CUISINE]), { categories: HOUSE });
     app.writes.answer(writeAnswers.created(electricite));
-    await typeText('Électricité');
-    await create('Électricité');
+    await openCard('Électricité');
+    await card.pressAction();
 
     expect(shownFiling()).toEqual([['Électricité'], ['Cuisine']]);
   });
 
+  test('Nouvelle opens the card and the sheet keeps its draft', async () => {
+    const item = anItemIn(TECH);
+    const app = await showSheet(item, { categories: HOUSE });
+    await move('Cuisine');
+    await unfold('Maison');
+
+    await newCategory();
+    expect(card.field('Nom').props.value).toBe('');
+    // Cuisine is the main category of the draft now.
+    expect(card.path()).toBe('Cuisine ›');
+    expect(card.actionLabel()).toBe('Donne-lui un nom');
+    await card.cancel();
+
+    expect(alertsShown()).toEqual([]);
+    expect(app.pathname()).toBe(`/filing/${item.id}`);
+    expect(shownFiling()).toEqual([['Cuisine'], []]);
+    expect(isShown('Travaux')).toBe(true);
+    expect(arrowOf(category('Maison'))).toBeVisible();
+    expect(sent(app)).toEqual([]);
+  });
+
+  test('« Nouvelle » is for the categories alone', async () => {
+    await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
+    expect(button('Nouvelle catégorie')).toBeVisible();
+    expect(within(button('Nouvelle catégorie')).getByText('Nouvelle')).toBeVisible();
+
+    for (const other of ['Type', 'Tags']) {
+      await openKind(other);
+      expect(screen.queryByRole('button', { name: 'Nouvelle catégorie' })).toBeNull();
+    }
+  });
+
   test('A category of the first level gets a colour', async () => {
-    const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
+    const app = await showSheet(anItemIn(null), {
+      categories: [
+        aCategory(MAISON, 'Maison', { color: VIOLET, display_color: VIOLET }),
+        aCategory(TECH, 'Tech', { color: BLUE, display_color: BLUE }),
+      ],
+    });
     app.writes.answer(writeAnswers.created(aCategory(NEW, 'Astronomie', { color: TEAL })));
 
     await typeText('Astronomie');
-    await choosePlace('Premier niveau');
-    expect(places().filter((place) => place.endsWith('*'))).toEqual(['Premier niveau*']);
-    await create('Astronomie');
+    await newCategory();
+    expect(card.chosen()).toEqual(['Premier niveau']);
+    expect(card.actionLabel()).toBe(createLabel('Astronomie'));
+    await card.pressAction();
 
     expect(sent(app)).toEqual([['POST', '/api/categories', { name: 'Astronomie', color: TEAL }]]);
     expect(shownFiling()).toEqual([['Astronomie'], []]);
-  });
-
-  test('an item without category starts at the first level', async () => {
-    await showSheet(anItemIn(null), { categories: HOUSE });
-
-    await typeText('Astronomie');
-
-    expect(places()[0]).toBe('Premier niveau*');
   });
 
   test('without any category yet, the first one is created', async () => {
     const app = await showSheet(anItemIn(null), { categories: [] });
     app.writes.answer(writeAnswers.created(aCategory(NEW, 'Maison', { color: BLUE })));
 
-    await typeText('Maison');
-    // Nowhere else to put it.
-    expect(places()).toEqual(['Premier niveau*']);
-    await create('Maison');
+    await openCard('Maison');
+    await card.pressAction();
 
     expect(sent(app)).toEqual([['POST', '/api/categories', { name: 'Maison', color: BLUE }]]);
     await save('Ranger dans Maison');
@@ -229,80 +255,23 @@ describe('A category that does not exist is created where it is wanted', () => {
   });
 
   test('A category is created at any level', async () => {
-    const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
+    const app = await showSheet(anItemIn(CUISINE), { categories: HOUSE });
     app.writes.answer(writeAnswers.created(aCategory(NEW, 'Tests', { parent_id: JAVA })));
+
     await typeText('Tests');
-
-    await choosePlace('Ailleurs…');
-    expect(headerTitles()).toContain('Emplacement');
-    const picker = within(screen.getByTestId('place-picker'));
-    expect(picker.getByText('Placer « Tests »')).toBeVisible();
-    expect(picker.getAllByRole('button').map(({ props }) => props.accessibilityLabel)).toEqual([
-      'Premier niveau',
-      'Cuisine',
-      'Maison',
-      'Travaux, dans Maison',
-      'Tech',
-      'Dev, dans Tech',
-      'Java & Spring, dans Tech › Dev',
-    ]);
-    expect(picker.getByRole('button', { selected: true })).toBe(
-      picker.getByRole('button', { name: 'Maison' }),
-    );
-    await press(picker.getByRole('button', { name: 'Java & Spring, dans Tech › Dev' }));
-
-    // Back in the sheet, as it was: the place chosen comes first.
-    expect(headerTitles()).toContain('Ranger');
-    expect(typed()).toBe('Tests');
-    expect(places().slice(0, 2)).toEqual(['Dans Tech › Dev › Java & Spring*', 'Dans Maison']);
-    await create('Tests');
+    await newCategory();
+    expect(card.path()).toBe('Cuisine ›');
+    await card.choose('Java & Spring, dans Tech › Dev');
+    await card.pressAction();
 
     expect(sent(app)).toEqual([['POST', '/api/categories', { name: 'Tests', parent_id: JAVA }]]);
     // Its whole branch is unfolded.
+    for (const above of ['Tech', 'Dev', 'Java & Spring']) {
+      expect(category(above).props.accessibilityState.expanded).toBe(true);
+    }
     expect(labels()).toContain(
       'Tests, dans Tech › Dev › Java & Spring, nouvelle, catégorie principale, 0 élément',
     );
-  });
-
-  test('the place brought from every place stays first, whatever is touched after', async () => {
-    await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
-    const pickElsewhere = async (name: string) => {
-      await choosePlace('Ailleurs…');
-      await press(within(screen.getByTestId('place-picker')).getByRole('button', { name }));
-    };
-    await typeText('Tests');
-
-    await pickElsewhere('Dev, dans Tech');
-    const line = places();
-    expect(line.slice(0, 2)).toEqual(['Dans Tech › Dev*', 'Dans Maison']);
-    await choosePlace('Dans Cuisine');
-    expect(places()).toEqual(
-      line.map((place) => (place === 'Dans Cuisine' ? 'Dans Cuisine*' : place.replace('*', ''))),
-    );
-
-    // One the line already had.
-    await pickElsewhere('Tech');
-    expect(places()).toEqual([
-      'Dans Tech*',
-      'Dans Maison',
-      'Premier niveau',
-      'Dans Maison › Travaux',
-      'Dans Cuisine',
-      'Ailleurs…',
-    ]);
-  });
-
-  test('the places are left without choosing', async () => {
-    await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
-    await move('Cuisine');
-    await typeText('Tests');
-    await choosePlace('Ailleurs…');
-
-    await press(button('Ranger'));
-
-    expect(typed()).toBe('Tests');
-    expect(places()[0]).toBe('Dans Cuisine*');
-    expect(kind('Catégorie').props.accessibilityLabel).toBe('Catégorie, Cuisine');
   });
 
   test('A name taken in one place can be created in another', async () => {
@@ -314,53 +283,10 @@ describe('A category that does not exist is created where it is wanted', () => {
     expect(labels()).toEqual(['Outils, dans Maison, 0 élément']);
     await create('outils');
 
-    expect(places()).toEqual([
-      'Premier niveau*',
-      'Dans Maison › Travaux',
-      'Dans Cuisine',
-      'Dans Tech',
-      'Ailleurs…',
-    ]);
-    await choosePlace('Ailleurs…');
-    const picker = within(screen.getByTestId('place-picker'));
-    expect(picker.queryByRole('button', { name: 'Maison' })).toBeNull();
-    expect(picker.getByRole('button', { name: 'Premier niveau' })).toBeVisible();
+    expect(card.actionLabel()).toBe(card.takenHere('outils'));
+    await card.choose('Tech');
+    expect(card.actionLabel()).toBe(createLabel('outils'));
     expect(sent(app)).toEqual([]);
-  });
-
-  test('a name taken at the first level is not offered there', async () => {
-    await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
-
-    await typeText('CUISINE');
-    await create('CUISINE');
-
-    expect(places()).not.toContain('Premier niveau');
-    await choosePlace('Ailleurs…');
-    expect(
-      within(screen.getByTestId('place-picker')).queryByRole('button', { name: 'Premier niveau' }),
-    ).toBeNull();
-  });
-
-  test('a place chosen is kept while the name is typed, until it is taken there', async () => {
-    await showSheet(anItemIn(TRAVAUX), {
-      categories: [...HOUSE, aCategory(30, 'Vélo rouge', { parent_id: CUISINE })],
-    });
-    await typeText('Vél');
-    await create('Vél');
-    await choosePlace('Dans Cuisine');
-
-    await typeText('Vélo');
-    expect(places()).toContain('Dans Cuisine*');
-    await typeText('Vélo rouge');
-    expect(places()).not.toContain('Dans Cuisine');
-    expect(places()[0]).toBe('Dans Maison*');
-
-    // Another name starts from the beginning.
-    await typeText('');
-    await typeText('Vél');
-    expect(screen.queryByText(WHERE)).toBeNull();
-    await create('Vél');
-    expect(places()[0]).toBe('Dans Maison*');
   });
 
   test('A category created for a private item sends its name only', async () => {
@@ -369,15 +295,14 @@ describe('A category that does not exist is created where it is wanted', () => {
       user_note: 'Rappeler le cabinet',
       is_private: true,
       status: 'extracted',
-      category_id: CUISINE,
+      category_id: null,
     });
     const app = await showSheet(item, { categories: HOUSE });
     app.writes.answer(writeAnswers.created(aCategory(NEW, 'Santé', { color: TEAL })));
 
-    await typeText('Santé');
-    expect(list().getByText(AI_READS)).toBeVisible();
-    await choosePlace('Premier niveau');
-    await create('Santé');
+    await openCard('Santé');
+    expect(screen.getByText(AI_READS)).toBeVisible();
+    await card.pressAction();
     await save('Ranger dans Santé');
 
     // The two writes of the user, to the server of Hippo, and nothing that asks for an analysis.
@@ -385,6 +310,7 @@ describe('A category that does not exist is created where it is wanted', () => {
       ['POST', '/api/categories', { name: 'Santé', color: TEAL }],
       ['PATCH', `/api/items/${item.id}`, filed(NEW)],
     ]);
+    // Their whole bodies, as they leave: nothing of the item, not even its id.
     expect(app.writes.jsonTexts).toEqual([
       JSON.stringify({ name: 'Santé', color: TEAL }),
       JSON.stringify(filed(NEW)),
@@ -393,21 +319,16 @@ describe('A category that does not exist is created where it is wanted', () => {
 
   test('A name too long is refused before it is sent', async () => {
     const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
-    const announced = announcements();
-    const name = 'x'.repeat(51);
 
-    await typeText(name);
+    await typeText('x'.repeat(51));
+    // Of a type or a tag it would be said there: a category has its card.
+    expect(screen.queryByText('50 caractères au plus.')).toBeNull();
+    await newCategory();
 
     expect(screen.getByText('50 caractères au plus.')).toBeVisible();
-    expect(announced.mock.calls).toEqual([['50 caractères au plus.']]);
-    expect(field().props.accessibilityHint).toBe('50 caractères au plus.');
-    expect(creates(name)).toBeDisabled();
-    await create(name);
+    expect(card.action()).toBeDisabled();
+    await card.pressAction();
     expect(sent(app)).toEqual([]);
-
-    await typeText('x'.repeat(50));
-    expect(screen.queryByText('50 caractères au plus.')).toBeNull();
-    expect(creates('x'.repeat(50))).toBeEnabled();
   });
 
   test('A category just created stays in the draft until the copy holds it', async () => {
@@ -430,30 +351,75 @@ describe('A category that does not exist is created where it is wanted', () => {
     expect(shownFiling()).toEqual([['Travaux'], []]);
   });
 
-  test('two are created one under the other', async () => {
-    const app = await createdElectricite();
-    app.writes.answer(writeAnswers.created(aCategory(41, 'Prises', { parent_id: NEW })));
+  test('created with nothing typed, VoiceOver is told where the item goes', async () => {
+    const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
+    app.writes.answer(writeAnswers.created(electricite));
+    await newCategory();
+    await card.type('Nom', 'Électricité');
+    const announced = announcements();
 
-    await typeText('Prises');
-    expect(places()).toContain('Dans Maison › Électricité');
-    await choosePlace('Dans Maison › Électricité');
-    await create('Prises');
+    await card.pressAction();
+
+    expect(announced.mock.calls).toEqual([[SENDING], ['Électricité, catégorie principale']]);
+  });
+
+  test('one created on the shelves is there before any sync brings it', async () => {
+    const app = await showSheet(anItemIn(TRAVAUX), {
+      categories: HOUSE,
+      server: (server) => {
+        server.fallback = () => answers.noAnswer();
+      },
+    });
+    await cancel();
+    await act(async () => router.push('/category/new'));
+    await settle();
+    app.writes.answer(writeAnswers.created(aCategory(NEW, 'Jardin')));
+    await card.type('Nom', 'Jardin');
+    await card.pressAction();
+
+    await openSheet();
+    expect(labels()).toContain('Jardin, 0 élément');
+    await move('Jardin');
+    await save('Ranger dans Jardin');
+
+    expect(filings(app)).toEqual([filed(NEW)]);
+  });
+
+  test('two are created one under the other, before any sync brings the first', async () => {
+    const app = await showSheet(anItemIn(null), {
+      categories: HOUSE,
+      server: (server) => {
+        server.fallback = () => answers.noAnswer();
+      },
+    });
+    app.writes.answer(
+      writeAnswers.created(aCategory(NEW, 'Astronomie', { color: TEAL })),
+      writeAnswers.created(aCategory(41, 'Planètes', { parent_id: NEW })),
+    );
+    await openCard('Astronomie');
+    await card.pressAction();
+
+    await openCard('Planètes');
+    // The top of the branch of the draft: the one just created.
+    expect(card.path()).toBe('Astronomie ›');
+    await card.pressAction();
 
     expect(sent(app).at(-1)).toEqual([
       'POST',
       '/api/categories',
-      { name: 'Prises', parent_id: NEW },
+      { name: 'Planètes', parent_id: NEW },
     ]);
-    await save('Ranger dans Prises');
+    await save('Ranger dans Planètes');
     // The one above holds it: it is not without any item.
-    expect(toastText()).toBe('Rangé dans Prises.');
+    expect(toastText()).toBe('Rangé dans Planètes.');
   });
 
-  test('The return key never creates', async () => {
+  test('The return key opens nothing and never creates', async () => {
     const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
 
     await typeText('Électricité');
     await pressReturn();
+    expect(isCardShown()).toBe(false);
     expect(typed()).toBe('Électricité');
     await openKind('Type');
     await typeText('Podcast');
@@ -463,137 +429,53 @@ describe('A category that does not exist is created where it is wanted', () => {
     expect(sent(app)).toEqual([]);
   });
 
-  test('nothing is offered with nothing typed, nor for a tag', async () => {
+  test('no name is offered with nothing typed, nor for a tag', async () => {
     await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
 
     await typeText('   ');
-    expect(screen.queryByText(WHERE)).toBeNull();
     expect(screen.queryByRole('button', { name: /^Créer / })).toBeNull();
     await openKind('Tags');
     await typeText('x'.repeat(51));
 
-    expect(screen.queryByText(WHERE)).toBeNull();
     expect(screen.queryByText('50 caractères au plus.')).toBeNull();
   });
-});
 
-describe('The block is where the eye and VoiceOver are', () => {
-  test('asked by its row, it is brought in sight and read', async () => {
-    const focused = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation();
-    await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
-    await setSafeArea({ bottom: 34, height: 800 });
-    await setHeaderHeight(70);
-    const scroll = () => screen.getByTestId('filing-sheet');
-    await fireEvent(scroll(), 'layout', {
-      nativeEvent: { layout: { x: 0, y: 0, width: 402, height: 800 } },
-    });
-    await moveKeyboard(336);
-    await typeText('cui');
-    focused.mockClear();
-    scrollCommands();
-
-    await create('cui');
-    await fireEvent(scroll(), 'contentSizeChange', 402, 1_100);
-
-    // The end of the list, whose last margin is as high as the keyboard, home indicator included.
-    expect(scrollCommands()).toEqual([{ y: 300, animated: true }]);
-    expect(focused.mock.calls.map(([, event]) => event)).toEqual(['focus']);
-
-    // Once: the list does not go back there by itself.
-    await fireEvent(scroll(), 'contentSizeChange', 402, 1_200);
-    expect(scrollCommands()).toEqual([]);
-  });
-
-  test('With reduced motion the sheet does not move', async () => {
-    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
-    await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
-    await setHeaderHeight(70);
-    const scroll = () => screen.getByTestId('filing-sheet');
-    await fireEvent(scroll(), 'layout', {
-      nativeEvent: { layout: { x: 0, y: 0, width: 402, height: 800 } },
-    });
-    await typeText('cui');
-    scrollCommands();
-
-    await create('cui');
-    // All of it is in sight: the list stays at its top, under the bar.
-    await fireEvent(scroll(), 'contentSizeChange', 402, 700);
-
-    expect(scrollCommands()).toEqual([{ y: -70, animated: false }]);
-  });
-
-  test('back from every place, it is in sight and read again', async () => {
-    const focused = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation();
-    await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
-    await setSafeArea({ bottom: 34, height: 800 });
-    await setHeaderHeight(70);
+  test('« Nouvelle » and « Créer « … » » touched at once open one card', async () => {
+    const item = anItemIn(TRAVAUX);
+    const app = await showSheet(item, { categories: HOUSE });
     await typeText('Électricité');
-    await choosePlace('Ailleurs…');
-    focused.mockClear();
-    scrollCommands();
-
-    await press(
-      within(screen.getByTestId('place-picker')).getByRole('button', { name: 'Dev, dans Tech' }),
-    );
-    await settle();
-    // The list is drawn again: iOS says its height, then the one of what is in it.
-    const scroll = screen.getByTestId('filing-sheet');
-    await fireEvent(scroll, 'layout', {
-      nativeEvent: { layout: { x: 0, y: 0, width: 402, height: 800 } },
+    const [row, plus] = [button(createLabel('Électricité')), button('Nouvelle catégorie')];
+    await act(async () => {
+      await fireEvent.press(row);
+      await fireEvent.press(plus);
     });
-    await fireEvent(scroll, 'contentSizeChange', 402, 900);
-
-    expect(places()[0]).toBe('Dans Tech › Dev*');
-    expect(focused.mock.calls.map(([, event]) => event)).toEqual(['focus']);
-    // The keyboard is down: iOS adds the home indicator under the end of the list.
-    expect(scrollCommands()).toEqual([{ y: 900 + 34 - 800, animated: true }]);
-  });
-
-  test('there at once, it takes no focus from the field', async () => {
-    const focused = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation();
-    await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
-    focused.mockClear();
-
-    await typeText('Électricité');
     await settle();
 
-    expect(screen.getByText(WHERE)).toBeVisible();
-    expect(focused).not.toHaveBeenCalled();
+    await card.cancel();
+
+    expect(app.pathname()).toBe(`/filing/${item.id}`);
   });
 
-  test('what was just created is read in its place, and shown', async () => {
-    const focused = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation();
-    const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
-    app.writes.answer(writeAnswers.created(electricite));
-    await typeText('Électricité');
-    focused.mockClear();
-    scrollCommands();
-    const announced = announcements();
+  test.each(['Électricité', ''])(
+    'what was just created is said, read in its place, and shown: « %s » typed',
+    async (typed) => {
+      const focused = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation();
+      const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
+      app.writes.answer(writeAnswers.created(electricite));
+      await (typed === '' ? newCategory() : openCard(typed));
+      await card.type('Nom', 'Électricité');
+      focused.mockClear();
+      scrollCommands();
+      const announced = announcements();
 
-    await create('Électricité');
+      await card.pressAction();
 
-    // « Électricité, dans Maison, nouvelle, catégorie principale »: the row says it, once.
-    expect(focused.mock.calls.map(([, event]) => event)).toEqual(['focus']);
-    expect(announced).not.toHaveBeenCalled();
-    expect(scrollCommands()).toHaveLength(1);
-  });
-
-  test('its places scroll on one line, and are a column at the accessibility sizes', async () => {
-    await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
-    await typeText('Électricité');
-    expect(screen.getByTestId('places').props).toMatchObject({
-      horizontal: true,
-      keyboardShouldPersistTaps: 'handled',
-    });
-
-    await setFontScale(3);
-
-    expect(screen.getByTestId('places').props.horizontal).toBeUndefined();
-    expect(styleOf(screen.getByTestId('places')).flexDirection).toBe('column');
-    for (const place of within(screen.getByTestId('places')).getAllByRole('button')) {
-      expect(Number(styleOf(place).minHeight)).toBeGreaterThanOrEqual(44);
-    }
-  });
+      // The card said its wait; the row, which has the focus, says it once more, with where it is.
+      expect(focused.mock.calls.map(([, event]) => event)).toEqual(['focus']);
+      expect(announced.mock.calls).toEqual([[SENDING], ['Électricité, catégorie principale']]);
+      expect(scrollCommands()).toHaveLength(1);
+    },
+  );
 });
 
 describe('A type is chosen or created', () => {
@@ -610,7 +492,6 @@ describe('A type is chosen or created', () => {
     expect(
       list().getByText("Ses fiches seront génériques. L'IA lira ce nom pour le reconnaître."),
     ).toBeVisible();
-    expect(screen.queryByText(WHERE)).toBeNull();
     await create('Podcast');
 
     expect(typed()).toBe('');
@@ -694,9 +575,14 @@ describe('Creating needs the server, and the sheet says it', () => {
     await settle();
 
     await typeText('Jardinage');
-    expect(list().getByText(NO_NETWORK)).toBeVisible();
-    await create('Jardinage');
+    await newCategory();
+    expect(screen.getByText(CARD_OFFLINE)).toBeVisible();
+    await card.pressAction();
     expect(alertsShown()).toMatchObject([{ title: 'Pas de réseau' }]);
+    expect(card.field('Nom').props.value).toBe('Jardinage');
+    await card.cancel();
+    // It was given what is typed in the sheet: nothing is lost, nothing is asked.
+    expect(alertsShown()).toHaveLength(1);
     expect(typed()).toBe('Jardinage');
 
     await typeText('');
@@ -714,7 +600,7 @@ describe('Creating needs the server, and the sheet says it', () => {
     expect(creations(app)).toEqual([]);
   });
 
-  test('without network, a type says it too', async () => {
+  test('without network, a type says it in the sheet', async () => {
     await showFiche(anItemIn(IA), {
       server: (server) => {
         server.fallback = () => answers.noAnswer();
@@ -733,264 +619,184 @@ describe('Creating needs the server, and the sheet says it', () => {
     const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
     app.writes.answer(writeAnswers.never());
     await move('Cuisine');
-    await typeText('Électricité');
-    await choosePlace('Dans Tech');
+    await openCard('Électricité');
+    await card.choose('Tech');
 
-    await create('Électricité');
+    await card.pressAction();
     expect(alertsShown()).toEqual([]);
     await settle(WRITE_TIMEOUT_MS);
 
     expect(alertsShown()).toMatchObject([{ title: 'Pas de réseau' }]);
     // All is as it was, ready to try again.
-    expect(typed()).toBe('Électricité');
-    expect(places()).toContain('Dans Tech*');
-    expect(button('Ranger dans Cuisine')).toBeEnabled();
+    expect(card.path()).toBe('Tech ›');
+    expect(card.actionLabel()).toBe(createLabel('Électricité'));
     await app.syncs({}, 'T3');
     expect(creations(app)).toHaveLength(1);
   });
 
-  describe('A place is never chosen for the user once one was tried', () => {
-    const TESTS = aCategory(NEW, 'Tests', { parent_id: JAVA });
-    const found = 'Tests, dans Tech › Dev › Java & Spring, 0 élément';
-    const pickJava = async () => {
-      await choosePlace('Ailleurs…');
-      await press(
-        within(screen.getByTestId('place-picker')).getByRole('button', {
-          name: 'Java & Spring, dans Tech › Dev',
-        }),
-      );
-    };
-    const chosen = () => places().filter((place) => place.endsWith('*'));
+  test('A creation whose answer is lost is not made again elsewhere', async () => {
+    const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
+    app.writes.answer(writeAnswers.noAnswer());
+    await openCard('Tests');
+    await card.choose('Java & Spring, dans Tech › Dev');
+    await card.pressAction();
+    expect(alertsShown()).toMatchObject([{ title: 'Pas de réseau' }]);
 
-    test('A creation whose answer is lost is not made again elsewhere', async () => {
-      const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
-      app.writes.answer(writeAnswers.noAnswer());
-      await typeText('Tests');
-      await pickJava();
-      await create('Tests');
-      expect(alertsShown()).toMatchObject([{ title: 'Pas de réseau' }]);
-      scrollCommands();
+    // It was made after all.
+    await app.syncs({ categories: [aCategory(NEW, 'Tests', { parent_id: JAVA })] }, 'T3');
 
-      // It was made after all.
-      await app.syncs({ categories: [TESTS] }, 'T3');
-
-      // Shown as found, from the top of the list, and not chosen by itself.
-      expect(labels()).toEqual([found]);
-      expect(scrollCommands()).toHaveLength(1);
-      expect(screen.queryByText(WHERE)).toBeNull();
-      expect(kind('Catégorie').props.accessibilityLabel).toBe('Catégorie, Travaux');
-
-      // Asked again, no place is chosen until one is touched.
-      await create('Tests');
-      expect(places()).not.toContain('Dans Tech › Dev › Java & Spring');
-      expect(chosen()).toEqual([]);
-      expect(creates('Tests')).toBeDisabled();
-      await create('Tests');
-      expect(creations(app)).toHaveLength(1);
-      await choosePlace('Dans Maison');
-      expect(chosen()).toEqual(['Dans Maison*']);
-      expect(creates('Tests')).toBeEnabled();
-
-      await move('Tests');
-      await save('Ranger dans Tests');
-      expect(creations(app)).toHaveLength(1);
-      expect(filings(app)).toEqual([filed(NEW)]);
-    });
-
-    test('one refused as taken neither, asked under what is found', async () => {
-      const app = await showSheet(anItemIn(TRAVAUX), {
-        categories: [...HOUSE, aCategory(30, 'Tests unitaires')],
-      });
-      app.writes.answer(writeAnswers.problem(409, 'urn:hippo:problem:name-taken'));
-      await typeText('Tests');
-      await create('Tests');
-      expect(chosen()).toEqual(['Dans Maison*']);
-      await create('Tests');
-
-      await app.syncs({ categories: [aCategory(NEW, 'Tests', { parent_id: MAISON })] }, 'T3');
-
-      expect(labels()[0]).toBe('Tests, dans Maison, 0 élément');
-      expect(screen.getByText(`${quoted('Tests')} existe déjà sous Maison.`)).toBeVisible();
-      await create('Tests');
-      expect(chosen()).toEqual([]);
-      expect(creates('Tests')).toBeDisabled();
-      expect(creations(app)).toHaveLength(1);
-    });
-
-    test('nor when the name is typed again', async () => {
-      const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
-      app.writes.answer(writeAnswers.noAnswer());
-      await typeText('Tests');
-      await choosePlace('Dans Maison');
-      await create('Tests');
-      await app.syncs({ categories: [aCategory(NEW, 'Tests', { parent_id: MAISON })] }, 'T3');
-
-      await typeText('');
-      await typeText('tests');
-      await create('tests');
-      expect(chosen()).toEqual([]);
-
-      // Another name starts from the beginning.
-      await typeText('Essais');
-      expect(chosen()).toEqual(['Dans Maison*']);
-    });
-
-    test('the place tried stays the one chosen, whatever a sync brings of the item', async () => {
-      const item = anItemIn(TRAVAUX);
-      const app = await showSheet(item, { categories: HOUSE });
-      app.writes.answer(writeAnswers.noAnswer());
-      await typeText('Tests');
-      await create('Tests');
-
-      await app.syncs({ items: [{ ...item, category_id: CUISINE }] }, 'T3');
-
-      expect(chosen()).toEqual(['Dans Maison*']);
-    });
+    expect(card.chosen()).toEqual(['Java & Spring, dans Tech › Dev']);
+    expect(card.actionLabel()).toBe(card.takenHere('Tests'));
+    await card.pressAction();
+    expect(creations(app)).toHaveLength(1);
   });
 
   test('A name taken meanwhile is said, then found', async () => {
     const app = await showSheet(anItemIn(null), { categories: HOUSE });
-    app.writes.answer(writeAnswers.problem(409, 'urn:hippo:problem:name-taken'));
-    const announced = announcements();
-    await typeText('Jardinage');
+    app.writes.answer(writeAnswers.problem(409, NAME_TAKEN));
+    await openCard('Jardinage');
 
-    await create('Jardinage');
+    await card.pressAction();
 
-    const said = `${quoted('Jardinage')} existe déjà à la racine.`;
-    expect(screen.getByText(said)).toBeVisible();
-    expect(announced).toHaveBeenLastCalledWith(said);
+    expect(screen.getByText(`${quoted('Jardinage')} existe déjà à la racine.`)).toBeVisible();
+    expect(card.actionLabel()).toBe(card.takenHere('Jardinage'));
     expect(alertsShown()).toEqual([]);
     await app.syncs({ categories: [aCategory(NEW, 'Jardinage')] }, 'T3');
+    await card.cancel();
+
     expect(labels()).toEqual(['Jardinage, 0 élément']);
-
-    // Said of that name only.
-    await typeText('Jardinage bio');
-    expect(screen.queryByText(said)).toBeNull();
-  });
-
-  test('a name taken in a place is not said of another one', async () => {
-    const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
-    app.writes.answer(writeAnswers.problem(409, 'urn:hippo:problem:name-taken'));
-    await typeText('Électricité');
-    await create('Électricité');
-    const said = `${quoted('Électricité')} existe déjà sous Maison.`;
-    expect(screen.getByText(said)).toBeVisible();
-
-    await choosePlace('Dans Tech');
-
-    expect(screen.queryByText(said)).toBeNull();
+    expect(kind('Catégorie').props.accessibilityLabel).toBe('Catégorie, À trier');
   });
 
   test.each([
     ['a refusal', writeAnswers.problem(400, 'about:blank', 'Nom refusé.'), 'Hippo a refusé'],
     ['a server that does not know how', writeAnswers.problem(404), 'Hippo a refusé'],
     ['a wrong token', writeAnswers.problem(401), 'Accès refusé'],
-  ])('%s keeps the draft and what is typed', async (_, answer, title) => {
+  ])('%s keeps the card, the draft and what is typed', async (_, answer, title) => {
     const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
     app.writes.answer(answer);
     await move('Cuisine');
-    await typeText('Électricité');
+    await openCard('Électricité');
 
-    await create('Électricité');
+    await card.pressAction();
 
     expect(alertsShown()).toMatchObject([{ title }]);
+    expect(card.field('Nom').props.value).toBe('Électricité');
+    await card.cancel();
     expect(typed()).toBe('Électricité');
     expect(button('Ranger dans Cuisine')).toBeEnabled();
-    expect(kind('Catégorie').props.accessibilityLabel).toBe('Catégorie, Cuisine');
   });
 
   test('Nothing is written while a creation waits', async () => {
-    const item = anItemIn(TRAVAUX);
-    const app = await showSheet(item, { categories: HOUSE });
-    app.writes.answer(writeAnswers.never());
-    await move('Cuisine');
-    await typeText('Électricité');
+    const item = anItemIn(IA);
+    const app = await showSheet(item, { categories: [...HOUSE, aCategory(IA, 'IA')] });
+    const held = app.writes.hold();
+    app.writes.answer(held.answer);
+    await openCard('Électricité');
 
-    const pressed = button(createLabel('Électricité'));
-    await act(async () => {
-      await fireEvent.press(pressed);
-      await fireEvent.press(pressed);
-    });
-    await press(button('Ranger dans Cuisine'));
+    await card.pressAction();
+    expect(card.actionLabel()).toBe(SENDING);
+    await card.pressAction();
+    await card.cancel();
+    held.release(writeAnswers.created(aCategory(NEW, 'Électricité', { parent_id: IA })));
     await settle();
-    expect(list().getByText(SENDING)).toBeVisible();
-    expect(creates('Électricité')).toBeDisabled();
-    expect(button('Ranger dans Cuisine')).toBeDisabled();
-    await create('Électricité');
-    await press(button('Ranger dans Cuisine'));
-    expect(app.pathname()).toBe(`/filing/${item.id}`);
-    expect(creations(app)).toHaveLength(1);
 
-    await cancel();
-
-    expect(app.pathname()).toBe(`/item/${item.id}`);
     expect(creations(app)).toHaveLength(1);
     expect(filings(app)).toEqual([]);
     expect(await app.queue.pending()).toEqual([]);
+    expect(app.pathname()).toBe(`/filing/${item.id}`);
+    // As it was, what is typed included, the category being there.
+    expect(typed()).toBe('Électricité');
+    expect(labels()).toEqual(['Électricité, dans IA, nouvelle, 0 élément']);
+    expect(kind('Catégorie').props.accessibilityLabel).toBe('Catégorie, IA');
+    await cancel();
+    expect(toastText()).toBe(existsNow('Électricité'));
   });
 
-  test('what is typed cannot be lost while it waits', async () => {
+  test('of a type, what is typed cannot be lost while it waits', async () => {
     const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
     const held = app.writes.hold();
     app.writes.answer(held.answer);
     jest.spyOn(Keyboard, 'dismiss');
-    await typeText('Électricité');
-    await press(button(createLabel('Électricité')));
+    await openKind('Type');
+    await typeText('Podcast');
+    const pressed = button(createLabel('Podcast'));
+    await act(async () => {
+      await fireEvent.press(pressed);
+      await fireEvent.press(pressed);
+    });
     expect(Keyboard.dismiss).toHaveBeenCalled();
 
     // Another kind would empty the field, whose text is needed if this fails.
     expect(field().props.editable).toBe(false);
-    expect(kind('Type')).toBeDisabled();
-    await openKind('Type');
-    expect(typed()).toBe('Électricité');
+    expect(kind('Catégorie')).toBeDisabled();
+    await settle();
+    expect(list().getByText(SENDING)).toBeVisible();
+    expect(creates('Podcast')).toBeDisabled();
+    expect(button('Ranger dans Travaux')).toBeDisabled();
 
     held.release(writeAnswers.problem(500));
     await settle();
-    expect(typed()).toBe('Électricité');
+    expect(creations(app)).toHaveLength(1);
+    expect(typed()).toBe('Podcast');
     expect(field().props.editable).toBe(true);
-    expect(kind('Type')).toBeEnabled();
+    expect(kind('Catégorie')).toBeEnabled();
   });
 
-  test('nothing is created while a slow filing is written, which the server does not wait for', async () => {
+  test('a type a sheet closed on still answers: it is said', async () => {
+    const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
+    const held = app.writes.hold();
+    app.writes.answer(held.answer);
+    await openKind('Type');
+    await openCard('Podcast');
+    await cancel();
+
+    held.release(writeAnswers.created(aContentType('podcast', 'Podcast')));
+    await settle();
+
+    expect(toastText()).toBe(existsNow('Podcast'));
+    expect(filings(app)).toEqual([]);
+  });
+
+  test('a quick answer shows nothing of the wait', async () => {
+    const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
+    const held = app.writes.hold();
+    app.writes.answer(held.answer);
+    await openKind('Type');
+    await typeText('Podcast');
+
+    await press(button(createLabel('Podcast')));
+
+    expect(screen.queryByText(SENDING)).toBeNull();
+    held.release(writeAnswers.created(aContentType('podcast', 'Podcast')));
+    await settle();
+    expect(kind('Type').props.accessibilityLabel).toBe('Type, Podcast');
+  });
+
+  test('no card opens while a slow filing is written', async () => {
     const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
     await move('Cuisine');
     await typeText('Électricité');
     const free = busyCopy(app);
     await press(button('Ranger dans Cuisine'));
+    // Before it is shown inactive too.
+    await press(button('Nouvelle catégorie'));
+    expect(isCardShown()).toBe(false);
     await settle();
 
     expect(creates('Électricité')).toBeDisabled();
-    for (const place of within(screen.getByTestId('places')).getAllByRole('button')) {
-      expect(place).toBeDisabled();
-    }
+    expect(button('Nouvelle catégorie')).toBeDisabled();
     expect(screen.queryByText(SENDING)).toBeNull();
 
     await free();
     expect(creations(app)).toEqual([]);
   });
 
-  test('its place does not change while it is created there', async () => {
-    const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
-    const held = app.writes.hold();
-    app.writes.answer(held.answer);
-    await typeText('Électricité');
-    await press(button(createLabel('Électricité')));
-
-    await choosePlace('Dans Tech');
-    await choosePlace('Ailleurs…');
-
-    expect(screen.queryByTestId('place-picker')).toBeNull();
-    held.release(writeAnswers.problem(409, 'urn:hippo:problem:name-taken'));
-    await settle();
-    expect(places()).toContain('Dans Maison*');
-    expect(screen.getByText(`${quoted('Électricité')} existe déjà sous Maison.`)).toBeVisible();
-  });
-
   test('the second of a double touch files nothing where the list has come back', async () => {
     const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
     app.writes.answer(writeAnswers.created(electricite));
-    await typeText('Électricité');
-    await press(button(createLabel('Électricité')));
+    await openCard('Électricité');
+    await press(card.action());
     expect(shownFiling()).toEqual([['Électricité'], []]);
 
     await move('Cuisine');
@@ -1006,8 +812,8 @@ describe('Creating needs the server, and the sheet says it', () => {
     const app = await showSheet(item, { categories: HOUSE });
     const held = app.writes.hold();
     app.writes.answer(held.answer);
-    await typeText('Électricité');
-    await create('Électricité');
+    await openCard('Électricité');
+    await card.pressAction();
 
     // Put in Cuisine too, from another iPhone.
     await app.syncs({ items: [{ ...item, secondary_category_ids: [CUISINE] }] }, 'T3');
@@ -1017,40 +823,42 @@ describe('Creating needs the server, and the sheet says it', () => {
     expect(shownFiling()).toEqual([['Électricité'], ['Cuisine']]);
   });
 
-  test('a quick answer shows nothing of the wait', async () => {
-    const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
-    const held = app.writes.hold();
-    app.writes.answer(held.answer);
-    await typeText('Électricité');
+  test('one created for another item is not for this sheet', async () => {
+    await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
+    let heard = true;
 
-    await press(button(createLabel('Électricité')));
+    await act(async () => {
+      heard = announceCreated({ category: electricite, above: [], itemId: 'another', shown: true });
+    });
 
-    expect(screen.queryByText(SENDING)).toBeNull();
-    held.release(writeAnswers.created(electricite));
-    await settle();
-    expect(shownFiling()).toEqual([['Électricité'], []]);
+    expect(heard).toBe(false);
+    expect(shownFiling()).toEqual([['Travaux'], []]);
+    expect(isShown('Électricité')).toBe(false);
   });
 
   test('another management write under way is waited for', async () => {
     const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
     const held = app.writes.hold();
     app.writes.answer(held.answer);
-    await typeText('Électricité');
-    await create('Électricité');
+    await openCard('Électricité');
+    await card.pressAction();
+    await card.cancel();
     await cancel();
 
     // Opened again while the first creation still waits: one at a time for the whole app.
     await press(fiche().getByRole('button', { name: /^Ranger, / }));
     await settle();
-    await typeText('Jardinage');
-    expect(list().getByText(SENDING)).toBeVisible();
-    expect(creates('Jardinage')).toBeDisabled();
+    await openCard('Jardinage');
+    expect(card.actionLabel()).toBe(SENDING);
+    expect(card.action()).toBeDisabled();
+    await card.cancel();
     // Filing does not wait for it.
     expect(button('Ranger dans Travaux')).toBeEnabled();
 
     held.release(writeAnswers.created(electricite));
     await settle();
-    expect(creates('Jardinage')).toBeEnabled();
+    // Not chosen by a sheet that did not ask for it: in its tree only.
+    expect(kind('Catégorie').props.accessibilityLabel).toBe('Catégorie, Travaux');
     expect(creations(app)).toHaveLength(1);
   });
 });
@@ -1128,7 +936,7 @@ describe('A creation is not undone when the filing is not made', () => {
     await move('Cuisine');
     expect(shownFiling()).toEqual([['Cuisine'], ['Électricité']]);
 
-    await save('Ranger dans Cuisine');
+    await save('Ranger dans Cuisine et Électricité');
 
     expect(toastText()).toBe('Rangé dans Cuisine.');
   });
@@ -1177,12 +985,13 @@ describe('A creation is not undone when the filing is not made', () => {
     expect(fiche().getByText('Maison › Électricité')).toBeVisible();
   });
 
-  test('one answered once the sheet is closed is said', async () => {
+  test('one answered once the card and the sheet are closed is said', async () => {
     const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
     const held = app.writes.hold();
     app.writes.answer(held.answer);
-    await typeText('Électricité');
-    await create('Électricité');
+    await openCard('Électricité');
+    await card.pressAction();
+    await card.cancel();
     await cancel();
     expect(toastText()).toBeNull();
 
@@ -1193,21 +1002,21 @@ describe('A creation is not undone when the filing is not made', () => {
     expect(filings(app)).toEqual([]);
   });
 
-  test('one refused once the sheet is closed is said by an alert', async () => {
+  test('one refused once the card is closed is said by an alert', async () => {
     const app = await showSheet(anItemIn(TRAVAUX), { categories: HOUSE });
     const held = app.writes.hold();
     app.writes.answer(held.answer);
-    await typeText('Électricité');
-    await create('Électricité');
-    await cancel();
+    await openCard('Électricité');
+    await card.pressAction();
+    await card.cancel();
 
-    held.release(writeAnswers.problem(409, 'urn:hippo:problem:name-taken'));
+    held.release(writeAnswers.problem(409, NAME_TAKEN));
     await settle();
 
     expect(alertsShown()).toMatchObject([
       { title: `${quoted('Électricité')} existe déjà sous Maison.` },
     ]);
-    expect(toastText()).toBeNull();
+    expect(typed()).toBe('Électricité');
   });
 });
 
@@ -1220,9 +1029,9 @@ describe('Creating in « Ranger » logs nothing', () => {
       writeAnswers.noAnswer(),
       writeAnswers.created(electricite),
     );
-    await typeText('Électricité');
+    await openCard('Électricité');
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      await create('Électricité');
+      await card.pressAction();
     }
     await save('Ranger dans Électricité');
 

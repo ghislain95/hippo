@@ -5,6 +5,7 @@ import { apiClient, type ApiClient } from '@/api/client';
 import type { components } from '@/api/schema.gen';
 import { useRequestSync } from '@/features/offline/useSyncState';
 
+import { useAwaitCategory } from './awaitedCategories';
 import { failureOutcome, outcomeOf, type ClientAnswer, type WriteOutcome } from './problems';
 
 type Schemas = components['schemas'];
@@ -46,9 +47,13 @@ export async function sendBounded<A, T>(
 /**
  * One management route as a mutation (explore design D6): online only and never retried by
  * TanStack (`networkMode: 'always'`, no scope: anything else would queue it), refused while
- * another write waits, bounded, and followed by one sync whatever its outcome. Never throws.
+ * another write waits, bounded, and followed by one sync whatever its outcome; `onDone` is called before
+ * that sync. Never throws.
  */
-function useWrite<A, T>(send: Send<A, T>): (args: A) => Promise<WriteOutcome<T>> {
+function useWrite<A, T>(
+  send: Send<A, T>,
+  onDone?: (written: T) => void,
+): (args: A) => Promise<WriteOutcome<T>> {
   const queryClient = useQueryClient();
   const requestSync = useRequestSync();
   const { mutateAsync } = useMutation({
@@ -65,11 +70,14 @@ function useWrite<A, T>(send: Send<A, T>): (args: A) => Promise<WriteOutcome<T>>
         return { kind: 'busy' };
       }
       const outcome = await mutateAsync(args);
+      if (outcome.kind === 'done') {
+        onDone?.(outcome.data);
+      }
       // Shows a success, or the server's state after a refusal or a lost answer. Not awaited.
       void requestSync();
       return outcome;
     },
-    [mutateAsync, queryClient, requestSync],
+    [mutateAsync, onDone, queryClient, requestSync],
   );
 }
 
@@ -157,14 +165,14 @@ const sendMergeTag: Send<{ id: number; body: Schemas['TagMerge'] }, Schemas['Tag
 
 /**
  * The management writes of the app (explore design D6), each answering its outcome. The app never
- * writes the copy: what is shown comes back by the sync after the write. « Ranger » alone shows what it
- * has just created before that (`useLibrary`).
+ * writes the copy: what is shown comes back by the sync after the write, but a category or a type just created
+ * (`awaitedCategories`, and `useLibrary` in « Ranger »).
  */
 export function useClassificationWrites() {
   return {
     /** A write waits for its answer. */
     pending: useIsMutating({ mutationKey: CLASSIFICATION_MUTATION_KEY }) > 0,
-    createCategory: useWrite(sendCreateCategory),
+    createCategory: useWrite(sendCreateCategory, useAwaitCategory()),
     updateCategory: useWrite(sendUpdateCategory),
     deleteCategory: useWrite(sendDeleteCategory),
     mergeCategory: useWrite(sendMergeCategory),

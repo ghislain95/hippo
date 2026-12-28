@@ -260,9 +260,7 @@ describe('Text sizes follow the iOS text size setting', () => {
     check(46);
 
     await press(inLibraryList().getByRole('button', { name: 'Nouvelle catégorie' }));
-    expect(
-      screen.getByText("Le nom et la description sont lus par l'IA pour ranger tes éléments."),
-    ).toBeVisible();
+    expect(screen.getByText("L'IA lit le nom et la description pour ranger.")).toBeVisible();
     check(56);
     await press(screen.getByRole('button', { name: 'Annuler' }));
 

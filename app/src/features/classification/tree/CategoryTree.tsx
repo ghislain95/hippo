@@ -25,6 +25,24 @@ type Props = {
   children: (row: CategoryRowProps, category: CategoryNode, place: string | null) => ReactNode;
 };
 
+/** What a row says of a category, in every list of the tree: the card of a category draws it too. */
+export function categoryRowOf({
+  category,
+  depth,
+  unfolded,
+}: Pick<ShownCategory, 'category' | 'depth' | 'unfolded'>): Pick<
+  CategoryRowProps,
+  'name' | 'badge' | 'leading'
+> {
+  return {
+    name: oneLine(category.name),
+    badge: categoryProposal(category, unfolded),
+    leading: (
+      <CategoryIcon icon={category.display_icon} colour={category.display_color} depth={depth} />
+    ),
+  };
+}
+
 /**
  * The categories of the copy in the order of the user (RG-132), those that have subcategories
  * unfolding in place (RG-131, library-shelves design D8). One tree for the shelves and « Ranger », each
@@ -35,16 +53,8 @@ export function CategoryTree({ rows, reducedMotion, children }: Props) {
     <Fragment key={category.id}>
       {children(
         {
-          name: oneLine(category.name),
+          ...categoryRowOf({ category, depth, unfolded }),
           count: category.item_count,
-          badge: categoryProposal(category, unfolded),
-          leading: (
-            <CategoryIcon
-              icon={category.display_icon}
-              colour={category.display_color}
-              depth={depth}
-            />
-          ),
           expanded: category.subcategories.length > 0 ? unfolded : undefined,
           reducedMotion,
           depth,

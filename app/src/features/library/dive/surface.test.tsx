@@ -315,7 +315,7 @@ describe('« Remonter » brings back to the surface', () => {
     await settle();
     await openSheet();
     await check('Dev');
-    await press(screen.getByRole('button', { name: 'Ranger dans IA' }));
+    await press(screen.getByRole('button', { name: 'Ranger dans IA et Dev' }));
     await settle();
     // On the fiche « Remonter » is not seen: the message is over « J'ai lu », as high as the controls of
     // a bar.

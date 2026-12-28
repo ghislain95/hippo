@@ -6,7 +6,7 @@ import { ChoiceRow } from '@/ui/ChoiceRow';
 import { FormSection } from '@/ui/FormSection';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import { oneLine, placeLabel } from './names';
+import { oneLine, placeLabel } from '../names';
 
 type Props = {
   /** The categories it can go under (`placeChoices`). */
@@ -17,8 +17,9 @@ type Props = {
 };
 
 /**
- * The places of « Déplacer vers… »: the root, then every category given, in its order (category-order
- * design D11). Shared by the sheet, which writes, and « Organiser », which changes its draft.
+ * The places of « Déplacer vers… » in « Organiser »: the root, then every category given, in its order
+ * (category-order design D11). A touch changes the draft at once; outside it, the card of the category
+ * moves it (category-card design D3).
  */
 export function PlaceList({ places, parentId, onChoose }: Props) {
   const theme = useTheme();

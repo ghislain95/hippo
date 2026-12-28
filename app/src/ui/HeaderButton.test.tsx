@@ -20,6 +20,22 @@ function symbolSizes(): unknown[] {
   );
 }
 
+test('over a surface of colour, it keeps what is written there, disabled too', async () => {
+  const written = { color: '#FFFFFF' };
+  await render(
+    <View>
+      <HeaderButton label="Annuler" colour="#FFFFFF" onPress={() => undefined} />
+      <HeaderButton label="Créer" colour="#FFFFFF" bold onPress={() => undefined} />
+      <HeaderButton label="Enregistrer" colour="#FFFFFF" bold disabled onPress={() => undefined} />
+    </View>,
+  );
+
+  expect(screen.getByText('Annuler')).toHaveStyle(written);
+  expect(screen.getByText('Créer')).toHaveStyle({ ...written, fontWeight: '600' });
+  // Told by its weight, not by a muted colour that would not be readable there.
+  expect(screen.getByText('Enregistrer')).toHaveStyle({ ...written, fontWeight: '400' });
+});
+
 describe('A button of a native header, which does not grow with the text size', () => {
   test('its chevron keeps its size, unlike an icon beside a text', async () => {
     await setFontScale(3.571);

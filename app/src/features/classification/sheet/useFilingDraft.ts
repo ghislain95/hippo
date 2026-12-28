@@ -1,10 +1,12 @@
 import { useState } from 'react';
 
+import type { CategoryNode } from '@/features/offline/categoryTree';
 import type { Filing } from '@/features/offline/itemCategories';
 import type { FicheEntry } from '@/features/offline/queries';
 import { useItemWrites } from '@/features/offline/useItemWrites';
 import { useOpenedItem } from '@/features/offline/useOpenedItem';
 
+import { useAwaitedCategories } from '../awaitedCategories';
 import { tell } from '../dialogs';
 import { announceFiled } from '../filedEvents';
 import { carriedOver, openFiling, sameFiling } from '../filing';
@@ -26,6 +28,8 @@ function draftOf(entry: FicheEntry): Draft {
   };
 }
 
+const NO_TREE: CategoryNode[] = [];
+
 const isKept = ({ status }: PromiseSettledResult<unknown>) => status === 'fulfilled';
 
 /**
@@ -39,7 +43,9 @@ export function useFilingDraft(itemId: string, { hold }: Pick<Writing, 'hold'>) 
   const close = useCloseSheet();
   const { value: read, unavailable } = useOpenedItem(itemId);
   // A category just created stays in the draft: the tree holds it before the copy does.
-  const library = useLibrary(read);
+  // So does one created on the shelves, that no sync has brought.
+  const { tree: held } = useAwaitedCategories(read?.tree ?? NO_TREE);
+  const library = useLibrary(read === undefined ? undefined : { tree: held, types: read.types });
   const message = useFiledMessage(itemId, library);
   const [changed, setChanged] = useState<{ opened: Draft; draft: Draft } | null>(null);
 

@@ -1,19 +1,17 @@
-// What « Ranger » needs to create a category or a type where it is wanted (filing-sheet design D5):
-// the places offered, the colour of a root, and what was created, shown before the copy holds it.
-// Pure.
+// What creating a category or a type needs (filing-sheet design D5, category-card design D5, D10): the
+// place offered, the colour of a root, and what was created, shown before the copy holds it. Pure.
 import type { components } from '@/api/schema.gen';
 import {
   byName,
   bySiblingOrder,
   flattenTree,
   type CategoryNode,
-  type CategoryRowOfTree,
 } from '@/features/offline/categoryTree';
 import type { Filing } from '@/features/offline/itemCategories';
 import { CATEGORY_PALETTE } from '@/ui/categoryPalette';
 
 import { categoryNameKey } from './arrange/categoryKey';
-import { findInTree, placeChoices } from './categoryChanges';
+import { findInTree } from './categoryChanges';
 import { aboveChecked, categoriesOf } from './filing';
 import { oneLine } from './names';
 
@@ -86,102 +84,10 @@ export function isNameTaken(name: string, siblings: readonly { name: string }[])
   return siblings.some((sibling) => categoryNameKey(sibling.name) === key);
 }
 
-/**
- * The places offered to a new category (RG-51), null for the first level, the one chosen first
- * coming first: the top of the branch of `main`, the main category of the item, then the first
- * level, `main` itself and the other roots. Those where the name is taken are left out, so the list may
- * be empty: its first place is then undefined, not null. Any other place is for « Ailleurs… ».
- */
-export function placesOffered(
-  name: string,
-  tree: CategoryNode[],
-  main: number | null,
-): (CategoryNode | null)[] {
+/** Where a new category goes first (RG-51): the top of the branch of `main`, null for the first level. */
+export function placeOffered(tree: CategoryNode[], main: number | null): number | null {
   const filed = main === null ? null : findInTree(tree, main);
-  const topId = (filed?.parents[0] ?? filed?.category)?.id;
-  const places = [
-    ...tree.filter(({ id }) => id === topId),
-    null,
-    ...(filed === null ? [] : [filed.category]),
-    ...tree,
-  ];
-  // A set keeps the first of each: an item in a root has it once.
-  return [...new Set(places)].filter((place) => !isNameTaken(name, place?.subcategories ?? tree));
-}
-
-/** Every place at any level where a new category can take this name; `root` is the first level. */
-export function freePlaces(
-  name: string,
-  tree: CategoryNode[],
-): { root: boolean; rows: CategoryRowOfTree[] } {
-  return {
-    root: !isNameTaken(name, tree),
-    rows: placeChoices(null, tree).filter(
-      ({ category }) => !isNameTaken(name, category.subcategories),
-    ),
-  };
-}
-
-/** What the user did about the place of a new category; null is the first level, undefined not yet. */
-export type PlacesTouched = {
-  /** The last one chosen. */
-  picked?: number | null;
-  /** The last one brought from « Ailleurs… ». */
-  brought?: number | null;
-  /** The last creation sent: its answer may have been lost. */
-  tried?: { name: string; place: number | null } | null;
-};
-
-export type PlacesShown = {
-  /** One line of them, null being the first level. */
-  places: (CategoryRowOfTree | null)[];
-  /** The one the category goes to; undefined when one has to be touched first. */
-  chosen: number | null | undefined;
-  /** For « Ailleurs… ». */
-  free: ReturnType<typeof freePlaces>;
-  /** « Ailleurs… » has one that the line has not. */
-  hasMore: boolean;
-  /** What was tried is there: the very name, in the very place. */
-  arrived: boolean;
-};
-
-/**
- * The places shown to a new category: those offered (`placesOffered`), after the one brought from
- * « Ailleurs… », which stays first whatever is touched next. The first of them is chosen until one is
- * touched. Once this name was tried, none is chosen for the user any more: the category may be where it
- * was tried, and a second « Créer » would make another one elsewhere.
- */
-export function placesShown(
-  name: string,
-  tree: CategoryNode[],
-  main: number | null,
-  { picked, brought, tried = null }: PlacesTouched = {},
-): PlacesShown {
-  const free = freePlaces(name, tree);
-  const rowOf = new Map(free.rows.map((row) => [row.category.id, row]));
-  const ifFree = (place: number | null | undefined): (number | null)[] =>
-    place !== undefined && (place === null ? free.root : rowOf.has(place)) ? [place] : [];
-  const again = tried !== null && categoryNameKey(tried.name) === categoryNameKey(name);
-  const [kept] = ifFree(picked === undefined && again ? tried.place : picked);
-
-  const line = new Set([
-    ...ifFree(brought),
-    ...placesOffered(name, tree, main).map((place) => place?.id ?? null),
-  ]);
-  const ids = kept === undefined || line.has(kept) ? [...line] : [kept, ...line];
-  return {
-    places: ids.flatMap((id) => (id === null ? [null] : (rowOf.get(id) ?? []))),
-    chosen: kept === undefined && !again ? ids[0] : kept,
-    free,
-    hasMore: free.rows.some(({ category }) => !ids.includes(category.id)),
-    arrived: again && isTakenIn(tried.place, name, tree),
-  };
-}
-
-/** Whether a category of this name is in a place; not when the place itself is gone. */
-function isTakenIn(place: number | null, name: string, tree: CategoryNode[]): boolean {
-  const siblings = place === null ? tree : findInTree(tree, place)?.category.subcategories;
-  return siblings !== undefined && isNameTaken(name, siblings);
+  return (filed?.parents[0] ?? filed?.category)?.id ?? null;
 }
 
 /**

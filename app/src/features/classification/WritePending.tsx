@@ -5,6 +5,8 @@ import { ThemedText } from '@/ui/ThemedText';
 import { themeFor } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
 
+import { useIsShown } from './useCloseSheet';
+
 type Props = {
   pending: boolean;
   /** What is said while it waits; « Envoi au serveur… » by default. */
@@ -20,13 +22,18 @@ export const SENDING = 'Envoi au serveur…';
 /**
  * « Envoi au serveur… » while a management write waits for its answer (explore design D6), also
  * announced by VoiceOver (a live region is Android only): once for one wait, with the hint, even
- * when a sync changes the hint meanwhile.
+ * when a sync changes the hint meanwhile. By the screen shown alone: one under it may wait for the same.
  */
 export function WritePending({ pending, text = SENDING, hint = null, ground }: Props) {
   const theme = useTheme();
   const { textMuted: color } = (ground === undefined ? theme : themeFor(ground)).colors;
   const label = hint === null ? text : `${text} ${hint}`;
-  const announce = useEffectEvent(() => AccessibilityInfo.announceForAccessibility(label));
+  const isShown = useIsShown();
+  const announce = useEffectEvent(() => {
+    if (isShown()) {
+      AccessibilityInfo.announceForAccessibility(label);
+    }
+  });
   useEffect(() => {
     if (pending) {
       announce();

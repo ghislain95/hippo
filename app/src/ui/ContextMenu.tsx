@@ -15,7 +15,12 @@ export type MenuAction = {
 };
 
 type Props = {
-  actions: MenuAction[];
+  /**
+   * Its gestures, disabled while they are still to come: iOS would open an empty menu. With none for now
+   * (`[]`), the row is in the same link, or it would be mounted again once they come; undefined for one
+   * that never has any.
+   */
+  actions: MenuAction[] | undefined;
   /** Above the actions: the AI's reason on a proposal. */
   title?: string;
   /** What a touch opens by growing from the row (`ZoomLink`), which then has no `onPress`. */
@@ -37,7 +42,7 @@ type Props = {
  * draw it, the route tests replace it by its child.
  */
 export function ContextMenu({ actions, title, opens, children }: Props) {
-  if (actions.length === 0) {
+  if (actions === undefined) {
     return opens === undefined ? children : <ZoomLink {...opens}>{children}</ZoomLink>;
   }
   const menu = menuOf(actions, title);

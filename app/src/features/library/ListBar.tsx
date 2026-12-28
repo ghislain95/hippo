@@ -3,11 +3,12 @@ import { memo } from 'react';
 
 import { ScreenStatusBar } from '@/features/navigation/ScreenStatusBar';
 import { categoryFill, groundOf } from '@/ui/colour';
-import { headerIcon } from '@/ui/headerIcon';
+import { headerIcon, headerMenu } from '@/ui/headerIcon';
 import { useBarTitles } from '@/ui/largeTitle';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { useLibraryFilters } from './LibraryFilters';
+import type { PageMenu } from './page/usePageMenu';
 
 export type ListBarProps = {
   title: string;
@@ -17,10 +18,12 @@ export type ListBarProps = {
   header?: string;
   /** That header has gone under it. */
   past?: boolean;
+  /** « Gérer la catégorie »; none on any other list, nor once the copy lost the category. */
+  menu?: PageMenu | null;
 };
 
 /**
- * The native bar of a list: title, search, « Capturer », « Filtrer ». Drawn again only when what it
+ * The native bar of a list: title, search, « Capturer », « Filtrer », and the menu of a category. Drawn again only when what it
  * says or its colour changes, not while its title folds.
  */
 export const ListBar = memo(function ListBar({
@@ -28,6 +31,7 @@ export const ListBar = memo(function ListBar({
   filterable,
   header,
   past = false,
+  menu = null,
 }: ListBarProps) {
   const theme = useTheme();
   const router = useRouter();
@@ -77,6 +81,15 @@ export const ListBar = memo(function ListBar({
                   }),
                 ]
               : []),
+            ...(menu === null
+              ? []
+              : [
+                  headerMenu(theme, {
+                    label: 'Gérer la catégorie',
+                    colour: onHeader?.on,
+                    ...menu,
+                  }),
+                ]),
           ],
         }}
       />

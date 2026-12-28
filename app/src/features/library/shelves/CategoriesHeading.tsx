@@ -1,30 +1,41 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import type { Ref } from 'react';
+import { StyleSheet, View, type TextInstance, type ViewInstance } from 'react-native';
 
-import { ThemedText } from '@/ui/ThemedText';
+import { Icon } from '@/ui/Icon';
+import { Pressable } from '@/ui/motion/Pressable';
 import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
 
+import { LineButton } from './LineButton';
+
 type Props = {
-  /** Whether a category is seen unfolded: « Tout replier » is then offered. */
-  foldable: boolean;
-  onFold: () => void;
+  /** Its place, for « Tout replier », which brings it back in sight. */
+  ref?: Ref<ViewInstance>;
+  /** What VoiceOver finds of it, for the same. */
+  title?: Ref<TextInstance>;
   /** Opens « Organiser »; undefined when there is nothing to arrange. */
   onArrange?: () => void;
   /** While a management write waits. */
   arrangeDisabled?: boolean;
+  /** Opens the card of a new root. */
+  onNew: () => void;
 };
 
 /**
- * « Catégories », and at its right « Tout replier », then « Organiser » (category-order design D13).
- * « Tout replier » keeps its room while it is not offered, unseen and unread: the heading has one
- * height at every text size, and nothing above a row just unfolded moves it (library-shelves design
- * D8).
+ * « Catégories », and at its right « Organiser », then the plus that creates one (category-card design
+ * D9). The same whatever is unfolded under it: nothing above a row just touched moves it.
  */
-export function CategoriesHeading({ foldable, onFold, onArrange, arrangeDisabled = false }: Props) {
+export function CategoriesHeading({
+  ref,
+  title,
+  onArrange,
+  arrangeDisabled = false,
+  onNew,
+}: Props) {
   const theme = useTheme();
-  const room = { columnGap: theme.spacing.lg };
   return (
     <View
+      ref={ref}
       testID="categories-heading"
       style={[
         styles.heading,
@@ -35,45 +46,39 @@ export function CategoriesHeading({ foldable, onFold, onArrange, arrangeDisabled
         },
       ]}
     >
-      <Title size="subheading" accessibilityRole="header">
+      <Title ref={title} size="subheading" accessibilityRole="header">
         Catégories
       </Title>
-      <View style={[styles.buttons, room]}>
-        <View
-          style={{ opacity: foldable ? 1 : 0 }}
-          pointerEvents={foldable ? 'auto' : 'none'}
-          accessibilityElementsHidden={!foldable}
-          importantForAccessibility={foldable ? 'auto' : 'no-hide-descendants'}
-        >
-          <HeadingButton label="Tout replier" disabled={!foldable} onPress={onFold} />
-        </View>
+      <View style={[styles.buttons, { columnGap: theme.spacing.md }]}>
         {onArrange === undefined ? null : (
-          <HeadingButton label="Organiser" disabled={arrangeDisabled} onPress={onArrange} />
+          <LineButton label="Organiser" disabled={arrangeDisabled} onPress={onArrange} />
         )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Nouvelle catégorie"
+          drop={null}
+          onPress={onNew}
+          style={({ pressed }) => [
+            styles.new,
+            {
+              minWidth: theme.sizes.target,
+              minHeight: theme.sizes.target,
+              opacity: pressed ? 0.6 : 1,
+            },
+          ]}
+        >
+          <View
+            style={{
+              padding: theme.spacing.sm,
+              borderRadius: theme.radius.pill,
+              backgroundColor: theme.colors.action,
+            }}
+          >
+            <Icon name="plus" size="callout" tintColor={theme.onAction} />
+          </View>
+        </Pressable>
       </View>
     </View>
-  );
-}
-
-type ButtonProps = { label: string; disabled: boolean; onPress: () => void };
-
-function HeadingButton({ label, disabled, onPress }: ButtonProps) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        { minHeight: theme.sizes.target, opacity: pressed ? 0.6 : 1 },
-      ]}
-    >
-      <ThemedText size="callout" color={disabled ? 'textMuted' : 'accent'}>
-        {label}
-      </ThemedText>
-    </Pressable>
   );
 }
 
@@ -89,7 +94,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
   },
-  button: {
+  new: {
+    alignItems: 'center',
     justifyContent: 'center',
   },
 });

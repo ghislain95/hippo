@@ -7,10 +7,12 @@ import { listTags } from '@/features/offline/queries';
 import { useCopyQuery } from '@/features/offline/useCopyQuery';
 
 import { findInTree } from '../categoryChanges';
+import { withCreated } from '../creation';
 import { aboveChecked } from '../filing';
-import { tagAdded, tagTakenOut, typeCreated } from '../filingTexts';
+import { tagAdded, takenOut, typeCreated } from '../filingTexts';
 import { oneLine } from '../names';
 import { useUnfolded } from '../tree/useUnfolded';
+import { useSettledField } from '../useSettledField';
 import type { FilingKind } from './FilingKinds';
 import { searchFor } from './search';
 import { useCategoryGestures } from './useCategoryGestures';
@@ -23,12 +25,27 @@ type Item = Pick<
 > &
   Pick<Writing, 'isWriting'>;
 
+/** The open kind, the first being the one the sheet comes with, and the text of the field. */
+export function useFiledKind(opensOn: FilingKind) {
+  const [kind, setKind] = useState(opensOn);
+  const [typed, setTyped] = useState('');
+  return {
+    kind,
+    setKind,
+    typed,
+    setTyped,
+    /** The categories of the draft are told over the field: nothing is looked for. */
+    chips: kind === 'category' && typed.trim() === '',
+  };
+}
+
 type Options = {
-  /** The kind the sheet comes with. */
-  opensOn: FilingKind;
+  field: ReturnType<typeof useFiledKind>;
   /** Brings a category in sight in the tree. */
   show: (id: number) => void;
   toTop: () => void;
+  /** Something was typed in the field. */
+  onTyped: () => void;
 };
 
 /** As `undoAfter` of a message: how long the second of a double touch may come after the first. */
@@ -40,12 +57,11 @@ const NO_CATEGORY: Filing = { main: null, others: [] };
  * What « Ranger » offers and what each choice does to its draft (filing-sheet design D3 to D5): the open
  * kind, the text of the field, what it finds, and what is unfolded in the tree.
  */
-export function useChoices(item: Item, { opensOn, show, toTop }: Options) {
+export function useChoices(item: Item, { field, show, toTop, onTyped }: Options) {
   const { draft, tree, types, change, isWriting } = item;
   const tags = useCopyQuery(['filing', 'tags'], listTags).value ?? [];
-  const [kind, setKind] = useState(opensOn);
+  const { kind, setKind, typed, setTyped } = field;
   const [turned, setTurned] = useState(false);
-  const [typed, setTyped] = useState('');
   const { unfolded, toggle: fold, unfold } = useUnfolded();
   /** When a creation was last answered: the list came back under the finger. */
   const createdAt = useRef(0);
@@ -69,8 +85,17 @@ export function useChoices(item: Item, { opensOn, show, toTop }: Options) {
     setTyped(text);
     toTop();
   };
+  const {
+    settle: settleField,
+    onFocus,
+    onChangeText,
+  } = useSettledField((text) => {
+    onTyped();
+    type(text);
+  });
   /** The field is ready for something else, and all the choices are seen again. */
   const settle = () => {
+    settleField();
     setTyped('');
     Keyboard.dismiss();
   };
@@ -104,12 +129,19 @@ export function useChoices(item: Item, { opensOn, show, toTop }: Options) {
     changeTags([...chosenTags, name], tagAdded(name));
     settle();
   };
-  /** Created by the server for this item: it goes there, as with a touch on its name. */
-  const onCategoryCreated = (created: components['schemas']['Category']) => {
+  /**
+   * Created by the card this sheet opened: the item goes there, as with a touch on its name, unless the
+   * card was closed before the answer (`shown`).
+   */
+  const onCategoryCreated = (created: components['schemas']['Category'], shown: boolean) => {
+    item.addCategory(created);
+    if (!shown) {
+      return;
+    }
     const above = created.parent_id === null ? null : findInTree(tree, created.parent_id);
     createdAt.current = Date.now();
-    item.addCategory(created);
-    categories.move(created.id);
+    // VoiceOver is told of it: the tree drawn does not hold it yet.
+    categories.move(created.id, withCreated(tree, created));
     showUnder(above === null ? [] : [...above.parents, above.category], created.id);
   };
   const onTypeCreated = (created: components['schemas']['ContentType']) => {
@@ -128,7 +160,6 @@ export function useChoices(item: Item, { opensOn, show, toTop }: Options) {
     };
 
   return {
-    kind,
     /** Whether a kind was opened by a touch: the first one comes with the sheet. */
     turned,
     /** Opens another kind, the field emptied. */
@@ -139,8 +170,8 @@ export function useChoices(item: Item, { opensOn, show, toTop }: Options) {
         type('');
       }
     },
-    typed,
-    type,
+    onChangeText,
+    onFocus,
     search,
     unfolded,
     fold,
@@ -150,19 +181,20 @@ export function useChoices(item: Item, { opensOn, show, toTop }: Options) {
         inPlace(id);
       }
     }),
+    takeOut: choice(categories.takeOut),
     makeMain: choice((id: number) => {
       categories.makeMain(id);
       inPlace(id);
     }),
     giveType: choice(giveType),
-    // Not choices: they end a write of the sheet.
+    // Not choices: they end a creation.
     onCategoryCreated,
     onTypeCreated,
     addTag: choice(addTag),
     takeOutTag: choice((name: string) =>
       changeTags(
         chosenTags.filter((each) => each !== name),
-        tagTakenOut(name),
+        takenOut(name),
       ),
     ),
     /**

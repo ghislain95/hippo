@@ -1,6 +1,6 @@
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { useState, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { StyleSheet, useWindowDimensions, View, type ViewInstance } from 'react-native';
 
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -9,11 +9,17 @@ import { EDGE } from './FilingKinds';
 /** The height of a line, in sizes of its text, as iOS draws it. */
 const LINE = 1.2;
 
+/** Two measures of the same layout may differ by less, in points. */
+const SAME = 0.5;
+
 /**
- * How much of the list the head covers under the bar of the sheet, its fade included, and what it tells
- * it to: until it is laid out, nearly what it is known to be, so that the list does not jump then.
+ * How much of the list the head covers under the bar of the sheet, its fade included, what it tells it
+ * to, and whether it did: until it is laid out, nearly what it is known to be, so that the list does not
+ * jump then. `chips`: it holds the categories of the draft, on one line then.
  */
-export function useHeadHeight(): [height: number, onHeight: (height: number) => void] {
+export function useHeadHeight(
+  chips: boolean,
+): [height: number, onHeight: (height: number) => void, told: boolean] {
   const { spacing, sizes, textSizes } = useTheme();
   const { fontScale } = useWindowDimensions();
   const barHeight = useHeaderHeight();
@@ -23,8 +29,13 @@ export function useHeadHeight(): [height: number, onHeight: (height: number) => 
     spacing.xxs +
     2 * (spacing.md + EDGE);
   const field = sizes.target + 2 * EDGE;
-  const known = spacing.sm + kinds + spacing.md + field;
-  return [(told === null ? known : told - barHeight) + spacing.md, setTold];
+  const known = spacing.sm + kinds + spacing.md + (chips ? sizes.chip + spacing.md : 0) + field;
+  const onHeight = useCallback(
+    (height: number) =>
+      setTold((now) => (now !== null && Math.abs(now - height) < SAME ? now : height)),
+    [],
+  );
+  return [(told === null ? known : told - barHeight) + spacing.md, onHeight, told !== null];
 }
 
 type Props = { children: ReactNode; onHeight: (height: number) => void };
@@ -37,8 +48,17 @@ type Props = { children: ReactNode; onHeight: (height: number) => void };
 export function FilingHead({ children, onHeight }: Props) {
   const { colors, spacing } = useTheme();
   const barHeight = useHeaderHeight();
+  const head = useRef<ViewInstance>(null);
+  // Told before iOS draws it: the list gives its room to a line of chips in the same image.
+  useLayoutEffect(() => {
+    const height = head.current?.getBoundingClientRect().height ?? 0;
+    if (height > 0) {
+      onHeight(height);
+    }
+  });
   return (
     <View
+      ref={head}
       testID="filing-head"
       onLayout={({ nativeEvent }) => onHeight(nativeEvent.layout.height)}
       style={[styles.head, { backgroundColor: colors.background }]}

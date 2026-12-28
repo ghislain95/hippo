@@ -112,7 +112,7 @@ const MENAGE = aCategory(6, 'Ménage', { parent_id: 5 });
 const VOYAGES = aCategory(7, 'Voyages');
 
 describe('The library opens on its shelves', () => {
-  test('the shelves are in order, the tiles between the lists and « Nouvelle catégorie »', async () => {
+  test('the shelves are in order, the tiles right under their heading', async () => {
     await showShelves({
       content: {
         categories: [TECH, DEV, CUISINE],
@@ -131,23 +131,22 @@ describe('The library opens on its shelves', () => {
       ...['1', 'À lire', '0', 'En cours', '0', 'Épinglés', '0', 'À trier'],
       ...['Tous les éléments', '1', 'Plonger dans ta mémoire', 'Liste de courses', '0'],
       ...['Catégories', 'Organiser'],
-      ...['Cuisine', '0 élément', 'Tech', '1 élément', 'Nouvelle catégorie'],
+      ...['Cuisine', '0 élément', 'Tech', '1 élément'],
       ...['Types', '1', 'Tags', '1'],
       'Appui long sur une catégorie, un type ou un tag pour le gérer.',
       ...['1 chose dort là-dessous.', 'Plonger dans ta mémoire'],
     ]);
-    // On a surface of its own, under the tiles: no line above it.
-    const creation = shelves().getByRole('button', { name: 'Nouvelle catégorie' });
-    expect(styleOf(creation).borderTopWidth).toBe(0);
   });
 
-  test('without any category, « Nouvelle catégorie » is alone under the heading', async () => {
+  test('without any category, there is the heading alone, with what creates one', async () => {
     await showShelves({ content: {} });
 
     expect(shelves().queryAllByTestId('category')).toEqual([]);
-    const creation = shelves().getByRole('button', { name: 'Nouvelle catégorie' });
-    expect(styleOf(creation).borderTopWidth).toBe(0);
-    expect(shelves().getByText('Catégories')).toBeVisible();
+    const heading = within(shelves().getByTestId('categories-heading'));
+    expect(heading.getByText('Catégories')).toBeVisible();
+    expect(heading.getAllByRole('button')).toEqual([
+      heading.getByRole('button', { name: 'Nouvelle catégorie' }),
+    ]);
   });
 });
 
@@ -237,10 +236,6 @@ describe('The roots are tiles in their colour', () => {
     expect(lines()).toHaveLength(20);
     expect(lines().every((line) => line.length === 2)).toBe(true);
     expect(lines().flat()).toEqual(roots);
-    const buttons = shelves()
-      .getAllByRole('button')
-      .map((shown) => String(shown.props.accessibilityLabel ?? textOf(allTexts(shown)[0]!)));
-    expect(buttons[buttons.indexOf('Racine 1, 0 élément') + 1]).toBe('Nouvelle catégorie');
   });
 
   test('A long name is written whole', async () => {

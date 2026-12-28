@@ -47,6 +47,7 @@ import { themeFor, type TextColorName } from '@/ui/theme/theme';
 
 import { drawEntries } from './__fixtures__/entries';
 import { DiveCard } from './dive/DiveCard';
+import { CategoriesHeading } from './shelves/CategoriesHeading';
 import { CategoryTile } from './shelves/CategoryTile';
 
 const nothing = () => undefined;
@@ -101,6 +102,7 @@ const FADES: Record<string, ReactElement> = {
       onOpen={nothing}
     />
   ),
+  'the plus of « Catégories »': <CategoriesHeading onNew={nothing} />,
   '« Coller »': (
     <LinkForm
       url=""

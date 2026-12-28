@@ -15,6 +15,11 @@ type Props = {
   back?: boolean;
   /** What the bar is over, when that is not the page: a night sky is dark in the light theme too. */
   ground?: 'light' | 'dark';
+  /**
+   * What is written on a surface of colour under the bar (`categoryFill`, `on`). Disabled, it keeps it,
+   * the only one readable there, and is no longer bold.
+   */
+  colour?: string;
 };
 
 /**
@@ -37,10 +42,11 @@ export function HeaderButton({
   disabled = false,
   back = false,
   ground,
+  colour: written,
 }: Props) {
   const theme = useTheme();
   const { colors } = ground === undefined ? theme : themeFor(ground);
-  const colour = disabled ? colors.textMuted : colors.accent;
+  const colour = written ?? (disabled ? colors.textMuted : colors.accent);
   const { width } = useWindowDimensions();
   return (
     <Pressable
@@ -61,9 +67,11 @@ export function HeaderButton({
         },
       ]}
     >
-      {back ? <Icon name="chevron.left" size="body" tintColor={colors.accent} fixed /> : null}
+      {back ? (
+        <Icon name="chevron.left" size="body" tintColor={written ?? colors.accent} fixed />
+      ) : null}
       <ThemedText
-        weight={bold ? 'semibold' : 'regular'}
+        weight={bold && !(disabled && written !== undefined) ? 'semibold' : 'regular'}
         numberOfLines={1}
         adjustsFontSizeToFit
         style={[styles.label, { color: colour }]}
