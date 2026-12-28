@@ -56,7 +56,7 @@ export function ReviewList({
       )}
       <WritePending pending={pending} />
       <View style={styles.end}>
-        <TextAction label={deckTexts.cards} onPress={onShowCards} />
+        <TextAction label={deckTexts.cards} icon="rectangle.stack" onPress={onShowCards} />
       </View>
       {proposals.length === 0 ? null : (
         <>

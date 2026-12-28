@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet } from 'react-native';
 
-import { Icon } from '@/ui/Icon';
+import { Icon, type IconName } from '@/ui/Icon';
 import { ThemedText } from '@/ui/ThemedText';
 import { themeFor } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -8,8 +8,8 @@ import { useTheme } from '@/ui/theme/useTheme';
 type Props = {
   label: string;
   onPress: () => void;
-  /** A chevron before the label: back to what was before. */
-  back?: boolean;
+  /** Before its label. */
+  icon: IconName;
   /** Muted, and does nothing: there is nothing before the first card. */
   disabled?: boolean;
   /** What it is on, when that is not the page: a night sky is dark in the light theme too. */
@@ -17,7 +17,7 @@ type Props = {
 };
 
 /** A gesture of the review written as a text, its touch area 44 points at least. */
-export function TextAction({ label, onPress, back = false, disabled = false, ground }: Props) {
+export function TextAction({ label, onPress, icon, disabled = false, ground }: Props) {
   const theme = useTheme();
   const { colors } = ground === undefined ? theme : themeFor(ground);
   const colour = disabled ? colors.textMuted : colors.accent;
@@ -37,7 +37,7 @@ export function TextAction({ label, onPress, back = false, disabled = false, gro
         },
       ]}
     >
-      {back ? <Icon name="chevron.left" size="callout" tintColor={colour} /> : null}
+      <Icon name={icon} size="callout" tintColor={colour} />
       <ThemedText size="callout" style={[styles.label, { color: colour }]}>
         {label}
       </ThemedText>

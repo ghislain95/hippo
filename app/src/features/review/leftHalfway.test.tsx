@@ -11,6 +11,8 @@ import { writeAnswers } from '@/testing/fakeWrites';
 import { openReview } from '@/testing/openReview';
 import {
   alertsShown,
+  chooseFromMenu,
+  endTransition,
   goBack,
   press,
   renderApp,
@@ -459,4 +461,40 @@ describe('A review left before Terminer loses nothing and starts again where it 
 
     expect([cardShown(), place()]).toEqual(['B', '2 sur 2']);
   });
+});
+
+test('What was put off is to see again when the review is opened again', async () => {
+  const held = items(4);
+  const app = await launch(held);
+  await open(app, { items: held });
+  await pressCard('Bien rangé');
+  await pressCard('Plus tard');
+  await pressCard('Bien rangé');
+  expect([cardShown(), place()]).toEqual(['D', '3 sur 4']);
+  await leave();
+
+  await open(app, { items: held });
+
+  expect([cardShown(), place()]).toEqual(['B', '3 sur 4']);
+  expect(itemCard()).not.toHaveAccessibleName(/remise à plus tard/);
+  await pressCard('Bien rangé');
+  expect([cardShown(), place()]).toEqual(['D', '4 sur 4']);
+});
+
+test('An item to be analysed again tonight does not ask for a look the same day', async () => {
+  const held = [filed('A', { read_status: 'read' }), filed('B'), filed('C')];
+  const app = await launch(held);
+  await open(app, { items: held });
+  app.writes.fallback = () => writeAnswers.ok({});
+  await press(itemCard()!);
+  await settle();
+  await chooseFromMenu('Réanalyser cette nuit');
+  await settle();
+  await endTransition();
+  expect([cardShown(), place()]).toEqual(['B', '1 sur 2']);
+  await leave();
+
+  await open(app, { items: held });
+
+  expect([cardShown(), place()]).toEqual(['B', '2 sur 3']);
 });

@@ -119,10 +119,21 @@ export function readWholeText(sections: number): string {
 
 const READ_WHOLE = 'Lire la fiche entière';
 
-/** The card of an item as VoiceOver reads it: what its row says, then the essential, whole. */
-export function reviewCardLabel(entry: ReviewEntry, { essential, sections }: Outline): string {
+/**
+ * The card of an item as VoiceOver reads it: what its row says, that it was put off (`marked`), then the
+ * essential, whole.
+ */
+export function reviewCardLabel(
+  entry: ReviewEntry,
+  { essential, sections }: Outline,
+  marked: boolean,
+): string {
   return [
-    [reviewRowLabel(entry), entry.summary.content_ok === false && 'contenu partiel']
+    [
+      reviewRowLabel(entry),
+      entry.summary.content_ok === false && 'contenu partiel',
+      marked && deckTexts.marked.toLowerCase(),
+    ]
       .filter(Boolean)
       .join(', '),
     // The points between the parts are written here.
@@ -136,8 +147,8 @@ export function reviewCardLabel(entry: ReviewEntry, { essential, sections }: Out
 /** The gestures of the cards (RG-148). */
 export const deckTexts = {
   back: 'Précédente',
-  all: 'Tout voir',
-  cards: 'En cartes',
+  all: 'Liste',
+  cards: 'Cartes',
   correct: 'Corriger',
   pass: 'Bien rangé',
   later: 'Plus tard',
@@ -145,6 +156,31 @@ export const deckTexts = {
   /** The last page, after every card. */
   end: 'Tout est vu',
   finish: 'Terminer la revue',
+  /** On the card of an item put off, once it came back. */
+  marked: 'Remise à plus tard',
+} as const;
+
+/** The last page when cards were laid aside (review-later design D7). */
+export const waitingTexts = {
+  keep: 'Garder pour demain',
+  finish: 'Terminer quand même',
+} as const;
+
+/** « Une fiche t'attend », « 2 fiches t'attendent ». */
+export const waitingTitle = (count: number): string =>
+  count === 1 ? "Une fiche t'attend" : `${count} fiches t'attendent`;
+
+/** What becomes of them. */
+export const waitingHelp = (count: number): string =>
+  count === 1
+    ? 'Elle reste dans la revue. Demain, tu la retrouves avec celles de la nuit.'
+    : 'Elles restent dans la revue. Demain, tu les retrouves avec celles de la nuit.';
+
+/** What the message of a gesture says (review-later design D8). */
+export const doneTexts = {
+  later: 'Remise en bas de la pile.',
+  aside: "Mise de côté jusqu'à la fin.",
+  asked: 'Analyse cette nuit. Elle reviendra demain.',
 } as const;
 
 /** « 2 propositions non traitées reviendront à la prochaine revue. » (RG-73); null without any. */

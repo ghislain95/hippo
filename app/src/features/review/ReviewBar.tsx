@@ -1,34 +1,51 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 
 import { useCloseSheet, useIsShown } from '@/features/classification/useCloseSheet';
 import type { FicheBarProps } from '@/features/fiche/FicheScreen';
+import { onItem } from '@/features/fiche/itemEvents';
 import { FloatingBar } from '@/ui/glass/FloatingBar';
 
 import { ItemButtons } from './CardButtons';
-import { announcePassed } from './passedEvents';
+import { announceLater, announcePassed } from './passedEvents';
 
 const TEST_ID = 'fiche-review-bar';
 
 /**
  * At the bottom of a fiche opened from a card of the review (review-deck design D7, D11): « Corriger »
- * above the fiche, « Bien rangé » back to the review, which then passes the card; at their right, what
- * the fiche itself keeps at hand.
+ * above the fiche, « Plus tard » and « Bien rangé » back to the review, which then puts the card off or
+ * passes it; at their right, what the fiche itself keeps at hand.
  */
 export function ReviewBar({ itemId, fixed, aside, onCorrect, onHeight }: FicheBarProps) {
   const isShown = useIsShown();
   const close = useCloseSheet();
   // Once: a second press, before the fiche is closed, would leave the review too.
-  const passed = useRef(false);
-  const pass = () => {
+  const settled = useRef(false);
+  const settle = (announce: (itemId: string) => void) => () => {
     // Pressed while « Corriger » opens: the sheet is already the screen shown.
-    if (isShown() && !passed.current) {
-      passed.current = true;
-      announcePassed(itemId);
+    if (isShown() && !settled.current) {
+      settled.current = true;
+      announce(itemId);
       close();
     }
   };
-  const buttons = <ItemButtons even={aside === null} onCorrect={onCorrect} onPass={pass} />;
+  // To be analysed again tonight, its item has left the review: nothing is left to settle here.
+  useEffect(
+    () =>
+      onItem((event) => {
+        if (event.kind === 'analysisAsked' && event.itemId === itemId) {
+          close();
+        }
+      }),
+    [close, itemId],
+  );
+  const buttons = (
+    <ItemButtons
+      onLater={settle(announceLater)}
+      onCorrect={onCorrect}
+      onPass={settle(announcePassed)}
+    />
+  );
   return fixed ? (
     <FloatingBar testID={TEST_ID} onHeight={onHeight}>
       {buttons}

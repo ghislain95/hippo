@@ -56,7 +56,7 @@ describe('The actions of an item', () => {
         gesture: 'correct',
         title: 'Corriger…',
         word: 'Corriger',
-        icon: 'slider.horizontal.3',
+        icon: 'pencil',
         colour: 'textMuted',
         leaves: false,
       },

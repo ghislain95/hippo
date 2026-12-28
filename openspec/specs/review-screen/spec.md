@@ -1,9 +1,9 @@
 # review-screen Specification
 
 ## Purpose
-The app's review: the screen reached from « Faire la revue » in the scene of Aujourd'hui (how it opens is in `rising-sea`), what it shows from `GET /api/review` (the proposals first, then the items filed since the last review), card by card or as a list (« Tout voir »), the handling of proposals, the items each is about and its name changed on its card, correcting an item from its card, its fiche or its context menu, passing a card by its button or with a finger, how a card answers the finger that holds it, the row of categories the cards go to, the night that rises after the last card, a review left halfway and started again, and completing the review with the `reviewed_until` it was answered. What it shows before it closes when a hundred is answered is in `hundredth-item`.
+The app's review: the screen reached from « Faire la revue » in the scene of Aujourd'hui (how it opens is in `rising-sea`), what it shows from `GET /api/review` (the proposals first, then the items filed since the last review), card by card or as a list (« Tout voir »), the handling of proposals, the items each is about and its name changed on its card, correcting an item from its card, its fiche or its context menu, passing a card by its button or with a finger, putting one off to the bottom of the pile then until the end, what leaves the review while it is open, how a card answers the finger that holds it, the row of categories the cards go to, the night that rises after the last card, a review left halfway and started again, and completing the review with the `reviewed_until` it was answered. What it shows before it closes when a hundred is answered is in `hundredth-item`.
 
-Terms used below: **the copy** is the app's local copy (`offline-cache`); **the review** is the answer of `GET /api/review` (`review`); **completing** is `POST /api/review/done`; a **proposal** is a `proposed` category or content type; a **card** is one proposal or one item, and **passing** it goes to the next one and records nothing on the server; **the server** answers the review and the management routes through a fake behind the generated API client, and the sync through the fake sync server. Every scenario runs in jest on the real routes, with a real SQLite copy filled by fake sync pages; the clock and the time zone (Europe/Paris) are set by the test.
+Terms used below: **the copy** is the app's local copy (`offline-cache`); **the review** is the answer of `GET /api/review` (`review`); **completing** is `POST /api/review/done`; a **proposal** is a `proposed` category or content type; a **card** is one proposal or one item, and **passing** it goes to the next one and records nothing on the server; **putting it off** sends it under the others, then, a second time or alone, **lays it aside** until the last page; **the server** answers the review and the management routes through a fake behind the generated API client, and the sync through the fake sync server. Every scenario runs in jest on the real routes, with a real SQLite copy filled by fake sync pages; the clock and the time zone (Europe/Paris) are set by the test.
 
 ## Requirements
 
@@ -266,12 +266,12 @@ Without an answer to `GET /api/review` within 15 seconds, or with `502`, `503` o
 - **THEN** « Revue indisponible » and « Le serveur a répondu HTTP 500. » are shown with « Réessayer », without « Terminer »
 
 ### Requirement: An empty review says there is nothing new and can still be completed
-A review with no item and no proposal SHALL show « Rien de neuf » and « Aucun élément rangé depuis ta dernière revue. », or « Aucun élément rangé pour l'instant. » when the review date is null, with « Terminer » in the header, and neither card nor « Tout voir ». A review with proposals and no item SHALL show the proposals, then, on the last page as in place of the items of the list, « Aucun élément rangé depuis ta dernière revue. », or « Aucun élément rangé pour l'instant. » when the review date is null (RG-70, RG-73).
+A review with no item and no proposal SHALL show « Rien de neuf » and « Aucun élément rangé depuis ta dernière revue. », or « Aucun élément rangé pour l'instant. » when the review date is null, with « Terminer » in the header, and neither card nor « Liste ». A review with proposals and no item SHALL show the proposals, then, on the last page as in place of the items of the list, « Aucun élément rangé depuis ta dernière revue. », or « Aucun élément rangé pour l'instant. » when the review date is null (RG-70, RG-73).
 
 #### Scenario: Nothing new is said and Terminer stays
 - **GIVEN** a review answering no item and no proposal, with `last_review_at` and `reviewed_until` set
 - **WHEN** the review screen is shown
-- **THEN** « Rien de neuf » and « Aucun élément rangé depuis ta dernière revue. » are visible, « Tout voir » is absent, and « Terminer » is offered in the header
+- **THEN** « Rien de neuf » and « Aucun élément rangé depuis ta dernière revue. » are visible, « Liste » is absent, and « Terminer » is offered in the header
 
 #### Scenario: Proposals without item are shown alone
 - **GIVEN** a review answering the proposed category Kubernetes and no item
@@ -368,7 +368,7 @@ The review SHALL show every proposed category then every proposed content type i
 - **THEN** « Sous Tech › Infra & DevOps · 3 éléments » is visible
 
 ### Requirement: The review opens card by card, what asks for a look first
-A review that holds something SHALL open on one card, under the count and the date of the last review: the proposals first, then every item of the review, first those that ask for a look (À trier, a proposed category or type, « Contenu partiel », a failed or waiting analysis), then the others, each group in the order answered. The place of the card SHALL be said (« 3 sur 12 ») between « Précédente » and « Tout voir ». The order MUST NOT change while the screen stays open (RG-70, RG-71, RG-148).
+A review that holds something SHALL open on one card, under the count and the date of the last review: the proposals first, then every item of the review, first those that ask for a look (À trier, a proposed category or type, « Contenu partiel », a failed or waiting analysis), then the others, each group in the order answered. The place of the card SHALL be said (« 3 sur 12 ») between « Précédente » and « Liste ». The number of cards SHALL count those put off and laid aside, and no longer those that left the review. The order MUST NOT change while the screen stays open, but for a card put off by « Plus tard », which goes to the bottom of the pile (RG-70, RG-71, RG-148).
 
 #### Scenario: The first card is shown alone with its place
 - **GIVEN** a review answering the proposed category Kubernetes and three items
@@ -447,7 +447,7 @@ Touching the card of an item SHALL open its fiche, whole, in the Aujourd'hui tab
 - **THEN** the fiche of Tarte tatin is shown
 
 ### Requirement: The card before comes back
-« Précédente » SHALL bring back the card before, item or proposal, as it is now; it is disabled on the first one. A card that came back is no longer passed (RG-71, RG-148).
+« Précédente » SHALL bring back the card before, item or proposal, as it is now; it is disabled when nothing was done yet. A card that came back is no longer passed. When the last thing done was « Plus tard », it SHALL undo that instead: the card put off, or laid aside, is in front again, with the place and the mark it had before. An item that left the review MUST NOT come back (RG-70, RG-71, RG-148).
 
 #### Scenario: Précédente undoes a card passed by mistake
 - **GIVEN** a review showing Helm, then Tarte tatin, and Helm just passed
@@ -458,6 +458,16 @@ Touching the card of an item SHALL open its fiche, whole, in the Aujourd'hui tab
 - **GIVEN** the proposed category Kubernetes accepted, then passed
 - **WHEN** « Précédente » is pressed
 - **THEN** its card shows « ✓ Acceptée » without the three buttons
+
+#### Scenario: Précédente brings back a card put off
+- **GIVEN** a review of Helm, Tarte tatin and Vélo, Helm just put off
+- **WHEN** « Précédente » is pressed
+- **THEN** Helm is shown with « 1 sur 3 », without « Remise à plus tard », Tarte tatin is next, and « Précédente » is disabled
+
+#### Scenario: Précédente brings back a card laid aside
+- **GIVEN** a review of Helm alone, put off, and the last page saying « Une fiche t'attend »
+- **WHEN** « Précédente » is pressed
+- **THEN** Helm is shown with « 1 sur 1 », and the night goes down
 
 ### Requirement: A card follows the finger and a gesture never writes
 A finger that moves sideways SHALL move the card with it. Let go past a third of the width of the screen, or thrown outwards, the card of an item SHALL do what « Bien rangé » does to the right and what « Corriger » does to the left, the card then coming back; the word of the side SHALL show during the gesture, and the next card SHALL come to its place as the card goes to the right, and back with it. Let go before, or thrown back towards its place, it SHALL come back and do nothing. The card of a proposal SHALL be passed to the right and MUST NOT move to the left. A gesture MUST NOT write, delete, complete nor close anything, and MUST NOT take the vertical scroll nor the back gesture of the left edge (RG-71, RG-73, RG-148, ADR-0051).
@@ -502,7 +512,7 @@ A finger that moves sideways SHALL move the card with it. Let go past a third of
 - **THEN** its back gesture is the one of the left edge only, not of the whole screen
 
 ### Requirement: The last page says what is left and completes the review
-After the last card, a page SHALL say « Tout est vu », how many proposals are left untreated (« 2 propositions non traitées reviendront à la prochaine revue. »), nothing when there is none, and « Tout est juste par défaut : corrige seulement ce qui est faux. », with « Terminer la revue », « Précédente » and « Tout voir ». At the standard text sizes « Terminer la revue », once in place, MUST NOT be where « Bien rangé » was, but on a last page longer than the screen, which scrolls. Reached by a card, for the first time since the review was opened, its texts SHALL enter in a cascade, with a single vibration of success; passing a card SHALL give no other vibration than the one of the threshold under the finger. Reaching it MUST NOT complete the review by itself (RG-71, RG-73, RG-148).
+After the last card, when none was laid aside, a page SHALL say « Tout est vu », how many proposals are left untreated (« 2 propositions non traitées reviendront à la prochaine revue. »), nothing when there is none, and « Tout est juste par défaut : corrige seulement ce qui est faux. », with « Terminer la revue », « Précédente » and « Liste ». At the standard text sizes « Terminer la revue », once in place, MUST NOT be where « Bien rangé » was, but on a last page longer than the screen, which scrolls. Reached by a card, for the first time since the review was opened, its texts SHALL enter in a cascade, with a single vibration of success; passing a card SHALL give no other vibration than the one of the threshold under the finger. Reaching it MUST NOT complete the review by itself (RG-71, RG-73, RG-148).
 
 #### Scenario: Reaching the last page completes nothing
 - **GIVEN** a review of two items
@@ -511,7 +521,7 @@ After the last card, a page SHALL say « Tout est vu », how many proposals are 
 
 #### Scenario: The last page enters once a review, with one vibration
 - **GIVEN** a review of two items
-- **WHEN** both cards are passed by their button, then « Précédente », « Bien rangé », « Tout voir » and « En cartes » pressed
+- **WHEN** both cards are passed by their button, then « Précédente », « Bien rangé », « Liste » and « Cartes » pressed
 - **THEN** the iPhone vibrated once in all, when the last page was first shown
 
 #### Scenario: A review opened again on its last page does not vibrate
@@ -535,7 +545,7 @@ After the last card, a page SHALL say « Tout est vu », how many proposals are 
 - **THEN** the room « Bien rangé » had at the bottom of the screen is left empty under « Terminer la revue », but for the message of an action
 
 ### Requirement: A review left before Terminer loses nothing and starts again where it was
-Going back from the review SHALL send nothing. The iPhone SHALL keep, in its copy, which cards were passed since the last review completed (`last_review_at`, a first review included), an item with the date of the analysis its card showed; a card SHALL be passed at once on the screen, whatever the copy can write; the review SHALL wait two seconds at most for what the copy kept, then start at its first card, nothing kept being erased. Opened again before another completion, the review SHALL hold all its cards, those passed first, and show the first one not passed, or the last page when all were. An item new in the review, analysed again since its card was passed, or held by the copy in an older state than the one the review answers, SHALL be a card to see; the others stay passed. After « Terminer », with another `last_review_at`, or without what was kept, the review SHALL start at its first card, without any message. What is kept MUST hold the cards of the review read only, by identifiers and dates, without any content (RG-70, RG-71, RG-73, RG-92, RG-148, ADR-0027).
+Going back from the review SHALL send nothing. The iPhone SHALL keep, in its copy, which cards were passed since the last review completed (`last_review_at`, a first review included), an item with the date of the analysis its card showed; a card SHALL be passed at once on the screen, whatever the copy can write; the review SHALL wait two seconds at most for what the copy kept, then start at its first card, nothing kept being erased. Opened again before another completion, the review SHALL hold all its cards, those passed first, and show the first one not passed, or the last page when all were. An item new in the review, analysed again since its card was passed, or held by the copy in an older state than the one the review answers, SHALL be a card to see; the others stay passed. After « Terminer », with another `last_review_at`, or without what was kept, the review SHALL start at its first card, without any message. A card put off or laid aside is not passed: it SHALL be a card to see, without its mark. An item asked to be analysed again tonight SHALL be kept as passed. What is kept MUST hold the cards of the review read only, by identifiers and dates, without any content (RG-70, RG-71, RG-73, RG-92, RG-148, ADR-0027).
 
 #### Scenario: A review left halfway starts again at the card not passed
 - **GIVEN** a review of five items, two passed, left by going back, the app then closed
@@ -622,17 +632,27 @@ Going back from the review SHALL send nothing. The iPhone SHALL keep, in its cop
 - **WHEN** the review is left
 - **THEN** what the iPhone kept is the two keys, the analysis date of the item and the date of the last review, and holds neither `Tarte tatin` nor `Pâtisserie`
 
+#### Scenario: What was put off is to see again when the review is opened again
+- **GIVEN** a review of four items, the first passed, the second put off, the third passed
+- **WHEN** the review is left, then opened again, the server answering the same
+- **THEN** « 3 sur 4 » is shown on the second item, without « Remise à plus tard », then the fourth comes
+
+#### Scenario: An item to be analysed again tonight does not ask for a look the same day
+- **GIVEN** a review of three items, the first asked to be analysed again tonight from its fiche
+- **WHEN** the review is left, then opened again before that analysis, the server still answering the three
+- **THEN** « 2 sur 3 » is shown on the second item
+
 ### Requirement: The whole review can be seen as a list
-« Tout voir » SHALL show the whole review as a list: the count, « Propositions » with their gestures, « Rangés cette nuit » with every item, « Tout est juste par défaut : corrige seulement ce qui est faux. » and « Terminer la revue »; « En cartes » SHALL come back to the card left. What is done in one SHALL show in the other. The review SHALL always open on the cards (RG-70, RG-71, RG-73, RG-148).
+« Liste » SHALL show the whole review as a list: the count, « Propositions » with their gestures, « Rangés cette nuit » with every item that has not left the review, those put off included, « Tout est juste par défaut : corrige seulement ce qui est faux. » and « Terminer la revue »; « Cartes » SHALL come back to the card left. What is done in one SHALL show in the other. The review SHALL always open on the cards (RG-70, RG-71, RG-73, RG-148).
 
 #### Scenario: Tout voir shows everything and En cartes comes back to the card
 - **GIVEN** a review of two proposals and sixty items, on its card « 5 sur 62 »
-- **WHEN** « Tout voir » is pressed, then « En cartes »
+- **WHEN** « Liste » is pressed, then « Cartes »
 - **THEN** the list held the two proposals and the sixty items, in the order answered, and « 5 sur 62 » is shown again
 
 #### Scenario: What is done in the list shows on the cards
 - **GIVEN** the list of a review with the proposed category Kubernetes
-- **WHEN** « Accepter » is pressed on it, the server answers `200`, and « En cartes » is pressed
+- **WHEN** « Accepter » is pressed on it, the server answers `200`, and « Cartes » is pressed
 - **THEN** the card of Kubernetes shows « ✓ Acceptée »
 
 #### Scenario: The review opens on the cards again
@@ -649,17 +669,17 @@ Once read, the review SHALL be gone through without network: its cards, its list
 - **THEN** each step was done without a message, and « Pas de réseau » is said for « Terminer » only, the third card still shown
 
 ### Requirement: The cards are usable with large texts, VoiceOver and reduced motion
-At the accessibility text sizes, a card SHALL grow with its text, nothing being cut, and scroll with its buttons after it. VoiceOver SHALL read the card shown only, with its place (« 3 sur 12 »), offer « Bien rangé », « Corriger… » and « Précédente » as its actions, and go to the new card, or to the title of the last page, each time it changes. With reduced motion, a card SHALL follow the finger flat and fade once passed, without flying (RG-148, ADR-0051).
+At the accessibility text sizes, a card SHALL grow with its text, nothing being cut, and scroll with its buttons after it. VoiceOver SHALL read the card shown only, with its place (« 3 sur 12 »), offer « Bien rangé », « Plus tard », « Corriger… » and « Précédente » as its actions, and go to the new card, or to the title of the last page, each time it changes. With reduced motion, a card SHALL follow the finger flat and fade once passed, put off or gone, without flying (RG-148, ADR-0051).
 
 #### Scenario: Nothing is cut at the largest text size
 - **GIVEN** the largest accessibility text size, and an item with a long title and a long essential
 - **WHEN** its card is shown
-- **THEN** neither is limited in lines, there is no image, and « Corriger » and « Bien rangé » come after the card, in the scroll
+- **THEN** neither is limited in lines, there is no image, and « Plus tard », « Corriger » and « Bien rangé » come after the card, in the scroll
 
 #### Scenario: VoiceOver has every gesture as an action
 - **GIVEN** VoiceOver on, and the second card of a review, an item
-- **WHEN** its actions « Corriger… », « Bien rangé » and « Précédente » are used in turn, the sheet being closed with « Annuler » after the first
-- **THEN** its sheet opened, then the third card was shown, then the second again
+- **WHEN** its actions « Corriger… », « Bien rangé », « Précédente », « Plus tard » and « Précédente » are used in turn, the sheet being closed with « Annuler » after the first
+- **THEN** its sheet opened, then the third card was shown, the second again, the third, then the second
 
 #### Scenario: VoiceOver says the place of the card
 - **GIVEN** VoiceOver on, and a review of a proposed category, then an item
@@ -676,12 +696,17 @@ At the accessibility text sizes, a card SHALL grow with its text, nothing being 
 - **WHEN** a card is passed, by its button then by the finger
 - **THEN** the next card is there at once, and the one passed fades without turning, shrinking nor flying
 
+#### Scenario: With reduced motion a card put off fades in place
+- **GIVEN** iOS set to reduce motion, and a review of three items
+- **WHEN** « Plus tard » is pressed
+- **THEN** the second card is there at once, the first one fades without moving, and the pile does not step aside
+
 ### Requirement: Few cards are drawn whatever the number of items
-The cards SHALL draw the one shown, the next one and the one leaving, and nothing more, whatever the number of items; the one after the next, when there is one, SHALL show by its edge alone, an empty sheet behind the next card, which moves up with the pile as the finger takes the card in front to the right, and back with it. Without a card after the next, with reduced motion and at the accessibility text sizes, there SHALL be no such edge; the list SHALL be drawn only when it is shown (RG-148).
+The cards SHALL draw the one shown, the next one and the one leaving or going to the bottom of the pile, and nothing more, whatever the number of items; the one after the next, when there is one, SHALL show by its edge alone, an empty sheet behind the next card, which moves up with the pile as the finger takes the card in front to the right, and back with it. Without a card after the next, with reduced motion and at the accessibility text sizes, there SHALL be no such edge; the list SHALL be drawn only when it is shown (RG-148).
 
 #### Scenario: A thousand items draw three cards at most
 - **GIVEN** a review answering a thousand items
-- **WHEN** it is opened, then three cards are passed without waiting
+- **WHEN** it is opened, three cards are passed without waiting, then three put off
 - **THEN** no more than three cards were ever drawn at once, and the list never
 
 #### Scenario: The rest of the pile shows by its edge
@@ -729,7 +754,7 @@ Under the card of an item, « Bien rangé » SHALL pass it and show the next one
 
 #### Scenario: Annuler of a filing made from the list moves no card
 - **GIVEN** the card of Helm passed by « Bien rangé », then Helm filed in Cuisine from the list
-- **WHEN** « Annuler » is pressed in « Rangé dans Cuisine. », then « En cartes »
+- **WHEN** « Annuler » is pressed in « Rangé dans Cuisine. », then « Cartes »
 - **THEN** the card shown is still the one after Helm, « 2 sur 2 »
 
 #### Scenario: A finger on the card keeps it
@@ -882,7 +907,7 @@ The place of the card shown SHALL roll to its new number each time the card chan
 - **THEN** its count is 2, whose digit rolls as the card lands and not before
 
 ### Requirement: The night rises at the end of the review
-Once the last card has landed, the last page SHALL rise over the whole screen as a sea at night, from its lower edge: the sky, stars, three waves and the mascot, with what the last page says written on the water, readable at 4.5:1 at least. The native bar, the clock, the count and « Précédente » and « Tout voir » SHALL stay where they are, and turn to the colours of the night as it passes under them. « Précédente », « Tout voir » and « Terminer » SHALL answer all along: « Précédente », pressed at any time, SHALL bring the last card back, the night going down. The night itself MUST NOT take a touch while it moves, nor, with reduced motion, in the half second after the last card was passed: its button may be where « Bien rangé » was. VoiceOver, which touches only what it has reached, does not wait. Reached for the first time since the review was opened, the mascot SHALL be awake, stretch, then fall asleep; any other time it SHALL be asleep. The night SHALL be there at once when the review opens on its last page or comes back from the list, with VoiceOver on, which goes to « Tout est vu », and with reduced motion, still. It moves for a minute at most, only while it is shown. At the accessibility text sizes the last page SHALL stay a page, without the night. Left by « Tout voir », the bar and the clock SHALL be those of the theme again (RG-71, RG-148, ADR-0051, ADR-0056).
+Once the last card has landed, the last page SHALL rise over the whole screen as a sea at night, from its lower edge: the sky, stars, three waves and the mascot, with what the last page says written on the water, readable at 4.5:1 at least. The native bar, the clock, the count and « Précédente » and « Liste » SHALL stay where they are, and turn to the colours of the night as it passes under them. « Précédente », « Liste » and « Terminer » SHALL answer all along: « Précédente », pressed at any time, SHALL bring the last card back, the night going down. The night itself MUST NOT take a touch while it moves, nor, with reduced motion, in the half second after the last card was passed: its button may be where « Bien rangé » was. VoiceOver, which touches only what it has reached, does not wait. Reached for the first time since the review was opened, the mascot SHALL be awake, stretch, then fall asleep; any other time it SHALL be asleep. The night SHALL be there at once when the review opens on its last page or comes back from the list, with VoiceOver on, which goes to « Tout est vu », and with reduced motion, still. It moves for a minute at most, only while it is shown. At the accessibility text sizes the last page SHALL stay a page, without the night. Left by « Liste », the bar and the clock SHALL be those of the theme again (RG-71, RG-148, ADR-0051, ADR-0056).
 
 #### Scenario: The night rises once the last card has landed
 - **GIVEN** a review of two items, on its last card
@@ -901,7 +926,7 @@ Once the last card has landed, the last page SHALL rise over the whole screen as
 
 #### Scenario: The actions of the top answer while the night rises
 - **GIVEN** the night on its way up
-- **WHEN** « Tout voir » is pressed; another time, « Terminer »
+- **WHEN** « Liste » is pressed; another time, « Terminer »
 - **THEN** the list is shown in the colours of the theme, without the night; the review is completed
 
 #### Scenario: With VoiceOver on the night is there at once
@@ -926,7 +951,7 @@ Once the last card has landed, the last page SHALL rise over the whole screen as
 
 #### Scenario: The list takes the colours of the night away
 - **GIVEN** the night, in the light theme
-- **WHEN** « Tout voir » is pressed, then « En cartes »
+- **WHEN** « Liste » is pressed, then « Cartes »
 - **THEN** the bar and the clock are those of the theme over the list, then those of the night, which did not rise again
 
 #### Scenario: With reduced motion the night is there at once
@@ -1017,3 +1042,124 @@ On a card, « Renommer » or a touch on the name SHALL turn the name into a fiel
 - **GIVEN** the card of a proposal, its name being changed
 - **WHEN** a finger goes sideways on it, then « Annuler » is pressed
 - **THEN** the card stayed, and can be taken again
+
+### Requirement: Plus tard sends the card of an item to the bottom of the pile
+Under the card of an item, « Plus tard » SHALL put it at the bottom of the pile and show the next one: the place shown and the number of cards do not change, and the row of categories neither. Come back in front, the card SHALL say « Remise à plus tard », and VoiceOver SHALL read it. The message « Remise en bas de la pile. » SHALL offer « Annuler », which does what « Précédente » does; it SHALL leave as soon as anything else is done to a card. « Plus tard », « Corriger » and « Bien rangé » SHALL stand at the bottom of the screen in this order, the first two with an icon over their word in one pill. Putting a card off MUST NOT send, queue nor keep anything. No swipe does it. The card of a proposal keeps its own « Plus tard », which passes it (RG-71, RG-73, RG-148, ADR-0057).
+
+#### Scenario: A card put off comes back after the others
+- **GIVEN** a review of Helm, Tarte tatin and Vélo
+- **WHEN** « Plus tard » is pressed on Helm, then « Bien rangé » on the two others
+- **THEN** Tarte tatin was shown with « 1 sur 3 », then Vélo with « 2 sur 3 », then Helm with « 3 sur 3 » and « Remise à plus tard », and the server received nothing but the review and its sync
+
+#### Scenario: Annuler of the message brings the card put off back
+- **GIVEN** Helm just put off, Tarte tatin being shown
+- **WHEN** « Annuler » is pressed in « Remise en bas de la pile. »
+- **THEN** Helm is shown again with « 1 sur 3 », without « Remise à plus tard »
+
+#### Scenario: The message of a card put off leaves with the next gesture
+- **GIVEN** Helm just put off, and its message shown
+- **WHEN** « Bien rangé » is pressed on Tarte tatin
+- **THEN** « Remise en bas de la pile. » is no longer shown
+
+#### Scenario: A card put off is passed as any other
+- **GIVEN** Helm, in Tech, put off, then in front again
+- **WHEN** « Bien rangé » is pressed
+- **THEN** its card goes to Tech, and « Tout est vu » is shown after the last card
+
+#### Scenario: The three gestures stand under the card of an item
+- **WHEN** the card of an item is shown, then the one of an untreated proposal
+- **THEN** « Plus tard », « Corriger » and « Bien rangé » are under the first, in this order, each with its icon, and « Plus tard » alone under the second
+
+### Requirement: The pile steps aside to let a card go under it
+As a card is put off, the pile SHALL step aside to the right, smaller, its first four cards seen one behind the other, each with an edge in the colour of its category; the card SHALL be drawn out on the left, whole and marked « Remise à plus tard », then go in under the others, which move up by one place, and the pile SHALL come back to its place: in about one second, and in about two thirds of it when another card was put off less than four seconds before. « Précédente » SHALL play it the other way round. The buttons SHALL answer from the start, whatever moves; the cards take no finger until the pile is back. Whatever stops the movement, the cards SHALL end at their place (RG-148, ADR-0051).
+
+#### Scenario: The card is drawn out, then goes under the others
+- **GIVEN** a review of five items, with the real engine of the movements
+- **WHEN** « Plus tard » is pressed
+- **THEN** the first card is over the others and on the left of the pile half-way, under them at the end, the second is in front at its full size and place, and nothing is left drawn of the first one
+
+#### Scenario: A pile of two exchanges its cards
+- **GIVEN** a review of two items
+- **WHEN** « Plus tard » is pressed
+- **THEN** at the end the second card is in front, and the first one behind it, at the place of the next card
+
+#### Scenario: The buttons answer while the pile moves
+- **GIVEN** a card just put off, the pile being aside
+- **WHEN** « Bien rangé » is pressed
+- **THEN** the card in front is passed at once, « 2 sur 5 », and every card ends at its place
+
+#### Scenario: A second card put off soon after goes faster
+- **GIVEN** a card put off, and the pile back at its place
+- **WHEN** another card is put off two seconds later, then another one five seconds after that
+- **THEN** the second movement is shorter than the first, and the third as long as the first
+
+### Requirement: What was put off twice waits for the last page, which offers to keep it
+A card put off again once it came back, or put off when no other card is left in the pile, SHALL be laid aside: it leaves by the top, « Mise de côté jusqu'à la fin. » is said when other cards are left, and it comes back no more by itself. After the last card, when at least one was laid aside, the last page SHALL say « Une fiche t'attend » or « 2 fiches t'attendent » in place of « Tout est vu », that they stay in the review and will be found tomorrow with those of the night, and how many proposals are left untreated; it SHALL offer « Garder pour demain », first, which closes the review and sends nothing, and « Terminer quand même », which completes it as « Terminer » does, everything counted as right. It is the last page in everything else (RG-71, RG-73, RG-148).
+
+#### Scenario: A card put off twice is laid aside
+- **GIVEN** a review of Helm and Tarte tatin, Helm put off, then Tarte tatin passed
+- **WHEN** « Plus tard » is pressed on Helm
+- **THEN** « Une fiche t'attend » is shown, with « Garder pour demain » and « Terminer quand même », and neither « Tout est vu » nor « Terminer la revue »
+
+#### Scenario: The only card left is laid aside at once
+- **GIVEN** a review of one item
+- **WHEN** « Plus tard » is pressed
+- **THEN** « Une fiche t'attend » is shown
+
+#### Scenario: Two cards laid aside are counted
+- **GIVEN** a review of Helm, Tarte tatin and Vélo, and one untreated proposal passed
+- **WHEN** Vélo is passed, and the two others put off twice
+- **THEN** « Mise de côté jusqu'à la fin. » was said for the first one only, and « 2 fiches t'attendent » is shown with « 1 proposition non traitée reviendra à la prochaine revue. »
+
+#### Scenario: Garder pour demain leaves the review as it is
+- **GIVEN** a review of three items, two passed and one laid aside
+- **WHEN** « Garder pour demain » is pressed, then the review opened again
+- **THEN** Aujourd'hui was shown with « Faire la revue », the server received no completion, and « 3 sur 3 » is shown on the item laid aside
+
+#### Scenario: Terminer quand même completes the review
+- **GIVEN** the last page saying « Une fiche t'attend »
+- **WHEN** « Terminer quand même » is pressed
+- **THEN** the server received one completion with the `reviewed_until` it had answered, and Aujourd'hui is shown
+
+#### Scenario: The list holds what was laid aside
+- **GIVEN** the last page saying « Une fiche t'attend »
+- **WHEN** « Liste » is pressed, then « Cartes »
+- **THEN** the item was in the list, and « Une fiche t'attend » is shown again
+
+### Requirement: An item that leaves the review while it is open takes its card away
+An item deleted while the review is open SHALL leave it: no card, no row of the list, and one less in the number of cards and in the count of items filed. So SHALL an item asked to be analysed again tonight, which the next review brings back. Done from the fiche of its card, its card SHALL still be the one shown until the fiche is closed, with what it said, then leave by itself: deleted, it dissolves where it is; to be analysed again, it rises and leaves by the top, and « Analyse cette nuit. Elle reviendra demain. » is said. A card already passed, put off or laid aside SHALL leave in the same way, unseen. A deletion or an analysis the server did not accept MUST NOT take anything away. When nothing is left, the last page SHALL be shown (RG-33, RG-70, RG-148).
+
+#### Scenario: An item deleted from its fiche has no card any more
+- **GIVEN** a review of Helm, Tarte tatin and Vélo, and the fiche of Helm opened from its card
+- **WHEN** « Supprimer » is chosen and confirmed, and the server answers `204`
+- **THEN** the review is shown on Tarte tatin with « 1 sur 2 », « 2 éléments rangés » is said, « Précédente » is disabled, and Helm is not in the list
+
+#### Scenario: The card of a deleted item stays until its fiche is closed
+- **GIVEN** the fiche of Helm opened from its card, and « Supprimer » just answered
+- **WHEN** the fiche starts to close
+- **THEN** the card of Helm is still shown with the essential of its fiche, then leaves once the fiche is closed, or within a second when iOS does not tell it
+
+#### Scenario: An item deleted from the list leaves the list and the cards
+- **GIVEN** the list of a review of three items, the first two passed
+- **WHEN** the first one is opened, deleted, and « Cartes » pressed
+- **THEN** its row was gone, and « 2 sur 2 » is shown on the third item
+
+#### Scenario: An item laid aside then deleted no longer waits
+- **GIVEN** a review of one item, laid aside, opened from the list
+- **WHEN** it is deleted, and « Cartes » pressed
+- **THEN** « Tout est vu » is shown, and « fiche t'attend » nowhere
+
+#### Scenario: A deletion refused keeps the card
+- **GIVEN** the fiche of Helm opened from its card
+- **WHEN** « Supprimer » is confirmed, the server answers `500`, and the user goes back
+- **THEN** the card of Helm is shown with « 1 sur 3 »
+
+#### Scenario: Réanalyser cette nuit takes the card out of the review
+- **GIVEN** a review of three items, and the fiche of Helm opened from its card
+- **WHEN** « Réanalyser cette nuit » is chosen and the server accepts it
+- **THEN** the review is shown on the next card with « 1 sur 2 », « Analyse cette nuit. Elle reviendra demain. » is said, and the server received one retry and no completion
+
+#### Scenario: The only item of a review deleted leaves the last page
+- **GIVEN** a review of one item, and its fiche opened from its card
+- **WHEN** it is deleted
+- **THEN** « Tout est vu » is shown, and « Terminer la revue » completes the review

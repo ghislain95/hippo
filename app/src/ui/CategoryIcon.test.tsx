@@ -207,7 +207,7 @@ describe('The icon of a category is shown wherever the category is', () => {
     expect(iconOf(review(), 'Sans catégorie')).toBeNull();
     await pressReview('Bien rangé');
     expect(iconOf(review(), 'Rangé')).toEqual(inline);
-    await pressReview('Tout voir');
+    await pressReview('Liste');
     expect(iconOf(review(), 'Rangé')).toEqual(inline);
     expect(iconOf(review(), 'Sans catégorie')).toBeNull();
 

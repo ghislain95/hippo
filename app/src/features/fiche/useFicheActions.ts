@@ -18,6 +18,7 @@ import { useRequestSync } from '@/features/offline/useSyncState';
 
 import { actionAlertOf, itemGone, type ActionOutcome, type NetworkAction } from './actionOutcomes';
 import { askNewAnalysis } from './askNewAnalysis';
+import { announceItem } from './itemEvents';
 import {
   actionTexts,
   analyzeConfirmation,
@@ -90,7 +91,8 @@ export function useNetworkBusy(): () => boolean {
  * server; after 10 seconds without, or when one is refused since the gesture, it is not sent and it
  * is said (capture-note design D21). Never queued nor sent again (RG-33, RG-102); one at a time with
  * the management writes; a sync requested after each attempt. `onDeleted` is called before a deleted
- * item leaves the copy: the reading stops recording. The same object until `pending` changes: the
+ * item leaves the copy: the reading stops recording. A deletion and an analysis accepted for tonight are
+ * told to the screens under the fiche (`itemEvents`). The same object until `pending` changes: the
  * fiche is not drawn again for it.
  */
 export function useFicheActions(itemId: string, onDeleted: () => void): FicheActions {
@@ -121,6 +123,7 @@ export function useFicheActions(itemId: string, onDeleted: () => void): FicheAct
         await writes.dropPositions(itemId).catch(() => undefined);
       } else if (itemGone(action, outcome)) {
         onDeleted();
+        announceItem({ itemId, kind: 'deleted' });
         await writes.forgetItem(itemId).catch(() => undefined);
       }
       return outcome;
@@ -141,12 +144,15 @@ export function useFicheActions(itemId: string, onDeleted: () => void): FicheAct
         close();
         return;
       }
+      if (action === 'retry' && outcome.kind === 'done') {
+        announceItem({ itemId, kind: 'analysisAsked' });
+      }
       const text = actionAlertOf(action, outcome);
       if (text !== null) {
         tell(text);
       }
     },
-    [busy, mutateAsync, requestSync, close],
+    [busy, itemId, mutateAsync, requestSync, close],
   );
 
   const [pending = null] = useMutationState({

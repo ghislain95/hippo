@@ -33,6 +33,7 @@ import { openReview } from '@/testing/openReview';
 import {
   alertsShown,
   allTexts,
+  chooseFromMenu,
   endTransition,
   goBack,
   ficheProgress,
@@ -202,13 +203,56 @@ describe('A fiche opened from a card of the review can be settled there', () => 
 
     expect(app.pathname()).toBe(`/item/${helm.id}`);
     expect(within(screen.getByTestId('fiche-header')).getByText(/Article technique/)).toBeVisible();
-    for (const name of ['Corriger', 'Bien rangé']) {
+    for (const name of ['Plus tard', 'Corriger', 'Bien rangé']) {
       expect(within(bar()!).getByRole('button', { name })).toBeVisible();
     }
     await goBack();
     await settle();
     expect(cardShown()).toBe('Helm');
     expect(within(itemCard()!).getByText(/Article technique/)).toBeVisible();
+  });
+
+  test('Plus tard in the fiche closes it and puts the card off', async () => {
+    const app = await showItems([filed('Helm'), filed('Tarte tatin')]);
+    await openCard();
+
+    await press(barButton('Plus tard'));
+    await settle();
+    // The review has the focus as the fiche starts to close.
+    expect(app.pathname()).toBe('/review');
+    expect([cardShown(), toastText()]).toEqual(['Helm', null]);
+    await endTransition();
+
+    expect([cardShown(), place()]).toEqual(['Tarte tatin', '1 sur 2']);
+    expect(toastText()).toBe('Remise en bas de la pile.');
+  });
+
+  test('A fiche to be analysed again tonight closes only over its card', async () => {
+    const helm = filed('Helm', { read_status: 'read' });
+    const app = await renderApp({
+      now: MONDAY,
+      content: copyWithBlock({ ...names, items: [helm, filed('Tarte tatin')] }),
+      writes: (writes) => {
+        writes.fallback = ({ path }) =>
+          writeAnswers.ok(path === '/api/review' ? aReview({ items: [helm] }) : helm);
+      },
+    });
+    await openReview();
+    await openCard();
+    expect(app.pathname()).toBe(`/item/${helm.id}`);
+    await chooseFromMenu('Réanalyser cette nuit');
+    await settle();
+    expect(app.pathname()).toBe('/review');
+    await endTransition();
+    await goBack();
+
+    await openList({ kind: 'all' });
+    await press(inLibraryList().getByRole('button', { name: /^Helm/ }));
+    await settle();
+    await chooseFromMenu('Réanalyser cette nuit');
+    await settle(1_000);
+    expect(sentWrites(app).filter(([, path]) => path.endsWith('/retry'))).toHaveLength(2);
+    expect(app.pathname()).toBe(`/item/${helm.id}`);
   });
 
   test('Bien rangé pressed while Corriger opens does nothing, and answers once it is closed', async () => {
@@ -411,7 +455,7 @@ describe('A fiche opened from a card of the review can be settled there', () => 
     const button = screen.getByRole('button', { name: /^Sommaire, / });
     expect(freeUnder()).toBe(alone + Number(styleOf(button).height) + 8);
     const lines = screenText(screen.getByTestId('fiche-scroll')).split('\n');
-    expect(lines.slice(-2)).toEqual(['Corriger', 'Bien rangé']);
+    expect(lines.slice(-3)).toEqual(['Plus tard', 'Corriger', 'Bien rangé']);
 
     await pressBar('Bien rangé');
     expect(cardShown()).toBe('Tarte tatin');
@@ -429,8 +473,8 @@ describe('A fiche opened from a card of the review can be settled there', () => 
     await openCard();
 
     const inBar = within(bar()!);
-    expect(screenText(bar()!).split('\n')).toEqual(['Corriger', 'Bien rangé']);
-    expect(inBar.getAllByRole('button')).toHaveLength(3);
+    expect(screenText(bar()!).split('\n')).toEqual(['Plus tard', 'Corriger', 'Bien rangé']);
+    expect(inBar.getAllByRole('button')).toHaveLength(4);
     expect(inBar.getByRole('button', { name: /^Sommaire, 5 sections, / })).toBeVisible();
     // In a row of its own space, and nowhere else on the screen.
     const button = inBar.getByRole('button', { name: /^Sommaire, / });
@@ -441,10 +485,19 @@ describe('A fiche opened from a card of the review can be settled there', () => 
     expect(within(screen.getByTestId('contents-scroll')).getByText('Cinq')).toBeVisible();
   });
 
-  test('its two buttons have the same width, but beside the ring', async () => {
+  test('« Bien rangé » is as wide as the pill of the two others, beside the ring too', async () => {
     await setFontScale(1);
-    const widths = () =>
-      ['Corriger', 'Bien rangé'].map((name) => styleOf(barButton(name)).flexBasis);
+    /** How each of the two takes its share of the bar: the pill, then « Bien rangé ». */
+    const widths = (testID = 'fiche-review-bar') => {
+      const shown = within(screen.getByTestId(testID));
+      const [pill] = shown.getAllByTestId('glass');
+      expect(within(pill!).getAllByRole('button')).toHaveLength(2);
+      return [pill!, shown.getByRole('button', { name: 'Bien rangé' })].map((side) => {
+        const { flexBasis, flexGrow, flexShrink } = styleOf(side);
+        return { flexBasis, flexGrow, flexShrink };
+      });
+    };
+    const same = { flexBasis: 0, flexGrow: 1, flexShrink: 1 };
     const headed = (...headings: string[]) => ({
       ...genericExample(),
       sections: headings.map((heading) => ({ heading, body: heading })),
@@ -457,18 +510,30 @@ describe('A fiche opened from a card of the review can be settled there', () => 
 
     await openCard();
     expect(screen.queryByRole('button', { name: /^Sommaire, / })).toBeNull();
-    expect(widths()).toEqual([0, 0]);
+    expect(widths()).toEqual([same, same]);
     await pressBar('Bien rangé');
-    expect(
-      ['Corriger', 'Bien rangé'].map(
-        (name) =>
-          styleOf(within(screen.getByTestId('review-bar')).getByRole('button', { name })).flexBasis,
-      ),
-    ).toEqual([0, 0]);
+    expect(widths('review-bar')).toEqual([same, same]);
 
     await openCard();
     expect(screen.getByRole('button', { name: /^Sommaire, 3 sections, / })).toBeVisible();
-    expect(widths()).toEqual([undefined, undefined]);
+    expect(widths()).toEqual([same, same]);
+  });
+
+  test('the words of the pill stay whole on one line, off its sides, at the largest standard size', async () => {
+    await setFontScale(1.353);
+    await showItems([filed('Helm')]);
+    await openCard();
+    for (const word of ['Plus tard', 'Corriger']) {
+      const button = within(bar()!).getByRole('button', { name: word });
+      expect(Number(styleOf(button).paddingHorizontal)).toBeGreaterThan(0);
+      // In proportion to its word: the two get smaller by as much.
+      expect(styleOf(button)).toMatchObject({ flexBasis: 'auto', flexGrow: 1, flexShrink: 1 });
+      expect(within(button).getByText(word).props).toMatchObject({
+        numberOfLines: 1,
+        adjustsFontSizeToFit: true,
+        minimumFontScale: 0.7,
+      });
+    }
   });
 
   test('« Reprendre » stands above the bar of the review', async () => {
@@ -509,6 +574,7 @@ describe('A fiche opened from a card of the review can be settled there', () => 
       expect(screen.getByTestId('fiche-template')).toBeVisible();
       expect(bar()).toBeNull();
       expect(screen.queryByText('Bien rangé')).toBeNull();
+      expect(screen.queryByText('Plus tard')).toBeNull();
     };
 
     await press(today().getByRole('button', { name: /^Helm, / }));

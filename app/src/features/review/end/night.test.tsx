@@ -147,10 +147,10 @@ const tide = () => {
   const [{ translateY }] = transform as [{ translateY: number }];
   return [translateY, transitionProperty, transitionDuration];
 };
-/** The colours of the top: the count, « Précédente », « Tout voir », then the bar, its button, the clock. */
+/** The colours of the top: the count, « Précédente », « Liste », then the bar, its button, the clock. */
 const topColours = () => ({
   page: [screen.getByTestId('review-status-room', hidden)]
-    .concat(['Précédente', 'Tout voir'].map((name) => today().getByRole('button', { name })))
+    .concat(['Précédente', 'Liste'].map((name) => today().getByRole('button', { name })))
     .map((line) => styleOf(allTexts(line)[0]!).color),
   bar: [topBar('today').titleColor, topBar('today').userInterfaceStyle, topScrollEdge('today')],
   done: styleOf(allTexts(today().getByRole('button', { name: 'Terminer' }))[0]!).color,
@@ -273,7 +273,7 @@ describe('The night rises at the end of the review', () => {
     await pressNow('Bien rangé');
     await goOn(RISES_MS + 400);
     expect(topColours()).toEqual(byNight());
-    await pressNow('Tout voir');
+    await pressNow('Liste');
     await goOn(2_000);
     expect(night()).toBeNull();
     expect([topBar('today').userInterfaceStyle, topScrollEdge('today'), statusBar()]).toEqual([
