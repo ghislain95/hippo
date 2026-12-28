@@ -9,7 +9,7 @@
     "icon/splash-light.svg": "4b5080a76aa14c38c60f4f5306be833f14cd51e167c4d9ed73db66b535fea597",
     "icon/tinted.svg": "56d2b03e9956678395d04fac1ffeffe5ae77df73fb5330550f2f26d4c04c01be",
     "ink-line.svg": "14d438040ede2c6ce4df975907e8bfd4f6fbcb1e3f3018ea51ae535b927b09ea",
-    "ink-stroke.svg": "6018fc29b986f2055db520d4c1f4621a6d0914274300bff0d21684e96341c14d",
+    "ink-stroke.svg": "36c61d993450d953a919e5c2f68ff326d7d0ce12cdaca254a304c644b1f69789",
     "ink-thread.svg": "93618981928d5332223dda302b837de415ae2883466f0305a5c743eab1790e5e",
     "mascot/asleep.svg": "0457e3daeffa2d5ebd6cf1df4e2d86e874aae6c36c4920fdef29dbc96a8120e3",
     "mascot/awake.svg": "587848fa9f69ef9fb936785eb7ef6b6ae41e59be05b236c3dd6aab14aeb6aa57",
@@ -419,8 +419,8 @@
       "height": 48
     },
     "art/ink-stroke.png": {
-      "sha256": "9ae6339bdbc302ee325e25cd5a5437a912bf148fb7eebdf42b1e9af86d03eef2",
-      "width": 222,
+      "sha256": "f385c68ac0068012bb8d0a43cc60172f30dc5c8bb505465c03267d095773b727",
+      "width": 210,
       "height": 27
     },
     "art/pattern-1.png": {

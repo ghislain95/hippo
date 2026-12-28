@@ -33,6 +33,10 @@ type Props = DrawingProps & {
   scroll?: ScrollDistance;
   /** What `useAmbient` answers for the whole scene it is in: it then follows nothing itself. */
   moves?: boolean;
+  /**
+   * With `moves` false, how often its eye alone blinks (ms), its body still (`MascotPeek`); null, never.
+   */
+  blinks?: number | null;
 };
 
 /**
@@ -40,16 +44,16 @@ type Props = DrawingProps & {
  * seen (`useAmbient`); it says nothing that is not written beside it. On a screen of the app only: it
  * follows its focus.
  */
-export function Mascot({ moves, scroll, ...drawing }: Props) {
+export function Mascot({ moves, blinks, scroll, ...drawing }: Props) {
   return moves === undefined ? (
     <OwnMascot scroll={scroll} {...drawing} />
   ) : (
-    <DrawnMascot moves={moves} {...drawing} />
+    <DrawnMascot moves={moves} blinks={blinks} {...drawing} />
   );
 }
 
 /** Alone: it follows by itself whether it is seen. */
-function OwnMascot({ scroll, ...drawing }: Omit<Props, 'moves'>) {
+function OwnMascot({ scroll, ...drawing }: Omit<Props, 'moves' | 'blinks'>) {
   return <DrawnMascot {...useAmbient({ scroll })} {...drawing} />;
 }
 
@@ -58,9 +62,11 @@ function DrawnMascot({
   height,
   ground,
   moves,
+  blinks = null,
   ref,
   onLayout,
-}: DrawingProps & { moves: boolean } & Pick<ComponentProps<typeof View>, 'ref' | 'onLayout'>) {
+}: DrawingProps & { moves: boolean } & Pick<Props, 'blinks'> &
+  Pick<ComponentProps<typeof View>, 'ref' | 'onLayout'>) {
   const { scheme } = useTheme();
   const { box, eye, movement } = mascotPoses[pose];
   return (
@@ -73,7 +79,14 @@ function DrawnMascot({
     >
       <Animated.View testID="mascot-body" style={[styles.body, moves && movement]}>
         <Drawing pose={pose} height={height} ground={ground ?? scheme} moves={moves} />
-        {eye === null ? null : <Eyelid eye={eye} unit={height / box.height} moves={moves} />}
+        {eye === null ? null : (
+          <Eyelid
+            eye={eye}
+            unit={height / box.height}
+            moves={moves || blinks !== null}
+            every={blinks ?? undefined}
+          />
+        )}
       </Animated.View>
     </View>
   );
@@ -128,11 +141,13 @@ type EyelidProps = {
   eye: { x: number; y: number };
   unit: number;
   moves: boolean;
+  /** Between two blinks (ms). */
+  every?: number;
 };
 
 /** Over the eye, on the head: seen for the time of a blink. */
-export function Eyelid({ eye, unit, moves }: EyelidProps) {
-  const closed = useBlink(moves);
+export function Eyelid({ eye, unit, moves, every = BLINK.every }: EyelidProps) {
+  const closed = useBlink(moves, every);
   return (
     <Image
       testID="mascot-eyelid"
@@ -151,7 +166,7 @@ export function Eyelid({ eye, unit, moves }: EyelidProps) {
 }
 
 /** Whether the eye is closed, now and then while it is `awake`. */
-function useBlink(awake: boolean): boolean {
+function useBlink(awake: boolean, every: number): boolean {
   const [closed, setClosed] = useState(false);
 
   useEffect(() => {
@@ -162,13 +177,13 @@ function useBlink(awake: boolean): boolean {
     const blinking = setInterval(() => {
       setClosed(true);
       opening = setTimeout(() => setClosed(false), BLINK.closed);
-    }, BLINK.every);
+    }, every);
     return () => {
       clearInterval(blinking);
       clearTimeout(opening);
       setClosed(false);
     };
-  }, [awake]);
+  }, [awake, every]);
 
   return closed;
 }

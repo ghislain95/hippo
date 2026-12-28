@@ -580,7 +580,11 @@ describe('A cover never moves what is read (RG-76)', () => {
     scrollCommands();
 
     await press(screen.getByRole('button', { name: 'Reprendre à 40 %' }));
-    expect(scrollCommands()).toEqual([expect.objectContaining({ y: 0.4 * (3_000 - 800) })]);
+    // « J'ai lu » floats over the bottom of what is seen: 52 points of it, and 16 under it.
+    const seen = 800 - (52 + 16);
+    expect(scrollCommands()).toEqual([
+      expect.objectContaining({ y: expect.closeTo(0.4 * (3_000 - seen), 5) }),
+    ]);
 
     await fireEvent(drawn(imageIn(fiche())), 'load', { nativeEvent: {} });
     expect(styleOf(drawn(frameIn(fiche())))).toEqual(frame);

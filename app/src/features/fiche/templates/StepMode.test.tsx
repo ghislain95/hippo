@@ -523,12 +523,21 @@ describe('The name of a step is underlined as its page is first shown', () => {
       };
       return transform[0].translateX;
     });
+  /** The size of the dot of each, at its end. */
+  const dots = () =>
+    screen.getAllByTestId('stroke-dot', hidden).map((dot) => {
+      const { transform } = StyleSheet.flatten(dot.props.style) as {
+        transform: [{ scale: number }];
+      };
+      return transform[0].scale;
+    });
   const stops = (page: number) => pagerEvent('momentumScrollEnd', page);
 
   test('The stroke of a step is drawn once', async () => {
     // The ingredients, then three steps: open on the first one.
     await render(cooking(true, { steps: ['Un.', 'Deux.', 'Trois.'], at: 1 }));
     expect(strokes()).toEqual(['0%', '-100%']);
+    expect(dots()).toEqual([1, 0]);
     const [, second] = screen.getAllByTestId('unrolled', hidden);
     expect(StyleSheet.flatten(second!.props.style)).toMatchObject({
       transitionProperty: 'transform',
@@ -538,6 +547,7 @@ describe('The name of a step is underlined as its page is first shown', () => {
     await next(1);
     await stops(2);
     expect(strokes()).toEqual(['0%', '0%', '-100%']);
+    expect(dots()).toEqual([1, 1, 0]);
 
     await fireEvent.press(button('Précédente'));
     await stops(1);
@@ -560,8 +570,9 @@ describe('The name of a step is underlined as its page is first shown', () => {
     await stops(1);
 
     expect(strokes()).toEqual(['0%', '0%', '-100%']);
-    for (const stroke of screen.getAllByTestId('unrolled', hidden)) {
-      expect(StyleSheet.flatten(stroke.props.style)).not.toHaveProperty('transitionProperty');
+    expect(dots()).toEqual([1, 1, 0]);
+    for (const part of screen.getAllByTestId(/^(unrolled|stroke-dot)$/, hidden)) {
+      expect(StyleSheet.flatten(part.props.style)).not.toHaveProperty('transitionProperty');
     }
   });
 });

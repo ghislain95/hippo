@@ -270,6 +270,17 @@ export function rankOn(now: number, id: string): number {
   return hashOf(`${new Date(now).toDateString()} ${id}`);
 }
 
+/** The newest items to read that have a fiche: the block « À lire » (RG-100). */
+export function fichesToRead(db: CacheExecutor, limit: number): Promise<LibraryEntry[]> {
+  return listItems(db, { readStatus: 'to_read', hasFiche: true, limit });
+}
+
+/** The first of them that is not this item, offered at the end of its fiche (RG-162); null without any. */
+export async function nextFiche(db: CacheExecutor, itemId: string): Promise<LibraryEntry | null> {
+  const firsts = await fichesToRead(db, 2);
+  return firsts.find(({ summary }) => summary.id !== itemId) ?? null;
+}
+
 /**
  * The item read last among those whose place is kept (RG-101), null without any, with its pending
  * reading writes (its summary carries them, item-fiche design D5). Its date is compared as an

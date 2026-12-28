@@ -52,7 +52,22 @@ export const strokeWrites = (stroke: Host) =>
 const movedIn = (stroke: Host) =>
   stroke.queryAll((view) => /^stroke-(frame|content)$/.test(String(view.props.testID)));
 
-/** How much of a stroke is drawn now, from its left end; `null` when it is whole and nothing can move it. */
+/** The same of its dot alone. */
+export const dotWrites = (stroke: Host) => dotOf(stroke).props.jestAnimatedStyle?.value;
+
+function dotOf(stroke: Host): Host {
+  const dots = stroke.queryAll((view) => view.props.testID === 'stroke-dot');
+  expect(dots).toHaveLength(1);
+  return dots[0]!;
+}
+
+/** How much of the dot of a stroke is there now, 1 when it is whole; `null` when nothing can move it. */
+export function dotDrawn(stroke: Host): number | null {
+  const [step] = (drawnStyle(dotOf(stroke)).transform ?? []) as unknown as { scale: number }[];
+  return step?.scale ?? null;
+}
+
+/** How much of its wave is drawn now, from its left end; `null` when it is whole and nothing can move it. */
 export function strokeDrawn(stroke: Host): number | null {
   expect(stroke.queryAll((view) => view.props.testID === 'stroke-image')).toHaveLength(1);
   const moved = movedIn(stroke);

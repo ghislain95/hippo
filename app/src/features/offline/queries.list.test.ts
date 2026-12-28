@@ -22,7 +22,9 @@ import {
   itemToResume,
   listCategories,
   listDates,
+  fichesToRead,
   listItems,
+  nextFiche,
   type ItemFilters,
 } from '@/features/offline/queries';
 
@@ -506,6 +508,33 @@ describe('Pinned items come first in the lists that ask for them', () => {
       olderPinned.id,
     ]);
     expect(await ids(h, { categoryId: 3 })).toEqual([newer.id, olderPinned.id]);
+  });
+
+  test('The next fiche is the first of À lire', async () => {
+    const aDay = (day: number, overrides: Partial<Item> = {}) =>
+      anItem({ created_at: `2026-11-0${day}T09:00:00Z`, ...overrides });
+    const [oldest, middle, newest] = [aDay(1, { is_pinned: true }), aDay(3), aDay(6)];
+    const waiting = aDay(5, {
+      fiche: undefined,
+      status: 'extracted',
+      analyzed_at: null,
+      content_ok: null,
+    });
+    const alreadyRead = aDay(4, { read_status: 'read' });
+    const h = await copyWith({ items: [oldest, middle, newest, waiting, alreadyRead] });
+    const nextAfter = async (id: string) => (await nextFiche(h.db, id))?.summary.id ?? null;
+
+    expect((await fichesToRead(h.db, 5)).map(({ summary }) => summary.id)).toEqual([
+      newest.id,
+      middle.id,
+      oldest.id,
+    ]);
+    expect(await nextAfter(newest.id)).toBe(middle.id);
+    expect(await nextAfter(middle.id)).toBe(newest.id);
+    // One that is not to read any more, or not yet, has the first of all after it.
+    expect(await nextAfter(alreadyRead.id)).toBe(newest.id);
+    const alone = await copyWith({ items: [middle, waiting] });
+    expect(await nextFiche(alone.db, middle.id)).toBeNull();
   });
 
   test('pinned items keep their place during a search in a category', async () => {

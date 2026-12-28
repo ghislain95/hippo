@@ -57,10 +57,11 @@ import { annotationsHref } from './AnnotationsSheet';
 import { BarTitle } from './BarTitle';
 import { countOf } from './contents';
 import { FicheFooter } from './FicheFooter';
+import { FinishButton } from './FinishButton';
 import { FicheMenu, type FicheMenuProps } from './FicheMenu';
 import { FicheHeader } from './FicheHeader';
 import { FicheNotices } from './FicheNotices';
-import { FichePeek } from './FichePeek';
+import { FichePeek, type InkPlace } from './FichePeek';
 import { ItemImage } from './ItemImage';
 import { ItemText } from './ItemText';
 import { TitleActionsContext } from './ItemTitle';
@@ -77,6 +78,7 @@ import { ReadingProgress } from './ReadingProgress';
 import { RelatedFiches } from './RelatedFiches';
 import { RequestBlocks } from './RequestBlocks';
 import { ResumeOffer } from './ResumeOffer';
+import { NextBlock, type EndActions } from './NextBlock';
 import { machineTextsOf, reelSourcesOf, sourcesText, waitingHint } from './sources';
 import { FicheTemplate } from './templates/FicheTemplate';
 import { SectionTitle } from './templates/SectionTitle';
@@ -84,6 +86,7 @@ import {
   actionTexts,
   analysisCostText,
   contentsTexts,
+  endTexts,
   GONE,
   menuTexts,
   NOTED_BY_YOU,
@@ -97,7 +100,9 @@ import { useContents } from './useContents';
 import { useContentsOf } from './useContentsOf';
 import { useFicheActions, type FicheActions } from './useFicheActions';
 import { useFicheStrokes } from './useFicheStrokes';
+import { useFinished } from './useFinished';
 import { useFicheEntry } from '@/features/offline/useFicheEntry';
+import { usePeek } from './usePeek';
 import { useReadingPosition, type Reading } from './useReadingPosition';
 import { useSteadyCover, type FicheTop } from './useSteadyCover';
 import { WebSupplement } from './WebSupplement';
@@ -113,6 +118,8 @@ export type FicheBarProps = {
   aside: ReactNode;
   /** Fixed, its height, as `FloatingBar` tells it: left free under the fiche, it is not seen. */
   onHeight: (height: number) => void;
+  /** Fixed, where its button in ink is, at each layout: the mascot comes from behind it. */
+  onInk: (place: InkPlace) => void;
 };
 
 type Props = {
@@ -127,10 +134,11 @@ type Props = {
  * The fiche of an item (E1 to G6, design D9): one scroll view, with its image, its cover or its ink
  * pattern, the header, where the fiche comes from, what the capture note adds, the notices, the template
  * (or why there is none), what the note left out, « Lu ✓ », what the note asked to search and to compare,
- * what was found on the web, the user's other fiches, what they noted, the original, the transcript and the
- * sources of a reel, and the cost. Floating at its bottom: the reading bar, or `bar` with it, round, beside
- * its buttons, and above them the offer to resume. With large texts `bar` ends the fiche instead, and the
- * reading bar is round in a corner. A fiche without a reading bar has its progress under the native bar.
+ * what was found on the web, the user's other fiches, what they noted, the original and the transcript,
+ * « Et maintenant ? », the sources of a reel, and the cost. Floating at its bottom: the reading bar and
+ * « J'ai lu », or `bar` with the reading bar, round, beside its buttons, and above them the offer to
+ * resume. With large texts `bar` ends the fiche instead, and the reading bar is round in a corner. A fiche
+ * without a reading bar has its progress under the native bar.
  */
 export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
   /** It goes back into its card: what is under it has its tabs. */
@@ -157,8 +165,10 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
   const count = countOf(contents);
   const barFixed = !useAccessibilityTextSize();
   const hasBar = Bar !== undefined && item !== null;
-  /** Something floats from side to side over the bottom of the fiche: what is under it is not seen. */
-  const floats = barFixed && (hasBar || count !== null);
+  /** « J'ai lu » and « Et maintenant ? »: `bar` has its own words for a fiche of the review (RG-162). */
+  const finishes = Bar === undefined && reading !== null;
+  /** Something floats over the bottom of the fiche: what is under it is not seen. */
+  const floats = barFixed && (hasBar || finishes || count !== null);
   const covered = floats ? bottomBarHeight : 0;
   const barHeight = useHeaderHeight();
   const { ref: followedRef, position: scrolled, take } = useFollowedScroll(scrollRef, -barHeight);
@@ -181,6 +191,10 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
     beforeScroll: reveals.settle,
   });
   const actions = useFicheActions(id, position.stop);
+  const { place: mascot, behind, jump } = usePeek(position);
+  /** Not a state: the mascot alone is drawn again for it. */
+  const [ink] = useState(() => createLive<InkPlace | null>(null));
+  const finish = useFinished(id, position, jump);
   const writes = useItemWrites();
   const router = useRouter();
   const titleBottom = useRef<number | null>(null);
@@ -232,12 +246,13 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
         onPress={open}
       />
     );
-  // The two are drawn after the whole fiche: VoiceOver finds them at its title too.
+  // What floats is drawn after the whole fiche: VoiceOver finds it at its title too.
   const titleActions: SpokenAction[] = [
     ...(position.offer === null
       ? []
       : [{ key: 'resume', title: resumeLabel(position.offer), onPress: position.acceptOffer }]),
     ...(count === null ? [] : [{ key: 'contents', title: contentsTexts.title, onPress: open }]),
+    ...(finishes ? [{ key: 'finish', title: endTexts.read, onPress: finish }] : []),
   ];
   // A corner, not a band: its height is left free under the content, and still counts as seen.
   const inCorner = barFixed ? null : readingBar;
@@ -281,26 +296,38 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
         aside={barFixed ? readingBar : null}
         onCorrect={() => openSheet(filingHref(id))}
         onHeight={setBottomBarHeight}
+        onInk={ink.set}
       />
     );
 
-  let menu: FicheMenuProps | null = null;
-  if (item !== null) {
-    const pinned = item.is_pinned;
-    const read = isRead(item);
-    // Rejects only when the copy is unavailable: the screen already says so.
-    const ignore = () => undefined;
-    const handlers: Record<FicheActionKey, () => void> = {
+  const pinned = item?.is_pinned === true;
+  const read = item !== null && isRead(item);
+  const { stop } = position;
+  /** Those of « Et maintenant ? », the same as in the menu; the same object until what they do changes. */
+  const endActions = useMemo<EndActions>(
+    () => ({
       pin: () => void writes.setPinned(id, !pinned).catch(ignore),
       annotate: () => openSheet(annotationsHref(id)),
-      note: () => openSheet(noteHref(id)),
       read: () => {
         if (read) {
           // A forced Non lu: nothing is recorded until the fiche is opened again (RG-76).
-          position.stop();
+          stop();
         }
         void writes.forceReadStatus(id, read ? 'to_read' : 'read').catch(ignore);
       },
+      finish,
+    }),
+    [finish, id, openSheet, pinned, read, stop, writes],
+  );
+
+  let menu: FicheMenuProps | null = null;
+  if (item !== null) {
+    const { pin, annotate, read: changeRead } = endActions;
+    const handlers: Record<FicheActionKey, () => void> = {
+      pin,
+      annotate,
+      note: () => openSheet(noteHref(id)),
+      read: changeRead,
       // The position is still recorded while the fiche is open: a read item stays read (RG-75).
       stopResuming: () => void writes.forceReadStatus(id, 'read').catch(ignore),
       correct: () => openSheet(filingHref(id)),
@@ -385,6 +412,7 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
                         coverStretches={Bar === undefined && !zoomed}
                         offline={fiche.offline}
                         actions={actions}
+                        endActions={finishes ? endActions : null}
                         onOpenSheet={openSheet}
                         percent={position.percent}
                         onHeaderLayout={onHeaderLayout}
@@ -408,7 +436,7 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
       {/* After the scroll view, which the native screen looks for first. */}
       {floats ? <PageFade height={covered} /> : null}
       {/* Before the bars, that it comes up from behind. */}
-      <FichePeek ended={position.ended} over={covered} />
+      <FichePeek place={mascot} behind={behind} over={covered} ink={ink} />
       {count === null ? (
         <ReadingProgress
           percent={position.percent}
@@ -432,9 +460,15 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
       />
       {!barFixed ? null : hasBar ? (
         bottomBar
-      ) : readingBar === null ? null : (
-        <FloatingBar testID="fiche-reading-bar" onHeight={setBottomBarHeight}>
+      ) : readingBar === null && !finishes ? null : (
+        <FloatingBar
+          testID={readingBar === null ? 'fiche-finish-bar' : 'fiche-reading-bar'}
+          onHeight={setBottomBarHeight}
+        >
           {readingBar}
+          {finishes ? (
+            <FinishButton atEnd={position.atEnd} behind={behind} onInk={ink.set} onPress={finish} />
+          ) : null}
         </FloatingBar>
       )}
       {/* Under one from the review, the tabs are away too. */}
@@ -442,6 +476,9 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
     </>
   );
 }
+
+/** A write of the fiche rejects only when the copy is unavailable: the screen already says so. */
+const ignore = () => undefined;
 
 function hasFiche(item: FicheEntry['item']): boolean {
   return item.fiche !== undefined && item.fiche !== null;
@@ -464,6 +501,8 @@ type ContentProps = FicheTop & {
   coverStretches: boolean;
   offline: boolean;
   actions: FicheActions;
+  /** What « Et maintenant ? » does; null in a fiche opened from a card of the review. */
+  endActions: EndActions | null;
   onOpenSheet: (href: Href) => void;
   percent: Live<number>;
   onHeaderLayout: (event: LayoutChangeEvent) => void;
@@ -483,6 +522,7 @@ const FicheContent = memo(function FicheContent({
   coverStretches,
   offline,
   actions,
+  endActions,
   onOpenSheet,
   percent,
   onHeaderLayout,
@@ -576,6 +616,7 @@ const FicheContent = memo(function FicheContent({
           onPress={() => onOpenSheet(transcriptHref(item.id))}
         />
       )}
+      {withFiche && endActions !== null ? <NextBlock item={item} actions={endActions} /> : null}
       <QuietLine text={withFiche && reelSources !== null ? sourcesText(reelSources) : null} />
       {/* Absent from an older server's item, as the sources. */}
       <AnalysisCost microUsd={item.analysis_cost_micro_usd ?? null} />

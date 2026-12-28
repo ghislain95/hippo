@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { StyleSheet, type LayoutChangeEvent } from 'react-native';
 
 import { Icon, type IconName } from '@/ui/Icon';
 import { ThemedText } from '@/ui/ThemedText';
@@ -22,6 +22,8 @@ type Props = {
   /** What it is on, when that is not the page: deep water is dark in the light theme too. */
   ground?: 'light' | 'dark';
   onPress: () => void;
+  /** Where it is in its bar. */
+  onLayout?: (event: LayoutChangeEvent) => void;
 };
 
 /**
@@ -38,6 +40,7 @@ export function BarButton({
   accessibilityLabel,
   ground,
   onPress,
+  onLayout,
 }: Props) {
   const theme = useTheme();
   const { colors, onAction } = ground === undefined ? theme : themeFor(ground);
@@ -49,6 +52,7 @@ export function BarButton({
       accessibilityLabel={accessibilityLabel}
       ground={ground}
       onPress={onPress}
+      onLayout={onLayout}
       style={[styles.button, even ? styles.even : null]}
       contentStyle={{
         gap: theme.spacing.sm,

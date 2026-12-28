@@ -58,11 +58,11 @@ const progressBodies = (app: App) =>
   app.writes.requests.filter(({ path }) => path.endsWith('/progress')).map(({ body }) => body);
 
 const bar = () => screen.getByTestId('fiche-reading-bar');
-/** The title and the place written on the bar; what is on its way out is not said any more. */
-const said = () =>
-  within(bar())
-    .getAllByText(/./)
-    .map((text) => String(text.props.children));
+/** What is written on what opens the « Sommaire »: « J'ai lu » is beside it. */
+const written = () =>
+  within(within(bar()).getByRole('button', { name: /^Sommaire, / })).getAllByText(/./);
+/** The title and the place written there; what is on its way out is not said any more. */
+const said = () => written().map((text) => String(text.props.children));
 
 /** Tells the height of the bar, as iOS does. */
 const layOutBar = (height: number) =>
@@ -339,9 +339,7 @@ describe('A fiche of three sections or more offers its table of contents', () =>
     await open(FIVE);
     await scrollFiche(atSection(2), IPHONE);
 
-    const colours = within(bar())
-      .getAllByText(/./)
-      .map((text) => styleOf(text).color);
+    const colours = written().map((text) => styleOf(text).color);
     expect(colours).toEqual([tokens.colors.light.text, tokens.colors.light.text]);
   });
 
@@ -368,8 +366,8 @@ describe('The position is measured on the template only', () => {
       return views;
     };
 
-    expect(await shown(FIVE.slice(0, 2), 1_100)).toEqual([['fiche-progress', 50]]);
-    // Its bar covers 68 of the 800 points: there are as many more to scroll.
+    // What floats covers 68 of the 800 points, « J'ai lu » alone too: there are as many more to scroll.
+    expect(await shown(FIVE.slice(0, 2), 1_134)).toEqual([['fiche-progress', 50]]);
     expect(await shown(FIVE, 1_134)).toEqual([['progress-ring', 50]]);
   });
 });

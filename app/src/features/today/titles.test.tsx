@@ -36,7 +36,15 @@ import { DAY, setFontScale, showEdition, top } from '@/features/edition/__fixtur
 import { anEdition, anItem } from '@/features/offline/__fixtures__/builders';
 import { liftPress, touchDown } from '@/testing/press';
 import { allTexts, press, settle, styleOf } from '@/testing/renderApp';
-import { aroundTitle, strokeDrawn, strokeWrites, titleBelow, titleOpening } from '@/testing/title';
+import {
+  aroundTitle,
+  dotDrawn,
+  dotWrites,
+  strokeDrawn,
+  strokeWrites,
+  titleBelow,
+  titleOpening,
+} from '@/testing/title';
 import * as inkStroke from '@/ui/art/InkStroke';
 import * as movements from '@/ui/motion/movements';
 
@@ -254,6 +262,7 @@ describe('A stroke of ink underlines the title of a block', () => {
   const strokes = () => today().getAllByTestId('ink-stroke', hidden);
   const strokeIn = (part: Part) => within(drawn(part)).getByTestId('ink-stroke', hidden);
   const drawnOfAll = () => strokes().map(strokeDrawn);
+  const dotsOfAll = () => strokes().map(dotDrawn);
   /** How far the page is scrolled when the title of « À lire » is `down` what shows, 1 at its bottom. */
   const readingAt = (down: number) => readingComesAt() + (1 - down) * visible();
 
@@ -281,22 +290,37 @@ describe('A stroke of ink underlines the title of a block', () => {
     const stroke = () => strokeDrawn(strokeIn('reading-head'));
     expect(stroke()).toBe(0);
 
-    // Halfway from 97 % of what shows to 73 %.
-    await drag(readingAt(1.1), readingAt(0.98));
+    // Halfway from 90 % of what shows to 42 %.
+    await drag(readingAt(1.1), readingAt(0.91));
     expect(stroke()).toBe(0);
-    await scrollTo(readingAt(0.85));
+    await scrollTo(readingAt(0.66));
     expect(stroke()).toBeCloseTo(0.5, 5);
-    await stopAt(readingAt(0.85));
+    await stopAt(readingAt(0.66));
     await advance(60_000);
     expect(stroke()).toBeCloseTo(0.5, 5);
 
-    await scrollTo(readingAt(0.73) + 1);
+    await scrollTo(readingAt(0.42) + 1);
     expect(stroke()).toBe(1);
     // Then back, with the finger.
-    await scrollTo(readingAt(0.91));
+    await scrollTo(readingAt(0.78));
     expect(stroke()).toBeCloseTo(0.25, 5);
     await scrollTo(readingAt(1));
     expect(stroke()).toBe(0);
+  });
+
+  test('The dot comes last', async () => {
+    await showTitles();
+    const drawnNow = () => [
+      strokeDrawn(strokeIn('reading-head')),
+      dotDrawn(strokeIn('reading-head')),
+    ];
+    expect(drawnNow()).toEqual([0, 0]);
+
+    await drag(readingAt(1.1), readingAt(0.91));
+    await scrollTo(readingAt(0.5));
+    expect(drawnNow()).toEqual([expect.closeTo(5 / 6, 5), 0]);
+    await scrollTo(readingAt(0.2));
+    expect(drawnNow()).toEqual([1, 1]);
   });
 
   test('at the end of the page every stroke is whole, however short the page is', async () => {
@@ -308,6 +332,7 @@ describe('A stroke of ink underlines the title of a block', () => {
     expect(drawnOfAll()).toEqual([1, 1, 0]);
     await scrollTo(page.end);
     expect(drawnOfAll()).toEqual([1, 1, 1]);
+    expect(dotsOfAll()).toEqual([1, 1, 1]);
 
     // A page that does not scroll at all: « À lire » is at the bottom of the screen.
     await showAt('09:00', { content: { items: [anItem({ title: 'Tarte tatin' })] } });
@@ -316,6 +341,7 @@ describe('A stroke of ink underlines the title of a block', () => {
     await advance(50);
     expect(page.end).toBe(0);
     expect(drawnOfAll()).toEqual([1]);
+    expect(dotsOfAll()).toEqual([1]);
   });
 
   test('a page that grows under its end takes a stroke back gently', async () => {
@@ -359,11 +385,16 @@ describe('A stroke of ink underlines the title of a block', () => {
     expect(drawings.mock.calls.length).toBeGreaterThanOrEqual(3);
     drawings.mockClear();
 
-    let before = strokes().map((stroke) => [strokeDrawn(stroke), strokeWrites(stroke)] as const);
+    // Each wave, then each dot.
+    const read = () => [
+      ...strokes().map((stroke) => [strokeDrawn(stroke), strokeWrites(stroke)] as const),
+      ...strokes().map((stroke) => [dotDrawn(stroke), [dotWrites(stroke)]] as const),
+    ];
+    let before = read();
     let written = 0;
     for (let step = 1; step <= 120; step += 1) {
       await scrollTo((step * page.end) / 120);
-      const now = strokes().map((stroke) => [strokeDrawn(stroke), strokeWrites(stroke)] as const);
+      const now = read();
       now.forEach(([drawnNow, writes], index) => {
         const [drawnBefore, those] = before[index]!;
         if (drawnNow === drawnBefore) {
@@ -378,7 +409,10 @@ describe('A stroke of ink underlines the title of a block', () => {
     }
 
     expect(written).toBeGreaterThan(10);
-    expect(drawnOfAll()).toEqual([1, 1, 1]);
+    expect([drawnOfAll(), dotsOfAll()]).toEqual([
+      [1, 1, 1],
+      [1, 1, 1],
+    ]);
     expect(drawings).not.toHaveBeenCalled();
   });
 });

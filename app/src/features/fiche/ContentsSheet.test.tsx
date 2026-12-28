@@ -155,22 +155,28 @@ describe('A fiche of three sections or more offers its table of contents', () =>
     expect(title().type).toBe('View');
     // And selected by a touch, as before.
     expect(within(title()).getByText('Conférence Go').props.selectable).toBe(true);
-    expect(actionsOf(title())).toEqual(['Reprendre à 40 %', 'Sommaire']);
+    expect(actionsOf(title())).toEqual(['Reprendre à 40 %', 'Sommaire', "J'ai lu"]);
     scrollCommands();
 
     await chooseAction(title(), 'Reprendre à 40 %');
     expect(scrollCommands()).toEqual([expect.objectContaining({ y: 0.4 * (3_000 - 800) })]);
-    expect(actionsOf(title())).toEqual(['Sommaire']);
+    expect(actionsOf(title())).toEqual(['Sommaire', "J'ai lu"]);
 
     await chooseAction(title(), 'Sommaire');
     expect(titles()).toContain('Pièges');
   });
 
   test('a title has no action without what it would do', async () => {
-    await openFiche([anArticle(ficheOf('Un', 'Deux'))]);
+    const item = anArticle(ficheOf('Un', 'Deux'));
+    await openFiche([item]);
+    const actions = () => actionsOf(screen.getByRole('header', { name: 'Conférence Go' }));
 
     expect(contentsButton()).toBeNull();
-    expect(actionsOf(screen.getByRole('header', { name: 'Conférence Go' }))).toEqual([]);
+    expect(actions()).toEqual(["J'ai lu"]);
+    await tearDown();
+
+    await openFiche([{ ...item, fiche: undefined, status: 'extracted', analyzed_at: null }]);
+    expect(actions()).toEqual([]);
   });
 
   const inProgress = { read_status: 'in_progress', read_progress: 0.4 } as const;

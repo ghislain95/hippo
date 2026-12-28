@@ -317,10 +317,10 @@ describe('« Remonter » brings back to the surface', () => {
     await check('Dev');
     await press(screen.getByRole('button', { name: 'Ranger dans IA' }));
     await settle();
-    // On the fiche, which has nothing at its bottom, « Remonter » is not seen: the message does not wait
-    // over it.
+    // On the fiche « Remonter » is not seen: the message is over « J'ai lu », as high as the controls of
+    // a bar.
     expect(toastText()).toBe('Rangé dans IA.');
-    expect(toastBottom()).toBe(34 + tokens.spacing.sm);
+    expect(toastBottom()).toBe(34 + 52 + tokens.spacing.sm);
     await goBack();
 
     expect(toastText()).toBe('Rangé dans IA.');

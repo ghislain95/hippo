@@ -1,8 +1,8 @@
 import {
   countItems,
+  fichesToRead,
   forgottenItem,
   itemToResume,
-  listItems,
   reviewCounts,
   type ItemFilters,
   type LibraryEntry,
@@ -37,7 +37,7 @@ export function useToday(now: number): CopyQuery<Today> {
   const day = startOfDay(now);
   return useCopyQuery(['today', day], async (db) => {
     const counts = await reviewCounts(db);
-    const reading = await listItems(db, { ...TO_READ, hasFiche: true, limit: READING_LIMIT });
+    const reading = await fichesToRead(db, READING_LIMIT);
     return {
       // Proposals alone show no block (RG-73).
       review: counts !== null && counts.items > 0 ? counts : null,

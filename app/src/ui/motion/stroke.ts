@@ -1,20 +1,29 @@
 import { drawnOf, TIP } from './thread';
 
 /**
- * The stroke of ink under the title of a block (`app/art/ink-stroke.svg`), in points: its size, and how
- * far under its title it is.
+ * The stroke of ink under the title of a block, in points: all that depends on its drawing is here. The size
+ * of its wave, which is the image (`app/art/ink-stroke.svg`), and how far under its title it is; then its
+ * dot, whose middle is counted from the top left corner of the wave.
  */
-export const STROKE = { width: 74, height: 9, under: 4 };
+export const STROKE = { width: 70, height: 9, under: 4, dot: { x: 78.5, y: 4.5, radius: 2.9 } };
+
+/** The room of both, the wave and the dot whole. */
+export const STROKE_BOX = {
+  width: Math.ceil(Math.max(STROKE.width, STROKE.dot.x + STROKE.dot.radius)),
+  height: Math.ceil(Math.max(STROKE.height, STROKE.dot.y + STROKE.dot.radius)),
+};
 
 /** What a stroke adds under its title, in points. */
-export const STROKE_ROOM = STROKE.under + STROKE.height;
+export const STROKE_ROOM = STROKE.under + STROKE_BOX.height;
 
 /**
  * Where the title of a block is, in parts of what shows of the page from its top, when its stroke starts
- * to be drawn and when it is whole. Over the last points of the page the ink goes on by itself, until
- * even a title at the very bottom of the screen has its own.
+ * to be drawn and when it is whole: most of its way up the screen, for one to see it being drawn (fiche-end
+ * design D6). The wave is whole first, and the dot, that starts just before, comes last. Over the last
+ * points of the page the ink goes on by itself, until even a title at the very bottom of the screen has
+ * its own.
  */
-const PEN = { starts: 0.97, whole: 0.73, landing: TIP.landing };
+const PEN = { starts: 0.9, waveWhole: 0.42, dotStarts: 0.46, whole: 0.22, landing: TIP.landing };
 
 /** How much of what shows of the page the ink of a stroke takes to go from one of its ends to the other. */
 const LONG = PEN.starts - PEN.whole;
@@ -40,4 +49,20 @@ export function strokeTipOf(distance: number, visible: number, end: number): num
 export function strokeDrawnOf(tip: number, showsAt: number, visible: number): number {
   'worklet';
   return drawnOf(tip, showsAt + visible, LONG * visible);
+}
+
+/** The part of the stroke that is drawn when its title is there, in parts of what shows from its top. */
+const drawnUpTo = (down: number) => (PEN.starts - down) / LONG;
+const [WAVE_ENDS, DOT_STARTS] = [drawnUpTo(PEN.waveWhole), drawnUpTo(PEN.dotStarts)];
+
+/** How much of the wave is drawn, from 0 to 1, when this much of its stroke is; held once it is whole. */
+export function waveShareOf(drawn: number): number {
+  'worklet';
+  return Math.min(drawn / WAVE_ENDS, 1);
+}
+
+/** The same of the dot, by its size: nothing until the wave is nearly whole. */
+export function dotShareOf(drawn: number): number {
+  'worklet';
+  return Math.max((drawn - DOT_STARTS) / (1 - DOT_STARTS), 0);
 }

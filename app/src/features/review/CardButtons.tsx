@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { Button } from '@/ui/Button';
 import { BarAction } from '@/ui/glass/BarAction';
@@ -14,6 +14,8 @@ type ItemProps = {
   onLater: () => void;
   onCorrect: () => void;
   onPass: () => void;
+  /** Where « Bien rangé » is in its bar, not at the accessibility sizes. */
+  onPassLayout?: (event: LayoutChangeEvent) => void;
 };
 
 /**
@@ -22,7 +24,7 @@ type ItemProps = {
  * rangé », as wide, so that none is cut beside the ring of the reading; at the accessibility sizes they end
  * the page instead, one above the other when they have no room.
  */
-export function ItemButtons({ onLater, onCorrect, onPass }: ItemProps) {
+export function ItemButtons({ onLater, onCorrect, onPass, onPassLayout }: ItemProps) {
   const theme = useTheme();
   const radius = useBarControlSize() / 2;
   if (useAccessibilityTextSize()) {
@@ -46,7 +48,14 @@ export function ItemButtons({ onLater, onCorrect, onPass }: ItemProps) {
           onPress={onCorrect}
         />
       </Glass>
-      <BarButton kind="ink" icon="checkmark" label={deckTexts.pass} even onPress={onPass} />
+      <BarButton
+        kind="ink"
+        icon="checkmark"
+        label={deckTexts.pass}
+        even
+        onPress={onPass}
+        onLayout={onPassLayout}
+      />
     </>
   );
 }

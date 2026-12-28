@@ -13,7 +13,7 @@ After days of use, Ghislain finds that a fiche ends too fast and says nothing of
 - **« J'ai lu », always at hand at the bottom of a fiche**, at the right of the reading bar: a round button with a check while one reads, that opens into « J'ai lu », in ink, at the end. It marks the item read, forgets its place and closes the fiche. A message says it, with « Annuler ».
 - **The mascot stays**: it comes up whole at the end, greets, then sinks until its crest and its eye alone are above the bar, and blinks. It jumps for joy, with bubbles, when « J'ai lu » is pressed there.
 - **« Et maintenant ? », at the bottom of the fiche**: « Épingler », « Annoter », « Garder à lire », and the next fiche « À lire ».
-- **The stroke under a title is drawn over most of its way up the screen**, and ends with a dot of ink, last.
+- **The stroke under a title is redrawn**: small even waves instead of one uneven one. It is drawn over most of its way up the screen, and ends with a dot of ink, last.
 
 **What stays alive**: the ring and its check, the entrance of the blocks, the strokes that go back with the finger.
 
@@ -26,7 +26,7 @@ None.
 ### Modified Capabilities
 
 - `item-fiche`: « J'ai lu », « Et maintenant ? », and the mascot that stays.
-- `ink-drawings`: the pace of the stroke and its dot.
+- `ink-drawings`: the shape of the stroke, its pace and its dot.
 
 ## Non-goals
 
@@ -44,12 +44,12 @@ None.
 
 ## Decided by Ghislain
 
-On 28 December 2026, on the interactive mock-up « La fin d'une fiche »: the mascot with its eyes just above the bar; « J'ai lu » always there; the block « Et maintenant ? »; the slower wave, that ends with a dot.
+On 28 December 2026, on the interactive mock-up « La fin d'une fiche »: the mascot with its eyes just above the bar; « J'ai lu » always there; the block « Et maintenant ? »; the slower wave, that ends with a dot. The same day, on the same mock-up: « Les vaguelettes », out of five shapes, the wave of today being found not clean enough.
 
 ## Decided here, to confirm by use
 
 - The second button says « Annoter », not « Écrire une note »: in Hippo « la note » is the one of the capture, which the AI reads; what one writes after reading is an annotation (glossary).
-- « Annuler » gives back the place the fiche had; without one, an item that was « À lire » when its fiche was opened is « À lire » again.
+- « Annuler » gives back the place the fiche had; without one, an item that was « À lire » when its fiche was opened, or was kept so since by « Garder à lire », is « À lire » again. The second case was found by the review of the code, on 28 December 2026.
 - The next fiche takes the place of the one just read: going back leads to where the reading started.
 
 ## Open questions
