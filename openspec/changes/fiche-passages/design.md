@@ -68,7 +68,7 @@ The table follows `fiche.template`, never the content type of the item: a fiche 
 4. A single text of which nothing is left is null when its schema lets it be, else empty.
 5. The records without a place, but for the `removed` ones, are those of « Noté par toi », by `id`.
 
-An annotation is not in the fiche shown: it is beside it, given with its place. The Go function keeps the members in their order (`readMembers`, `joinObject` of `analysis/schema`, moved to the leaf), since the flat text follows it.
+An annotation is not in the fiche shown: it is beside it, given with its place. `Show` answers the place of each record by `id` (`places`, a path in the fiche of Hippo) beside the fiche and the records left: the shared cases check the three, and a passage changed then removed keeps its place for « Remettre ». The Go function keeps the members in their order (`readMembers`, `joinObject` of `analysis/schema`, moved to the leaf), since the flat text follows it.
 
 **A reanalysis and a second pass move nothing.** A new analysis has a new `analyzed_at`: every record of the former one is without a place, by rule 1, which is what Ghislain decided. A second pass keeps `analyzed_at` (RG-39) and may insert lines: the words are found again by rule 1, and those that it rewrote go down. No race is left between a write and either of them.
 
@@ -84,7 +84,7 @@ ItemPatch.removed_passage: Ulid     # « Remettre », or a removal
 
 `Passage` is the record of D1. `PassageChange` has the same members, all required.
 
-- `text` is trimmed at its edges (RG-09), its line breaks kept; blank or longer than 10,000 characters, `400 about:blank`. `quantity` is on one line, 200 characters at most, blank is null. `hippo_text` holds 50,000 characters at most. `path` is `^[a-z_]+(/[0-9]{1,4}(/(body|note))?)?$`. 500 records an item: a bound against an absurd body.
+- `text` is trimmed at its edges (RG-09), its line breaks kept; blank or longer than 10,000 characters, `400 about:blank`. `quantity` is on one line, 200 characters at most, blank is null. `hippo_text` and `hippo_quantity` hold 50,000 characters at most. The values of `change` are a named schema, `PassageChangeKind`: inline, the Go generator would give them the name of `PassageChange`. `path` is `^[a-z_]+(/[0-9]{1,4}(/(body|note))?)?$`. 500 records an item: a bound against an absurd body.
 - `removed` has neither `text` nor `quantity`; `quantity` and `hippo_quantity` go with a path of `ingredients` only.
 - A record of the same `id` is replaced and goes last. The same one again changes nothing: a replay does not take the place back from what came since.
 - `changed` that says what Hippo says removes this record: writing the text of Hippo is « Remettre », as for the title.
@@ -120,13 +120,13 @@ The reads that leave are left as they are: they read `fiche_json` and `search_te
 
 Two more reads judge without sending, and stay on the text of Hippo: the check of the links after an analysis (`relating.go`), and the check that a note names a fiche (`saysWords`). The examples of the categories hold titles only. The voice and the screen of a reel, the extraction and the editions of the morning read no fiche.
 
-**One read has to change**: `namedFiches` looks for the fiches a note names in the search index, which now holds the words of the user. A fiche that only an annotation names would be compared. The doubt that exists for the words of the web is widened to an item with a `shown_text`, and `saysWords` then reads `search_text`. The automatic comparison looks in titles and tags only.
+**One read has to change**: `namedFiches` looks for the fiches a note names in the search index, which now holds the words of the user. A fiche that only an annotation names would be compared. The doubt that exists for the words of the web is widened to an item with a `shown_text`, and `saysWords` then reads `search_text`. The index no longer holds what the user changed or removed either, which must still name the fiche: every item with a `shown_text` is read again, whether the index brings it or not. No index finds these: the query goes through the items of the user. The automatic comparison looks in titles and tags only.
 
 **Proof**: a canary word in a changed passage, an added one, an annotation and a line of « Noté par toi » is looked for in every byte the fake services receive, one test for each row of the table. Each test also checks that the text of Hippo did leave, else it would prove nothing. For a private item nothing leaves, as today. The budget check is not touched: nothing new is sent.
 
 ### D7. The export
 
-It renders the fiche shown, so the renderers of the eight templates do not change. A variant of `Show` for the export ends a changed text with « (modifié par toi) », an added one with « (ajouté par toi) », and follows an annotated one with « — Noté par toi : … »: RG-145 asks the export to keep the origins apart. What has no place is under « ## Noté par toi », before « ## Annotations », each with « À la place de : », « À propos de : » or « Ajouté par toi ». The words of the user go through the escape of the texts of a fiche: they can break neither a list nor a heading. A removed passage is not exported.
+It renders the fiche shown, so the renderers of the eight templates do not change. A variant of `Show` for the export ends a changed text with « (modifié par toi) », an added one with « (ajouté par toi) », and follows an annotated one with « — Noté par toi : … »: RG-145 asks the export to keep the origins apart. What has no place is under « ## Noté par toi », before « ## Annotations », each with « À la place de : », « À propos de : » or « Ajouté par toi ». The words of the user go through the escape of the texts of a fiche: they can break neither a list nor a heading. A removed passage is not exported, and a section or a step of a tutorial left with neither text nor code goes with its heading, the next steps closing up. An annotation and an added paragraph are escaped apart from the text of Hippo beside them: a `**` or a backtick they leave alone takes nothing from it. The note of an ingredient is written before the marks: after them, it would read as words of the user.
 
 ### D8. The app: the queue and the copy
 

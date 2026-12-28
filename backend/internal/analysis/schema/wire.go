@@ -119,10 +119,10 @@ func (p *properties) UnmarshalJSON(raw []byte) error {
 	}
 	for _, m := range members {
 		var k keywords
-		if err := decodeKeywords(m.value, &k); err != nil {
-			return fmt.Errorf("%s: %w", m.key, err)
+		if err := decodeKeywords(m.Value, &k); err != nil {
+			return fmt.Errorf("%s: %w", m.Key, err)
 		}
-		*p = append(*p, namedSchema{name: m.key, schema: &k})
+		*p = append(*p, namedSchema{name: m.Key, schema: &k})
 	}
 	return nil
 }
@@ -135,7 +135,7 @@ func (p properties) MarshalJSON() ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		members[i] = member{key: named.name, value: raw}
+		members[i] = member{Key: named.name, Value: raw}
 	}
 	return joinObject(members)
 }

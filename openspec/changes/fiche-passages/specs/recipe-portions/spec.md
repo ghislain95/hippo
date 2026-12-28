@@ -14,6 +14,6 @@ The quantities shown at other portions SHALL be computed from the ingredients as
 - **THEN** the field holds « 200 g », with « Pour 2 personnes »
 
 #### Scenario: A quantity that is not read keeps its text
-- **GIVEN** an ingredient changed to « une belle poignée »
+- **GIVEN** an ingredient changed to « une belle pincée »
 - **WHEN** the portions are raised
-- **THEN** it reads « une belle poignée », as a quantity of Hippo that is not read
+- **THEN** it reads « une belle pincée », as a quantity of Hippo that is not read

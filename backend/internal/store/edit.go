@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"slices"
 	"time"
+
+	"github.com/ghislain95/hippo/backend/internal/fiche"
 )
 
 // ErrUnknownCategory is returned for a category chosen for an item (EditItem), or as the parent of
@@ -59,6 +61,11 @@ type ItemEdit struct {
 	// former one (RG-04, capture-note design D21), at the time of the change; nil writes UserNote. The rule
 	// belongs to the capture domain; the store runs it in the transaction that reads the note.
 	RebaseNote func(stored *string, now time.Time) *string
+	// RemovedPassage is the id of a passage of the user to remove, which puts back the text of Hippo, an unknown
+	// one changing nothing; it is applied before Passage, one passage written whole, cleaned by the caller
+	// (RG-164, planPassages).
+	RemovedPassage *string
+	Passage        *fiche.Passage
 	// IsPrivate changes the privacy flag (RG-14).
 	IsPrivate *bool
 	// ProvisionalTitle computes the title that Hippo gives to an item never analysed from its kind, its
@@ -91,13 +98,14 @@ var editedOrder = []string{editedContentType, editedCategory, editedTags, edited
 
 // EditItem applies edit to the live item itemID of userID in one write transaction, all or
 // nothing (edit-and-delete design D2). It returns ErrNotFound for an unknown, deleted or another
-// user's item; ErrUnknownContentType, ErrUnknownCategory, ErrNoMainCategory or ErrEmptyNote for a
-// refused member; nothing is written then. A content type, category, tag set or title different from the
-// current one adds content_type, category, tags or title to user_edited once, the current value sent again
+// user's item; ErrUnknownContentType, ErrUnknownCategory, ErrNoMainCategory, ErrEmptyNote or
+// ErrTooManyPassages for a refused member; nothing is written then. A content type, category, tag set or
+// title different from the current one adds content_type, category, tags or title to user_edited once, the current value sent again
 // adds nothing (RG-60, decision Q1); tags and other categories compare as a set, and the main
 // category and the others are one value, category (ADR-0052, filing.after). Missing tags are
 // created, each with its own change_seq, only when the set changes. The title of Hippo is kept beside the one
-// of the user; put back, title leaves user_edited (RG-163, planTitle). A body that changes nothing writes nothing;
+// of the user; put back, title leaves user_edited (RG-163, planTitle). A passage of the user is written beside
+// the fiche and corrects nothing (RG-164, writePassages). A body that changes nothing writes nothing;
 // otherwise the item gets one new change_seq and updated_at. When the note changes and the item
 // was never analysed, the title of Hippo is recomputed by edit.ProvisionalTitle (RG-26); when it no longer says
 // what it added, by edit.SaysAddition, that text is emptied with it (RG-155), and each request it no longer
@@ -151,6 +159,11 @@ func (s *Store) EditItem(ctx context.Context, userID, itemID string, edit ItemEd
 	if err := writeTitle(ctx, tx, userID, itemID, plan.title, edit.Title.Value); err != nil {
 		return Item{}, fmt.Errorf("edit item: %w", err)
 	}
+	if plan.passagesChange {
+		if err := writePassages(ctx, tx, userID, itemID, plan.passages); err != nil {
+			return Item{}, fmt.Errorf("edit item: %w", err)
+		}
+	}
 	if plan.tags != nil {
 		if err := replaceItemTags(ctx, tx, userID, itemID, plan.tagIDs); err != nil {
 			return Item{}, err
@@ -191,7 +204,8 @@ const replaceNote = `web_question = CASE WHEN user_note IS ? THEN web_question E
 
 // editPlan is what an edit writes: the final value of every editable column of the items
 // row, the categories of the item and whether the others change, the tag names when the set
-// changes, whether anything changes, whether the capture note does, and whether the item becomes private.
+// changes, the passages of the user and whether they change, whether anything changes, whether the
+// capture note does, and whether the item becomes private.
 type editPlan struct {
 	changed        bool
 	typeID         sql.Null[int64]
@@ -204,6 +218,8 @@ type editPlan struct {
 	noteAdded      *string
 	hippoTitle     *string // the title that the changed note gives, nil for none
 	title          titleChange
+	passages       []fiche.Passage
+	passagesChange bool
 	isPrivate      bool
 	userEdited     string // JSON array
 	tags           *[]string
@@ -282,6 +298,10 @@ func planEdit(ctx context.Context, tx *sql.Tx, item Item, edit ItemEdit, now tim
 			}
 		}
 	}
+	if plan.passages, plan.passagesChange, err = planPassages(item, edit); err != nil {
+		return editPlan{}, err
+	}
+	plan.changed = plan.changed || plan.passagesChange
 	if edit.IsPrivate != nil && *edit.IsPrivate != item.IsPrivate {
 		plan.isPrivate, plan.changed = *edit.IsPrivate, true
 		plan.becomesPrivate = *edit.IsPrivate

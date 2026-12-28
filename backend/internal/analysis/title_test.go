@@ -53,7 +53,7 @@ func (e *resultsEnv) wantNoCanary(t *testing.T, batches, calls int) {
 	}
 	for _, raw := range bodies {
 		if at := bytes.Index(raw, []byte(canary)); at >= 0 {
-			t.Errorf("the AI service received the title of the user: …%s…", raw[max(0, at-120):min(len(raw), at+40)])
+			t.Errorf("the AI service received a word of the user: …%s…", raw[max(0, at-120):min(len(raw), at+40)])
 		}
 	}
 }

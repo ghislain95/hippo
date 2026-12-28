@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
+	"github.com/ghislain95/hippo/backend/internal/fiche"
 )
 
 // namedMembers are the members of a fiche whose value says nothing without its name, as the export
@@ -24,16 +25,16 @@ var linkMembers = map[string]bool{"url": true, "website": true, "links": true}
 // link (related-items design D6): that of the search (SearchText) with its numbers, named, and without
 // any address (RG-92). A time that the AI service did not see would pass for something the other fiche
 // brings.
-func comparedText(fiche json.RawMessage) (string, error) {
+func comparedText(raw json.RawMessage) (string, error) {
 	var lines []string
-	err := ficheValues(fiche, func(at []jsonFrame, value json.Token) {
-		if len(at) == 0 || slices.ContainsFunc(at, func(f jsonFrame) bool { return f.object && linkMembers[f.key] }) {
+	err := fiche.Values(raw, func(at []fiche.Frame, value json.Token) {
+		if len(at) == 0 || slices.ContainsFunc(at, func(f fiche.Frame) bool { return f.Object && linkMembers[f.Key] }) {
 			return
 		}
 		var text string
 		switch v := value.(type) {
 		case string:
-			if text = v; skipString(at) || strings.TrimSpace(v) == "" {
+			if text = v; fiche.Unsearched(at) || strings.TrimSpace(v) == "" {
 				return
 			}
 		case json.Number:
@@ -41,8 +42,8 @@ func comparedText(fiche json.RawMessage) (string, error) {
 		default: // null; the fiches have no boolean
 			return
 		}
-		if last := at[len(at)-1]; last.object && namedMembers[last.key] != "" {
-			text = fmt.Sprintf(namedMembers[last.key], text)
+		if last := at[len(at)-1]; last.Object && namedMembers[last.Key] != "" {
+			text = fmt.Sprintf(namedMembers[last.Key], text)
 		}
 		lines = append(lines, factcheck.WithoutAddresses(text))
 	})

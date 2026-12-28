@@ -650,6 +650,9 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, itemID st
 		// lockItem read the item in the target in this transaction: a programming error.
 		return AnalysisWrite{}, fmt.Errorf("write item: %d rows written, want 1", n)
 	}
+	if err := rewritePassages(ctx, tx, userID, itemID, dropRemovals); err != nil {
+		return AnalysisWrite{}, err
+	}
 	if _, err := raiseItemCost(ctx, tx, userID, itemID, target.costUSD); err != nil {
 		return AnalysisWrite{}, err
 	}

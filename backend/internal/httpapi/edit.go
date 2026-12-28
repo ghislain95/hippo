@@ -10,6 +10,7 @@ import (
 
 	"github.com/ghislain95/hippo/backend/internal/auth"
 	"github.com/ghislain95/hippo/backend/internal/editing"
+	"github.com/ghislain95/hippo/backend/internal/fiche"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
@@ -61,6 +62,20 @@ func patchFromBody(body ItemPatch) editing.Patch {
 		UserNote:             changeOf(body.UserNote),
 		UserNoteBases:        basesOf(body.UserNoteBases),
 		IsPrivate:            body.IsPrivate,
+		Passage:              passageFromBody(body.Passage),
+		RemovedPassage:       body.RemovedPassage,
+	}
+}
+
+// passageFromBody maps the passage of a body, nil without one.
+func passageFromBody(body *PassageChange) *fiche.Passage {
+	if body == nil {
+		return nil
+	}
+	return &fiche.Passage{
+		ID: body.Id, Change: string(body.Change), AnalyzedAt: body.AnalyzedAt, Path: body.Path,
+		HippoText: body.HippoText, HippoQuantity: changeOf(body.HippoQuantity).Value,
+		Text: changeOf(body.Text).Value, Quantity: changeOf(body.Quantity).Value,
 	}
 }
 

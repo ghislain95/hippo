@@ -1,10 +1,10 @@
-package analysis_test
+package fiche_test
 
 import (
 	"encoding/json"
 	"testing"
 
-	"github.com/ghislain95/hippo/backend/internal/analysis"
+	"github.com/ghislain95/hippo/backend/internal/fiche"
 )
 
 func TestSearchText(t *testing.T) {
@@ -31,7 +31,7 @@ func TestSearchText(t *testing.T) {
 		{"an empty fiche has no text", `{}`, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := analysis.SearchText(json.RawMessage(tc.fiche))
+			got, err := fiche.SearchText(json.RawMessage(tc.fiche))
 			if err != nil || got != tc.want {
 				t.Errorf("SearchText = %q, %v; want %q", got, err, tc.want)
 			}
@@ -39,7 +39,7 @@ func TestSearchText(t *testing.T) {
 	}
 
 	t.Run("a fiche that is not JSON is an error", func(t *testing.T) {
-		if _, err := analysis.SearchText(json.RawMessage(`{"a":`)); err == nil {
+		if _, err := fiche.SearchText(json.RawMessage(`{"a":`)); err == nil {
 			t.Error("SearchText accepted a broken fiche")
 		}
 	})

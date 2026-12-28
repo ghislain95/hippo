@@ -217,6 +217,15 @@ func (f fixture) sweepLibrary(t *testing.T, lib *userLibrary, other bool) {
 		title: "commun " + m + " relié", extracted: "contenu " + m, analysed: true, category: &lib.sub,
 		fiche: summaryFiche(t, "autre résumé "+m),
 	})
+	// What the user did to two fiches (fiche-passages): a passage in its place, and one of a former fiche.
+	for id, words := range map[string]string{lib.privateAnalysed: m + " " + secret, lib.linked: m} {
+		for n, analysedAt := range []time.Time{*f.storedItem(t, lib.userID, id).AnalyzedAt, fixtureStart.AddDate(-1, 0, 0)} {
+			capturedItem(t, f.patchItem(t, lib.token, id, passageBody(members{
+				"id": passageID(n), "change": "annotated", "analyzed_at": analysedAt, "path": "summary", "hippo_text": "résumé " + words,
+				"hippo_quantity": nil, "text": "commun passage " + words, "quantity": nil,
+			}).json(t)), http.StatusOK)
+		}
+	}
 	// A review completed: what was analysed until now is reviewed, what follows is to review.
 	reviewedUntil := f.review(t, lib.token).ReviewedUntil
 	if reviewedUntil == nil {
@@ -549,7 +558,7 @@ var sweepEntries = []sweepEntry{
 				members{"secondary_category_ids": []int64{u.sub, o.root}}.json(t), http.StatusBadRequest).refused(problemUnknownCategory).
 				asUnknown("/api/items/"+u.link, members{"secondary_category_ids": []int64{u.sub, unknownNumber}}.json(t)),
 		}
-		return append(calls, foreignItemCalls(http.MethodPatch, "", `{"is_pinned": true, "annotations": "intrus"}`, http.StatusNotFound,
+		return append(calls, foreignItemCalls(http.MethodPatch, "", `{"is_pinned": true, "annotations": "intrus", "removed_passage": "`+passageID(0)+`"}`, http.StatusNotFound,
 			namedItem{"link", o.link}, namedItem{"private note", o.privateNote}, namedItem{"image", o.image},
 			namedItem{"analysed item", o.analysed}, namedItem{"deleted item", o.deleted})...)
 	}},

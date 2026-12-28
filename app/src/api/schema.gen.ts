@@ -134,7 +134,7 @@ export interface paths {
         post?: never;
         /**
          * Delete an item
-         * @description Deletes the item for good (RG-79): its fiche, extracted content, note, annotations,
+         * @description Deletes the item for good (RG-79): its fiche, the passages of its user, extracted content, note, annotations,
          *     URL, other categories, tags, images, links with other items, on both sides (RG-144), and
          *     what was found on the web about it (RG-143); only a
          *     tombstone `{id, deleted_at}` stays for the sync, purged after 30 days. Capturing the same link or replaying the same `client_id` afterwards
@@ -173,6 +173,20 @@ export interface paths {
          *     of `given_title`, puts Hippo's back and takes `title` out of `user_edited`. Neither an
          *     extraction, an analysis nor a changed note replaces a title of the user; it never leaves for
          *     the AI (RG-12).
+         *
+         *     **Passages** (RG-164, RG-165, ADR-0062): `passage` writes one thing that the user did to one
+         *     passage of the fiche, whole, for any live item, whatever its status and its privacy; `fiche`
+         *     stays the one of Hippo. A record of the same `id` is replaced and goes last; the same one sent
+         *     again changes nothing. A `changed` that says what Hippo wrote removes this record.
+         *     `removed_passage` removes a record by its `id`, an unknown one changing nothing; with
+         *     `passage` in the same body, it is applied first. The edges of `text` are trimmed, its line
+         *     breaks kept; `quantity` is put on one line, blank being `null`. A blank or too long text, a
+         *     text or a quantity given to `removed`, a quantity on anything but an ingredient, and an item
+         *     that would hold more than 500 records answer `400 about:blank`. A record is never refused for
+         *     the passage it names: written on a fiche replaced meanwhile, on an unknown passage or on an
+         *     item without a fiche, it is kept; only a `removed` of another analysis is accepted and not
+         *     kept. Nothing else of the item changes, no analysis is queued, and nothing of a passage ever
+         *     leaves for the AI nor the web (RG-12).
          *
          *     **Categories** (RG-50): `category_id` is the main one; it leaves the others as they are, but
          *     the one that becomes the main one. `secondary_category_ids` replaces the others, as a set:
@@ -2055,6 +2069,8 @@ export interface components {
             note_added: string | null;
             /** @description What its capture note asks to search and to compare (RG-158), one of each kind at most, `web` first; empty without any. An answer the user removed is not told. */
             requests: components["schemas"]["NoteRequest"][];
+            /** @description What its user changed, annotated, added and removed in its fiche (RG-164), in the order of the last write of each; empty without any. `fiche` is the one of Hippo, without them. */
+            passages: components["schemas"]["Passage"][];
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -2119,6 +2135,57 @@ export interface components {
             /** @description Chosen by the device; a capture replayed with the same id returns the existing item (RG-08). */
             client_id?: components["schemas"]["Ulid"];
         };
+        /**
+         * @description What the user did to a passage of a fiche (RG-164).
+         * @enum {string}
+         */
+        PassageChangeKind: "changed" | "annotated" | "added" | "removed";
+        /** @description One thing the user did to one passage of a fiche (RG-164, ADR-0062). It has its place in the fiche while `analyzed_at` is the one of the item and the words of Hippo are still at `path`, or elsewhere in the same list; it is read under « Noté par toi » otherwise (RG-165). */
+        Passage: {
+            id: components["schemas"]["Ulid"];
+            change: components["schemas"]["PassageChangeKind"];
+            /**
+             * Format: date-time
+             * @description The `analyzed_at` of the item whose fiche it was written on.
+             */
+            analyzed_at: string;
+            /**
+             * @description The passage in this fiche, by its members, counted from 0: `tldr`, `steps/3`, `details/0/body`. For `added`, the one it comes after.
+             * @example steps/3
+             */
+            path: string;
+            /** @description What Hippo had written there, as in the fiche; the name of an ingredient. */
+            hippo_text: string;
+            /** @description The quantity Hippo had written, as in the fiche, for an ingredient; null otherwise. */
+            hippo_quantity: string | null;
+            /** @description The words of the user, never blank; the name of an ingredient. Null for `removed` only. */
+            text: string | null;
+            /** @description The quantity the user wrote, on one line, for an ingredient; null otherwise. */
+            quantity: string | null;
+        };
+        /** @description One thing the user does to one passage of a fiche, written whole (RG-164). `id` is chosen by the client, so that a write sent twice is one. */
+        PassageChange: {
+            id: components["schemas"]["Ulid"];
+            change: components["schemas"]["PassageChangeKind"];
+            /**
+             * Format: date-time
+             * @description The `analyzed_at` of the item whose fiche it was written on.
+             */
+            analyzed_at: string;
+            /**
+             * @description The passage in this fiche, by its members, counted from 0: `tldr`, `steps/3`, `details/0/body`. For `added`, the one it comes after.
+             * @example steps/3
+             */
+            path: string;
+            /** @description What Hippo had written there, as in the fiche; the name of an ingredient. */
+            hippo_text: string;
+            /** @description The quantity Hippo had written, as in the fiche, for an ingredient; null otherwise. */
+            hippo_quantity: string | null;
+            /** @description The words of the user, never blank; the name of an ingredient. Null for `removed` only. */
+            text: string | null;
+            /** @description The quantity the user wrote, on one line, for an ingredient; null otherwise. */
+            quantity: string | null;
+        };
         /** @description Fields to change; absent fields stay as they are, `null` clears a nullable field. */
         ItemPatch: {
             content_type?: components["schemas"]["ContentTypeKey"];
@@ -2139,6 +2206,9 @@ export interface components {
             /** @description The notes that `user_note` may have been written from, in the order of the changes, null when there was none; refused without `user_note`. */
             user_note_bases?: (string | null)[];
             is_private?: boolean;
+            passage?: components["schemas"]["PassageChange"];
+            /** @description The `id` of a record of `passages` to remove, which puts back the text of Hippo or removes what the user added or annotated. */
+            removed_passage?: components["schemas"]["Ulid"];
         };
         /** @description The reading position, a forced read status, or both. */
         ReadingProgress: {
@@ -3483,7 +3553,7 @@ export interface operations {
                     "application/json": components["schemas"]["Item"];
                 };
             };
-            /** @description `unknown-content-type`, `unknown-category`, `no-main-category`, `invalid-tag`, `too-many-tags`, `empty-note`; `about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, `null` for a member that cannot be cleared, malformed content type key, a category id below 1, more than 50 other categories). */
+            /** @description `unknown-content-type`, `unknown-category`, `no-main-category`, `invalid-tag`, `too-many-tags`, `empty-note`; `about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, `null` for a member that cannot be cleared, malformed content type key, a category id below 1, more than 50 other categories, a passage outside its bounds or one too many). */
             400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];

@@ -629,6 +629,7 @@ func TombstoneColumnsForTest(t testing.TB, s *Store, userID, itemID string) map[
 		"screen_outcome", "screen_at", "screen_text", "screen_shown", "screen_model", "screen_prompt_version",
 		"web_question", "related_analyzed_at", "web_supplement", "web_text", "web_searched_at", "web_model",
 		"web_prompt_version", "web_analyzed_at", "web_removed", "note_left_out", "note_added", "given_title",
+		"passages", "shown_text",
 	}
 	values := make([]any, len(columns))
 	dest := make([]any, len(columns))

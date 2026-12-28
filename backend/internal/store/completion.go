@@ -119,7 +119,8 @@ type Completion struct {
 // item queued again, analysed again or deleted meanwhile keeps what it has, and written is false.
 // A private item keeps the result (RG-14). updated_at and change_seq move, so that the app gets
 // the fiche; completing is no reanalysis: the classification, the title, the two texts of the capture
-// note, analyzed_at, the reading position and status stay (RG-39, RG-62, RG-70).
+// note, analyzed_at, the reading position and status stay (RG-39, RG-62, RG-70), and
+// so do the passages of the user, the removals included: only the text they are searched by is written again (RG-165).
 func (s *Store) CompleteFiche(ctx context.Context, userID, itemID string, analyzedAt time.Time, p Provenance, c Completion) (written bool, err error) {
 	if p.Model == "" || p.PromptVersion < 1 || p.EnvelopeVersion < 1 || c.SchemaVersion < 1 {
 		return false, errors.New("complete fiche: model, prompt, envelope and schema versions are required")
@@ -149,6 +150,9 @@ func (s *Store) CompleteFiche(ctx context.Context, userID, itemID string, analyz
 	}
 	if n == 0 {
 		return false, nil // rolled back: the sequence does not move
+	}
+	if err := rewritePassages(ctx, tx, userID, itemID, nil); err != nil {
+		return false, fmt.Errorf("complete fiche of item %s: %w", itemID, err)
 	}
 	if err := tx.Commit(); err != nil {
 		return false, fmt.Errorf("complete fiche of item %s: %w", itemID, err)

@@ -4,25 +4,25 @@ Each test is named after its scenario, written first and seen to fail. On the Ma
 
 ## 1. The contract
 
-- [ ] 1.1 `api/openapi.yaml` (D4): `Passage`, `PassageChange`, `Item.passages`, `ItemPatch.passage` and `removed_passage`, then `make generate`; `make lint-api`, `make check-generated`.
-- [ ] 1.2 Migration `00041_fiche_passages.sql` (D5) and its test: « A library made before the passages is searched as before »; the tests of the index run on the new schema.
+- [x] 1.1 `api/openapi.yaml` (D4): `Passage`, `PassageChange`, `Item.passages`, `ItemPatch.passage` and `removed_passage`, then `make generate`; `make lint-api`, `make check-generated`.
+- [x] 1.2 Migration `00041_fiche_passages.sql` (D5) and its test: « A library made before the passages is searched as before »; the tests of the index run on the new schema.
 
 ## 2. The server
 
-- [ ] 2.1 `internal/fiche`: `SearchText` and the ordered members moved from `internal/analysis`, nothing else changed, the existing tests green.
-- [ ] 2.2 The shared cases `backend/internal/fiche/testdata/passages.json` (D3), their failing test, then `Show`.
-- [ ] 2.3 Failing tests, then `writePassages`, `EditItem` and `internal/editing`: the scenarios of `item-editing`; the two libraries of `TestIsolationSweep` hold passages (RG-90).
-- [ ] 2.4 Failing tests, then `WriteAnalysis`, `CompleteFiche` and `DeleteItem`: « An analysis keeps the words of the user… », `item-deletion`.
-- [ ] 2.5 The canary tests of « What the user writes in a fiche never leaves » (D6), one for each path, each seen red with the read turned to `shown_text`; then `namedFiches` and its failing test (`note-requests`).
-- [ ] 2.6 Failing tests, then the search and the export (D5, D7): `item-reading`, `markdown-export`; the examples exported byte for byte as before.
-- [ ] 2.7 Documentation: glossary (Vocabulary of the design; « Fiche » and « Passage »), `docs/spec-v1.md`, `docs/dev/conventions-backend.md`, the canary line of `docs/dev/testing.md`. Review by `code-reviewer`, commit.
+- [x] 2.1 `internal/fiche`: `SearchText` and the ordered members moved from `internal/analysis`, nothing else changed, the existing tests green.
+- [x] 2.2 The shared cases `backend/internal/fiche/testdata/passages.json` (D3), their failing test, then `Show`.
+- [x] 2.3 Failing tests, then `writePassages`, `EditItem` and `internal/editing`: the scenarios of `item-editing`; the two libraries of `TestIsolationSweep` hold passages (RG-90).
+- [x] 2.4 Failing tests, then `WriteAnalysis`, `CompleteFiche` and `DeleteItem`: « An analysis keeps the words of the user… », `item-deletion`.
+- [x] 2.5 The canary tests of « What the user writes in a fiche never leaves » (D6), one for each path, each seen red with the read turned to `shown_text`; then `namedFiches` and its failing test (`note-requests`).
+- [x] 2.6 Failing tests, then the search and the export (D5, D7): `item-reading`, `markdown-export`; the examples exported byte for byte as before.
+- [x] 2.7 Documentation: glossary (Vocabulary of the design; « Fiche » and « Passage »), `docs/spec-v1.md`, `docs/dev/conventions-backend.md`, the canary line of `docs/dev/testing.md`. Review by `code-reviewer`, commit.
 
 ## 3. The data of the app
 
-- [ ] 3.1 Failing test on the same shared cases, then `passagesOf` and `shownFiche` in `features/offline/`.
-- [ ] 3.2 Failing tests, then the queue: version 9, `part`, `setPassage`, `removePassage`, overlay, `isUndoable` (D8): `offline-writes`.
-- [ ] 3.3 Failing tests, then `indexedFiche` and version 15 of the copy: `offline-cache`.
-- [ ] 3.4 Failing tests, then every reader of D8 on the fiche shown: the templates, « Sommaire », the review card, « Pas à pas », the portions, the shopping list; what a recipe keeps follows the fiche of Hippo (D9).
+- [x] 3.1 Failing test on the same shared cases, then `passagesOf` and `shownFiche` in `features/offline/`.
+- [x] 3.2 Failing tests, then the queue: version 9, `part`, `setPassage`, `removePassage`, overlay, `isUndoable` (D8): `offline-writes`.
+- [x] 3.3 Failing tests, then `indexedFiche` and version 15 of the copy: `offline-cache`.
+- [x] 3.4 Failing tests, then every reader of D8 on the fiche shown: the templates, « Sommaire », the review card, « Pas à pas », the portions, the shopping list; what a recipe keeps follows the fiche of Hippo (D9).
 - [ ] 3.5 Documentation: `docs/dev/conventions-app.md`. Review, commit: nothing new is visible.
 
 ## 4. Changing, removing, putting back

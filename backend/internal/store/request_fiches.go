@@ -107,13 +107,17 @@ func ficheOf(ctx context.Context, db querier, userID, id string) (ComparedFiche,
 
 // namedFichesQuery finds the items that a name brings, the nearest first. The index of the search is every
 // user's: the items are those of one only (RG-90). The CROSS JOINs keep the order of the tables: from the
-// few matches of the indexes to the items. The index holds what the web says of an item beside its fiche: one
-// that only its words bring is told apart when the web speaks of it, to be read again (saysWords).
+// matches to the items. The index holds what the web says of an item beside its fiche: one
+// that only its words bring is told apart when the web speaks of it, to be read again (saysWords). It holds
+// the version of the user, too, of a fiche with passages (shown_text): their words name no fiche, and what
+// they changed or removed still does (RG-164). The index cannot tell these: the last branch goes through every
+// item of the user, one by one, for those that have a shown_text, and each of them is read again.
 const namedFichesQuery = `WITH match (distance, item_id) AS (
 		SELECT 0, item_id FROM item_subjects WHERE user_id = ?1 AND normalized_name = ?2
 		UNION ALL SELECT 1, m.item_id FROM items_fts CROSS JOIN items_fts_rowids m ON m.fts_rowid = items_fts.rowid WHERE items_fts MATCH ?3
-		UNION ALL SELECT 2, m.item_id FROM items_fts CROSS JOIN items_fts_rowids m ON m.fts_rowid = items_fts.rowid WHERE items_fts MATCH ?4)
-	SELECT items.id, MIN(match.distance) = 2 AND items.web_text <> '' FROM match CROSS JOIN items ON items.id = match.item_id
+		UNION ALL SELECT 2, m.item_id FROM items_fts CROSS JOIN items_fts_rowids m ON m.fts_rowid = items_fts.rowid WHERE items_fts MATCH ?4
+		UNION ALL SELECT 2, id FROM items WHERE user_id = ?1 AND shown_text IS NOT NULL)
+	SELECT items.id, MIN(match.distance) = 2 AND (items.web_text <> '' OR items.shown_text IS NOT NULL) FROM match CROSS JOIN items ON items.id = match.item_id
 	 WHERE items.user_id = ?1 AND items.id <> ?5 AND fiche_json IS NOT NULL AND analyzed_at IS NOT NULL AND ` + mayLeave + `
 	 GROUP BY items.id ORDER BY MIN(match.distance), items.id DESC`
 
