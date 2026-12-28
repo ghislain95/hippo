@@ -10,12 +10,13 @@ import {
   genericExample,
   noteExample,
   openFiche,
+  putBack,
   recipeExample,
   techArticleFiche,
   tipExample,
   type ExampleName,
 } from '@/features/fiche/__fixtures__/fiche';
-import { anItem, type Item } from '@/features/offline/__fixtures__/builders';
+import { anItem, aPassage, type Item } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
@@ -319,6 +320,24 @@ describe('The table of contents lists what the fiche really shows', () => {
     await openContents();
 
     expect(titles()).toEqual(['Début de la fiche', 'Un', 'Deux', 'Trois']);
+  });
+
+  test('A section emptied by the user has no line', async () => {
+    const pitfalls = ['Un premier piège.', 'Un second piège.'];
+    const item = anArticle({ ...techArticleFiche(), pitfalls });
+    const removed = pitfalls.map((text, index) =>
+      aPassage(item, { path: `pitfalls/${index}`, text }, null, { change: 'removed' }),
+    );
+    const app = await openFiche([{ ...item, passages: removed }]);
+
+    await openContents();
+    const before = titles();
+    await press(screen.getByRole('button', { name: 'OK' }));
+    await putBack(app, item, removed[0]!);
+    await openContents();
+
+    expect(before).not.toContain('Pièges');
+    expect(titles()).toEqual([...before.slice(0, 3), 'Pièges', ...before.slice(3)]);
   });
 
   test('A long title is whole', async () => {

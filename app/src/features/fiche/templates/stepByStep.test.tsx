@@ -6,13 +6,16 @@ import { screen, within } from 'expo-router/testing-library';
 
 import {
   anAnalysedItem,
+  changePassages,
   openFiche,
   plain,
+  putBack,
   recipeExample,
   turnPage,
   tutorialFiche,
 } from '@/features/fiche/__fixtures__/fiche';
 import { plainSpaces } from '@/features/fiche/texts';
+import { aPassage } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import {
   clipboardTexts,
@@ -479,5 +482,210 @@ describe('Pas à pas opens again where it was left', () => {
       inTab('library').getByRole('button', { name: new RegExp(`^${TITLE}`) }).props
         .accessibilityLabel,
     ).toMatch(/lu, laissé à 10 %$/);
+  });
+});
+
+describe('Pas à pas follows the steps of the user', () => {
+  const STEPS = recipeExample().steps;
+  const step = (index: number) => ({ path: `steps/${index}`, text: STEPS[index]! });
+
+  test('The steps are those of the user', async () => {
+    const written = recipe();
+    const passages = [
+      aPassage(written, step(0), 'Cuire les pâtes al dente.'),
+      aPassage(written, step(0), 'Garder une louche.', { change: 'added' }),
+      aPassage(written, step(2), null, { change: 'removed' }),
+    ];
+    await openFiche([{ ...written, passages }]);
+
+    await open();
+
+    const read: string[] = [];
+    while (mode().queryByRole('button', { name: 'Suivante' }) !== null) {
+      await pressIn('Suivante');
+      read.push(`${title()} ${pageText()}`);
+    }
+    expect(read).toEqual([
+      expect.stringMatching(/^Étape 1 sur 3 .*Cuire les pâtes al dente\./s),
+      expect.stringMatching(/^Étape 2 sur 3 .*Garder une louche\./s),
+      expect.stringContaining(plainSpaces(plain(STEPS[1]!))),
+    ]);
+  });
+
+  test('A change keeps the page', async () => {
+    const written = recipe();
+    const app = await openFiche([written]);
+    await open();
+    await pressIn('Suivante');
+    await pressIn('Suivante');
+    await pressIn('Fermer');
+
+    await changePassages(app, written, aPassage(written, step(2), 'Poivrer.'));
+
+    expect(template().getByText('Poivrer.')).toBeVisible();
+    expect(buttons()).toEqual(["Reprendre à l'étape 2", "Reprendre à l'étape 2"]);
+  });
+
+  test('Fewer steps than the page left', async () => {
+    const written = recipe();
+    const app = await openFiche([written]);
+    await open();
+    await readToTheEnd();
+    expect(title()).toBe('Étape 3 sur 3');
+    await pressIn('Fermer');
+
+    const removed = aPassage(written, step(1), null, { change: 'removed' });
+    await changePassages(app, written, removed);
+
+    expect(buttons()).toEqual(["Reprendre à l'étape 2", "Reprendre à l'étape 2"]);
+    await open();
+    expect(title()).toBe('Étape 2 sur 2');
+  });
+
+  test('a change of a tutorial keeps the page too', async () => {
+    const written = tutorial();
+    const { body } = tutorialFiche().steps[1]!;
+    const app = await openFiche([written]);
+    await open();
+    await pressIn('Suivante');
+    await pressIn('Fermer');
+
+    const changed = aPassage(written, { path: 'steps/1/body', text: body }, 'Autrement.');
+    await changePassages(app, written, changed);
+
+    expect(buttons()).toEqual(["Reprendre à l'étape 1", "Reprendre à l'étape 1"]);
+    await open();
+    await pressIn('Suivante');
+    expect(pageText()).toContain('Autrement.');
+  });
+
+  test('A step removed or added above the one left does not skip any', async () => {
+    const written = recipe();
+    const app = await openFiche([written]);
+    await open();
+    await pressIn('Suivante');
+    await pressIn('Suivante');
+    expect(pageText()).toContain(plainSpaces(plain(STEPS[1]!)));
+    await pressIn('Fermer');
+
+    const removed = aPassage(written, step(0), null, { change: 'removed' });
+    await changePassages(app, written, removed);
+    expect(buttons()).toEqual(["Reprendre à l'étape 1", "Reprendre à l'étape 1"]);
+    await open();
+    expect(title()).toBe('Étape 1 sur 2');
+    expect(pageText()).toContain(plainSpaces(plain(STEPS[1]!)));
+    await pressIn('Fermer');
+
+    await putBack(app, written, removed);
+    const added = aPassage(written, step(0), 'Garder une louche.', { change: 'added' });
+    await changePassages(app, written, added);
+    expect(buttons()).toEqual(["Reprendre à l'étape 3", "Reprendre à l'étape 3"]);
+  });
+
+  test('The step left is removed: the next one takes its place, one added after it included', async () => {
+    const written = recipe();
+    const app = await openFiche([written]);
+    await open();
+    await pressIn('Suivante');
+    await pressIn('Fermer');
+
+    await changePassages(
+      app,
+      written,
+      aPassage(written, step(0), 'Garder une louche.', { change: 'added' }),
+    );
+    await changePassages(app, written, aPassage(written, step(0), null, { change: 'removed' }));
+
+    await open();
+    expect(title()).toBe('Étape 1 sur 3');
+    expect(pageText()).toContain('Garder une louche.');
+  });
+
+  test('The only prerequisite of a tutorial removed keeps the step left', async () => {
+    const text = 'Un seul prérequis.';
+    const written = tutorial({ prerequisites: [text] });
+    const app = await openFiche([written]);
+    await open();
+    await pressIn('Suivante');
+    await pressIn('Suivante');
+    expect(title()).toBe('Étape 2 sur 2');
+    await pressIn('Fermer');
+
+    const prerequisite = { path: 'prerequisites/0', text };
+    const removed = aPassage(written, prerequisite, null, { change: 'removed' });
+    await changePassages(app, written, removed);
+
+    expect(buttons()).toEqual(["Reprendre à l'étape 2", "Reprendre à l'étape 2"]);
+    await open();
+    expect(title()).toBe('Étape 2 sur 2');
+  });
+
+  test('A change of the other iPhone while Pas à pas is open keeps the step on screen', async () => {
+    const written = recipe();
+    const app = await openFiche([written]);
+    await open();
+    await pressIn('Suivante');
+    await pressIn('Suivante');
+
+    const removed = aPassage(written, step(0), null, { change: 'removed' });
+    await app.syncs({ items: [{ ...written, passages: [removed] }] });
+
+    expect(title()).toBe('Étape 1 sur 2');
+    expect(pageText()).toContain(plainSpaces(plain(STEPS[1]!)));
+    await pressIn('Fermer');
+    expect(buttons()).toEqual(["Reprendre à l'étape 1", "Reprendre à l'étape 1"]);
+  });
+});
+
+describe('A step of a tutorial its user emptied', () => {
+  const CODE = [{ language: 'bash', code: 'orane start', caption: null }];
+  const BODY = 'Le seul texte de cette étape.';
+  const emptied = (code: typeof CODE, count = 1) => {
+    const steps = ['Vidée', 'Suite', 'Fin'].map((name, index) => ({
+      title: name,
+      body: index < count ? BODY : 'Un autre texte.',
+      code: index < count ? code : [],
+    }));
+    const written = tutorial({ steps });
+    const passages = steps
+      .slice(0, count)
+      .map((_, index) =>
+        aPassage(written, { path: `steps/${index}/body`, text: BODY }, null, { change: 'removed' }),
+      );
+    return { ...written, passages };
+  };
+
+  test('is left out when it has no code, and the next ones close up', async () => {
+    await openFiche([emptied([])]);
+
+    expect(template().queryByText('Vidée')).toBeNull();
+    expect(template().getByText('Suite')).toBeVisible();
+    await open();
+    await pressIn('Suivante');
+    expect(title()).toBe('Étape 1 sur 2');
+    expect(mode().getByRole('header', { name: 'Suite' })).toBeVisible();
+  });
+
+  test('keeps its place with its code, without an empty text', async () => {
+    await openFiche([emptied(CODE)]);
+
+    expect(template().getByText('Vidée')).toBeVisible();
+    await open();
+    await pressIn('Suivante');
+    expect(title()).toBe('Étape 1 sur 3');
+    expect(mode().getByRole('header', { name: 'Vidée' })).toBeVisible();
+    expect(pageText()).toContain('orane start');
+    const empty = screen
+      .getByTestId('step-mode')
+      .queryAll((node) => node.type === 'Text' && textOf(node) === '');
+    expect(empty).toEqual([]);
+  });
+
+  test('leaves neither title nor Pas à pas when all of them are', async () => {
+    await openFiche([emptied([], 3)]);
+
+    expect(template().queryByText('Étapes')).toBeNull();
+    expect(template().queryByText('Pas à pas')).toBeNull();
+    expect(template().getByText('Prérequis')).toBeVisible();
   });
 });

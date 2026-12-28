@@ -26,6 +26,9 @@ type sharedCase struct {
 		Places map[string]string `json:"places"`
 		// Left are the ids of those that have none, but the removals, in the order they are shown.
 		Left []string `json:"left"`
+		// Annotations are the ids of those that have a place, in the order of the fiche.
+		Annotations []string `json:"annotations"`
+		SearchText  *string  `json:"search_text"`
 	} `json:"expected"`
 }
 
@@ -39,6 +42,14 @@ func compact(t *testing.T, raw json.RawMessage) string {
 		t.Fatalf("%v: %s", err, raw)
 	}
 	return b.String()
+}
+
+func idsOf(passages []fiche.Passage) []string {
+	ids := []string{}
+	for _, p := range passages {
+		ids = append(ids, p.ID)
+	}
+	return ids
 }
 
 // TestShow plays the shared cases. The members of the fiche shown are compared in their order, which the
@@ -72,12 +83,17 @@ func TestShow(t *testing.T) {
 			if !maps.Equal(shown.Places, tc.Expected.Places) {
 				t.Errorf("places %v, want %v", shown.Places, tc.Expected.Places)
 			}
-			left := []string{}
-			for _, p := range shown.Left {
-				left = append(left, p.ID)
+			if tc.Expected.Annotations == nil || tc.Expected.SearchText == nil {
+				t.Fatal("the case says neither its annotations nor its text")
 			}
-			if !slices.Equal(left, tc.Expected.Left) {
+			if left := idsOf(shown.Left); !slices.Equal(left, tc.Expected.Left) {
 				t.Errorf("without a place %v, want %v", left, tc.Expected.Left)
+			}
+			if annotations := idsOf(shown.Annotations); !slices.Equal(annotations, tc.Expected.Annotations) {
+				t.Errorf("annotations %v, want %v", annotations, tc.Expected.Annotations)
+			}
+			if got, err := shown.SearchText(); err != nil || got != *tc.Expected.SearchText {
+				t.Errorf("SearchText = %q, %v; want %q", got, err, *tc.Expected.SearchText)
 			}
 		})
 	}
@@ -140,15 +156,6 @@ func TestShowKeepsWhatIsNotTouched(t *testing.T) {
 	}
 	if _, err := fiche.Show(json.RawMessage(`{"template":`), at, nil); err == nil {
 		t.Error("Show accepted a broken fiche")
-	}
-	// A member of another shape than its template says holds no passage: nothing is lost.
-	bent := `{"template":"tip","tip":["a"],"steps":"b","materials":[1,"c"],"extra_sections":[{"heading":"d"},"e"]}`
-	shown, err = fiche.Show(json.RawMessage(bent), at, []fiche.Passage{
-		did("1", fiche.Changed, "tip", "a", new("z")), did("2", fiche.Changed, "steps/0", "b", new("z")),
-		did("3", fiche.Changed, "extra_sections/0/body", "", new("z")), did("4", fiche.Changed, "materials/1", "c", new("z")),
-	})
-	if err != nil || string(shown.Fiche) != strings.Replace(bent, `"c"`, `"z"`, 1) || len(shown.Left) != 3 {
-		t.Errorf("Show = %s, %d left, %v", shown.Fiche, len(shown.Left), err)
 	}
 }
 

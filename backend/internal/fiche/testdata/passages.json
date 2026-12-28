@@ -7,7 +7,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Couper le four.", "Ouvrir la porte.", "Attendre."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Laisser refroidir la plaque.\nCouper le four.\nOuvrir la porte.\nAttendre.\nUn gant"
     }
   },
   {
@@ -20,7 +22,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Couper le four.", "Entrouvrir la porte.", "Attendre."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "steps/1"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Laisser refroidir la plaque.\nCouper le four.\nEntrouvrir la porte.\nAttendre.\nUn gant"
     }
   },
   {
@@ -33,7 +37,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser **bien** refroidir.\n\nPuis `essuyer`.", "steps": ["Couper le four.", "Ouvrir la porte.", "Attendre."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "tip"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Laisser **bien** refroidir.\n\nPuis `essuyer`.\nCouper le four.\nOuvrir la porte.\nAttendre.\nUn gant"
     }
   },
   {
@@ -46,7 +52,9 @@
     "expected": {
       "fiche": {"template": "tech_article", "tldr": "Orane 3 démarre plus vite.", "key_changes": ["Démarrage en 2 s"], "details": [{"heading": "Démarrage", "body": "Le cache est froid.", "code": [{"language": "bash", "code": "orane start", "caption": null}]}, {"heading": "Licence", "body": "Rien ne change.", "code": []}], "versions": [{"name": "Orane", "version": "3.0"}], "pitfalls": [], "links": []},
       "places": {"01KDPASSAGE000000000000001": "details/0/body"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Orane 3 démarre plus vite.\nDémarrage en 2 s\nDémarrage\nLe cache est froid.\norane start\nLicence\nRien ne change.\nOrane\n3.0"
     }
   },
   {
@@ -62,7 +70,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Débrancher.", "Éteindre le four.", "Ouvrir la porte.", "Aérer la pièce."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "steps/1", "01KDPASSAGE000000000000002": "steps/2", "01KDPASSAGE000000000000003": "steps/3", "01KDPASSAGE000000000000004": "steps/2"},
-      "left": []
+      "left": [],
+      "annotations": ["01KDPASSAGE000000000000002"],
+      "search_text": "Laisser refroidir la plaque.\nDébrancher.\nÉteindre le four.\nOuvrir la porte.\nAérer la pièce.\nUn gant\nElle grince."
     }
   },
   {
@@ -75,7 +85,9 @@
     "expected": {
       "fiche": {"template": "tech_article", "tldr": "Orane 3 démarre plus vite.", "key_changes": ["Démarrage en 2 s"], "details": [{"heading": "Nouveau", "body": "Une section de plus.", "code": []}, {"heading": "Démarrage", "body": "Le cache est **chaud**.", "code": []}, {"heading": "Licence", "body": "La licence est libre.", "code": []}], "versions": [{"name": "Orane", "version": "3.0"}], "pitfalls": [], "links": []},
       "places": {"01KDPASSAGE000000000000001": "details/2/body"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Orane 3 démarre plus vite.\nDémarrage en 2 s\nNouveau\nUne section de plus.\nDémarrage\nLe cache est **chaud**.\nLicence\nLa licence est libre.\nOrane\n3.0"
     }
   },
   {
@@ -88,7 +100,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Attendre une heure."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "steps/0"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Laisser refroidir la plaque.\nAttendre une heure.\nUn gant"
     }
   },
   {
@@ -101,7 +115,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Attendre.", "Ouvrir la porte.", "Attendre encore."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "steps/2"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Laisser refroidir la plaque.\nAttendre.\nOuvrir la porte.\nAttendre encore.\nUn gant"
     }
   },
   {
@@ -114,7 +130,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Couper le four.", "Attendre encore.", "Ouvrir la porte.", "Attendre."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "steps/1"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Laisser refroidir la plaque.\nCouper le four.\nAttendre encore.\nOuvrir la porte.\nAttendre.\nUn gant"
     }
   },
   {
@@ -128,7 +146,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Attendre encore.", "Attendre.", "Ouvrir la porte."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "steps/0", "01KDPASSAGE000000000000002": "steps/2"},
-      "left": []
+      "left": [],
+      "annotations": ["01KDPASSAGE000000000000002"],
+      "search_text": "Laisser refroidir la plaque.\nAttendre encore.\nAttendre.\nOuvrir la porte.\nUn gant\nElle coince."
     }
   },
   {
@@ -144,7 +164,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Couper le four.", "Ouvrir la porte.", "Attendre."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {},
-      "left": ["01KDPASSAGE000000000000001", "01KDPASSAGE000000000000002", "01KDPASSAGE000000000000003"]
+      "left": ["01KDPASSAGE000000000000001", "01KDPASSAGE000000000000002", "01KDPASSAGE000000000000003"],
+      "annotations": [],
+      "search_text": "Laisser refroidir la plaque.\nCouper le four.\nOuvrir la porte.\nAttendre.\nUn gant\nFermer le gaz.\nElle coince.\nSouffler."
     }
   },
   {
@@ -157,7 +179,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Couper le four.", "Ouvrir la porte.", "Attendre."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {},
-      "left": ["01KDPASSAGE000000000000001"]
+      "left": ["01KDPASSAGE000000000000001"],
+      "annotations": [],
+      "search_text": "Laisser refroidir la plaque.\nCouper le four.\nOuvrir la porte.\nAttendre.\nUn gant\nÉteindre."
     }
   },
   {
@@ -170,7 +194,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Couper le four.", "Ouvrir la porte.", "Attendre."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {},
-      "left": ["01KDPASSAGE000000000000001"]
+      "left": ["01KDPASSAGE000000000000001"],
+      "annotations": [],
+      "search_text": "Laisser refroidir la plaque.\nCouper le four.\nOuvrir la porte.\nAttendre.\nUn gant\nNe pas toucher."
     }
   },
   {
@@ -185,7 +211,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Couper le four.", "Ouvrir la porte.", "Attendre."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {},
-      "left": ["01KDPASSAGE000000000000001", "01KDPASSAGE000000000000003"]
+      "left": ["01KDPASSAGE000000000000001", "01KDPASSAGE000000000000003"],
+      "annotations": [],
+      "search_text": "Laisser refroidir la plaque.\nCouper le four.\nOuvrir la porte.\nAttendre.\nUn gant\nÉteindre le four.\nUne heure."
     }
   },
   {
@@ -198,7 +226,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Couper le four."], "materials": ["Un gant", "Attendre."], "warnings": [], "extra_sections": []},
       "places": {},
-      "left": ["01KDPASSAGE000000000000001"]
+      "left": ["01KDPASSAGE000000000000001"],
+      "annotations": [],
+      "search_text": "Laisser refroidir la plaque.\nCouper le four.\nUn gant\nAttendre.\nAttendre une heure."
     }
   },
   {
@@ -219,7 +249,9 @@
     "expected": {
       "fiche": {"template": "tech_article", "tldr": "Orane 3 démarre plus vite.", "key_changes": ["Démarrage en 2 s"], "details": [{"heading": "Démarrage", "body": "Le cache est **chaud**.", "code": [{"language": "bash", "code": "orane start", "caption": null}]}, {"heading": "Licence", "body": "Rien ne change.", "code": []}], "versions": [{"name": "Orane", "version": "3.0"}], "pitfalls": [], "links": []},
       "places": {},
-      "left": ["01KDPASSAGE000000000000001", "01KDPASSAGE000000000000002", "01KDPASSAGE000000000000003", "01KDPASSAGE000000000000004", "01KDPASSAGE000000000000005", "01KDPASSAGE000000000000006", "01KDPASSAGE000000000000007", "01KDPASSAGE000000000000008", "01KDPASSAGE000000000000009"]
+      "left": ["01KDPASSAGE000000000000001", "01KDPASSAGE000000000000002", "01KDPASSAGE000000000000003", "01KDPASSAGE000000000000004", "01KDPASSAGE000000000000005", "01KDPASSAGE000000000000006", "01KDPASSAGE000000000000007", "01KDPASSAGE000000000000008", "01KDPASSAGE000000000000009"],
+      "annotations": [],
+      "search_text": "Orane 3 démarre plus vite.\nDémarrage en 2 s\nDémarrage\nLe cache est **chaud**.\norane start\nLicence\nRien ne change.\nOrane\n3.0\na\nb\nc\nd\ne\nf\ng\nh\ni"
     }
   },
   {
@@ -232,7 +264,9 @@
     "expected": {
       "fiche": {"template": "tutorial", "goal": "Installer Orane.", "prerequisites": ["Un terminal"], "steps": [{"title": "Télécharger", "body": "Prendre l'archive.", "code": []}, {"title": "Lancer", "body": "Ouvrir Orane.", "code": []}], "expected_result": null, "troubleshooting": [], "extra_sections": []},
       "places": {},
-      "left": ["01KDPASSAGE000000000000001"]
+      "left": ["01KDPASSAGE000000000000001"],
+      "annotations": [],
+      "search_text": "Installer Orane.\nUn terminal\nTélécharger\nPrendre l'archive.\nLancer\nOuvrir Orane.\nUne fenêtre s'ouvre."
     }
   },
   {
@@ -246,7 +280,9 @@
     "expected": {
       "fiche": {"template": "carnet", "summary": "Un résumé.", "key_points": ["Un point"]},
       "places": {},
-      "left": ["01KDPASSAGE000000000000001"]
+      "left": ["01KDPASSAGE000000000000001"],
+      "annotations": [],
+      "search_text": "Un résumé.\nUn point\nMon résumé."
     }
   },
   {
@@ -260,7 +296,9 @@
     "expected": {
       "fiche": null,
       "places": {},
-      "left": ["01KDPASSAGE000000000000001", "01KDPASSAGE000000000000002"]
+      "left": ["01KDPASSAGE000000000000001", "01KDPASSAGE000000000000002"],
+      "annotations": [],
+      "search_text": "Mon résumé.\nÀ revoir."
     }
   },
   {
@@ -275,7 +313,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Couper le four.", "Ouvrir la porte.", "Attendre."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {},
-      "left": ["01KDPASSAGE000000000000001", "01KDPASSAGE000000000000002", "01KDPASSAGE000000000000003"]
+      "left": ["01KDPASSAGE000000000000001", "01KDPASSAGE000000000000002", "01KDPASSAGE000000000000003"],
+      "annotations": [],
+      "search_text": "Laisser refroidir la plaque.\nCouper le four.\nOuvrir la porte.\nAttendre.\nUn gant\nPremier.\nDeux.\nTrois."
     }
   },
   {
@@ -289,7 +329,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Débrancher le four.", "Ouvrir la porte.", "Attendre."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "steps/0"},
-      "left": ["01KDPASSAGE000000000000002"]
+      "left": ["01KDPASSAGE000000000000002"],
+      "annotations": [],
+      "search_text": "Laisser refroidir la plaque.\nDébrancher le four.\nOuvrir la porte.\nAttendre.\nUn gant\nÉteindre le four."
     }
   },
   {
@@ -303,7 +345,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Couper le four.", "Ouvrir la porte.", "Attendre."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000002": "tip"},
-      "left": ["01KDPASSAGE000000000000001"]
+      "left": ["01KDPASSAGE000000000000001"],
+      "annotations": ["01KDPASSAGE000000000000002"],
+      "search_text": "Laisser refroidir la plaque.\nCouper le four.\nOuvrir la porte.\nAttendre.\nUn gant\nDeux heures.\nUne heure."
     }
   },
   {
@@ -317,7 +361,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Couper le four.", "Ouvrir la porte."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "steps/2", "01KDPASSAGE000000000000002": "steps/2"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Laisser refroidir la plaque.\nCouper le four.\nOuvrir la porte.\nUn gant"
     }
   },
   {
@@ -330,7 +376,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Couper le four.", "Ouvrir la porte.", "Attendre."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "steps/1"},
-      "left": []
+      "left": [],
+      "annotations": ["01KDPASSAGE000000000000001"],
+      "search_text": "Laisser refroidir la plaque.\nCouper le four.\nOuvrir la porte.\nAttendre.\nUn gant\nElle grince."
     }
   },
   {
@@ -344,7 +392,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Couper le four.", "Entrouvrir la porte.", "Attendre."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "steps/1", "01KDPASSAGE000000000000002": "steps/1"},
-      "left": []
+      "left": [],
+      "annotations": ["01KDPASSAGE000000000000001"],
+      "search_text": "Laisser refroidir la plaque.\nCouper le four.\nEntrouvrir la porte.\nAttendre.\nUn gant\nElle grince."
     }
   },
   {
@@ -359,7 +409,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Couper le four.", "Attendre."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "steps/1", "01KDPASSAGE000000000000003": "steps/1"},
-      "left": ["01KDPASSAGE000000000000002"]
+      "left": ["01KDPASSAGE000000000000002"],
+      "annotations": [],
+      "search_text": "Laisser refroidir la plaque.\nCouper le four.\nAttendre.\nUn gant\nElle grince."
     }
   },
   {
@@ -373,7 +425,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Couper le four.", "Attendre."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "steps/1"},
-      "left": ["01KDPASSAGE000000000000002"]
+      "left": ["01KDPASSAGE000000000000002"],
+      "annotations": [],
+      "search_text": "Laisser refroidir la plaque.\nCouper le four.\nAttendre.\nUn gant\nElle grince."
     }
   },
   {
@@ -388,7 +442,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Couper le four.", "D'abord la lumière.", "Puis le gaz.", "Ouvrir la porte.", "Attendre.", "Recommencer."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "steps/0", "01KDPASSAGE000000000000002": "steps/0", "01KDPASSAGE000000000000003": "steps/2"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Laisser refroidir la plaque.\nCouper le four.\nD'abord la lumière.\nPuis le gaz.\nOuvrir la porte.\nAttendre.\nRecommencer.\nUn gant"
     }
   },
   {
@@ -404,7 +460,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Éteindre le four.", "Puis le gaz.", "Ouvrir la fenêtre.", "Attendre."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "steps/0", "01KDPASSAGE000000000000002": "steps/0", "01KDPASSAGE000000000000003": "steps/1", "01KDPASSAGE000000000000004": "steps/1"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Laisser refroidir la plaque.\nÉteindre le four.\nPuis le gaz.\nOuvrir la fenêtre.\nAttendre.\nUn gant"
     }
   },
   {
@@ -418,7 +476,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.\n\nUne heure suffit.\n\nSurtout l'hiver.", "steps": ["Couper le four.", "Ouvrir la porte.", "Attendre."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "tip", "01KDPASSAGE000000000000002": "tip"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Laisser refroidir la plaque.\n\nUne heure suffit.\n\nSurtout l'hiver.\nCouper le four.\nOuvrir la porte.\nAttendre.\nUn gant"
     }
   },
   {
@@ -432,7 +492,9 @@
     "expected": {
       "fiche": {"template": "tech_article", "tldr": "Orane 3 démarre plus vite.", "key_changes": ["Démarrage en 2 s"], "details": [{"heading": "Démarrage", "body": "Le cache est **chaud**.", "code": [{"language": "bash", "code": "orane start", "caption": null}]}, {"heading": "Licence", "body": "Tout change.\n\nÀ relire.", "code": []}], "versions": [{"name": "Orane", "version": "3.0"}], "pitfalls": [], "links": []},
       "places": {"01KDPASSAGE000000000000001": "details/1/body", "01KDPASSAGE000000000000002": "details/1/body"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Orane 3 démarre plus vite.\nDémarrage en 2 s\nDémarrage\nLe cache est **chaud**.\norane start\nLicence\nTout change.\n\nÀ relire.\nOrane\n3.0"
     }
   },
   {
@@ -446,7 +508,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Une heure suffit.", "steps": ["Couper le four.", "Ouvrir la porte.", "Attendre."], "materials": ["Un gant"], "warnings": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "tip", "01KDPASSAGE000000000000002": "tip"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Une heure suffit.\nCouper le four.\nOuvrir la porte.\nAttendre.\nUn gant"
     }
   },
   {
@@ -459,7 +523,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Laisser refroidir la plaque.", "steps": ["Couper le four.", "Ouvrir la porte.", "Attendre."], "materials": [], "warnings": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "materials/0"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Laisser refroidir la plaque.\nCouper le four.\nOuvrir la porte.\nAttendre."
     }
   },
   {
@@ -472,7 +538,9 @@
     "expected": {
       "fiche": {"template": "tutorial", "goal": "Installer Orane.", "prerequisites": ["Un terminal"], "steps": [{"title": "Télécharger", "body": "Prendre l'archive.", "code": []}, {"title": "Lancer", "body": "Ouvrir Orane.", "code": []}], "expected_result": null, "troubleshooting": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "expected_result"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Installer Orane.\nUn terminal\nTélécharger\nPrendre l'archive.\nLancer\nOuvrir Orane."
     }
   },
   {
@@ -486,7 +554,9 @@
     "expected": {
       "fiche": {"template": "place", "name": "Le Phare fictif", "place_kind": "musée", "city": "Belport", "address": null, "what_to_do": "", "practical_info": ["Fermé le lundi"], "best_time": null, "website": null, "maps_query": "Le Phare fictif Belport", "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "best_time", "01KDPASSAGE000000000000002": "what_to_do"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Le Phare fictif\nmusée\nBelport\n\nFermé le lundi\nLe Phare fictif Belport"
     }
   },
   {
@@ -500,7 +570,9 @@
     "expected": {
       "fiche": {"template": "resource", "name": "Orane", "what_it_is": "Un outil de sauvegarde.", "use_cases": ["Sauvegarder un NAS"], "when_to_use": null, "url": null, "pricing": "Gratuit", "alternatives": [{"name": "Vannelle", "note": null}, {"name": "Fictor", "note": null}], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "when_to_use", "01KDPASSAGE000000000000002": "alternatives/0/note"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Orane\nUn outil de sauvegarde.\nSauvegarder un NAS\nGratuit\nVannelle\nFictor"
     }
   },
   {
@@ -514,7 +586,9 @@
     "expected": {
       "fiche": {"template": "tech_article", "tldr": "", "key_changes": ["Démarrage en 2 s"], "details": [{"heading": "Démarrage", "body": "Le cache est **chaud**.", "code": [{"language": "bash", "code": "orane start", "caption": null}]}, {"heading": "Licence", "body": "", "code": []}], "versions": [{"name": "Orane", "version": "3.0"}], "pitfalls": [], "links": []},
       "places": {"01KDPASSAGE000000000000001": "tldr", "01KDPASSAGE000000000000002": "details/1/body"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "\nDémarrage en 2 s\nDémarrage\nLe cache est **chaud**.\norane start\nLicence\n\nOrane\n3.0"
     }
   },
   {
@@ -528,7 +602,9 @@
     "expected": {
       "fiche": {"template": "recipe", "servings": "4", "prep_minutes": 10, "cook_minutes": 25, "ingredients": [{"name": "farine de seigle", "quantity": "250 g", "group": "Pâte", "note": "tamisée"}, {"name": "sel", "quantity": null, "group": null, "note": null}, {"name": "beurre", "quantity": null, "group": "Garniture", "note": null}], "steps": ["Mélanger."], "tips": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "ingredients/0", "01KDPASSAGE000000000000002": "ingredients/2"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "4\nfarine de seigle\n250 g\nPâte\ntamisée\nsel\nbeurre\nGarniture\nMélanger."
     }
   },
   {
@@ -541,7 +617,9 @@
     "expected": {
       "fiche": {"template": "recipe", "servings": "4", "prep_minutes": 10, "cook_minutes": 25, "ingredients": [{"name": "farine", "quantity": "200 g", "group": "Pâte", "note": "tamisée"}, {"name": "sel", "quantity": "1 pincée", "group": null, "note": null}, {"name": "beurre", "quantity": "100 g", "group": "Garniture", "note": null}], "steps": ["Mélanger."], "tips": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "ingredients/1"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "4\nfarine\n200 g\nPâte\ntamisée\nsel\n1 pincée\nbeurre\n100 g\nGarniture\nMélanger."
     }
   },
   {
@@ -557,7 +635,9 @@
     "expected": {
       "fiche": {"template": "recipe", "servings": "4", "prep_minutes": 10, "cook_minutes": 25, "ingredients": [{"name": "farine", "quantity": "200 g", "group": "Pâte", "note": "tamisée"}, {"name": "levure", "quantity": "1 sachet", "group": "Pâte", "note": null}, {"name": "sel", "quantity": null, "group": null, "note": null}, {"name": "poivre", "quantity": null, "group": null, "note": null}, {"name": "crème", "quantity": "20 cl", "group": "Garniture", "note": null}], "steps": ["Mélanger."], "tips": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "ingredients/0", "01KDPASSAGE000000000000002": "ingredients/1", "01KDPASSAGE000000000000003": "ingredients/2", "01KDPASSAGE000000000000004": "ingredients/2"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "4\nfarine\n200 g\nPâte\ntamisée\nlevure\n1 sachet\nPâte\nsel\npoivre\ncrème\n20 cl\nGarniture\nMélanger."
     }
   },
   {
@@ -570,7 +650,9 @@
     "expected": {
       "fiche": {"template": "recipe", "servings": "4", "prep_minutes": 10, "cook_minutes": 25, "ingredients": [{"name": "beurre", "quantity": "50 g", "group": "Pâte", "note": null}, {"name": "margarine", "quantity": "100 g", "group": "Garniture", "note": null}], "steps": ["Mélanger."], "tips": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "ingredients/1"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "4\nbeurre\n50 g\nPâte\nmargarine\n100 g\nGarniture\nMélanger."
     }
   },
   {
@@ -584,7 +666,9 @@
     "expected": {
       "fiche": {"template": "recipe", "servings": "4", "prep_minutes": 10, "cook_minutes": 25, "ingredients": [{"name": "beurre", "quantity": "50 g", "group": "Pâte", "note": null}, {"name": "beurre", "quantity": "100 g", "group": "Garniture", "note": null}], "steps": ["Mélanger."], "tips": [], "extra_sections": []},
       "places": {},
-      "left": ["01KDPASSAGE000000000000001", "01KDPASSAGE000000000000002"]
+      "left": ["01KDPASSAGE000000000000001", "01KDPASSAGE000000000000002"],
+      "annotations": [],
+      "search_text": "4\nbeurre\n50 g\nPâte\nbeurre\n100 g\nGarniture\nMélanger.\n75 g\nmargarine\nDemi-sel."
     }
   },
   {
@@ -598,7 +682,9 @@
     "expected": {
       "fiche": {"template": "recipe", "servings": "4", "prep_minutes": 10, "cook_minutes": 25, "ingredients": [{"name": "riz rond", "quantity": "180 g"}, {"name": "eau", "quantity": null}, {"name": "lait", "quantity": "1 l", "group": null, "note": null}], "steps": ["Mélanger."], "tips": [], "extra_sections": []},
       "places": {"01KDPASSAGE000000000000001": "ingredients/0", "01KDPASSAGE000000000000002": "ingredients/1"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "4\nriz rond\n180 g\neau\nlait\n1 l\nMélanger."
     }
   },
   {
@@ -614,7 +700,9 @@
     "expected": {
       "fiche": {"template": "tech_article", "tldr": "Version 1 de l'utilisateur.", "key_changes": ["Version 2 de l'utilisateur."], "details": [{"heading": "Démarrage", "body": "Le cache est **chaud**.", "code": [{"language": "bash", "code": "orane start", "caption": null}]}, {"heading": "Licence", "body": "Version 3 de l'utilisateur.", "code": []}], "versions": [{"name": "Orane", "version": "3.0"}], "pitfalls": ["Version 4 de l'utilisateur."], "links": []},
       "places": {"01KDPASSAGE000000000000001": "tldr", "01KDPASSAGE000000000000002": "key_changes/0", "01KDPASSAGE000000000000003": "details/1/body", "01KDPASSAGE000000000000004": "pitfalls/0"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Version 1 de l'utilisateur.\nVersion 2 de l'utilisateur.\nDémarrage\nLe cache est **chaud**.\norane start\nLicence\nVersion 3 de l'utilisateur.\nOrane\n3.0\nVersion 4 de l'utilisateur."
     }
   },
   {
@@ -632,7 +720,9 @@
     "expected": {
       "fiche": {"template": "tutorial", "goal": "Version 1 de l'utilisateur.", "prerequisites": ["Version 2 de l'utilisateur."], "steps": [{"title": "Télécharger", "body": "Prendre l'archive.", "code": []}, {"title": "Lancer", "body": "Version 3 de l'utilisateur.", "code": []}], "expected_result": "Version 4 de l'utilisateur.", "troubleshooting": ["Version 5 de l'utilisateur."], "extra_sections": [{"heading": "En plus", "body": "Version 6 de l'utilisateur.", "code": []}]},
       "places": {"01KDPASSAGE000000000000001": "goal", "01KDPASSAGE000000000000002": "prerequisites/0", "01KDPASSAGE000000000000003": "steps/1/body", "01KDPASSAGE000000000000004": "expected_result", "01KDPASSAGE000000000000005": "troubleshooting/0", "01KDPASSAGE000000000000006": "extra_sections/0/body"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Version 1 de l'utilisateur.\nVersion 2 de l'utilisateur.\nTélécharger\nPrendre l'archive.\nLancer\nVersion 3 de l'utilisateur.\nVersion 4 de l'utilisateur.\nVersion 5 de l'utilisateur.\nEn plus\nVersion 6 de l'utilisateur."
     }
   },
   {
@@ -649,7 +739,9 @@
     "expected": {
       "fiche": {"template": "tip", "tip": "Version 1 de l'utilisateur.", "steps": ["Couper le four.", "Ouvrir la porte.", "Version 2 de l'utilisateur."], "materials": ["Version 3 de l'utilisateur."], "warnings": ["Version 4 de l'utilisateur."], "extra_sections": [{"heading": "En plus", "body": "Version 5 de l'utilisateur.", "code": []}]},
       "places": {"01KDPASSAGE000000000000001": "tip", "01KDPASSAGE000000000000002": "steps/2", "01KDPASSAGE000000000000003": "materials/0", "01KDPASSAGE000000000000004": "warnings/0", "01KDPASSAGE000000000000005": "extra_sections/0/body"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Version 1 de l'utilisateur.\nCouper le four.\nOuvrir la porte.\nVersion 2 de l'utilisateur.\nVersion 3 de l'utilisateur.\nVersion 4 de l'utilisateur.\nEn plus\nVersion 5 de l'utilisateur."
     }
   },
   {
@@ -665,7 +757,9 @@
     "expected": {
       "fiche": {"template": "recipe", "servings": "4", "prep_minutes": 10, "cook_minutes": 25, "ingredients": [{"name": "farine", "quantity": "200 g", "group": "Pâte", "note": "tamisée"}, {"name": "sel", "quantity": null, "group": null, "note": null}, {"name": "Version 1 de l'utilisateur.", "quantity": "3 kg", "group": "Garniture", "note": null}], "steps": ["Version 2 de l'utilisateur."], "tips": ["Version 3 de l'utilisateur."], "extra_sections": [{"heading": "En plus", "body": "Version 4 de l'utilisateur.", "code": []}]},
       "places": {"01KDPASSAGE000000000000001": "ingredients/2", "01KDPASSAGE000000000000002": "steps/0", "01KDPASSAGE000000000000003": "tips/0", "01KDPASSAGE000000000000004": "extra_sections/0/body"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "4\nfarine\n200 g\nPâte\ntamisée\nsel\nVersion 1 de l'utilisateur.\n3 kg\nGarniture\nVersion 2 de l'utilisateur.\nVersion 3 de l'utilisateur.\nEn plus\nVersion 4 de l'utilisateur."
     }
   },
   {
@@ -681,7 +775,9 @@
     "expected": {
       "fiche": {"template": "place", "name": "Le Phare fictif", "place_kind": "musée", "city": "Belport", "address": null, "what_to_do": "Version 1 de l'utilisateur.", "practical_info": ["Version 2 de l'utilisateur."], "best_time": "Version 3 de l'utilisateur.", "website": null, "maps_query": "Le Phare fictif Belport", "extra_sections": [{"heading": "En plus", "body": "Version 4 de l'utilisateur.", "code": []}]},
       "places": {"01KDPASSAGE000000000000001": "what_to_do", "01KDPASSAGE000000000000002": "practical_info/0", "01KDPASSAGE000000000000003": "best_time", "01KDPASSAGE000000000000004": "extra_sections/0/body"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Le Phare fictif\nmusée\nBelport\nVersion 1 de l'utilisateur.\nVersion 2 de l'utilisateur.\nVersion 3 de l'utilisateur.\nLe Phare fictif Belport\nEn plus\nVersion 4 de l'utilisateur."
     }
   },
   {
@@ -698,7 +794,9 @@
     "expected": {
       "fiche": {"template": "resource", "name": "Orane", "what_it_is": "Version 1 de l'utilisateur.", "use_cases": ["Version 2 de l'utilisateur."], "when_to_use": "Version 3 de l'utilisateur.", "url": null, "pricing": "Gratuit", "alternatives": [{"name": "Vannelle", "note": "Version 4 de l'utilisateur."}], "extra_sections": [{"heading": "En plus", "body": "Version 5 de l'utilisateur.", "code": []}]},
       "places": {"01KDPASSAGE000000000000001": "what_it_is", "01KDPASSAGE000000000000002": "use_cases/0", "01KDPASSAGE000000000000003": "when_to_use", "01KDPASSAGE000000000000004": "alternatives/0/note", "01KDPASSAGE000000000000005": "extra_sections/0/body"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Orane\nVersion 1 de l'utilisateur.\nVersion 2 de l'utilisateur.\nVersion 3 de l'utilisateur.\nGratuit\nVannelle\nVersion 4 de l'utilisateur.\nEn plus\nVersion 5 de l'utilisateur."
     }
   },
   {
@@ -714,7 +812,9 @@
     "expected": {
       "fiche": {"template": "note", "idea": "Version 1 de l'utilisateur.", "key_points": ["Version 2 de l'utilisateur."], "leads": ["Version 3 de l'utilisateur."], "extra_sections": [{"heading": "En plus", "body": "Version 4 de l'utilisateur.", "code": []}]},
       "places": {"01KDPASSAGE000000000000001": "idea", "01KDPASSAGE000000000000002": "key_points/0", "01KDPASSAGE000000000000003": "leads/0", "01KDPASSAGE000000000000004": "extra_sections/0/body"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Version 1 de l'utilisateur.\nVersion 2 de l'utilisateur.\nVersion 3 de l'utilisateur.\nEn plus\nVersion 4 de l'utilisateur."
     }
   },
   {
@@ -729,7 +829,47 @@
     "expected": {
       "fiche": {"template": "generic", "summary": "Version 1 de l'utilisateur.", "sections": [{"heading": "Un titre", "body": "Version 3 de l'utilisateur.", "code": []}], "key_points": ["Version 2 de l'utilisateur."]},
       "places": {"01KDPASSAGE000000000000001": "summary", "01KDPASSAGE000000000000002": "key_points/0", "01KDPASSAGE000000000000003": "sections/0/body"},
-      "left": []
+      "left": [],
+      "annotations": [],
+      "search_text": "Version 1 de l'utilisateur.\nUn titre\nVersion 3 de l'utilisateur.\nVersion 2 de l'utilisateur."
+    }
+  },
+  {
+    "name": "a member of another shape than its template says holds no passage, and nothing is lost",
+    "analyzed_at": "2026-12-28T10:00:00Z",
+    "fiche": {"template": "tip", "tip": ["a"], "steps": "b", "materials": [1, "c"], "extra_sections": [{"heading": "d"}, "e"]},
+    "passages": [
+      {"id": "01KDPASSAGE000000000000001", "change": "changed", "analyzed_at": "2026-12-28T10:00:00Z", "path": "tip", "hippo_text": "a", "hippo_quantity": null, "text": "y1", "quantity": null},
+      {"id": "01KDPASSAGE000000000000002", "change": "changed", "analyzed_at": "2026-12-28T10:00:00Z", "path": "steps/0", "hippo_text": "b", "hippo_quantity": null, "text": "y2", "quantity": null},
+      {"id": "01KDPASSAGE000000000000003", "change": "changed", "analyzed_at": "2026-12-28T10:00:00Z", "path": "extra_sections/0/body", "hippo_text": "", "hippo_quantity": null, "text": "y3", "quantity": null},
+      {"id": "01KDPASSAGE000000000000004", "change": "changed", "analyzed_at": "2026-12-28T10:00:00Z", "path": "materials/1", "hippo_text": "c", "hippo_quantity": null, "text": "z", "quantity": null}
+    ],
+    "expected": {
+      "fiche": {"template": "tip", "tip": ["a"], "steps": "b", "materials": [1, "z"], "extra_sections": [{"heading": "d"}, "e"]},
+      "places": {"01KDPASSAGE000000000000004": "materials/1"},
+      "left": ["01KDPASSAGE000000000000001", "01KDPASSAGE000000000000002", "01KDPASSAGE000000000000003"],
+      "annotations": [],
+      "search_text": "a\nb\nz\nd\ne\ny1\ny2\ny3"
+    }
+  },
+  {
+    "name": "the annotations come in the order of the fiche, not of the writes, and what has no place comes after them",
+    "analyzed_at": "2026-12-28T10:00:00Z",
+    "fiche": {"template": "recipe", "servings": "4", "prep_minutes": 10, "cook_minutes": null, "ingredients": [{"name": "farine", "quantity": "500 g", "group": null, "note": "T65"}, {"name": "sel", "quantity": null}], "steps": ["Pétrir.", "Cuire une heure."], "tips": ["Attendre."]},
+    "passages": [
+      {"id": "01KDPASSAGE000000000000004", "change": "annotated", "analyzed_at": "2026-12-28T10:00:00Z", "path": "tips/0", "hippo_text": "Attendre.", "hippo_quantity": null, "text": "Toute la nuit.", "quantity": null},
+      {"id": "01KDPASSAGE000000000000001", "change": "annotated", "analyzed_at": "2026-12-28T10:00:00Z", "path": "ingredients/1", "hippo_text": "sel", "hippo_quantity": null, "text": "Non raffiné.", "quantity": null},
+      {"id": "01KDPASSAGE000000000000003", "change": "changed", "analyzed_at": "2026-12-28T10:00:00Z", "path": "ingredients/0", "hippo_text": "farine", "hippo_quantity": "500 g", "text": "seigle", "quantity": "450 g"},
+      {"id": "01KDPASSAGE000000000000002", "change": "removed", "analyzed_at": "2026-12-28T10:00:00Z", "path": "steps/0", "hippo_text": "Pétrir.", "hippo_quantity": null, "text": null, "quantity": null},
+      {"id": "01KDPASSAGE000000000000006", "change": "changed", "analyzed_at": "2026-12-01T10:00:00Z", "path": "ingredients/0", "hippo_text": "farine", "hippo_quantity": "500 g", "text": "épeautre", "quantity": "400 g"},
+      {"id": "01KDPASSAGE000000000000005", "change": "changed", "analyzed_at": "2026-12-01T10:00:00Z", "path": "steps/0", "hippo_text": "Pétrir.", "hippo_quantity": null, "text": "Pétrir à la main.", "quantity": null}
+    ],
+    "expected": {
+      "fiche": {"template": "recipe", "servings": "4", "prep_minutes": 10, "cook_minutes": null, "ingredients": [{"name": "seigle", "quantity": "450 g", "group": null, "note": "T65"}, {"name": "sel", "quantity": null}], "steps": ["Cuire une heure."], "tips": ["Attendre."]},
+      "places": {"01KDPASSAGE000000000000004": "tips/0", "01KDPASSAGE000000000000001": "ingredients/1", "01KDPASSAGE000000000000003": "ingredients/0", "01KDPASSAGE000000000000002": "steps/0"},
+      "left": ["01KDPASSAGE000000000000005", "01KDPASSAGE000000000000006"],
+      "annotations": ["01KDPASSAGE000000000000001", "01KDPASSAGE000000000000004"],
+      "search_text": "4\nseigle\n450 g\nT65\nsel\nCuire une heure.\nAttendre.\nNon raffiné.\nToute la nuit.\nPétrir à la main.\n400 g\népeautre"
     }
   }
 ]

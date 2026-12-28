@@ -9,14 +9,14 @@ import { useTheme } from '@/ui/theme/useTheme';
 
 import { Anchor } from '../Anchor';
 import { CodeBlock } from '../CodeBlock';
-import { stepModeTexts, templateTexts } from '../texts';
+import { isShown, stepModeTexts, templateTexts } from '../texts';
 import { FicheText } from './FicheText';
 import { Lead } from './Lead';
 import { MarkedRow } from './MarkedRow';
 import { Part } from './Part';
 import { StepMode } from './StepMode';
 import { StepNumber } from './StepNumber';
-import { tutorialPages } from './stepPages';
+import { filledSteps, tutorialPages } from './stepPages';
 import { StepsHeader } from './StepsHeader';
 import { TextList } from './TextList';
 import { useStepMode } from './useStepMode';
@@ -26,21 +26,21 @@ type Step = Fiche['steps'][number];
 
 /**
  * A tutorial (E3, E4): goal, « Pas à pas », prerequisites, the steps numbered and all expanded with
- * their code and « Pas à pas » again, the expected result when there is one, troubleshooting; an empty
- * list without its heading. The page « Pas à pas » was left at lives while the fiche is open, in memory
- * only.
+ * their code and « Pas à pas » again, the expected result when there is one, troubleshooting; nothing of
+ * an empty list, nor of a step its user emptied. The page « Pas à pas » was left at lives while the fiche
+ * is open, in memory only, whatever the user changes: `hippo` is the fiche before that.
  */
-export function TutorialTemplate({ fiche }: { fiche: Fiche }) {
+export function TutorialTemplate({ fiche, hippo }: { fiche: Fiche; hippo: Fiche }) {
   const theme = useTheme();
-  const { prerequisites, steps } = fiche;
-  const followed = useMemo(() => JSON.stringify([prerequisites, steps]), [prerequisites, steps]);
-  const stepMode = useStepMode(followed);
+  const { prerequisites } = fiche;
+  const steps = useMemo(() => filledSteps(fiche.steps), [fiche]);
+  const followed = useMemo(() => JSON.stringify([hippo.prerequisites, hippo.steps]), [hippo]);
   const pages = useMemo(() => tutorialPages(fiche), [fiche]);
-  const openLabel = stepMode.labelOf(pages);
+  const stepMode = useStepMode(followed, pages);
   return (
     <>
       <Lead title={templateTexts.goal} text={fiche.goal} />
-      {steps.length === 0 ? null : <Button label={openLabel} onPress={stepMode.open} />}
+      {steps.length === 0 ? null : <Button label={stepMode.label} onPress={stepMode.open} />}
       {prerequisites.length === 0 ? null : (
         <Part id="prerequisites" title={templateTexts.prerequisites}>
           <TextList items={prerequisites} />
@@ -49,13 +49,13 @@ export function TutorialTemplate({ fiche }: { fiche: Fiche }) {
       {steps.length === 0 ? null : (
         <Anchor id="steps" enters style={{ gap: theme.spacing.sm }}>
           <StepsHeader
-            label={openLabel}
+            label={stepMode.label}
             openLabel={stepModeTexts.tutorialLabel}
             onOpen={stepMode.open}
           />
           <InkedColumn style={{ gap: theme.spacing.lg }}>
-            {steps.map((step, index) => (
-              <Inked key={index}>
+            {steps.map(({ key, step }, index) => (
+              <Inked key={key}>
                 <TutorialStep step={step} number={index + 1} />
               </Inked>
             ))}
@@ -88,7 +88,7 @@ const TutorialStep = memo(function TutorialStep({ step, number }: { step: Step; 
         <ThemedText weight="semibold" accessibilityRole="header">
           {step.title}
         </ThemedText>
-        <FicheText text={step.body} />
+        {isShown(step.body) ? <FicheText text={step.body} /> : null}
         {(step.code ?? []).map((block, index) => (
           <CodeBlock
             key={index}

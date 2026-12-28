@@ -3,6 +3,7 @@ import { writeItemRow } from '@/features/offline/apply';
 import type { CacheExecutor } from '@/features/offline/db/CacheDb';
 import { otherCategoryIds } from '@/features/offline/itemCategories';
 import { answeredAlone } from '@/features/offline/noteRequests';
+import { editedPassages } from '@/features/offline/passages';
 import type { QueuedWrite } from '@/features/offline/queue/WriteQueue';
 import { nextReading, type ReadingState, type ReadingWrite } from '@/features/offline/reading';
 import { tablesOf, type CopyTarget } from '@/features/offline/schema';
@@ -15,11 +16,12 @@ export type Overlay = { shown: Item; extraTagNames: string[] };
 
 /**
  * The server's item with its writes of the queue applied in `seq` order, pending and accepted
- * alike (item-fiche design D5): title, pin, annotations, capture note with what it added and, cleared, what it
- * asked, categories, type, tags (each name to the id of the copy's tag of that exact name, a name without
- * tag kept apart), and the reading as the server will compute it (RG-75, `nextReading`), dated when the
- * write was made. A position measured on another fiche than the item's (another analysis date) is ignored
- * (RG-62). Pure; the writes of other items are ignored.
+ * alike (item-fiche design D5): title, pin, annotations, capture note with what it added and, cleared,
+ * what it asked, categories, type, what the user did to the passages of the fiche, tags (each name to the
+ * id of the copy's tag of that exact name, a name without tag kept apart), and the reading as the server
+ * will compute it (RG-75, `nextReading`), dated when the write was made. A position measured on another
+ * fiche than the item's (another analysis date) is ignored (RG-62). Pure; the writes of other items are
+ * ignored.
  */
 export function overlayItem(
   item: Item,
@@ -74,6 +76,10 @@ export function overlayItem(
         if (write.body.content_type !== undefined) {
           shown.content_type = write.body.content_type;
         }
+        break;
+      case 'passage':
+        // One too many, or one an older server does not know, is shown until it is refused.
+        shown.passages = [...editedPassages(shown, write.body)];
         break;
       case 'tags': {
         const ids: number[] = [];

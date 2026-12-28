@@ -26,6 +26,7 @@ import { WritePending } from '@/features/classification/WritePending';
 import { FicheCover } from '@/features/covers/FicheCover';
 import { useSeen } from '@/features/navigation/useSeen';
 import { CopyGate } from '@/features/offline/CopyGate';
+import { shownFiche } from '@/features/offline/passages';
 import type { FicheEntry } from '@/features/offline/queries';
 import { isRead, PLACE_THRESHOLD } from '@/features/offline/reading';
 import { useCopyGate } from '@/features/offline/useCopyGate';
@@ -624,7 +625,7 @@ const FicheContent = memo(function FicheContent({
       )}
       {withFiche ? (
         <FicheTemplate
-          fiche={item.fiche}
+          shown={shownFiche(item)}
           itemId={item.id}
           onOpenSheet={onOpenSheet}
           onLayout={onTemplateLayout}

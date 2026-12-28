@@ -23,7 +23,7 @@ Each test is named after its scenario, written first and seen to fail. On the Ma
 - [x] 3.2 Failing tests, then the queue: version 9, `part`, `setPassage`, `removePassage`, overlay, `isUndoable` (D8): `offline-writes`.
 - [x] 3.3 Failing tests, then `indexedFiche` and version 15 of the copy: `offline-cache`.
 - [x] 3.4 Failing tests, then every reader of D8 on the fiche shown: the templates, « Sommaire », the review card, « Pas à pas », the portions, the shopping list; what a recipe keeps follows the fiche of Hippo (D9).
-- [ ] 3.5 Documentation: `docs/dev/conventions-app.md`. Review, commit: nothing new is visible.
+- [x] 3.5 Documentation: `docs/dev/conventions-app.md`. Review, commit: nothing new is visible.
 
 ## 4. Changing, removing, putting back
 

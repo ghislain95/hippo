@@ -1,8 +1,9 @@
 import type { components } from '@/api/schema.gen';
 import type { CacheDb, CacheExecutor, SqlValue } from '@/features/offline/db/CacheDb';
 import type { Filing } from '@/features/offline/itemCategories';
+import type { Passage } from '@/features/offline/passages';
 import type { KeptPlace } from '@/features/offline/reading';
-import { cleanTitle } from '@/features/offline/titleText';
+import { cleanTitle, trimSpaces } from '@/features/offline/titleText';
 
 type ItemPatch = components['schemas']['ItemPatch'];
 type ReadingProgress = components['schemas']['ReadingProgress'];
@@ -10,7 +11,10 @@ type ForcedReadStatus = components['schemas']['ForcedReadStatus'];
 
 /** A field of the item, sent alone by `PATCH /api/items/{item_id}` (design D3). */
 export type FieldKind =
-  'pin' | 'annotations' | 'user_note' | 'category' | 'content_type' | 'tags' | 'title';
+  'pin' | 'annotations' | 'user_note' | 'category' | 'content_type' | 'tags' | 'title' | 'passage';
+
+/** A field that has one row for the item: a passage has one for each record. */
+type WholeField = Exclude<FieldKind, 'passage'>;
 
 /** A capture note, or the text of a note, as a sheet leaves it, and the one it started from. */
 export type NoteChange = { text: string; from: string | null };
@@ -53,6 +57,7 @@ const FIELD_KINDS: readonly string[] = [
   'content_type',
   'tags',
   'title',
+  'passage',
 ] satisfies FieldKind[];
 const READING_KINDS: readonly string[] = ['unread', 'reading'];
 
@@ -134,6 +139,42 @@ export class WriteQueue {
   }
 
   /**
+   * One thing the user does to one passage of the fiche (RG-164), its words as the server keeps them:
+   * trimmed, its quantity on one line, none when blank. Those of Hippo stay as he wrote them: they prove
+   * the place.
+   */
+  setPassage(itemId: string, passage: Passage, writtenMs: number): Promise<void> {
+    const text = passage.text === null ? null : trimSpaces(passage.text);
+    const quantity = cleanTitle(passage.quantity ?? '') || null;
+    const body = { passage: { ...passage, text, quantity } };
+    return this.replacePassage(itemId, passage.id, body, writtenMs);
+  }
+
+  /** The record of this id removed, in place of the write of it that may still wait. */
+  removePassage(itemId: string, passageId: string, writtenMs: number): Promise<void> {
+    return this.replacePassage(itemId, passageId, { removed_passage: passageId }, writtenMs);
+  }
+
+  /** A row for each record, not one for the item: `part` is its id (fiche-passages design D8). */
+  private replacePassage(
+    itemId: string,
+    passageId: string,
+    body: ItemPatch,
+    writtenMs: number,
+  ): Promise<void> {
+    return this.db.write(async (tx) => {
+      await tx.run("DELETE FROM writes WHERE item_id = ? AND kind = 'passage' AND part = ?", [
+        itemId,
+        passageId,
+      ]);
+      await tx.run(
+        "INSERT INTO writes (item_id, kind, part, body, written_ms) VALUES (?, 'passage', ?, ?, ?)",
+        [itemId, passageId, JSON.stringify(body), writtenMs],
+      );
+    });
+  }
+
+  /**
    * A forced read status (RG-75): « Non lu » replaces every reading write of the item before
    * it; « Lu » is merged into its reading row, so that a position after it is sent with it.
    */
@@ -202,7 +243,7 @@ export class WriteQueue {
 
   private replace(
     itemId: string,
-    kind: FieldKind,
+    kind: WholeField,
     body: ItemPatch,
     writtenMs: number,
   ): Promise<void> {
@@ -347,7 +388,7 @@ function basesOf(notes: (string | null)[]): (string | null)[] {
 async function replaceField(
   tx: CacheExecutor,
   itemId: string,
-  kind: FieldKind,
+  kind: WholeField,
   body: ItemPatch,
   writtenMs: number,
 ): Promise<void> {

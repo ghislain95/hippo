@@ -2,6 +2,7 @@ import type { components } from '@/api/schema.gen';
 import { Inked } from '@/ui/motion/Inked';
 
 import { CodeBlock } from '../CodeBlock';
+import { isShown } from '../texts';
 import { FicheText } from './FicheText';
 import { Part } from './Part';
 
@@ -13,13 +14,15 @@ type Props = {
   section: Section;
 };
 
-/** A section written by the AI: its heading, its text, then its code blocks in their order. */
+/** A section written by the AI: its heading, its text if it has one, then its code blocks in their order. */
 export function FicheSection({ id, section }: Props) {
   return (
     <Part id={id} title={section.heading}>
-      <Inked>
-        <FicheText text={section.body} />
-      </Inked>
+      {isShown(section.body) ? (
+        <Inked>
+          <FicheText text={section.body} />
+        </Inked>
+      ) : null}
       {(section.code ?? []).map((block, index) => (
         <Inked key={index}>
           <CodeBlock language={block.language} code={block.code} caption={block.caption} />

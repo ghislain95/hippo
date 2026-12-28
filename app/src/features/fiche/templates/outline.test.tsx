@@ -119,6 +119,32 @@ describe('the sections of a fiche', () => {
     ).toEqual([]);
   });
 
+  test('a section without text nor code has no title, and the others keep their key', () => {
+    const [empty, full] = [
+      { heading: 'Vidée', body: ' \n' },
+      { heading: 'Suite', body: 'Un texte.' },
+    ];
+    const code = [{ language: 'bash', code: 'ls', caption: null }];
+
+    expect(outline({ ...EXAMPLES.generic, key_points: [], sections: [empty, full] })).toMatchObject(
+      {
+        sections: [{ key: 'section:1', title: 'Suite' }],
+      },
+    );
+    expect(
+      outline({ ...EXAMPLES.note, extra_sections: [empty, { ...empty, code }] }).sections.at(-1),
+    ).toEqual({ key: 'extra:1', title: 'Vidée' });
+  });
+
+  test('steps all emptied have no title', () => {
+    const empty = { title: 'Vidée', body: '' };
+    const keysOf = (steps: object[]) =>
+      outline({ ...EXAMPLES.tutorial, steps }).sections.map(({ key }) => key);
+
+    expect(keysOf([empty, empty])).not.toContain('steps');
+    expect(keysOf([empty, { ...empty, body: 'Un texte.' }])).toContain('steps');
+  });
+
   test('the free sections come last, under their own titles', () => {
     const extra = { heading: 'Accord vin', body: 'Un cidre brut.' };
 

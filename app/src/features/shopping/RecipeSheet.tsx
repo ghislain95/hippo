@@ -9,6 +9,7 @@ import { PortionsControl } from '@/features/fiche/templates/PortionsControl';
 import { templateFor } from '@/features/fiche/templates/templateFor';
 import { GONE, portionsTexts } from '@/features/fiche/texts';
 import { CopyGate } from '@/features/offline/CopyGate';
+import { shownFiche } from '@/features/offline/passages';
 import { useFicheEntry } from '@/features/offline/useFicheEntry';
 import { useShoppingList } from '@/features/offline/useShoppingList';
 import { isKept, totalText } from '@/features/recipe/quantity';
@@ -70,7 +71,8 @@ export function RecipeSheet({ itemId, shown }: { itemId: string; shown: Partial<
 
   if (opened === null && entry.settled && list.settled && list.value !== undefined) {
     const item = entry.value?.item;
-    const choice = templateFor(item?.fiche);
+    // As its user changed it (RG-164): what is ticked in the fiche is counted in the same ingredients.
+    const choice = templateFor(item === undefined ? undefined : shownFiche(item).fiche);
     setOpened(
       item === undefined || choice.kind !== 'recipe'
         ? 'gone'

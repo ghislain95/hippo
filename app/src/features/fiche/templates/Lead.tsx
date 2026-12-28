@@ -5,6 +5,7 @@ import { InkFall } from '@/ui/motion/InkFall';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
+import { isShown } from '../texts';
 import { FicheText } from './FicheText';
 import { plainText } from './inlineText';
 
@@ -19,10 +20,14 @@ type Props = {
 
 /**
  * The essential of a fiche, which opens it: a small accent title, then its text, larger and whole. It
- * arrives after the header, and takes its ink from its first line to its last.
+ * arrives after the header, and takes its ink from its first line to its last. Nothing once its user
+ * removed it (RG-164).
  */
 export function Lead({ title, text }: Props) {
   const theme = useTheme();
+  if (!isShown(text)) {
+    return null;
+  }
   return (
     <Entrance testID="fiche-lead" order={1} style={{ gap: theme.spacing.xs }}>
       {title === undefined ? null : (

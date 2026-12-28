@@ -26,6 +26,7 @@ import { focusLater } from '@/ui/useFocusWhen';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { stepModeTexts } from '../texts';
+import { isSamePlace, placeAt, rankOf } from './stepPlace';
 import { StepShownContext } from './StepStroke';
 
 /** The tag of the screen kept awake: only this mode holds it (design D2). */
@@ -33,6 +34,7 @@ const KEEP_AWAKE_TAG = 'hippo-cooking';
 
 /** A page of « Pas à pas », which knows nothing of what it follows (design D1). */
 export type StepPage = {
+  /** What it is, whatever comes above it: the mode stays on its page by it. */
   key: string;
   title: string;
   /** How many steps are reached on this page: none before the first, all of them after the last. */
@@ -111,17 +113,23 @@ function Pages({ pages, at, onPage, onClose, onDone }: Content) {
   const large = useAccessibilityTextSize();
   const pager = useRef<ScrollViewInstance>(null);
   const title = useRef<TextInstance>(null);
-  const [chosen, setChosen] = useState(at);
   const last = pages.length - 1;
-  const page = Math.min(chosen, last);
+  /** The page shown: what it is, and the rank it had when it was last drawn. */
+  const [chosen, setChosen] = useState(() => ({ place: placeAt(pages, at), rank: at }));
+  const page = chosen.place === null ? last : rankOf(chosen.place, pages);
   /** Where the pager is, behind the page asked while it moves. */
   const [place, setPlace] = useState(page);
   const [broughtTo, setBroughtTo] = useState<{ x: number } | null>(null);
-  if (chosen > last) {
-    // An analysis brought fewer steps: the last one is shown from now on, and the pager goes there.
-    setChosen(last);
-    setPlace(last);
-    setBroughtTo({ x: last * width });
+  const now = placeAt(pages, page);
+  const isMoved = page !== chosen.rank;
+  if (now !== null && (isMoved || chosen.place === null || !isSamePlace(now, chosen.place))) {
+    // Pages came or went, by an analysis or by the other iPhone: the one shown stays, or the next one
+    // once it is gone, from now on.
+    setChosen({ place: now, rank: page });
+    if (isMoved) {
+      setPlace(page);
+      setBroughtTo({ x: page * width });
+    }
   }
   useEffect(() => {
     if (broughtTo !== null) {
@@ -136,13 +144,14 @@ function Pages({ pages, at, onPage, onClose, onDone }: Content) {
   const [turns, setTurns] = useState(0);
   useEffect(() => (turns === 0 ? undefined : focusLater(() => title.current)), [turns]);
 
-  /** The pages it was on, by their rank: what is drawn once in a page is there when it comes back. */
-  const [left, setLeft] = useState<ReadonlySet<number>>(() => new Set());
+  /** The pages it was on: what is drawn once in a page is there when it comes back. */
+  const [left, setLeft] = useState<ReadonlySet<string>>(() => new Set());
 
+  const shown = pages[page];
   const show = (next: number) => {
     if (next !== page) {
-      setLeft(new Set(left).add(page));
-      setChosen(next);
+      setLeft(shown === undefined ? left : new Set(left).add(shown.key));
+      setChosen({ place: placeAt(pages, next), rank: next });
       onPage(next);
     }
   };
@@ -160,7 +169,6 @@ function Pages({ pages, at, onPage, onClose, onDone }: Content) {
     show(Math.min(Math.max(next, 0), last));
   };
 
-  const shown = pages[page];
   const steps = pages[last]?.reached ?? 0;
   const fill = large ? 'grow' : 'equal';
   return (
@@ -239,7 +247,7 @@ function Pages({ pages, at, onPage, onClose, onDone }: Content) {
                 paddingVertical: theme.spacing.xl,
               }}
             >
-              <StepShownContext.Provider value={index === page || left.has(index)}>
+              <StepShownContext.Provider value={index === page || left.has(key)}>
                 {draw()}
               </StepShownContext.Provider>
               {large ? <Awake /> : null}

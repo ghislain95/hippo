@@ -2,6 +2,7 @@ import type { components } from '@/api/schema.gen';
 
 import { templateTexts } from '../texts';
 import { FicheSection } from './FicheSection';
+import { isFilled } from './outline';
 import { Lead } from './Lead';
 import { Part } from './Part';
 import { TextList } from './TextList';
@@ -21,9 +22,11 @@ export function GenericTemplate({ fiche }: { fiche: Fiche }) {
           <TextList items={fiche.key_points} />
         </Part>
       )}
-      {fiche.sections.map((section, index) => (
-        <FicheSection key={index} id={`section:${index}`} section={section} />
-      ))}
+      {fiche.sections.map((section, index) =>
+        isFilled(section) ? (
+          <FicheSection key={index} id={`section:${index}`} section={section} />
+        ) : null,
+      )}
     </>
   );
 }

@@ -8,6 +8,7 @@ import { useTheme } from '@/ui/theme/useTheme';
 import { templateTexts } from '../texts';
 import { FicheLink } from './FicheLink';
 import { FicheSection } from './FicheSection';
+import { isFilled } from './outline';
 import { Lead } from './Lead';
 import { Part } from './Part';
 import { TextList } from './TextList';
@@ -39,9 +40,11 @@ export function TechArticleTemplate({ fiche }: { fiche: Fiche }) {
           <TextList items={fiche.key_changes} />
         </Part>
       )}
-      {fiche.details.map((section, index) => (
-        <FicheSection key={index} id={`section:${index}`} section={section} />
-      ))}
+      {fiche.details.map((section, index) =>
+        isFilled(section) ? (
+          <FicheSection key={index} id={`section:${index}`} section={section} />
+        ) : null,
+      )}
       {fiche.pitfalls.length === 0 ? null : (
         <Part id="pitfalls" title={templateTexts.pitfalls}>
           <WarningList items={fiche.pitfalls} />
