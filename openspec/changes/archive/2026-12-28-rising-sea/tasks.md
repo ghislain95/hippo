@@ -49,7 +49,7 @@ The branch starts from `feat/hundredth-item`, its pull request open (`design.md`
 
 - [x] 6.1 `doc-keeper` reads again what groups 1 to 5 wrote: glossary, spec, conventions, no word on `docs/metier.md`.
 - [x] 6.2 `code-reviewer` on the uncommitted diff, `/web-design-guidelines` and `/review-animations`, findings settled.
-- [ ] 6.3 No simulator in the session that codes: the list at the end of `design.md` goes to the pull request, which the mother session looks at before it is merged. If its second point fails, the way out is in D2.
-- [ ] 6.4 `make check` is green.
-- [ ] 6.5 `/opsx:verify`: every scenario of the deltas named by a test.
-- [ ] 6.6 `/dod-check` passes (`make check` green, definition of done in `docs/dev/workflow.md`).
+- [x] 6.3 No simulator in the session that codes: the list at the end of `design.md` goes to the pull request, which the mother session looks at before it is merged. If its second point fails, the way out is in D2.
+- [x] 6.4 `make check` is green.
+- [x] 6.5 `/opsx:verify`: every scenario of the deltas named by a test.
+- [x] 6.6 `/dod-check` passes (`make check` green, definition of done in `docs/dev/workflow.md`).

@@ -1,19 +1,24 @@
 # review-screen Specification
 
 ## Purpose
-The app's review: the screen reached from the « Revue de la nuit » block of Aujourd'hui, what it shows from `GET /api/review` (the proposals first, then the items filed since the last review), card by card or as a list (« Tout voir »), the handling of proposals, the items each is about and its name changed on its card, correcting an item from its card, its fiche or its context menu, passing a card by its button or with a finger, how a card answers the finger that holds it, the row of categories the cards go to, the night that rises after the last card, a review left halfway and started again, and completing the review with the `reviewed_until` it was answered. What it shows before it closes when a hundred is answered is in `hundredth-item`.
+The app's review: the screen reached from « Faire la revue » in the scene of Aujourd'hui (how it opens is in `rising-sea`), what it shows from `GET /api/review` (the proposals first, then the items filed since the last review), card by card or as a list (« Tout voir »), the handling of proposals, the items each is about and its name changed on its card, correcting an item from its card, its fiche or its context menu, passing a card by its button or with a finger, how a card answers the finger that holds it, the row of categories the cards go to, the night that rises after the last card, a review left halfway and started again, and completing the review with the `reviewed_until` it was answered. What it shows before it closes when a hundred is answered is in `hundredth-item`.
 
 Terms used below: **the copy** is the app's local copy (`offline-cache`); **the review** is the answer of `GET /api/review` (`review`); **completing** is `POST /api/review/done`; a **proposal** is a `proposed` category or content type; a **card** is one proposal or one item, and **passing** it goes to the next one and records nothing on the server; **the server** answers the review and the management routes through a fake behind the generated API client, and the sync through the fake sync server. Every scenario runs in jest on the real routes, with a real SQLite copy filled by fake sync pages; the clock and the time zone (Europe/Paris) are set by the test.
 
 ## Requirements
 
 ### Requirement: The review screen reads the review from the server, once per opening
-Pressing the « Revue de la nuit » block SHALL open the review screen in the Aujourd'hui tab, titled « Revue de la nuit », which SHALL send one `GET /api/review` with the build-time token and request one sync. The review shown MUST NOT be read again while the screen stays open, whatever gesture is made and whichever of the cards or the list is shown; a new opening reads it again (RG-70, RG-71, ADR-0018).
+Pressing « Faire la revue » SHALL open the review screen in the Aujourd'hui tab, titled « Revue de la nuit ». Each opening SHALL send one `GET /api/review` with the build-time token and request one sync. Opened under the sea (`rising-sea`), the review SHALL be read from the touch on, without waiting for its screen; opened otherwise, once its screen is there. The review shown MUST NOT be read again while the screen stays open, whatever gesture is made and whichever of the cards or the list is shown; a new opening reads it again, and MUST NOT show the former one meanwhile. A review read then not opened SHALL be abandoned, and nothing of it kept (RG-70, RG-71, ADR-0018).
 
 #### Scenario: Pressing the block opens the review and reads it
 - **GIVEN** a copy with an item analysed since the last review, and a server that answers the review with that item
-- **WHEN** the « Revue de la nuit » block is pressed
+- **WHEN** « Faire la revue » is pressed
 - **THEN** the review screen is shown in the Aujourd'hui tab with « Revue de la nuit », the server received one `GET /api/review` with the bearer token, and one sync was requested
+
+#### Scenario: The review is read while the sea rises
+- **GIVEN** a server that has not answered yet
+- **WHEN** « Faire la revue » is pressed
+- **THEN** the server has received one `GET /api/review` while Aujourd'hui is still the screen shown, and none more once the review is open and answered
 
 #### Scenario: A gesture does not read the review again
 - **GIVEN** the review screen showing the proposed category Kubernetes
@@ -27,8 +32,13 @@ Pressing the « Revue de la nuit » block SHALL open the review screen in the Au
 
 #### Scenario: Opening the review again reads it again
 - **GIVEN** the review screen opened, then left by going back to Aujourd'hui
-- **WHEN** the block is pressed again
+- **WHEN** « Faire la revue » is pressed again
 - **THEN** the server received a second `GET /api/review`
+
+#### Scenario: A review read but not opened is not kept
+- **GIVEN** « Faire la revue » pressed, the server having answered, and another screen brought by a link before the sea covers
+- **WHEN** the user comes back to Aujourd'hui and presses « Faire la revue » again
+- **THEN** the server received a second `GET /api/review`, and the review shows its answer, never the first one
 
 ### Requirement: The review says how many items were filed and since when
 The screen SHALL say under its title the number of items of the review and the review date as a local calendar day and time (« depuis ta revue de vendredi, 08:12 »), or that it is the first review when the review date is null; the number agrees in French (« 1 élément rangé », « 6 éléments rangés ») (RG-70, RG-71).
