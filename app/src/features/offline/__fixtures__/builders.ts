@@ -54,6 +54,7 @@ export function anItem(overrides: Partial<Item> = {}): Item {
     kind: 'link',
     source: 'share',
     title: 'Élément de test',
+    given_title: null,
     url: `https://example.com/${id.toLowerCase()}`,
     site_name: 'example.com',
     user_note: null,

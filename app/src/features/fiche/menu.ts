@@ -12,6 +12,7 @@ export type FicheActionKey =
   | 'note'
   | 'read'
   | 'stopResuming'
+  | 'title'
   | 'correct'
   | 'retry'
   | 'analyze'
@@ -69,6 +70,7 @@ export function ficheActions({ item, offline }: MenuInput): FicheAction[] {
       ? action('read', menuTexts.markUnread, 'circle')
       : action('read', menuTexts.markRead, 'checkmark.circle'),
     ...(placeKept(item) ? [action('stopResuming', menuTexts.stopResuming, 'xmark.circle')] : []),
+    action('title', menuTexts.title, 'character.cursor.ibeam'),
     action('correct', menuTexts.correct, 'pencil'),
   ];
   if (item.status === 'analyzed' && !item.is_private) {

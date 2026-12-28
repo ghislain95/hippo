@@ -19,11 +19,12 @@ import (
 // RequestedFiches returns the item itemID of userID as a comparison reads it, and the fiches that asked, one
 // name or several between commas, brings: one for each name, in their order, then the others, MaxCandidates
 // in all. A name brings first the items that have it for subject, by its normalised name (RG-54), then those
-// whose title or tags hold it word for word, then those whose title, tags and fiche hold all its words; the
+// whose title, that of the user if any, or tags hold it word for word, then those whose title, tags and fiche hold all its words; the
 // item captured last first. What the web says of an item finds none: no comparison reads it.
 //
 // Neither side is ever private, deleted, a link alone, without a fiche or another user's (RG-12, RG-90,
-// RG-125). An item that may not be compared answers nothing. It reads in one read-only transaction: the
+// RG-125). An item that may not be compared answers nothing, and each fiche is given with the title of Hippo
+// (hippoTitle). It reads in one read-only transaction: the
 // texts are those of the analyses it names.
 func (s *Store) RequestedFiches(ctx context.Context, userID, itemID, asked string) (ComparedFiche, []ComparedFiche, error) {
 	tx, err := readOnlyTx(ctx, s.db)
@@ -91,7 +92,7 @@ func ficheOf(ctx context.Context, db querier, userID, id string) (ComparedFiche,
 		fiche, analysed string
 	)
 	if err := db.QueryRowContext(ctx,
-		`SELECT title, fiche_json, analyzed_at FROM items
+		`SELECT `+hippoTitle+`, fiche_json, analyzed_at FROM items
 		 WHERE user_id = ? AND id = ? AND fiche_json IS NOT NULL AND analyzed_at IS NOT NULL AND `+mayLeave, userID, id).
 		Scan(&f.Title, &fiche, &analysed); err != nil {
 		return ComparedFiche{}, fmt.Errorf("read the fiche of item %s: %w", id, err)

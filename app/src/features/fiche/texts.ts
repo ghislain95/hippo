@@ -65,6 +65,7 @@ export const menuTexts = {
   markRead: 'Marquer comme lu',
   markUnread: 'Marquer comme non lu',
   stopResuming: 'Ne plus reprendre',
+  title: 'Modifier le titre',
   correct: 'Corriger…',
   retry: 'Réanalyser cette nuit',
   retrySubtitle: 'Tarif du batch',
@@ -89,6 +90,27 @@ export const headerTexts = {
   type: 'Type',
   pinned: 'Épinglé',
   private: 'Privé',
+} as const;
+
+/** A passage lifted from the fiche, then written (item-title design D6). */
+export const passageTexts = {
+  write: 'Modifier',
+  /** What VoiceOver calls the page around it. */
+  close: 'Fermer',
+  cancel: 'Annuler',
+  keep: "C'est bon",
+  putBack: 'Remettre',
+} as const;
+
+/** The title of the item and its two authors (RG-163): « Hippo », since it may come from the page. */
+export const titleTexts = {
+  field: 'Titre',
+  byYou: 'Modifié par toi',
+  byYouHint: 'Montre ce que Hippo avait écrit',
+  hippoWrote: 'Hippo avait écrit',
+  /** Said by VoiceOver once it is done. */
+  kept: (title: string) => `Titre gardé : ${title}`,
+  back: (title: string) => `Titre de Hippo remis : ${title}`,
 } as const;
 
 /** « Hors ligne · N modifications en attente » (G1), the singular a session text. */

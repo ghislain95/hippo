@@ -155,12 +155,17 @@ describe('A fiche of three sections or more offers its table of contents', () =>
     expect(title().type).toBe('View');
     // And selected by a touch, as before.
     expect(within(title()).getByText('Conférence Go').props.selectable).toBe(true);
-    expect(actionsOf(title())).toEqual(['Reprendre à 40 %', 'Sommaire', "J'ai lu"]);
+    expect(actionsOf(title())).toEqual([
+      'Reprendre à 40 %',
+      'Sommaire',
+      "J'ai lu",
+      'Modifier le titre',
+    ]);
     scrollCommands();
 
     await chooseAction(title(), 'Reprendre à 40 %');
     expect(scrollCommands()).toEqual([expect.objectContaining({ y: 0.4 * (3_000 - 800) })]);
-    expect(actionsOf(title())).toEqual(['Sommaire', "J'ai lu"]);
+    expect(actionsOf(title())).toEqual(['Sommaire', "J'ai lu", 'Modifier le titre']);
 
     await chooseAction(title(), 'Sommaire');
     expect(titles()).toContain('Pièges');
@@ -172,11 +177,11 @@ describe('A fiche of three sections or more offers its table of contents', () =>
     const actions = () => actionsOf(screen.getByRole('header', { name: 'Conférence Go' }));
 
     expect(contentsButton()).toBeNull();
-    expect(actions()).toEqual(["J'ai lu"]);
+    expect(actions()).toEqual(["J'ai lu", 'Modifier le titre']);
     await tearDown();
 
     await openFiche([{ ...item, fiche: undefined, status: 'extracted', analyzed_at: null }]);
-    expect(actions()).toEqual([]);
+    expect(actions()).toEqual(['Modifier le titre']);
   });
 
   const inProgress = { read_status: 'in_progress', read_progress: 0.4 } as const;

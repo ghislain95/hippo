@@ -210,6 +210,23 @@ export function timingOf(name: Movement): WithTimingConfig {
 }
 
 /**
+ * What goes with the keyboard, in the `duration` iOS gives (ms), for `withTiming`: the spring that UIKit
+ * moves it with, which never goes past its place, there to a thousandth at its end. iOS names that curve and
+ * gives it to nobody: with one of ours, a gap would open and close between the keyboard and what is on it.
+ */
+export function keyboardTimingOf(duration: number): WithTimingConfig {
+  return {
+    duration,
+    easing: (part) => {
+      'worklet';
+      const spent = 9 * part;
+      return part >= 1 ? 1 : 1 - (1 + spent) * Math.exp(-spent);
+    },
+    reduceMotion: ReduceMotion.System,
+  };
+}
+
+/**
  * For a style that changes with a state, animated by Reanimated alone. Not for reduced motion, which
  * CSS transitions ignore: the caller leaves it out.
  */
@@ -348,6 +365,21 @@ export function arrivalOf(wait: number): CSSAnimationProperties {
     animationDuration: duration,
     animationTimingFunction: cubicBezier(...curve),
     animationDelay: wait,
+    animationFillMode: 'backwards',
+  };
+}
+
+/**
+ * What comes out of the edge of another surface (`PassageActions`): by its size alone, since iOS draws no
+ * glass under an opacity. The caller says which edge (`transformOrigin`), and leaves it out with reduced
+ * motion.
+ */
+export function outOf(): CSSAnimationProperties {
+  const { duration, curve } = movement('enter');
+  return {
+    animationName: { from: { transform: [{ scale: 0.05 }] }, to: { transform: [{ scale: 1 }] } },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...curve),
     animationFillMode: 'backwards',
   };
 }

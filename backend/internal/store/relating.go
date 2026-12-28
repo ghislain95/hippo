@@ -12,8 +12,8 @@ import (
 // whose last analysis asks for some, the links that a new analysis makes doubtful, and the pairs that
 // wait for the next analysis of one of their items.
 
-// Holds tells whether the sentence of a link still holds with the title and the fiche of its newer item
-// (RG-144). It runs inside a transaction: it calls no function of the store.
+// Holds tells whether the sentence of a link still holds with the title Hippo gave to its newer item, from
+// which it was written, and with its fiche (RG-144). It runs inside a transaction: it calls no function of the store.
 type Holds func(adds, title string, fiche json.RawMessage) bool
 
 // toRelate is the condition of the queue on a row of items, bound to its user.
@@ -110,7 +110,7 @@ func (s *Store) FinishRelating(ctx context.Context, userID string, item Compared
 // their capture; never nil.
 func doubtfulLinks(ctx context.Context, db querier, userID, itemID string, holds Holds) ([]string, error) {
 	rows, err := db.QueryContext(ctx,
-		`SELECT IIF(r.older_id = ?, r.newer_id, r.older_id) AS other_id, r.adds, i.title, i.fiche_json
+		`SELECT IIF(r.older_id = ?, r.newer_id, r.older_id) AS other_id, r.adds, `+hippoTitle+`, i.fiche_json
 		   FROM related_items r JOIN items i ON i.id = r.newer_id AND i.user_id = r.user_id
 		  WHERE r.user_id = ? AND (r.older_id = ? OR r.newer_id = ?) AND r.state = '`+RelationLinked+`'
 		  ORDER BY other_id`, itemID, userID, itemID, itemID)

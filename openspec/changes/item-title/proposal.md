@@ -11,7 +11,7 @@ Hippo names an item by itself. When that name is wrong, vague, or simply not the
 ## What Changes
 
 - **A title of one's own, for any item.** Touching the title of a fiche lifts it from the page, with « Modifier » under it. One writes in place, then « C'est bon ».
-- **Hippo's title is kept beside it**: under the title, « Modifié par toi » unfolds what Hippo had written, with « Remettre ».
+- **Hippo's title is kept beside it**: under the title, « Modifié par toi » lifts it with what Hippo had written and « Remettre ».
 - **Nothing overwrites it**: neither the extraction, nor a reanalysis, nor a changed note.
 - **It never leaves for the AI**: a reanalysis, a comparison and a web search read Hippo's title.
 - **It works without network**, and it is the title of the lists, of the search and of the export.

@@ -89,6 +89,7 @@ const (
 	editedContentType = "content_type"
 	editedCategory    = "category"
 	editedTags        = "tags"
+	editedTitle       = "title"
 )
 
 // TypeChoice is the type of a response: an existing type by its key, or a proposal.
@@ -480,7 +481,8 @@ type Provenance struct {
 // dropped when the request surely held no note, what it adds when the note is no longer CheckedNote, its
 // requests written as writeAsks says (RG-158), the tags reused or created (RG-58), each new row with its own change_seq;
 // nothing existing is changed (RG-56). A field of user_edited keeps its value and proposes
-// nothing (RG-61). The item gets status analyzed, the model, prompt and envelope versions of
+// nothing (RG-61); a title of the user stays shown, the new one of Hippo beside it (RG-163).
+// The item gets status analyzed, the model, prompt and envelope versions of
 // its batch row (RG-64), and its failure counters reset. When it already had a fiche, its
 // reading position goes back to 0, its read status, pin, annotations and capture note
 // untouched (RG-61, RG-62). Its analyzed_at is later than every one of the user and than their
@@ -627,13 +629,13 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, itemID st
 	// read_progress is evaluated on the row before this write: reset when the item had a fiche
 	// (RG-62, design D5 of analyze-and-retry).
 	result, err := tx.ExecContext(ctx,
-		`UPDATE items SET status = ?, `+clearBatch+`type_id = ?, category_id = ?, title = ?, fiche_json = ?,
+		`UPDATE items SET status = ?, `+clearBatch+`type_id = ?, category_id = ?, `+setHippoTitle+`fiche_json = ?,
 		   search_text = ?, language = ?, freshness = ?, content_ok = ?, content_issue = ?, model = ?, prompt_version = ?,
 		   envelope_version = ?, schema_version = ?, web_question = ?, note_left_out = ?, note_added = ?, analyzed_at = ?, updated_at = ?, attempts = 0, last_error = NULL,
 		   incomplete_retried = 0, read_progress = CASE WHEN fiche_json IS NULL THEN read_progress ELSE 0 END,
 		   change_seq = ?`+targetWhere,
 		append([]any{
-			item.statusAfter(target, a), target.clearArg(), typeID, categoryID, a.Title, string(a.FicheJSON), a.SearchText, a.Language, a.Freshness,
+			item.statusAfter(target, a), target.clearArg(), typeID, categoryID, a.Title, a.Title, string(a.FicheJSON), a.SearchText, a.Language, a.Freshness,
 			boolInt(a.ContentOK), a.ContentIssue, p.Model, p.PromptVersion, p.EnvelopeVersion, a.SchemaVersion,
 			a.WebQuestion, a.NoteLeftOut, a.NoteAdded, analyzedAt, date, seq,
 		}, target.whereArgs(userID, itemID)...)...)

@@ -52,7 +52,7 @@ type Item struct {
 	UserID    string
 	Kind      string
 	Source    string
-	Title     string
+	Title     string // shown: that of the user when UserEdited holds title, else Hippo's
 	URL       *string
 	SiteName  *string
 	UserNote  *string
@@ -125,6 +125,9 @@ type Item struct {
 	// it adds to the content (RG-155), each on one line, nil for nothing. The review, which shows neither,
 	// does not read them.
 	NoteLeftOut, NoteAdded *string
+	// GivenTitle is the title that Hippo gave, while the item has one of its user, nil otherwise (RG-163).
+	// The review, which does not show it, does not read it.
+	GivenTitle *string
 	// Related are its links with other items, the one captured last first (RG-144), nil without any. The
 	// review and the lists, which show none, do not read them.
 	Related []RelatedItem
@@ -439,7 +442,7 @@ const itemColumns = `i.id, i.user_id, i.kind, i.source, i.title, i.url, i.site_n
 	ct.key, i.category_id, i.fiche_json, i.envelope_version, i.read_progress_at,
 	i.analysis_cost_micro_usd, i.link_only, i.voice_outcome, i.voice_at, i.transcript,
 	i.screen_outcome, i.screen_at, i.screen_text, i.screen_shown, i.web_supplement, i.web_searched_at,
-	i.note_left_out, i.note_added`
+	i.note_left_out, i.note_added, i.given_title`
 
 const itemsFrom = ` FROM items i LEFT JOIN content_types ct ON ct.id = i.type_id`
 
@@ -516,7 +519,7 @@ func scanItem(scan func(dest ...any) error) (Item, error) {
 		screenOutcome, screenAt                      sql.Null[string]
 		screenText, screenShown                      sql.Null[string]
 		supplement, searchedAt                       sql.Null[string]
-		noteLeftOut, noteAdded                       sql.Null[string]
+		noteLeftOut, noteAdded, givenTitle           sql.Null[string]
 	)
 	err := scan(&item.ID, &item.UserID, &item.Kind, &item.Source, &item.Title, &url, &siteName, &userNote,
 		&item.IsPrivate, &item.Status, &extractionMode, &item.ContentTruncated, &readingMinutes,
@@ -525,7 +528,7 @@ func scanItem(scan func(dest ...any) error) (Item, error) {
 		&createdAt, &updatedAt, &extractedAt, &analyzedAt, &readAt, &item.ChangeSeq, &batchID,
 		&typeKey, &categoryID, &fiche, &envelopeVersion, &readProgressAt, &analysisCost, &item.LinkOnly,
 		&voiceOutcome, &voiceAt, &transcript, &screenOutcome, &screenAt, &screenText, &screenShown,
-		&supplement, &searchedAt, &noteLeftOut, &noteAdded)
+		&supplement, &searchedAt, &noteLeftOut, &noteAdded, &givenTitle)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Item{}, ErrNotFound
 	}
@@ -541,7 +544,7 @@ func scanItem(scan func(dest ...any) error) (Item, error) {
 	item.TypeKey, item.CategoryID, item.EnvelopeVersion = ptr(typeKey), ptr(categoryID), ptr(envelopeVersion)
 	item.AnalysisCostMicroUSD, item.VoiceOutcome, item.Transcript = ptr(analysisCost), ptr(voiceOutcome), ptr(transcript)
 	item.ScreenOutcome, item.ScreenText, item.ScreenShown = ptr(screenOutcome), ptr(screenText), ptr(screenShown)
-	item.NoteLeftOut, item.NoteAdded = ptr(noteLeftOut), ptr(noteAdded)
+	item.NoteLeftOut, item.NoteAdded, item.GivenTitle = ptr(noteLeftOut), ptr(noteAdded), ptr(givenTitle)
 	if fiche.Valid {
 		item.FicheJSON = json.RawMessage(fiche.V)
 	}

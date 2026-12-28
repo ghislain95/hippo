@@ -9,6 +9,14 @@ type State = {
   sending?: boolean;
 };
 
+/** Asks before what was written is dropped: `drop`, or `stay` where one was. */
+export function askAbandon(drop: () => void, stay: () => void = () => undefined): void {
+  Alert.alert('Abandonner tes changements ?', undefined, [
+    { text: 'Continuer', style: 'cancel', onPress: stay },
+    { text: 'Abandonner', style: 'destructive', onPress: drop },
+  ]);
+}
+
 /**
  * Closing a sheet that holds something, by « Annuler » or by pulling it down, asks first. Answers
  * how to leave it without being asked, once it was sent.
@@ -23,23 +31,15 @@ export function useLeaving({ holds, sending = false }: State): (go: () => void) 
       return;
     }
     asking.current = true;
-    Alert.alert('Abandonner tes changements ?', undefined, [
-      {
-        text: 'Continuer',
-        style: 'cancel',
-        onPress: () => {
-          asking.current = false;
-        },
+    askAbandon(
+      () => {
+        setLeaving(true);
+        repeat();
       },
-      {
-        text: 'Abandonner',
-        style: 'destructive',
-        onPress: () => {
-          setLeaving(true);
-          repeat();
-        },
+      () => {
+        asking.current = false;
       },
-    ]);
+    );
   });
   return (go) => {
     setLeaving(true);

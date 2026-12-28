@@ -72,7 +72,7 @@ func (s *Store) ItemsToSearch(ctx context.Context, userID string, limit int) ([]
 }
 
 // webItemColumns are the columns of items that scanWebItem reads, its question aside.
-const webItemColumns = `items.id, items.analyzed_at, items.title, items.search_text, COALESCE(items.url, ''), items.web_searched_at, items.user_note,
+const webItemColumns = `items.id, items.analyzed_at, ` + hippoTitle + `, items.search_text, COALESCE(items.url, ''), items.web_searched_at, items.user_note,
 		        CASE WHEN user_note IS NOT NULL THEN site_name END, CASE WHEN user_note IS NOT NULL THEN content_text END,
 		        CASE WHEN user_note IS NOT NULL THEN transcript END, CASE WHEN user_note IS NOT NULL THEN screen_text END`
 

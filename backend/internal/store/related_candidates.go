@@ -25,7 +25,8 @@ const (
 	shortSubject = 4
 )
 
-// ComparedFiche is what a comparison reads of an item: its title, and its fiche as stored.
+// ComparedFiche is what a comparison reads of an item: the title Hippo gave it (hippoTitle), and its
+// fiche as stored.
 type ComparedFiche struct {
 	Compared
 	Title string
@@ -66,7 +67,7 @@ func (s *Store) RelatedCandidates(ctx context.Context, userID, itemID string, ho
 		contentOK       sql.Null[bool]
 	)
 	err = tx.QueryRowContext(ctx,
-		`SELECT id, title, fiche_json, analyzed_at, content_ok FROM items
+		`SELECT id, `+hippoTitle+`, fiche_json, analyzed_at, content_ok FROM items
 		 WHERE user_id = ? AND id = ? AND fiche_json IS NOT NULL AND analyzed_at IS NOT NULL AND `+mayLeave,
 		userID, itemID).Scan(&item.ID, &item.Title, &fiche, &analysed, &contentOK)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -180,7 +181,7 @@ func candidatesQuery(userID, itemID, analysed string, contentOK bool, subjects [
 			                          WHEN '` + RelationLinked + `' THEN c.id NOT IN (SELECT value FROM json_each(?)) ELSE 1 END)
 			 GROUP BY c.id HAVING COUNT(*) > 1 OR MIN(s.items) <= ?
 			 ORDER BY COUNT(*) DESC, MIN(s.items), c.id DESC LIMIT ?)
-		SELECT closest.id, closest.subjects, i.title, i.fiche_json, i.analyzed_at
+		SELECT closest.id, closest.subjects, ` + hippoTitle + `, i.fiche_json, i.analyzed_at
 		  FROM closest CROSS JOIN items i ON i.id = closest.id AND i.user_id = ?
 		 ORDER BY closest.shared DESC, closest.rarest, closest.id DESC`
 	return query, append(args, userID, itemID, itemID, boolInt(contentOK), userID, itemID, itemID, analysed,

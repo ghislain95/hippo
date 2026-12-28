@@ -622,12 +622,18 @@ Demandé par Ghislain le 26 décembre 2026 : une publication Reddit partagée ne
 
 ### E7-08 — Personnaliser une fiche · à estimer
 
-RG-03 · RG-41 · RG-60 · RG-63 · RG-78 · RG-145
+RG-03 · RG-41 · RG-44 · RG-60 · RG-63 · RG-78 · RG-102 · RG-145 · RG-163 · [ADR-0060](adr/0060-ecrire-par-dessus-l-ia.md)
 
-À cadrer. Idée de Ghislain, 26 décembre 2026 : modifier une fiche, modifier son titre, l'annoter, et plus largement personnaliser ce que l'IA a écrit.
+Idée de Ghislain, 26 décembre 2026 : modifier une fiche, modifier son titre, l'annoter, et plus largement personnaliser ce que l'IA a écrit. Cadré avec lui le 28 décembre 2026, en deux livraisons. Le texte de Hippo est toujours gardé et peut être remis ; ce que l'utilisateur écrit ne part jamais à l'IA.
 
-- Déjà possible : corriger le type, les catégories et les tags (RG-60), écrire des annotations (RG-78).
-- À trancher avec Ghislain : ce que devient un texte modifié à la main quand l'élément est réanalysé, comment la fiche montre ce qui vient de Ghislain et non de l'IA, si une annotation peut s'accrocher à un passage, et ce que « personnaliser » couvre d'autre.
+1. **Le titre** : codé par le change `item-title` ([proposal](../openspec/changes/item-title/proposal.md)), pas encore livré.
+2. **Les passages** : reste à faire, dans un second change, sur les mêmes composants. Modifier, annoter, ajouter, retirer. Décidé par Ghislain le 28 décembre 2026 :
+   - toucher un passage le soulève ;
+   - un bouton remet le texte de Hippo ;
+   - après une réanalyse, les ajouts descendent dans « Noté par toi » ;
+   - une annotation est dépliée sous son passage.
+
+Déjà possible avant cette story : corriger le type, les catégories et les tags (RG-60), écrire des annotations (RG-78).
 
 ## E8 — Veille (V2)
 

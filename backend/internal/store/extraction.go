@@ -11,7 +11,7 @@ type QueuedItem struct {
 	ID    string
 	Kind  string
 	URL   *string // nil for a note or an image
-	Title string  // the provisional title (RG-26)
+	Title string  // the provisional title (RG-26), Hippo's even when the user gave another (hippoTitle)
 	// Source is the source of the capture: rss is an article kept from an edition (RG-125).
 	Source string
 	// NormalizedURL is the form of URL that tells two links apart (RG-05), "" without URL.
@@ -24,7 +24,7 @@ type QueuedItem struct {
 }
 
 // Extraction is the result of an extraction, written once on its item. Nil pointers are stored
-// as NULL; a nil Title keeps the item's title.
+// as NULL; a nil Title keeps the title of Hippo. That of the user stays (setHippoTitle).
 type Extraction struct {
 	Mode             string // full, fallback or none
 	Title            *string
@@ -65,7 +65,7 @@ func (s *Store) UserIDs(ctx context.Context) ([]string, error) {
 // outcome is no longer written nor read.
 func (s *Store) QueuedItems(ctx context.Context, userID, afterID string, limit int) ([]QueuedItem, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT i.id, i.kind, i.url, COALESCE(i.normalized_url, ''), i.title, i.source, a.started_at IS NOT NULL, COALESCE(a.network_retries, 0)
+		`SELECT i.id, i.kind, i.url, COALESCE(i.normalized_url, ''), `+hippoTitle+`, i.source, a.started_at IS NOT NULL, COALESCE(a.network_retries, 0)
 		 FROM items i
 		 LEFT JOIN extraction_attempts a ON a.user_id = ? AND a.item_id = i.id
 		 WHERE i.user_id = ? AND i.status = 'queued' AND i.deleted_at IS NULL AND i.id > ?
@@ -172,10 +172,10 @@ func (s *Store) WriteExtraction(ctx context.Context, userID, itemID string, e Ex
 		}
 		date := s.now().UTC().Format(TimeLayout)
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE items SET status = 'extracted', extraction_mode = ?, title = COALESCE(?, title), site_name = ?,
+			`UPDATE items SET status = 'extracted', extraction_mode = ?, `+setHippoTitle+`site_name = ?,
 			   content_text = ?, content_truncated = ?, reading_minutes = ?, link_only = ?, extracted_at = ?, updated_at = ?, change_seq = ?
 			 WHERE user_id = ? AND id = ? AND status = 'queued' AND deleted_at IS NULL`,
-			e.Mode, e.Title, e.SiteName, e.ContentText, boolInt(e.ContentTruncated), e.ReadingMinutes, boolInt(e.LinkOnly), date, date, seq,
+			e.Mode, e.Title, e.Title, e.SiteName, e.ContentText, boolInt(e.ContentTruncated), e.ReadingMinutes, boolInt(e.LinkOnly), date, date, seq,
 			userID, itemID); err != nil {
 			return false, fmt.Errorf("write extraction: %w", err)
 		}

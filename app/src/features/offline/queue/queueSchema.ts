@@ -1,7 +1,7 @@
 import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 
 /** The schema version of the queue this build creates (`PRAGMA user_version`, design D2). */
-export const QUEUE_VERSION = 7;
+export const QUEUE_VERSION = 8;
 
 /**
  * The migrations, in order: entry n brings a queue from version n to n + 1. A later version adds
@@ -112,6 +112,23 @@ const MIGRATIONS: readonly string[] = [
     SELECT seq, item_id, kind, body, analyzed_at, written_ms, accepted_ms FROM writes ORDER BY seq;
   DROP TABLE writes;
   ALTER TABLE writes_7 RENAME TO writes;`,
+  // Entry 8 (item-title design D5), the title among the writes, the same way as entry 7.
+  `
+  CREATE TABLE writes_8 (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    item_id TEXT NOT NULL,
+    kind TEXT NOT NULL
+      CHECK (kind IN ('pin', 'annotations', 'category', 'content_type', 'tags', 'user_note', 'title', 'unread', 'reading')),
+    body TEXT NOT NULL,
+    analyzed_at TEXT,
+    written_ms INTEGER NOT NULL,
+    accepted_ms INTEGER,
+    UNIQUE (item_id, kind)
+  ) STRICT;
+  INSERT INTO writes_8 (seq, item_id, kind, body, analyzed_at, written_ms, accepted_ms)
+    SELECT seq, item_id, kind, body, analyzed_at, written_ms, accepted_ms FROM writes ORDER BY seq;
+  DROP TABLE writes;
+  ALTER TABLE writes_8 RENAME TO writes;`,
 ];
 
 /**

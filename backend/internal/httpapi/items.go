@@ -210,6 +210,7 @@ func itemFromStore(item store.Item) (Item, error) {
 		Kind:                 ItemKind(item.Kind),
 		Source:               CaptureSource(item.Source),
 		Title:                item.Title,
+		GivenTitle:           nullableOf(item.GivenTitle),
 		Url:                  nullableOf(item.URL),
 		SiteName:             nullableOf(item.SiteName),
 		UserNote:             nullableOf(item.UserNote),

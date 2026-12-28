@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: The title is changed from the fiche
-Touching the title of a fiche SHALL lift it from the page, the rest of the fiche faded, with « Modifier » beside it, and « Remettre » when it is the user's; touching elsewhere SHALL put it back. « Modifier » SHALL make it a field, at its place, with « Annuler » and « C'est bon » above the keyboard. « C'est bon », or the return key, SHALL keep a title that is not blank, with or without network. « Modifier le titre », in the menu of the fiche, SHALL open the field directly. A long press SHALL still select the text of the title (RG-102, RG-163).
+Touching the title of a fiche SHALL lift it from the page, the rest of the fiche faded, with « Modifier » beside it and, when it is the user's, the title Hippo had written and « Remettre »; touching elsewhere SHALL put it back. « Modifier » SHALL make it a field, at its place, with « Annuler » and « C'est bon » above the keyboard. « C'est bon », or the return key, SHALL keep a title that is not blank, with or without network. « Modifier le titre », in the menu of the fiche, SHALL open the field directly. A long press SHALL still select the text of the title (RG-102, RG-163).
 
 #### Scenario: The title is touched, then changed
 - **GIVEN** an open fiche
@@ -33,8 +33,13 @@ Touching the title of a fiche SHALL lift it from the page, the rest of the fiche
 - **WHEN** the user presses « C'est bon »
 - **THEN** the app says that it was not kept, and the field still holds the words
 
+#### Scenario: Words typed outlive what they are written over
+- **GIVEN** the title being written, its words changed
+- **WHEN** the copy does not answer for a moment, or the item is deleted from the other iPhone
+- **THEN** the field still holds the words, and « C'est bon » keeps them or says that it could not
+
 ### Requirement: A title of the user says so
-Under a title the user changed, the fiche SHALL show « Modifié par toi », which unfolds the title Hippo had written and « Remettre »; a stroke of ink SHALL mark it in the margin. Under a title of Hippo, nothing SHALL be added (RG-145, RG-163).
+Under a title the user changed, the fiche SHALL show « Modifié par toi », which lifts the title as touching it does, the one Hippo had written and « Remettre » beside it; a stroke of ink SHALL mark it in the margin. Under a title of Hippo, nothing SHALL be added (RG-145, RG-163).
 
 #### Scenario: The title of Hippo is one touch away
 - **GIVEN** a fiche whose title the user changed

@@ -2,13 +2,15 @@ import type { components } from '@/api/schema.gen';
 import type { CacheDb, CacheExecutor, SqlValue } from '@/features/offline/db/CacheDb';
 import type { Filing } from '@/features/offline/itemCategories';
 import type { KeptPlace } from '@/features/offline/reading';
+import { cleanTitle } from '@/features/offline/titleText';
 
 type ItemPatch = components['schemas']['ItemPatch'];
 type ReadingProgress = components['schemas']['ReadingProgress'];
 type ForcedReadStatus = components['schemas']['ForcedReadStatus'];
 
 /** A field of the item, sent alone by `PATCH /api/items/{item_id}` (design D3). */
-export type FieldKind = 'pin' | 'annotations' | 'user_note' | 'category' | 'content_type' | 'tags';
+export type FieldKind =
+  'pin' | 'annotations' | 'user_note' | 'category' | 'content_type' | 'tags' | 'title';
 
 /** A capture note, or the text of a note, as a sheet leaves it, and the one it started from. */
 export type NoteChange = { text: string; from: string | null };
@@ -50,6 +52,7 @@ const FIELD_KINDS: readonly string[] = [
   'category',
   'content_type',
   'tags',
+  'title',
 ] satisfies FieldKind[];
 const READING_KINDS: readonly string[] = ['unread', 'reading'];
 
@@ -119,6 +122,15 @@ export class WriteQueue {
   /** Names already normalised and checked by the caller (RG-58), five at most. */
   setTags(itemId: string, names: readonly string[], writtenMs: number): Promise<void> {
     return this.replace(itemId, 'tags', { tags: [...names] }, writtenMs);
+  }
+
+  /**
+   * The title of the user, on one line, never blank (the caller sees to it); null puts Hippo's back
+   * (RG-163, item-title design D2).
+   */
+  setTitle(itemId: string, title: string | null, writtenMs: number): Promise<void> {
+    const body = { title: title === null ? null : cleanTitle(title) };
+    return this.replace(itemId, 'title', body, writtenMs);
   }
 
   /**

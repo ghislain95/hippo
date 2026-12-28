@@ -387,6 +387,7 @@ const (
 	CorrectedFieldCategory    CorrectedField = "category"
 	CorrectedFieldContentType CorrectedField = "content_type"
 	CorrectedFieldTags        CorrectedField = "tags"
+	CorrectedFieldTitle       CorrectedField = "title"
 )
 
 // Valid indicates whether the value is a known member of the CorrectedField enum.
@@ -397,6 +398,8 @@ func (e CorrectedField) Valid() bool {
 	case CorrectedFieldContentType:
 		return true
 	case CorrectedFieldTags:
+		return true
+	case CorrectedFieldTitle:
 		return true
 	default:
 		return false
@@ -2095,6 +2098,9 @@ type Item struct {
 	Fiche     *Fiche                       `json:"fiche,omitempty"`
 	Freshness nullable.Nullable[Freshness] `json:"freshness"`
 
+	// GivenTitle Title Hippo gave, kept up to date, while the item has one of its user; null otherwise (RG-163).
+	GivenTitle nullable.Nullable[string] `json:"given_title"`
+
 	// Id ULID, sortable by creation time.
 	//
 	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
@@ -2160,7 +2166,7 @@ type Item struct {
 	Status ProcessingStatus `json:"status"`
 	TagIds []int64          `json:"tag_ids"`
 
-	// Title Original title before analysis, then the title written by the AI.
+	// Title Title shown: the one of the user when `user_edited` holds `title`, else Hippo's, original before the analysis, then written by the AI (RG-163).
 	Title     string    `json:"title"`
 	UpdatedAt time.Time `json:"updated_at"`
 
@@ -2216,7 +2222,10 @@ type ItemPatch struct {
 	SecondaryCategoryIds *[]int64 `json:"secondary_category_ids,omitempty"`
 
 	// Tags Replaces the tags of the item by name: normalised as the AI's (RG-58), duplicates merged, unknown names created; 0 to 5 distinct tags once normalised, so a longer list whose names merge is accepted. `[]` removes every tag.
-	Tags     *[]string                 `json:"tags,omitempty"`
+	Tags *[]string `json:"tags,omitempty"`
+
+	// Title Title of the user, on one line, 1 to 1,000 characters once cleaned; null, or the title of `given_title`, puts Hippo's back (RG-163).
+	Title    nullable.Nullable[string] `json:"title,omitempty"`
 	UserNote nullable.Nullable[string] `json:"user_note,omitempty"`
 
 	// UserNoteBases The notes that `user_note` may have been written from, in the order of the changes, null when there was none; refused without `user_note`.

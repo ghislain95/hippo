@@ -189,7 +189,7 @@ func TestDeleteItem(t *testing.T) {
 			"schema_version", "envelope_version", "last_error", "read_progress_at", "analysis_cost_micro_usd",
 			"voice_outcome", "voice_at", "transcript", "transcript_model",
 			"screen_outcome", "screen_at", "screen_text", "screen_shown", "screen_model", "screen_prompt_version",
-			"web_question", "related_analyzed_at", "note_left_out", "note_added",
+			"web_question", "related_analyzed_at", "note_left_out", "note_added", "given_title",
 			"web_supplement", "web_searched_at", "web_model", "web_prompt_version", "web_analyzed_at",
 		} {
 			if row[column] != nil {

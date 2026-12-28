@@ -448,7 +448,7 @@ describe("The button « J'ai lu »", () => {
     await openResumed();
     await layOut();
     const title = screen.getByRole('header', { name: TITLE });
-    expect(actionsOf(title)).toEqual(['Reprendre à 40 %', 'Sommaire', LABEL]);
+    expect(actionsOf(title)).toEqual(['Reprendre à 40 %', 'Sommaire', LABEL, 'Modifier le titre']);
     await chooseAction(title, LABEL);
     await settle();
     expect(app.pathname()).toBe('/');

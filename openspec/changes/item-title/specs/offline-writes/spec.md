@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: The title is queued and shown at once
-A title of the user, and Hippo's put back, SHALL be written to the queue as a field of its own, shown at once by the copy, its lists and its search, and sent by the replay as `PATCH` with `title` alone, with or without network. The copy SHALL show what the server will answer: the title, the one Hippo gave, and whether it was changed. A kept article with a title of its user SHALL NOT be undone as if it held nothing (RG-102, RG-125, RG-163, ADR-0018).
+A title of the user, and Hippo's put back, SHALL be written to the queue as a field of its own, shown at once by the copy, its lists and its search, and sent by the replay as `PATCH` with `title` alone, with or without network. The copy SHALL show what the server will answer: the title, the one Hippo gave, and whether it was changed; the title Hippo draws from a note changed without network (RG-26) comes with the sync. A kept article with a title of its user SHALL NOT be undone as if it held nothing (RG-102, RG-125, RG-163, ADR-0018).
 
 #### Scenario: A title written without network
 - **GIVEN** a copy holding an item, and a server that does not answer

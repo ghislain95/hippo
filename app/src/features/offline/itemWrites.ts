@@ -20,6 +20,10 @@ export type ItemWrites = {
    * D21); a blank text clears it, which the server refuses for a note item (RG-02).
    */
   setUserNote(itemId: string, change: NoteChange): Promise<void>;
+  /**
+   * The title of the user, neither blank nor too long (`isTitle`); null puts Hippo's back (RG-163).
+   */
+  setTitle(itemId: string, title: string | null): Promise<void>;
   /** Every category of the item, always together (RG-50); no main one moves it to À trier. */
   setFiling(itemId: string, filing: Filing): Promise<void>;
   setContentType(itemId: string, key: string): Promise<void>;
@@ -88,6 +92,8 @@ export function createItemWrites(engine: SyncEngine): ItemWrites {
       engine.writeItem(itemId, (queue, ms) => queue.setAnnotations(itemId, text, ms), notified),
     setUserNote: (itemId, change) =>
       engine.writeItem(itemId, (queue, ms) => queue.setUserNote(itemId, change, ms), notified),
+    setTitle: (itemId, title) =>
+      engine.writeItem(itemId, (queue, ms) => queue.setTitle(itemId, title, ms), notified),
     setFiling: (itemId, filing) =>
       engine.writeItem(itemId, (queue, ms) => queue.setFiling(itemId, filing, ms), notified),
     setContentType: (itemId, key) =>

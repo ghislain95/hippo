@@ -7,6 +7,13 @@ import { drawnOf, TIP } from './thread';
  */
 export const STROKE = { width: 70, height: 9, under: 4, dot: { x: 78.5, y: 4.5, radius: 2.9 } };
 
+/**
+ * The stroke in the margin of what the user wrote (`MarginStroke`), in points: the size of its image
+ * (`app/art/margin-stroke.svg`), which is stretched to the height of the text, less `inset` at each end, and
+ * how far to the left of the text it is.
+ */
+export const MARGIN_STROKE = { width: 10, height: 100, inset: 4, aside: 11 };
+
 /** The room of both, the wave and the dot whole. */
 export const STROKE_BOX = {
   width: Math.ceil(Math.max(STROKE.width, STROKE.dot.x + STROKE.dot.radius)),
