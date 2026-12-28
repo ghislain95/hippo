@@ -26,6 +26,8 @@ type Props = EndProps & {
   nightfall: Nightfall;
   /** It moves neither up nor down (`useNightfall`). */
   still: boolean;
+  /** Something hides it whole: it rests. */
+  covered: boolean;
   /** What covers the top of the scroll view: the night goes under it. */
   headerHeight: number;
   /** What is written over its sky, from the top of the screen down. */
@@ -46,6 +48,7 @@ type Props = EndProps & {
 export function Night({
   nightfall,
   still,
+  covered,
   headerHeight,
   top,
   room,
@@ -58,7 +61,7 @@ export function Night({
   const window = useWindowDimensions();
   const reducedMotion = useReducedMotion();
   const { up, there, falls, reached } = nightfall;
-  const { moves } = useAmbient({ covered: !up });
+  const { moves } = useAmbient({ covered: !up || covered });
   const celebrates = useCelebration(reached, ended, onEnd);
   // Decided once, as an `Entrance`'s.
   const [fades] = useState(() =>

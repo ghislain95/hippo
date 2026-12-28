@@ -2,11 +2,29 @@
 // decoration does in its place (art-direction design D6), or drifting (today-scene design D3).
 import { act, render, screen } from '@testing-library/react-native';
 import { useEffect } from 'react';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, {
+  cubicBezier,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 
 import { drawnStyle, swingAt } from '@/testing/motion';
 
-import { ambientOf, driftOf, settleSpring, swingOf, whenOf, yawnOf } from './movements';
+import {
+  ambientOf,
+  bubblesOf,
+  crossingAt,
+  crossOf,
+  driftOf,
+  floodOf,
+  movements,
+  settleSpring,
+  swingOf,
+  tiltOf,
+  whenOf,
+  yawnOf,
+} from './movements';
 
 jest.unmock('react-native-reanimated');
 
@@ -84,6 +102,64 @@ test('the mascot that stretches starts and ends as it is', () => {
     { rotate: '-3deg' },
   ]);
   expect([animationDelay, animationDuration]).toEqual([1_820, 1_100]);
+});
+
+test('the ink that floods goes from a point to its whole size, once, and stays there', () => {
+  expect(floodOf()).toEqual({
+    animationName: { from: { transform: [{ scale: 0 }] }, to: { transform: [{ scale: 1 }] } },
+    animationDuration: 820,
+    animationTimingFunction: cubicBezier(...movements.move.curve),
+    animationFillMode: 'forwards',
+  });
+});
+
+test('what crosses goes straight from beyond an edge to beyond the other, through its place', () => {
+  for (const width of [375, 402, 800]) {
+    const [start, end] = [
+      { translateX: -(width / 2 + 174), translateY: 155 },
+      { translateX: width / 2 + 174, translateY: -155 },
+    ];
+    expect([0, 0.5, 1].map((part) => crossingAt(width, part))).toEqual([
+      start,
+      { translateX: 0, translateY: 0 },
+      end,
+    ]);
+    const steps = ({ translateX, translateY }: typeof start) => ({
+      transform: [{ translateX }, { translateY }],
+    });
+    // Its two ends and nothing between: Reanimated plays the curve at each step, and it would stop there.
+    expect(crossOf(width)).toEqual({
+      animationName: { from: steps(start), to: steps(end) },
+      animationDuration: 2_700,
+      animationTimingFunction: cubicBezier(0.35, 0.1, 0.55, 0.95),
+      animationFillMode: 'forwards',
+    });
+  }
+});
+
+test('it tilts as it crosses, the least in the middle of its way', () => {
+  const { animationName, animationDuration, animationFillMode } = tiltOf();
+
+  expect(animationName).toEqual({
+    from: { transform: [{ rotate: '-26deg' }] },
+    '45%': { transform: [{ rotate: '-14deg' }] },
+    to: { transform: [{ rotate: '-30deg' }] },
+  });
+  expect(whenOf('crossing', 0.5) / movements.crossing.duration).toBeCloseTo(0.45, 2);
+  expect([animationDuration, animationFillMode]).toEqual([2_700, 'forwards']);
+});
+
+test('bubbles come out, rise by 90 points, and are gone', () => {
+  const { animationName, animationDelay, animationDuration } = bubblesOf(1_200, 8);
+  const { from, to } = animationName as Record<
+    string,
+    { opacity: number; transform: Record<string, number>[] }
+  >;
+
+  expect([from!.opacity, to!.opacity]).toEqual([0, 0]);
+  expect(from!.transform.slice(0, 2)).toEqual([{ translateX: 0 }, { translateY: 0 }]);
+  expect(to!.transform.slice(0, 2)).toEqual([{ translateX: 8 }, { translateY: -90 }]);
+  expect([animationDelay, animationDuration]).toEqual([1_200, 800]);
 });
 
 test('what drifts goes by one period without end, at an even pace, from its own place', () => {

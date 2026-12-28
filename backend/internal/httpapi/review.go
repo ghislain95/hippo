@@ -29,18 +29,26 @@ func (h *handlers) GetReview(ctx context.Context, _ GetReviewRequestObject) (Get
 const reviewDonePath = "/api/review/done"
 
 // CompleteReview records the date up to which the authenticated user has seen the analysed items,
-// POST /api/review/done (E4-06), and answers the stored date. The body was decoded strictly by
-// the middleware; internal/review refuses the dates outside the contract and holds the rule. A
-// problem never quotes the date.
+// POST /api/review/done (E4-06), and answers the stored date and the hundredth item to celebrate
+// (hundredth-item). The body was decoded strictly by the middleware, and the generated wrapper refuses
+// two Completion-Id, but checks no pattern; internal/review refuses the dates outside the contract and
+// holds the rules. A problem never quotes the date nor the name.
 func (h *handlers) CompleteReview(ctx context.Context, request CompleteReviewRequestObject) (CompleteReviewResponseObject, error) {
 	userID, ok := auth.UserID(ctx)
 	if !ok {
 		return nil, errors.New("complete review: no authenticated user")
 	}
+	var name string // "" for an app that does not name its completion
+	if id := request.Params.CompletionId; id != nil {
+		if !isULID(*id) {
+			return completeReviewBadRequest(), nil
+		}
+		name = *id
+	}
 	if request.Body == nil {
 		return completeReviewBadRequest(), nil
 	}
-	stored, err := h.reviews.Complete(ctx, userID, request.Body.ReviewedUntil)
+	done, err := h.reviews.Complete(ctx, userID, request.Body.ReviewedUntil, name)
 	var validation *review.ValidationError
 	switch {
 	case errors.As(err, &validation):
@@ -48,7 +56,7 @@ func (h *handlers) CompleteReview(ctx context.Context, request CompleteReviewReq
 	case err != nil:
 		return nil, fmt.Errorf("complete review: %w", err)
 	}
-	return CompleteReview200JSONResponse{LastReviewAt: stored}, nil
+	return CompleteReview200JSONResponse{LastReviewAt: done.LastReviewAt, Hundred: nullableOf(done.Hundred)}, nil
 }
 
 func completeReviewBadRequest() CompleteReviewResponseObject {

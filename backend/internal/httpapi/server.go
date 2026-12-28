@@ -76,7 +76,7 @@ type Analyses interface {
 // handlers map its rows and refusals, no rule lives here (morning-review design D5).
 type Reviews interface {
 	Read(ctx context.Context, userID string) (review.Review, error)
-	Complete(ctx context.Context, userID string, until time.Time) (time.Time, error)
+	Complete(ctx context.Context, userID string, until time.Time, name string) (review.Completion, error)
 }
 
 // Editions reads the morning editions of a user, marks them and their events read, and reads and

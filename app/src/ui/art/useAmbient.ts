@@ -1,11 +1,12 @@
 import { useIsFocused } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AppState, useWindowDimensions, type ViewInstance } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useWindowDimensions, type ViewInstance } from 'react-native';
 import { useAnimatedReaction, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { AMBIENT_MS } from '@/ui/motion/movements';
 import type { ScrollDistance } from '@/ui/motion/scroll';
+import { useAppActive } from '@/ui/useAppActive';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
 /**
@@ -33,7 +34,7 @@ export function useAmbient({
   covered = false,
 }: { scroll?: ScrollDistance; covered?: boolean } = {}) {
   const focused = useIsFocused();
-  const active = useSyncExternalStore(followApp, isAppActive);
+  const active = useAppActive();
   const reducedMotion = useReducedMotion();
   const { inSight, ref, onLayout } = useInSight(scroll);
   const shown = focused && active && inSight && !covered && !reducedMotion;
@@ -51,13 +52,6 @@ export function useAmbient({
   }, [shown]);
 
   return { moves: shown && !rested, ref, onLayout };
-}
-
-const isAppActive = () => AppState.currentState === 'active';
-
-function followApp(tell: () => void) {
-  const subscription = AppState.addEventListener('change', tell);
-  return () => subscription.remove();
 }
 
 /** Whether a view is in the window, as the screen around it is scrolled; true without `scroll`. */

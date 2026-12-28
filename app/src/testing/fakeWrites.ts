@@ -48,6 +48,8 @@ export type SeenWrite = {
    */
   body: unknown;
   authorization: string | null;
+  /** The name of a completed review (`Completion-Id`, RG-153); undefined without any. */
+  completionId?: string;
   aborted: boolean;
 };
 
@@ -116,6 +118,7 @@ export class FakeWrites {
         query: searchParams.size === 0 ? undefined : Object.fromEntries(searchParams),
         body: text === '' ? null : (JSON.parse(text) as unknown),
         authorization: request.headers.get('Authorization'),
+        completionId: request.headers.get('Completion-Id') ?? undefined,
         aborted: false,
       },
       requestSignal(request),

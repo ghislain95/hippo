@@ -2601,6 +2601,9 @@ type Review struct {
 
 // ReviewDone The answer to a completed review.
 type ReviewDone struct {
+	// Hundred The hundred to celebrate at the end of this review (RG-153); null for none.
+	Hundred nullable.Nullable[int] `json:"hundred"`
+
 	// LastReviewAt The stored date of the last review, which may differ from the date sent (RG-71).
 	LastReviewAt time.Time `json:"last_review_at"`
 }
@@ -2984,6 +2987,12 @@ type ListItemsParams struct {
 type RemoveRequestAnswerParams struct {
 	// AnsweredAt `answered_at` of the answer to remove, as `NoteRequestAnswer` gives it; the same instant written otherwise names it too. Missing or malformed, it answers `400 about:blank`; a day alone is read as its midnight UTC.
 	AnsweredAt time.Time `form:"answered_at" json:"answered_at"`
+}
+
+// CompleteReviewParams defines parameters for CompleteReview.
+type CompleteReviewParams struct {
+	// CompletionId The name of this completion, a ULID the app draws (RG-153, ADR-0035).
+	CompletionId *Ulid `json:"Completion-Id,omitempty"`
 }
 
 // SyncChangesParams defines parameters for SyncChanges.
@@ -3538,7 +3547,7 @@ type ServerInterface interface {
 	GetReview(w http.ResponseWriter, r *http.Request)
 	// CompleteReview Mark the review as done
 	// (POST /api/review/done)
-	CompleteReview(w http.ResponseWriter, r *http.Request)
+	CompleteReview(w http.ResponseWriter, r *http.Request, params CompleteReviewParams)
 	// GetShoppingList The shopping list
 	// (GET /api/shopping-list)
 	GetShoppingList(w http.ResponseWriter, r *http.Request)
@@ -4782,8 +4791,35 @@ func (siw *ServerInterfaceWrapper) GetReview(w http.ResponseWriter, r *http.Requ
 // CompleteReview operation middleware
 func (siw *ServerInterfaceWrapper) CompleteReview(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CompleteReviewParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Completion-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Completion-Id")]; found {
+		var CompletionId Ulid
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Completion-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Completion-Id", valueList[0], &CompletionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Completion-Id", Err: err})
+			return
+		}
+
+		params.CompletionId = &CompletionId
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CompleteReview(w, r)
+		siw.Handler.CompleteReview(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8581,7 +8617,8 @@ func (response GetReview401ApplicationProblemPlusJSONResponse) VisitGetReviewRes
 }
 
 type CompleteReviewRequestObject struct {
-	Body *CompleteReviewJSONRequestBody
+	Params CompleteReviewParams
+	Body   *CompleteReviewJSONRequestBody
 }
 
 type CompleteReviewResponseObject interface {
@@ -10695,8 +10732,10 @@ func (sh *strictHandler) GetReview(w http.ResponseWriter, r *http.Request) {
 }
 
 // CompleteReview operation middleware
-func (sh *strictHandler) CompleteReview(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) CompleteReview(w http.ResponseWriter, r *http.Request, params CompleteReviewParams) {
 	var request CompleteReviewRequestObject
+
+	request.Params = params
 
 	var body CompleteReviewJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {

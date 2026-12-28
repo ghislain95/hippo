@@ -11,7 +11,7 @@ import { ThemedText } from './ThemedText';
 import { useReducedMotion } from './useReducedMotion';
 
 type TextProps = Omit<ComponentProps<typeof ThemedText>, 'size' | 'weight' | 'mono'> & {
-  /** `large` is the native bar's alone (`ui/largeTitle`). */
+  /** `large` is the native bar's alone (`ui/largeTitle`); `display` is alone on its screen. */
   size: Exclude<TitleSize, 'large'>;
 };
 

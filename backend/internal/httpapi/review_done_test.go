@@ -1,6 +1,7 @@
 package httpapi_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -11,6 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/santhosh-tekuri/jsonschema/v6"
+
+	"github.com/ghislain95/hippo/backend/internal/httpapi"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
@@ -33,19 +37,66 @@ func (f fixture) completed(t *testing.T, body string) time.Time {
 	return f.completedAs(t, testToken, body)
 }
 
-// completedAs is completed for the owner of token.
+// completedAs is completed for the owner of token. The completion has no name, as from an app of
+// before the hundreds: its hundred is always null (hundredth-item).
 func (f fixture) completedAs(t *testing.T, token, body string) time.Time {
 	t.Helper()
-	resp := f.done(t, token, body)
-	raw, err := io.ReadAll(resp.Body)
+	stored, hundred := f.doneOK(t, token, body)
+	if hundred != "null" {
+		t.Errorf("a completion without a name is answered the hundred %s, want null", hundred)
+	}
+	return stored
+}
+
+// doneOK completes the review of the owner of token with body, under each of names, and returns
+// the two members of its 200: the stored date, and the hundred as written, "null" for none.
+func (f fixture) doneOK(t *testing.T, token, body string, names ...string) (lastReviewAt time.Time, hundred string) {
+	t.Helper()
+	status, raw, err := f.sendDone(token, body, names...)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("POST /api/review/done: %v", err)
 	}
-	var answer map[string]time.Time
-	if resp.StatusCode != http.StatusOK || json.Unmarshal(raw, &answer) != nil || len(answer) != 1 || answer["last_review_at"].IsZero() {
-		t.Fatalf("POST /api/review/done %s: status %d, body %s; want 200 with last_review_at alone", body, resp.StatusCode, raw)
+	return doneAnswer(t, status, raw)
+}
+
+// doneAnswer reads a 200 ReviewDone of the contract, of two members.
+func doneAnswer(t *testing.T, status int, raw []byte) (lastReviewAt time.Time, hundred string) {
+	t.Helper()
+	var members map[string]json.RawMessage
+	if status != http.StatusOK || json.Unmarshal(raw, &members) != nil || len(members) != 2 ||
+		json.Unmarshal(members["last_review_at"], &lastReviewAt) != nil || lastReviewAt.IsZero() {
+		t.Fatalf("POST /api/review/done: status %d, body %s; want 200 with last_review_at and hundred", status, raw)
 	}
-	return answer["last_review_at"]
+	instance, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatalf("parse body: %v", err)
+	}
+	if err := componentSchema(t, "ReviewDone").Validate(instance); err != nil {
+		t.Errorf("body does not match the ReviewDone schema: %v\n%s", err, raw)
+	}
+	return lastReviewAt, string(members["hundred"])
+}
+
+// sendDone sends POST /api/review/done with a JSON body for the owner of token, with a header
+// Completion-Id for each of names, and returns the status and the body of the answer. It fails no
+// test itself, so that a goroutine may call it.
+func (f fixture) sendDone(token, body string, names ...string) (int, []byte, error) {
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, f.server.URL+"/api/review/done", strings.NewReader(body))
+	if err != nil {
+		return 0, nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	for _, name := range names {
+		req.Header.Add("Completion-Id", name)
+	}
+	resp, err := f.server.Client().Do(req)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer func() { _ = resp.Body.Close() }() // read whole below
+	raw, err := io.ReadAll(resp.Body)
+	return resp.StatusCode, raw, err
 }
 
 // wantCompleted completes the owner's review with date and checks the stored date.
@@ -234,7 +285,7 @@ func TestCompleteReview(t *testing.T) {
 				wg.Add(1)
 				go func() {
 					defer wg.Done()
-					statuses[i] = postDone(f, doneBody(date))
+					statuses[i], _, _ = f.sendDone(testToken, doneBody(date)) // an error leaves no status
 				}()
 			}
 			wg.Wait()
@@ -275,6 +326,30 @@ func TestCompleteReview(t *testing.T) {
 				}
 			})
 		}
+
+		t.Run("A name that is no ULID is refused", func(t *testing.T) {
+			f := newFixture(t)
+			storetest.AddFiledItems(t, f.dbPath, f.userID, 100)
+			body, name := doneBody(f.clock.Now()), completionName()
+			for what, names := range map[string][]string{
+				"garbage": {"garbage"}, "an empty name": {""}, "two names": {name, completionName()},
+				// Beyond the scenario: the same name twice, and forms the contract does not have.
+				"the same name twice": {name, name}, "two names in one header": {name + ", " + completionName()}, "a lower-case name": {strings.ToLower(name)},
+			} {
+				status, raw, err := f.sendDone(testToken, body, names...)
+				var problem httpapi.Problem
+				if err != nil || status != http.StatusBadRequest || json.Unmarshal(raw, &problem) != nil || problem.Type != blankType {
+					t.Errorf("%s: status %d, body %s (%v); want 400 about:blank", what, status, raw, err)
+				}
+			}
+			wantDate(t, "last_review_at", f.review(t, testToken).LastReviewAt, nil)
+			if got := storetest.CelebratedHundred(t, f.dbPath, f.userID); got != "" {
+				t.Errorf("celebrated_hundred = %q, want nothing recorded", got)
+			}
+			if _, hundred := f.doneOK(t, testToken, body, name); hundred != "100" {
+				t.Errorf("hundred = %s, want 100", hundred)
+			}
+		})
 	})
 
 	t.Run("The review needs the token and logs no content", func(t *testing.T) {
@@ -312,22 +387,6 @@ func TestCompleteReview(t *testing.T) {
 			}
 		})
 	})
-}
-
-// postDone completes the owner's review from a goroutine and returns the status, 0 on an error.
-func postDone(f fixture, body string) int {
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, f.server.URL+"/api/review/done", strings.NewReader(body))
-	if err != nil {
-		return 0
-	}
-	req.Header.Set("Authorization", "Bearer "+testToken)
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := f.server.Client().Do(req)
-	if err != nil {
-		return 0
-	}
-	defer func() { _ = resp.Body.Close() }() // the status is all that is read
-	return resp.StatusCode
 }
 
 // wantNullDate checks that the answer raw carries a null last_review_at, never an unset one.

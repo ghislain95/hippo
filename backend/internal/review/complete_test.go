@@ -72,15 +72,15 @@ func TestComplete(t *testing.T) {
 
 	t.Run("records the date and answers the stored one", func(t *testing.T) {
 		s, userID := open(t)
-		stored, err := s.Complete(ctx, userID, dec3(2, 0, 0, 123_900_000))
-		if err != nil || !stored.Equal(dec3(2, 0, 0, 123*ms)) {
-			t.Errorf("Complete = %v, %v; want 02:00:00.123", stored, err)
+		done, err := s.Complete(ctx, userID, dec3(2, 0, 0, 123_900_000), "")
+		if err != nil || !done.LastReviewAt.Equal(dec3(2, 0, 0, 123*ms)) || done.Hundred != nil {
+			t.Errorf("Complete = %v, %v; want 02:00:00.123 and no hundred", done, err)
 		}
-		if got := lastReview(t, s, userID); got == nil || !got.Equal(stored) {
-			t.Errorf("last review = %v, want %v", got, stored)
+		if got := lastReview(t, s, userID); got == nil || !got.Equal(done.LastReviewAt) {
+			t.Errorf("last review = %v, want %v", got, done.LastReviewAt)
 		}
-		if stored, err := s.Complete(ctx, userID, dec3(1, 0, 0, 0)); err != nil || !stored.Equal(dec3(2, 0, 0, 123*ms)) {
-			t.Errorf("an older completion = %v, %v; want the stored date", stored, err)
+		if done, err := s.Complete(ctx, userID, dec3(1, 0, 0, 0), ""); err != nil || !done.LastReviewAt.Equal(dec3(2, 0, 0, 123*ms)) {
+			t.Errorf("an older completion = %v, %v; want the stored date", done, err)
 		}
 	})
 
@@ -96,7 +96,7 @@ func TestComplete(t *testing.T) {
 	} {
 		t.Run("refuses "+name+" and records nothing", func(t *testing.T) {
 			s, userID := open(t)
-			_, err := s.Complete(ctx, userID, until)
+			_, err := s.Complete(ctx, userID, until, "")
 			var validation *review.ValidationError
 			if !errors.As(err, &validation) || validation.Field != "reviewed_until" || validation.Reason == "" {
 				t.Fatalf("err = %v, want a ValidationError on reviewed_until", err)
@@ -113,11 +113,11 @@ func TestComplete(t *testing.T) {
 	t.Run("accepts the bounds of years 1 and 9999 in UTC", func(t *testing.T) {
 		s, userID := open(t)
 		first := time.Date(1, 1, 1, 0, 0, 0, ms, time.UTC)
-		if stored, err := s.Complete(ctx, userID, first); err != nil || !stored.Equal(first) {
-			t.Errorf("year 1 = %v, %v; want it stored", stored, err)
+		if done, err := s.Complete(ctx, userID, first, ""); err != nil || !done.LastReviewAt.Equal(first) {
+			t.Errorf("year 1 = %v, %v; want it stored", done, err)
 		}
-		if stored, err := s.Complete(ctx, userID, time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)); err != nil || !stored.Equal(now) {
-			t.Errorf("year 9999 = %v, %v; want the server's time", stored, err)
+		if done, err := s.Complete(ctx, userID, time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC), ""); err != nil || !done.LastReviewAt.Equal(now) {
+			t.Errorf("year 9999 = %v, %v; want the server's time", done, err)
 		}
 	})
 }

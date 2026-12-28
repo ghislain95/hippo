@@ -19,6 +19,7 @@ import {
 import type { components } from '@/api/schema.gen';
 import { filingHref } from '@/features/classification';
 import { onMerged } from '@/features/classification/mergeEvents';
+import { useCloseSheet, useIsShown } from '@/features/classification/useCloseSheet';
 import { WritePending } from '@/features/classification/WritePending';
 import { ScreenStatusBar } from '@/features/navigation/ScreenStatusBar';
 import { useSeen } from '@/features/navigation/useSeen';
@@ -36,6 +37,10 @@ import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useNow } from '@/ui/useNow';
 
+import { dropCompletionName } from './hundred/completionName';
+import { HeldInk } from './hundred/HeldInk';
+import { HundredMoment } from './hundred/HundredMoment';
+import { useMoment } from './hundred/useMoment';
 import { ProposalCard, type ShownProposal } from './ProposalCard';
 import { ReviewDeck, type BehindBar, type CardExtras } from './ReviewDeck';
 import { ReviewList } from './ReviewList';
@@ -44,6 +49,7 @@ import {
   NOTHING_SINCE_LAST,
   NOTHING_YET,
   readStateOf,
+  REVIEW_TITLE,
   reviewSubtitle,
   typeLine,
 } from './texts';
@@ -189,10 +195,37 @@ export function ReviewScreen() {
     [proposals, treat],
   );
 
-  const finish = async () => {
-    if (review !== undefined && (await completion.complete(review.reviewed_until))) {
-      forget();
+  const isShown = useIsShown();
+  const close = useCloseSheet();
+  /** Read as it is pressed, before the drawing that turns « Terminer » off. */
+  const celebrates = useRef(false);
+  const { moment, covered, clockOnInk, start, touch, stay } = useMoment((uncover) => {
+    if (!isShown()) {
+      // Another screen came over it: it is found again as it was, and can be completed again.
+      celebrates.current = false;
+      uncover();
+      return;
     }
+    close();
+  });
+  const celebrated = moment !== null || covered;
+  const finish = async () => {
+    if (review === undefined || celebrates.current) {
+      return;
+    }
+    const completed = await completion.complete(review.reviewed_until);
+    if (completed === null) {
+      return;
+    }
+    forget();
+    if (completed.hundred === null || !isShown()) {
+      // Left meanwhile, the hundred keeps its name: the next completion is answered it (RG-153).
+      close();
+      return;
+    }
+    dropCompletionName();
+    celebrates.current = true;
+    start(completed.hundred);
   };
 
   const nothing = review?.last_review_at === null ? NOTHING_YET : NOTHING_SINCE_LAST;
@@ -201,6 +234,7 @@ export function ReviewScreen() {
       review === undefined ? null : reviewSubtitle(items.length, review.last_review_at, now),
     nothing: items.length === 0 ? nothing : null,
     pending,
+    finished: celebrated,
     renderProposal: (proposal: ShownProposal, onCard: CardExtras = {}) => (
       <ProposalCard
         proposal={proposal}
@@ -299,6 +333,7 @@ export function ReviewScreen() {
           setListShown(true);
         }}
         onNight={setNight}
+        covered={covered}
       />
     );
   }
@@ -308,31 +343,38 @@ export function ReviewScreen() {
       <Stack.Screen
         options={{
           // Said by the screen, which stays, and each time whole: what a screen was given is kept once
-          // the one that gave it is gone (living-review design D9).
+          // the one that gave it is gone (living-review design D9). Nothing of it is left on the ink, with
+          // which the screen goes back (hundredth-item design D6).
+          title: covered ? '' : REVIEW_TITLE,
+          headerBackVisible: covered ? false : undefined,
+          // Without glass, the bar is opaque.
+          headerTransparent: covered ? true : undefined,
           headerTitleStyle:
             night !== null ? { ...headerTitleStyle, color: ON_WATER } : headerTitleStyle,
           headerTintColor: night !== null ? ON_WATER : undefined,
           headerUserInterfaceStyle: night !== null ? 'dark' : undefined,
           // Hidden, the lines of the top would be read through the title as they scroll under it.
-          scrollEdgeEffects: { top: night === 'whole' ? 'hidden' : 'automatic' },
+          scrollEdgeEffects: { top: night === 'whole' || covered ? 'hidden' : 'automatic' },
           // Instead of the stack's native items, which a `headerRight` does not replace.
           unstable_headerRightItems: undefined,
           headerRight:
-            review === undefined
+            review === undefined || covered
               ? () => null
               : () => (
                   <HeaderButton
                     label="Terminer"
                     bold
-                    disabled={pending}
+                    disabled={pending || celebrated}
                     onPress={() => void finish()}
                     ground={night !== null ? 'dark' : undefined}
                   />
                 ),
         }}
       />
-      {night !== null ? <ScreenStatusBar ground="dark" /> : null}
+      {night !== null || clockOnInk ? <ScreenStatusBar ground="dark" /> : null}
       {content}
+      {covered ? <HeldInk /> : null}
+      {moment === null ? null : <HundredMoment {...moment} onTouch={touch} onTall={stay} />}
     </>
   );
 }

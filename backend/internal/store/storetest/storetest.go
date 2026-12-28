@@ -629,12 +629,17 @@ func RefuseBatchWrites(t testing.TB, path, userID, batchID string) {
 		"OLD.user_id = "+quoted(t, userID)+" AND OLD.id = "+quoted(t, batchID))
 }
 
-// RefuseSettingWrites makes the database at path refuse every write of the settings table, so
-// that a test proves a call writes nothing (morning-review).
-func RefuseSettingWrites(t testing.TB, path string) {
+// RefuseSettingWrites makes the database at path refuse every write of the setting key, or of the whole
+// settings table when key is empty, so that a test proves a call writes nothing (morning-review), or
+// writes two settings together or none (hundredth-item).
+func RefuseSettingWrites(t testing.TB, path, key string) {
 	t.Helper()
-	refuseOn(t, path, "INSERT", "settings", "storetest_refuse_setting_insert", "1")
-	refuseOn(t, path, "UPDATE", "settings", "storetest_refuse_setting_update", "1")
+	when := "1"
+	if key != "" {
+		when = "NEW.key = " + quoted(t, key)
+	}
+	refuseOn(t, path, "INSERT", "settings", "storetest_refuse_setting_insert"+key, when)
+	refuseOn(t, path, "UPDATE", "settings", "storetest_refuse_setting_update"+key, when)
 }
 
 // refuse creates the trigger name that aborts the updates of table matching when; name is built
@@ -1021,7 +1026,7 @@ func HasDatabaseEpoch(t testing.TB, path string) bool {
 // ExecWithoutSequence runs one SQL write on the database at path and returns the number of rows
 // it changed, without advancing the modification sequence: only the tests of the search
 // index's triggers use it, to prove that the triggers never touch sync_sequence nor change_seq
-// (read-api design D2), and the helpers of tables that are not synced (feeds.go). Every other
+// (read-api design D2), and the helpers of what is not synced (feeds.go, hundreds.go). Every other
 // state goes through a store function or a helper above.
 func ExecWithoutSequence(t testing.TB, path, query string, args ...any) int64 {
 	t.Helper()

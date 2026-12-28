@@ -75,6 +75,15 @@ export const movements = {
    * long, and it is seen once a day.
    */
   tide: { duration: 760, curve: [0.32, 0.72, 0, 1] },
+  /**
+   * The ink that floods the whole screen from its middle (`InkFlood`): with the curve of `move`, one sees
+   * it gather, then come. Every hundred items, and nothing else is there to be done.
+   */
+  flood: { duration: 820, curve: [0.77, 0, 0.175, 1] },
+  /** The mascot that dives across that ink (`ui/art/Crossing`): over a whole window, at its own pace. */
+  crossing: { duration: 2_700, curve: [0.35, 0.1, 0.55, 0.95] },
+  /** The bubbles it leaves behind, which are gone with it. */
+  bubble: { duration: 800, curve: SOFT },
   /** The mascot that stretches before it falls asleep, there and back. */
   yawn: { duration: 1_100, curve: SWELL },
   /** The mascot that looks over an edge, looks around and goes: once a fiche, and it holds nothing. */
@@ -144,6 +153,9 @@ export const MOST_WAITS = 5;
 
 /** How long after the thread above it a thread starts to be inked (ms). */
 export const INKED_STEP = 70;
+
+/** How long after the word before it a word enters (ms, `Words`). */
+export const WORD_STEP = 45;
 
 /** How long after the digit at its left a digit starts to roll (ms). */
 export const ODOMETER_STEP = 80;
@@ -387,6 +399,99 @@ export function yawnOf(wait: number): CSSAnimationProperties {
       from: at(1, 1, 0, '0deg'),
       '50%': at(0.95, 1.1, -10, '-3deg'),
       to: at(1, 1, 0, '0deg'),
+    },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...curve),
+    animationDelay: wait,
+  };
+}
+
+/**
+ * The ink that floods the screen (`InkFlood`, hundredth-item design D8): from a point to its whole size,
+ * by its size alone. Kept at its end until something takes its place. Never with reduced motion: the
+ * caller leaves it out.
+ */
+export function floodOf(): CSSAnimationProperties {
+  const { duration, curve } = movement('flood');
+  return {
+    animationName: { from: { transform: [{ scale: 0 }] }, to: { transform: [{ scale: 1 }] } },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...curve),
+    animationFillMode: 'forwards',
+  };
+}
+
+/**
+ * How far beyond each edge of the window the middle of the mascot that crosses it is at its ends, and
+ * how much lower, then higher than halfway, in points: nothing of it is seen there (`ui/art/Crossing`).
+ */
+const CROSSING = { beyond: 174, half: 155 };
+
+/** How far from the middle of its way what crosses a window is, this `part` of it done, in points. */
+export function crossingAt(
+  width: number,
+  part: number,
+): { translateX: number; translateY: number } {
+  const from = 2 * part - 1;
+  return {
+    translateX: from * (width / 2 + CROSSING.beyond),
+    // Never « -0 ».
+    translateY: 0 - from * CROSSING.half,
+  };
+}
+
+/**
+ * What crosses a window of this width, going up, once (`ui/art/Crossing`, hundredth-item design D10): in
+ * one step, since Reanimated plays the curve at each of them, and it would stop on its way. It then stays
+ * beyond the edge. Never with reduced motion: the caller leaves it out.
+ */
+export function crossOf(width: number): CSSAnimationProperties {
+  const { duration, curve } = movement('crossing');
+  const at = (part: number) => {
+    const { translateX, translateY } = crossingAt(width, part);
+    return { transform: [{ translateX }, { translateY }] };
+  };
+  return {
+    animationName: { from: at(0), to: at(1) },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...curve),
+    animationFillMode: 'forwards',
+  };
+}
+
+/** How the mascot leans as it crosses: as it comes, halfway, and as it goes. */
+export const TILT = { comes: '-26deg', halfway: '-14deg', goes: '-30deg' } as const;
+
+/**
+ * How it leans on that way, in a view of its own, inside the one that crosses. Halfway is when half of the
+ * way is done, not of the time: it stops leaning there, and leans back. Never with reduced motion.
+ */
+export function tiltOf(): CSSAnimationProperties {
+  const at = (rotate: string) => ({ transform: [{ rotate }] });
+  return {
+    animationName: { from: at(TILT.comes), '45%': at(TILT.halfway), to: at(TILT.goes) },
+    animationDuration: movements.crossing.duration,
+    animationTimingFunction: cubicBezier(...SWELL),
+    animationFillMode: 'forwards',
+  };
+}
+
+/**
+ * The bubbles that what crosses leaves behind (`ui/art/Crossing`), `wait` ms later: they come out small,
+ * rise by 90 points, `aside` by a few, and are gone. The first step is even, at the speed the second
+ * starts with: one movement for the eye. Unseen before and after. Never with reduced motion.
+ */
+export function bubblesOf(wait: number, aside: number): CSSAnimationProperties {
+  const { duration, curve } = movement('bubble');
+  const at = (opacity: number, part: number, scale: number) => ({
+    opacity,
+    transform: [{ translateX: aside * part }, { translateY: 0 - 90 * part }, { scale }],
+  });
+  return {
+    animationName: {
+      from: { ...at(0, 0, 0.3), animationTimingFunction: 'linear' },
+      '25%': at(0.9, 0.38, 1),
+      to: at(0, 1, 1.15),
     },
     animationDuration: duration,
     animationTimingFunction: cubicBezier(...curve),

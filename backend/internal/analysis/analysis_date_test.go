@@ -51,7 +51,7 @@ func (e *immediateEnv) analysedAt(t *testing.T, userID, id string) time.Time {
 // reviewed records date as the review date of userID.
 func reviewed(t *testing.T, st *store.Store, userID string, date time.Time) {
 	t.Helper()
-	if _, err := st.UpdateLastReview(context.Background(), userID, func(*time.Time, time.Time) time.Time { return date }); err != nil {
+	if _, _, err := st.UpdateLastReview(context.Background(), userID, func(*time.Time, time.Time) time.Time { return date }, nil); err != nil {
 		t.Fatalf("UpdateLastReview: %v", err)
 	}
 }
