@@ -1145,11 +1145,10 @@ describe.each(SHOWN)('Every list of categories has the same order, %s', (shown, 
     await back();
 
     await open('/category/new');
-    await press(screen.getByRole('button', { name: 'Sous une autre catégorie…' }));
     expect(listed()).toEqual(ORDER);
     await back();
 
-    for (const url of ['/move/14', '/merge/category/14'] as const) {
+    for (const url of ['/category/14?tab=place', '/merge/category/14'] as const) {
       await open(url);
       expect(listed()).toEqual(ORDER);
       await back();

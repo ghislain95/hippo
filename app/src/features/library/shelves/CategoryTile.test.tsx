@@ -24,7 +24,6 @@ const draw = (props: Props = {}) =>
       reducedMotion={false}
       wide={false}
       label="Cuisine, 13 éléments"
-      actions={[]}
       onPress={() => undefined}
       {...props}
     />,

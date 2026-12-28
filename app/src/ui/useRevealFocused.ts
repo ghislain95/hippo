@@ -1,15 +1,20 @@
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useRef, type ComponentRef, type RefObject } from 'react';
-import { Keyboard, TextInput, type ScrollView, type View } from 'react-native';
+import { Keyboard, TextInput, type View } from 'react-native';
 
 import { revealOffset } from './revealOffset';
 import { useTheme } from './theme/useTheme';
 import { covered } from './useKeyboardHeight';
 
 type Window = { y: number; height: number };
-type ScrollRef = RefObject<ComponentRef<typeof ScrollView> | null>;
 type ContentRef = RefObject<ComponentRef<typeof View> | null>;
 type Measured = Pick<ComponentRef<typeof View>, 'measureInWindow'>;
+/** What scrolls: a `ScrollView`, or a list that answers as one. */
+type Scrolled = {
+  getNativeScrollRef: () => Measured | null | undefined;
+  scrollTo: (place: { y: number; animated: boolean }) => void;
+};
+type ScrollRef = RefObject<Scrolled | null>;
 
 /**
  * Brings the field being typed in above the keyboard once it is shown: with a large text size, the

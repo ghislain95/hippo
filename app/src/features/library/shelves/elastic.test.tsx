@@ -94,7 +94,7 @@ describe('The shelves are stretched by a fast scroll', () => {
     expect(laid.map(({ block }) => String(block.props.testID))).toEqual([
       ...['shelves-top', 'shelf-part', 'tiles-heading', 'tile-line', 'tile-panel'],
       ...Array.from({ length: 5 }, () => 'tile-line'),
-      // « Nouvelle catégorie », the help, the sea.
+      // « Tout replier », the help, the sea.
       ...['shelf-part', 'shelf-part', 'shore'],
     ]);
 

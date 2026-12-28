@@ -1,4 +1,4 @@
-import { useCallback, useRef, type ReactElement } from 'react';
+import { useCallback, useRef, useState, type ReactElement } from 'react';
 import {
   RefreshControl,
   StyleSheet,
@@ -16,7 +16,7 @@ import { useTheme } from '@/ui/theme/useTheme';
 
 import { BackToTop } from './BackToTop';
 import { BandTitle } from './BandTitle';
-import { FollowedListContext } from './followedList';
+import { FollowedListContext, type ListAround } from './followedList';
 import { ItemRow } from './ItemRow';
 import type { ListRow, ShownList } from './useList';
 import { usePullToSync } from './usePullToSync';
@@ -48,6 +48,27 @@ export function ItemList({ list, gate, header, empty, of, over, wheel }: Props) 
   const scroll = useRef<FlatList<ListRow>>(null);
   const offset = useRef<number | null>(null);
   const { ref, followed } = useFollowedList(scroll);
+  const [around] = useState<ListAround>(() => ({
+    ...followed,
+    scrollBy: (points, between) => {
+      const { from, height, window } = placeOf(scroll.current) ?? {
+        from: offset.current ?? -followed.bar.get(),
+        height: Infinity,
+        window: 0,
+      };
+      let to = from + points;
+      if (between !== undefined) {
+        const end = Math.max(height + between.bottom - window, -between.bar);
+        to = Math.min(Math.max(to, -between.bar), end);
+      }
+      // Less than a point: it is there already.
+      if (Math.abs(to - from) < 1) {
+        return false;
+      }
+      scroll.current?.scrollToOffset({ offset: to, animated: false });
+      return true;
+    },
+  }));
   const { q } = list;
 
   const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -67,7 +88,7 @@ export function ItemList({ list, gate, header, empty, of, over, wheel }: Props) 
   );
 
   return (
-    <FollowedListContext value={followed}>
+    <FollowedListContext value={around}>
       <Animated.FlatList
         ref={ref}
         testID="library-list"
@@ -121,6 +142,21 @@ export function ItemList({ list, gate, header, empty, of, over, wheel }: Props) 
       <BackToTop list={scroll} offset={offset} of={of} searching={q !== ''} bar={followed.bar} />
     </FollowedListContext>
   );
+}
+
+/**
+ * Where the list is as iOS counts it, how high its content is and what it is seen through; null before it
+ * is laid out. Measured: iOS tells nothing before the first scroll, and the list then starts higher than
+ * its bar, by a large title and a search.
+ */
+function placeOf(list: FlatList<ListRow> | null) {
+  const view = list?.getNativeScrollRef();
+  const content = view?.getInnerViewRef()?.getBoundingClientRect();
+  if (view == null || content === undefined || content.height === 0) {
+    return null;
+  }
+  const seen = view.getBoundingClientRect();
+  return { from: seen.y - content.y, height: content.height, window: seen.height };
 }
 
 function keyOf(row: ListRow): string {

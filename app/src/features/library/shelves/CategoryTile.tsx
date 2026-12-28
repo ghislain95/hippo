@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentProps } from 'react';
+import { useImperativeHandle, useRef, useState, type ComponentProps, type Ref } from 'react';
 import { StyleSheet, View, type ViewInstance } from 'react-native';
 
 import type { CategoryRowProps } from '@/features/classification/tree/CategoryTree';
@@ -25,6 +25,7 @@ type Props = Pick<CategoryRowProps, 'name' | 'count' | 'badge' | 'expanded' | 'r
   // How long its number waits when it first rolls.
   Pick<Rolls, 'wait'> & {
     category: Pick<CategoryNode, 'id' | 'display_icon' | 'display_color'>;
+    ref?: Ref<ViewInstance>;
     /** Alone on its line, as wide as the shelves: it needs less height. */
     wide: boolean;
     /** Moves its curves with the scroll, the same as those of its line (`useGlide`). */
@@ -35,7 +36,7 @@ type Props = Pick<CategoryRowProps, 'name' | 'count' | 'badge' | 'expanded' | 'r
     /** Its page, which grows from it, in place of `onPress`: not for what a touch unfolds. */
     opens?: Opening;
     /** Its long press and its accessibility actions, as those of a row (`ShelfRow`). */
-    actions: MenuAction[];
+    actions?: MenuAction[];
     /** The AI's reason, above the menu of a proposal. */
     menuTitle?: string;
   };
@@ -47,6 +48,7 @@ type Props = Pick<CategoryRowProps, 'name' | 'count' | 'badge' | 'expanded' | 'r
  * page that grew from it is back.
  */
 export function CategoryTile({
+  ref,
   category,
   name,
   count,
@@ -69,6 +71,7 @@ export function CategoryTile({
   // Not a style function: the link of the context menu drops it (see ShelfRow).
   const [pressed, setPressed] = useState(false);
   const tile = useRef<ViewInstance>(null);
+  useImperativeHandle<ViewInstance | null, ViewInstance | null>(ref, () => tile.current, []);
 
   return (
     <Landing card={tile} style={styles.place}>

@@ -120,7 +120,11 @@ describe('The icon of a category is shown wherever the category is', () => {
     const rowOf = (name: string) => screen.getByLabelText(new RegExp(`^${name}(, |$)`));
     const listed = () => ['Tech', 'Dev'].map((name) => categoryIconIn(rowOf(name)));
 
-    for (const url of ['/merge/category/4', '/move/4', '/arrange?unfolded=9'] as const) {
+    for (const url of [
+      '/merge/category/4',
+      '/category/4?tab=place',
+      '/arrange?unfolded=9',
+    ] as const) {
       await act(async () => router.push(url));
       await settle();
       expect(listed()).toEqual(expected);

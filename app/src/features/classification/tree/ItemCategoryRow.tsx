@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 
 import { filingTexts } from '@/features/classification/filingTexts';
+import { Badge } from '@/ui/Badge';
 import { CheckCircle } from '@/ui/CheckCircle';
 import { categoryColour } from '@/ui/colour';
 import { FoldArrow } from '@/ui/FoldArrow';
@@ -26,7 +27,7 @@ type Props = CategoryRowProps & {
   place: string | null;
   /** The same, written under its name: a category out of its tree. */
   path?: string | null;
-  /** The colour the category displays, that of its box. */
+  /** The colour the category displays, that of its plus. */
   colour: string;
   /** Whether the item is in it. */
   checked: boolean;
@@ -34,7 +35,7 @@ type Props = CategoryRowProps & {
   main: boolean;
   /** A touch on its name: the item goes there. */
   onMove: () => void;
-  /** A touch on its box: the item is there too, or no longer. */
+  /** A touch on its plus, or its check: the item is there too, or no longer. */
   onCheck: () => void;
   /** A touch on its arrow, of one that has subcategories. */
   onFold: () => void;
@@ -47,9 +48,10 @@ type Props = CategoryRowProps & {
 };
 
 /**
- * A category an item can be filed in (filing-sheet design D3): its box at the left, its name, its arrow
- * at the end, each a target that does one thing. VoiceOver finds one element, the row: a double tap
- * moves the item there, and the rest are its actions.
+ * A category an item can be filed in (filing-sheet design D3, category-card design D8): its name, its
+ * arrow, then its plus at the very end, each a target that does one thing. The main one says so in place
+ * of its plus: it is taken out by its chip. VoiceOver finds one element, the row: a double tap moves the
+ * item there, and the rest are its actions.
  */
 export function ItemCategoryRow({
   ref,
@@ -120,22 +122,6 @@ export function ItemCategoryRow({
       ]}
     >
       <Pressable
-        testID="category-box"
-        accessible={false}
-        disabled={disabled}
-        onPress={onCheck}
-        style={(state) => [
-          styles.box,
-          background(state),
-          { minWidth: target, paddingLeft, paddingRight: gap },
-        ]}
-      >
-        <CheckCircle
-          checked={checked}
-          colour={categoryColour(colour, theme.scheme, theme.colors.accent)}
-        />
-      </Pressable>
-      <Pressable
         testID="category-name"
         accessible={false}
         disabled={disabled}
@@ -146,9 +132,10 @@ export function ItemCategoryRow({
           {
             gap,
             minHeight,
+            paddingLeft,
             paddingVertical: theme.spacing.sm,
             // Without an arrow, its room: the numbers stay under each other.
-            paddingRight: expanded !== undefined ? 0 : large ? theme.spacing.lg : target,
+            paddingRight: expanded !== undefined ? 0 : large || main ? theme.spacing.sm : target,
           },
         ]}
       >
@@ -156,7 +143,8 @@ export function ItemCategoryRow({
           {...content}
           color={disabled ? 'textMuted' : 'text'}
           arrow={false}
-          mark={main ? filingTexts.main : undefined}
+          // At these sizes, there is no room for it at the end.
+          mark={main && large ? filingTexts.main : undefined}
           path={path}
           wraps
         />
@@ -171,6 +159,35 @@ export function ItemCategoryRow({
           <FoldArrow expanded={expanded} reducedMotion={reducedMotion} />
         </Pressable>
       )}
+      {main ? (
+        large ? null : (
+          <View style={[styles.end, { paddingRight: theme.spacing.lg }]}>
+            <Badge label={filingTexts.main} color="accent" />
+          </View>
+        )
+      ) : (
+        <Pressable
+          testID="category-plus"
+          accessible={false}
+          disabled={disabled}
+          onPress={onCheck}
+          style={(state) => [
+            styles.end,
+            background(state),
+            {
+              minWidth: target,
+              paddingLeft: theme.spacing.sm,
+              paddingRight: theme.spacing.lg,
+            },
+          ]}
+        >
+          <CheckCircle
+            checked={checked}
+            colour={categoryColour(colour, theme.scheme, theme.colors.accent)}
+            empty="plus"
+          />
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -181,7 +198,7 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
     flexDirection: 'row',
   },
-  box: {
+  end: {
     justifyContent: 'center',
   },
   name: {

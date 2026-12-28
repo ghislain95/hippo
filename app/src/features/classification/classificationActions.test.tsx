@@ -1,3 +1,6 @@
+import { act } from 'expo-router/testing-library';
+
+import { setFontScale, setPhone } from '@/features/library/__fixtures__/entries';
 import {
   aCategory,
   aContentType,
@@ -8,11 +11,22 @@ import {
 import { answers, TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
-import { actionsOf, chooseAction, settle, unfoldAll, within } from '@/testing/renderApp';
+import {
+  actionsOf,
+  chooseAction,
+  menuDisabledLabelled,
+  settle,
+  unfoldAll,
+  within,
+} from '@/testing/renderApp';
 
+import { openNew, pressAction, type } from './__fixtures__/categoryCard';
 import { items, row, shelves, showShelves } from './__fixtures__/shelves';
 
-afterEach(tearDown);
+afterEach(async () => {
+  await setFontScale();
+  await tearDown();
+});
 
 describe('A row offers the gestures of its kind and state', () => {
   test('A proposed subcategory with items offers accept, edit and merge', async () => {
@@ -210,6 +224,86 @@ describe('A gesture writes to the server, then asks for a sync', () => {
       ['PATCH', '/api/content-types/video_guide', { status: 'active' }],
     ]);
     expect(app.server.requests).toHaveLength(syncsBefore + 1);
+  });
+
+  test('A category just created is on the shelves before the sync', async () => {
+    await setPhone(402);
+    const app = await showShelves({ content: { categories: [aCategory(2, 'Cuisine')] } });
+    const roots = () =>
+      shelves()
+        .getAllByTestId('category')
+        .map(({ props }) => String(props.accessibilityLabel).split(', ')[0]);
+    const create = async (id: number, name: string) => {
+      const sync = app.server.hold();
+      app.server.answer(sync.answer);
+      app.writes.answer(writeAnswers.created(aCategory(id, name)));
+      await openNew();
+      await type('Nom', name);
+      await pressAction();
+      return sync;
+    };
+
+    const first = await create(12, 'Jardin');
+    expect(roots()).toEqual(['Cuisine', 'Jardin']);
+    // Its menu is the one it will have, greyed: a long press never opens an empty one.
+    expect(actionsOf(row('Jardin'))).toContain('Modifier…');
+    expect(menuDisabledLabelled('Jardin')).toEqual(actionsOf(row('Jardin')));
+    expect(menuDisabledLabelled('Cuisine')).toEqual([]);
+    await chooseAction(row('Jardin'), 'Modifier…');
+    expect(app.pathname()).toBe('/library');
+    // The server's order is arranged from what the copy holds: one category.
+    expect(shelves().queryByRole('button', { name: 'Organiser' })).toBeNull();
+    expect(actionsOf(row('Cuisine'))).toContain('Modifier…');
+    first.release(answers.page(lastPage({ categories: [aCategory(12, 'Jardin')] }, 'T3')));
+    await settle();
+    expect(roots()).toEqual(['Cuisine', 'Jardin']);
+    expect(actionsOf(row('Jardin'))).toContain('Modifier…');
+    expect(menuDisabledLabelled('Jardin')).toEqual([]);
+
+    // Deleted elsewhere before the app asked.
+    const second = await create(13, 'Balcon');
+    expect(roots()).toEqual(['Balcon', 'Cuisine', 'Jardin']);
+    second.release(answers.page(lastPage({}, 'T4')));
+    await settle();
+    expect(roots()).toEqual(['Cuisine', 'Jardin']);
+
+    // The one that was held is not kept either.
+    await app.syncs({ deletedCategories: [12] }, 'T5');
+    expect(roots()).toEqual(['Cuisine']);
+  });
+
+  test('one created while a sync runs waits for the next one, and for the network', async () => {
+    await setPhone(402);
+    const app = await showShelves({ content: { categories: [aCategory(2, 'Cuisine')] } });
+    const [running, next] = [app.server.hold(), app.server.hold()];
+    app.server.answer(running.answer, next.answer);
+    await act(async () => void app.engine.sync());
+    app.writes.answer(writeAnswers.created(aCategory(12, 'Jardin')));
+    await openNew();
+    await type('Nom', 'Jardin');
+    await pressAction();
+
+    // It had read the server before.
+    running.release(answers.page(lastPage({}, 'T3')));
+    await settle();
+    expect(row('Jardin')).toBeVisible();
+    next.release(answers.noAnswer());
+    await settle();
+    expect(row('Jardin')).toBeVisible();
+
+    // Nor does one cut by the background end anything.
+    await app.syncs({ deletedCategories: [99] }, 'T3');
+    app.writes.answer(writeAnswers.created(aCategory(13, 'Balcon')));
+    app.server.answer(answers.never());
+    await openNew();
+    await type('Nom', 'Balcon');
+    await pressAction();
+    await act(async () => app.engine.cancel());
+    await settle();
+    expect(row('Balcon')).toBeVisible();
+
+    await app.syncs({}, 'T4');
+    expect(shelves().queryByRole('button', { name: /^(Jardin|Balcon), / })).toBeNull();
   });
 
   test('The copy is unchanged until the sync applies the change', async () => {

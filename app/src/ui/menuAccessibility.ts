@@ -10,7 +10,7 @@ export type SpokenAction = Pick<MenuAction, 'key' | 'title' | 'onPress' | 'disab
  * outputs, so that every gesture is reached without the long press. A disabled action is listed
  * and does nothing, as in the menu.
  */
-export function menuAccessibility(actions: readonly SpokenAction[]): {
+export function menuAccessibility(actions: readonly SpokenAction[] = []): {
   accessibilityActions: AccessibilityActionInfo[];
   onAccessibilityAction: (event: AccessibilityActionEvent) => void;
 } {

@@ -77,7 +77,12 @@ export function useClassificationActions() {
     newCategory,
     newType: () => router.navigate('/type/new'),
     arrange,
-    categoryActions: (category: Category, tree: CategoryNode[]): RowAction[] =>
+    /** `onDeleted`: once the server deleted it, for the page of the category. */
+    categoryActions: (
+      category: Category,
+      tree: CategoryNode[],
+      onDeleted?: () => void,
+    ): RowAction[] =>
       bind(categoryActions(category, tree, pending), {
         // At once, without confirmation: accepting is reversible (E2).
         accept: async () =>
@@ -88,12 +93,19 @@ export function useClassificationActions() {
         edit: () =>
           router.navigate({ pathname: '/category/[id]', params: { id: String(category.id) } }),
         move: () =>
-          router.navigate({ pathname: '/move/[id]', params: { id: String(category.id) } }),
+          router.navigate({
+            pathname: '/category/[id]',
+            params: { id: String(category.id), tab: 'place' },
+          }),
         newSubcategory: () => newCategory(category.id),
         merge: () => mergeSheet('category', String(category.id)),
         delete: async () => {
           if (await confirm(deleteConfirmation(category.name))) {
-            reportOutcome(await writes.deleteCategory(category.id), 'category');
+            const outcome = await writes.deleteCategory(category.id);
+            reportOutcome(outcome, 'category');
+            if (outcome.kind === 'done' || outcome.kind === 'gone') {
+              onDeleted?.();
+            }
           }
         },
       }),

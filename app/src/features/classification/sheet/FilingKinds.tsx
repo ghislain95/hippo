@@ -21,6 +21,8 @@ export const EDGE = 2;
 type Props = {
   /** What the draft holds of each. */
   values: Record<FilingKind, string>;
+  /** The draft holds two categories at least. */
+  several: boolean;
   open: FilingKind;
   onOpen: (kind: FilingKind) => void;
   /** Another kind would empty the field, whose text a creation may still need. */
@@ -31,7 +33,7 @@ type Props = {
  * The three kinds with their value (filing-sheet design D6), the open one with an edge of ink: side by
  * side, each on one line; one under the other at the accessibility sizes, nothing being cut.
  */
-export function FilingKinds({ values, open, onOpen, disabled }: Props) {
+export function FilingKinds({ values, several, open, onOpen, disabled }: Props) {
   const theme = useTheme();
   const large = useAccessibilityTextSize();
   return (
@@ -41,11 +43,12 @@ export function FilingKinds({ values, open, onOpen, disabled }: Props) {
     >
       {FILING_KINDS.map((kind) => {
         const selected = kind === open;
+        const name = filingTexts[kind === 'category' && several ? 'categories' : kind];
         return (
           <Pressable
             key={kind}
             accessibilityRole="button"
-            accessibilityLabel={rowLabel([filingTexts[kind], values[kind]])}
+            accessibilityLabel={rowLabel([name, values[kind]])}
             accessibilityState={{ selected, disabled }}
             disabled={disabled}
             onPress={() => onOpen(kind)}
@@ -63,7 +66,7 @@ export function FilingKinds({ values, open, onOpen, disabled }: Props) {
             ]}
           >
             <ThemedText size="caption" color="textMuted">
-              {filingTexts[kind]}
+              {name}
             </ThemedText>
             <ThemedText size="callout" weight="semibold" numberOfLines={large ? undefined : 1}>
               {values[kind]}

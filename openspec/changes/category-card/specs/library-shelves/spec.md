@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: A category just created lands where it lives
-When a category is created from the shelves, those above it SHALL be unfolded, the shelves brought to its tile or its row when it is out of sight, and the header of the card SHALL leave the card, shrink and land there, in the colour and with the icon of the category, in less than 600 ms. It SHALL hold nothing: the category is there, read by VoiceOver and answering a touch, before it lands, and it MUST NOT take a touch nor be read. Nothing SHALL fly with reduced motion, nor when the place is not seen: during a search, over another screen than the shelves, or when the card was closed before the answer (RG-51, RG-131, RG-132, ADR-0051).
+When a category is created from the shelves, those above it SHALL be unfolded, the shelves brought to its tile or its row when it is out of sight or under the message that says where it is, and the header of the card SHALL leave the card, shrink and land there, in the colour and with the icon of the category, in less than 600 ms. It SHALL hold nothing: the category is there, read by VoiceOver and answering a touch, before it lands, and it MUST NOT take a touch nor be read. Nothing SHALL fly with reduced motion, nor while a screen reader runs, nor when the place is not seen: during a search, over another screen than the shelves, or when the card was closed before the answer (RG-51, RG-131, RG-132, ADR-0051).
 
 #### Scenario: The header lands on the tile of a new root
 - **GIVEN** the shelves with Cuisine and Tech
@@ -19,7 +19,7 @@ When a category is created from the shelves, those above it SHALL be unfolded, t
 - **THEN** its page opens, and nothing is left of the header
 
 #### Scenario: Nothing flies where the place is not seen
-- **GIVEN** in turn iOS set to reduce motion, a text searched on the shelves, the page of Voyages, and a card closed before the answer
+- **GIVEN** in turn iOS set to reduce motion, VoiceOver on, a text searched on the shelves, the page of Voyages, and a card closed before the answer
 - **WHEN** a category is created
 - **THEN** nothing flies, and the category is at its place once the shelves are shown
 

@@ -1,3 +1,6 @@
+import type { RefObject } from 'react';
+import type { ViewInstance } from 'react-native';
+
 import type { CategoryRowProps } from '@/features/classification/tree/CategoryTree';
 import { menuTitle, rowLabel } from '@/features/classification/tree/labels';
 import type { CategoryNode } from '@/features/offline/categoryTree';
@@ -15,6 +18,8 @@ export type CategoryGestures = {
   toggle: (category: CategoryNode) => void;
   /** Its long press. */
   actionsOf: (category: CategoryNode) => MenuAction[];
+  /** Where its tile or its row is told, for one just created. */
+  refOf: (category: CategoryNode) => RefObject<ViewInstance | null> | undefined;
 };
 
 /**
@@ -25,9 +30,10 @@ export function categoryControl(
   row: CategoryRowProps,
   category: CategoryNode,
   place: string | null,
-  { open, toggle, actionsOf }: CategoryGestures,
+  { open, toggle, actionsOf, refOf }: CategoryGestures,
 ) {
   return {
+    ref: refOf(category),
     testID: 'category',
     label: rowLabel([row.name, place, row.badge?.toLowerCase(), itemCount(row.count)]),
     menuTitle: menuTitle(category, 'Proposée'),

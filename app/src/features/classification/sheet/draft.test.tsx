@@ -32,6 +32,7 @@ import {
   cancel,
   category,
   check,
+  chips,
   CUISINE,
   DEV,
   fiche,
@@ -43,12 +44,14 @@ import {
   MAISON,
   move,
   openKind,
+  plusOf,
   openSheet,
   pressReturn,
   save,
   showFiche,
   shownFiling,
   showSheet,
+  takeOut,
   type,
   typeText,
 } from './__fixtures__/filingSheet';
@@ -65,6 +68,15 @@ afterEach(async () => {
 });
 
 describe('One button writes what changed, and nothing before', () => {
+  test('The button names all that the item goes to', async () => {
+    await showSheet(anItemIn(IA));
+
+    await check('Infra');
+    expect(button('Ranger dans IA et Infra')).toBeVisible();
+    await check('Dev');
+    expect(button('Ranger dans IA et 2 autres')).toBeVisible();
+  });
+
   test('Only what changed is written', async () => {
     const item = anItemIn(DEV);
     const app = await showSheet(item);
@@ -119,7 +131,7 @@ describe('One button writes what changed, and nothing before', () => {
     await giveType('Tuto');
     await giveType('Astuce');
 
-    await save('Ranger dans IA');
+    await save('Ranger dans IA et Infra');
 
     expect(patches(app)).toEqual([]);
     expect(toastText()).toBeNull();
@@ -178,7 +190,7 @@ describe('One button writes what changed, and nothing before', () => {
     await pressReturn();
     const free = busyCopy(app);
 
-    await press(button('Ranger dans IA'));
+    await press(button('Ranger dans IA et Cuisine'));
 
     expect((await app.queue.pending()).map(({ body }) => body)).toEqual([
       filed(IA, CUISINE),
@@ -222,7 +234,8 @@ describe('While the button writes, the draft is what it writes', () => {
 
     // At once, before anything shows it.
     await move('Maison');
-    await check('Infra', 'Cuisine');
+    await check('Infra');
+    await takeOut('Cuisine');
     await chooseAction(category('Infra'), 'Ajouter');
     await giveType('Tuto');
     await openKind('Tags');
@@ -238,6 +251,21 @@ describe('While the button writes, the draft is what it writes', () => {
     expect(patches(app)).toEqual([filed(CUISINE)]);
     expect(app.pathname()).toBe(`/item/${item.id}`);
     expect(toastText()).toBe('Rangé dans Cuisine.');
+  });
+
+  test('nor taken out by its cross, inactive once it lasts', async () => {
+    const app = await showSheet(anItemIn(DEV, [INFRA]), { tags });
+    await move('Cuisine');
+    const free = busyCopy(app);
+    await press(button('Ranger dans Cuisine et Infra'));
+
+    await takeOut('Infra');
+    expect(chips()).toEqual(['Cuisine principale', 'Infra']);
+    await settle();
+    expect(button('Retirer Infra')).toBeDisabled();
+    expect(plusOf(category('Infra'))).toBeDisabled();
+    await free();
+    expect(patches(app)).toEqual([filed(CUISINE, INFRA)]);
   });
 
   test('when it lasts, the choices and the button are shown inactive', async () => {
@@ -313,7 +341,7 @@ describe('The sheet starts from the last filing', () => {
     await openSheet();
     expect(shownFiling()).toEqual([['Cuisine'], []]);
     await check('Dev');
-    await press(button('Ranger dans Cuisine'));
+    await press(button('Ranger dans Cuisine et Dev'));
     await free();
 
     // The second one took the place of the first, which was still waiting.
@@ -385,8 +413,19 @@ describe('The draft follows what leaves the copy', () => {
     await move('Cuisine');
     await check('Infra', 'Dev');
 
+    await app.syncs({ deletedCategories: [CUISINE] }, 'T3');
+    await save('Ranger dans Infra et Dev');
+
+    expect(patches(app)).toEqual([filed(INFRA, DEV)]);
+  });
+
+  test('one after the other too, whatever its place', async () => {
+    const app = await showSheet(anItemIn(IA));
+    await move('Cuisine');
+    await check('Infra', 'Dev');
+
     await app.syncs({ deletedCategories: [INFRA] }, 'T3');
-    expect(kindValues()[0]).toBe('Catégorie, Cuisine, Dev');
+    expect(kindValues()[0]).toBe('Catégories, Cuisine, Dev');
     // Its main one now: the first of the others takes its place.
     await app.syncs({ deletedCategories: [CUISINE] }, 'T4');
     expect(kindValues()[0]).toBe('Catégorie, Dev');
@@ -408,7 +447,7 @@ describe('The draft follows what leaves the copy', () => {
 
   test('a draft emptied by hand stays in À trier when a category goes', async () => {
     const app = await showSheet(anItemIn(IA));
-    await check('IA');
+    await takeOut('IA');
 
     await app.syncs({ deletedCategories: [CUISINE] }, 'T3');
     await save('Mettre dans À trier');
@@ -423,7 +462,7 @@ describe('The draft follows what leaves the copy', () => {
     await check('Cuisine');
 
     await app.syncs({ items: [moved], deletedCategories: [IA] }, 'T3');
-    await save('Ranger dans Infra');
+    await save('Ranger dans Infra et Cuisine');
 
     expect(patches(app)).toEqual([filed(INFRA, CUISINE)]);
   });
@@ -545,7 +584,7 @@ describe('A filing is said and can be undone', () => {
 
   test('an item put in À trier is said, and undone', async () => {
     const app = await showSheet(anItemIn(DEV));
-    await check('Dev');
+    await takeOut('Dev');
     await save('Mettre dans À trier');
     expect(toastText()).toBe('Dans À trier.');
 
@@ -646,7 +685,7 @@ describe('A filing is said and can be undone', () => {
     await settle();
 
     await check('Dev');
-    await save('Ranger dans IA');
+    await save('Ranger dans IA et 2 autres');
 
     expect(patches(app)).toEqual([filed(IA, INFRA, DEV)]);
     expect(fiche().getByText('Aussi dans Dev, Infra')).toBeVisible();
@@ -671,7 +710,7 @@ describe('A filing is said and can be undone', () => {
     const usual = 34 + tokens.sizes.tabBar + sm;
     /** On the fiche, which has none: over its bar, then over the offer and its gap. */
     const onFiche = 34 + 52 + sm + 44 + sm;
-    await press(button('Ranger dans IA'));
+    await press(button('Ranger dans IA et Dev'));
 
     // From its first image.
     expect(toastText()).toBe('Rangé dans IA.');

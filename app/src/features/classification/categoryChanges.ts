@@ -1,4 +1,4 @@
-// What the category sheet sends (explore design D10). Pure.
+// What the card of a category sends (explore design D10, category-card design D2). Pure.
 import type { components } from '@/api/schema.gen';
 import {
   flattenTree,

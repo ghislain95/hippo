@@ -74,6 +74,10 @@ export const movements = {
   turn: { duration: 200, curve: OUT },
   /** A large surface. */
   sheet: { duration: 420, curve: [0.32, 0.72, 0, 1] },
+  /** The rows that make room for the one that goes past them (`MakesWay`): with it, and there before it. */
+  makeWay: { duration: 300, curve: [0.32, 0.72, 0, 1] },
+  /** The header of the card of a new category, which goes to its place and fades there (`landingOf`). */
+  land: { duration: 560, curve: [0.77, 0, 0.175, 1] },
   /**
    * The water of « Plonger » that clears when one goes back to its surface: seen behind a page that is
    * there after the time of a leap, it holds nothing. As the swell, or all of it would be over at once.
@@ -160,6 +164,12 @@ function onCurve([x1, y1, x2, y2]: Curve, asked: 'time' | 'way', part: number): 
 export function whenOf(name: Movement, part: number): number {
   const { duration, curve } = movement(name);
   return duration * onCurve(curve, 'time', part);
+}
+
+/** How much of its way a movement has left, `ms` after its start: from 1 to 0. */
+export function leftAt(name: Movement, ms: number): number {
+  const { duration, curve } = movement(name);
+  return ms >= duration ? 0 : 1 - onCurve(curve, 'way', ms / duration);
 }
 
 /**
@@ -257,6 +267,23 @@ export function entranceOf(
  */
 export function riseOf(from: number): CSSAnimationProperties {
   const { duration, curve } = movement('enter');
+  return {
+    animationName: {
+      from: { transform: [{ translateY: from }] },
+      to: { transform: [{ translateY: 0 }] },
+    },
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...curve),
+    animationFillMode: 'backwards',
+  };
+}
+
+/**
+ * What was `from` points lower a moment ago (higher when negative) and is already laid out at its new
+ * place: it goes there from the old one (`MakesWay`). Never with reduced motion: the caller leaves it out.
+ */
+export function comingFrom(name: Movement, from: number): CSSAnimationProperties {
+  const { duration, curve } = movement(name);
   return {
     animationName: {
       from: { transform: [{ translateY: from }] },
@@ -561,6 +588,49 @@ export const tideOf = (way: number): CSSAnimationProperties => rideOf('tide', wa
  * not have ended. Never with reduced motion.
  */
 export const ebbOf = (way: number): CSSAnimationProperties => rideOf('ebb', 0, way);
+
+type Box = { x: number; y: number; width: number; height: number };
+
+/** From when the header that lands starts to fade: 98 % of its way is done by then. */
+const LANDS_AT = '86%';
+
+/**
+ * The header of a card that shrinks from one place of the window to another (category-card design D11): its
+ * ground takes the shape of the place, its icon goes with it and keeps its own, and both fade together at
+ * the end. `iconScale`: what is left of the icon once there. Each is laid out where it leaves from, and
+ * turns around its middle. Never with reduced motion: nothing flies.
+ */
+export function landingOf(
+  from: Box,
+  to: Box,
+  iconScale: number,
+): Record<'ground' | 'icon' | 'fade', CSSAnimationProperties> {
+  const { duration, curve } = movement('land');
+  const way = [
+    { translateX: to.x + to.width / 2 - (from.x + from.width / 2) },
+    { translateY: to.y + to.height / 2 - (from.y + from.height / 2) },
+  ];
+  const [scaleX, scaleY] = [to.width / from.width, to.height / from.height];
+  const goes = (transform: object[], still: object[]): CSSAnimationProperties => ({
+    animationName: {
+      from: { transform: [{ translateX: 0 }, { translateY: 0 }, ...still] },
+      to: { transform: [...way, ...transform] },
+    } as CSSAnimationProperties['animationName'],
+    animationDuration: duration,
+    animationTimingFunction: cubicBezier(...curve),
+    animationFillMode: 'forwards',
+  });
+  return {
+    ground: goes([{ scaleX }, { scaleY }], [{ scaleX: 1 }, { scaleY: 1 }]),
+    icon: goes([{ scale: iconScale }], [{ scale: 1 }]),
+    fade: {
+      animationName: { from: { opacity: 1 }, [LANDS_AT]: { opacity: 1 }, to: { opacity: 0 } },
+      animationDuration: duration,
+      animationTimingFunction: 'linear',
+      animationFillMode: 'forwards',
+    },
+  };
+}
 
 /** How far beyond each edge of the window the middle of the mascot is, at the ends of its way, in points. */
 const SAIL = 110;

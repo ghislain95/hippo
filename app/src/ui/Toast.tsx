@@ -8,7 +8,14 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { AccessibilityInfo, Animated, Pressable, StyleSheet, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Animated,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { useTabsHidden } from './tabBar';
@@ -156,6 +163,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       </BackContext.Provider>
     </ShowContext.Provider>
   );
+}
+
+/** The height of a line, in sizes of its text, as iOS draws it. */
+const LINE = 1.2;
+
+/** How high a message of two lines is, for what must not be under it: few are longer. */
+export function useToastHeight(): number {
+  const { sizes, spacing, textSizes } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  return Math.max(sizes.target, 2 * LINE * textSizes.callout * fontScale + 2 * spacing.xs);
 }
 
 type ViewProps = {

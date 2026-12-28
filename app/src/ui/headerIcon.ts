@@ -49,13 +49,15 @@ type Menu = {
   /** « ⋯ » by default. */
   icon?: IconName;
   colour?: string;
+  /** Written above its lines. */
+  title?: string;
   actions: (MenuLine | MenuGroup)[];
 };
 
 /** The menu of a native bar, the same kind of item. */
 export function headerMenu(
   theme: Theme,
-  { label, icon = 'ellipsis', colour = theme.colors.text, actions }: Menu,
+  { label, icon = 'ellipsis', colour = theme.colors.text, title, actions }: Menu,
 ): NativeStackHeaderItemMenu {
   return {
     type: 'menu',
@@ -65,6 +67,7 @@ export function headerMenu(
     tintColor: colour,
     sharesBackground: true,
     menu: {
+      title,
       items: actions.map((line) =>
         'actions' in line
           ? { type: 'submenu', label: line.title, items: line.actions.map(menuAction) }

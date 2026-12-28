@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Icon, type IconName } from './Icon';
 import { ThemedText } from './ThemedText';
 import { useAccessibilityTextSize } from './textScale';
+import type { ColorName } from './theme/theme';
 import { useTheme } from './theme/useTheme';
 
 export type SegmentOption<T extends string> = {
@@ -21,6 +22,8 @@ type Props<T extends string> = {
   onChange: (value: T) => void;
   /** Muted, and does nothing (a capture being kept). */
   disabled?: boolean;
+  /** The track, that of a choice on a surface by default: on the page itself, `soft` is seen. */
+  track?: ColorName;
 };
 
 /**
@@ -34,6 +37,7 @@ export function ChoiceSegment<T extends string>({
   selected,
   onChange,
   disabled = false,
+  track = 'background',
 }: Props<T>) {
   const theme = useTheme();
   const { fontScale } = useWindowDimensions();
@@ -52,7 +56,7 @@ export function ChoiceSegment<T extends string>({
           gap: theme.spacing.xxs,
           padding: theme.spacing.xxs,
           borderRadius: theme.radius.control,
-          backgroundColor: theme.colors.background,
+          backgroundColor: theme.colors[track],
         },
       ]}
     >

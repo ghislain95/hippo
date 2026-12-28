@@ -4,7 +4,12 @@
 import { act, fireEvent, screen, within } from 'expo-router/testing-library';
 import { Dimensions, StyleSheet } from 'react-native';
 
-import { check, move, save } from '@/features/classification/sheet/__fixtures__/filingSheet';
+import {
+  check,
+  move,
+  save,
+  takeOut,
+} from '@/features/classification/sheet/__fixtures__/filingSheet';
 import { pressUndo, toastBottom, toastText } from '@/features/edition/__fixtures__/edition';
 import { aCategory, anItem, type Item } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
@@ -200,7 +205,7 @@ describe('A card passed goes to its category, shown once it received one', () =>
     await showAll();
     await chooseAction(itemRow('Helm'), 'Corriger…');
     await settle();
-    await check('Kubernetes');
+    await takeOut('Kubernetes');
     await save();
     await settle();
     await showCards();

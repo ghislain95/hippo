@@ -13,13 +13,19 @@ import {
   startingContentTypes,
 } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import { categoryIconIn, press, scrollCommands, settle, within } from '@/testing/renderApp';
+import {
+  categoryIconIn,
+  chooseAction,
+  press,
+  scrollCommands,
+  settle,
+  within,
+} from '@/testing/renderApp';
 
 import { patches } from '../__fixtures__/followedItem';
 import {
   announcements,
   anItemIn,
-  boxOf,
   button,
   category,
   CUISINE,
@@ -37,6 +43,7 @@ import {
   MAISON,
   move,
   openKind,
+  plusOf,
   openSheet,
   pressReturn,
   save,
@@ -105,15 +112,15 @@ describe('The field finds what exists', () => {
 
     // Taken out from there, it leaves the main place to none: that is said.
     await typeText('menage');
-    await press(boxOf(category('Ménage')));
+    await chooseAction(category('Ménage'), 'Retirer');
     expect(announced.mock.calls).toEqual([["Sans catégorie, l'élément est dans À trier."]]);
   });
 
-  test('the box of one found adds it, and shows it in its place too', async () => {
+  test('the plus of one found adds it, and shows it in its place too', async () => {
     await showSheet(anItemIn(CUISINE), { categories });
     await typeText('menage');
 
-    await press(boxOf(category('Ménage')));
+    await press(plusOf(category('Ménage')));
 
     expect(typed()).toBe('');
     expect(shownFiling()).toEqual([['Cuisine'], ['Ménage']]);

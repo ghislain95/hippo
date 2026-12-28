@@ -1,7 +1,15 @@
 // How « Ranger » is laid out (filing-sheet design D6): its kinds and its field over the list, its
 // button at the bottom, all of it in what scrolls at the accessibility sizes. On the real engine of
 // Reanimated, for what moves.
-import { AccessibilityInfo, Animated, View, type ViewProps } from 'react-native';
+import {
+  AccessibilityInfo,
+  Animated,
+  DeviceEventEmitter,
+  ScrollView,
+  TextInput,
+  View,
+  type ViewProps,
+} from 'react-native';
 
 import { givenAnimation, resetReducedMotion } from '@/testing/motion';
 // What moves here, before the app, whose test library puts the mock of Reanimated back for what is
@@ -9,10 +17,11 @@ import { givenAnimation, resetReducedMotion } from '@/testing/motion';
 import '@/ui/motion/Entrance';
 import '@/ui/motion/Rise';
 
-import { fireEvent, screen } from 'expo-router/testing-library';
+import { act, fireEvent, screen } from 'expo-router/testing-library';
 import { setFontScale } from '@/features/library/__fixtures__/entries';
 import { aCategory } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
+import { writeAnswers } from '@/testing/fakeWrites';
 import {
   allTexts,
   moveKeyboard,
@@ -20,11 +29,13 @@ import {
   scrollCommands,
   setHeaderHeight,
   setSafeArea,
+  settle,
   styleOf,
   within,
 } from '@/testing/renderApp';
 import tokens from '@/ui/theme/tokens.json';
 
+import * as card from '../__fixtures__/categoryCard';
 import { patches } from '../__fixtures__/followedItem';
 import {
   anItemIn,
@@ -44,6 +55,7 @@ import {
   openKind,
   save,
   showSheet,
+  takeOut,
   typeText,
   unfold,
 } from './__fixtures__/filingSheet';
@@ -60,6 +72,13 @@ const room = () => {
   const { paddingTop, paddingBottom } = styleOf(screen.getByTestId('filing-content'));
   return { top: Number(paddingTop), bottom: Number(paddingBottom) };
 };
+/** The keyboard is there, as iOS tells it once it is. */
+const showKeyboard = () =>
+  act(async () => {
+    DeviceEventEmitter.emit('keyboardDidShow', {
+      endCoordinates: { screenX: 0, screenY: 538, width: 402, height: 336 },
+    });
+  });
 const layOut = (testID: string, height: number) =>
   fireEvent(screen.getByTestId(testID), 'layout', {
     nativeEvent: { layout: { x: 0, y: 0, width: 402, height } },
@@ -86,12 +105,17 @@ describe('The sheet is usable with the keyboard', () => {
 
     // The kinds and the field are over the list, after it, and the list starts under them.
     expect(screen.getByTestId('filing-head').parent).toBe(scroll().parent);
-    for (const over of [kind('Catégorie'), field(), button('Ranger dans Rayon 01')]) {
+    for (const over of [
+      kind('Catégorie'),
+      button('Retirer Rayon 01'),
+      field(),
+      button('Ranger dans Rayon 01'),
+    ]) {
       expect(list().queryByLabelText(String(over.props.accessibilityLabel))).toBeNull();
     }
-    // Below its fade: at rest, the first line is as readable as the others.
+    // Well below its fade: at rest, the first line is as readable as the others.
     const fade = screen.getByTestId('filing-head-fade', { includeHiddenElements: true });
-    expect(room().top).toBe(140 + Number(styleOf(fade).height));
+    expect(room().top).toBe(140 + Number(styleOf(fade).height) + spacing.lg);
     // As high as the button, above the home indicator, which iOS keeps by itself.
     expect(room().bottom).toBe(56 + spacing.lg);
     // What scrolls is shown between the two.
@@ -106,8 +130,9 @@ describe('The sheet is usable with the keyboard', () => {
   test('before it is laid out, the list has nearly its place', async () => {
     await showSheet(anItemIn(1), { categories: THIRTY });
 
-    expect(room().top).toBeGreaterThan(110);
-    expect(room().top).toBeLessThan(160);
+    // The kinds, a line of chips, the field.
+    expect(room().top).toBeGreaterThan(110 + 62);
+    expect(room().top).toBeLessThan(160 + 62);
   });
 
   test('it has one height: a keyboard over half a sheet leaves no list', async () => {
@@ -145,7 +170,12 @@ describe('The sheet is usable with the keyboard', () => {
   test('every target is 44 points', async () => {
     await showSheet(anItemIn(1), { categories: THIRTY });
 
-    for (const control of [kind('Catégorie'), kind('Type'), kind('Tags')]) {
+    for (const control of [
+      kind('Catégorie'),
+      kind('Type'),
+      kind('Tags'),
+      button('Nouvelle catégorie'),
+    ]) {
       expect(Number(styleOf(control).minHeight)).toBeGreaterThanOrEqual(sizes.target);
     }
     expect(Number(styleOf(field()).minHeight)).toBeGreaterThanOrEqual(sizes.target);
@@ -241,6 +271,132 @@ describe('A category chosen in what the field finds is shown in its place', () =
   });
 });
 
+describe('The chips take their room over the list', () => {
+  const HEAD = 70 + 200;
+  const LINE = 52;
+  /** The sheet laid out, its list scrolled to `y`. */
+  const scrolledTo = async (y: number) => {
+    await setHeaderHeight(70);
+    await layOut('filing-head', HEAD);
+    await fireEvent.scroll(scroll(), { nativeEvent: { contentOffset: { x: 0, y } } });
+    scrollCommands();
+  };
+
+  test('A row touched does not move when the chips take a line', async () => {
+    await showSheet(anItemIn(1), { categories: THIRTY });
+    await scrolledTo(300);
+    const before = room().top;
+
+    await check('Rayon 05', 'Rayon 06');
+    await layOut('filing-head', HEAD + LINE);
+    expect(room().top).toBe(before + LINE);
+    expect(scrollCommands()).toEqual([{ y: 300 + LINE, animated: false }]);
+
+    // Nor when they give it back.
+    await check('Rayon 05', 'Rayon 06');
+    await layOut('filing-head', HEAD);
+    expect(scrollCommands()).toEqual([{ y: 300, animated: false }]);
+  });
+
+  test('never above its top', async () => {
+    await showSheet(anItemIn(1, [5, 6]), { categories: THIRTY });
+    await scrolledTo(-70);
+
+    await takeOut('Rayon 05');
+    await layOut('filing-head', HEAD - LINE);
+
+    expect(scrollCommands()).toEqual([{ y: -70, animated: false }]);
+  });
+
+  test('what is found starts under the head, whatever room the chips leave', async () => {
+    await showSheet(anItemIn(1), { categories: THIRTY });
+    await scrolledTo(300);
+
+    await typeText('rayon');
+    expect(scrollCommands()).toEqual([{ y: -70, animated: false }]);
+    await layOut('filing-head', HEAD - LINE);
+    await typeText('');
+    await layOut('filing-head', HEAD);
+
+    expect(scrollCommands()).toEqual([{ y: -70, animated: false }]);
+  });
+
+  test('one found is shown under the chips, back with it', async () => {
+    await showSheet(anItemIn(1), { categories: THIRTY });
+    await scrolledTo(0);
+    await typeText('rayon 20');
+    await layOut('filing-head', HEAD - LINE);
+    scrollCommands();
+
+    await move('Rayon 20');
+    scrollCommands();
+    await layOut('filing-head', HEAD);
+
+    // Placed again, now that the head has its height.
+    expect(scrollCommands()).toHaveLength(1);
+    await check('Rayon 05');
+    await layOut('filing-head', HEAD + LINE);
+    expect(scrollCommands()).toMatchObject([{ animated: false }]);
+  });
+
+  test('before they are laid out, the list has nearly its place', async () => {
+    await showSheet(anItemIn(1), { categories: THIRTY });
+    const withChips = room().top;
+
+    await openKind('Tags');
+
+    expect(withChips - room().top).toBe(sizes.chip + spacing.md);
+  });
+
+  test('a chip is low, and its cross still 44 points, over its name alone', async () => {
+    await showSheet(anItemIn(1, [5]), { categories: THIRTY });
+
+    const [chip] = screen.getAllByTestId('filing-chip');
+    expect(styleOf(chip!).minHeight).toBe(34);
+    expect(styleOf(chip!).overflow).toBeUndefined();
+    const cross = styleOf(button('Retirer Rayon 01'));
+    expect(cross).toMatchObject({ width: sizes.target, height: sizes.target });
+    // It takes no height of its own, and what it takes from the name is out of its frame.
+    expect(Number(cross.marginVertical) * 2 + sizes.target).toBe(sizes.chip);
+    expect(Number(cross.marginLeft)).toBeLessThan(0);
+    // The crosses of two lines never meet: a line every 44 points.
+    const { rowGap } = styleOf(screen.getByTestId('filing-chips'));
+    expect(Number(rowGap) + sizes.chip).toBe(sizes.target);
+    expect(within(chip!).getByText('principale')).toBeVisible();
+  });
+
+  test('the keyboard of a card over the sheet moves nothing in it', async () => {
+    await showSheet(anItemIn(1), { categories: THIRTY });
+    await press(button('Nouvelle catégorie'));
+    await settle();
+    const field = { measureInWindow: () => undefined };
+    jest
+      .spyOn(TextInput.State, 'currentlyFocusedInput')
+      .mockReturnValue(
+        field as unknown as ReturnType<typeof TextInput.State.currentlyFocusedInput>,
+      );
+    // What a field is brought in sight in: React Native's jest setup answers for every list.
+    const { getNativeScrollRef: asked } = (
+      ScrollView as unknown as { prototype: { getNativeScrollRef: jest.Mock } }
+    ).prototype;
+    asked.mockClear();
+
+    await showKeyboard();
+    expect(asked).not.toHaveBeenCalled();
+
+    // Its own field, it does.
+    await press(button('Annuler'));
+    await settle();
+    asked.mockClear();
+    await showKeyboard();
+    expect(asked).toHaveBeenCalled();
+    // The module of React Native keeps it from one test to the next.
+    await act(async () => {
+      DeviceEventEmitter.emit('keyboardDidHide', {});
+    });
+  });
+});
+
 describe('At the accessibility sizes', () => {
   test('At the largest text sizes everything scrolls', async () => {
     await setFontScale(3.571);
@@ -253,6 +409,12 @@ describe('At the accessibility sizes', () => {
     );
     expect(styleOf(kinds[0]!.parent!).flexDirection).toBe('column');
     expect(list().getByLabelText('Chercher ou créer')).toBeVisible();
+    // « Nouvelle » is under the field, on its own line.
+    const more = list().getByRole('button', { name: 'Nouvelle catégorie' });
+    expect(styleOf(more.parent!).flexDirection).toBe('column');
+    expect(within(more.parent!).getByLabelText('Chercher ou créer')).toBeVisible();
+    // The chips are under the kinds, one of them alone.
+    expect(within(list().getByTestId('filing-chips')).getByText('Dev')).toBeVisible();
     expect(room()).toEqual({ top: spacing.sm, bottom: spacing.lg });
 
     await move('Cuisine');
@@ -300,7 +462,7 @@ describe('What moves', () => {
 
   test('With reduced motion the sheet does not move', async () => {
     jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(true);
-    await showSheet(anItemIn(CUISINE), { categories: DEEP });
+    const app = await showSheet(anItemIn(CUISINE), { categories: DEEP });
     const timing = jest.spyOn(Animated, 'timing');
 
     await unfold('Tech');
@@ -315,6 +477,17 @@ describe('What moves', () => {
     expect(JSON.stringify(opened)).not.toContain('transform');
     await press(kind('Catégorie'));
     await check('Maison');
-    expect(button('Ranger dans Cuisine')).toBeVisible();
+    expect(button('Ranger dans Cuisine et Maison')).toBeVisible();
+
+    // And a category created.
+    app.writes.answer(writeAnswers.created(aCategory(40, 'Jardinage', { parent_id: CUISINE })));
+    await press(button('Nouvelle catégorie'));
+    await settle();
+    await card.type('Nom', 'Jardinage');
+    await card.pressAction();
+    expect(category('Jardinage').props.accessibilityState.checked).toBe(true);
+    expect(timing).not.toHaveBeenCalled();
+    expect(givenAnimation(screen.getByTestId('filing-bar'))).toBeNull();
+    expect(screen.queryByTestId('category-flight', { includeHiddenElements: true })).toBeNull();
   });
 });

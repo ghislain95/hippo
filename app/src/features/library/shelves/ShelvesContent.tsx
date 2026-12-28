@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { useMemo, useRef } from 'react';
+import { useWindowDimensions, type TextInstance, type ViewInstance } from 'react-native';
 
+import { useAwaitedCategories } from '@/features/classification/awaitedCategories';
 import { rowLabel } from '@/features/classification/tree/labels';
 import { typesProposal } from '@/features/classification/tree/proposals';
 import { ShelfRow } from '@/features/classification/tree/ShelfRow';
@@ -22,7 +23,6 @@ import { useShoppingList } from '@/features/offline/useShoppingList';
 import { shoppingRows } from '@/features/shopping/rows';
 import { leftToBuy, listTexts } from '@/features/shopping/texts';
 import type { MenuAction } from '@/ui/ContextMenu';
-import { CreationRow } from '@/ui/CreationRow';
 import { Icon } from '@/ui/Icon';
 import { itemCount } from '@/ui/itemCount';
 import { useAccessibilityTextSize } from '@/ui/textScale';
@@ -35,10 +35,13 @@ import { CategoryRows } from './CategoryRows';
 import { CategoryTiles } from './CategoryTiles';
 import { columnsFor } from './columnsFor';
 import { ShelfPart } from './ElasticShelves';
+import { FoldAll } from './FoldAll';
+import { LandingPlace } from './LandingPlace';
 import { ShelfSection } from './ShelfSection';
 import { DIVE, Shore } from './Shore';
 import { TagList } from './TagList';
 import { TypeList } from './TypeList';
+import type { useLandingPlace } from './useLandingPlace';
 import type { Shelves } from './useShelves';
 
 type Props = {
@@ -50,6 +53,8 @@ type Props = {
   seaRead: boolean;
   onSeaRead: () => void;
   onOpen: (scope: ListScope) => void;
+  /** The category just created, and where it is told. */
+  landing: ReturnType<typeof useLandingPlace>;
 };
 
 /** « 1 type », « 7 types »: read by VoiceOver, the number alone is drawn. */
@@ -83,14 +88,26 @@ function menuOf(actions: RowAction[]): MenuAction[] {
  * types and the tags (RG-131), then the sea. A touch unfolds a tile or a row, or opens its list; a long
  * press, its management gestures. Each block is a `ShelfPart`, which a fast scroll moves with the others.
  */
-export function ShelvesContent({ shelves, folding, actions, seaRead, onSeaRead, onOpen }: Props) {
+export function ShelvesContent({
+  shelves,
+  folding,
+  actions,
+  seaRead,
+  onSeaRead,
+  onOpen,
+  landing,
+}: Props) {
   const reducedMotion = useReducedMotion();
   const router = useRouter();
   const openingOf = useListOpening();
   const toBuy = useToBuy();
   const { width, fontScale } = useWindowDimensions();
   const large = useAccessibilityTextSize();
-  const { counts, dives, categories, types, tags } = shelves;
+  const { counts, dives, types, tags } = shelves;
+  // One just created is there before the sync brings it, its gestures greyed until then.
+  const { tree: categories, awaited } = useAwaitedCategories(shelves.categories);
+  const headingPlace = useRef<ViewInstance>(null);
+  const headingTitle = useRef<TextInstance>(null);
   const { unfolded, toggle, foldCategories } = folding;
   const carried = tags.filter((tag) => tag.item_count > 0);
 
@@ -104,15 +121,23 @@ export function ShelvesContent({ shelves, folding, actions, seaRead, onSeaRead, 
     open: (category) => onOpen(pageOf(category)),
     openingOf: (category) => openingOf(pageOf(category)),
     toggle: ({ id }) => toggle(categoryKey(id)),
-    actionsOf: (category) => menuOf(actions.categoryActions(category, categories)),
+    actionsOf: (category) => {
+      const menu = menuOf(actions.categoryActions(category, categories));
+      // The same lines: nothing of its tile is mounted when the sync brings it, and iOS has no way to
+      // open no menu (`LinkPreviewNativeView.swift`).
+      return awaited.has(category.id) ? menu.map((line) => ({ ...line, disabled: true })) : menu;
+    },
+    refOf: landing.refOf,
   };
 
   const heading = (
     <CategoriesHeading
-      foldable={rows.some((row) => row.unfolded)}
-      onFold={foldCategories}
+      ref={headingPlace}
+      title={headingTitle}
+      onNew={() => actions.newCategory()}
       onArrange={
-        flattenTree(categories).length < 2
+        // Those the copy holds: the others have no place to be given yet.
+        flattenTree(shelves.categories).length < 2
           ? undefined
           : () => actions.arrange(unfoldedCategories(unfolded))
       }
@@ -120,14 +145,7 @@ export function ShelvesContent({ shelves, folding, actions, seaRead, onSeaRead, 
     />
   );
   // Rows at the accessibility text sizes: a tile would leave its name no room.
-  const inTiles = !large && rows.length > 0;
-  const creation = (
-    <CreationRow
-      label="Nouvelle catégorie"
-      first={inTiles || rows.length === 0}
-      onPress={() => actions.newCategory()}
-    />
-  );
+  const inTiles = !large;
 
   return (
     <>
@@ -159,27 +177,28 @@ export function ShelvesContent({ shelves, folding, actions, seaRead, onSeaRead, 
           />
         </ShelfSection>
       </ShelfPart>
-      {inTiles ? (
-        <>
-          <CategoryTiles
-            heading={heading}
-            rows={rows}
-            columns={columnsFor(width, fontScale)}
-            gestures={gestures}
-            reducedMotion={reducedMotion}
-          />
-          <ShelfPart>
-            <ShelfSection>{creation}</ShelfSection>
-          </ShelfPart>
-        </>
+      {rows.length === 0 ? (
+        <ShelfPart>{heading}</ShelfPart>
+      ) : inTiles ? (
+        <CategoryTiles
+          heading={heading}
+          rows={rows}
+          columns={columnsFor(width, fontScale)}
+          gestures={gestures}
+          reducedMotion={reducedMotion}
+        />
       ) : (
         <ShelfPart>
           <ShelfSection heading={heading}>
             <CategoryRows rows={rows} gestures={gestures} reducedMotion={reducedMotion} />
-            {creation}
           </ShelfSection>
         </ShelfPart>
       )}
+      {rows.some((row) => row.unfolded) ? (
+        <ShelfPart>
+          <FoldAll heading={headingPlace} title={headingTitle} onFold={foldCategories} />
+        </ShelfPart>
+      ) : null}
       {types.length + carried.length === 0 ? null : (
         <ShelfPart>
           <ShelfSection>
@@ -237,6 +256,13 @@ export function ShelvesContent({ shelves, folding, actions, seaRead, onSeaRead, 
         </ShelfPart>
       )}
       {dives ? <Shore count={counts.all} held={!seaRead} onRead={onSeaRead} onDive={dive} /> : null}
+      {/* Last: React gives the ref of what is above it first, in the same drawing. */}
+      <LandingPlace
+        lands={landing.lands}
+        place={landing.place}
+        seenRef={landing.seen}
+        toldRef={landing.told}
+      />
     </>
   );
 }

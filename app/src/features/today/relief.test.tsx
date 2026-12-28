@@ -105,7 +105,7 @@ const SHELVES = [
   ...TILES(2),
   ['tile-panel', 'row'],
   ...TILES(7),
-  ['group', 'row'],
+  // The types and the tags: what creates a category has no surface.
   ['group', 'row'],
 ];
 

@@ -16,7 +16,7 @@ import {
   tipExample,
   tutorialFiche,
 } from '@/features/fiche/__fixtures__/fiche';
-import { check, giveType, save } from '@/features/classification/sheet/__fixtures__/filingSheet';
+import { giveType, save, takeOut } from '@/features/classification/sheet/__fixtures__/filingSheet';
 import { toastBottom, toastText } from '@/features/edition/__fixtures__/edition';
 import {
   aCategory,
@@ -639,7 +639,7 @@ describe('A fiche opened from a card of the review can be settled there', () => 
     await layOut(screen.getByTestId('fiche-footer'), 44);
     await press(screen.getByRole('button', { name: /^Ranger, / }));
     await settle();
-    await check('Cuisine');
+    await takeOut('Cuisine');
     await save('Mettre dans À trier');
 
     // The bar, then « Reprendre » with its gap; no room for the tabs, which are not there.

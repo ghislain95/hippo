@@ -87,7 +87,7 @@ const gone: Record<Subject, string> = {
 };
 
 const taken: Record<Subject, string | null> = {
-  // Said under the name field of the category sheet.
+  // Said under the name, in the card of the category.
   category: null,
   type: 'Un autre type porte déjà ce nom.',
   tag: 'Ce tag existe déjà. Pour réunir les deux, fusionne-les.',

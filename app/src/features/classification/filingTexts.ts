@@ -10,8 +10,10 @@ export const filingTexts = {
   type: 'Type',
   cancel: 'Annuler',
   main: 'Principale',
+  /** The same, after its name in its chip. */
+  mainChip: 'principale',
   makeMain: 'En principale',
-  /** The box of the main category, as VoiceOver reads it. */
+  /** The main category, as VoiceOver reads its row. */
   mainLabel: 'catégorie principale',
   unsorted: "Sans catégorie, l'élément est dans À trier.",
   noCategory: 'Aucune catégorie.',
@@ -23,26 +25,26 @@ export const filingTexts = {
   /** « Annuler », once a category it would bring back is gone. */
   notUndone: "Une de ces catégories n'existe plus. L'élément reste où il est.",
   category: 'Catégorie',
+  /** As soon as there are two. */
+  categories: 'Catégories',
   tags: 'Tags',
   /** A kind without any value. */
   none: 'Aucun',
   toSort: 'À trier',
   field: 'Chercher ou créer',
   /** What the two touches of a category do, above the tree. */
-  touches: "Touche un nom pour y ranger l'élément, la case pour l'y mettre aussi.",
+  touches: 'Touche un nom pour la principale, + pour en ajouter une.',
   add: 'Ajouter',
   takeOut: 'Retirer',
   unfold: 'Déplier',
   fold: 'Replier',
   tagsHelp: '5 tags au plus. Écrits en minuscules, avec des tirets.',
   existingTags: 'Tags existants',
-  where: 'Où la mettre ?',
   firstLevel: 'Premier niveau',
-  /** Every category, for one that is not offered. */
-  elsewhere: 'Ailleurs…',
-  placeTitle: 'Emplacement',
+  /** Beside the field, then as VoiceOver reads it. */
+  newShort: 'Nouvelle',
+  newCategory: 'Nouvelle catégorie',
   /** The name goes to the AI, whatever is in it (RG-12, RG-52). */
-  categoryRead: "L'IA lira ce nom pour ranger tes éléments.",
   typeRead: "Ses fiches seront génériques. L'IA lira ce nom pour le reconnaître.",
   offline: `Pas de réseau${NO_BREAK_SPACE}: tu peux ranger dans ce qui existe. Créer demande le serveur.`,
   /** A category created in the sheet, as VoiceOver reads it. */
@@ -56,22 +58,29 @@ export const notFound = {
   tags: 'Aucun tag de ce nom.',
 } as const;
 
-/** The button of the sheet: where the item goes, `main` being its name. */
-export function saveLabel(main: string | null, wasToSort: boolean): string {
-  if (main !== null) {
-    return `Ranger dans ${main}`;
+/** Beyond the chips shown, or the names of the button: « et 2 autres ». */
+export function othersCounted(count: number): string {
+  return `et ${count} autre${count > 1 ? 's' : ''}`;
+}
+
+/** The button of the sheet: all that the item goes to, the names of its categories, the main one first. */
+export function saveLabel(names: readonly string[], wasToSort: boolean): string {
+  const [main, ...others] = names;
+  if (main === undefined) {
+    return wasToSort ? 'Garder dans À trier' : 'Mettre dans À trier';
   }
-  return wasToSort ? 'Garder dans À trier' : 'Mettre dans À trier';
+  const [other] = others;
+  return [
+    `Ranger dans ${main}`,
+    ...(other === undefined
+      ? []
+      : [others.length === 1 ? `et ${other}` : othersCounted(others.length)]),
+  ].join(' ');
 }
 
 /** « Créer « spring-boot » ». */
 export function createLabel(name: string): string {
   return `Créer «${NO_BREAK_SPACE}${name}${NO_BREAK_SPACE}»`;
-}
-
-/** Where a new category goes: « Dans Tech › Dev », by the path of the one above it. */
-export function placeText(path: string | null): string {
-  return path === null ? filingTexts.firstLevel : `Dans ${path}`;
 }
 
 /** What was created and the item is not given. */
@@ -84,16 +93,16 @@ export function typeCreated(name: string): string {
   return `Type ${name} créé`;
 }
 
-/** The ✕ of a chosen tag, as VoiceOver reads it. */
+/** The ✕ of a chosen tag, or of a category, as VoiceOver reads it. */
 export function takeOutLabel(name: string): string {
   return `Retirer ${name}`;
 }
 
-/** A tag of the draft added or taken out, as VoiceOver is told. */
+/** A tag of the draft added, a tag or a category taken out, as VoiceOver is told. */
 export function tagAdded(name: string): string {
   return `${name} ajouté`;
 }
-export function tagTakenOut(name: string): string {
+export function takenOut(name: string): string {
   return `${name} retiré`;
 }
 

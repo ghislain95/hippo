@@ -26,8 +26,6 @@ type Props = {
   actions?: MenuAction[];
 };
 
-const NO_ACTION: MenuAction[] = [];
-
 /** A row to check by a touch anywhere on it: an ingredient of the sheet, a row of the list. */
 export function CheckRow({
   checked,
@@ -38,7 +36,7 @@ export function CheckRow({
   listed = false,
   first,
   onPress,
-  actions = NO_ACTION,
+  actions,
 }: Props) {
   const theme = useTheme();
   const large = useAccessibilityTextSize();

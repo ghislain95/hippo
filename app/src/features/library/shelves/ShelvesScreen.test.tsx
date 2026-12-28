@@ -1,6 +1,6 @@
 // The first screen of the library, its shelves (library-shelves), on the app's real routes.
 import { act, isHiddenFromAccessibility, screen } from 'expo-router/testing-library';
-import { AccessibilityInfo, Animated } from 'react-native';
+import { AccessibilityInfo, Animated, View, type ViewProps } from 'react-native';
 
 import * as bandTitle from '@/features/library/BandTitle';
 import { setFontScale, setPhone, SHOWN } from '@/features/library/__fixtures__/entries';
@@ -140,7 +140,7 @@ describe('The library opens on its shelves', () => {
       ...['1', 'À lire', '0', 'En cours', '0', 'Épinglés', '0', 'À trier'],
       ...['Tous les éléments', '1', 'Plonger dans ta mémoire', 'Liste de courses', '0'],
       ...['Catégories', 'Organiser'],
-      ...['Cuisine', '0', 'Tech', '1', 'Nouvelle catégorie'],
+      ...['Cuisine', '0', 'Tech', '1'],
       ...['Types', '1', 'Tags', '1'],
       HELP,
       ...SEA,
@@ -307,8 +307,6 @@ describe.each(SHOWN)('Categories are folded and unfold in place, %s', (_, scale)
     await unfold('Tech');
     expect(isUnfolded('Tech')).toBe(false);
     expect(names()).toEqual(['Cuisine', 'Tech']);
-    const shown = texts();
-    expect(shown[shown.lastIndexOf('Tech') + 2]).toBe('Nouvelle catégorie');
     expect(app.pathname()).toBe('/library');
     expect(scrollCommands()).toEqual([]);
   });
@@ -316,31 +314,26 @@ describe.each(SHOWN)('Categories are folded and unfold in place, %s', (_, scale)
   test('Nothing above the touched row changes', async () => {
     await showShelves({ content: { categories: [CUISINE, TECH, DEV] } });
     const heading = () => shelves().getByTestId('categories-heading');
-    /** What gives the heading its height: everything it lays out, seen or not. */
     const layout = () => ({
       style: styleOf(heading()),
-      texts: allTexts(heading()).map((text) => [textOf(text), styleOf(text).fontSize]),
-      // Unseen is not enough: taken out of the layout, the button would move the rows.
-      removed: heading().queryAll((node) => styleOf(node).display === 'none').length,
+      read: within(heading())
+        .getAllByRole('button')
+        .map(({ props }) => String(props.accessibilityLabel)),
+      // Nothing keeps a room there for what is not offered.
+      nodes: heading().queryAll(() => true).length,
     });
     const before = layout();
+    expect(before.read).toEqual(['Organiser', 'Nouvelle catégorie']);
     expect(shelves().queryByRole('button', { name: 'Tout replier' })).toBeNull();
-    // iOS reads this prop alone: a button not offered is not read.
-    const unread = () =>
-      heading().queryAll((node) => node.props.accessibilityElementsHidden === true);
-    expect(unread().flatMap((node) => allTexts(node).map(textOf))).toEqual(['Tout replier']);
 
     await unfold('Tech');
 
-    expect(unread()).toEqual([]);
-    expect(
-      within(heading())
-        .getAllByRole('button')
-        .map((shown) => textOf(allTexts(shown)[0]!)),
-    ).toEqual(['Tout replier', 'Organiser']);
     expect(layout()).toEqual(before);
-    expect(before.removed).toBe(0);
-    expect(before.style.minHeight).toBe(tokens.sizes.target);
+    expect(within(heading()).queryByText('Tout replier')).toBeNull();
+    // Under all the categories.
+    const shown = texts();
+    expect(shown.indexOf('Tout replier')).toBe(shown.lastIndexOf('Dev') + 2);
+    expect(Number(styleOf(button('Tout replier')).minHeight)).toBeGreaterThanOrEqual(44);
   });
 
   test('« Organiser » waits for the answer of a management write', async () => {
@@ -497,6 +490,43 @@ describe.each(SHOWN)('Unfolded categories last while the app runs, %s', (_, scal
     await unfold('Tech');
     expect(isUnfolded('Dev')).toBe(false);
     expect(names()).toEqual(['Maison', 'Tech', 'Tout Tech', 'Dev']);
+  });
+
+  test('Tout replier leaves the eye on the categories', async () => {
+    const focused = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation();
+    const forty = Array.from({ length: 40 }, (_, id) =>
+      aCategory(id + 20, `Sous ${id + 20}`, { parent_id: 9 }),
+    );
+    await showShelves({ content: { categories: [TECH, ...forty] } });
+    await setHeaderHeight(116);
+    let headingAt = -500;
+    jest
+      .spyOn(
+        (View as unknown as { prototype: { getBoundingClientRect: () => object } }).prototype,
+        'getBoundingClientRect',
+      )
+      .mockImplementation(function (this: { props: ViewProps }) {
+        const y = this.props.testID === 'categories-heading' ? headingAt : 0;
+        return { x: 0, y, width: 402, height: 44 };
+      });
+    await unfold('Tech');
+    await scrollTo(900);
+    scrollCommands();
+
+    focused.mockClear();
+    await press(button('Tout replier'));
+    // Right under the bar, at once: what was under the finger is gone.
+    expect(scrollCommands()).toEqual([{ y: 900 - 500 - 116 - tokens.spacing.sm, animated: false }]);
+
+    // It leaves with what it folds: VoiceOver goes to the heading.
+    await settle();
+    expect(focused.mock.calls.map(([, event]) => event)).toEqual(['focus']);
+    expect(focused.mock.calls[0]![0]).toMatchObject({ props: { accessibilityRole: 'header' } });
+
+    headingAt = 300;
+    await unfold('Tech');
+    await press(button('Tout replier'));
+    expect(scrollCommands()).toEqual([]);
   });
 
   test('a category unfolded inside a folded one leaves nothing to fold', async () => {
@@ -1310,6 +1340,26 @@ describe.each(SHOWN)(
       await showShelves({ content: {} });
       expect(button('Nouvelle catégorie')).toBeVisible();
       expect(shelves().queryByText(HELP)).toBeNull();
+    });
+
+    test('Nouvelle catégorie opens the creation sheet', async () => {
+      const app = await showShelves({ content: {} });
+      const creates = shelves().getAllByRole('button', { name: 'Nouvelle catégorie' });
+      expect(creates).toHaveLength(1);
+      const [plus] = creates;
+      expect(
+        within(shelves().getByTestId('categories-heading')).getByRole('button', {
+          name: 'Nouvelle catégorie',
+        }),
+      ).toBe(plus);
+      expect(styleOf(plus!)).toMatchObject({ minWidth: 44, minHeight: 44 });
+      expect(shelves().queryByText('Nouvelle catégorie')).toBeNull();
+
+      await press(plus!);
+
+      expect(app.pathname()).toBe('/category/new');
+      expect(headerTitles()).toContain('Nouvelle catégorie');
+      expect(screen.getByRole('button', { name: 'Premier niveau', selected: true })).toBeVisible();
     });
 
     test('every row and tag gives the context menu a flat style', async () => {

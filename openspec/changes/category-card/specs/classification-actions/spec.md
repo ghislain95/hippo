@@ -71,7 +71,7 @@
 - **THEN** « Pas de réseau. Créer et modifier demandent le serveur. » was visible, « Pas de réseau » is said, the card stays open with « Jardin », and nothing is sent once the network is back
 
 ### Requirement: The card shows the category in its place in the tree
-« Où la mettre » SHALL show « Premier niveau », then the whole tree, unfolded. Right under the place chosen SHALL stand the category itself, as a row in its colour, with its icon, its name as it is typed (« Ta catégorie » while it is blank) and « Nouvelle », or « Ici » for one that exists. Touching a row SHALL choose that place, and the row of the category slide under it, at once with reduced motion; nothing SHALL be sent. The tree SHALL open with that row in sight. « Chercher dans tes catégories » SHALL find a place as the field of « Ranger » does, each with where it is, the place chosen staying first; choosing one SHALL empty the field, close the keyboard, and show the category in its place. The tree SHALL follow the copy, and so SHALL the place until one is touched. A place that is no longer one, gone from the copy or gone below the category, MUST NOT be replaced by another: the button SHALL read « Choisis où la mettre » and send nothing until a row is touched. Only the rows near what is seen SHALL be drawn, and typing a name MUST NOT draw the others again (RG-51, RG-73, RG-74, RG-132).
+« Où la mettre » SHALL show « Premier niveau », then the whole tree, unfolded. Right under the place chosen SHALL stand the category itself, as a row in its colour, with its icon, its name as it is typed (« Ta catégorie » while it is blank) and « Nouvelle », or « Ici » for one that exists. Touching a row SHALL choose that place, and the row of the category slide under it, at once with reduced motion; nothing SHALL be sent. The tree SHALL open with that row in sight. « Chercher dans tes catégories » SHALL find a place as the field of « Ranger » does, each with where it is, the place chosen staying first with the category under it; choosing one SHALL empty the field, close the keyboard, and show the category in its place. The tree SHALL follow the copy, and so SHALL the place until one is touched. A place that is no longer one, gone from the copy or gone below the category, MUST NOT be replaced by another: the button SHALL read « Choisis où la mettre » and send nothing until a row is touched. Only the rows near what is seen SHALL be drawn, and typing a name MUST NOT draw the others again (RG-51, RG-73, RG-74, RG-132).
 
 #### Scenario: The category goes under the place touched, at any level
 - **GIVEN** a copy holding Tech, Dev under it, Java & Spring under Dev, and Maison
@@ -86,7 +86,7 @@
 #### Scenario: A place is found by its name
 - **GIVEN** a copy holding Maison and Ménage under it, and the card of a new category, its keyboard up
 - **WHEN** « menage » is typed in « Chercher dans tes catégories », and the row found touched
-- **THEN** it was shown with « Maison », after « Premier niveau », chosen; the field is then empty, the keyboard closed, and the category under Ménage, in the whole tree
+- **THEN** it was shown with « Maison », after « Premier niveau », chosen, and the category under it; the field is then empty, the keyboard closed, and the category under Ménage, in the whole tree
 
 #### Scenario: A place gone while the card is open is not replaced
 - **GIVEN** the card of a new category, « Tests » typed and Dev touched
@@ -132,12 +132,17 @@
 - **THEN** « Cette catégorie n'existe plus. » is shown and the card is closed
 
 ### Requirement: The card is usable with the keyboard, large texts, VoiceOver and reduced motion
-The header and the tabs SHALL stay above what scrolls, whose end is reachable above the keyboard and above the button. On a window lower than 700 points and at the accessibility text sizes, all of it SHALL scroll, nothing being cut; at these sizes the button SHALL be in the bar of the card, as « Créer » or « Enregistrer », and what keeps it from sending be said under the name. Each target SHALL be 44 points at least. VoiceOver SHALL read two tabs and which one is selected, each place with its path and whether it is chosen, and the row of the category with its name, « nouvelle » or « ici », and where it is; the place it goes to SHALL be announced, the focus staying on what was touched. With reduced motion, nothing in the card SHALL move (RG-51, ADR-0051).
+The header and the tabs SHALL stay above what scrolls, whose end is reachable above the keyboard and above the button; while a place is looked for, the header SHALL leave its room to what is found, the tabs staying, and come back after. On a window lower than 700 points and at the accessibility text sizes, all of it SHALL scroll, nothing being cut; at these sizes the button SHALL be in the bar of the card, as « Créer » or « Enregistrer », and what keeps it from sending be said under the name. Each target SHALL be 44 points at least. VoiceOver SHALL read two tabs and which one is selected, each place with its path and whether it is chosen, and the row of the category with its name, « nouvelle » or « ici », and where it is; the place it goes to SHALL be announced, the focus staying on what was touched. With reduced motion, nothing in the card SHALL move (RG-51, ADR-0051).
 
 #### Scenario: Nothing of the card is hidden by the keyboard nor by the button
 - **GIVEN** the card of a new category on a window of 402 by 874 points, and thirty categories
 - **WHEN** its name takes the keyboard, then loses it
 - **THEN** the room under the list is the height of the keyboard, then the one of the button, and the header and the tabs are outside what scrolls
+
+#### Scenario: The header leaves its room to what is found
+- **GIVEN** the card of a proposed category with a long description, on a window of 402 by 874 points, and thirty categories
+- **WHEN** « Chercher dans tes catégories » takes the keyboard, then loses it
+- **THEN** the tabs alone are over the list, right under the bar, with room for five rows at least above the keyboard, and what was typed is kept; then the header is back
 
 #### Scenario: At the largest text sizes all of the card scrolls
 - **GIVEN** the largest accessibility text size, then the standard one on a window of 375 by 667 points
@@ -157,7 +162,7 @@ The header and the tabs SHALL stay above what scrolls, whose end is reachable ab
 ## MODIFIED Requirements
 
 ### Requirement: A gesture writes to the server, then asks for a sync
-A gesture SHALL write to the server through the management routes, online only, and once the server answered, or failed to, the app SHALL request one sync; the app MUST NOT change its local copy itself, which shows the change once the sync has applied it. One exception: a category just created SHALL be shown at once, as the server answered it, on the shelves without its gestures and in « Ranger », until the copy holds it; the shelves SHALL forget it when the next sync ends without it (RG-56, RG-97, ADR-0018, ADR-0035).
+A gesture SHALL write to the server through the management routes, online only, and once the server answered, or failed to, the app SHALL request one sync; the app MUST NOT change its local copy itself, which shows the change once the sync has applied it. One exception: a category just created SHALL be shown at once, as the server answered it, on the shelves with its gestures disabled and in « Ranger », until the copy holds it; the shelves SHALL forget it when the next sync ends without it (RG-56, RG-97, ADR-0018, ADR-0035).
 
 #### Scenario: Accepting a proposed category writes its status, then syncs
 - **GIVEN** a copy holding the proposed category Kubernetes, id 7
@@ -182,7 +187,7 @@ A gesture SHALL write to the server through the management routes, online only, 
 #### Scenario: A category just created is on the shelves before the sync
 - **GIVEN** the shelves, and a sync that has not answered yet
 - **WHEN** the root Jardin is created, then the sync brings it, then Balcon is created and its sync ends without it
-- **THEN** Jardin is shown once, at its place, before the sync and after it, its long press offering its gestures after it only; Balcon is shown, then gone
+- **THEN** Jardin is shown once, at its place, before the sync and after it, its gestures disabled before it and offered after it; Balcon is shown, then gone
 
 ### Requirement: A category is edited in the same card, that sends only what changed
 « Modifier… » SHALL open the card on « Couleur et icône », to rename, describe, move and recolour a category and to change its icon, starting from the copy; « Enregistrer » SHALL stay disabled while nothing changed, and SHALL send only the members changed, so that a name or description the AI wrote and the user did not touch is never sent back. Once accepted, the card SHALL close and « Enregistré. », or where the category is now when it was moved, be said (RG-52, RG-72, RG-74, RG-130).

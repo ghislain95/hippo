@@ -16,10 +16,12 @@ import {
   headerTitles,
   inLibraryList,
   press,
+  screenText,
   settle,
   styleOf,
   within,
 } from '@/testing/renderApp';
+import { categoryFill } from '@/ui/colour';
 import tokens from '@/ui/theme/tokens.json';
 
 import { patches } from '../__fixtures__/followedItem';
@@ -27,12 +29,12 @@ import {
   announcements,
   anItemIn,
   arrowOf,
-  boxOf,
   button,
   cancel,
   category,
   check,
   checkedLabels,
+  chips,
   CUISINE,
   DEEP,
   DEV,
@@ -54,11 +56,15 @@ import {
   MAISON,
   move,
   nameOf,
+  plusOf,
   save,
   showFiche,
   shownFiling,
   showSheet,
+  symbolsIn,
+  takeOut,
   TECH,
+  typeText,
   TYPES,
   unfold,
 } from './__fixtures__/filingSheet';
@@ -205,10 +211,9 @@ describe('The categories are those of the library, unfolded where the item is', 
   });
 
   test('A proposed category is marked and can be chosen', async () => {
-    const orange = '#BC5805';
     const app = await showSheet(anItemIn(CUISINE), {
       categories: [
-        aCategory(CUISINE, 'Cuisine', { color: orange, display_color: orange }),
+        aCategory(CUISINE, 'Cuisine'),
         aCategory(TECH, 'Kubernetes', { status: 'proposed', proposal_reason: 'Trois éléments.' }),
       ],
     });
@@ -217,11 +222,6 @@ describe('The categories are those of the library, unfolded where the item is', 
     expect(
       list().getByText("Une correction n'est jamais défaite par une réanalyse."),
     ).toBeVisible();
-    expect(styleOf(within(category('Cuisine')).getByTestId('check-circle'))).toMatchObject({
-      // Its shade in the light theme.
-      backgroundColor: '#96562A',
-      borderColor: '#96562A',
-    });
 
     await move('Kubernetes');
     await save('Ranger dans Kubernetes');
@@ -251,11 +251,11 @@ describe('The categories are those of the library, unfolded where the item is', 
   });
 });
 
-describe('One touch moves an item, the box adds a category', () => {
+describe('One touch moves an item, the plus adds a category', () => {
   test('A touch on a name moves the item', async () => {
     await showSheet(anItemIn(IA, [INFRA]));
     expect(
-      list().getByText("Touche un nom pour y ranger l'élément, la case pour l'y mettre aussi."),
+      list().getByText('Touche un nom pour la principale, + pour en ajouter une.'),
     ).toBeVisible();
 
     await move('Cuisine');
@@ -263,8 +263,8 @@ describe('One touch moves an item, the box adds a category', () => {
     expect(within(category('Cuisine')).getByText('Principale')).toBeVisible();
     expect(shownFiling()).toEqual([['Cuisine'], ['Infra']]);
     expect(isChecked('IA')).toBe(false);
-    expect(button('Ranger dans Cuisine')).toBeVisible();
-    expect(kind('Catégorie').props.accessibilityLabel).toBe('Catégorie, Cuisine, Infra');
+    expect(button('Ranger dans Cuisine et Infra')).toBeVisible();
+    expect(kind('Catégorie').props.accessibilityLabel).toBe('Catégories, Cuisine, Infra');
   });
 
   test('A touch on another category of the item exchanges the two', async () => {
@@ -273,7 +273,7 @@ describe('One touch moves an item, the box adds a category', () => {
     await move('Infra');
 
     expect(shownFiling()).toEqual([['Infra'], ['IA']]);
-    expect(button('Ranger dans Infra')).toBeVisible();
+    expect(button('Ranger dans Infra et IA')).toBeVisible();
   });
 
   test('a touch on the main one changes nothing', async () => {
@@ -282,7 +282,7 @@ describe('One touch moves an item, the box adds a category', () => {
     await move('IA');
 
     expect(shownFiling()).toEqual([['IA'], ['Infra']]);
-    await save('Ranger dans IA');
+    await save('Ranger dans IA et Infra');
     expect(patches(app)).toEqual([]);
   });
 
@@ -301,7 +301,7 @@ describe('One touch moves an item, the box adds a category', () => {
     expect(isChecked('Dev')).toBe(false);
   });
 
-  test('its box checks it alone, and leaves it folded', async () => {
+  test('its plus checks it alone, and leaves it folded', async () => {
     const app = await showSheet(anItemIn(CUISINE), { categories: DEEP });
 
     await check('Tech');
@@ -312,17 +312,35 @@ describe('One touch moves an item, the box adds a category', () => {
     });
     expect(isShown('Dev')).toBe(false);
     expect(shownFiling()).toEqual([['Cuisine'], ['Tech']]);
-    await save('Ranger dans Cuisine');
+    await save('Ranger dans Cuisine et Tech');
     expect(patches(app)).toEqual([filed(CUISINE, TECH)]);
   });
 
-  test('The box adds and takes out', async () => {
+  test('The plus adds, the check takes out', async () => {
     await showSheet(anItemIn(IA));
+    const drawn = (name: string) => symbolsIn(plusOf(category(name)));
+    expect(['Infra', 'Dev'].map(drawn)).toEqual([['plus'], ['plus']]);
 
     await check('Infra', 'Dev', 'Infra');
 
     expect(shownFiling()).toEqual([['IA'], ['Dev']]);
     expect(within(category('IA')).getByText('Principale')).toBeVisible();
+    expect(within(category('IA')).queryByTestId('category-plus')).toBeNull();
+    expect(['Infra', 'Dev'].map(drawn)).toEqual([['plus'], ['checkmark']]);
+  });
+
+  test('its plus, then its check, are in the colour of the category', async () => {
+    const orange = { color: '#BC5805', display_color: '#BC5805' };
+    await showSheet(anItemIn(IA), {
+      categories: [aCategory(IA, 'IA'), aCategory(CUISINE, 'Cuisine', orange)],
+    });
+    const circle = () => styleOf(within(category('Cuisine')).getByTestId('check-circle'));
+    // Its shade in the light theme.
+    expect(circle()).toMatchObject({ backgroundColor: 'transparent', borderColor: '#96562A' });
+
+    await check('Cuisine');
+
+    expect(circle()).toMatchObject({ backgroundColor: '#96562A', borderColor: '#96562A' });
   });
 
   test('Taking out the main category makes the first of the others the main one', async () => {
@@ -336,20 +354,22 @@ describe('One touch moves an item, the box adds a category', () => {
       ],
     });
 
-    await check('Cuisine', 'IA');
+    await check('Cuisine');
+    await takeOut('IA');
 
     expect(shownFiling()[0]).toEqual(['Dev']);
-    await save('Ranger dans Dev');
+    expect(chips()).toEqual(['Dev principale', 'Maison', 'Cuisine']);
+    await save('Ranger dans Dev et 2 autres');
     expect(patches(app)).toEqual([filed(20, MAISON, CUISINE)]);
   });
 
   test('An item taken out of everything goes to À trier', async () => {
     const app = await showSheet(anItemIn(IA));
     const announced = announcements();
-    expect(list().queryByText(UNSORTED)).toBeNull();
+    expect(screen.queryByText(UNSORTED)).toBeNull();
 
-    await check('IA');
-    expect(list().getByText(UNSORTED)).toBeVisible();
+    await takeOut('IA');
+    expect(screen.getByText(UNSORTED)).toBeVisible();
     expect(announced.mock.calls).toEqual([[UNSORTED]]);
     expect(kind('Catégorie').props.accessibilityLabel).toBe('Catégorie, À trier');
     await save('Mettre dans À trier');
@@ -358,15 +378,15 @@ describe('One touch moves an item, the box adds a category', () => {
     expect(fiche().getByText('À trier')).toBeVisible();
   });
 
-  test('a category checked after that is the main one', async () => {
+  test('a category added after that is the main one', async () => {
     const app = await showSheet(anItemIn(IA));
-    await check('IA');
-    expect(list().getByText(UNSORTED)).toBeVisible();
+    await takeOut('IA');
+    expect(screen.getByText(UNSORTED)).toBeVisible();
 
     await check('Cuisine');
 
     expect(within(category('Cuisine')).getByText('Principale')).toBeVisible();
-    expect(list().queryByText(UNSORTED)).toBeNull();
+    expect(screen.queryByText(UNSORTED)).toBeNull();
     await save('Ranger dans Cuisine');
     expect(patches(app)).toEqual([filed(CUISINE)]);
   });
@@ -393,6 +413,122 @@ describe('One touch moves an item, the box adds a category', () => {
     expect(alertsShown()).toHaveLength(1);
     expect(isChecked('IA')).toBe(true);
   }, 60_000);
+});
+
+describe('Once chosen, what was looked for is over', () => {
+  test('the field stays empty, whatever iOS gives back to it', async () => {
+    await showSheet(anItemIn(IA));
+    await fireEvent(field(), 'focus');
+    await typeText('cuis');
+    await move('Cuisine');
+
+    // The keyboard closes: iOS tells once more the word it was correcting.
+    await fireEvent.changeText(field(), 'cuis');
+    await fireEvent(field(), 'blur');
+    expect(field().props.value).toBe('');
+    expect(isShown('Infra')).toBe(true);
+
+    await fireEvent(field(), 'focus');
+    await typeText('inf');
+    expect(field().props.value).toBe('inf');
+    expect(isShown('Cuisine')).toBe(false);
+  });
+});
+
+describe('The categories of the draft are told in chips', () => {
+  const chip = (name: string) =>
+    screen.getAllByTestId('filing-chip').find((each) => screenText(each).startsWith(name))!;
+
+  test('The chips follow the draft', async () => {
+    await showSheet(anItemIn(IA));
+    expect(chips()).toEqual(['IA principale']);
+    expect(kindValues()[0]).toBe('Catégorie, IA');
+
+    await check('Infra');
+    expect(chips()).toEqual(['IA principale', 'Infra']);
+    expect(kindValues()[0]).toBe('Catégories, IA, Infra');
+    expect(within(kind('Catégorie')).getByText('Catégories')).toBeVisible();
+
+    await move('Cuisine');
+    expect(chips()).toEqual(['Cuisine principale', 'Infra']);
+  });
+
+  test('A cross takes a category out', async () => {
+    await showSheet(anItemIn(IA, [INFRA]));
+    const announced = announcements();
+
+    // Beside its cross: nothing there answers.
+    await fireEvent.press(within(chip('Infra')).getByText('Infra'));
+    expect(chips()).toEqual(['IA principale', 'Infra']);
+    expect(within(chip('Infra')).getAllByRole('button')).toHaveLength(1);
+
+    await takeOut('Infra');
+    expect(chips()).toEqual(['IA principale']);
+    expect(symbolsIn(plusOf(category('Infra')))).toEqual(['plus']);
+    expect(kindValues()[0]).toBe('Catégorie, IA');
+    expect(announced.mock.calls).toEqual([['Infra retiré']]);
+  });
+
+  test('More than three others are counted', async () => {
+    const five = [21, 22, 23, 24, 25];
+    await showSheet(anItemIn(IA, five), {
+      categories: [
+        aCategory(IA, 'IA'),
+        aCategory(TECH, 'Tech'),
+        ...five.map((id) => aCategory(id, `Rayon ${id}`, { parent_id: TECH })),
+      ],
+    });
+
+    expect(chips()).toEqual(['IA principale', 'Rayon 21', 'Rayon 22', 'Rayon 23']);
+    expect(screen.getByText('et 2 autres')).toBeVisible();
+    expect(shownFiling()[1]).toEqual(five.map((id) => `Rayon ${id}`));
+
+    // One more than those shown is named by its number too.
+    await check('Rayon 25');
+    expect(screen.getByText('et 1 autre')).toBeVisible();
+  });
+
+  test('The chips leave their room to what is found', async () => {
+    await showSheet(anItemIn(IA));
+
+    await typeText('cui');
+    expect(chips()).toEqual([]);
+    expect(screen.queryByText(UNSORTED)).toBeNull();
+    await typeText('');
+
+    expect(chips()).toEqual(['IA principale']);
+  });
+
+  test('they are those of « Catégorie » alone', async () => {
+    await showSheet(anItemIn(null));
+    expect(screen.getByText(UNSORTED)).toBeVisible();
+
+    await press(kind('Type'));
+
+    expect(screen.queryByText(UNSORTED)).toBeNull();
+    expect(chips()).toEqual([]);
+  });
+
+  test('the main one has its colour, each its icon and its whole name', async () => {
+    const orange = { color: '#BC5805', display_color: '#BC5805', display_icon: 'cutlery' } as const;
+    const name = 'Un nom qui dépasse largement la largeur de cet iPhone';
+    await showSheet(anItemIn(CUISINE, [MAISON]), {
+      categories: [{ ...aCategory(CUISINE, name), ...orange }, aCategory(MAISON, 'Maison')],
+    });
+    const { fill, on } = categoryFill('#BC5805');
+
+    const main = chip('Un nom');
+    expect(styleOf(main).backgroundColor).toBe(fill);
+    expect(styleOf(within(main).getByText(name)).color).toBe(on);
+    expect(within(main).getByText(name).props.numberOfLines).toBeUndefined();
+    for (const each of [main, chip('Maison')]) {
+      expect(within(each).getByTestId('category-icon')).toBeTruthy();
+      const cross = styleOf(within(each).getByRole('button'));
+      expect(Number(cross.width)).toBeGreaterThanOrEqual(tokens.sizes.target);
+      expect(Number(cross.height)).toBeGreaterThanOrEqual(tokens.sizes.target);
+    }
+    expect(styleOf(main.parent!)).toMatchObject({ flexWrap: 'wrap' });
+  });
 });
 
 describe('VoiceOver reads a category as one element', () => {
@@ -467,19 +603,28 @@ describe('A row has three targets, whatever it holds', () => {
 
     const rows = list().getAllByTestId('category');
     const step = scale === 1 ? tokens.spacing.xl : tokens.spacing.sm;
-    expect(rows.map((row) => styleOf(boxOf(row)).paddingLeft)).toEqual(
+    expect(rows.map((row) => styleOf(nameOf(row)).paddingLeft)).toEqual(
       [0, 1, 2, 3, 4].map((depth) => tokens.spacing.lg + depth * step),
     );
     for (const [index, row] of rows.entries()) {
       expect(within(row).getByText(long(index + 1)).props.numberOfLines).toBeUndefined();
       expect(Number(styleOf(nameOf(row)).minHeight)).toBeGreaterThanOrEqual(target);
+      expect(within(row).queryByTestId('category-arrow')).toEqual(
+        index < 4 ? expect.anything() : null,
+      );
       // Both are as high as the name, beside it.
-      expect(Number(styleOf(boxOf(row)).minWidth)).toBeGreaterThanOrEqual(target);
       if (index < 4) {
         expect(Number(styleOf(arrowOf(row)).width)).toBeGreaterThanOrEqual(target);
+        // The plus is at the very end, after the arrow.
+        const ends = within(row).getAllByTestId(/^category-(name|arrow|plus)$/);
+        expect(ends.map(({ props }) => props.testID)).toEqual([
+          'category-name',
+          'category-arrow',
+          'category-plus',
+        ]);
+        expect(Number(styleOf(plusOf(row)).minWidth)).toBeGreaterThanOrEqual(target);
       }
     }
-    expect(within(rows[4]!).queryByTestId('category-arrow')).toBeNull();
   });
 
   test('ten categories checked among a hundred', async () => {
@@ -496,7 +641,7 @@ describe('A row has three targets, whatever it holds', () => {
     expect(labels()).toHaveLength(100);
     expect(checkedLabels()).toHaveLength(10);
     await move('Rayon 092');
-    await save('Ranger dans Rayon 092');
+    await save('Ranger dans Rayon 092 et 9 autres');
 
     expect(patches(app)).toEqual([filed(92, 2, ...others.slice(0, -1))]);
   }, 60_000);
