@@ -3,10 +3,11 @@ import { useRouter } from 'expo-router';
 import { RowGroup } from '@/ui/RowGroup';
 import { useNow } from '@/ui/useNow';
 
-import { ActionRow } from './ActionRow';
 import { sourceGroups, type NewsChoices, type NewsFeed } from './choices';
+import { EmptyRow } from './EmptyRow';
 import { GENERAL_LOOK } from './looks';
 import { NewsRow } from './NewsRow';
+import { PlusHeading } from './PlusHeading';
 import { feedLabel, newsTexts, sourceCount, spoken, stateText, usersText } from './texts';
 import { TopicIcon } from './TopicIcon';
 
@@ -41,14 +42,17 @@ export function SourcesSide({ choices, editable }: Props) {
 
   return (
     <>
-      <RowGroup footnote={choices.feeds.length === 0 ? newsTexts.noSource : undefined}>
-        <ActionRow
-          label={newsTexts.add}
-          icon="plus"
-          disabled={!editable}
-          onPress={() => router.navigate('/news-feed')}
-        />
-      </RowGroup>
+      <PlusHeading
+        title={newsTexts.yourSources}
+        plus={newsTexts.add}
+        disabled={!editable}
+        onPress={() => router.navigate('/news-feed')}
+      />
+      {choices.feeds.length === 0 ? (
+        <RowGroup>
+          <EmptyRow text={newsTexts.noSourceYet} />
+        </RowGroup>
+      ) : null}
       {failing.length === 0 ? null : (
         <RowGroup title={newsTexts.toWatch}>{rows(failing, true)}</RowGroup>
       )}

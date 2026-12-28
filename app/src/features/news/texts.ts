@@ -39,7 +39,7 @@ export const newsTexts = {
   general: 'Actualité générale',
   news: 'Actualités',
   followed: 'Ce que tu suis',
-  noTopic: 'Tu ne suis aucun thème.',
+  noTopic: 'Tu ne suis aucun thème. Touche + pour en créer un.',
   create: 'Créer un thème',
   perMorning: '10 événements au plus par matin, 1 à 3 par thème selon sa place.',
   proposed: 'Proposés par Hippo',
@@ -52,7 +52,10 @@ export const newsTexts = {
   used: 'Utilisées par tes thèmes',
   unused: 'Sans thème',
   cutGroup: 'Coupées',
+  yourSources: 'Tes sources',
   noSource: "Tu n'as aucune source.",
+  /** Under the title that has the plus. */
+  noSourceYet: "Tu n'as aucune source. Touche + pour en ajouter une.",
   add: 'Ajouter une source',
   opensSource: 'Ouvre la source',
 

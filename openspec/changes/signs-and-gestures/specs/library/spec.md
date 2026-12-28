@@ -143,6 +143,11 @@ An action MAY take the row out of its list (« À lire » once read, « Épingl�
 - **WHEN** « Marquer comme lu » is chosen on one of them
 - **THEN** its row is the only one drawn again
 
+#### Scenario: A row gone draws no other
+- **GIVEN** « À lire » with fifty items drawn
+- **WHEN** the second is marked read from its menu
+- **THEN** it leaves the list and none of the forty-nine others is drawn again
+
 ## REMOVED Requirements
 
 ### Requirement: The page of a category offers its gestures

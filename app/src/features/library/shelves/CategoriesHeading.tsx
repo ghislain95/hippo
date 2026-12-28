@@ -1,8 +1,7 @@
 import type { Ref } from 'react';
 import { StyleSheet, View, type TextInstance, type ViewInstance } from 'react-native';
 
-import { Icon } from '@/ui/Icon';
-import { Pressable } from '@/ui/motion/Pressable';
+import { PlusButton } from '@/ui/PlusButton';
 import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -53,30 +52,7 @@ export function CategoriesHeading({
         {onArrange === undefined ? null : (
           <LineButton label="Organiser" disabled={arrangeDisabled} onPress={onArrange} />
         )}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Nouvelle catégorie"
-          drop={null}
-          onPress={onNew}
-          style={({ pressed }) => [
-            styles.new,
-            {
-              minWidth: theme.sizes.target,
-              minHeight: theme.sizes.target,
-              opacity: pressed ? 0.6 : 1,
-            },
-          ]}
-        >
-          <View
-            style={{
-              padding: theme.spacing.sm,
-              borderRadius: theme.radius.pill,
-              backgroundColor: theme.colors.action,
-            }}
-          >
-            <Icon name="plus" size="callout" tintColor={theme.onAction} />
-          </View>
-        </Pressable>
+        <PlusButton label="Nouvelle catégorie" onPress={onNew} />
       </View>
     </View>
   );
@@ -93,9 +69,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     flexWrap: 'wrap',
-  },
-  new: {
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

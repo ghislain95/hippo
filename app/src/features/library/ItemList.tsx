@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactElement } from 'react';
 import {
   RefreshControl,
   StyleSheet,
@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { useItemRunner } from '@/features/item-actions/useItemRunner';
 import { CopyGate } from '@/features/offline/CopyGate';
 import type { CopyGateState } from '@/features/offline/useCopyGate';
 import { useFollowedList } from '@/ui/motion/scroll';
@@ -17,9 +18,10 @@ import { useTheme } from '@/ui/theme/useTheme';
 import { BackToTop } from './BackToTop';
 import { BandTitle } from './BandTitle';
 import { FollowedListContext, type ListAround } from './followedList';
-import { ItemRow } from './ItemRow';
+import { ItemRow, type RowGestures } from './ItemRow';
 import type { ListRow, ShownList } from './useList';
 import { usePullToSync } from './usePullToSync';
+import { useRowFocus } from './useRowFocus';
 
 type Props = {
   list: ShownList;
@@ -70,6 +72,21 @@ export function ItemList({ list, gate, header, empty, of, over, wheel }: Props) 
     },
   }));
   const { q } = list;
+  const runItem = useItemRunner();
+  const focus = useRowFocus(list.rows, of);
+  // One for every row, that never changes: only the rows that changed are drawn again.
+  const gestures = useMemo<RowGestures>(
+    () => ({
+      seen: focus.seen,
+      run: async (id, action) => {
+        focus.acts(id, action.key);
+        if (!(await runItem(id, action, { onUndo: () => focus.undone(id) }))) {
+          focus.failed(id);
+        }
+      },
+    }),
+    [focus, runItem],
+  );
 
   const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     offset.current = event.nativeEvent.contentOffset.y;
@@ -78,13 +95,13 @@ export function ItemList({ list, gate, header, empty, of, over, wheel }: Props) 
     ({ item: row }: { item: ListRow }) => (
       <View style={{ paddingHorizontal: theme.spacing.lg }}>
         {row.band === null ? (
-          <ItemRow entry={row.entry} q={q} first={row.first} last={row.last} />
+          <ItemRow entry={row.entry} q={q} gestures={gestures} first={row.first} last={row.last} />
         ) : (
           <BandTitle band={row.band} />
         )}
       </View>
     ),
-    [theme, q],
+    [theme, q, gestures],
   );
 
   return (

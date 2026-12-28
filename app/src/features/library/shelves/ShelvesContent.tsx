@@ -26,7 +26,6 @@ import type { MenuAction } from '@/ui/ContextMenu';
 import { Icon } from '@/ui/Icon';
 import { itemCount } from '@/ui/itemCount';
 import { useAccessibilityTextSize } from '@/ui/textScale';
-import { ThemedText } from '@/ui/ThemedText';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { CategoriesHeading } from './CategoriesHeading';
@@ -41,6 +40,7 @@ import { ShelfSection } from './ShelfSection';
 import { DIVE, Shore } from './Shore';
 import { TagList } from './TagList';
 import { TypeList } from './TypeList';
+import { TypesRow } from './TypesRow';
 import type { useLandingPlace } from './useLandingPlace';
 import type { Shelves } from './useShelves';
 
@@ -204,8 +204,7 @@ export function ShelvesContent({
           <ShelfSection>
             {types.length === 0 ? null : (
               <>
-                <ShelfRow
-                  name="Types"
+                <TypesRow
                   count={types.length}
                   label={rowLabel(['Types', typesBadge, countOf(types.length, 'type')])}
                   badge={typesBadge}
@@ -213,13 +212,13 @@ export function ShelvesContent({
                   expanded={typesUnfolded}
                   reducedMotion={reducedMotion}
                   onPress={() => toggle('types')}
+                  onNew={actions.newType}
                 />
                 {typesUnfolded ? (
                   <TypeList
                     types={types}
                     actionsOf={(type) => menuOf(actions.typeActions(type, types))}
                     onOpen={({ key, name }) => onOpen({ kind: 'type', id: key, name })}
-                    onNew={actions.newType}
                   />
                 ) : null}
               </>
@@ -245,14 +244,6 @@ export function ShelvesContent({
               </>
             )}
           </ShelfSection>
-        </ShelfPart>
-      )}
-      {/* Every row has gestures: the help line comes with the first one. */}
-      {categories.length + types.length + carried.length === 0 ? null : (
-        <ShelfPart>
-          <ThemedText size="caption" color="textMuted" style={{ textAlign: 'center' }}>
-            Appui long sur une catégorie, un type ou un tag pour le gérer.
-          </ThemedText>
         </ShelfPart>
       )}
       {dives ? <Shore count={counts.all} held={!seaRead} onRead={onSeaRead} onDive={dive} /> : null}

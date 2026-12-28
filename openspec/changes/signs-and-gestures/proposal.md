@@ -1,7 +1,7 @@
 # Proposal
 
 Backlog: E10-21 (epic « Refonte visuelle »), third and last delivery of the usage feedback of 28 December 2026.
-Rules: RG-12, RG-56, RG-57, RG-60, RG-72, RG-74, RG-75, RG-77, RG-78, RG-79, RG-91, RG-92, RG-96, RG-101, RG-102, RG-131, RG-137, RG-148, RG-162 applied; RG-137 completed (the long press in the library) · ADRs: ADR-0018 (the queue of item writes), ADR-0022 (cited by the requirement of the types). No new ADR.
+Rules: RG-12, RG-56, RG-57, RG-60, RG-72, RG-74, RG-75, RG-77, RG-78, RG-79, RG-91, RG-92, RG-96, RG-102, RG-131, RG-148, RG-162 applied; RG-101 and RG-137 completed (the long press in the library) · ADRs: ADR-0018 (the queue of item writes), ADR-0022 (cited by the requirement of the types). No new ADR.
 
 ## Why
 
@@ -52,7 +52,7 @@ None.
 
 ## Decided by Ghislain
 
-28 December 2026: the principles and the seven points above; the plus of « Ta veille » beside the titles, not in the native bar, which has the one of « Capturer »; no swipe in the library. The audit gives the rows of the library « le même menu à l'appui long, avec les mêmes actions »: RG-137, which spoke of « À lire » only, now says it.
+28 December 2026: the principles and the seven points above; the plus of « Ta veille » beside the titles, not in the native bar, which has the one of « Capturer »; no swipe in the library. The audit gives the rows of the library « le même menu à l'appui long, avec les mêmes actions »: RG-137, which spoke of « À lire » only, now says it, and RG-101 for « Ne plus reprendre ».
 
 ## Decided here, to confirm by use
 

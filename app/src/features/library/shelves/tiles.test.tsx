@@ -133,7 +133,6 @@ describe('The library opens on its shelves', () => {
       ...['Catégories', 'Organiser'],
       ...['Cuisine', '0 élément', 'Tech', '1 élément'],
       ...['Types', '1', 'Tags', '1'],
-      'Appui long sur une catégorie, un type ou un tag pour le gérer.',
       ...['1 chose dort là-dessous.', 'Plonger dans ta mémoire'],
     ]);
   });

@@ -4,8 +4,8 @@
 // (`failureReasonOf`), the names of the actions those of the edition's list and of the actions of
 // an item of « À lire » (`itemActionTexts`).
 import { actionTexts } from '@/features/edition/storyActions';
+import { itemActionTexts } from '@/features/item-actions/itemActions';
 import type { GestureAction, GestureKind } from '@/features/offline/useGestures';
-import { itemActionTexts } from '@/features/today/itemActions';
 
 /** A value not known yet, drawn as a dash; VoiceOver reads the session text « en attente ». */
 export const PENDING_VALUE = '–';

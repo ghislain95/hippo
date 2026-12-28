@@ -128,7 +128,7 @@ describe('ficheActions, the menu of a fiche (design D13)', () => {
       key: 'stopResuming',
       title: 'Ne plus reprendre',
       subtitle: null,
-      icon: 'clock.badge.xmark',
+      icon: 'xmark.circle',
       destructive: false,
       disabled: false,
     });

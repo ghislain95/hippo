@@ -46,19 +46,16 @@ export function ListScreen() {
   const content = gate === 'content';
   const { scope } = page;
   const category = list.category?.category;
-  const { menu, pending } = usePageMenu(scope);
+  const { menu, name, pending } = usePageMenu(scope);
 
-  // What the copy gave last: a category it no longer holds keeps its name and its colour.
-  const [last, setLast] = useState<{ name: string; colour: string } | null>(null);
-  if (
-    category !== undefined &&
-    (category.name !== last?.name || category.display_color !== last.colour)
-  ) {
-    setLast({ name: category.name, colour: category.display_color });
+  // What the copy gave last: a category it no longer holds keeps its colour, as its name.
+  const [lastColour, setLastColour] = useState<string | null>(null);
+  if (category !== undefined && category.display_color !== lastColour) {
+    setLastColour(category.display_color);
   }
   const ofCategory = scope.kind === 'category';
-  const title = ofCategory && last !== null ? oneLine(last.name) : scopeTitle(scope);
-  const colour = ofCategory ? (last?.colour ?? scope.colour) : null;
+  const title = name === null ? scopeTitle(scope) : oneLine(name);
+  const colour = ofCategory ? (lastColour ?? scope.colour) : null;
   const colours = colour === null ? undefined : categoryFill(colour);
   const inset = { paddingHorizontal: theme.spacing.lg };
 
@@ -82,7 +79,7 @@ export function ListScreen() {
         wheel={colours?.on}
         over={
           colour === null ? (
-            <ListBar title={title} filterable={content} />
+            <ListBar title={title} filterable={content} menu={menu} />
           ) : (
             <CategoryBar title={title} filterable={content} colour={colour} menu={menu} />
           )
@@ -98,7 +95,7 @@ export function ListScreen() {
               </CategoryHeader>
             ) : null}
             <SyncTop content={content} inset={inset} />
-            {ofCategory && pending ? (
+            {pending ? (
               <View style={inset}>
                 <WritePending pending />
               </View>

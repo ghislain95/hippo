@@ -149,7 +149,7 @@ describe('« Reprendre la lecture » shows the item read last', () => {
     for (const text of written) {
       expect(styleOf(text).color).toBe(ON_PICTURE);
     }
-    expect(iconsIn(ink)).toEqual([{ name: 'clock', tintColor: ON_PICTURE }]);
+    expect(iconsIn(ink)).toEqual([{ name: 'circle.lefthalf.filled', tintColor: ON_PICTURE }]);
     expect(styleOf(title())).toMatchObject({
       fontFamily: tokens.fonts.title,
       fontSize: tokens.titleSizes.subheading,
@@ -346,7 +346,9 @@ describe("The large cards of Aujourd'hui carry their title on their cover", () =
       }
       // Without the ink, in the colours of the theme.
       expect(styleOf(title()).color).toBe(light.text);
-      expect(iconsIn(title().parent!)).toEqual([{ name: 'clock', tintColor: light.accent }]);
+      expect(iconsIn(title().parent!)).toEqual([
+        { name: 'circle.lefthalf.filled', tintColor: light.accent },
+      ]);
       expect(within(card()).getByText(/^Dev › Java/).props.numberOfLines).toBeUndefined();
     }
   });

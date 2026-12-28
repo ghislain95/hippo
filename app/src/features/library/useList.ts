@@ -1,3 +1,4 @@
+import { replaceEqualDeep } from '@tanstack/react-query';
 import { useDeferredValue, useMemo, useState } from 'react';
 
 import { flattenTree, type CategoryRowOfTree } from '@/features/offline/categoryTree';
@@ -115,7 +116,7 @@ export function useList(
       };
     },
     // Of the page read, not of the one typed: it has no text yet at the first letter.
-    { enabled: !results || hasSearch(page) },
+    { enabled: !results || hasSearch(page), share: sharedById },
   );
   // Left: TanStack still gives what it found while the next search is read.
   const [left, setLeft] = useState<Answer | undefined>(undefined);
@@ -148,6 +149,23 @@ export function useList(
       }
     },
   };
+}
+
+/**
+ * The answer, with the entries of the one before that did not change: found by id, as an item that
+ * leaves the list or goes to another band moves all those after it, whose rows would be drawn again
+ * (signs-and-gestures design D6).
+ */
+function sharedById(before: Answer, now: Answer): Answer {
+  const known = new Map(before.entries.map((entry) => [entry.summary.id, entry]));
+  const entries = now.entries.map((entry) => replaceEqualDeep(known.get(entry.summary.id), entry));
+  const same =
+    entries.length === before.entries.length &&
+    entries.every((entry, index) => entry === before.entries[index]);
+  // Once shared, the entries are not compared again by their place.
+  const was = { ...before, entries: null };
+  const rest = replaceEqualDeep(was, { ...now, entries: null });
+  return same && rest === was ? before : { ...rest, entries: same ? before.entries : entries };
 }
 
 /** The items read so far under the titles of their bands; alone during a search. */

@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
+import { cardMenu, itemActions, type ItemAction } from '@/features/item-actions/itemActions';
 import { cardLabel, percentRead } from '@/features/library/itemText';
 import type { LibraryEntry } from '@/features/offline/queries';
 import { placeKept } from '@/features/offline/reading';
@@ -16,7 +17,6 @@ import { useFocusWhen } from '@/ui/useFocusWhen';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { CoverCard } from './CoverCard';
-import { cardMenu, itemActions, type ItemAction } from './itemActions';
 import { FilingLine, NatureLine } from './SmallCard';
 
 type Props = {

@@ -17,10 +17,12 @@ import {
   renderApp,
   settle,
   shareSheetsShown,
+  styleOf,
   within,
   type App,
   type AppOptions,
 } from '@/testing/renderApp';
+import { symbolsOf } from '@/ui/__fixtures__/state';
 
 afterEach(async () => {
   jest.restoreAllMocks();
@@ -121,6 +123,30 @@ describe('The export asks first, then shares the archive', () => {
     await settle();
     await closeShareSheet();
     expect(exportButton()).toBeEnabled();
+  });
+});
+
+describe('The icon of the export', () => {
+  test('The wheel of the export takes the place of the icon', async () => {
+    const app = await showSettings();
+    app.export.answer = exportAnswers.held();
+    const symbols = () => symbolsOf(screen.getByTestId('export-row'));
+    const wheel = () => exportRow().queryByTestId('action-wheel');
+    const width = () => styleOf(exportRow().getByTestId('action-icon')).width;
+    expect([symbols(), wheel()]).toEqual([['square.and.arrow.up'], null]);
+    const place = width();
+    expect(place).toEqual(expect.any(Number));
+
+    await confirmExport();
+    expect(symbols()).toEqual([]);
+    expect(wheel()).toBeOnTheScreen();
+    expect(width()).toBe(place);
+
+    app.export.release(exportAnswers.zip(ARCHIVE));
+    await settle();
+    await closeShareSheet();
+    expect([symbols(), wheel()]).toEqual([['square.and.arrow.up'], null]);
+    expect(width()).toBe(place);
   });
 });
 

@@ -77,7 +77,7 @@ export function useClassificationActions() {
     newCategory,
     newType: () => router.navigate('/type/new'),
     arrange,
-    /** `onDeleted`: once the server deleted it, for the page of the category. */
+    /** `onDeleted`, here and for a type: once the server deleted it, for the list opened on it. */
     categoryActions: (
       category: Category,
       tree: CategoryNode[],
@@ -109,7 +109,7 @@ export function useClassificationActions() {
           }
         },
       }),
-    typeActions: (type: ContentType, types: ContentType[]): RowAction[] =>
+    typeActions: (type: ContentType, types: ContentType[], onDeleted?: () => void): RowAction[] =>
       bind(typeActions(type, types, pending), {
         accept: async () =>
           reportOutcome(
@@ -121,7 +121,11 @@ export function useClassificationActions() {
         merge: () => mergeSheet('type', type.key),
         delete: async () => {
           if (await confirm(typeDeleteConfirmation(type.name))) {
-            reportOutcome(await writes.deleteContentType(type.key), 'type');
+            const outcome = await writes.deleteContentType(type.key);
+            reportOutcome(outcome, 'type');
+            if (outcome.kind === 'done' || outcome.kind === 'gone') {
+              onDeleted?.();
+            }
           }
         },
       }),

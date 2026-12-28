@@ -46,14 +46,14 @@ A local `PlusHeading` (`features/news`): the caption title of `RowGroup`, and `P
 
 ### D6. Cost in a long list
 
-- After a write the copy is read again; TanStack Query keeps the identity of the entries that did not change (`replaceEqualDeep`, `app/node_modules/@tanstack/query-core/src/utils.ts:393`, 5.108.9; `structuralSharing` is never turned off in the app). The memoised rows are then not drawn again; the test counts them. A row whose corners change (its neighbour left) is drawn again, as it should be.
+- After a write the copy is read again; the memoised rows are not drawn again if their entry is the same object. TanStack Query keeps the identity of what did not change, but by place in an array (`replaceEqualDeep`, `app/node_modules/@tanstack/query-core/src/utils.ts:393`, 5.108.9): an item that leaves the list, or is pinned, would have every row after it drawn again. `useList` therefore gives `useCopyQuery` its own sharing, which finds the entry of before by item id. A row whose corners change (its neighbour left) is drawn again, as it should be. The tests count the rows drawn in the four cases: stays, leaves, leaves from the top, changes band.
 - Each mounted row now carries the native views of its menu, one per action (`app/node_modules/expo-router/ios/LinkPreview/LinkPreviewNativeActionView.swift`, expo-router 58.1.2). A `FlatList` keeps 21 screens mounted by default (`app/node_modules/@react-native/virtualized-lists/Lists/VirtualizedListProps.js:333`). If the scroll suffers on the simulator, `windowSize` goes down on this list; not before.
 
 ### D7. The focus when a row leaves
 
 `ui/useLineFocus` knows its lines by index, all of them drawn; a list of the library is virtualised, grows and has titles between its rows. A small `useRowFocus` in `features/library`, on the same model (`focusLater`): views by item id, and the action just run, with the id, its band and the ids around it.
 
-At the first change of the rows after the action: the item is in the same band, nothing; it left or changed band, the focus goes to the next item of where it was, else to the one before, else nothing. After « Annuler » (`onUndo`), it goes to the row of the item at the change that brings it back, if this list is still shown. « Corriger… » counts as an action: the change is seen once the sheet is closed. A cancelled sheet leaves the item in place, and the next change forgets it. `BackToTop` reads `of`, not the rows: nothing scrolls.
+At the first change of that item after the action (its entry is another object; a sync or another action may change the rows before, and takes nothing away): it is in the same band, nothing; it left or changed band, the focus goes to the next item of where it was, else to the one before, else nothing. After « Annuler » (`onUndo`), it goes to the row of the item at the change that brings it back, if this list is still shown. « Corriger… » counts as an action: the change is seen once the sheet is closed. A sheet « Corriger » closed without having written (`onFiled` tells) is forgotten as the list comes back, and « Annoter » is never followed: else a later change made on the other iPhone would move the focus. `BackToTop` reads `of`, not the rows: nothing scrolls.
 
 ### D8. The menu « ⋯ » of a type and of a tag
 

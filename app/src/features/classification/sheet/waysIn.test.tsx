@@ -10,6 +10,7 @@ import { tearDown } from '@/features/offline/__fixtures__/harness';
 import {
   allTexts,
   chooseFromMenu,
+  followLink,
   goBack,
   headerTitles,
   press,
@@ -50,6 +51,8 @@ afterEach(async () => {
 /** The kind the sheet shows. */
 const openedOn = () =>
   ['Catégorie', 'Type', 'Tags'].filter((of) => kind(of).props.accessibilityState.selected);
+/** What the sheet is titled. */
+const titles = () => headerTitles().filter((title) => title === 'Ranger' || title === 'Corriger');
 const touch = async (name: string | RegExp) => {
   await press(fiche().getByRole('button', { name }));
   await settle();
@@ -71,17 +74,16 @@ describe('The fiche opens the sheet that files its item', () => {
       await open();
       await settle();
       expect(app.pathname()).toBe(`/filing/${item.id}`);
-      expect(headerTitles()).toContain('Ranger');
-      opened.push([way, ...openedOn()]);
+      opened.push([way, ...titles(), ...openedOn()]);
       await cancel();
       expect(app.pathname()).toBe(`/item/${item.id}`);
     }
 
     expect(opened).toEqual([
-      ['Dev', 'Catégorie'],
-      ['Aussi dans Infra', 'Catégorie'],
-      ['the type', 'Type'],
-      ['Corriger…', 'Catégorie'],
+      ['Dev', 'Ranger', 'Catégorie'],
+      ['Aussi dans Infra', 'Ranger', 'Catégorie'],
+      ['the type', 'Ranger', 'Type'],
+      ['Corriger…', 'Corriger', 'Catégorie'],
     ]);
     expect(app.writes.requests).toEqual([]);
     expect(await app.queue.pending()).toEqual([]);
@@ -159,6 +161,45 @@ describe('The fiche opens the sheet that files its item', () => {
   });
 });
 
+describe('One sheet files an item', () => {
+  test('The sheet has the name of what was touched', async () => {
+    const item = anItemIn(DEV);
+    const opened: unknown[] = [];
+    const look = async () => {
+      await settle();
+      expect(button('Ranger dans Dev')).toBeVisible();
+      opened.push(...titles());
+    };
+    const app = await showFiche(item);
+    for (const open of [
+      () => press(fiche().getByRole('button', { name: /^Ranger, / })),
+      () => press(fiche().getByRole('button', { name: /^Type, / })),
+      () => chooseFromMenu('Corriger…'),
+    ]) {
+      await open();
+      await look();
+      await cancel();
+      expect(app.pathname()).toBe(`/item/${item.id}`);
+    }
+    await followLink(filingHref(item.id));
+    await look();
+
+    expect(opened).toEqual(['Ranger', 'Ranger', 'Corriger', 'Ranger']);
+  });
+
+  test('At the largest text sizes Corriger still ends by Ranger', async () => {
+    await setFontScale(3.571);
+    await showFiche(anItemIn(DEV));
+
+    await chooseFromMenu('Corriger…');
+    await settle();
+
+    expect(titles()).toEqual(['Corriger']);
+    expect(button('Ranger')).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Corriger' })).toBeNull();
+  });
+});
+
 describe('The sheet opens by the address of an item', () => {
   const item = anItemIn(DEV, [], { tag_ids: [1] });
   const openAt = (initialUrl: string) =>
@@ -184,6 +225,16 @@ describe('The sheet opens by the address of an item', () => {
     await openAt(`/filing/${item.id}?kind=${asked}`);
 
     expect(openedOn()).toEqual([shown]);
+  });
+
+  test.each([
+    ['correct', 'Corriger'],
+    ['Ranger', 'Ranger'],
+    ['correct&as=correct', 'Ranger'],
+  ])('with as=%s, titled « %s »', async (asked, title) => {
+    await openAt(`/filing/${item.id}?as=${asked}`);
+
+    expect(titles()).toEqual([title]);
   });
 
   test('the kind it opens on is left by a touch', async () => {

@@ -4,9 +4,10 @@
 export type FiledEvent =
   /**
    * The button of the sheet wrote all of it. `late`: the sheet was pulled down meanwhile, and what is
-   * over the review now, if anything, is another screen.
+   * over the review now, if anything, is another screen. `changed`: something was written; the button also
+   * leaves an item as it is (« Garder dans À trier »).
    */
-  | { kind: 'filed'; itemId: string; late: boolean }
+  | { kind: 'filed'; itemId: string; late: boolean; changed: boolean }
   /** « Annuler » in its message was pressed. */
   | { kind: 'unfiled'; itemId: string };
 

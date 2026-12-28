@@ -117,7 +117,8 @@ describe('The library ends in the sea', () => {
     expect(shelves().getByLabelText('2 choses dorment là-dessous.')).toBe(words());
     // After the last shelf.
     expect(readTexts(shelves().getByTestId('list-header')).map(textOf).slice(-3)).toEqual([
-      'Appui long sur une catégorie, un type ou un tag pour le gérer.',
+      // The number of the last root.
+      '0 élément',
       '2 choses dorment là-dessous.',
       'Plonger dans ta mémoire',
     ]);

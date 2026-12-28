@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { ServerStatus } from '@/features/health/ServerStatus';
 import { countItems } from '@/features/offline/queries';
@@ -10,7 +10,6 @@ import { ChoiceSegment, type SegmentOption } from '@/ui/ChoiceSegment';
 import { formatAgo } from '@/ui/dates';
 import { RowGroup } from '@/ui/RowGroup';
 import { Screen } from '@/ui/Screen';
-import { ThemedText } from '@/ui/ThemedText';
 import { useThemeChoice, type ThemeChoice } from '@/ui/theme/themeChoice';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useNow } from '@/ui/useNow';
@@ -22,6 +21,7 @@ import { FailuresSection } from './FailuresSection';
 import { GesturesSection } from './GesturesSection';
 import { NewsSection } from './NewsSection';
 import { NotificationSection } from './NotificationSection';
+import { SettingsAction } from './SettingsAction';
 import { SettingsRow } from './SettingsRow';
 import { PENDING_VALUE } from './texts';
 import { useStats } from './useStats';
@@ -73,7 +73,6 @@ export function SettingsScreen() {
 
 /** The server, the last sync, what the copy holds, and « Synchroniser maintenant ». */
 function ServerSection() {
-  const theme = useTheme();
   const now = useNow('minute');
   const requestSync = useRequestSync();
   const running = useSyncSelector(({ kind }) => kind === 'syncing' || kind === 'resyncing');
@@ -94,28 +93,13 @@ function ServerSection() {
         value={lastSuccessMs === null ? 'Jamais' : formatAgo(lastSuccessMs, now)}
       />
       <SettingsRow label="Éléments sur l'iPhone" value={String(items.value ?? PENDING_VALUE)} />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled, busy: disabled }}
+      <SettingsAction
+        icon="arrow.triangle.2.circlepath"
+        label="Synchroniser maintenant"
+        busy={disabled}
         disabled={disabled}
         onPress={sync}
-        style={({ pressed }) => ({
-          alignItems: 'center',
-          flexDirection: 'row',
-          gap: theme.spacing.sm,
-          minHeight: theme.sizes.target,
-          paddingHorizontal: theme.spacing.lg,
-          paddingVertical: theme.spacing.md,
-          backgroundColor: pressed ? theme.colors.border : undefined,
-        })}
-      >
-        {disabled ? (
-          <ActivityIndicator testID="sync-spinner" color={theme.colors.textMuted} />
-        ) : null}
-        <ThemedText color={disabled ? 'textMuted' : 'accent'} style={{ flexShrink: 1 }}>
-          Synchroniser maintenant
-        </ThemedText>
-      </Pressable>
+      />
     </RowGroup>
   );
 }

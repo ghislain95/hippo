@@ -1,8 +1,7 @@
-// What can be done to an item of « À lire » (reading-gestures design D7, D9, RG-137) or of « Reprendre
-// la lecture » (RG-101, fiche-read design D7): one list, which the swipes, the long-press menu and
-// VoiceOver all read. Its titles and icons are those of
-// the fiche's menu (`ficheActions`), in its order; never a deletion, a reanalysis nor a retry
-// (RG-79, RG-102). Pure.
+// What can be done to an item from its card of Aujourd'hui (reading-gestures design D7, D9; fiche-read
+// design D7) or its row of the library (signs-and-gestures design D4, RG-137): one list, which the
+// swipes, the long-press menu and VoiceOver all read. Its titles and icons are those of the fiche's menu
+// (`ficheActions`), in its order; never a deletion, a reanalysis nor a retry (RG-79, RG-102). Pure.
 import type { components } from '@/api/schema.gen';
 import { ficheActions, type FicheAction } from '@/features/fiche/menu';
 import { menuTexts } from '@/features/fiche/texts';
@@ -138,7 +137,7 @@ export function actionFor(
   return gesture === 'none' ? null : (actions.find((action) => action.gesture === gesture) ?? null);
 }
 
-/** The long-press menu of a card: « Ouvrir », which `open` does, then its actions. */
+/** The long-press menu of a card or a row: « Ouvrir », which `open` does, then its actions. */
 export function cardMenu(
   actions: readonly ItemAction[],
   { open, run }: { open: () => void; run: (action: ItemAction) => void },

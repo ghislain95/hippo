@@ -61,7 +61,7 @@ export function NextBlock({ item, actions }: Props) {
     { word: menuTexts.annotate, icon: 'square.and.pencil', onPress: actions.annotate },
     {
       word: endTexts.keep,
-      icon: kept ? 'clock.fill' : 'clock',
+      icon: kept ? 'book.fill' : 'book',
       done: kept,
       onPress: actions.read,
     },

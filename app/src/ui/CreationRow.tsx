@@ -1,17 +1,14 @@
 import { StyleSheet } from 'react-native';
 
 import { Icon } from './Icon';
-import { useIndentation } from './indentation';
 import { Pressable } from './motion/Pressable';
 import { ThemedText } from './ThemedText';
 import { useTheme } from './theme/useTheme';
 
 type Props = {
-  /** « Nouvelle catégorie », « Nouveau type ». */
+  /** « Créer « Podcast » ». */
   label: string;
   onPress: () => void;
-  /** How far its list is set in: as the rows above it. */
-  depth?: number;
   /** The only row of its surface, without a line above it. */
   first?: boolean;
   /** Muted, and does nothing. */
@@ -19,10 +16,9 @@ type Props = {
 };
 
 /** The last row of a list, which creates one more. */
-export function CreationRow({ label, onPress, depth = 0, first = false, disabled }: Props) {
+export function CreationRow({ label, onPress, first = false, disabled }: Props) {
   const theme = useTheme();
   const colour = disabled === true ? 'textMuted' : 'accent';
-  const paddingLeft = useIndentation(depth);
   return (
     <Pressable
       accessibilityRole="button"
@@ -32,10 +28,9 @@ export function CreationRow({ label, onPress, depth = 0, first = false, disabled
         styles.row,
         {
           gap: theme.spacing.md,
-          minHeight: depth === 0 ? theme.sizes.shelf : theme.sizes.subshelf,
+          minHeight: theme.sizes.shelf,
           paddingVertical: theme.spacing.sm,
-          paddingRight: theme.spacing.lg,
-          paddingLeft,
+          paddingHorizontal: theme.spacing.lg,
           borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
           borderTopColor: theme.colors.border,
           backgroundColor: pressed ? theme.colors.border : theme.colors.surface,

@@ -68,9 +68,7 @@ export function ficheActions({ item, offline }: MenuInput): FicheAction[] {
     isRead(item)
       ? action('read', menuTexts.markUnread, 'circle')
       : action('read', menuTexts.markRead, 'checkmark.circle'),
-    ...(placeKept(item)
-      ? [action('stopResuming', menuTexts.stopResuming, 'clock.badge.xmark')]
-      : []),
+    ...(placeKept(item) ? [action('stopResuming', menuTexts.stopResuming, 'xmark.circle')] : []),
     action('correct', menuTexts.correct, 'pencil'),
   ];
   if (item.status === 'analyzed' && !item.is_private) {

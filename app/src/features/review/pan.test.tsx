@@ -7,7 +7,15 @@ import { aCategory, anItem, type Item } from '@/features/offline/__fixtures__/bu
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
 import { interruptCard, letGo, moveCard, takeCard } from '@/testing/pan';
-import { allTexts, press, settle, styleOf, textOf, type App } from '@/testing/renderApp';
+import {
+  headerTitles,
+  allTexts,
+  press,
+  settle,
+  styleOf,
+  textOf,
+  type App,
+} from '@/testing/renderApp';
 import { aReview, type Review } from '@/testing/review';
 import tokens from '@/ui/theme/tokens.json';
 
@@ -80,6 +88,7 @@ describe('A card follows the finger and a gesture never writes', () => {
     await letGo();
     await settle();
     expect(app.pathname()).toMatch(/^\/filing\//);
+    expect(headerTitles()).toContain('Corriger');
     await press(screen.getByRole('button', { name: 'Annuler' }));
     await settle();
 

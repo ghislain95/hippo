@@ -18,13 +18,13 @@ export type ListBarProps = {
   header?: string;
   /** That header has gone under it. */
   past?: boolean;
-  /** « Gérer la catégorie »; none on any other list, nor once the copy lost the category. */
+  /** The gestures of the category, type or tag it names, while the copy holds it. */
   menu?: PageMenu | null;
 };
 
 /**
- * The native bar of a list: title, search, « Capturer », « Filtrer », and the menu of a category. Drawn again only when what it
- * says or its colour changes, not while its title folds.
+ * The native bar of a list: title, search, « Capturer », « Filtrer », and the menu of what it names. Drawn
+ * again only when what it says or its colour changes, not while its title folds.
  */
 export const ListBar = memo(function ListBar({
   title,
@@ -81,15 +81,7 @@ export const ListBar = memo(function ListBar({
                   }),
                 ]
               : []),
-            ...(menu === null
-              ? []
-              : [
-                  headerMenu(theme, {
-                    label: 'Gérer la catégorie',
-                    colour: onHeader?.on,
-                    ...menu,
-                  }),
-                ]),
+            ...(menu === null ? [] : [headerMenu(theme, { colour: onHeader?.on, ...menu })]),
           ],
         }}
       />

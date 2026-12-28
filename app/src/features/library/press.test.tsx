@@ -15,7 +15,7 @@ import { ResumeCard } from '@/features/today/ResumeCard';
 import { holdPress } from '@/testing/press';
 import { ChoiceRow } from '@/ui/ChoiceRow';
 
-import { showEntries } from './__fixtures__/entries';
+import { NO_GESTURES, showEntries } from './__fixtures__/entries';
 import { ItemRow } from './ItemRow';
 
 beforeEach(() => jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(false));
@@ -34,7 +34,7 @@ describe('What is pressed gives way under the finger', () => {
     await showEntries({ items: [anItem({ title: 'Le pain au levain' })] }, (entry) => (
       <>
         <ResumeCard entry={entry} reducedMotion={false} />
-        <ItemRow entry={entry} q="" />
+        <ItemRow entry={entry} q="" gestures={NO_GESTURES} />
       </>
     ));
 
