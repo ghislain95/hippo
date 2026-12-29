@@ -18,11 +18,11 @@ Decided by Ghislain on 2026-12-29 (`proposal.md`, Decision).
 | --- | --- | --- | --- |
 | « 1 cup » | « 1 tasse » | « 2 tasses » | « 1 tasse » |
 | « 8 oz » | « 8 oz » | « 16 oz » | « 8 oz » |
-| « 1/2 lb » | « 1/2 lb » | « 1 lb » | **« 1 lb »**, rounded up |
-| « 1 1/2 lb » | « 1 1/2 lb » | « 3 lb » | **« 2 lb »**, rounded up |
+| « 1/2 lb » | « 1/2 lb » | « 1 lb » | « 1/2 lb » |
+| « 1 1/2 lb » | « 1 1/2 lb » | « 3 lb » | « 1 1/2 lb » |
 | « 28 oz (794 g) » | « 28 oz (794 g) » | kept as written | kept as written |
 
-Seen by running `scaleQuantity` and `totalText` of `app/src/features/recipe/quantity.ts` on these texts. The app does not know « lb » and « oz » as units, so it buys them whole, as eggs. It did so before this change, which does not touch the app: noted in the backlog (E7-09).
+Seen by running `scaleQuantity` and `totalText` of `app/src/features/recipe/quantity.ts` on these texts. The shopping list used to buy pounds and ounces whole, as eggs (« 1/2 lb » gave « 1 lb »): fixed in the app by PR #174, apart from this change.
 
 « lb » and « oz » stay as they are: a French « livre » is read as 500 g, a pound is 454 g. A source that gives both measures keeps both. « 1 stick of butter » is not handled.
 
@@ -36,9 +36,9 @@ Prompt 15. The recipe schema stays at version 2: `docs/prompt/README.md` raises 
 
 94 (page) and 95 (caption of a reel) refuse English ingredients, units and notes, and any converted figure; they ask for the « lb », « oz » and « °F » of the source. 96 asks for « circuit breaker », « backpressure », « feature flag », « letter queue » (with a hyphen before it or not) and « thread », a calque beside them being fine, and refuses the ordinary English words around them. 97 is a household tip with its materials, and refuses a conversion too. All are invented. `must_not_contain` reads the tags and the subjects too: an English one blocks, as RG-40 now asks. A French tag may hold « œ », which RG-58 refuses with the whole answer: the prompt asks for « oe ». No case gives an existing tag in English.
 
-## D5. The paid trial, written before it, not run
+## D5. The paid trial, written before it
 
-Nothing was sent. `RUNS=3` is asked by `docs/prompt/eval-set.md` before a prompt ships.
+Nothing had been sent when these steps were written. `RUNS=3` is asked by `docs/prompt/eval-set.md` before a prompt ships.
 
 | Step | Cases, three times | Dry run, likely | Dry run, at most | Expected | Cap |
 | --- | --- | --- | --- | --- | --- |

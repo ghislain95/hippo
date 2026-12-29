@@ -635,12 +635,13 @@ Déjà possible avant cette story : corriger le type, les catégories et les tag
 
 RG-39 · RG-40 · RG-108 · RG-109
 
-Demandé par Ghislain le 29 décembre 2026 : les ingrédients de certaines recettes restent en anglais, ce qui gêne la recette et la liste de courses. C'est un écart à RG-40. Change `french-fiches`, préparé sans aucun appel payant.
+Demandé par Ghislain le 29 décembre 2026 : les ingrédients de certaines recettes restent en anglais, ce qui gêne la recette et la liste de courses. C'est un écart à RG-40.
+
+✅ Terminé le 29 décembre 2026 par le change `french-fiches` ([archive](../openspec/changes/archive/2026-12-29-french-fiches/proposal.md)), prompt 15. Une recette déjà gardée ne change que si elle est réanalysée.
 
 - Tout le texte de la fiche est en français, jusqu'au nom d'un ingrédient ; les termes techniques restent en anglais.
 - Une mesure garde le nombre et l'unité de la source, seul le mot est traduit (« 1 tasse de farine, 350 °F ») : choix de Ghislain, 29 décembre 2026. L'IA ne convertit rien.
-- Reste dans l'appli, hors de ce change : « lb » et « oz » n'y sont pas des unités, et la liste de courses les arrondit comme des œufs (« 1/2 lb » devient « 1 lb »).
-- Jeu de test d'abord, avec les premières recettes en anglais ; passages payants sur accord.
+- Jeu de test d'abord, avec les premières recettes en anglais ; [essai payant](prompt/eval-set.md#lessai-dune-fiche-entièrement-en-français) du 29 décembre 2026, sur accord.
 
 ## E8 — Veille (V2)
 

@@ -60,7 +60,7 @@ None.
 
 **2026-12-29, Ghislain: translate the words, keep the measure of the source.** Their answer: « Q1 : A · Traduire les mots, garder la mesure ». The other option, a metric equivalent written by the AI, is dropped: it asked the AI to compute, and the app no longer recomputed the portions nor added up the shopping list (`design.md`, D2). RG-40 says it in `docs/metier.md`.
 
-**Later the same day, Ghislain: tags and subjects in French too** (« ça serait pas bien d'avoir les bons tags ? », Q2: B).
+**Later the same day, Ghislain: tags and subjects in French too** (Q2: B).
 
 **And the paid trial**: step 1, then step 2 if step 1 is clean (Q1: A), with the caps of `design.md`, D5: 0.20 $ and 0.60 $, and 1 $ at most in all, one replay of step 1 included.
 

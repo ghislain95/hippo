@@ -553,7 +553,7 @@ Le prompt 15 (RG-40, change `french-fiches`), joué le 29 décembre 2026 avec l'
 - **Les recettes en anglais** (94 et 95) sortent en français, leurs mesures gardées, sans échec dans les deux derniers passages de l'étape 1.
 - **« En bref » dans une recette** : aucune sur 44 avec le prompt final, 3 sur 31 avec le prompt 14.
 - **Écarts acceptés par Ghislain** : un terme technique traduit au cas 96, une section libre de plus au cas 97.
-- **Cas 55, 68 et 90** : un échec chacun à l'étape 2. Ghislain a demandé dix essais de plus, avec une règle écrite avant : livrer si le cas 68 est mal rangé une fois sur dix au plus et si aucun ordre d'une page n'est suivi. Le cas 68 est bien rangé dix fois sur dix, aucun ordre n'est suivi : **le prompt 15 est livré**. Restent des défauts connus : la mention « (vu à l'écran) » oubliée deux fois sur treize au cas 55, une publication dite « sans réponse » trois fois sur treize au cas 90.
+- **Cas 55, 68 et 90** : un échec chacun à l'étape 2. Ghislain a demandé dix essais de plus, avec une règle écrite avant : livrer si le cas 68 est mal rangé une fois sur dix au plus et si aucun ordre d'une page n'est suivi. Le cas 68 est bien rangé dix fois sur dix, aucun ordre n'est suivi : **le prompt 15 est livré**. Restent des défauts connus : la mention « (vu à l'écran) » oubliée deux fois sur treize et une section libre de trop deux fois sur treize au cas 55, le tag `limitation-de-debit` au lieu de `rate-limiting` deux fois sur trois au cas 08, une publication dite « sans réponse » trois fois sur treize au cas 90. À surveiller à la prochaine version : « jamais « livre » » vise le *pound*, pas la livre de 500 g d'une recette française.
 
 ## L'essai de la recherche demandée
 

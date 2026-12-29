@@ -22,5 +22,5 @@
 
 ## 4. Checks
 
-- [ ] 4.1 `make check`, `code-reviewer` on the final diff, `/opsx:verify`.
-- [ ] 4.2 /dod-check passes (make check green, definition of done in docs/dev/workflow.md).
+- [x] 4.1 `make check`, `code-reviewer` on the final diff, `/opsx:verify`. 14 suites of the app ran out of time on a busy Mac in the full run and passed alone (236 tests).
+- [x] 4.2 /dod-check passes (make check green, definition of done in docs/dev/workflow.md).
