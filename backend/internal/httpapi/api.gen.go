@@ -1774,19 +1774,23 @@ type FicheRecipe struct {
 
 	// Ingredients Tous les ingrédients, avec leurs quantités exactes.
 	Ingredients []struct {
-		// Group Sous-partie de la recette si la source en a (« Pâte », « Garniture »).
+		// Group Sous-partie de la recette, en français, si la source en a (« Pâte », « Garniture »).
 		Group nullable.Nullable[string] `json:"group,omitempty"`
-		Name  string                    `json:"name"`
-		Note  nullable.Nullable[string] `json:"note,omitempty"`
 
-		// Quantity Quantité et unité telles que données (« 200 g », « 1/2 c. à café », « une pincée »). null si non précisée.
+		// Name Nom de l'ingrédient, en français (« cannelle moulue », pas « ground cinnamon »).
+		Name string `json:"name"`
+
+		// Note Précision sur l'ingrédient, en français (« haché », « à température ambiante »). null si aucune.
+		Note nullable.Nullable[string] `json:"note,omitempty"`
+
+		// Quantity Quantité et unité de la source, sans conversion, l'unité en français : cup → tasse, tbsp → c. à soupe, tsp → c. à café (« 200 g », « 1 tasse », « 1/2 c. à café », « une pincée »). null si non précisée.
 		Quantity nullable.Nullable[string] `json:"quantity"`
 	} `json:"ingredients"`
 
 	// PrepMinutes Temps de préparation en minutes. null si la source ne le donne pas : ne pas estimer.
 	PrepMinutes nullable.Nullable[int] `json:"prep_minutes"`
 
-	// Servings Nombre de portions tel que donné (« 4 personnes », « 12 cookies »). null si inconnu.
+	// Servings Nombre de portions de la source, en français (« 4 personnes », « 12 cookies »). null si inconnu.
 	Servings nullable.Nullable[string] `json:"servings"`
 
 	// Steps Toutes les étapes, dans l'ordre, avec températures et durées.
@@ -1850,7 +1854,7 @@ type FicheTechArticle struct {
 	// KeyChanges Ce qui change ou ce qu'il faut retenir, une idée par entrée. Liste vide si l'article ne décrit pas de changement.
 	KeyChanges FicheTextList `json:"key_changes"`
 
-	// Links Liens utiles présents dans la source (documentation, JEP, repo). Liste vide si aucun.
+	// Links Liens utiles présents dans la source (documentation, JEP, repo), jamais celui de la page elle-même. Liste vide si aucun.
 	Links []FicheLink `json:"links"`
 
 	// Pitfalls Limites, pièges, incompatibilités, avertissements mentionnés par la source. Liste vide si aucun.

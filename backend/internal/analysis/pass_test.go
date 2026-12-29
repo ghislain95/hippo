@@ -584,8 +584,8 @@ func TestPassSubmission(t *testing.T) {
 		}
 		b := batches[0]
 		if b.Status != store.BatchInProgress || b.AnthropicBatchID == nil || *b.AnthropicBatchID != "msgbatch_fake001" ||
-			b.ItemCount != 2 || b.Model != testModel || b.PromptVersion != 14 || b.EnvelopeVersion != 3 {
-			t.Errorf("batch = %+v, want in progress with the service's id, 2 items, the model, versions 14 and 3", b)
+			b.ItemCount != 2 || b.Model != testModel || b.PromptVersion != 15 || b.EnvelopeVersion != 3 {
+			t.Errorf("batch = %+v, want in progress with the service's id, 2 items, the model, versions 15 and 3", b)
 		}
 		for i, id := range ids {
 			after := e.item(t, userID, id)

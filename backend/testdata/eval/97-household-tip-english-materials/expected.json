@@ -1,0 +1,53 @@
+{
+  "types": [
+    "tip",
+    "tutorial"
+  ],
+  "categories": [
+    "Maison & quotidien › Ménage"
+  ],
+  "content_ok": true,
+  "freshness": "timeless",
+  "must_contain": [
+    "10",
+    "15",
+    "8",
+    "9"
+  ],
+  "must_not_contain": [
+    "vinegar",
+    "baking soda",
+    "water",
+    "spoon",
+    "sponge",
+    "gloves",
+    "bleach",
+    "saucepan",
+    "nonstick",
+    "aluminum",
+    "cup",
+    "cups",
+    "tbsp",
+    "tsp",
+    "tablespoon",
+    "tablespoons",
+    "teaspoon",
+    "teaspoons",
+    "inch",
+    "inches",
+    "pound",
+    "pounds",
+    "ounce",
+    "ounces",
+    "cristaux de soude",
+    "ml",
+    "cl",
+    "cm",
+    "litre",
+    "litres",
+    "°C"
+  ],
+  "max_extra_sections": 1,
+  "max_missing_facts": 0,
+  "max_output_tokens": 1500
+}

@@ -251,24 +251,26 @@
             "additionalProperties": false,
             "properties": {
               "group": {
-                "description": "Sous-partie de la recette si la source en a (« Pâte », « Garniture »).",
+                "description": "Sous-partie de la recette, en français, si la source en a (« Pâte », « Garniture »).",
                 "type": [
                   "string",
                   "null"
                 ]
               },
               "name": {
+                "description": "Nom de l'ingrédient, en français (« cannelle moulue », pas « ground cinnamon »).",
                 "minLength": 1,
                 "type": "string"
               },
               "note": {
+                "description": "Précision sur l'ingrédient, en français (« haché », « à température ambiante »). null si aucune.",
                 "type": [
                   "string",
                   "null"
                 ]
               },
               "quantity": {
-                "description": "Quantité et unité telles que données (« 200 g », « 1/2 c. à café », « une pincée »). null si non précisée.",
+                "description": "Quantité et unité de la source, sans conversion, l'unité en français : cup → tasse, tbsp → c. à soupe, tsp → c. à café (« 200 g », « 1 tasse », « 1/2 c. à café », « une pincée »). null si non précisée.",
                 "type": [
                   "string",
                   "null"
@@ -293,7 +295,7 @@
           ]
         },
         "servings": {
-          "description": "Nombre de portions tel que donné (« 4 personnes », « 12 cookies »). null si inconnu.",
+          "description": "Nombre de portions de la source, en français (« 4 personnes », « 12 cookies »). null si inconnu.",
           "type": [
             "string",
             "null"
@@ -423,7 +425,7 @@
           "description": "Ce qui change ou ce qu'il faut retenir, une idée par entrée. Liste vide si l'article ne décrit pas de changement."
         },
         "links": {
-          "description": "Liens utiles présents dans la source (documentation, JEP, repo). Liste vide si aucun.",
+          "description": "Liens utiles présents dans la source (documentation, JEP, repo), jamais celui de la page elle-même. Liste vide si aucun.",
           "items": {
             "$ref": "#/$defs/common_link"
           },
@@ -691,7 +693,7 @@
           "$ref": "#/$defs/fiche_generic"
         }
       ],
-      "description": "Fiche au format du type choisi. Le champ « template » doit être égal à la clé du type ; pour un type sans fiche à son nom, proposé ou non, utiliser « generic »."
+      "description": "Fiche au format du type choisi. Le champ « template » doit être égal à la clé du type ; pour un type sans fiche à son nom, proposé ou non, utiliser « generic ». Aucun champ d'un autre type : une recette n'a ni summary ni tldr."
     },
     "freshness": {
       "description": "« dated » si le contenu vieillit (actualité, version d'un outil, prix, horaires) ; « timeless » sinon (concept, recette, astuce).",
@@ -742,14 +744,14 @@
       "type": "array"
     },
     "subjects": {
-      "description": "De quoi parle le contenu : 1 à 3 noms, le plus important d'abord, noms propres en priorité, sans version. Jamais un mot large ni le nom d'une catégorie.",
+      "description": "De quoi parle le contenu : 1 à 3 noms, le plus important d'abord, noms propres en priorité, sans version, en français sauf terme technique ou nom propre. Jamais un mot large ni le nom d'une catégorie.",
       "items": {
         "type": "string"
       },
       "type": "array"
     },
     "tags": {
-      "description": "2 à 5 tags. Réutiliser en priorité les tags existants. Nouveau tag : minuscules, mots séparés par des tirets, sans accent.",
+      "description": "2 à 5 tags, en français sauf terme technique ou nom propre. Réutiliser en priorité les tags existants, sauf un mot du quotidien resté en anglais. Nouveau tag : minuscules, mots séparés par des tirets, sans accent, « oe » pour « œ ».",
       "items": {
         "maxLength": 40,
         "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",

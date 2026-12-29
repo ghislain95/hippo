@@ -498,3 +498,17 @@ func TestEvalCases(t *testing.T) {
 		})
 	}
 }
+
+// TestTranslatedMeasureIsNoLostFact: a measure translated into French, its figure kept, is no missing fact:
+// the check asks for no second pass, so it never pushes a fiche back to English (RG-39, RG-40).
+func TestTranslatedMeasureIsNoLostFact(t *testing.T) {
+	t.Parallel()
+	source := "Serves 6. Preheat the oven to 350°F. 1 1/2 cups flour, 2 tbsp sugar, 1/4 tsp salt, 8 oz cream cheese, a 9-inch pan. Bake 25 minutes."
+	fiche := "6 personnes. Préchauffer le four à 350 °F. 1 1/2 tasse de farine, 2 c. à soupe de sucre, 1/4 c. à café de sel, 8 oz de fromage frais, un moule de 9 pouces. Cuire 25 minutes."
+	if missing := check(t, source, "Gâteau au fromage frais", note(t, fiche)); missing.Facts != 0 {
+		t.Errorf("missing facts: %+v, want none", missing)
+	}
+	if missing := check(t, source, "Gâteau au fromage frais", note(t, strings.Replace(fiche, "350 °F", "175 °C", 1))); missing.Facts != 1 {
+		t.Errorf("a measure converted instead of kept: %+v, want one missing fact", missing)
+	}
+}

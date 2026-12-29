@@ -138,7 +138,7 @@
       "type": "string"
     },
     "tags": {
-      "description": "2 à 5 tags. Réutiliser en priorité les tags existants. Nouveau tag : minuscules, mots séparés par des tirets, sans accent. Au moins 2 entrées. 5 entrées au plus. Sans doublon.",
+      "description": "2 à 5 tags, en français sauf terme technique ou nom propre. Réutiliser en priorité les tags existants, sauf un mot du quotidien resté en anglais. Nouveau tag : minuscules, mots séparés par des tirets, sans accent, « oe » pour « œ ». Au moins 2 entrées. 5 entrées au plus. Sans doublon.",
       "type": "array",
       "items": {
         "description": "40 caractères au plus.",
@@ -148,7 +148,7 @@
       "minItems": 1
     },
     "subjects": {
-      "description": "De quoi parle le contenu : 1 à 3 noms, le plus important d'abord, noms propres en priorité, sans version. Jamais un mot large ni le nom d'une catégorie.",
+      "description": "De quoi parle le contenu : 1 à 3 noms, le plus important d'abord, noms propres en priorité, sans version, en français sauf terme technique ou nom propre. Jamais un mot large ni le nom d'une catégorie.",
       "type": "array",
       "items": {
         "type": "string"
@@ -159,7 +159,7 @@
       "type": "string"
     },
     "fiche": {
-      "description": "Fiche au format du type choisi. Le champ « template » doit être égal à la clé du type ; pour un type sans fiche à son nom, proposé ou non, utiliser « generic ».",
+      "description": "Fiche au format du type choisi. Le champ « template » doit être égal à la clé du type ; pour un type sans fiche à son nom, proposé ou non, utiliser « generic ». Aucun champ d'un autre type : une recette n'a ni summary ni tldr.",
       "type": "object",
       "anyOf": [
         {
@@ -463,7 +463,7 @@
           "const": "recipe"
         },
         "servings": {
-          "description": "Nombre de portions tel que donné (« 4 personnes », « 12 cookies »). Chaîne vide si inconnu.",
+          "description": "Nombre de portions de la source, en français (« 4 personnes », « 12 cookies »). Chaîne vide si inconnu.",
           "type": "string"
         },
         "prep_minutes": {
@@ -487,19 +487,19 @@
             "type": "object",
             "properties": {
               "name": {
-                "description": "Jamais vide.",
+                "description": "Nom de l'ingrédient, en français (« cannelle moulue », pas « ground cinnamon »). Jamais vide.",
                 "type": "string"
               },
               "quantity": {
-                "description": "Quantité et unité telles que données (« 200 g », « 1/2 c. à café », « une pincée »). Chaîne vide si non précisée.",
+                "description": "Quantité et unité de la source, sans conversion, l'unité en français : cup → tasse, tbsp → c. à soupe, tsp → c. à café (« 200 g », « 1 tasse », « 1/2 c. à café », « une pincée »). Chaîne vide si non précisée.",
                 "type": "string"
               },
               "group": {
-                "description": "Sous-partie de la recette si la source en a (« Pâte », « Garniture »). Chaîne vide si l'information manque.",
+                "description": "Sous-partie de la recette, en français, si la source en a (« Pâte », « Garniture »). Chaîne vide si l'information manque.",
                 "type": "string"
               },
               "note": {
-                "description": "Chaîne vide si l'information manque.",
+                "description": "Précision sur l'ingrédient, en français (« haché », « à température ambiante »). Chaîne vide si aucune.",
                 "type": "string"
               }
             },
@@ -671,7 +671,7 @@
           }
         },
         "links": {
-          "description": "Liens utiles présents dans la source (documentation, JEP, repo). Liste vide si aucun.",
+          "description": "Liens utiles présents dans la source (documentation, JEP, repo), jamais celui de la page elle-même. Liste vide si aucun.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/common_link"

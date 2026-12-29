@@ -220,7 +220,7 @@ func TestWireDescriptions(t *testing.T) {
 		"/title":         "Titre clair et informatif, en français sauf nom propre ou titre officiel. Pas de titre racoleur. Jamais vide. 160 caractères au plus.",
 		"/content_issue": "Si content_ok est false : ce qui manque, en une phrase. Sinon chaîne vide. 300 caractères au plus.",
 		"/tags[]":        "40 caractères au plus.",
-		"/tags": "2 à 5 tags. Réutiliser en priorité les tags existants. Nouveau tag : minuscules, mots séparés par des tirets, sans accent. " +
+		"/tags": "2 à 5 tags, en français sauf terme technique ou nom propre. Réutiliser en priorité les tags existants, sauf un mot du quotidien resté en anglais. Nouveau tag : minuscules, mots séparés par des tirets, sans accent, « oe » pour « œ ». " +
 			"Au moins 2 entrées. 5 entrées au plus. Sans doublon.",
 		"/fiche|4/city":         "Ville. Chaîne vide si inconnue.",
 		"/fiche|3/cook_minutes": "Temps de cuisson en minutes. null si la source ne le donne pas : ne pas estimer. Minimum : 0.",
@@ -498,5 +498,39 @@ func TestWireEndsNoObjectOnAnOptionalList(t *testing.T) {
 				t.Errorf("the list is written last: %s", got.Properties)
 			}
 		})
+	}
+}
+
+// TestEveryTextOfAnIngredientIsAskedForInFrench: these texts do not use the common definition that says
+// it, and stayed in English for a page in English (RG-40, change french-fiches).
+func TestEveryTextOfAnIngredientIsAskedForInFrench(t *testing.T) {
+	t.Parallel()
+	recipe := object(t, wire(t))
+	members := []string{"$defs", "fiche_recipe", "properties"}
+	ingredient := append(slices.Clone(members), "ingredients", "items", "properties")
+	for _, path := range [][]string{
+		append(slices.Clone(members), "servings"),
+		append(slices.Clone(ingredient), "name"),
+		append(slices.Clone(ingredient), "quantity"),
+		append(slices.Clone(ingredient), "group"),
+		append(slices.Clone(ingredient), "note"),
+	} {
+		text, _ := at(recipe, append(path, "description")...).(string)
+		if !strings.Contains(text, "en français") {
+			t.Errorf("%s does not ask for French: %q", path[len(path)-1], text)
+		}
+	}
+}
+
+// TestTagsAndSubjectsAreAskedForInFrench: a content in English gives tags and subjects in French, technical
+// terms and proper names aside (RG-40, change french-fiches).
+func TestTagsAndSubjectsAreAskedForInFrench(t *testing.T) {
+	t.Parallel()
+	envelope := object(t, wire(t))
+	for _, member := range []string{"tags", "subjects"} {
+		text, _ := at(envelope, "properties", member, "description").(string)
+		if !strings.Contains(text, "en français sauf terme technique") {
+			t.Errorf("%s does not ask for French: %q", member, text)
+		}
 	}
 }
