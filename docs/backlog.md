@@ -635,6 +635,17 @@ Idée de Ghislain, 26 décembre 2026 : modifier une fiche, modifier son titre, l
 
 Déjà possible avant cette story : corriger le type, les catégories et les tags (RG-60), écrire des annotations (RG-78).
 
+### E7-09 — Une fiche entièrement en français · M
+
+RG-39 · RG-40 · RG-108 · RG-109
+
+Demandé par Ghislain le 29 décembre 2026 : les ingrédients de certaines recettes restent en anglais, ce qui gêne la recette et la liste de courses. C'est un écart à RG-40. Change `french-fiches`, préparé sans aucun appel payant.
+
+- Tout le texte de la fiche est en français, jusqu'au nom d'un ingrédient ; les termes techniques restent en anglais.
+- Une mesure garde le nombre et l'unité de la source, seul le mot est traduit (« 1 tasse de farine, 350 °F ») : choix de Ghislain, 29 décembre 2026. L'IA ne convertit rien.
+- Reste dans l'appli, hors de ce change : « lb » et « oz » n'y sont pas des unités, et la liste de courses les arrondit comme des œufs (« 1/2 lb » devient « 1 lb »).
+- Jeu de test d'abord, avec les premières recettes en anglais ; passages payants sur accord.
+
 ## E8 — Veille (V2)
 
 Cadré avec Ghislain les 15 et 16 décembre 2026 : sept changes, dans l'ordre (huit avec E8-07). E8-02 en compte deux. `news-today` donne la première version utilisable. E8-07 ajoutée le 18 décembre 2026, au retour d'usage de l'édition par Ghislain ; E8-08 le 19 décembre 2026, tirée du « Plus tard » (widget iOS) ; E8-09 le même jour.
@@ -734,5 +745,7 @@ Sans détail pour l'instant ; chaque ligne deviendra un epic le moment venu. La 
 | Plus tard | « Creuser » une nouvelle, à la demande : un dossier de faits publiés, ce qui va dans son sens, ce qui la contredit, les sources de chaque point, sans conclusion ni conseil. Idée du 16 décembre 2026 avec Ghislain, née des prévisions de cours ; coût à mesurer avant |
 | Plus tard | Faire remonter dans le bloc « À lire » d'Aujourd'hui (RG-100) les éléments proches des thèmes à Plus (RG-141) : demande de relier les catégories des éléments aux thèmes de la veille. Idée du 19 décembre 2026 avec Ghislain, laissée hors d'E8-09 |
 | Plus tard | Revoir le rangement de toute la bibliothèque en une passe : l'IA lit les catégories et leurs éléments publics, puis propose de fusionner, de renommer ou de déplacer. À cadrer : le coût, et ce qui est montré avant d'appliquer. Idée du 22 décembre 2026 avec Ghislain, laissée hors d'E9-10 |
+| Plus tard | Choisir dans les réglages la langue des fiches. Le français suffit aujourd'hui (RG-40), donc pas de réglage pour l'instant. Idée de Ghislain, 29 décembre 2026 |
+| Plus tard | Convertir les mesures d'une recette (tasses, oz, lb, °F) en mesures métriques par un vrai calcul, sans IA, à côté de la mesure de la source. À cadrer : l'effet sur les portions (RG-108) et la liste de courses (RG-109). Idée du 29 décembre 2026, notée en choisissant de garder la mesure de la source (RG-40) |
 | Plus tard | État de la mise à jour automatique du NAS visible dans l'appli (RG-99, ADR-0040) |
 | Plus tard | Sortir le dossier du projet du partage `docker` d'UGOS, pour fermer la course sur les montages de la mise à jour automatique (ADR-0040, risque accepté le 24 novembre 2026) ; à reconsidérer si ce partage est monté sur un autre appareil |

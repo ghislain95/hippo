@@ -176,7 +176,7 @@ Pour l'utilisateur, `in_progress` et `read` sont « Lu ». `in_progress` dit en 
 
 ### Fiche
 
-- **RG-40** — La fiche est rédigée **en français**, dans un style simple, comme à un collègue. Les termes techniques, noms d'API, commandes et extraits de code restent **en anglais et tels quels**.
+- **RG-40** — La fiche est rédigée **en français**, dans un style simple, comme à un collègue. Les termes techniques, noms d'API, commandes et extraits de code restent **en anglais et tels quels**. Un ingrédient ou un objet du quotidien n'est pas un terme technique : son nom est traduit. Une mesure garde le nombre et l'unité de la source : seul le mot est traduit, et l'IA ne convertit rien. « 1 cup flour, 350 °F » devient « 1 tasse de farine, 350 °F ». *(Précisée le 29 décembre 2026 avec Ghislain : les ingrédients et les mesures.)*
 - **RG-41** — **Fidélité technique.** Pour un contenu technique, aucune information utile ne doit être perdue : versions, chiffres, commandes, options, extraits de code, limites et pièges sont recopiés à l'identique. La concision ne justifie jamais une perte d'information. Seule exception : un sujet que l'utilisateur demande de laisser de côté dans sa note de capture ; la fiche dit alors lequel (RG-155). *(Précisée le 25 décembre 2026 avec Ghislain : la note de capture.)*
 - **RG-42** — **Longueur proportionnelle.** La longueur de la fiche suit la richesse du contenu : quelques lignes pour une astuce, plusieurs sections pour un article technique dense. Pas de remplissage.
 - **RG-43** — La structure de la fiche dépend du type de contenu (voir section 7), complétée au besoin par des sections libres (RG-103).
