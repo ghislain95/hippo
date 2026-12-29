@@ -1,0 +1,27 @@
+# Tasks
+
+Each test is named after its scenario, written first and seen to fail. On the Mac, one jest at a time, `--maxWorkers=2`.
+
+## 1. « Pas à pas »
+
+- [x] 1.1 Failing tests, then the page asked by a button (D1, `StepMode`).
+- [x] 1.2 Failing tests, then the strokes (D2, `drawnPages.ts`, `StepMode`, `StepStroke`).
+
+- [x] 1.3 After review, failing tests first: a page let go at its place, a finger laid on the pages, a page asked where the pager is, the mode taken away (D1).
+
+## 2. The end of a review
+
+- [x] 2.1 Failing tests, then `ending` (D3, `useCelebration`, `Night`, `LastPage`, `ReviewDeck`, `ReviewScreen`).
+
+## 3. What the finger or a setting interrupts
+
+- [x] 3.1 Failing tests, then `useSwipe` (D4).
+- [x] 3.2 After review, failing test, then a refused action under the finger (D4).
+- [x] 3.3 Failing test, then `Rise` (D5).
+
+## 4. Checks
+
+- [x] 4.1 Documentation: `docs/dev/conventions-app.md`, `docs/spec-v1.md`, backlog.
+- [ ] 4.2 The simulator, iPhone 18 Pro: the five points, light, dark, reduced motion.
+- [ ] 4.3 `code-reviewer`, whole suite, `make check`, `/opsx:verify`.
+- [ ] 4.4 `/dod-check`, archive, post-archive.

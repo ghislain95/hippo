@@ -21,7 +21,7 @@ import { useKeptPages } from '@/features/offline/useKept';
 import { useBarHeight } from '@/ui/glass/measures';
 import { PageFade } from '@/ui/glass/PageFade';
 import { tick } from '@/ui/haptics';
-import { centreOf, placeOf } from '@/ui/motion/drawnPages';
+import { centreOf, placeOf, staysWhereLetGo } from '@/ui/motion/drawnPages';
 import { useFollowedCards } from '@/ui/motion/useCardPlace';
 import { KEEPS } from '@/ui/motion/useCrossed';
 import { useStackNavigation } from '@/ui/stackNavigation';
@@ -249,12 +249,7 @@ export function StoryCards({
   };
   const stop = (event: Scrolled) => stopAt(Math.round(positionOf(event)));
   const letGo = (event: Scrolled) => {
-    const { contentOffset, targetContentOffset } = event.nativeEvent;
-    // Let go at its place, a card has no momentum, whose end iOS would tell.
-    if (
-      targetContentOffset !== undefined &&
-      Math.abs(targetContentOffset.x - contentOffset.x) < 1
-    ) {
+    if (staysWhereLetGo(event.nativeEvent)) {
       stop(event);
     }
   };

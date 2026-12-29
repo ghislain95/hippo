@@ -2,10 +2,18 @@
 // colour of the page with a hairline above it (today-scene design D10), and a rounded card of « À
 // lire », which draws its own surface and border, so that no square corner shows over the colour
 // while it moves.
-import { render, screen } from '@testing-library/react-native';
-import { StyleSheet, Text } from 'react-native';
+import { act, render, screen } from '@testing-library/react-native';
+import { Animated, NativeModules, StyleSheet, Text } from 'react-native';
 
-import { offsetOf, releaseSwipe, startSwipe, SWIPE_WIDTH, underSwipe } from '@/testing/swipe';
+import {
+  liftSwipe,
+  moveSwipe,
+  offsetOf,
+  releaseSwipe,
+  startSwipe,
+  SWIPE_WIDTH,
+  underSwipe,
+} from '@/testing/swipe';
 
 import { SwipeRow, type SwipeAction, type SwipeShape } from './SwipeRow';
 import tokens from './theme/tokens.json';
@@ -17,13 +25,18 @@ const pin: SwipeAction = { word: 'Épingler', icon: 'pin', colour: 'warning', le
 
 const swiped = jest.fn<Promise<boolean>, [SwipeAction]>();
 
-async function showRow(shape: SwipeShape): Promise<void> {
-  await render(
-    <SwipeRow shape={shape} reducedMotion actions={{ right: read, left: pin }} onSwiped={swiped}>
-      <Text>Le Phare du Nord</Text>
-    </SwipeRow>,
-  );
-}
+const rowOf = (shape: SwipeShape, reducedMotion: boolean) => (
+  <SwipeRow
+    shape={shape}
+    reducedMotion={reducedMotion}
+    actions={{ right: read, left: pin }}
+    onSwiped={swiped}
+  >
+    <Text>Le Phare du Nord</Text>
+  </SwipeRow>
+);
+
+const showRow = (shape: SwipeShape) => render(rowOf(shape, true));
 
 const styleOf = (testID: string) =>
   StyleSheet.flatten(screen.getByTestId(testID, { includeHiddenElements: true }).props.style);
@@ -141,5 +154,122 @@ describe('A line that swipes', () => {
     await showRow({ kind: 'line', first: true });
 
     expect(styleOf('swipe-row').borderTopWidth).toBe(0);
+  });
+});
+
+describe('A row let go past the third, on its way out', () => {
+  const wait = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
+  const line = () => rowOf({ kind: 'line', first: true }, false);
+
+  // React Native ends every movement at once in a test: here they last, and iOS ends them.
+  type Movements = Pick<typeof Animated, 'timing' | 'spring'>;
+  type End = (result: { finished: boolean; value: number }) => void;
+  beforeEach(() => {
+    const real = jest.requireActual<{ default: Movements }>(
+      'react-native/Libraries/Animated/AnimatedImplementation',
+    ).default;
+    jest.spyOn(Animated, 'timing').mockImplementation(real.timing);
+    jest.spyOn(Animated, 'spring').mockImplementation(real.spring);
+    const { startAnimatingNode, stopAnimation } = NativeModules.NativeAnimatedModule as {
+      startAnimatingNode: jest.Mock<void, [number, number, { toValue: number }, End]>;
+      stopAnimation: jest.Mock<void, [number]>;
+    };
+    const going = new Map<number, ReturnType<typeof setTimeout>>();
+    startAnimatingNode.mockImplementation((id, _node, { toValue }, end) => {
+      going.set(
+        id,
+        setTimeout(() => end({ finished: true, value: toValue }), 200),
+      );
+    });
+    stopAnimation.mockImplementation((id) => clearTimeout(going.get(id)));
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  test('A line caught again on its way out does nothing yet', async () => {
+    await render(line());
+    await startSwipe(row(), 'right', 0.5);
+    await liftSwipe();
+    await wait(80);
+    expect(swiped).not.toHaveBeenCalled();
+
+    await startSwipe(row(), 'right', 0.4);
+    await wait(1_000);
+    expect(swiped).not.toHaveBeenCalled();
+    // It is where the finger is, over the same colour.
+    await screen.rerender(line());
+    expect(offsetOf(row())).toBe(0.4 * SWIPE_WIDTH);
+    expect(underSwipe()?.word).toBe('Lu');
+
+    await moveSwipe('right', 0.1);
+    await liftSwipe();
+    await wait(1_000);
+    expect(swiped).not.toHaveBeenCalled();
+    expect(underSwipe()).toBeNull();
+
+    await startSwipe(row(), 'right', 0.5);
+    await liftSwipe();
+    await wait(1_000);
+    expect(swiped.mock.calls).toEqual([[read]]);
+  });
+
+  test('A line taken away on its way out does its action', async () => {
+    await render(line());
+    await startSwipe(row(), 'right', 0.5);
+    await liftSwipe();
+    await wait(80);
+    expect(swiped).not.toHaveBeenCalled();
+
+    await screen.unmount();
+    await wait(20);
+    expect(swiped.mock.calls).toEqual([[read]]);
+    await wait(1_000);
+    expect(swiped).toHaveBeenCalledTimes(1);
+  });
+
+  test('A refused action does not take the line from the finger', async () => {
+    const refusals: (() => void)[] = [];
+    swiped.mockImplementation(() => new Promise((resolve) => refusals.push(() => resolve(false))));
+    const refuse = (which: number) => act(async () => refusals[which]!());
+    await render(line());
+    await startSwipe(row(), 'right', 0.5);
+    await liftSwipe();
+    await wait(1_000);
+    expect(swiped).toHaveBeenCalledTimes(1);
+
+    await startSwipe(row(), 'right', 0.4);
+    await refuse(0);
+    await wait(1_000);
+    await screen.rerender(line());
+    expect(offsetOf(row())).toBe(0.4 * SWIPE_WIDTH);
+    expect(underSwipe()?.word).toBe('Lu');
+
+    await liftSwipe();
+    await wait(1_000);
+    expect(swiped).toHaveBeenCalledTimes(2);
+    // Refused while the line goes out for another action, that one is done too.
+    await startSwipe(row(), 'right', 0.5);
+    await liftSwipe();
+    await wait(80);
+    await refuse(1);
+    await wait(1_000);
+    expect(swiped).toHaveBeenCalledTimes(3);
+    // The last one refused brings it back.
+    await refuse(2);
+    await wait(1_000);
+    expect(underSwipe()).toBeNull();
+  });
+
+  test('caught as it comes back, it keeps the colour under it', async () => {
+    await render(line());
+    await startSwipe(row(), 'right', 0.2);
+    await liftSwipe();
+    await wait(40);
+
+    await startSwipe(row(), 'right', 0.3);
+    await wait(1_000);
+    expect(underSwipe()?.word).toBe('Lu');
+    await liftSwipe();
+    await wait(1_000);
+    expect(underSwipe()).toBeNull();
   });
 });

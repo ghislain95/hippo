@@ -1,11 +1,12 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import {
   Modal,
   ScrollView,
   StyleSheet,
   View,
   useWindowDimensions,
+  type GestureResponderEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
@@ -15,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
-import { centreOf, placeOf } from '@/ui/motion/drawnPages';
+import { centreOf, inkedOf, placeOf, staysWhereLetGo } from '@/ui/motion/drawnPages';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ProgressBar } from '@/ui/ProgressBar';
 import { ModalStatusBar } from '@/ui/statusBar';
@@ -26,10 +27,13 @@ import { focusLater } from '@/ui/useFocusWhen';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { stepModeTexts } from '../texts';
-import { StepShownContext } from './StepStroke';
+import { StepInkedContext } from './StepStroke';
 
 /** The tag of the screen kept awake: only this mode holds it (design D2). */
 const KEEP_AWAKE_TAG = 'hippo-cooking';
+
+/** How long iOS says nothing of a pager stopped on its way (ms): it tells each image of one that moves. */
+const STOPPED_MS = 200;
 
 /** A page of « Pas à pas », which knows nothing of what it follows (design D1). */
 export type StepPage = {
@@ -96,6 +100,7 @@ export function StepMode({ visible, onPage, ...content }: Props) {
       <Pages
         key={opening}
         {...content}
+        visible={visible}
         // Taken away, the pager still tells where it stops: the place left is already known.
         onPage={(page) => (visible ? onPage(page) : undefined)}
       />
@@ -103,7 +108,7 @@ export function StepMode({ visible, onPage, ...content }: Props) {
   );
 }
 
-function Pages({ pages, at, onPage, onClose, onDone }: Content) {
+function Pages({ visible, pages, at, onPage, onClose, onDone }: Props) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -116,19 +121,70 @@ function Pages({ pages, at, onPage, onClose, onDone }: Content) {
   const page = Math.min(chosen, last);
   /** Where the pager is, behind the page asked while it moves. */
   const [place, setPlace] = useState(page);
-  const [broughtTo, setBroughtTo] = useState<{ x: number } | null>(null);
+  const [broughtTo, setBroughtTo] = useState<{ page: number } | null>(null);
   if (chosen > last) {
     // An analysis brought fewer steps: the last one is shown from now on, and the pager goes there.
     setChosen(last);
     setPlace(last);
-    setBroughtTo({ x: last * width });
+    setBroughtTo({ page: last });
   }
+  /** The page the pager was asked to go to, until it is there or a finger takes it (steady-motion design D1). */
+  const asked = useRef<number | null>(null);
+  /** Where it was last told to be, in points. */
+  const lastX = useRef(page * width);
+  /** A finger is on the pages, whether it moves them or not. */
+  const held = useRef(false);
+  /** It may have stopped: this ends its turn, unless it moves meanwhile. */
+  const stopped = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const forgetStop = () => {
+    if (stopped.current !== null) {
+      clearTimeout(stopped.current);
+      stopped.current = null;
+    }
+  };
+  const isAt = (one: number) => Math.abs(lastX.current - one * width) < 1;
+  const goTo = (next: number, animated: boolean) => {
+    forgetStop();
+    asked.current = next;
+    pager.current?.scrollTo({ x: next * width, animated });
+    if (isAt(next)) {
+      // iOS scrolls nothing to where the pager is, and tells no end; but one replaced may still go on.
+      waitForStop();
+    }
+  };
+  function waitForStop() {
+    forgetStop();
+    // A page does not leave from under a finger, nor in a mode taken away.
+    if (held.current || !visible) {
+      return;
+    }
+    stopped.current = setTimeout(() => {
+      stopped.current = null;
+      if (asked.current === null) {
+        return;
+      }
+      if (isAt(asked.current)) {
+        asked.current = null;
+      } else {
+        goTo(asked.current, !reducedMotion);
+      }
+    }, STOPPED_MS);
+  }
+  // Taken away, its content stays mounted.
+  useEffect(() => (visible ? forgetStop : undefined), [visible]);
+  const bring = useEffectEvent((next: number) => goTo(next, false));
   useEffect(() => {
     if (broughtTo !== null) {
-      pager.current?.scrollTo({ ...broughtTo, animated: false });
+      bring(broughtTo.page);
     }
   }, [broughtTo]);
   const centre = centreOf(page, Math.min(place, last));
+  /** The pages whose stroke is drawn. */
+  const [inked, setInked] = useState<readonly number[]>([page]);
+  const nowInked = inkedOf(inked, page, place);
+  if (nowInked !== inked) {
+    setInked(nowInked);
+  }
   // Given to iOS with the first drawing, so that the mode opens at its page; never changed after,
   // which would scroll there again.
   const [opensAt] = useState(() => ({ x: page * width, y: 0 }));
@@ -136,12 +192,8 @@ function Pages({ pages, at, onPage, onClose, onDone }: Content) {
   const [turns, setTurns] = useState(0);
   useEffect(() => (turns === 0 ? undefined : focusLater(() => title.current)), [turns]);
 
-  /** The pages it was on, by their rank: what is drawn once in a page is there when it comes back. */
-  const [left, setLeft] = useState<ReadonlySet<number>>(() => new Set());
-
   const show = (next: number) => {
     if (next !== page) {
-      setLeft(new Set(left).add(page));
       setChosen(next);
       onPage(next);
     }
@@ -149,15 +201,40 @@ function Pages({ pages, at, onPage, onClose, onDone }: Content) {
   const turnTo = (next: number) => {
     show(next);
     setTurns(turns + 1);
-    pager.current?.scrollTo({ x: next * width, animated: !reducedMotion });
+    goTo(next, !reducedMotion);
   };
   const follow = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
-    setPlace(placeOf(nativeEvent.contentOffset.x / width));
+    lastX.current = nativeEvent.contentOffset.x;
+    if (asked.current !== null && (stopped.current !== null || isAt(asked.current))) {
+      waitForStop();
+    }
+    setPlace(placeOf(lastX.current / width));
   };
+  /** It is where a finger has it: the page shown is the one there. */
   const settle = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    forgetStop();
+    asked.current = null;
     follow(event);
     const next = Math.round(event.nativeEvent.contentOffset.x / width);
     show(Math.min(Math.max(next, 0), last));
+  };
+  const stop = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    follow(event);
+    if (asked.current !== null && !isAt(asked.current)) {
+      // Most often the end of a scroll that this turn has replaced: a page only passed on the way.
+      waitForStop();
+      return;
+    }
+    settle(event);
+  };
+  const touched = ({ nativeEvent }: GestureResponderEvent) => {
+    held.current = nativeEvent.touches.length > 0;
+    if (held.current) {
+      forgetStop();
+    } else if (asked.current !== null) {
+      // Laid without moving the pages, it may have stopped them.
+      waitForStop();
+    }
   };
 
   const shown = pages[page];
@@ -216,9 +293,15 @@ function Pages({ pages, at, onPage, onClose, onDone }: Content) {
         contentOffset={opensAt}
         onScroll={follow}
         scrollEventThrottle={16}
+        onTouchStart={touched}
+        onTouchEnd={touched}
+        onTouchCancel={touched}
         // A page taken again before it stops: iOS tells no end of that momentum.
         onScrollBeginDrag={settle}
-        onMomentumScrollEnd={settle}
+        onScrollEndDrag={(event) =>
+          staysWhereLetGo(event.nativeEvent) ? settle(event) : undefined
+        }
+        onMomentumScrollEnd={stop}
         style={styles.pages}
       >
         {pages.map(({ key, draw }, index) =>
@@ -239,9 +322,9 @@ function Pages({ pages, at, onPage, onClose, onDone }: Content) {
                 paddingVertical: theme.spacing.xl,
               }}
             >
-              <StepShownContext.Provider value={index === page || left.has(index)}>
+              <StepInkedContext.Provider value={inked.includes(index)}>
                 {draw()}
-              </StepShownContext.Provider>
+              </StepInkedContext.Provider>
               {large ? <Awake /> : null}
             </ScrollView>
           ),
