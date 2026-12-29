@@ -9,6 +9,7 @@ import {
   type GestureResponderEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type NativeTouchEvent,
   type ScrollViewInstance,
   type TextInstance,
 } from 'react-native';
@@ -35,6 +36,12 @@ const KEEP_AWAKE_TAG = 'hippo-cooking';
 
 /** How long iOS says nothing of a pager stopped on its way (ms): it tells each image of one that moves. */
 const STOPPED_MS = 200;
+
+/** Of these fingers, those iOS still has: `touches` counts the whole screen, a button held included. */
+const stillOn = (
+  fingers: readonly NativeTouchEvent['identifier'][],
+  { touches }: NativeTouchEvent,
+) => fingers.filter((finger) => touches.some(({ identifier }) => identifier === finger));
 
 /** A page of « Pas à pas », which knows nothing of what it follows (design D1). */
 export type StepPage = {
@@ -140,8 +147,8 @@ function Pages({ visible, pages, at, onPage, onClose, onDone }: Props) {
   const asked = useRef<number | null>(null);
   /** Where it was last told to be, in points. */
   const lastX = useRef(page * width);
-  /** A finger is on the pages, whether it moves them or not. */
-  const held = useRef(false);
+  /** The fingers on the pages, whether they move them or not. */
+  const held = useRef<readonly NativeTouchEvent['identifier'][]>([]);
   /** It may have stopped: this ends its turn, unless it moves meanwhile. */
   const stopped = useRef<ReturnType<typeof setTimeout> | null>(null);
   const forgetStop = () => {
@@ -163,7 +170,7 @@ function Pages({ visible, pages, at, onPage, onClose, onDone }: Props) {
   function waitForStop() {
     forgetStop();
     // A page does not leave from under a finger, nor in a mode taken away.
-    if (held.current || !visible) {
+    if (held.current.length > 0 || !visible) {
       return;
     }
     stopped.current = setTimeout(() => {
@@ -236,11 +243,16 @@ function Pages({ visible, pages, at, onPage, onClose, onDone }: Props) {
     }
     settle(event);
   };
-  const touched = ({ nativeEvent }: GestureResponderEvent) => {
-    held.current = nativeEvent.touches.length > 0;
-    if (held.current) {
-      forgetStop();
-    } else if (asked.current !== null) {
+  const laid = ({ nativeEvent }: GestureResponderEvent) => {
+    forgetStop();
+    held.current = [
+      ...stillOn(held.current, nativeEvent),
+      ...nativeEvent.changedTouches.map(({ identifier }) => identifier),
+    ];
+  };
+  const lifted = ({ nativeEvent }: GestureResponderEvent) => {
+    held.current = stillOn(held.current, nativeEvent);
+    if (held.current.length === 0 && asked.current !== null) {
       // Laid without moving the pages, it may have stopped them.
       waitForStop();
     }
@@ -301,9 +313,9 @@ function Pages({ visible, pages, at, onPage, onClose, onDone }: Props) {
         contentOffset={opensAt}
         onScroll={follow}
         scrollEventThrottle={16}
-        onTouchStart={touched}
-        onTouchEnd={touched}
-        onTouchCancel={touched}
+        onTouchStart={laid}
+        onTouchEnd={lifted}
+        onTouchCancel={lifted}
         // A page taken again before it stops: iOS tells no end of that momentum.
         onScrollBeginDrag={settle}
         onScrollEndDrag={(event) =>

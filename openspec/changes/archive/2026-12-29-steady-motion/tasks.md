@@ -9,6 +9,8 @@ Each test is named after its scenario, written first and seen to fail. On the Ma
 
 - [x] 1.3 After review, failing tests first: a page let go at its place, a finger laid on the pages, a page asked where the pager is, the mode taken away (D1).
 
+- [x] 1.4 After the merge of `fiche-passages`: pages added or removed while the pager moves, and a finger that holds something else.
+
 ## 2. The end of a review
 
 - [x] 2.1 Failing tests, then `ending` (D3, `useCelebration`, `Night`, `LastPage`, `ReviewDeck`, `ReviewScreen`).
@@ -24,5 +26,5 @@ Each test is named after its scenario, written first and seen to fail. On the Ma
 
 - [x] 4.1 Documentation: `docs/dev/conventions-app.md`, `docs/spec-v1.md`, backlog.
 - [x] 4.2 The simulator, iPhone 18 Pro, light: « Pas à pas » (a quick return, the strokes, a finger laid on a moving page) and the end of the review. The caught row and the end of reduced motion are held by their tests only.
-- [ ] 4.3 `code-reviewer`, whole suite, `make check`, `/opsx:verify`.
-- [ ] 4.4 `/dod-check`, archive, post-archive.
+- [x] 4.3 `code-reviewer`, whole suite, `make check`, `/opsx:verify`.
+- [x] 4.4 `/dod-check`, archive, post-archive.

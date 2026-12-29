@@ -17,7 +17,7 @@ Folders: `app/src/features/fiche/templates/`, `app/src/features/review/`, `app/s
 
 An end told elsewhere may still be the last thing iOS says (« What was found », second point). So it starts a wait of 200 ms, put off by each scroll event. If the pager is silent for that long, it is asked again to go to the page. If the wait ended too early, the pager is only asked for what it is already doing.
 
-- **A finger laid on the pages** suspends the wait, even if it moves nothing: a page does not leave from under it. Lifted without a drag, it starts the wait again.
+- **A finger laid on the pages** suspends the wait, even if it moves nothing: a page does not leave from under it. Lifted without a drag, it starts the wait again. Only the fingers laid on the pages count: iOS tells those of the whole screen, a button held included.
 - **A page asked where the pager already is** gets no scroll, so no end: fewer steps after an analysis, iOS having brought the pager back by itself. The same wait then forgets it, or the next scroll of VoiceOver would be undone. Not at once: a scroll it replaces may still go on (« What was found », second point).
 - **A mode taken away** keeps its content mounted: the wait ends with `visible`, and none starts after.
 
@@ -51,5 +51,7 @@ As `OpeningTitle` does: once reduced motion was seen, `Rise` has no movement lef
 
 ## Risks
 
+- **A page let go right at its place** is read from `onScrollEndDrag`, which Apple documents as not promised for a view that scrolls by pages. Not told, the title waits for the next movement, as before this change.
+- **A page added or removed above while a finger drags** (a synchronisation at that very moment) brings the pager to the start of its page, under the finger. The title and the page stay the same.
 - **The 200 ms of D1** are only met when a turn was stopped. The pager then stands still for that long, then goes to its page.
 - **A caught row jumps under the finger**, from where it was: a row caught on its way back already did. To start from its place, it would have to be asked of the native side, which answers later.

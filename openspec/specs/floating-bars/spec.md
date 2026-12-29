@@ -69,7 +69,7 @@ The tab bar SHALL be hidden on a fiche, on the review, on the screen of an event
 - **THEN** the tabs stayed hidden all along
 
 ### Requirement: What floats at the bottom lets the page be read around it
-A bar at the bottom of a fiche, of the review or of an event SHALL float over the page, away from its sides, above the home indicator. Its place SHALL be the same from its first drawing, whatever the tab bar does meanwhile; it SHALL rise to it each time it appears, go down when it leaves a page that stays the same, the review at its end or the cards of an edition on the last one, and do both at once with reduced motion. What stands above it SHALL be at its own place from its first drawing too. The page SHALL fade into its own colour from above what floats, entirely at the lower edge of the bar: no opaque band SHALL cross the screen above that edge, and nothing of the page SHALL be seen below it. The fade SHALL be over the page and behind all that floats, the row of categories of the review included, and there as long as one of them is: it goes down with the last one. At the end of the review it SHALL leave with the buttons, as the last card flies, and come back only once the night is down, never over it (`review-screen`). It MUST NOT take a touch. The end of the content SHALL stop above what floats. At the accessibility text sizes, the buttons of the review end the page instead (`review-screen`, `item-fiche`), and the actions of an event its card (`story-screen`), without a fade (RG-122, RG-148, RG-149).
+A bar at the bottom of a fiche, of the review or of an event SHALL float over the page, away from its sides, above the home indicator. Its place SHALL be the same from its first drawing, whatever the tab bar does meanwhile; it SHALL rise to it each time it appears, go down when it leaves a page that stays the same, the review at its end or the cards of an edition on the last one, and do both at once with reduced motion, whose end SHALL not make a bar already there rise again. What stands above it SHALL be at its own place from its first drawing too. The page SHALL fade into its own colour from above what floats, entirely at the lower edge of the bar: no opaque band SHALL cross the screen above that edge, and nothing of the page SHALL be seen below it. The fade SHALL be over the page and behind all that floats, the row of categories of the review included, and there as long as one of them is: it goes down with the last one. At the end of the review it SHALL leave with the buttons, as the last card flies, and come back only once the night is down, never over it (`review-screen`). It MUST NOT take a touch. The end of the content SHALL stop above what floats. At the accessibility text sizes, the buttons of the review end the page instead (`review-screen`, `item-fiche`), and the actions of an event its card (`story-screen`), without a fade (RG-122, RG-148, RG-149).
 
 #### Scenario: No opaque band at the bottom
 - **GIVEN** in turn the review on a card, a fiche opened from it, a fiche opened from the library and the card of an event
@@ -105,6 +105,11 @@ A bar at the bottom of a fiche, of the review or of an event SHALL float over th
 - **GIVEN** the review on a card
 - **WHEN** it is shown at an accessibility text size
 - **THEN** « Corriger » and « Bien rangé » are after the card, in the scroll, and no fade is shown
+
+#### Scenario: The bar does not rise again when reduced motion ends
+- **GIVEN** a bar at its place
+- **WHEN** iOS is set to reduce motion, then no longer
+- **THEN** the bar stays where it is, without a movement
 
 ### Requirement: A message stands right above what floats
 The message of an action SHALL be right above the tab bar where the tabs are, and right above the floating bar where they are not, without a gap left for the tabs (RG-134, RG-137).

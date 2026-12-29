@@ -35,7 +35,7 @@ The swipe setting SHALL be read and changed for the authenticated user only (RG-
 - **THEN** the first reads `{"right":"none","left":"none"}`, and the second still `{"right":"keep","left":"follow"}`
 
 ### Requirement: A swipe beyond a third of the line does the action of its side
-In the list of an edition, a line swiped to the right or to the left SHALL show, under it, the colour, the icon and the name of the action of that side; released beyond a third of the line's width it SHALL do that action, and released before, nothing. Each time the finger crosses that third, either way, the iPhone SHALL give a light haptic tap, as in Mail (E5-10). A side whose action is `none` SHALL not move. The action SHALL be the one the copy holds for that side, the defaults while it holds none (RG-134).
+In the list of an edition, a line swiped to the right or to the left SHALL show, under it, the colour, the icon and the name of the action of that side; released beyond a third of the line's width it SHALL do that action, and released before, nothing. A line that slides out before its action, taken again by the finger on its way, SHALL follow it, the action left undone until another release; taken away with its screen on its way, it SHALL do it. An action that could not be done SHALL bring its line back, but not from under a finger that took it again. Each time the finger crosses that third, either way, the iPhone SHALL give a light haptic tap, as in Mail (E5-10). A side whose action is `none` SHALL not move. The action SHALL be the one the copy holds for that side, the defaults while it holds none (RG-134).
 
 #### Scenario: A swipe to the right marks the event read
 - **GIVEN** the default setting, and an unread event
@@ -71,6 +71,21 @@ In the list of an edition, a line swiped to the right or to the left SHALL show,
 - **GIVEN** the setting `{"right":"read","left":"none"}`
 - **WHEN** a line is swiped to the left over three fifths of its width
 - **THEN** no tap was given
+
+#### Scenario: A line caught again on its way out does nothing yet
+- **GIVEN** a line whose action takes it out of its list, released beyond the third, and still sliding out
+- **WHEN** a finger takes it again, holds it, brings it back and releases it, then swipes it beyond the third once more
+- **THEN** nothing was done while it was held nor when it came back, and the action is done once, after the last release
+
+#### Scenario: A refused action does not take the line from the finger
+- **GIVEN** a line out of the screen, its action not answered yet
+- **WHEN** a finger takes the line again, then the action is refused
+- **THEN** the line stays under the finger, and another release beyond the third does its action
+
+#### Scenario: A line taken away on its way out does its action
+- **GIVEN** a line whose action takes it out of its list, released beyond the third, and still sliding out
+- **WHEN** its screen is left
+- **THEN** its action is done, once
 
 ### Requirement: Each action toggles what the event already is
 « Lue » SHALL make an unread event read and a read one unread (« Non lue »); « Garder » SHALL keep the article proposed (RG-125) of an event not kept, and undo the keeping of one kept from this edition (« Ne plus garder »); « Suivre » SHALL follow an event not followed and stop one followed (« Ne plus suivre »); « Pas pour moi » SHALL dismiss it (RG-123, RG-125, RG-128, RG-133).
