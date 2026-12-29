@@ -10,6 +10,8 @@ import (
 
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
+
+	"github.com/ghislain95/hippo/backend/internal/fiche"
 )
 
 // ErrNotFound is returned when a row does not exist for this user (RG-90: another user's row is
@@ -128,6 +130,9 @@ type Item struct {
 	// GivenTitle is the title that Hippo gave, while the item has one of its user, nil otherwise (RG-163).
 	// The review, which does not show it, does not read it.
 	GivenTitle *string
+	// Passages are what its user did to the passages of its fiche, in the order of their last write (RG-164),
+	// nil without any. FicheJSON is the fiche of Hippo, without them. The review does not read them.
+	Passages []fiche.Passage
 	// Related are its links with other items, the one captured last first (RG-144), nil without any. The
 	// review and the lists, which show none, do not read them.
 	Related []RelatedItem
@@ -442,7 +447,7 @@ const itemColumns = `i.id, i.user_id, i.kind, i.source, i.title, i.url, i.site_n
 	ct.key, i.category_id, i.fiche_json, i.envelope_version, i.read_progress_at,
 	i.analysis_cost_micro_usd, i.link_only, i.voice_outcome, i.voice_at, i.transcript,
 	i.screen_outcome, i.screen_at, i.screen_text, i.screen_shown, i.web_supplement, i.web_searched_at,
-	i.note_left_out, i.note_added, i.given_title`
+	i.note_left_out, i.note_added, i.given_title, i.passages`
 
 const itemsFrom = ` FROM items i LEFT JOIN content_types ct ON ct.id = i.type_id`
 
@@ -513,22 +518,23 @@ func scanItem(scan func(dest ...any) error) (Item, error) {
 		userEdited, createdAt, updatedAt             string
 		extractedAt, analyzedAt, readAt              sql.Null[string]
 		readProgressAt                               sql.Null[string]
-		batchID, typeKey, fiche                      sql.Null[string]
+		batchID, typeKey, ficheJSON                  sql.Null[string]
 		categoryID, envelopeVersion, analysisCost    sql.Null[int64]
 		voiceOutcome, voiceAt, transcript            sql.Null[string]
 		screenOutcome, screenAt                      sql.Null[string]
 		screenText, screenShown                      sql.Null[string]
 		supplement, searchedAt                       sql.Null[string]
 		noteLeftOut, noteAdded, givenTitle           sql.Null[string]
+		passages                                     sql.Null[string]
 	)
 	err := scan(&item.ID, &item.UserID, &item.Kind, &item.Source, &item.Title, &url, &siteName, &userNote,
 		&item.IsPrivate, &item.Status, &extractionMode, &item.ContentTruncated, &readingMinutes,
 		&contentOK, &contentIssue, &language, &freshness, &model, &promptVersion, &schemaVersion, &userEdited,
 		&annotations, &item.IsPinned, &item.ReadStatus, &item.ReadProgress, &item.Attempts, &lastError,
 		&createdAt, &updatedAt, &extractedAt, &analyzedAt, &readAt, &item.ChangeSeq, &batchID,
-		&typeKey, &categoryID, &fiche, &envelopeVersion, &readProgressAt, &analysisCost, &item.LinkOnly,
+		&typeKey, &categoryID, &ficheJSON, &envelopeVersion, &readProgressAt, &analysisCost, &item.LinkOnly,
 		&voiceOutcome, &voiceAt, &transcript, &screenOutcome, &screenAt, &screenText, &screenShown,
-		&supplement, &searchedAt, &noteLeftOut, &noteAdded, &givenTitle)
+		&supplement, &searchedAt, &noteLeftOut, &noteAdded, &givenTitle, &passages)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Item{}, ErrNotFound
 	}
@@ -545,8 +551,8 @@ func scanItem(scan func(dest ...any) error) (Item, error) {
 	item.AnalysisCostMicroUSD, item.VoiceOutcome, item.Transcript = ptr(analysisCost), ptr(voiceOutcome), ptr(transcript)
 	item.ScreenOutcome, item.ScreenText, item.ScreenShown = ptr(screenOutcome), ptr(screenText), ptr(screenShown)
 	item.NoteLeftOut, item.NoteAdded, item.GivenTitle = ptr(noteLeftOut), ptr(noteAdded), ptr(givenTitle)
-	if fiche.Valid {
-		item.FicheJSON = json.RawMessage(fiche.V)
+	if ficheJSON.Valid {
+		item.FicheJSON = json.RawMessage(ficheJSON.V)
 	}
 
 	if err := json.Unmarshal([]byte(userEdited), &item.UserEdited); err != nil {
@@ -581,6 +587,9 @@ func scanItem(scan func(dest ...any) error) (Item, error) {
 			return Item{}, fmt.Errorf("read item %s: %s: %w", item.ID, date.name, err)
 		}
 		*date.dest = &parsed
+	}
+	if item.Passages, err = readPassages(passages); err != nil {
+		return Item{}, fmt.Errorf("read item %s: %w", item.ID, err)
 	}
 	if item.WebSupplement, err = readSupplement(supplement, searchedAt); err != nil {
 		return Item{}, fmt.Errorf("read item %s: %w", item.ID, err)

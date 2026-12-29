@@ -27,6 +27,7 @@ import { focusLater } from '@/ui/useFocusWhen';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { stepModeTexts } from '../texts';
+import { isSamePlace, placeAt, rankOf } from './stepPlace';
 import { StepInkedContext } from './StepStroke';
 
 /** The tag of the screen kept awake: only this mode holds it (design D2). */
@@ -37,6 +38,7 @@ const STOPPED_MS = 200;
 
 /** A page of « Pas à pas », which knows nothing of what it follows (design D1). */
 export type StepPage = {
+  /** What it is, whatever comes above it: the mode stays on its page by it. */
   key: string;
   title: string;
   /** How many steps are reached on this page: none before the first, all of them after the last. */
@@ -116,17 +118,23 @@ function Pages({ visible, pages, at, onPage, onClose, onDone }: Props) {
   const large = useAccessibilityTextSize();
   const pager = useRef<ScrollViewInstance>(null);
   const title = useRef<TextInstance>(null);
-  const [chosen, setChosen] = useState(at);
   const last = pages.length - 1;
-  const page = Math.min(chosen, last);
+  /** The page shown: what it is, and the rank it had when it was last drawn. */
+  const [chosen, setChosen] = useState(() => ({ place: placeAt(pages, at), rank: at }));
+  const page = chosen.place === null ? last : rankOf(chosen.place, pages);
   /** Where the pager is, behind the page asked while it moves. */
   const [place, setPlace] = useState(page);
   const [broughtTo, setBroughtTo] = useState<{ page: number } | null>(null);
-  if (chosen > last) {
-    // An analysis brought fewer steps: the last one is shown from now on, and the pager goes there.
-    setChosen(last);
-    setPlace(last);
-    setBroughtTo({ page: last });
+  const now = placeAt(pages, page);
+  const isMoved = page !== chosen.rank;
+  if (now !== null && (isMoved || chosen.place === null || !isSamePlace(now, chosen.place))) {
+    // Pages came or went, by an analysis or by the other iPhone: the one shown stays, or the next one
+    // once it is gone, from now on.
+    setChosen({ place: now, rank: page });
+    if (isMoved) {
+      setPlace(page);
+      setBroughtTo({ page });
+    }
   }
   /** The page the pager was asked to go to, until it is there or a finger takes it (steady-motion design D1). */
   const asked = useRef<number | null>(null);
@@ -192,9 +200,10 @@ function Pages({ visible, pages, at, onPage, onClose, onDone }: Props) {
   const [turns, setTurns] = useState(0);
   useEffect(() => (turns === 0 ? undefined : focusLater(() => title.current)), [turns]);
 
+  const shown = pages[page];
   const show = (next: number) => {
     if (next !== page) {
-      setChosen(next);
+      setChosen({ place: placeAt(pages, next), rank: next });
       onPage(next);
     }
   };
@@ -237,7 +246,6 @@ function Pages({ visible, pages, at, onPage, onClose, onDone }: Props) {
     }
   };
 
-  const shown = pages[page];
   const steps = pages[last]?.reached ?? 0;
   const fill = large ? 'grow' : 'equal';
   return (

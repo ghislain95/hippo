@@ -5,9 +5,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/ghislain95/hippo/backend/internal/analysis"
 	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
 	"github.com/ghislain95/hippo/backend/internal/capture"
+	"github.com/ghislain95/hippo/backend/internal/fiche"
 )
 
 // This file checks, counts and tells the four texts that an answer draws from the capture note of its case
@@ -115,7 +115,7 @@ func (c Case) keptRequests(a Answer) (search, compare string, err error) {
 	}
 	web := factcheck.Asking{Note: in.UserNote, Request: factcheck.RequestOf(factcheck.RequestWeb, request), Sources: texts}
 	if !sourceOf(c).HasText() {
-		fiche, err := analysis.SearchText(a.Fiche)
+		fiche, err := fiche.SearchText(a.Fiche)
 		if err != nil {
 			return "", "", err
 		}

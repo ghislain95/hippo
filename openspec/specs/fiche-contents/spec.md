@@ -74,7 +74,7 @@ A fiche whose template shows three titled sections or more, free sections includ
 - **THEN** « Corriger », « Bien rangé » and « Sommaire » are all visible, none over another
 
 ### Requirement: The table of contents lists what the fiche really shows
-The button SHALL open a sheet « Sommaire » that lists, each whole at any length and at any text size: « Début de la fiche »; the title of each section the template shows, in the order of the screen, an empty list having none; then, apart, what is present below the template, in the order of the screen: « Cherché à ta demande » and « Comparé à ta demande » while a request of the kind is shown, « Trouvé sur le web » while a supplement is shown, « Dans tes autres fiches » while a link is, « Mes annotations », then « Note de capture » or « Texte de la note ». The last title that has reached the top of the visible area, « Début de la fiche » before the first one, SHALL be marked by the words « Tu es ici ». Nothing SHALL be marked as read. « OK » SHALL close the sheet and leave the fiche where it was. It is read from the copy, also offline (RG-42, RG-97, RG-103, RG-143, RG-144, RG-149, RG-158).
+The button SHALL open a sheet « Sommaire » that lists, each whole at any length and at any text size: « Début de la fiche »; the title of each section the template shows, in the order of the screen, an empty list having none, nor a section whose passages the user has all removed; then, apart, what is present below the template, in the order of the screen: « Cherché à ta demande » and « Comparé à ta demande » while a request of the kind is shown, « Trouvé sur le web » while a supplement is shown, « Dans tes autres fiches » while a link is, « Mes annotations », then « Note de capture » or « Texte de la note ». The last title that has reached the top of the visible area, « Début de la fiche » before the first one, SHALL be marked by the words « Tu es ici ». Nothing SHALL be marked as read. « OK » SHALL close the sheet and leave the fiche where it was. It is read from the copy, also offline (RG-42, RG-97, RG-103, RG-143, RG-144, RG-149, RG-158, RG-164).
 
 #### Scenario: Every section shown has its line, in its order
 - **GIVEN** in turn the example fiche of each content type with three sections or more, with two free sections where its template allows them
@@ -139,6 +139,11 @@ The button SHALL open a sheet « Sommaire » that lists, each whole at any lengt
 - **GIVEN** a fiche of three sections with an answered search, a comparison that waits and a web supplement
 - **WHEN** its « Sommaire » is opened, then « Comparé à ta demande » pressed
 - **THEN** « Cherché à ta demande », « Comparé à ta demande » and « Trouvé sur le web » were listed in this order after the last section, and the fiche is scrolled to the second
+
+#### Scenario: A section emptied by the user has no line
+- **GIVEN** a `tech_article` fiche of four sections, whose pitfalls are all removed
+- **WHEN** its « Sommaire » is opened, then one pitfall put back and « Sommaire » opened again
+- **THEN** « Pièges » is listed the second time only
 
 ### Requirement: Choosing a section takes the fiche there
 Pressing a line SHALL close the sheet and scroll the fiche until the title is just under the native bar, or to the end of the content when what follows is shorter than the screen, never further. The scroll SHALL be animated, and at once when iOS is set to reduce motion. VoiceOver SHALL then be on the title chosen. A section not laid out yet SHALL be reached as soon as it is; one that is gone, the fiche having been analysed again, SHALL move nothing (RG-62, RG-149, ADR-0051).

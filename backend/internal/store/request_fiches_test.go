@@ -1,9 +1,11 @@
 package store_test
 
 import (
+	"encoding/json"
 	"slices"
 	"testing"
 
+	"github.com/ghislain95/hippo/backend/internal/fiche"
 	"github.com/ghislain95/hippo/backend/internal/store"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
@@ -19,10 +21,10 @@ func (e *resultsEnv) wantFiches(t *testing.T, id, asked string, want ...string) 
 		t.Fatalf("RequestedFiches(%q) = %v", asked, err)
 	}
 	var got []string
-	for _, fiche := range fiches {
-		got = append(got, fiche.ID)
-		if read := e.item(t, e.users[0], fiche.ID); fiche.Title != read.Title || !fiche.AnalyzedAt.Equal(*read.AnalyzedAt) || string(fiche.Fiche) != string(read.FicheJSON) {
-			t.Errorf("%q: fiche %+v, want that of its item", asked, fiche)
+	for _, f := range fiches {
+		got = append(got, f.ID)
+		if read := e.item(t, e.users[0], f.ID); f.Title != read.Title || !f.AnalyzedAt.Equal(*read.AnalyzedAt) || string(f.Fiche) != string(read.FicheJSON) {
+			t.Errorf("%q: fiche %+v, want that of its item", asked, f)
 		}
 	}
 	if item.ID != id || !slices.Equal(got, want) {
@@ -81,6 +83,37 @@ func TestRequestedFiches(t *testing.T) {
 		e.wantFiches(t, id, "wi-fi parlotte", both)
 		e.wantFiches(t, id, "Parlotte gratuite") // one word in the fiche, the other on the web
 		e.wantFiches(t, id, "dicter appli", web) // the title and the fiche together
+	})
+
+	// Requirement « The words of the user name no fiche to compare »
+	// (openspec/changes/fiche-passages/specs/note-requests).
+	t.Run("An annotation does not name a fiche", func(t *testing.T) {
+		e := newResultsEnv(t)
+		mine, both := saying(e, "Dicter au micro", "Une appli."), saying(e, "Dicter au clavier", "On y cite Parlotte.")
+		for n, id := range []string{mine, both} {
+			it := e.item(t, e.users[0], id)
+			e.passaged(t, e.users[0], id, did(it, n, fiche.Annotated, "unknown", "", "Comme Parlotte, la nuit."))
+		}
+		id := e.noted(t)
+		e.wantFiches(t, id, "Parlotte", both)
+		e.wantFiches(t, id, "Parlotte nuit") // one word in the fiche, the other of the user
+	})
+
+	t.Run("a fiche is still named by what its user changed or removed", func(t *testing.T) {
+		e := newResultsEnv(t)
+		reads := func(text string) store.Item {
+			return e.item(t, e.users[0], e.described(t, e.users[0], func(a *store.Analysis) {
+				a.Title, a.SearchText, a.Subjects = "Dicter au micro", text, nil
+				a.FicheJSON = json.RawMessage(`{"template":"tip","tip":"` + text + `","steps":[],"materials":[],"warnings":[]}`)
+			}))
+		}
+		changed, removed, other := reads("On y cite Parlotte."), reads("Ici aussi Parlotte."), reads("Une appli.")
+		e.passaged(t, e.users[0], changed.ID, did(changed, 1, fiche.Changed, "tip", "On y cite Parlotte.", "On y cite Trivio."))
+		e.passaged(t, e.users[0], removed.ID, did(removed, 2, fiche.Removed, "tip", "Ici aussi Parlotte.", ""))
+		e.passaged(t, e.users[0], other.ID, did(other, 3, fiche.Changed, "tip", "Une appli.", "Une autre appli."))
+		id := e.noted(t)
+		e.wantFiches(t, id, "Parlotte", removed.ID, changed.ID)
+		e.wantFiches(t, id, "Trivio")
 	})
 
 	t.Run("a subject too common for the links is compared on request, and a short name too", func(t *testing.T) {

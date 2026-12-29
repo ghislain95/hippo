@@ -6,14 +6,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ghislain95/hippo/backend/internal/analysis"
 	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
+	"github.com/ghislain95/hippo/backend/internal/fiche"
 )
 
 // withText is the fiche raw with the search text the backend stores for it.
 func withText(t *testing.T, raw string) factcheck.Fiche {
 	t.Helper()
-	text, err := analysis.SearchText(json.RawMessage(raw))
+	text, err := fiche.SearchText(json.RawMessage(raw))
 	if err != nil {
 		t.Fatalf("SearchText(%s): %v", raw, err)
 	}

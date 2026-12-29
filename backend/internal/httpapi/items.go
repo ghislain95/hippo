@@ -14,6 +14,7 @@ import (
 
 	"github.com/ghislain95/hippo/backend/internal/auth"
 	"github.com/ghislain95/hippo/backend/internal/capture"
+	"github.com/ghislain95/hippo/backend/internal/fiche"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
@@ -197,7 +198,7 @@ func itemFromStore(item store.Item) (Item, error) {
 	for _, field := range item.UserEdited {
 		userEdited = append(userEdited, CorrectedField(field))
 	}
-	fiche, err := ficheOf(item.FicheJSON)
+	written, err := ficheOf(item.FicheJSON)
 	if err != nil {
 		return Item{}, fmt.Errorf("item %s: fiche: %w", item.ID, err)
 	}
@@ -226,7 +227,7 @@ func itemFromStore(item store.Item) (Item, error) {
 		CategoryId:           nullableOf(item.CategoryID),
 		SecondaryCategoryIds: idsOf(item.SecondaryCategoryIDs),
 		TagIds:               idsOf(item.TagIDs),
-		Fiche:                fiche,
+		Fiche:                written,
 		ContentOk:            nullableOf(item.ContentOK),
 		ContentIssue:         nullableOf(item.ContentIssue),
 		Language:             nullableOf(item.Language),
@@ -248,6 +249,7 @@ func itemFromStore(item store.Item) (Item, error) {
 		Related:              relatedFromStore(item.Related),
 		WebSupplement:        nullableOf(supplementFromStore(item.WebSupplement)),
 		Requests:             requestsFromStore(item.Requests),
+		Passages:             passagesFromStore(item.Passages),
 		CreatedAt:            item.CreatedAt,
 		UpdatedAt:            item.UpdatedAt,
 		ExtractedAt:          nullableOf(item.ExtractedAt),
@@ -271,6 +273,19 @@ func ficheOf(raw json.RawMessage) (*Fiche, error) {
 		return nil, errStoredItem
 	}
 	return &fiche, nil
+}
+
+// passagesFromStore maps what the user did to the passages of a fiche; an item without any has an empty array.
+func passagesFromStore(passages []fiche.Passage) []Passage {
+	mapped := make([]Passage, 0, len(passages))
+	for _, p := range passages {
+		mapped = append(mapped, Passage{
+			Id: p.ID, Change: PassageChangeKind(p.Change), AnalyzedAt: p.AnalyzedAt, Path: p.Path,
+			HippoText: p.HippoText, HippoQuantity: nullableOf(p.HippoQuantity),
+			Text: nullableOf(p.Text), Quantity: nullableOf(p.Quantity),
+		})
+	}
+	return mapped
 }
 
 // assetsFromStore maps the assets of an item; an item without asset has an empty array.

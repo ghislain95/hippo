@@ -67,3 +67,4 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0059](0059-note-de-capture-consigne.md) | La note de capture commande l'analyse, le contenu jamais | Accepté | IA, données |
 | [0060](0060-ecrire-par-dessus-l-ia.md) | Ce que l'utilisateur écrit dans une fiche se pose par-dessus le texte de l'IA, jamais à sa place | Accepté, complète 0007 | Données, IA, appli |
 | [0061](0061-demandes-de-la-note.md) | Une note peut demander une recherche ou une comparaison ; seul le passage qui demande peut partir | Accepté, amende 0055 | IA, données |
+| [0062](0062-passages-poses-a-la-lecture.md) | Les passages de l'utilisateur se posent sur la fiche à la lecture, retrouvés par les mots de Hippo | Accepté, complète 0060 | Données, IA, appli |

@@ -8,6 +8,7 @@ import (
 
 	"github.com/ghislain95/hippo/backend/internal/analysis"
 	"github.com/ghislain95/hippo/backend/internal/analysis/analysistest"
+	"github.com/ghislain95/hippo/backend/internal/fiche"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
@@ -146,13 +147,13 @@ func TestUnknownEmptyMembers(t *testing.T) {
 	t.Run("The search text keeps the order of the response", func(t *testing.T) {
 		e := newResultsEnv(t)
 		b, ids := e.submitted(t, 1)
-		fiche := json.RawMessage(`{"template":"generic","key_points":["point premier"],"_":null,"summary":"résumé second","sections":[]}`)
-		e.apply(t, b, valid(t, ids[0], tipInput(e.categoryID(t, e.userID, "Dev")).with("type", event).with("fiche", fiche)))
+		raw := json.RawMessage(`{"template":"generic","key_points":["point premier"],"_":null,"summary":"résumé second","sections":[]}`)
+		e.apply(t, b, valid(t, ids[0], tipInput(e.categoryID(t, e.userID, "Dev")).with("type", event).with("fiche", raw)))
 		it := e.item(t, e.userID, ids[0])
 		if it.Status != "analyzed" {
 			t.Fatalf("item is %s, want analyzed", it.Status)
 		}
-		text, err := analysis.SearchText(it.FicheJSON)
+		text, err := fiche.SearchText(it.FicheJSON)
 		if err != nil || text != "point premier\nrésumé second" {
 			t.Errorf("search text %q, %v; want the key points before the summary", text, err)
 		}

@@ -1,5 +1,5 @@
 // A title of the user, cleaned as the server cleans it (RG-163).
-import { cleanTitle, isTitle, MAX_TITLE_LENGTH } from './titleText';
+import { cleanTitle, isTitle, MAX_TITLE_LENGTH, trimSpaces } from './titleText';
 
 test.each([
   ['  Le pain\ndu dimanche ', 'Le pain du dimanche'],
@@ -10,6 +10,12 @@ test.each([
   [' \n ', ''],
 ])('it is on one line: %j', (text, expected) => {
   expect(cleanTitle(text)).toBe(expected);
+});
+
+test('a passage keeps its line breaks, not the white space at its edges', () => {
+  expect(trimSpaces('\u0085\n Un.\n\n  Deux. \u00a0\n')).toBe('Un.\n\n  Deux.');
+  expect(trimSpaces('\ufeffa')).toBe('\ufeffa');
+  expect(trimSpaces(' \n ')).toBe('');
 });
 
 test('neither blank nor longer than the server takes, once cleaned', () => {

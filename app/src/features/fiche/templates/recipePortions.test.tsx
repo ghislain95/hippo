@@ -4,7 +4,13 @@
 import { act, fireEvent, screen, within } from 'expo-router/testing-library';
 import { AccessibilityInfo, Dimensions } from 'react-native';
 
-import { anAnalysedItem, openFiche, recipeExample } from '@/features/fiche/__fixtures__/fiche';
+import {
+  anAnalysedItem,
+  changePassages,
+  openFiche,
+  recipeExample,
+} from '@/features/fiche/__fixtures__/fiche';
+import { aPassage } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { goBack, inTab, press, screenText, settle, styleOf, textOf } from '@/testing/renderApp';
 import { themeFor } from '@/ui/theme/theme';
@@ -263,6 +269,71 @@ describe('A quantity is recalculated only when it is read with certainty', () =>
 
     expect(value()).toBe('4 personnes');
     expect(rows()[1]).toBe('2 × citron non traité (zeste et jus)');
+  });
+});
+
+describe('The portions follow the ingredients of the user', () => {
+  const SPAGHETTI = { path: 'ingredients/0', text: 'spaghetti', quantity: '200 g' };
+  /** The `recipe` example, its spaghetti at another quantity. */
+  const withSpaghetti = (quantity: string) => {
+    const written = item();
+    return { ...written, passages: [aPassage(written, SPAGHETTI, 'spaghetti', { quantity })] };
+  };
+
+  test('A quantity of the user is recalculated', async () => {
+    await openFiche([withSpaghetti('250 g')]);
+    expect(rows()[0]).toBe('250 g spaghetti');
+
+    await press(more());
+    await press(more());
+
+    expect(value()).toBe('4 personnes');
+    expect(template().getByText('500 g')).toBeVisible();
+  });
+
+  test('A quantity that is not read keeps its text', async () => {
+    // « poignée » is counted (`quantity.ts`), whoever wrote it: « pincée » is not.
+    await openFiche([withSpaghetti('une belle pincée')]);
+
+    await press(more());
+
+    expect(rows()[0]).toBe("une belle pincée spaghettiQuantité d'origine, non recalculée");
+  });
+
+  test('a step cites the ingredient of the user', async () => {
+    const written = item({ steps: ['Cuire 200 g de linguine.'] });
+    const passages = [aPassage(written, SPAGHETTI, 'linguine', { quantity: '200 g' })];
+    await openFiche([{ ...written, passages }]);
+
+    await press(more());
+
+    expect(fiche()).toContain('Cuire 300 g de linguine.');
+  });
+
+  test('A change of the user keeps the portions and the ticks', async () => {
+    const written = item();
+    const app = await openFiche([written]);
+    await press(more());
+    await press(template().getByRole('checkbox', { name: /spaghetti/ }));
+    await press(template().getByRole('checkbox', { name: /poivre/ }));
+
+    const lemon = { path: 'ingredients/1', text: 'citron non traité', quantity: '1' };
+    await changePassages(
+      app,
+      written,
+      aPassage(written, SPAGHETTI, 'linguine', { quantity: '250 g' }),
+      aPassage(written, SPAGHETTI, 'basilic', { change: 'added' }),
+      aPassage(written, lemon, null, { change: 'removed' }),
+    );
+
+    expect(value()).toBe('3 personnes');
+    const ticks = template().getAllByRole('checkbox');
+    expect(ticks.map((row) => [row.props.accessibilityState.checked, plain(textOf(row))])).toEqual([
+      [true, '375 g linguine'],
+      [false, 'basilicQuantité non précisée'],
+      [false, '60 g parmesan râpé'],
+      [true, 'poivre (au goût)Quantité non précisée'],
+    ]);
   });
 });
 

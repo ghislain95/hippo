@@ -16,6 +16,7 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
+	"github.com/ghislain95/hippo/backend/internal/fiche"
 	"github.com/ghislain95/hippo/backend/internal/store"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
@@ -54,23 +55,27 @@ func (f fixture) analyse(t *testing.T, id, typeKey, fiche string, tags ...string
 }
 
 // applied is analyse for an item already submitted in the batch batchID.
-func (f fixture) applied(t *testing.T, batchID, id, typeKey, fiche string, tags ...string) int64 {
+func (f fixture) applied(t *testing.T, batchID, id, typeKey, written string, tags ...string) int64 {
 	t.Helper()
 	ctx := context.Background()
 	dev := f.categoryID(t, "Dev")
 	var head struct {
 		Template string `json:"template"`
 	}
-	if err := json.Unmarshal([]byte(fiche), &head); err != nil {
+	if err := json.Unmarshal([]byte(written), &head); err != nil {
 		t.Fatal(err)
 	}
-	written, err := f.store.WriteAnalysis(ctx, f.userID, batchID, id, 0, store.Analysis{
+	text, err := fiche.SearchText(json.RawMessage(written))
+	if err != nil {
+		t.Fatal(err)
+	}
+	applied, err := f.store.WriteAnalysis(ctx, f.userID, batchID, id, 0, store.Analysis{
 		Type: store.TypeChoice{Key: typeKey}, Template: head.Template, Category: store.CategoryChoice{ID: dev},
-		Tags: tags, Title: "Un titre fictif", FicheJSON: json.RawMessage(fiche), SearchText: "Une astuce fictive.",
+		Tags: tags, Title: "Un titre fictif", FicheJSON: json.RawMessage(written), SearchText: text,
 		Language: "en", Freshness: "timeless", ContentOK: true, SchemaVersion: 1,
 	})
-	if err != nil || written.Settlement != store.SettledAnalyzed {
-		t.Fatalf("WriteAnalysis = %+v, %v; want the item analysed", written, err)
+	if err != nil || applied.Settlement != store.SettledAnalyzed {
+		t.Fatalf("WriteAnalysis = %+v, %v; want the item analysed", applied, err)
 	}
 	return dev
 }

@@ -1,8 +1,12 @@
 // What a fiche says first and the sections it shows (review-deck design D5), for a card that does
 // not draw it whole. Follows the templates beside it: `outline.test.tsx` compares both. Pure.
-import { recipeSizeText, templateTexts } from '../texts';
+import type { components } from '@/api/schema.gen';
+
+import { isShown, recipeSizeText, templateTexts } from '../texts';
 import { plainText } from './inlineText';
 import { extraSectionsOf, type TemplateChoice } from './templateFor';
+
+type Section = components['schemas']['FicheSection'];
 
 /** A titled part of a fiche. Its key is its identity inside one fiche: two may have one title. */
 export type OutlineEntry = { key: string; title: string };
@@ -49,7 +53,7 @@ function chosenOutline(choice: TemplateChoice): Outline {
         essential: plainText(fiche.goal),
         sections: [
           ...titled('prerequisites', templateTexts.prerequisites, fiche.prerequisites),
-          ...titled('steps', templateTexts.steps, fiche.steps),
+          ...titled('steps', templateTexts.steps, fiche.steps.filter(isFilled)),
           ...titled('expected_result', templateTexts.expectedResult, fiche.expected_result),
           ...titled('troubleshooting', templateTexts.troubleshooting, fiche.troubleshooting),
         ],
@@ -140,10 +144,17 @@ function titled(
     : [{ key, title }];
 }
 
-/** The sections the AI titled itself, by their rank. */
-function ranked(kind: 'section' | 'extra', sections: readonly { heading: string }[]) {
-  return sections.map(({ heading }, index): OutlineEntry => ({
-    key: `${kind}:${index}`,
-    title: heading,
-  }));
+/** The sections the AI titled itself, by their rank in the fiche. */
+function ranked(kind: 'section' | 'extra', sections: readonly Section[]): OutlineEntry[] {
+  return sections.flatMap((section, index) =>
+    isFilled(section) ? [{ key: `${kind}:${index}`, title: section.heading }] : [],
+  );
+}
+
+/**
+ * Whether a section, or a step of a tutorial, says something under its title: not once its user removed
+ * its text (RG-164). It is then left out, as in the export.
+ */
+export function isFilled({ body, code }: Pick<Section, 'body' | 'code'>): boolean {
+  return isShown(body) || (code ?? []).length > 0;
 }

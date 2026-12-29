@@ -2,6 +2,7 @@ import type { Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { components } from '@/api/schema.gen';
+import { entryKeys, type ShownFiche } from '@/features/offline/passages';
 import { useShoppingList } from '@/features/offline/useShoppingList';
 import { keptPortions, originalPortions, readServings } from '@/features/recipe/servings';
 import { stepEdits } from '@/features/recipe/stepQuantities';
@@ -21,18 +22,20 @@ import {
   stepModeTexts,
   stepsPortionsText,
   templateTexts,
+  writtenForText,
   type Portions,
 } from '../texts';
 import { Facts, type Fact } from './Facts';
 import { Ingredients } from './Ingredients';
 import { NumberedList } from './NumberedList';
 import { Part } from './Part';
+import { useRowsAt } from './rows';
 import { PortionsControl } from './PortionsControl';
 import { StepMode } from './StepMode';
 import { recipePages } from './stepPages';
 import { StepsHeader } from './StepsHeader';
-import { TextList } from './TextList';
 import { useStepMode } from './useStepMode';
+import { ListPart } from './TextPart';
 
 type Fiche = components['schemas']['FicheRecipe'];
 
@@ -47,21 +50,39 @@ export type RecipeContext = {
  * What is ticked and chosen on one recipe: nothing of it is carried over to another. `chosen` is null
  * until the shopping list is read, which may hold the recipe at other portions than its own.
  */
-type Session = { recipe: string; ticked: ReadonlySet<number>; chosen: number | null };
+type Session = {
+  recipe: string;
+  /** By the key of the ingredient: what the user changes, adds or removes above it moves its place. */
+  ticked: ReadonlySet<string>;
+  chosen: number | null;
+};
 
-const NONE: ReadonlySet<number> = new Set();
+const NONE: ReadonlySet<string> = new Set();
+
+type Props = {
+  /** As its user changed it: what is drawn, and what the quantities are computed from. */
+  fiche: Fiche;
+  /** As Hippo wrote it: another one alone is another recipe (fiche-passages design D9). */
+  hippo: Fiche;
+  /** What each ingredient and each step shown is. */
+  keys: ShownFiche['keys'];
+} & RecipeContext;
 
 /**
  * A recipe (H2, H3): its portions to change (RG-108), the times as tiles, « Pas à pas », the
  * ingredients to tick, the steps numbered with « Pas à pas » again, the tips; a null time or an empty
  * list without its label (RG-42). The ticks, the portions and the page « Pas à pas » was left at live
- * while the fiche is open, in memory only (design D4, recipe-portions D5); the portions start from
- * those of the shopping list when the recipe is in it (RG-108, RG-109).
+ * while the fiche is open, in memory only (design D4, recipe-portions D5), whatever the user changes in
+ * it; the portions start from those of the shopping list when the recipe is in it (RG-108, RG-109).
  */
-export function RecipeTemplate({ fiche, itemId, onOpenSheet }: { fiche: Fiche } & RecipeContext) {
+export function RecipeTemplate({ fiche, hippo, keys: shownKeys, itemId, onOpenSheet }: Props) {
   const theme = useTheme();
   const { ingredients, steps, servings: written } = fiche;
-  const recipe = useMemo(() => JSON.stringify([ingredients, written]), [ingredients, written]);
+  const recipe = useMemo(() => JSON.stringify([hippo.ingredients, hippo.servings]), [hippo]);
+  const keys = useMemo(
+    () => entryKeys(shownKeys, 'ingredients', ingredients),
+    [shownKeys, ingredients],
+  );
   const servings = useMemo(() => readServings(written), [written]);
   const original = originalPortions(servings);
   const { value: list, settled: listRead } = useShoppingList();
@@ -73,8 +94,6 @@ export function RecipeTemplate({ fiche, itemId, onOpenSheet }: { fiche: Fiche } 
   const kept = listed === null ? null : keptPortions(servings, listed);
   const untouched: Session = { recipe, ticked: NONE, chosen: null };
   const [session, setSession] = useState(untouched);
-  const followed = useMemo(() => JSON.stringify(steps), [steps]);
-  const stepMode = useStepMode(followed);
   if (session.recipe !== recipe) {
     // Another recipe (a reanalysis while open): what was ticked and chosen on the one before is
     // gone, even if it comes back. Set while drawing, as React advises.
@@ -84,21 +103,29 @@ export function RecipeTemplate({ fiche, itemId, onOpenSheet }: { fiche: Fiche } 
     // them, here or in the sheet, never what the other iPhone does.
     setSession({ ...session, chosen: kept ?? original });
   }
-  const { ticked, chosen: settled } = session.recipe === recipe ? session : untouched;
+  const { ticked: tickedKeys, chosen: settled } = session.recipe === recipe ? session : untouched;
+  /** The same ticks, by their places among the ingredients shown. */
+  const ticked = useMemo(
+    () => new Set(keys.flatMap((key, index) => (tickedKeys.has(key) ? [index] : []))),
+    [keys, tickedKeys],
+  );
   const chosen = settled ?? kept ?? original;
 
   const toggle = useCallback(
-    (index: number) =>
+    (index: number) => {
+      const key = keys[index];
+      if (key === undefined) {
+        return;
+      }
       setSession((current) => {
         const next = new Set(current.ticked);
-        if (next.has(index)) {
-          next.delete(index);
-        } else {
-          next.add(index);
+        if (!next.delete(key)) {
+          next.add(key);
         }
         return { ...current, ticked: next };
-      }),
-    [],
+      });
+    },
+    [keys],
   );
   const choose = useCallback(
     (next: number) => setSession((current) => ({ ...current, chosen: next })),
@@ -126,9 +153,14 @@ export function RecipeTemplate({ fiche, itemId, onOpenSheet }: { fiche: Fiche } 
     [ingredients, factor],
   );
 
+  // The quantities are written for these: what a field holds is not what is read.
+  const writtenFor = factor === 1 ? null : writtenForText(portions);
+  const rowsAt = useRowsAt();
+
   const pages = recipePages({
     ingredients,
     steps,
+    stepKeys: entryKeys(shownKeys, 'steps', steps),
     portions,
     onPortions: choose,
     factor,
@@ -136,7 +168,8 @@ export function RecipeTemplate({ fiche, itemId, onOpenSheet }: { fiche: Fiche } 
     ticked,
     onToggle: toggle,
   });
-  const openLabel = stepMode.labelOf(pages);
+  const followed = useMemo(() => JSON.stringify(hippo.steps), [hippo]);
+  const stepMode = useStepMode(followed, pages);
 
   const facts: Fact[] = [];
   if (fiche.prep_minutes !== null) {
@@ -153,45 +186,45 @@ export function RecipeTemplate({ fiche, itemId, onOpenSheet }: { fiche: Fiche } 
         <PortionsControl portions={portions} onChange={choose} />
       </Entrance>
       <Facts facts={facts} layout="tiles" />
-      {steps.length === 0 ? null : <Button label={openLabel} onPress={stepMode.open} />}
-      {ingredients.length === 0 ? null : (
+      {steps.length === 0 ? null : <Button label={stepMode.label} onPress={stepMode.open} />}
+      {ingredients.length === 0 && rowsAt('ingredients').length === 0 ? null : (
         <Part id="ingredients" title={templateTexts.ingredients}>
           <Ingredients
+            at="ingredients"
             ingredients={ingredients}
+            writtenFor={writtenFor}
             factor={factor}
             ticked={ticked}
             onToggle={toggle}
           />
-          <RecipeShopping
-            servings={servings}
-            chosen={chosen}
-            listed={listed}
-            onOpen={() => onOpenSheet(recipeSheetHref(itemId, { chosen, ticked: [...ticked] }))}
-          />
+          {ingredients.length === 0 ? null : (
+            <RecipeShopping
+              servings={servings}
+              chosen={chosen}
+              listed={listed}
+              onOpen={() => onOpenSheet(recipeSheetHref(itemId, { chosen, ticked: [...ticked] }))}
+            />
+          )}
         </Part>
       )}
-      {steps.length === 0 ? null : (
+      {steps.length === 0 && rowsAt('steps').length === 0 ? null : (
         <Anchor id="steps" enters style={{ gap: theme.spacing.sm }}>
           <StepsHeader
-            label={openLabel}
+            label={stepMode.label}
             openLabel={stepModeTexts.recipeLabel}
-            onOpen={stepMode.open}
+            onOpen={steps.length === 0 ? null : stepMode.open}
           />
-          {factor === 1 ? null : (
+          {factor === 1 || steps.length === 0 ? null : (
             <Inked>
               <ThemedText size="caption" color="textMuted">
                 {stepsPortionsText(portions)}
               </ThemedText>
             </Inked>
           )}
-          <NumberedList items={steps} editsOf={editsOf} />
+          <NumberedList at="steps" items={steps} editsOf={editsOf} writtenFor={writtenFor} />
         </Anchor>
       )}
-      {fiche.tips.length === 0 ? null : (
-        <Part id="tips" title={templateTexts.tips}>
-          <TextList items={fiche.tips} />
-        </Part>
-      )}
+      <ListPart at="tips" title={templateTexts.tips} items={fiche.tips} />
       {steps.length === 0 ? null : <StepMode {...stepMode.mode} pages={pages} />}
     </>
   );

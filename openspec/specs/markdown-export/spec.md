@@ -87,7 +87,7 @@ An item's file SHALL start with a YAML front matter holding, in this order: `tit
 - **THEN** its front matter has `category` with `"IA"`, then `other_categories` with `"Infra"` and `"IA › Modèles"`, in the order of the category ids, then `tags`
 
 ### Requirement: An item's file follows a fixed order
-After the front matter, an item's file SHALL hold, in this order: the title as a level-1 heading, its images, its capture note under « Note de capture » (or, for an item of kind `note`, its text under « Note »), what its capture note adds after « Noté par toi : », its fiche, what its capture note left out after « Laissé de côté à ta demande : », the answers to its requests under « Cherché à ta demande » and « Comparé à ta demande », its supplement under « Trouvé sur le web », its links under « Dans tes autres fiches », then its annotations under « Annotations ». The supplement SHALL begin with the words that say the AI searched and wrote it, with the date of the search, then give each sentence followed by the names of its sites, each a link to its page. Each link to another fiche SHALL give its sentence and the title of the other item, « Complétée par » or « Complète », as text, under a heading followed by the words that say the AI wrote them. What the note adds and what it left out SHALL each be a paragraph of plain text on one line, without a word on the transcript nor the original, which the export does not hold. Each answer to a request SHALL begin with what was asked and with the words that say the AI wrote it, with its date; a search SHALL then give its sentences as the supplement does, and a comparison, for each other fiche named by its title as text, a table of the aspects with « Ici » and this title, « Ne le dit pas » in an empty cell. A request without answer SHALL NOT be exported. A part the item does not have SHALL be left out with its heading (RG-45, RG-91, RG-143, RG-144, RG-145, RG-155, RG-158).
+After the front matter, an item's file SHALL hold, in this order: the title as a level-1 heading, its images, its capture note under « Note de capture » (or, for an item of kind `note`, its text under « Note »), what its capture note adds after « Noté par toi : », its fiche, what its capture note left out after « Laissé de côté à ta demande : », the answers to its requests under « Cherché à ta demande » and « Comparé à ta demande », its supplement under « Trouvé sur le web », its links under « Dans tes autres fiches », what its user wrote in a former fiche under « Noté par toi », then its annotations under « Annotations ». The supplement SHALL begin with the words that say the AI searched and wrote it, with the date of the search, then give each sentence followed by the names of its sites, each a link to its page. Each link to another fiche SHALL give its sentence and the title of the other item, « Complétée par » or « Complète », as text, under a heading followed by the words that say the AI wrote them. What the note adds and what it left out SHALL each be a paragraph of plain text on one line, without a word on the transcript nor the original, which the export does not hold. Each answer to a request SHALL begin with what was asked and with the words that say the AI wrote it, with its date; a search SHALL then give its sentences as the supplement does, and a comparison, for each other fiche named by its title as text, a table of the aspects with « Ici » and this title, « Ne le dit pas » in an empty cell. A request without answer SHALL NOT be exported. A part the item does not have SHALL be left out with its heading (RG-45, RG-91, RG-143, RG-144, RG-145, RG-155, RG-158, RG-165).
 
 #### Scenario: An analysed link reads in order
 - **GIVEN** an analysed link with a preview image, a capture note and annotations
@@ -148,6 +148,11 @@ After the front matter, an item's file SHALL hold, in this order: the title as a
 - **GIVEN** a comparison whose cells and other title hold `|`, a line break and an opened code mark
 - **WHEN** the user exports
 - **THEN** the table has as many rows and columns as the comparison, and the heading that follows is still a heading
+
+#### Scenario: What went down is between the links and the annotations
+- **GIVEN** an item with annotations and a link to another, analysed again after a passage was changed, one annotated and one added
+- **WHEN** the user exports
+- **THEN** its file holds, after « Dans tes autres fiches » and before « Annotations », the heading « Noté par toi » with « À la place de : », « À propos de : » and « Ajouté par toi », each with the words of the user
 
 ### Requirement: The fiche is rendered by its own template
 The fiche SHALL be rendered from its stored JSON by the template it names, for each of the 8 templates, with the labels of the design, whatever the item's current content type (RG-43, RG-60, RG-72, ADR-0007, ADR-0011).
@@ -536,3 +541,21 @@ The free sections of a fiche SHALL be written after the last part of its templat
 - **GIVEN** a `resource` fiche with a free section whose heading is `[[Page]]` and whose text holds a line `# Titre`
 - **WHEN** the user exports
 - **THEN** they read `## \[\[Page\]\]` and `\# Titre`
+
+### Requirement: The export holds the version of the user and says who wrote it
+The fiche of an exported item SHALL be the one its user reads: a changed passage followed by « (modifié par toi) », an added one by « (ajouté par toi) », an annotation after its passage, after « Noté par toi : », and no removed passage. The words of the user SHALL be read as the plain text of a fiche (RG-91, RG-145, RG-164).
+
+#### Scenario: Each word of the user is marked
+- **GIVEN** a recipe with an ingredient and a step changed, a step added, one annotated and one removed
+- **WHEN** the user exports
+- **THEN** its file holds the version of the user with its marks, neither the text of Hippo that was changed nor the removed step, and the steps are numbered without a gap
+
+#### Scenario: The words of the user cannot break the file
+- **GIVEN** a passage changed into a text that holds `# `, a list, an opened code mark and an empty line
+- **WHEN** the user exports
+- **THEN** it is read as text in its place, and the heading that follows is still a heading
+
+#### Scenario: A fiche without passages is exported as before
+- **GIVEN** the example fiche of each content type, without passages
+- **WHEN** the user exports
+- **THEN** each file is what it was, byte for byte

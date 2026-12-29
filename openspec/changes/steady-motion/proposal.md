@@ -12,7 +12,7 @@ Ghislain saw movements that play once and are then stuck, and asked: « Vérifie
 2. The stroke under the name of a step is drawn once, then stays whole for ever: what `living-strokes` has just corrected in a fiche.
 3. The end of a review spends its only entrance before the night is seen, when « Précédente » or « Liste » is pressed within half a second.
 4. A line let go past the third, then caught again while it slides out, does its action under the finger that holds it.
-5. A floating bar rises again when « Réduire les animations » is turned on, then off.
+5. A floating bar rises again when « Réduire les animations » is turned on, then off; the actions of a lifted passage come out again.
 
 ## What Changes
 
@@ -20,7 +20,7 @@ Ghislain saw movements that play once and are then stuck, and asked: « Vérifie
 - **The stroke of a step draws itself each time its page comes**, and is taken back once the page is out of sight.
 - **The entrance of the end of a review is spent when the night starts to rise.** The vibration stays at the last card, once.
 - **A line caught again is not done with**: its action waits for another release. A line taken away with its screen still does it.
-- **A bar already there does not rise again** when reduced motion ends.
+- **A bar already there does not rise again** when reduced motion ends, nor do the actions of a lifted passage come out again.
 
 **What stays alive**: everything. **What comes alive**: the strokes of « Pas à pas », at every page.
 

@@ -287,7 +287,7 @@ func TestMigrationAnalysisSubjects(t *testing.T) {
 			})
 			for i, line := range out {
 				if strings.HasPrefix(line, "items: ") {
-					out[i] = strings.TrimSuffix(line, ", web_question=<nil>, note_changed=0, related_analyzed_at=<nil>"+webColumns+noteColumns+titleColumn)
+					out[i] = strings.TrimSuffix(line, ", web_question=<nil>, note_changed=0, related_analyzed_at=<nil>"+webColumns+noteColumns+titleColumn+passagesColumns)
 				}
 			}
 			return out

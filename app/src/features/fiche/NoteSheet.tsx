@@ -2,10 +2,12 @@ import type { Href } from 'expo-router';
 
 import { StarterRow } from '@/features/capture/StarterRow';
 import { useStarter } from '@/features/capture/useStarter';
+import { shownFiche } from '@/features/offline/passages';
 import { useItemWrites } from '@/features/offline/useItemWrites';
 import { useSyncSelector } from '@/features/offline/useSyncState';
 import { ThemedText } from '@/ui/ThemedText';
 
+import { countPassages } from './editing/passageRows';
 import { ItemTextSheet } from './ItemTextSheet';
 import { noteOutlookOf, noteOutlookText } from './noteOutlook';
 import { noteTexts } from './texts';
@@ -35,7 +37,7 @@ export function NoteSheet({ itemId }: { itemId: string }) {
     textOf: ({ user_note }) => user_note,
     keep: async (change) => {
       // Before the note is written: a server that refuses it stops the analysis chosen meanwhile.
-      const offer = offerAnalysis();
+      const offer = offerAnalysis(item === null ? 0 : countPassages(shownFiche(item)).down);
       await writes.setUserNote(itemId, change);
       const changed = change.text.trim() !== change.from.trim();
       return changed && outlook === 'offered' ? offer : undefined;

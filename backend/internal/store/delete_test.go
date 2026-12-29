@@ -191,6 +191,7 @@ func TestDeleteItem(t *testing.T) {
 			"screen_outcome", "screen_at", "screen_text", "screen_shown", "screen_model", "screen_prompt_version",
 			"web_question", "related_analyzed_at", "note_left_out", "note_added", "given_title",
 			"web_supplement", "web_searched_at", "web_model", "web_prompt_version", "web_analyzed_at",
+			"passages", "shown_text",
 		} {
 			if row[column] != nil {
 				t.Errorf("%s = %#v, want NULL", column, row[column])

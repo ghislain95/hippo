@@ -10,6 +10,7 @@ import {
   anEdition,
   anEditionStory,
   anItem,
+  aPassage,
   followHeadOf,
   lastPage,
   type Item,
@@ -33,6 +34,7 @@ import { faultyDb } from '@/features/offline/__fixtures__/faultyDb';
 import {
   createQueueVersion6,
   createQueueVersion7,
+  createQueueVersion8,
   FORMER_QUEUES,
 } from '@/features/offline/__fixtures__/olderQueue';
 import { imageFileName } from '@/features/offline/captures';
@@ -75,12 +77,17 @@ const TABLES = [
   'story_marks',
 ] as const;
 
-/** Every row of every table, whole, in the order of the file. */
+/** Every row of every table, in the order of the file: whole, but for the columns added since. */
 async function rowsOf(db: CacheDb): Promise<Record<string, unknown[]>> {
   const rows: Record<string, unknown[]> = {};
   for (const table of TABLES) {
     rows[table] = await db.all(`SELECT * FROM ${table} ORDER BY rowid`);
   }
+  rows.writes = (rows.writes as { part?: string }[]).map(({ part = '', ...row }) => {
+    // None of the kinds a former version knew has parts.
+    expect(part).toBe('');
+    return row;
+  });
   return rows;
 }
 
@@ -275,6 +282,44 @@ describe('The queue keeps what waits when it learns the note', () => {
       { user_note: 'Avec le four.', user_note_bases: [null] },
       { read_progress: 0.42 },
       { title: 'Le pain du dimanche' },
+    ]);
+  });
+
+  test('Writes that waited before the passages are still there', async () => {
+    const folder = tempFolder();
+    const item = analysed('Pain sans pétrissage');
+    const older = await createQueueVersion8(folder, FINGERPRINT);
+    const former = new WriteQueue(older);
+    await former.setPinned(item.id, true, 1);
+    await former.setTitle(item.id, 'Le pain du dimanche', 2);
+    await former.recordPosition(item.id, 0.42, ANALYZED_AT, 3);
+    const before = await former.pending();
+    expect(before.map(({ kind }) => kind)).toEqual(['pin', 'title', 'reading']);
+    await older.close();
+    const [first, second] = ['Un.', 'Deux.'].map((text, index) =>
+      aPassage(item, { path: `steps/${index}`, text }, `${text} De lui.`),
+    );
+
+    const h = await setUp(folder);
+    await h.queue.setPassage(item.id, first!, 4);
+    await h.queue.setPassage(item.id, second!, 5);
+
+    const after = await h.queue.pending();
+    expect(after.slice(0, 3)).toEqual(before);
+    expect(after.slice(3).map(({ kind, body }) => [kind, body])).toEqual([
+      ['passage', { passage: first }],
+      ['passage', { passage: second }],
+    ]);
+    h.server.fallback = () => answers.page(lastPage({ items: [item] }, 'T1'));
+    h.writes.fallback = accepting;
+    await h.engine.sync();
+    await h.engine.idle();
+    expect(h.writes.requests.map(({ body }) => body)).toEqual([
+      { is_pinned: true },
+      { title: 'Le pain du dimanche' },
+      { read_progress: 0.42 },
+      { passage: first },
+      { passage: second },
     ]);
   });
 

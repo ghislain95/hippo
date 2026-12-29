@@ -1,21 +1,16 @@
-import { createContext, useContext, useState } from 'react';
-import { Pressable as NativePressable, StyleSheet, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { createContext, useContext } from 'react';
+import { View } from 'react-native';
 
 import { MarginStroke } from '@/ui/art/MarginStroke';
 import { menuAccessibility, type SpokenAction } from '@/ui/menuAccessibility';
-import { entranceOf } from '@/ui/motion/movements';
 import { Pressable } from '@/ui/motion/Pressable';
 import { useAccessibilityTextSize } from '@/ui/textScale';
-import { ThemedText } from '@/ui/ThemedText';
-import { useTheme } from '@/ui/theme/useTheme';
 import { Title } from '@/ui/Title';
-import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { useTitleOf } from './Anchor';
+import { ByYou } from './ByYou';
 import { TOP } from './contents';
 import { createLive, useLive, type Live } from './live';
-import { titleTexts } from './texts';
 
 /**
  * What is laid over the bottom of the fiche, offered to VoiceOver at its title: « Reprendre à N % »,
@@ -92,53 +87,3 @@ export function ItemTitle({ title, given }: Props) {
 }
 
 const leftToIos = () => undefined;
-
-/** The room « Modifié par toi » takes under the title, in points. */
-const LINE = 32;
-
-type GivenProps = {
-  /** The title has just been kept. */
-  arrives: boolean;
-  onPress: () => void;
-};
-
-/**
- * « Modifié par toi »: a touch lifts the title, with what Hippo had written and « Remettre » beside it
- * (item-title design D7). Nothing unfolds in the fiche: what is under it would be pushed at once.
- */
-function ByYou({ arrives, onPress }: GivenProps) {
-  const { sizes } = useTheme();
-  const reducedMotion = useReducedMotion();
-  // Made once: given again, it would play again.
-  const [entering] = useState(() => (arrives ? entranceOf('content', 0, reducedMotion) : null));
-  return (
-    <Animated.View style={entering}>
-      <NativePressable
-        accessibilityRole="button"
-        accessibilityLabel={titleTexts.byYou}
-        accessibilityHint={titleTexts.byYouHint}
-        onPress={onPress}
-        style={({ pressed }) => [
-          styles.mark,
-          // A whole target, in the room of a line: what is around it is no closer.
-          {
-            minHeight: sizes.target,
-            marginVertical: (LINE - sizes.target) / 2,
-            opacity: pressed ? 0.6 : 1,
-          },
-        ]}
-      >
-        <ThemedText size="caption" weight="semibold" color="accent">
-          {titleTexts.byYou}
-        </ThemedText>
-      </NativePressable>
-    </Animated.View>
-  );
-}
-
-const styles = StyleSheet.create({
-  mark: {
-    alignSelf: 'flex-start',
-    justifyContent: 'center',
-  },
-});

@@ -1,7 +1,7 @@
 import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 
 /** The schema version of the queue this build creates (`PRAGMA user_version`, design D2). */
-export const QUEUE_VERSION = 8;
+export const QUEUE_VERSION = 9;
 
 /**
  * The migrations, in order: entry n brings a queue from version n to n + 1. A later version adds
@@ -129,6 +129,25 @@ const MIGRATIONS: readonly string[] = [
     SELECT seq, item_id, kind, body, analyzed_at, written_ms, accepted_ms FROM writes ORDER BY seq;
   DROP TABLE writes;
   ALTER TABLE writes_8 RENAME TO writes;`,
+  // Entry 9 (fiche-passages design D8), the passages among the writes, the same way: `part` tells the
+  // rows of one kind apart, the id of the record of a passage, empty for the others, which have one row.
+  `
+  CREATE TABLE writes_9 (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    item_id TEXT NOT NULL,
+    kind TEXT NOT NULL
+      CHECK (kind IN ('pin', 'annotations', 'category', 'content_type', 'tags', 'user_note', 'title', 'passage', 'unread', 'reading')),
+    part TEXT NOT NULL DEFAULT '' CHECK ((kind = 'passage') = (part <> '')),
+    body TEXT NOT NULL,
+    analyzed_at TEXT,
+    written_ms INTEGER NOT NULL,
+    accepted_ms INTEGER,
+    UNIQUE (item_id, kind, part)
+  ) STRICT;
+  INSERT INTO writes_9 (seq, item_id, kind, body, analyzed_at, written_ms, accepted_ms)
+    SELECT seq, item_id, kind, body, analyzed_at, written_ms, accepted_ms FROM writes ORDER BY seq;
+  DROP TABLE writes;
+  ALTER TABLE writes_9 RENAME TO writes;`,
 ];
 
 /**

@@ -13,6 +13,7 @@ export type FicheActionKey =
   | 'read'
   | 'stopResuming'
   | 'title'
+  | 'passage'
   | 'correct'
   | 'retry'
   | 'analyze'
@@ -35,6 +36,8 @@ type MenuInput = {
   >;
   /** The sync state is « offline ». */
   offline: boolean;
+  /** Its fiche has a passage to change (RG-164). */
+  passages?: boolean;
 };
 
 /**
@@ -43,7 +46,7 @@ type MenuInput = {
  * the reanalyses only for an analysed public item (RG-12, RG-14, RG-33, RG-36); the
  * actions that need the network greyed offline with their reason. Decides nothing else.
  */
-export function ficheActions({ item, offline }: MenuInput): FicheAction[] {
+export function ficheActions({ item, offline, passages = false }: MenuInput): FicheAction[] {
   const action = (
     key: FicheActionKey,
     title: string,
@@ -71,6 +74,7 @@ export function ficheActions({ item, offline }: MenuInput): FicheAction[] {
       : action('read', menuTexts.markRead, 'checkmark.circle'),
     ...(placeKept(item) ? [action('stopResuming', menuTexts.stopResuming, 'xmark.circle')] : []),
     action('title', menuTexts.title, 'character.cursor.ibeam'),
+    ...(passages ? [action('passage', menuTexts.passage, 'pencil.line')] : []),
     action('correct', menuTexts.correct, 'pencil'),
   ];
   if (item.status === 'analyzed' && !item.is_private) {

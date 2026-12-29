@@ -17,12 +17,21 @@ async function hasTable(tx: CacheExecutor, name: string): Promise<boolean> {
 }
 
 /**
+ * Turns a copy of the current version back into a copy of version 14, as an app older than the passages
+ * of the user left it: each item as the server answered it, its passages included, and an index of the
+ * fiche of Hippo.
+ */
+export async function asVersion14(db: CacheDb): Promise<void> {
+  await indexAs(db, 14, (item) => indexedFiche({ ...item, passages: [] }));
+}
+
+/**
  * Turns a copy of the current version back into a copy of version 13, as an app older than the
  * requests of a note left it: each item as the server answered it, its requests included, and an index
  * of its fiche and its supplement alone.
  */
 export async function asVersion13(db: CacheDb): Promise<void> {
-  await indexAs(db, 13, (item) => indexedFiche({ ...item, requests: [] }));
+  await indexAs(db, 13, (item) => indexedFiche({ ...item, passages: [], requests: [] }));
 }
 
 /**

@@ -254,11 +254,20 @@ func minutes(n *int64) *string {
 	return &s
 }
 
+// isEmptied tells whether nothing is left of a section or a step but its title: its user removed its text, which
+// the schemas never let Hippo leave empty, and it has no code.
+func isEmptied(body string, code []ficheCode) bool {
+	return strings.TrimSpace(body) == "" && len(code) == 0
+}
+
 // sectionsParts renders each section of a list under its own level-2 heading. The free sections of a
-// fiche (RG-103) close its template this way.
+// fiche (RG-103) close its template this way. One that its user emptied is left out.
 func sectionsParts(sections []ficheSection) []string {
 	var parts []string
 	for _, s := range sections {
+		if isEmptied(s.Body, s.Code) {
+			continue
+		}
 		parts = append(parts, sectionParts("## "+aiHeading(s.Heading), s.Body, s.Code)...)
 	}
 	return parts
@@ -284,11 +293,17 @@ func techArticle(f techArticleFiche) []string {
 func tutorial(f tutorialFiche) []string {
 	parts := labelled("Objectif", paragraph(f.Goal))
 	parts = append(parts, labelled("Prérequis", bulletList(f.Prerequisites))...)
-	if len(f.Steps) > 0 {
-		parts = append(parts, "## Étapes")
-		for i, s := range f.Steps {
-			parts = append(parts, sectionParts("### "+strconv.Itoa(i+1)+". "+aiHeading(s.Title), s.Body, s.Code)...)
+	var steps []string
+	n := 0
+	for _, s := range f.Steps {
+		if isEmptied(s.Body, s.Code) {
+			continue
 		}
+		n++
+		steps = append(steps, sectionParts("### "+strconv.Itoa(n)+". "+aiHeading(s.Title), s.Body, s.Code)...)
+	}
+	if n > 0 {
+		parts = append(append(parts, "## Étapes"), steps...)
 	}
 	parts = append(parts, optionalParagraph("Résultat attendu", f.ExpectedResult)...)
 	parts = append(parts, labelled("Dépannage", bulletList(f.Troubleshooting))...)

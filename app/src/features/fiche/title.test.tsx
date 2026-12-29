@@ -22,6 +22,7 @@ import {
   touchTitle,
   type,
 } from '@/features/fiche/__fixtures__/titleChange';
+import { focusedFields, forgetFocusedFields } from '@/features/fiche/__fixtures__/passageChange';
 import { setFontScale } from '@/features/library/__fixtures__/entries';
 import type { Item } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
@@ -49,6 +50,7 @@ const ABANDON = 'Abandonner tes changements ?';
 const questions = () => alertsShown().map(({ title }) => title);
 
 beforeEach(async () => {
+  forgetFocusedFields();
   resetSettings();
   await setFontScale(1);
 });
@@ -182,7 +184,8 @@ describe('The title is changed from the fiche', () => {
 
     await chooseFromMenu('Modifier le titre');
 
-    expect(field()!.props).toMatchObject({ value: HIPPO, autoFocus: true });
+    expect(field()!.props.value).toBe(HIPPO);
+    expect(focusedFields()).toEqual(['Titre']);
     // Nothing else of the fiche is done meanwhile.
     expect(screen.queryByTestId('fiche-menu')).toBeNull();
     await press(button('Annuler'));
@@ -490,7 +493,7 @@ describe('Without looking at the screen', () => {
     expect(actionsOf(titleHeading())).toContain('Modifier le titre');
 
     await chooseAction(titleHeading(), 'Modifier le titre');
-    expect(field()!.props.autoFocus).toBe(true);
+    expect(focusedFields()).toEqual(['Titre']);
     // What is under the layer is not read.
     expect(layer()!.props.accessibilityViewIsModal).toBe(true);
     expect(screen.queryByRole('header', { name: HIPPO })).toBeNull();

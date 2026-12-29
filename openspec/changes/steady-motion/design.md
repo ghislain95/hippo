@@ -47,7 +47,7 @@ In `useSwipe`, what follows a movement (the action, or the colour under the row 
 
 ### D5. The rise of a bar is dropped for good
 
-As `OpeningTitle` does: once reduced motion was seen, `Rise` has no movement left to give back.
+As `OpeningTitle` does: once reduced motion was seen, `Rise` has no movement left to give back. The actions of a lifted passage (`PassageActions`, change `fiche-passages`) had the same defect, found by the review: they are corrected the same way. No requirement says it of them; theirs is only to be there at once with reduced motion.
 
 ## Risks
 

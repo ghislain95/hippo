@@ -515,9 +515,11 @@ func TagIDs(t testing.TB, path, userID string) map[string]int64 {
 type AnalysisColumns struct {
 	SearchText        *string
 	IncompleteRetried bool
+	// Passages and ShownText are what its user did to its fiche, as stored, and its text as they read it.
+	Passages, ShownText *string
 }
 
-// ItemAnalysisColumns reads the search text and the cut-retry mark of the item itemID of
+// ItemAnalysisColumns reads the search texts, the passages and the cut-retry mark of the item itemID of
 // userID, read-only, until E4 reads the search text (search) and E3-07 the mark: the tests of a
 // batch's results check them (ADR-0007, RG-36).
 func ItemAnalysisColumns(t testing.TB, path, userID, itemID string) AnalysisColumns {
@@ -525,16 +527,22 @@ func ItemAnalysisColumns(t testing.TB, path, userID, itemID string) AnalysisColu
 	db := openForRead(t, path)
 	defer func() { _ = db.Close() }() // read-only: nothing to flush
 	var (
-		cols AnalysisColumns
-		text sql.Null[string]
+		cols                  AnalysisColumns
+		text, passages, shown sql.Null[string]
 	)
 	if err := db.QueryRowContext(context.Background(),
-		`SELECT search_text, incomplete_retried FROM items WHERE user_id = ? AND id = ?`, userID, itemID).Scan(
-		&text, &cols.IncompleteRetried); err != nil {
+		`SELECT search_text, incomplete_retried, passages, shown_text FROM items WHERE user_id = ? AND id = ?`, userID, itemID).Scan(
+		&text, &cols.IncompleteRetried, &passages, &shown); err != nil {
 		t.Fatalf("read item analysis columns: %v", err)
 	}
 	if text.Valid {
 		cols.SearchText = &text.V
+	}
+	if passages.Valid {
+		cols.Passages = &passages.V
+	}
+	if shown.Valid {
+		cols.ShownText = &shown.V
 	}
 	return cols
 }

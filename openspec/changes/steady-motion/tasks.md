@@ -18,10 +18,11 @@ Each test is named after its scenario, written first and seen to fail. On the Ma
 - [x] 3.1 Failing tests, then `useSwipe` (D4).
 - [x] 3.2 After review, failing test, then a refused action under the finger (D4).
 - [x] 3.3 Failing test, then `Rise` (D5).
+- [x] 3.4 After review, failing test, then the actions of a lifted passage (D5, `PassageActions`).
 
 ## 4. Checks
 
 - [x] 4.1 Documentation: `docs/dev/conventions-app.md`, `docs/spec-v1.md`, backlog.
-- [ ] 4.2 The simulator, iPhone 18 Pro: the five points, light, dark, reduced motion.
+- [x] 4.2 The simulator, iPhone 18 Pro, light: « Pas à pas » (a quick return, the strokes, a finger laid on a moving page) and the end of the review. The caught row and the end of reduced motion are held by their tests only.
 - [ ] 4.3 `code-reviewer`, whole suite, `make check`, `/opsx:verify`.
 - [ ] 4.4 `/dod-check`, archive, post-archive.

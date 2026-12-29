@@ -275,6 +275,19 @@ linters:
               desc: assetfs knows nothing of the database
             - pkg: github.com/ghislain95/hippo/backend/internal/
               desc: assetfs is a leaf package; it depends on no other package of Hippo
+        fiche-is-a-leaf:
+          # The fiche of Hippo and what its user did to it, laid on it: read by the store, the export and
+          # the analysis alike, it depends on none of them (ADR-0062, fiche-passages design D3).
+          files:
+            - "**/internal/fiche/**"
+            - "!$test" # its external tests import it
+          deny:
+            - pkg: net/http
+              desc: the fiche knows nothing of HTTP
+            - pkg: database/sql
+              desc: the fiche knows nothing of the database
+            - pkg: github.com/ghislain95/hippo/backend/internal/
+              desc: fiche is a leaf package; it depends on no other package of Hippo
         page-reading-only-in-extraction:
           files:
             - "$all"

@@ -1,12 +1,14 @@
 import { StyleSheet } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
+import { shownFiche } from '@/features/offline/passages';
 import { Icon } from '@/ui/Icon';
 import { Entrance } from '@/ui/motion/Entrance';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
+import { countPassages } from './editing/passageRows';
 import { OpenFailure, useOpenOriginal } from './OpenOriginal';
 import { originOf } from './origin';
 import { originalTexts, plainSpaces, writtenByAi } from './texts';
@@ -14,8 +16,8 @@ import { originalTexts, plainSpaces, writtenByAi } from './texts';
 type Item = components['schemas']['Item'];
 
 /**
- * « Écrit par l'IA d'après l'article », under the header of a fiche (RG-145): what the AI read. For a
- * link it opens the original, one touch away from the top (RG-45). Nothing without a fiche.
+ * « Écrit par l'IA d'après l'article », under the header of a fiche (RG-145): what the AI read, then
+ * how many passages are the user's. For a link it opens the original, one touch away from the top (RG-45). Nothing without a fiche.
  */
 export function OriginLine({ item }: { item: Item }) {
   const theme = useTheme();
@@ -24,7 +26,7 @@ export function OriginLine({ item }: { item: Item }) {
   if (origin === null) {
     return null;
   }
-  const text = writtenByAi(origin);
+  const text = writtenByAi(origin, countPassages(shownFiche(item)).mine);
   return (
     <Entrance testID="fiche-origin" style={{ gap: theme.spacing.xs }}>
       {open === null ? (
