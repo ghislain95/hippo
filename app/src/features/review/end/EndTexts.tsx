@@ -16,6 +16,7 @@ import {
   waitingTexts,
   waitingTitle,
 } from '../texts';
+import type { Ending } from './useCelebration';
 
 export type EndProps = {
   /** In place of the items, when the review has none. */
@@ -26,9 +27,9 @@ export type EndProps = {
   untreated: number;
   /** A write waits, or the review is completed: « Terminer la revue » does nothing. */
   pending: boolean;
-  /** The last page was shown before: it does not enter again. */
-  ended: boolean;
-  onEnd: () => void;
+  /** What was seen of the last page before: once seen, it does not enter again. */
+  ending: Ending;
+  onEnding: (ending: Ending) => void;
   onFinish: () => void;
   /** Leaves the review as it is, for the cards laid aside. */
   onKeep: () => void;

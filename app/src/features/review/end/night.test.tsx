@@ -671,3 +671,45 @@ test('the texts of the night enter as it rises, once, with one vibration', async
   expect(waits()).toEqual([null, null, null]);
   expect(success).toHaveBeenCalledTimes(1);
 });
+
+describe('What plays once at the end of a review is seen', () => {
+  const plays = () => {
+    const parts = screen.getAllByTestId(/^end:/, hidden);
+    return parts.every((part) => styleOf(part).animationName !== undefined);
+  };
+  const success = () => jest.mocked(notificationAsync).mock.calls.length;
+  beforeEach(() => jest.mocked(notificationAsync).mockClear());
+
+  test('The end called back before the night rises still plays when it does', async () => {
+    await show(['Helm']);
+    await pressNow('Bien rangé');
+    await settle(RISES_MS - 100);
+    await pressNow('Précédente');
+    expect(night()).toBeNull();
+    await settle();
+
+    await pressNow('Bien rangé');
+    expect([plays(), poses(), success()]).toEqual([true, ['awake', 'asleep'], 1]);
+    await goOn(RISES_MS);
+    await pressNow('Précédente');
+    await goOn(1_000);
+    await pressNow('Bien rangé');
+    expect([plays(), poses(), success()]).toEqual([false, ['asleep'], 1]);
+  });
+
+  test('The end left for the list before the night rises still plays when it does', async () => {
+    await show(['Helm']);
+    await pressNow('Bien rangé');
+    await settle(RISES_MS - 100);
+    await pressNow('Liste');
+    await settle();
+    await showCards();
+    // There at once, as each time it comes back from the list: nothing plays.
+    expect([tide()[0], plays(), poses()]).toEqual([0, false, ['asleep']]);
+
+    await pressNow('Précédente');
+    await goOn(1_000);
+    await pressNow('Bien rangé');
+    expect([plays(), poses(), success()]).toEqual([true, ['awake', 'asleep'], 1]);
+  });
+});

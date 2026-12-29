@@ -3,7 +3,13 @@
 // `onDismiss` (`Libraries/Modal/Modal.js`, `isRendered`), which may never come. React Native's jest
 // mock unmounts it at once instead, so the screen tests alone cannot prove the release on the device.
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { AccessibilityInfo, Dimensions, ScrollView, StyleSheet } from 'react-native';
+import {
+  AccessibilityInfo,
+  Dimensions,
+  ScrollView,
+  StyleSheet,
+  type ViewStyle,
+} from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { symbolsOf } from '@/ui/__fixtures__/state';
@@ -11,6 +17,7 @@ import { symbolsOf } from '@/ui/__fixtures__/state';
 import recipeExample from '../../../../../docs/prompt/schemas/examples/recipe.json';
 import { StepMode, type StepPage } from './StepMode';
 import { recipePages, tutorialPages } from './stepPages';
+import { StepStroke } from './StepStroke';
 
 jest.mock('react-native/Libraries/Modal/Modal', () => ({
   __esModule: true,
@@ -115,6 +122,26 @@ const pager = () => screen.getByTestId('step-pages');
 /** What iOS tells of the pager at `page`, which may be between two. */
 const pagerEvent = (event: 'momentumScrollEnd' | 'scrollBeginDrag' | 'scroll', page: number) =>
   fireEvent(pager(), event, { nativeEvent: { contentOffset: { x: page * width, y: 0 } } });
+
+/** A finger that lets the pager go at `page`, bound for `target`. */
+const letsGo = (page: number, target: number) =>
+  fireEvent(pager(), 'scrollEndDrag', {
+    nativeEvent: {
+      contentOffset: { x: page * width, y: 0 },
+      targetContentOffset: { x: target * width, y: 0 },
+    },
+  });
+/** A finger laid on the pages or lifted from them, and those then on the screen, on the pages or not. */
+const touch = (
+  event: 'touchStart' | 'touchEnd' | 'touchCancel',
+  finger: number,
+  onScreen: readonly number[],
+) => {
+  const touches = onScreen.map((identifier) => ({ identifier }));
+  return fireEvent(pager(), event, {
+    nativeEvent: { changedTouches: [{ identifier: finger }], touches },
+  });
+};
 
 /** React Native's jest setup replaces ScrollView by a class whose scrollTo is one jest function. */
 const scrollTo = () =>
@@ -283,6 +310,86 @@ describe('Pas à pas stays on its page while the others change', () => {
   });
 });
 
+describe('Pas à pas stays on its page while the others change and the pager moves', () => {
+  const pagesNamed = (keys: string) =>
+    [...keys].map((key) => ({
+      key,
+      title: `Page ${key}`,
+      reached: 1,
+      draw: () => <StepStroke />,
+    }));
+  const quiet = () => act(async () => jest.advanceTimersByTime(1_000));
+  const asked = () => scrollTo().mock.calls.map(([to]) => (to as { x: number }).x / width);
+  /** Whether the stroke of each page drawn is there. */
+  const strokes = () =>
+    screen.getAllByTestId('unrolled', { includeHiddenElements: true }).map(({ props }) => {
+      const { transform } = StyleSheet.flatten<ViewStyle>(props.style) ?? {};
+      return (transform as [{ translateX: string }])[0].translateX === '0%';
+    });
+  const stopsAt = async (page: number) => {
+    await pagerEvent('scroll', page);
+    await pagerEvent('momentumScrollEnd', page);
+    await quiet();
+  };
+
+  test.each([
+    ['added', 'axbcdef', 4],
+    ['removed', 'acdef', 2],
+  ])('a page %s above the one asked, on the way to it', async (_, keys, rank) => {
+    const { rerender } = await render(mode(true, pagesNamed('abcdef'), 1));
+    await next(2);
+    await emptyOnTheWay(1, 1.6);
+    scrollTo().mockClear();
+    await rerender(mode(true, pagesNamed(keys), 1));
+    // The end of the scroll that this replaced.
+    await pagerEvent('momentumScrollEnd', 1.6);
+    expect(title()).toBe('Page d');
+    await stopsAt(rank);
+
+    expect([title(), asked(), strokes()]).toEqual(['Page d', [rank], [false, true, false]]);
+  });
+
+  test('the page asked is removed on the way to it, then the last one', async () => {
+    const { rerender } = await render(mode(true, pagesNamed('abcd'), 1));
+    await next(1);
+    await emptyOnTheWay(1, 1.5);
+    await rerender(mode(true, pagesNamed('abd'), 1));
+    await stopsAt(2);
+    expect([title(), strokes()]).toEqual(['Page d', [false, true]]);
+
+    scrollTo().mockClear();
+    await rerender(mode(true, pagesNamed('ab'), 1));
+    await pagerEvent('scroll', 1);
+    await quiet();
+    expect([title(), asked(), strokes()]).toEqual(['Page b', [1], [false, true]]);
+    await pagerEvent('momentumScrollEnd', 0);
+    expect(title()).toBe('Page a');
+  });
+
+  test('a page added above keeps the stroke of the one shown', async () => {
+    const { rerender } = await render(mode(true, pagesNamed('abcd'), 2));
+    await rerender(mode(true, pagesNamed('axbcd'), 2));
+
+    expect([title(), strokes()]).toEqual(['Page c', [false, true, false]]);
+  });
+
+  test('a page added above under a finger that drags', async () => {
+    const { rerender } = await render(mode(true, pagesNamed('abcd'), 1));
+    await touch('touchStart', 1, [1]);
+    await pagerEvent('scrollBeginDrag', 1);
+    await emptyOnTheWay(1, 1.4);
+    await rerender(mode(true, pagesNamed('axbcd'), 1));
+    // The pager brought to its page at once, whose end iOS tells.
+    await pagerEvent('scroll', 2);
+    await pagerEvent('momentumScrollEnd', 2);
+    await pagerEvent('scroll', 2.6);
+    await touch('touchEnd', 1, []);
+    await stopsAt(3);
+
+    expect([title(), strokes()]).toEqual(['Page c', [false, true, false]]);
+  });
+});
+
 describe('The pages drawn follow the pager', () => {
   test('a shorter fiche then a longer one, before iOS tells where the pager is', async () => {
     const { rerender } = await render(mode(true, tutorial(8), 6));
@@ -443,6 +550,189 @@ describe('A button pressed again before the page stops leaves nothing empty on s
   });
 });
 
+describe('Pas à pas shows the page last asked for', () => {
+  /** iOS says nothing of the pager for that long. */
+  const quiet = () => act(async () => jest.advanceTimersByTime(1_000));
+  const asked = () => scrollTo().mock.calls.map(([to]) => (to as { x: number }).x / width);
+
+  test('Buttons pressed before the page stops lead to the last one asked', async () => {
+    await render(cooking(true, { at: 1 }));
+    await next(1);
+    await emptyOnTheWay(1, 1.3);
+    await next(1);
+    // The end of the first scroll, that the second one has replaced.
+    await pagerEvent('momentumScrollEnd', 1.3);
+    expect(title()).toBe('Étape 3 sur 3');
+    await emptyOnTheWay(1.3, 1.8);
+    await fireEvent.press(button('Précédente'));
+    await pagerEvent('momentumScrollEnd', 1.8);
+    expect(title()).toBe('Étape 2 sur 3');
+    await emptyOnTheWay(1.8, 2);
+    await pagerEvent('momentumScrollEnd', 2);
+    await quiet();
+
+    expect(title()).toBe('Étape 2 sur 3');
+    expect(onPage.mock.calls).toEqual([[2], [3], [2]]);
+    // Nothing more was asked of the pager.
+    expect(asked()).toEqual([2, 3, 2]);
+  });
+
+  test('A finger that takes the pager on its way gets it back', async () => {
+    await render(cooking(true));
+    await next(2);
+    await emptyOnTheWay(0, 0.7);
+    await pagerEvent('scrollBeginDrag', 0.7);
+    expect(title()).toBe('Étape 1 sur 3');
+
+    await pagerEvent('momentumScrollEnd', 0);
+    await quiet();
+    expect(title()).toBe('Ingrédients');
+    expect(asked()).toEqual([1, 2]);
+  });
+
+  test('A turn stopped on its way is ended', async () => {
+    await render(cooking(true));
+    await next(1);
+    await fireEvent.press(button('Précédente'));
+    // iOS moves nothing to where the pager still is, and the first scroll goes on to its end.
+    await emptyOnTheWay(0, 1);
+    await pagerEvent('momentumScrollEnd', 1);
+    expect(title()).toBe('Ingrédients');
+    scrollTo().mockClear();
+
+    await quiet();
+    expect(asked()).toEqual([0]);
+    await pagerEvent('momentumScrollEnd', 0);
+    await quiet();
+    expect([title(), asked()]).toEqual(['Ingrédients', [0]]);
+  });
+
+  test('A turn that still moves is left alone', async () => {
+    await render(cooking(true));
+    await next(1);
+    await next(1);
+    await pagerEvent('momentumScrollEnd', 0.2);
+    scrollTo().mockClear();
+    for (let position = 0.3; position < 2; position += 0.1) {
+      await act(async () => jest.advanceTimersByTime(100));
+      await pagerEvent('scroll', position);
+    }
+
+    expect(asked()).toEqual([]);
+  });
+
+  test('A page let go right at its place is the one shown', async () => {
+    await render(cooking(true));
+    await pagerEvent('scrollBeginDrag', 0);
+    await pagerEvent('scroll', 0.6);
+    // On its way: the end of its momentum will tell the page.
+    await letsGo(0.6, 1);
+    expect(title()).toBe('Ingrédients');
+
+    await pagerEvent('scrollBeginDrag', 0.4);
+    await pagerEvent('scroll', 1);
+    // iOS tells no end: there is no momentum.
+    await letsGo(1, 1);
+    expect(title()).toBe('Étape 1 sur 3');
+    expect(onPage.mock.calls).toEqual([[1]]);
+  });
+
+  test.each(['touchEnd', 'touchCancel'] as const)(
+    'A finger laid on a page stopped on its way holds it there, until its %s',
+    async (leaves) => {
+      await render(cooking(true));
+      await next(1);
+      await emptyOnTheWay(0, 0.4);
+      scrollTo().mockClear();
+      await touch('touchStart', 1, [1]);
+      await pagerEvent('momentumScrollEnd', 0.4);
+      await quiet();
+      await touch('touchStart', 2, [1, 2]);
+      await touch(leaves, 2, [1]);
+      await quiet();
+      expect(asked()).toEqual([]);
+
+      await touch(leaves, 1, []);
+      await quiet();
+      expect([title(), asked()]).toEqual(['Étape 1 sur 3', [1]]);
+    },
+  );
+
+  test('a finger that holds something else holds no page', async () => {
+    await render(cooking(true));
+    await next(1);
+    await touch('touchStart', 1, [1, 7]);
+    await pagerEvent('momentumScrollEnd', 0.4);
+    scrollTo().mockClear();
+    await touch('touchEnd', 1, [7]);
+    await quiet();
+
+    expect(asked()).toEqual([1]);
+  });
+
+  test('a finger laid on a page already stopped holds it too, and may take it', async () => {
+    await render(cooking(true));
+    await next(1);
+    await pagerEvent('momentumScrollEnd', 0.4);
+    scrollTo().mockClear();
+    await touch('touchStart', 1, [1]);
+    await quiet();
+    await pagerEvent('scrollBeginDrag', 0.4);
+    await touch('touchEnd', 1, []);
+    await quiet();
+
+    expect([title(), asked()]).toEqual(['Ingrédients', []]);
+  });
+
+  test('pages that iOS brought back by itself are no longer on their way', async () => {
+    const { rerender } = await render(cooking(true, { at: 3 }));
+    // Fewer steps: iOS brings the pager to the last one, where it then has nothing to scroll to.
+    await rerender(cooking(true, { steps: ['Une seule étape.'] }));
+    await pagerEvent('scroll', 1);
+    await quiet();
+    await rerender(cooking(true));
+
+    // VoiceOver turns a page: iOS tells no finger.
+    await pagerEvent('momentumScrollEnd', 2);
+    expect(title()).toBe('Étape 2 sur 3');
+  });
+
+  test('a page asked where the pager still is ends its turn once nothing moves', async () => {
+    await render(cooking(true));
+    await next(1);
+    await fireEvent.press(button('Précédente'));
+    scrollTo().mockClear();
+    await quiet();
+    expect(asked()).toEqual([]);
+
+    await pagerEvent('momentumScrollEnd', 1);
+    expect(title()).toBe('Étape 1 sur 3');
+  });
+
+  test('A page stopped on its way when the mode is taken away asks nothing more', async () => {
+    const { rerender } = await render(cooking(true));
+    await next(1);
+    await pagerEvent('momentumScrollEnd', 0.4);
+    scrollTo().mockClear();
+    // Its content stays mounted while iOS takes it away, and still tells of its pager and of the finger.
+    await rerender(cooking(false, { at: 1 }));
+    await quiet();
+    expect(asked()).toEqual([]);
+    await pagerEvent('momentumScrollEnd', 0.4);
+    await touch('touchEnd', 1, []);
+    await quiet();
+    expect([title(), asked()]).toEqual(['Étape 1 sur 3', []]);
+
+    await rerender(cooking(true, { at: 0 }));
+    await next(1);
+    await pagerEvent('momentumScrollEnd', 0.4);
+    scrollTo().mockClear();
+    await screen.unmount();
+    await quiet();
+    expect(asked()).toEqual([]);
+  });
+});
+
 describe('Pas à pas is usable with large texts, VoiceOver and reduced motion', () => {
   test('A long step scrolls at the largest text size', async () => {
     Dimensions.set({ window: { ...standardWindow, fontScale: 3.118 } });
@@ -557,7 +847,7 @@ describe('Pas à pas is usable with large texts, VoiceOver and reduced motion', 
   });
 });
 
-describe('The name of a step is underlined as its page is first shown', () => {
+describe('The name of a step is underlined each time its page is shown', () => {
   const hidden = { includeHiddenElements: true };
   /** How far each stroke is behind its edge, of the pages drawn: '0%' once it is whole. */
   const strokes = () =>
@@ -578,11 +868,19 @@ describe('The name of a step is underlined as its page is first shown', () => {
     });
   const stops = (page: number) => pagerEvent('momentumScrollEnd', page);
 
-  test('The stroke of a step is drawn once', async () => {
+  /** The scroll of the pager from a page to another, then its end. */
+  const goes = async (from: number, to: number) => {
+    await emptyOnTheWay(from, to);
+    await stops(to);
+  };
+
+  test('The stroke of a step is drawn each time its page is shown', async () => {
     // The ingredients, then three steps: open on the first one.
     await render(cooking(true, { steps: ['Un.', 'Deux.', 'Trois.'], at: 1 }));
-    expect(strokes()).toEqual(['0%', '-100%']);
-    expect(dots()).toEqual([1, 0]);
+    expect([strokes(), dots()]).toEqual([
+      ['0%', '-100%'],
+      [1, 0],
+    ]);
     const [, second] = screen.getAllByTestId('unrolled', hidden);
     expect(StyleSheet.flatten(second!.props.style)).toMatchObject({
       transitionProperty: 'transform',
@@ -590,22 +888,44 @@ describe('The name of a step is underlined as its page is first shown', () => {
     });
 
     await next(1);
-    await stops(2);
+    await pagerEvent('scroll', 1.4);
+    // The one that leaves is whole as long as it is seen.
     expect(strokes()).toEqual(['0%', '0%', '-100%']);
-    expect(dots()).toEqual([1, 1, 0]);
+    await goes(1.4, 2);
+    expect([strokes(), dots()]).toEqual([
+      ['-100%', '0%', '-100%'],
+      [0, 1, 0],
+    ]);
 
     await fireEvent.press(button('Précédente'));
-    await stops(1);
-    expect(strokes()).toEqual(['0%', '0%']);
+    expect(strokes()[0]).toBe('-100%');
+    await goes(2, 1);
+    expect(strokes()).toEqual(['0%', '-100%']);
 
-    // By a finger, and back from a page too far for the second to be kept drawn.
-    await stops(2);
-    await stops(3);
-    expect(strokes()).toEqual(['0%', '0%']);
-    await stops(0);
-    expect(strokes()).toEqual(['0%']);
-    await stops(1);
-    expect(strokes()).toEqual(['0%', '0%']);
+    // By a finger, that first only looks at the next page.
+    await pagerEvent('scrollBeginDrag', 1);
+    await pagerEvent('scroll', 1.4);
+    expect(strokes()).toEqual(['0%', '-100%']);
+    await goes(1.4, 1);
+    await pagerEvent('scrollBeginDrag', 1);
+    await goes(1, 2);
+    expect(strokes()).toEqual(['-100%', '0%', '-100%']);
+  });
+
+  test('The stroke of a page far away waits until it is seen', async () => {
+    await render(mode(true, tutorial(6), 4));
+    await fireEvent.press(button('Précédente'));
+    await fireEvent.press(button('Précédente'));
+    await fireEvent.press(button('Précédente'));
+    expect(tutorialTitle()).toBe('Étape 2 sur 6');
+    // Those passed on the way draw nothing: they are not the one asked for.
+    await emptyOnTheWay(4, 2.4);
+    expect(strokes()).toEqual(['-100%', '-100%', '-100%']);
+
+    await pagerEvent('scroll', 1.9);
+    expect(strokes().filter((stroke) => stroke === '0%')).toHaveLength(1);
+    await goes(1.9, 1);
+    expect(strokes()).toEqual(['-100%', '0%', '-100%']);
   });
 
   test('With reduced motion the stroke of a step is whole', async () => {
@@ -614,8 +934,8 @@ describe('The name of a step is underlined as its page is first shown', () => {
     await next(1);
     await stops(1);
 
-    expect(strokes()).toEqual(['0%', '0%', '-100%']);
-    expect(dots()).toEqual([1, 1, 0]);
+    expect(strokes()).toEqual(['-100%', '0%', '-100%']);
+    expect(dots()).toEqual([0, 1, 0]);
     for (const part of screen.getAllByTestId(/^(unrolled|stroke-dot)$/, hidden)) {
       expect(StyleSheet.flatten(part.props.style)).not.toHaveProperty('transitionProperty');
     }

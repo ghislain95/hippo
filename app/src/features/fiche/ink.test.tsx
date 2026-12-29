@@ -513,7 +513,7 @@ describe('What is under a fiche comes as its sections do', () => {
   });
 });
 
-describe('The name of a step is underlined as its page is first shown', () => {
+describe('The name of a step is underlined each time its page is shown', () => {
   test.each(['recipe', 'tutorial'] as const)(
     'The text of a step does not wait: %s',
     async (template) => {

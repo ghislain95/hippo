@@ -1,6 +1,6 @@
 // The pages « Pas à pas » draws while its pager moves (fiche-step-by-step design D1): three at most,
 // the ones on screen always among them.
-import { centreOf, placeOf } from './drawnPages';
+import { centreOf, inkedOf, placeOf } from './drawnPages';
 
 /** The pages drawn around the one that `centreOf` gives. */
 const drawnAt = (page: number, position: number) => {
@@ -46,4 +46,17 @@ test('what is on screen is drawn, wherever the pager is and whatever page is ask
 
 test('a place changes only when other pages come on screen', () => {
   expect([5, 5.01, 5.5, 5.99, 6].map(placeOf)).toEqual([5, 5.5, 5.5, 5.5, 6]);
+});
+
+test.each<[what: string, before: number[], page: number, position: number, after: number[]]>([
+  ['at rest', [5], 5, 5, [5]],
+  ['a button pressed, the pager not gone yet', [5], 6, 5, [5]],
+  ['the page asked comes into sight', [5], 6, 5.5, [5, 6]],
+  ['the page left is out of sight', [5, 6], 6, 6, [6]],
+  ['a finger looks at the next page', [5], 5, 5.5, [5]],
+  ['a page only passed on the way', [5], 8, 6.5, []],
+  ['pulled before the first page', [0], 0, -0.5, [0]],
+])('the strokes drawn, %s', (_what, before, page, position, after) => {
+  expect(inkedOf(before, page, position)).toEqual(after);
+  expect(inkedOf(after, page, position)).toBe(after);
 });

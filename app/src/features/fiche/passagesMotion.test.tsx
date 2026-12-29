@@ -408,6 +408,20 @@ describe('What comes back in a list', () => {
   });
 });
 
+describe('What can be done with a lifted passage', () => {
+  test('does not come out again when Reduce Motion is turned off', async () => {
+    await open(tipExample());
+    await touch(STEPS[0]!);
+    await settle();
+    const actions = () => screen.getByTestId('passage-actions', hidden);
+    expect(givenAnimation(actions())).not.toBeNull();
+    await act(async () => tellSetting('reduceMotionChanged', true));
+    expect(givenAnimation(actions())).toBeNull();
+    await act(async () => tellSetting('reduceMotionChanged', false));
+    expect(givenAnimation(actions())).toBeNull();
+  });
+});
+
 describe('A passage removed', () => {
   test('fades where it is, as the line that puts it back comes in', async () => {
     await open(tipExample());

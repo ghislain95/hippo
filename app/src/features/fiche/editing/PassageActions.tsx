@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { type CSSAnimationProperties } from 'react-native-reanimated';
 
 import { BarAction } from '@/ui/glass/BarAction';
 import { Glass } from '@/ui/glass/Glass';
@@ -102,7 +102,11 @@ export function PassageActions({
   // One alone is as wide as its word, and round.
   const isPill = former === null && actions.length === 1;
   // Made once: given again, it would play again.
-  const [coming] = useState(outOf);
+  const [coming, setComing] = useState<CSSAnimationProperties | null>(outOf);
+  if (reducedMotion && coming !== null) {
+    // For good, as `Rise`: the end of the setting brings nothing out again.
+    setComing(null);
+  }
   const { side, from, most } = besideOf(card, room, spacing.md, {
     // Under two rows, nothing of what Hippo had written could be read.
     least: former === null ? row : 2 * row,
@@ -136,7 +140,7 @@ export function PassageActions({
         { left: spacing.lg, right: spacing.lg },
         side === 'under' ? { top: from } : { bottom: screen - from },
         edge,
-        reducedMotion ? null : coming,
+        coming,
       ]}
     >
       <Animated.View
