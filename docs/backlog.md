@@ -643,6 +643,16 @@ Demandé par Ghislain le 29 décembre 2026 : les ingrédients de certaines recet
 - Une mesure garde le nombre et l'unité de la source, seul le mot est traduit (« 1 tasse de farine, 350 °F ») : choix de Ghislain, 29 décembre 2026. L'IA ne convertit rien.
 - Jeu de test d'abord, avec les premières recettes en anglais ; [essai payant](prompt/eval-set.md#lessai-dune-fiche-entièrement-en-français) du 29 décembre 2026, sur accord.
 
+### E7-10 — Les mesures américaines en grammes · M
+
+RG-166 · RG-108 · RG-109 · RG-150
+
+Demandé par Ghislain le 29 décembre 2026, après E7-09 : une recette en anglais garde ses tasses, ses « oz » et ses °F (RG-40). En cours, change `metric-measures`.
+
+- À droite de l'ingrédient, l'équivalent métrique : « 2 tasses farine … ≈ 240 g ». Dans une étape, entre parenthèses : « 350 °F (≈ 175 °C) ».
+- Des grammes pour les ingrédients courants, des millilitres pour le reste. Un calcul de l'appli, sans IA ni coût.
+- La liste de courses est en grammes d'abord : 250 g et 2 tasses de farine font une seule ligne.
+
 ## E8 — Veille (V2)
 
 Cadré avec Ghislain les 15 et 16 décembre 2026 : sept changes, dans l'ordre (huit avec E8-07). E8-02 en compte deux. `news-today` donne la première version utilisable. E8-07 ajoutée le 18 décembre 2026, au retour d'usage de l'édition par Ghislain ; E8-08 le 19 décembre 2026, tirée du « Plus tard » (widget iOS) ; E8-09 le même jour.
@@ -745,6 +755,5 @@ Sans détail pour l'instant ; chaque ligne deviendra un epic le moment venu. La 
 | Plus tard | Faire remonter dans le bloc « À lire » d'Aujourd'hui (RG-100) les éléments proches des thèmes à Plus (RG-141) : demande de relier les catégories des éléments aux thèmes de la veille. Idée du 19 décembre 2026 avec Ghislain, laissée hors d'E8-09 |
 | Plus tard | Revoir le rangement de toute la bibliothèque en une passe : l'IA lit les catégories et leurs éléments publics, puis propose de fusionner, de renommer ou de déplacer. À cadrer : le coût, et ce qui est montré avant d'appliquer. Idée du 22 décembre 2026 avec Ghislain, laissée hors d'E9-10 |
 | Plus tard | Choisir dans les réglages la langue des fiches. Le français suffit aujourd'hui (RG-40), donc pas de réglage pour l'instant. Idée de Ghislain, 29 décembre 2026 |
-| Plus tard | Convertir les mesures d'une recette (tasses, oz, lb, °F) en mesures métriques par un vrai calcul, sans IA, à côté de la mesure de la source. À cadrer : l'effet sur les portions (RG-108) et la liste de courses (RG-109). Idée du 29 décembre 2026, notée en choisissant de garder la mesure de la source (RG-40) |
 | Plus tard | État de la mise à jour automatique du NAS visible dans l'appli (RG-99, ADR-0040) |
 | Plus tard | Sortir le dossier du projet du partage `docker` d'UGOS, pour fermer la course sur les montages de la mise à jour automatique (ADR-0040, risque accepté le 24 novembre 2026) ; à reconsidérer si ce partage est monté sur un autre appareil |
