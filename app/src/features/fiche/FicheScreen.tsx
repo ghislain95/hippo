@@ -420,9 +420,9 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
           <AnchorsContext.Provider value={anchors}>
             <TitleChangeContext.Provider value={titleChange.title}>
               <TitleActionsContext.Provider value={titleActions}>
-                {/* None in a fiche already read: its sections listen to no scroll. */}
-                <RevealScope value={plays === true ? reveals : null}>
-                  <StrokeScope page={plays === true ? page : null}>
+                {/* In a fiche already read, nothing enters: the scroll draws its strokes alone. */}
+                <RevealScope value={reveals} enters={plays === true}>
+                  <StrokeScope page={page}>
                     <InkScope position={plays === true ? scrolled : null}>
                       {/* From the review, the zoom of iOS brings the first screen. */}
                       <EntranceScope

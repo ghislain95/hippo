@@ -494,11 +494,19 @@ describe('What is under a fiche comes as its sections do', () => {
     expect(read[0]).toEqual([50, 100]);
   });
 
-  test('In a fiche already read they are simply there, their strokes whole', async () => {
+  test('In a fiche already read they are simply there, their strokes following the scroll', async () => {
     await openFiche(withAll(inProgress(0.4)), accepted);
+    const end = await layOutAll();
 
-    for (const testID of TITLED) {
-      expect(titleOf(testID)).toEqual({ below: null, drawn: null });
+    for (const [distance, drawn] of [
+      [0, 0],
+      [end, 1],
+      [0, 0],
+    ] as const) {
+      await scrollTo(distance, 30);
+      for (const testID of TITLED) {
+        expect(titleOf(testID)).toEqual({ below: null, drawn });
+      }
     }
     expect(paragraphs()).toEqual([]);
     expect(StyleSheet.flatten(block('web').props.style)).not.toHaveProperty('opacity');
