@@ -7,6 +7,7 @@ import (
 
 	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
 	"github.com/ghislain95/hippo/backend/internal/capture"
+	"github.com/ghislain95/hippo/backend/internal/fiche"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
@@ -75,13 +76,13 @@ func (p *Pass) withItsItem(ctx context.Context, userID, itemID string, a store.A
 // removeUnknownLinks returns a without the links of its fiche that source does not hold, and their
 // number. The search text follows the fiche.
 func (p *Pass) removeUnknownLinks(a store.Analysis, source factcheck.Item) (store.Analysis, int, error) {
-	fiche, removed, err := p.validator.RemoveLinks(a.FicheJSON, factcheck.LinksOf(source).Has)
+	kept, removed, err := p.validator.RemoveLinks(a.FicheJSON, factcheck.LinksOf(source).Has)
 	if err != nil {
 		return store.Analysis{}, 0, err
 	}
 	if removed > 0 {
-		a.FicheJSON = fiche
-		if a.SearchText, err = SearchText(fiche); err != nil {
+		a.FicheJSON = kept
+		if a.SearchText, err = fiche.SearchText(kept); err != nil {
 			return store.Analysis{}, 0, err
 		}
 	}

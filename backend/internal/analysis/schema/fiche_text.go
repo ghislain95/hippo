@@ -23,11 +23,11 @@ import (
 // the same value. A member written twice in the object, or twice after it, refuses the text.
 func (t *tree) readFicheText(raw json.RawMessage, repeats Repeats) (json.RawMessage, int, bool, error) {
 	answer, at, err := ficheOf(raw)
-	if err != nil || at < 0 || !bytes.HasPrefix(answer[at].value, []byte(`"`)) {
+	if err != nil || at < 0 || !bytes.HasPrefix(answer[at].Value, []byte(`"`)) {
 		return raw, 0, false, err
 	}
 	var text string
-	if err := json.Unmarshal(answer[at].value, &text); err != nil {
+	if err := json.Unmarshal(answer[at].Value, &text); err != nil {
 		return nil, 0, false, err
 	}
 	object, extra, ok := splitText(text)
@@ -45,7 +45,7 @@ func (t *tree) readFicheText(raw json.RawMessage, repeats Repeats) (json.RawMess
 	if HasRepeatedMember(object) || HasRepeatedMember(after) {
 		return raw, 0, false, nil
 	}
-	answer[at].value = object
+	answer[at].Value = object
 	had := len(answer)
 	var others []member
 	for _, m := range extra {
@@ -57,7 +57,7 @@ func (t *tree) readFicheText(raw json.RawMessage, repeats Repeats) (json.RawMess
 		switch {
 		case !has && t.inEnvelope(m):
 			answer = append(answer, m)
-		case copied, isEmpty(m.value):
+		case copied, isEmpty(m.Value):
 		case has:
 			if !sameMember(answer, m) {
 				return raw, 0, false, nil // content_ok false after true is a contradiction, not a repeat
@@ -88,12 +88,12 @@ func (t *tree) readFicheText(raw json.RawMessage, repeats Repeats) (json.RawMess
 			continue
 		}
 		// What may be a free section goes in the fiche, where settleUnknown moves it.
-		if sections, err := sectionsOf(m); err != nil || len(sections) == 0 || len(property(nodes, m.key)) > 0 || len(property(nodes, extraSections)) == 0 {
+		if sections, err := sectionsOf(m); err != nil || len(sections) == 0 || len(property(nodes, m.Key)) > 0 || len(property(nodes, extraSections)) == 0 {
 			return raw, 0, false, err
 		}
 		useful = append(useful, m)
 	}
-	if answer[at].value, err = joinObject(slices.Concat(fiche, useful)); err != nil {
+	if answer[at].Value, err = joinObject(slices.Concat(fiche, useful)); err != nil {
 		return nil, 0, false, err
 	}
 	out, err := joinObject(answer)
@@ -134,14 +134,14 @@ func ficheOf(raw json.RawMessage) ([]member, int, error) {
 	if err != nil {
 		return nil, -1, err
 	}
-	return answer, slices.IndexFunc(answer, func(m member) bool { return m.key == "fiche" }), nil
+	return answer, slices.IndexFunc(answer, func(m member) bool { return m.Key == "fiche" }), nil
 }
 
 // titleOf is the title of answer, empty when it is not a string: for Validate.
 func titleOf(answer []member) string {
 	var title string
 	for _, m := range answer {
-		if m.key == "title" && json.Unmarshal(m.value, &title) != nil {
+		if m.Key == "title" && json.Unmarshal(m.Value, &title) != nil {
 			return ""
 		}
 	}

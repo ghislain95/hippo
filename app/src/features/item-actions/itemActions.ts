@@ -119,9 +119,10 @@ export function itemActions(item: ActionItem): ItemAction[] {
             leaves: false,
           }),
         ];
-      // The note and the title are changed from the fiche alone (RG-03, RG-163).
+      // The note, the title and the passages are changed from the fiche alone (RG-03, RG-163, RG-164).
       case 'note':
       case 'title':
+      case 'passage':
       case 'retry':
       case 'analyze':
       case 'delete':

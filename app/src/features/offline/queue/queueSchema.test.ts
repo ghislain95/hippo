@@ -75,7 +75,7 @@ describe('The queue lives next to the copy, out of the backups, bound to its tok
     expect(queue).not.toBeNull();
     expect(copy).not.toBeNull();
     expect(await versionOf(queue as CacheDb)).toBe(QUEUE_VERSION);
-    expect(QUEUE_VERSION).toBe(8);
+    expect(QUEUE_VERSION).toBe(9);
   });
 
   test('An unexpected default folder opens no queue', async () => {
@@ -122,7 +122,7 @@ describe('The queue lives next to the copy, out of the backups, bound to its tok
     // A later build's queue: another version, another table.
     await first.write(async (tx) => {
       await tx.exec('CREATE TABLE later_writes (n INTEGER) STRICT');
-      await tx.exec('PRAGMA user_version = 9');
+      await tx.exec(`PRAGMA user_version = ${QUEUE_VERSION + 1}`);
     });
     await first.close();
 

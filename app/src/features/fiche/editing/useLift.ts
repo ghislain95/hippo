@@ -11,9 +11,11 @@ import { nearScreen, type Frame } from './place';
 /**
  * `lifted`: over the page, its actions beside it. `writing`: it is a field. `returning`: it goes back to its
  * place, and all of the layer leaves. `kept`: it goes back too, but the bar stays, for the mascot to jump
- * behind it; `landed`: it is back, the mascot still jumps; `clearing`: the bar leaves.
+ * behind it; `landed`: it is back, the mascot still jumps; `clearing`: the bar leaves. `leaving`: the fiche
+ * has its place no more, and it fades where it is, with all of the layer.
  */
-export type LiftPhase = 'lifted' | 'writing' | 'returning' | 'kept' | 'landed' | 'clearing';
+export type LiftPhase =
+  'lifted' | 'writing' | 'returning' | 'kept' | 'landed' | 'clearing' | 'leaving';
 
 export type Lifted = {
   /** The passage, by its key in the fiche. */
@@ -26,6 +28,10 @@ export type Lifted = {
   phase: LiftPhase;
   /** Its field was opened: what floats over the fiche gave its place to the bar of the layer. */
   wrote: boolean;
+  /** The one it was opened from, which fades over it as the fiche shows it again. */
+  before: Lifted | null;
+  /** It comes and goes with its card; or it is there already, for one opened from another; or not at all. */
+  veil: 'comes' | 'stays' | 'none';
 };
 
 export type Lift = {
@@ -34,12 +40,19 @@ export type Lift = {
   hidden: Live<string | null>;
   /** Lifts a passage from its place; nothing while another one is up. */
   raise: (key: string) => void;
-  /** Opens its field, whether it is lifted yet or not. */
-  write: (key: string) => void;
+  /**
+   * Opens its field, whether it is lifted yet or not, or in the place of another that is lifted. What does not
+   * exist yet leaves from the place it is given.
+   */
+  write: (key: string, place?: Frame) => void;
   /** Back to its place, measured again. */
   putBack: () => void;
   /** The same once its words are kept; `cheers`: the mascot jumps for it. */
   keep: (cheers: boolean) => void;
+  /** It has no place to go back to: removed, or of a fiche that another one replaced. */
+  leave: () => void;
+  /** Its words were kept under another name: it goes back to that one. */
+  follow: (key: string) => void;
   /** Its place changed under the layer. */
   placeAgain: () => void;
   /** Gone at once: nothing of it is where it was. */
@@ -55,6 +68,7 @@ const NEXT: Partial<Record<LiftPhase, { after: number; then: LiftPhase | null }>
   kept: { after: movements.enter.duration, then: 'landed' },
   landed: { after: PEEK_JUMP_MS - movements.enter.duration, then: 'clearing' },
   clearing: { after: movements.leave.duration, then: null },
+  leaving: { after: movements.leave.duration, then: null },
 };
 
 /**
@@ -96,15 +110,30 @@ export function useLift(measure: (key: string) => Frame | null): Lift {
     [measure, screen],
   );
   const start = useCallback(
-    (passage: string, phase: 'lifted' | 'writing') => {
-      const from = placeOf(passage);
+    (
+      passage: string,
+      phase: 'lifted' | 'writing',
+      { place, over = null }: { place?: Frame; over?: Lifted | null } = {},
+    ) => {
+      const from = placeOf(passage) ?? (place === undefined ? null : nearScreen(place, screen));
       if (from !== null) {
         runs.current += 1;
-        const wrote = phase === 'writing';
-        show({ key: passage, run: runs.current, from, home: from, phase, wrote });
+        show({
+          key: passage,
+          run: runs.current,
+          from,
+          home: from,
+          phase,
+          wrote: phase === 'writing',
+          before:
+            over === null || reducedMotion
+              ? null
+              : { ...over, phase: 'leaving', before: null, veil: 'none' },
+          veil: over === null ? 'comes' : 'stays',
+        });
       }
     },
-    [placeOf, show],
+    [placeOf, reducedMotion, screen, show],
   );
   /** Whether a passage is up, or on its way back: the layer of one that landed gives way to another. */
   const isUp = () => now.current !== null && UP.includes(now.current.phase);
@@ -118,17 +147,22 @@ export function useLift(measure: (key: string) => Frame | null): Lift {
     [start],
   );
   const write = useCallback(
-    (passage: string) => {
+    (passage: string, place?: Frame) => {
+      const current = now.current;
       if (!isUp()) {
-        start(passage, 'writing');
-      } else if (now.current?.phase === 'lifted') {
-        show({ ...now.current, phase: 'writing', wrote: true });
+        start(passage, 'writing', { place });
+      } else if (current?.phase === 'lifted') {
+        if (current.key === passage) {
+          show({ ...current, phase: 'writing', wrote: true });
+        } else {
+          start(passage, 'writing', { place, over: current });
+        }
       }
     },
     [show, start],
   );
   const goBack = useCallback(
-    (phase: 'returning' | 'kept') => {
+    (phase: 'returning' | 'kept' | 'leaving') => {
       const current = now.current;
       if (current?.phase === 'lifted' || current?.phase === 'writing') {
         show({ ...current, home: placeOf(current.key) ?? current.home, phase });
@@ -136,8 +170,17 @@ export function useLift(measure: (key: string) => Frame | null): Lift {
     },
     [placeOf, show],
   );
+  const leave = useCallback(() => goBack('leaving'), [goBack]);
   const putBack = useCallback(() => goBack('returning'), [goBack]);
   const keep = useCallback((cheers: boolean) => goBack(cheers ? 'kept' : 'returning'), [goBack]);
+  const follow = useCallback(
+    (passage: string) => {
+      if (now.current !== null) {
+        show({ ...now.current, key: passage });
+      }
+    },
+    [show],
+  );
   const placeAgain = useCallback(() => {
     const place = now.current === null ? null : placeOf(now.current.key);
     if (now.current !== null && place !== null) {
@@ -172,9 +215,31 @@ export function useLift(measure: (key: string) => Frame | null): Lift {
     };
   }, [phase, reducedMotion, show]);
 
-  return { lifted, hidden, raise, write, putBack, keep, placeAgain, drop };
+  const before = lifted?.before ?? null;
+  useEffect(() => {
+    if (before === null) {
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const giveUp = afterDrawn(() => {
+      timer = setTimeout(
+        () => show(now.current === null ? null : { ...now.current, before: null }),
+        movements.leave.duration,
+      );
+    });
+    return () => {
+      giveUp();
+      clearTimeout(timer);
+    };
+  }, [before, show]);
+
+  return { lifted, hidden, raise, write, putBack, keep, leave, follow, placeAgain, drop };
 }
 
 /** The bar of the layer is there: what floats over the fiche is not. */
 export const barIsAway = (lifted: Lifted | null): boolean =>
-  lifted !== null && lifted.wrote && !['returning', 'clearing'].includes(lifted.phase);
+  lifted !== null && lifted.wrote && !isGoing(lifted.phase);
+
+/** The bar of the layer leaves, and what is with it. */
+export const isGoing = (phase: LiftPhase): boolean =>
+  phase === 'returning' || phase === 'clearing' || phase === 'leaving';

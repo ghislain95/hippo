@@ -6,9 +6,13 @@ import type { Confirmation } from './confirmations';
 import type { AlertText } from './problems';
 import type { RenamePrompt } from './renamePrompt';
 
-/** Says something, with « OK ». */
-export function tell({ title, message }: AlertText): void {
-  Alert.alert(title, message);
+/** Says something, with « OK »; `then`, once it is pressed. */
+export function tell({ title, message }: AlertText, then?: () => void): void {
+  if (then === undefined) {
+    Alert.alert(title, message);
+  } else {
+    Alert.alert(title, message, [{ text: 'OK', onPress: then }]);
+  }
 }
 
 /** Asks before a merge, a deletion or a costly action; true once its verb is pressed. */

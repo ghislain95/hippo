@@ -2,7 +2,7 @@
 // real engine and node:sqlite. Fictitious media only.
 import { writeAnswers } from '@/testing/fakeWrites';
 
-import { anEdition, anEditionStory, anItem, type Item } from './__fixtures__/builders';
+import { anEdition, anEditionStory, anItem, aPassage, type Item } from './__fixtures__/builders';
 import { closeApp, setUp, syncLast, tearDown, type Harness } from './__fixtures__/harness';
 import { createItemWrites } from './itemWrites';
 import { isUndoable, keepArticle, keptPageOf, keptPages, type KeptPage } from './kept';
@@ -138,6 +138,10 @@ describe('What can be undone loses nothing', () => {
     ['a tag', { tag_ids: [1] }],
     ['a pin', { is_pinned: true }],
     ['a title of its user', { given_title: 'Titre de la page', user_edited: ['title'] }],
+    [
+      'what its user did to a passage',
+      { passages: [aPassage(anItem(), { path: 'tldr', text: 'Un.' }, 'Deux.')] },
+    ],
     ['the batch of the night', { status: 'submitted' }],
   ])('not %s', async (_name, overrides) => {
     expect(await undoable(await phone(aKeptItem(overrides)))).toBe(false);
@@ -158,6 +162,11 @@ describe('What can be undone loses nothing', () => {
     await writes.setTitle(item.id, 'À lire ce soir');
     expect(await undoable(h)).toBe(false);
     await writes.setTitle(item.id, null);
+    expect(await undoable(h)).toBe(true);
+    const passage = aPassage(item, { path: 'tldr', text: 'Un.' }, 'Deux.');
+    await writes.setPassage(item.id, passage);
+    expect(await undoable(h)).toBe(false);
+    await writes.removePassage(item.id, passage.id);
     expect(await undoable(h)).toBe(true);
     await writes.setTags(item.id, ['potager']);
     // The same on the answer of the server, which knows nothing of the write.

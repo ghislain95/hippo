@@ -1,20 +1,34 @@
+import { useContext } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { scaleQuantity } from '@/features/recipe/quantity';
 import { holdsNumber } from '@/features/recipe/reading';
 import { CheckCircle } from '@/ui/CheckCircle';
+import { menuAccessibility } from '@/ui/menuAccessibility';
 import { Inked, InkedColumn } from '@/ui/motion/Inked';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import { isShown, portionsTexts } from '../texts';
+import { useTitleOf } from '../Anchor';
+import { ByYou } from '../ByYou';
+import { plainRows, type PassageRow, type PassageValues } from '../editing/passageRows';
+import { spokenKeyOf } from '../editing/passagesContext';
+import { isShown, portionsTexts, recalculatedLabel } from '../texts';
 import { ingredientRuns, type Ingredient } from './ingredientRuns';
+import { KeptContext, PassageEntry, usePassage } from './PassageEntry';
+import { PassageNote } from './PassageNote';
+import { leftToIos, useIsAway, useTarget } from './PassageText';
+import { useRows } from './rows';
 import { SectionTitle } from './SectionTitle';
 
 type Props = {
   ingredients: readonly Ingredient[];
+  /** Their field, in a fiche whose passages can be changed. */
+  at?: string;
   /** What their quantities are multiplied by; 1 as written. */
   factor: number;
+  /** As `PassageText`. */
+  writtenFor?: string | null;
   /** The indexes of the ticked ingredients. */
   ticked: ReadonlySet<number>;
   onToggle: (index: number) => void;
@@ -28,16 +42,40 @@ export function amountOf(
   return scaleQuantity(isShown(quantity) ? quantity : '', factor);
 }
 
+/** What is drawn at the place of each: an ingredient, or the line of a removed one. */
+type Line = { ingredient: Ingredient; row: PassageRow };
+
+const NO_ITEM: readonly string[] = [];
+
+function useLines(at: string | undefined, ingredients: readonly Ingredient[]): readonly Line[] {
+  const rows = useRows(at, NO_ITEM);
+  return at === undefined || rows.length === 0
+    ? plainRows(ingredients.map(({ name }) => name)).map((row, index) => ({
+        ingredient: ingredients[index]!,
+        row,
+      }))
+    : rows.flatMap((row) => (row.ingredient === null ? [] : [{ ingredient: row.ingredient, row }]));
+}
+
 /**
  * The ingredients of a recipe to tick (H2, H3, design D4): grouped as in the export, each run in
- * its box under its heading. A tick is shown, never written: it is not an edit of the fiche (RG-44).
- * Once multiplied, a quantity is recalculated or says that it is not (RG-108).
+ * its box under its heading. A tick is shown, never written: it is not a change of the fiche (RG-164).
+ * Once multiplied, a quantity is recalculated or says that it is not (RG-108). In the fiche the circle
+ * ticks and the words lift; in « Pas à pas » a touch anywhere on the row ticks.
  */
-export function Ingredients({ ingredients, factor, ticked, onToggle }: Props) {
+export function Ingredients({
+  ingredients,
+  at,
+  factor,
+  writtenFor = null,
+  ticked,
+  onToggle,
+}: Props) {
   const theme = useTheme();
+  const lines = useLines(at, ingredients);
   return (
     <InkedColumn style={{ gap: theme.spacing.md }}>
-      {ingredientRuns(ingredients).map((run, runIndex) => (
+      {ingredientRuns(lines.map(({ ingredient }) => ingredient)).map((run, runIndex) => (
         <InkedColumn key={runIndex} style={{ gap: theme.spacing.sm }}>
           {run.heading === null ? null : <SectionTitle title={run.heading} minor />}
           <InkedColumn
@@ -51,17 +89,31 @@ export function Ingredients({ ingredients, factor, ticked, onToggle }: Props) {
               },
             ]}
           >
-            {run.items.map(({ index, ingredient }, rowIndex) => (
-              <Inked key={index}>
-                <IngredientRow
-                  ingredient={ingredient}
-                  factor={factor}
-                  checked={ticked.has(index)}
-                  first={rowIndex === 0}
-                  onPress={() => onToggle(index)}
-                />
-              </Inked>
-            ))}
+            {run.items.map(({ index, ingredient }, rowIndex) => {
+              const { row } = lines[index]!;
+              const { entry } = row;
+              return (
+                <Inked key={row.key}>
+                  <PassageEntry
+                    row={row}
+                    aside={theme.spacing.lg}
+                    style={{
+                      borderTopWidth: rowIndex === 0 ? 0 : StyleSheet.hairlineWidth,
+                      borderColor: theme.colors.border,
+                    }}
+                  >
+                    <IngredientRow
+                      row={row}
+                      ingredient={ingredient}
+                      factor={factor}
+                      writtenFor={writtenFor}
+                      checked={entry !== null && ticked.has(entry)}
+                      onPress={() => (entry === null ? undefined : onToggle(entry))}
+                    />
+                  </PassageEntry>
+                </Inked>
+              );
+            })}
           </InkedColumn>
         </InkedColumn>
       ))}
@@ -69,19 +121,17 @@ export function Ingredients({ ingredients, factor, ticked, onToggle }: Props) {
   );
 }
 
-type RowProps = {
+type WordsProps = {
   ingredient: Ingredient;
   factor: number;
   checked: boolean;
-  first: boolean;
-  onPress: () => void;
+  /** A long press selects and copies it: where a touch does something else than tick. */
+  selectable?: boolean;
 };
 
-/** One ingredient, ticked or not by a touch anywhere on its row. */
-function IngredientRow({ ingredient, factor, checked, first, onPress }: RowProps) {
-  const theme = useTheme();
-  const { name, note } = ingredient;
-  const { text: amount, scaled } = amountOf(ingredient, factor);
+/** What the portions make an ingredient say, under it. */
+function captionsOf({ quantity, note }: Ingredient, factor: number): string[] {
+  const { text: amount, scaled } = scaleQuantity(isShown(quantity) ? quantity : '', factor);
   const captions: string[] = [];
   if (factor !== 1 && !scaled) {
     captions.push(amount === '' ? portionsTexts.missing : portionsTexts.kept);
@@ -89,11 +139,72 @@ function IngredientRow({ ingredient, factor, checked, first, onPress }: RowProps
   if (factor !== 1 && isShown(note) && holdsNumber(note)) {
     captions.push(portionsTexts.note);
   }
+  return captions;
+}
+
+/** An ingredient as VoiceOver reads it in the layer: all that `IngredientWords` draws. */
+function spokenIngredient(ingredient: Ingredient, factor: number): string {
+  const { name, note } = ingredient;
+  const { text: amount, scaled } = amountOf(ingredient, factor);
+  const read = [
+    scaled ? recalculatedLabel(amount) : amount,
+    name,
+    isShown(note) ? `(${note})` : '',
+  ];
+  return [read.filter((part) => part !== '').join(' '), ...captionsOf(ingredient, factor)].join(
+    ', ',
+  );
+}
+
+/** An ingredient as it is read, with what its portions make it say. */
+function IngredientWords({ ingredient, factor, checked, selectable }: WordsProps) {
+  const theme = useTheme();
+  const { name, note } = ingredient;
+  const { text: amount, scaled } = amountOf(ingredient, factor);
+  const captions = captionsOf(ingredient, factor);
   const struck = checked ? styles.struck : null;
+  return (
+    <View style={{ gap: theme.spacing.xxs }}>
+      <ThemedText selectable={selectable} color={checked ? 'textMuted' : 'text'} style={struck}>
+        {amount === '' ? null : (
+          <ThemedText
+            weight="semibold"
+            color={checked ? 'textMuted' : scaled ? 'accent' : 'text'}
+            style={struck}
+          >
+            {amount}
+          </ThemedText>
+        )}
+        {amount === '' ? null : ' '}
+        {name}
+        {isShown(note) ? ' ' : null}
+        {isShown(note) ? (
+          <ThemedText color="textMuted" style={struck}>
+            ({note})
+          </ThemedText>
+        ) : null}
+      </ThemedText>
+      {captions.map((caption) => (
+        <ThemedText key={caption} size="caption" color="textMuted">
+          {caption}
+        </ThemedText>
+      ))}
+    </View>
+  );
+}
+
+type RowProps = WordsProps & { row: PassageRow; writtenFor: string | null; onPress: () => void };
+
+function IngredientRow({ row, writtenFor, onPress, ...drawn }: RowProps) {
+  const theme = useTheme();
+  const passage = usePassage(row);
+  if (passage !== null) {
+    return <TouchedRow {...passage} {...drawn} writtenFor={writtenFor} onPress={onPress} />;
+  }
   return (
     <Pressable
       accessibilityRole="checkbox"
-      accessibilityState={{ checked }}
+      accessibilityState={{ checked: drawn.checked }}
       onPress={onPress}
       style={[
         styles.row,
@@ -101,39 +212,100 @@ function IngredientRow({ ingredient, factor, checked, first, onPress }: RowProps
           gap: theme.spacing.md,
           minHeight: theme.sizes.target,
           paddingVertical: theme.spacing.md,
-          borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
-          borderColor: theme.colors.border,
         },
       ]}
     >
-      <CheckCircle checked={checked} />
-      <View style={[styles.text, { gap: theme.spacing.xxs }]}>
-        <ThemedText color={checked ? 'textMuted' : 'text'} style={struck}>
-          {amount === '' ? null : (
-            <ThemedText
-              weight="semibold"
-              color={checked ? 'textMuted' : scaled ? 'accent' : 'text'}
-              style={struck}
-            >
-              {amount}
-            </ThemedText>
-          )}
-          {amount === '' ? null : ' '}
-          {name}
-          {isShown(note) ? ' ' : null}
-          {isShown(note) ? (
-            <ThemedText color="textMuted" style={struck}>
-              ({note})
-            </ThemedText>
-          ) : null}
-        </ThemedText>
-        {captions.map((caption) => (
-          <ThemedText key={caption} size="caption" color="textMuted">
-            {caption}
-          </ThemedText>
-        ))}
+      <CheckCircle checked={drawn.checked} />
+      <View style={styles.text}>
+        <IngredientWords {...drawn} />
       </View>
     </Pressable>
+  );
+}
+
+type TouchedRowProps = Omit<RowProps, 'row'> & NonNullable<ReturnType<typeof usePassage>>;
+
+/**
+ * The circle ticks, with what is around it up to the edge of the box; the words lift (design D9). One
+ * checkbox for VoiceOver, whose actions are those of the passage.
+ */
+function TouchedRow({ passages, row, writtenFor, onPress, ...drawn }: TouchedRowProps) {
+  const theme = useTheme();
+  const { id } = row;
+  const away = useIsAway(passages, id);
+  const kept = useContext(KeptContext);
+  const ofRow = ({ text, quantity }: PassageValues): Ingredient => ({
+    ...drawn.ingredient,
+    name: text,
+    quantity,
+  });
+  useTarget(passages, row, {
+    drawAdded: ({ text, quantity }) => (
+      <IngredientWords
+        factor={drawn.factor}
+        checked={false}
+        ingredient={{ name: text, quantity, group: null, note: null }}
+      />
+    ),
+    read: (values) => spokenIngredient(ofRow(values), drawn.factor),
+    draw: (values) => <IngredientWords {...drawn} ingredient={ofRow(values)} />,
+    size: 'body',
+    about: null,
+    writtenFor,
+    hippoFor: isShown(row.hippo?.quantity) ? writtenFor : null,
+  });
+  const raise = () => passages.raise(id);
+  return (
+    <>
+      <Pressable
+        ref={useTitleOf(spokenKeyOf(id))}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: drawn.checked }}
+        {...menuAccessibility(passages.actionsOf(row))}
+        onPress={onPress}
+        hitSlop={{ left: theme.spacing.lg }}
+        style={[styles.row, { gap: theme.spacing.md, minHeight: theme.sizes.target }]}
+      >
+        <CheckCircle checked={drawn.checked} />
+        <Pressable
+          testID="ingredient-words"
+          accessible={false}
+          onPress={raise}
+          onLongPress={leftToIos}
+          style={[
+            styles.text,
+            styles.words,
+            { minHeight: theme.sizes.target, paddingVertical: theme.spacing.md },
+          ]}
+        >
+          <View ref={useTitleOf(id)} style={{ opacity: away ? 0 : 1 }}>
+            <IngredientWords {...drawn} selectable />
+          </View>
+        </Pressable>
+      </Pressable>
+      {row.changed === null && row.mine === null && row.annotation === null ? null : (
+        // Under the words, whose own room at their bottom is above it.
+        <View
+          style={{
+            marginTop: -theme.spacing.sm,
+            marginLeft: theme.sizes.swatch + theme.spacing.md,
+          }}
+        >
+          {row.changed === null && row.mine === null ? null : (
+            <ByYou
+              key={kept}
+              added={row.mine !== null}
+              away={away}
+              arrives={kept > 0}
+              onPress={raise}
+            />
+          )}
+          {row.annotation === null ? null : (
+            <PassageNote passages={passages} row={row.annotation} />
+          )}
+        </View>
+      )}
+    </>
   );
 }
 
@@ -147,6 +319,9 @@ const styles = StyleSheet.create({
   },
   text: {
     flex: 1,
+  },
+  words: {
+    justifyContent: 'center',
   },
   struck: {
     textDecorationLine: 'line-through',

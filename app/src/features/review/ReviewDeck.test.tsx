@@ -19,6 +19,7 @@ import {
   aContentType,
   anAsset,
   anItem,
+  aPassage,
   aTag,
   lastPage,
   type Fiche,
@@ -303,6 +304,20 @@ describe('The card of an item shows its filing, the essential of its fiche and i
     await showItems([filed('Astuce', { fiche })]);
 
     expect(readLine()).toBe('Lire la fiche entière · 1 section');
+  });
+
+  test('The card shows the version of the user', async () => {
+    const fiche: Fiche = { ...genericExample(), summary: 'Un résumé.', key_points: ['Un point.'] };
+    const item = filed('Courte', { fiche, analyzed_at: '2026-11-20T03:00:00Z' });
+    const passages = [
+      aPassage(item, { path: 'summary', text: 'Un résumé.' }, 'Mon résumé.'),
+      aPassage(item, { path: 'key_points/0', text: 'Un point.' }, null, { change: 'removed' }),
+    ];
+    const count = fiche.sections.length;
+    await showItems([{ ...item, passages }]);
+
+    expect(card().getByText('Mon résumé.')).toBeVisible();
+    expect(readLine()).toBe(`Lire la fiche entière · ${count} section${count > 1 ? 's' : ''}`);
   });
 
   test('a fiche without any section besides its essential gives no number', async () => {

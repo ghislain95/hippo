@@ -1,4 +1,4 @@
-package analysis
+package fiche
 
 import (
 	"bytes"
@@ -14,10 +14,10 @@ import (
 // of the root member template (every fiche of a type would match its key) and of any member
 // named language inside a nested object (a code block's language). Keys, numbers, booleans and
 // null are never emitted; code is kept, so that a command can be found (RG-41).
-func SearchText(fiche json.RawMessage) (string, error) {
+func SearchText(raw json.RawMessage) (string, error) {
 	var lines []string
-	err := ficheValues(fiche, func(at []jsonFrame, value json.Token) {
-		if text, ok := value.(string); ok && !skipString(at) {
+	err := Values(raw, func(at []Frame, value json.Token) {
+		if text, ok := value.(string); ok && !Unsearched(at) {
 			lines = append(lines, text)
 		}
 	})
@@ -27,15 +27,15 @@ func SearchText(fiche json.RawMessage) (string, error) {
 	return strings.Join(lines, "\n"), nil
 }
 
-// ficheValues gives to value each string, number (json.Number), boolean and null of fiche, in document
+// Values gives to value each string, number (json.Number), boolean and null of raw, a fiche, in document
 // order, with the objects and the arrays it is in, the innermost last.
-func ficheValues(fiche json.RawMessage, value func(at []jsonFrame, value json.Token)) error {
-	dec := json.NewDecoder(bytes.NewReader(fiche))
+func Values(raw json.RawMessage, value func(at []Frame, value json.Token)) error {
+	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
-	var stack []jsonFrame
+	var stack []Frame
 	// valueDone marks the value of the innermost object member as read: a key comes next.
 	valueDone := func() {
-		if n := len(stack); n > 0 && stack[n-1].object {
+		if n := len(stack); n > 0 && stack[n-1].Object {
 			stack[n-1].expectKey = true
 		}
 	}
@@ -50,7 +50,7 @@ func ficheValues(fiche json.RawMessage, value func(at []jsonFrame, value json.To
 		if err != nil {
 			return fmt.Errorf("flatten fiche: %w", err)
 		}
-		if n := len(stack); n > 0 && stack[n-1].object && stack[n-1].expectKey {
+		if n := len(stack); n > 0 && stack[n-1].Object && stack[n-1].expectKey {
 			if d, ok := tok.(json.Delim); ok && d == '}' {
 				stack = stack[:n-1]
 				valueDone()
@@ -60,16 +60,16 @@ func ficheValues(fiche json.RawMessage, value func(at []jsonFrame, value json.To
 			if !ok {
 				return errors.New("flatten fiche: an object key is not a string")
 			}
-			stack[n-1].key, stack[n-1].expectKey = key, false
+			stack[n-1].Key, stack[n-1].expectKey = key, false
 			continue
 		}
 		switch v := tok.(type) {
 		case json.Delim:
 			switch v {
 			case '{':
-				stack = append(stack, jsonFrame{object: true, expectKey: true})
+				stack = append(stack, Frame{Object: true, expectKey: true})
 			case '[':
-				stack = append(stack, jsonFrame{})
+				stack = append(stack, Frame{})
 			default: // ']'; '}' is read as a key position above
 				stack = stack[:len(stack)-1]
 				valueDone()
@@ -81,27 +81,27 @@ func ficheValues(fiche json.RawMessage, value func(at []jsonFrame, value json.To
 	}
 }
 
-// jsonFrame is an open object or array of the fiche: for an object, the member whose value
+// Frame is an open object or array of the fiche: for an object, the member whose value
 // comes next, or expectKey when a key comes next.
-type jsonFrame struct {
-	object    bool
+type Frame struct {
+	Object    bool
 	expectKey bool
-	key       string
+	Key       string
 }
 
-// skipString tells whether a string value read at stack is left out of the search text: the
+// Unsearched tells whether a string value read at stack is left out of the search text: the
 // root member template, or a member language of a nested object.
-func skipString(stack []jsonFrame) bool {
+func Unsearched(stack []Frame) bool {
 	n := len(stack)
-	if n == 0 || !stack[n-1].object {
+	if n == 0 || !stack[n-1].Object {
 		return false
 	}
 	objects := 0
 	for _, f := range stack {
-		if f.object {
+		if f.Object {
 			objects++
 		}
 	}
-	key := stack[n-1].key
+	key := stack[n-1].Key
 	return (n == 1 && key == "template") || (objects > 1 && key == "language")
 }

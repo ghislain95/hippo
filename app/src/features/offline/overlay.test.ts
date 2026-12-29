@@ -1,5 +1,13 @@
 import type { components } from '@/api/schema.gen';
-import { aComparison, anItem, aSearch, type Item } from '@/features/offline/__fixtures__/builders';
+import {
+  aComparison,
+  anItem,
+  aPassage,
+  aSearch,
+  beforePassages,
+  type Item,
+  type Passage,
+} from '@/features/offline/__fixtures__/builders';
 import type { QueuedWrite } from '@/features/offline/queue/WriteQueue';
 
 import { overlayItem } from './overlay';
@@ -222,6 +230,92 @@ describe('overlayItem, the item as the copy shows it (design D5)', () => {
 
       expect(shown(MINE)).toMatchObject({ title: MINE, given_title: HIPPO });
       expect(shown(null)).toEqual(older);
+    });
+  });
+
+  // As `planPassages` does (backend/internal/store/passages.go, fiche-passages design D4).
+  describe('the passages of the user', () => {
+    const [one, two] = ['Un.', 'Deux.'].map((text, index) =>
+      aPassage(item, { path: `steps/${index}`, text }, `${text} De lui.`),
+    ) as [Passage, Passage];
+    const after = (passages: Passage[], ...bodies: ItemPatch[]) => {
+      const held = { ...item, passages };
+      const writes = bodies.map((body) => write(held, { kind: 'passage', body }));
+      return overlayItem(held, writes, TAGS).shown.passages;
+    };
+
+    test('one more is the last, one of the same id takes its place and becomes the last', () => {
+      expect(after([one], { passage: two })).toEqual([one, two]);
+      const again = { ...one, text: 'Autrement.' };
+      expect(after([one, two], { passage: again })).toEqual([two, again]);
+    });
+
+    test('the same one again changes nothing, its place in the list included', () => {
+      expect(after([one, two], { passage: { ...one } })).toEqual([one, two]);
+      const elsewhere = { ...one, analyzed_at: '2026-11-20T04:00:00+01:00' };
+      expect(after([one, two], { passage: elsewhere })).toEqual([one, two]);
+    });
+
+    test('the text of Hippo written again removes it, whatever its edges', () => {
+      const back = { ...one, hippo_text: 'Un.\n', text: 'Un.' };
+      expect(after([one, two], { passage: back })).toEqual([two]);
+      expect(after([two], { passage: back })).toEqual([two]);
+      const annotated = { ...back, change: 'annotated' as const };
+      expect(after([], { passage: annotated })).toEqual([annotated]);
+    });
+
+    test('an ingredient says what Hippo says with its quantity only', () => {
+      const flour = { path: 'ingredients/0', text: 'farine', quantity: '500 g' };
+      const less = aPassage(item, flour, 'farine', { quantity: '450 g' });
+      const none = aPassage(item, flour, 'farine', { quantity: null });
+      const same = aPassage(item, flour, 'farine', { quantity: '500 g' });
+      expect(after([], { passage: less }, { passage: none }, { passage: same })).toEqual([
+        less,
+        none,
+      ]);
+    });
+
+    test('a removal written on a fiche replaced meanwhile is not kept, a text is', () => {
+      const former = { analyzed_at: OTHER_FICHE_AT };
+      const removed = aPassage(item, { path: 'steps/0', text: 'Un.' }, null, { change: 'removed' });
+      expect(after([], { passage: removed })).toEqual([removed]);
+      expect(after([one], { passage: { ...removed, ...former } })).toEqual([one]);
+      expect(after([], { passage: { ...one, ...former } })).toEqual([{ ...one, ...former }]);
+    });
+
+    test('a removal by id comes first, an unknown one changes nothing', () => {
+      expect(after([one, two], { removed_passage: one.id })).toEqual([two]);
+      expect(after([two], { removed_passage: one.id })).toEqual([two]);
+      const again = { ...one, text: 'Autrement.' };
+      expect(after([one, two], { removed_passage: one.id, passage: again })).toEqual([two, again]);
+      expect(after([one, two], { removed_passage: one.id, passage: two })).toEqual([two]);
+    });
+
+    test('a removal and the same record again, word for word, change nothing', () => {
+      const body = { removed_passage: one.id, passage: { ...one } };
+      expect(after([one, two], body)).toEqual([one, two]);
+    });
+
+    test('nothing else of the item changes, nor the one of the server', () => {
+      const held = { ...item, passages: [one] };
+      const { shown } = overlayItem(
+        held,
+        [write(held, { kind: 'passage', body: { passage: two } })],
+        TAGS,
+      );
+
+      expect(shown).toEqual({ ...held, passages: [one, two] });
+      expect(held.passages).toEqual([one]);
+    });
+
+    test('an item an older server answered takes them too', () => {
+      const older = beforePassages(item);
+      const shown = (body: ItemPatch) =>
+        overlayItem(older, [write(older, { kind: 'passage', body })], TAGS).shown;
+
+      expect(shown({ passage: one }).passages).toEqual([one]);
+      expect(shown({ removed_passage: one.id }).passages).toEqual([]);
+      expect(overlayItem(older, [], TAGS).shown).toEqual(older);
     });
   });
 

@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 
+import { aPassage } from '@/features/offline/__fixtures__/builders';
 import { TEST_SERVER_URL, TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
 import { QUEUE_FILE, tearDown, tempFolder } from '@/features/offline/__fixtures__/harness';
 import type { CacheDb } from '@/features/offline/db/CacheDb';
@@ -134,6 +135,27 @@ describe('WriteQueue, the queuing rules (design D3)', () => {
       ['B', 'title', { title: 'À lire' }],
       ['A', 'title', { title: null }],
     ]);
+  });
+
+  test('each passage is a row, and its removal takes its place', async () => {
+    const queue = await newQueue();
+    const at = { analyzed_at: FICHE_AT };
+    const one = aPassage(at, { path: 'steps/0', text: 'Un.' }, 'Une.');
+    const two = aPassage(at, { path: 'steps/1', text: 'Deux.' }, 'Deuze.');
+    await queue.setPassage(A, one, 1);
+    await queue.setPassage(A, two, 2);
+    await queue.setPassage(B, one, 3);
+    await queue.setPassage(A, { ...one, text: 'Uno.' }, 4);
+    await queue.setAnnotations(A, 'À relire.', 5);
+    await queue.removePassage(A, two.id, 6);
+
+    expect(await rows(queue)).toEqual([
+      ['B', 'passage', { passage: one }],
+      ['A', 'passage', { passage: { ...one, text: 'Uno.' } }],
+      ['A', 'annotations', { annotations: 'À relire.' }],
+      ['A', 'passage', { removed_passage: two.id }],
+    ]);
+    expect(await queue.changesToSend(A)).toBe(3);
   });
 
   test('a position after Non lu is a second row', async () => {

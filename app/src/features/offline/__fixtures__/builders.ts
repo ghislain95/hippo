@@ -12,6 +12,7 @@ export type Asset = components['schemas']['Asset'];
 export type Cover = components['schemas']['Cover'];
 export type WebSupplement = components['schemas']['WebSupplement'];
 export type NoteRequest = components['schemas']['NoteRequest'];
+export type Passage = components['schemas']['Passage'];
 export type NoteRequestAnswer = components['schemas']['NoteRequestAnswer'];
 export type ComparedFiche = components['schemas']['ComparedFiche'];
 export type SyncPage = components['schemas']['SyncPage'];
@@ -91,6 +92,7 @@ export function anItem(overrides: Partial<Item> = {}): Item {
     note_left_out: null,
     note_added: null,
     requests: [],
+    passages: [],
     created_at: '2026-11-01T10:00:00Z',
     updated_at: '2026-11-01T10:00:00Z',
     extracted_at: null,
@@ -155,6 +157,41 @@ export function beforeNoteTexts(item: Item): Item {
 export function beforeRequests(item: Item): Item {
   const { requests: _, ...older } = item;
   return older as Item;
+}
+
+/** `item` as a server older than the passages of its user answered it: without the member. */
+export function beforePassages(item: Item): Item {
+  const { passages: _, ...older } = item;
+  return older as Item;
+}
+
+/** A place of a fiche, as a record of its user names it: its path, and what Hippo wrote there. */
+export type HippoWrote = { path: string; text: string; quantity?: string | null };
+
+let passageSequence = 0;
+
+/**
+ * What the user of `item` did at a place of its fiche (RG-164): by default the text `text` in place of
+ * the one of Hippo, on the analysis the item shows. Each one is made after the one before.
+ */
+export function aPassage(
+  item: Pick<Item, 'analyzed_at'>,
+  hippo: HippoWrote,
+  text: string | null,
+  overrides: Partial<Passage> = {},
+): Passage {
+  passageSequence += 1;
+  return {
+    id: `01KDPASSAGE${String(passageSequence).padStart(15, '0')}`,
+    change: 'changed',
+    analyzed_at: item.analyzed_at ?? '2026-11-20T03:00:00Z',
+    path: hippo.path,
+    hippo_text: hippo.text,
+    hippo_quantity: hippo.quantity ?? null,
+    text,
+    quantity: null,
+    ...overrides,
+  };
 }
 
 const ANSWERED_AT = '2026-12-26T09:00:00Z';

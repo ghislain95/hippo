@@ -9,6 +9,7 @@ import { useTheme } from '@/ui/theme/useTheme';
 
 import { CodeBlock } from '../CodeBlock';
 import {
+  isShown,
   stepLabel,
   stepPageTitle,
   stepPortionsText,
@@ -20,6 +21,7 @@ import { FicheText } from './FicheText';
 import type { Ingredient } from './ingredientRuns';
 import { Ingredients } from './Ingredients';
 import type { TextEdit } from './inlineText';
+import { isFilled } from './outline';
 import { PortionsControl } from './PortionsControl';
 import { SectionTitle } from './SectionTitle';
 import { StepIngredients } from './StepIngredients';
@@ -32,6 +34,8 @@ type Tutorial = components['schemas']['FicheTutorial'];
 export type RecipeToFollow = {
   ingredients: readonly Ingredient[];
   steps: readonly string[];
+  /** What each step is (`ShownFiche.keys`), whatever its rank. */
+  stepKeys: readonly string[];
   /** The portions of the fiche, shared as its ticks are (recipe-portions design D5). */
   portions: Portions;
   onPortions: (chosen: number) => void;
@@ -45,7 +49,7 @@ export type RecipeToFollow = {
 
 /** The pages of a recipe: its ingredients and its portions, then one for each step (design D1). */
 export function recipePages(recipe: RecipeToFollow): StepPage[] {
-  const { ingredients, steps, portions, onPortions, factor, ticked, onToggle } = recipe;
+  const { ingredients, steps, stepKeys, portions, onPortions, factor, ticked, onToggle } = recipe;
   return [
     {
       key: 'ingredients',
@@ -63,23 +67,29 @@ export function recipePages(recipe: RecipeToFollow): StepPage[] {
         </>
       ),
     },
-    ...stepPages(steps, (step, number) => (
+    ...stepPages(steps, stepKeys, (step, number) => (
       <RecipeStep step={step} number={number} recipe={recipe} />
     )),
   ];
 }
 
 /**
- * The pages of a tutorial: its prerequisites when it has any, one for each step, then what comes of
- * it, titled by the first of the two there is (design D1).
+ * The pages of a tutorial: its prerequisites when it has any, one for each step that says something, then
+ * what comes of it, titled by the first of the two there is (design D1).
  */
 export function tutorialPages({
   prerequisites,
-  steps,
+  steps: written,
   expected_result: result,
   troubleshooting,
 }: Pick<Tutorial, 'prerequisites' | 'steps' | 'expected_result' | 'troubleshooting'>): StepPage[] {
-  const pages = stepPages(steps, (step) => <TutorialStep step={step} />);
+  const filled = filledSteps(written);
+  const steps = filled.map(({ step }) => step);
+  const pages = stepPages(
+    steps,
+    filled.map(({ key }) => key),
+    (step) => <TutorialStep step={step} />,
+  );
   if (prerequisites.length > 0) {
     pages.unshift({
       key: 'prerequisites',
@@ -99,13 +109,19 @@ export function tutorialPages({
   return pages;
 }
 
+/** The steps of a tutorial that are read, each with its place in the fiche. */
+export function filledSteps(steps: Tutorial['steps']) {
+  return steps.flatMap((step, index) => (isFilled(step) ? [{ key: `steps/${index}`, step }] : []));
+}
+
 function stepPages<T>(
   steps: readonly T[],
+  keys: readonly string[],
   draw: (step: T, number: number) => ReactNode,
 ): StepPage[] {
   return steps.map((step, index) => ({
-    // Two steps may have the same text: their rank is their identity.
-    key: `step-${index + 1}`,
+    // Two steps may have the same text: it is not what they are.
+    key: keys[index] ?? `steps/${index}`,
     title: stepPageTitle(index + 1, steps.length),
     reached: index + 1,
     draw: () => draw(step, index + 1),
@@ -159,7 +175,7 @@ function TutorialStep({ step: { title, body, code = [] } }: { step: Tutorial['st
         </Title>
         <StepStroke />
       </View>
-      <FicheText text={body} size="subheading" />
+      {isShown(body) ? <FicheText text={body} size="subheading" /> : null}
       {code.map((block, index) => (
         <CodeBlock
           key={index}

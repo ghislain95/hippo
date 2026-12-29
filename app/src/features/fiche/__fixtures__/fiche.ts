@@ -1,6 +1,6 @@
 // The fictitious example fiches of docs/prompt/schemas/examples, and the opening of a fiche on the
 // app's real routes (item-fiche design D17). Imported by tests only.
-import { fireEvent, screen, within } from 'expo-router/testing-library';
+import { act, fireEvent, screen, within } from 'expo-router/testing-library';
 
 import { inlineText } from '@/features/fiche/templates/inlineText';
 import {
@@ -10,6 +10,8 @@ import {
   type Fiche,
   type Item,
 } from '@/features/offline/__fixtures__/builders';
+import { createItemWrites } from '@/features/offline/itemWrites';
+import type { Passage } from '@/features/offline/passages';
 import { searchText } from '@/features/offline/searchText';
 import {
   inLibraryList,
@@ -17,6 +19,7 @@ import {
   press,
   renderApp,
   scrollCommands,
+  settle,
   type App,
   type AppOptions,
 } from '@/testing/renderApp';
@@ -103,6 +106,21 @@ export function anAnalysedItem(fiche: unknown, overrides: Partial<Item> = {}): I
 /** The share preview the iPhone made of a post of Reddit, received at `created_at`. */
 export function aSharePreview(created_at: string): Asset {
   return anAsset('P1', { created_at, width: 1024, height: 1024 });
+}
+
+/** What the user does to passages of the fiche open in `app`, each until it is shown. */
+export async function changePassages(app: App, { id }: Item, ...passages: Passage[]) {
+  const writes = createItemWrites(app.engine);
+  for (const passage of passages) {
+    await act(() => writes.setPassage(id, passage));
+  }
+  await settle();
+}
+
+/** « Remettre » on one of them. */
+export async function putBack(app: App, { id }: Item, passage: Passage) {
+  await act(() => createItemWrites(app.engine).removePassage(id, passage.id));
+  await settle();
 }
 
 /** A text of a fiche as it is read: its marks of bold and code left out. */

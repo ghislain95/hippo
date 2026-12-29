@@ -70,6 +70,7 @@ const pagesOf = (steps: readonly string[]) =>
   recipePages({
     ingredients: recipeExample.fiche.ingredients,
     steps,
+    stepKeys: steps.map((_, index) => `steps/${index}`),
     portions: { written: null, servings: null, chosen: 1 },
     onPortions: () => undefined,
     factor: 1,
@@ -235,6 +236,50 @@ describe('Pas à pas holds the screen awake while it is shown, as iOS presents i
     expect(scrollTo()).toHaveBeenCalledTimes(1);
     await fireEvent.press(button('Fermer'));
     expect(onClose.mock.calls).toEqual([[1]]);
+  });
+});
+
+describe('Pas à pas stays on its page while the others change', () => {
+  const page = (key: string) => ({ key, title: `Page ${key}`, reached: 1, draw: () => null });
+  const pagesNamed = (keys: string) => [...keys].map(page);
+
+  test('a page removed or added above it moves the pager, not the page', async () => {
+    const { rerender } = await render(mode(true, pagesNamed('abcd'), 2));
+    scrollTo().mockClear();
+
+    await rerender(mode(true, pagesNamed('acd'), 2));
+    expect(title()).toBe('Page c');
+    await rerender(mode(true, pagesNamed('axbcd'), 2));
+
+    expect(title()).toBe('Page c');
+    expect(scrollTo().mock.calls).toEqual([
+      [{ x: width, animated: false }],
+      [{ x: 3 * width, animated: false }],
+    ]);
+    expect(await emptyOnTheWay(3, 3)).toEqual([]);
+    await fireEvent.press(button('Fermer'));
+    expect(onClose.mock.calls).toEqual([[3]]);
+  });
+
+  test('its own removal shows the next one, which stays when it comes back', async () => {
+    const { rerender } = await render(mode(true, pagesNamed('abc'), 1));
+
+    await rerender(mode(true, pagesNamed('ac'), 1));
+    expect(title()).toBe('Page c');
+    await rerender(mode(true, pagesNamed('abc'), 1));
+
+    expect(title()).toBe('Page c');
+  });
+
+  test('a page added after it scrolls nothing', async () => {
+    const { rerender } = await render(mode(true, pagesNamed('ab'), 1));
+    scrollTo().mockClear();
+
+    await rerender(mode(true, pagesNamed('abx'), 1));
+    await rerender(mode(true, pagesNamed('ax'), 1));
+
+    expect(title()).toBe('Page x');
+    expect(scrollTo()).not.toHaveBeenCalled();
   });
 });
 

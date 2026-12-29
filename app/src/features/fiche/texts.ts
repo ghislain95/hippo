@@ -66,6 +66,7 @@ export const menuTexts = {
   markUnread: 'Marquer comme non lu',
   stopResuming: 'Ne plus reprendre',
   title: 'Modifier le titre',
+  passage: 'Modifier un passage',
   correct: 'Corriger…',
   retry: 'Réanalyser cette nuit',
   retrySubtitle: 'Tarif du batch',
@@ -92,22 +93,58 @@ export const headerTexts = {
   private: 'Privé',
 } as const;
 
-/** A passage lifted from the fiche, then written (item-title design D6). */
+/** A passage lifted from the fiche, then written (item-title design D6, fiche-passages D10). */
 export const passageTexts = {
   write: 'Modifier',
+  annotate: 'Annoter',
+  add: 'Ajouter',
+  remove: 'Retirer',
+  /** Of what is read under « Noté par toi ». */
+  delete: 'Supprimer',
   /** What VoiceOver calls the page around it. */
   close: 'Fermer',
   cancel: 'Annuler',
   keep: "C'est bon",
   putBack: 'Remettre',
+  /** What says that its words are those of the user, and what is read behind a touch on it. */
+  byYou: 'Modifié par toi',
+  byYouHint: 'Montre ce que Hippo avait écrit',
+  addedByYou: 'Ajouté par toi',
+  hippoWrote: 'Hippo avait écrit',
+  /** The names of the fields. */
+  field: 'Passage',
+  quantity: 'Quantité',
+  ingredient: 'Ingrédient',
+  annotation: 'Annotation',
+  /** What an empty card asks for. */
+  toAnnotate: 'Écris ce que tu en penses',
+  toAdd: 'Écris ce que tu ajoutes',
+  /** The line a removed one leaves, said by VoiceOver once it is done, as what follows. */
+  removed: 'Passage retiré',
+  kept: 'Passage gardé',
+  hippoBack: 'Texte de Hippo remis',
+  restored: 'Passage remis',
+  annotated: 'Annotation gardée',
+  added: 'Passage ajouté',
+} as const;
+
+/** What an annotation is about, or what the words of a former fiche took the place of (RG-165). */
+export const quoteOf = (change: 'annotated' | 'changed', quoted: string): string =>
+  `${change === 'annotated' ? 'À propos de' : 'À la place de'}${NO_BREAK_SPACE}: ${quoted}`;
+
+/** What a passage that is added comes right after (RG-164). */
+export const afterOf = (line: string): string => `Après${NO_BREAK_SPACE}: ${line}`;
+
+/** The message once words that nothing keeps were taken away, « Annuler » beside it (RG-164). */
+export const goneTexts = {
+  annotation: 'Annotation retirée.',
+  passage: 'Ajout retiré.',
+  left: 'Passage supprimé.',
 } as const;
 
 /** The title of the item and its two authors (RG-163): « Hippo », since it may come from the page. */
 export const titleTexts = {
   field: 'Titre',
-  byYou: 'Modifié par toi',
-  byYouHint: 'Montre ce que Hippo avait écrit',
-  hippoWrote: 'Hippo avait écrit',
   /** Said by VoiceOver once it is done. */
   kept: (title: string) => `Titre gardé : ${title}`,
   back: (title: string) => `Titre de Hippo remis : ${title}`,
@@ -236,6 +273,13 @@ export function stepsPortionsText({ servings }: Portions): string {
 /** A recalculated quantity of a step as VoiceOver reads it, which does not tell its colour. */
 export function recalculatedLabel(text: string): string {
   return `${text} (recalculé)`;
+}
+
+/** « Pour 2 personnes », over the field of a quantity: it holds the one written, not the one shown. */
+export function writtenForText({ servings }: Portions): string {
+  return servings === null
+    ? "Quantités d'origine"
+    : `Pour ${servingsText(servings, servings.count)}`;
 }
 
 /** « Pour 6 personnes », on a step of Pas à pas; null when there is nothing to say. */
@@ -561,8 +605,18 @@ export function originWithParts(origin: string, parts: readonly string[]): strin
 }
 
 /** « Écrit par l'IA d'après l'article » (RG-145). */
-export function writtenByAi(origin: string): string {
-  return `Écrit par l'IA d'après ${origin}`;
+export function writtenByAi(origin: string, mine = 0): string {
+  const yours = mine === 0 ? '' : ` · ${mine} ${mine === 1 ? 'passage' : 'passages'} de toi`;
+  return `Écrit par l'IA d'après ${origin}${yours}`;
+}
+
+/** What a new analysis does to the passages of the user, after its question; empty without any (RG-165). */
+export function goingDownText(mine: number): string {
+  if (mine === 0) {
+    return '';
+  }
+  const passages = mine === 1 ? 'Ton passage descend' : `Tes ${mine} passages descendent`;
+  return ` ${passages} dans «${NO_BREAK_SPACE}${NOTED_BY_YOU}${NO_BREAK_SPACE}».`;
 }
 
 export const originalTexts = {

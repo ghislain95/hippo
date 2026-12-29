@@ -26,6 +26,7 @@ import { WritePending } from '@/features/classification/WritePending';
 import { FicheCover } from '@/features/covers/FicheCover';
 import { useSeen } from '@/features/navigation/useSeen';
 import { CopyGate } from '@/features/offline/CopyGate';
+import { shownFiche } from '@/features/offline/passages';
 import type { FicheEntry } from '@/features/offline/queries';
 import { isRead, PLACE_THRESHOLD } from '@/features/offline/reading';
 import { useCopyGate } from '@/features/offline/useCopyGate';
@@ -57,9 +58,12 @@ import { Annotations } from './Annotations';
 import { annotationsHref } from './AnnotationsSheet';
 import { BarTitle } from './BarTitle';
 import { countOf, TOP } from './contents';
+import { countPassages, NOTED_TITLE } from './editing/passageRows';
+import { PassagesContext } from './editing/passagesContext';
 import { frameIn } from './editing/place';
 import { barIsAway, useLift } from './editing/useLift';
 import { FicheFooter } from './FicheFooter';
+import { FicheLayer } from './FicheLayer';
 import { FinishButton } from './FinishButton';
 import { FicheMenu, type FicheMenuProps } from './FicheMenu';
 import { FicheHeader } from './FicheHeader';
@@ -98,19 +102,21 @@ import {
   readingTexts,
   resumeLabel,
 } from './texts';
-import { TitleLayer } from './TitleLayer';
 import { transcriptHref } from './TranscriptSheet';
 import { useContents } from './useContents';
 import { useContentsOf } from './useContentsOf';
 import { useFicheActions, type FicheActions } from './useFicheActions';
 import { useFicheStrokes } from './useFicheStrokes';
 import { useFinished } from './useFinished';
+import { useFocusBack } from './useFocusBack';
+import { usePassageChange } from './usePassageChange';
 import { useFicheEntry } from '@/features/offline/useFicheEntry';
 import { usePeek } from './usePeek';
 import { useReadingPosition, type Reading } from './useReadingPosition';
 import { useSteadyCover, type FicheTop } from './useSteadyCover';
 import { useTitleChange } from './useTitleChange';
 import { WebSupplement } from './WebSupplement';
+import { WordsLeft } from './WordsLeft';
 
 /** What a bar laid at the bottom of the fiche is given. */
 export type FicheBarProps = {
@@ -144,7 +150,7 @@ type Props = {
  * what was found on the web, the user's other fiches, what they noted, the original and the transcript,
  * « Et maintenant ? », the sources of a reel, and the cost. Floating at its bottom: the reading bar and
  * « J'ai lu », or `bar` with the reading bar, round, beside its buttons, and above them the offer to
- * resume. Over all of it, the title being written (`TitleLayer`). With large texts `bar` ends the fiche
+ * resume. Over all of it, the title or the passage lifted (`FicheLayer`). With large texts `bar` ends the fiche
  * instead, and the reading bar is round in a corner. A fiche without a reading bar has its progress under the
  * native bar.
  */
@@ -200,10 +206,12 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
   });
   const actions = useFicheActions(id, position.stop);
   const anchors = useAnchors();
-  /** The passage lifted from the fiche by a touch, its title for now, drawn by the layer over it (RG-163). */
-  const lift = useLift(
-    useCallback((key: string) => frameIn(scrollRef.current, anchors.titleOf(key)), [anchors]),
+  /** What a touch lifted, drawn by the layer over the fiche: its title or a passage (RG-163, RG-164). */
+  const measurePassage = useCallback(
+    (key: string) => frameIn(scrollRef.current, anchors.titleOf(key)),
+    [anchors],
   );
+  const lift = useLift(measurePassage);
   const { lifted } = lift;
   /** What the layer writes over: words typed are not lost with a copy that does not answer for a moment. */
   const [held, setHeld] = useState(item);
@@ -216,7 +224,9 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
   const [ink] = useState(() => createLive<InkPlace | null>(null));
   const finish = useFinished(id, position, jump);
   const writes = useItemWrites();
-  const titleChange = useTitleChange(item, writes, lift, anchors);
+  const titleChange = useTitleChange(item, writes, lift);
+  const passages = usePassageChange(item, writes, lift, measurePassage);
+  useFocusBack(lift, anchors, passages.inFiche);
   const router = useRouter();
   const titleBottom = useRef<number | null>(null);
   const [titlePassed] = useState(() => createLive(false));
@@ -353,14 +363,19 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
       // The position is still recorded while the fiche is open: a read item stays read (RG-75).
       stopResuming: () => void writes.forceReadStatus(id, 'read').catch(ignore),
       title: () => lift.write(TOP),
+      passage: () => passages.raiseFirst({ top: barHeight, covered }),
       correct: () => openSheet(correctHref(id)),
       retry: actions.retry,
-      analyze: actions.analyze,
+      analyze: () => actions.analyze(passages.count.down),
       delete: actions.delete,
     };
     menu = {
       pin: { title: pinned ? menuTexts.unpin : menuTexts.pin, pinned, onPress: handlers.pin },
-      actions: ficheActions({ item, offline: fiche.offline }).map((action) => ({
+      actions: ficheActions({
+        item,
+        offline: fiche.offline,
+        passages: passages.count.all > 0,
+      }).map((action) => ({
         ...action,
         onPress: action.disabled ? ignore : handlers[action.key],
       })),
@@ -429,20 +444,22 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
                         plays={plays === true && Bar === undefined}
                         entrance="firstReading"
                       >
-                        <FicheContent
-                          entry={entry}
-                          image={image}
-                          cover={cover}
-                          scrolled={scrolled}
-                          coverStretches={Bar === undefined && !zoomed}
-                          offline={fiche.offline}
-                          actions={actions}
-                          endActions={finishes ? endActions : null}
-                          onOpenSheet={openSheet}
-                          percent={position.percent}
-                          onHeaderLayout={onHeaderLayout}
-                          onTemplateLayout={onTemplateLayout}
-                        />
+                        <PassagesContext.Provider value={passages.inFiche}>
+                          <FicheContent
+                            entry={entry}
+                            image={image}
+                            cover={cover}
+                            scrolled={scrolled}
+                            coverStretches={Bar === undefined && !zoomed}
+                            offline={fiche.offline}
+                            actions={actions}
+                            endActions={finishes ? endActions : null}
+                            onOpenSheet={openSheet}
+                            percent={position.percent}
+                            onHeaderLayout={onHeaderLayout}
+                            onTemplateLayout={onTemplateLayout}
+                          />
+                        </PassagesContext.Provider>
                       </EntranceScope>
                     </InkScope>
                   </StrokeScope>
@@ -499,16 +516,19 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
         </FloatingBar>
       )}
       {/* Over all of it: what it lifts is drawn in its place, and the rest fades. */}
-      {held === null || lifted === null ? null : (
-        <TitleLayer
-          key={lifted.run}
-          lift={lift}
-          lifted={lifted}
-          item={held}
-          change={titleChange}
-          top={barHeight}
-          mascotWaits={behind}
-        />
+      {[lifted, lifted?.before ?? null].map((each) =>
+        held === null || each === null ? null : (
+          <FicheLayer
+            key={each.run}
+            lift={lift}
+            lifted={each}
+            item={held}
+            change={titleChange}
+            passages={passages}
+            top={barHeight}
+            mascotWaits={behind}
+          />
+        ),
       )}
       {/* A finger that goes down over the layer closes nothing. */}
       {zoomed ? <ClosesFromEdge asked={lifted !== null} /> : null}
@@ -615,7 +635,7 @@ const FicheContent = memo(function FicheContent({
             if (key === 'retry') {
               actions.retry();
             } else if (withFiche) {
-              actions.analyze();
+              actions.analyze(countPassages(shownFiche(item)).down);
             } else {
               actions.analyzeFirst();
             }
@@ -624,7 +644,7 @@ const FicheContent = memo(function FicheContent({
       )}
       {withFiche ? (
         <FicheTemplate
-          fiche={item.fiche}
+          shown={shownFiche(item)}
           itemId={item.id}
           onOpenSheet={onOpenSheet}
           onLayout={onTemplateLayout}
@@ -637,13 +657,14 @@ const FicheContent = memo(function FicheContent({
       <WebSupplement entry={entry} offline={offline} />
       <RelatedFiches entry={entry} offline={offline} />
       <Reveal testID="fiche-noted">
-        <SectionTitle title={NOTED_BY_YOU} />
+        <SectionTitle id={NOTED_TITLE} title={NOTED_BY_YOU} />
       </Reveal>
       <Annotations
         annotations={item.annotations}
         onEdit={() => onOpenSheet(annotationsHref(item.id))}
       />
       <ItemText item={item} onEdit={() => onOpenSheet(noteHref(item.id))} />
+      <WordsLeft shown={shownFiche(item)} />
       {opensOriginal || machineTexts !== null ? (
         <Reveal testID="fiche-original">
           <SectionTitle title={originalTexts.heading} />

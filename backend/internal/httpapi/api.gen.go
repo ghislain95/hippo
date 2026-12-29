@@ -892,6 +892,30 @@ func (e NoteRequestState) Valid() bool {
 	}
 }
 
+// Defines values for PassageChangeKind.
+const (
+	Added     PassageChangeKind = "added"
+	Annotated PassageChangeKind = "annotated"
+	Changed   PassageChangeKind = "changed"
+	Removed   PassageChangeKind = "removed"
+)
+
+// Valid indicates whether the value is a known member of the PassageChangeKind enum.
+func (e PassageChangeKind) Valid() bool {
+	switch e {
+	case Added:
+		return true
+	case Annotated:
+		return true
+	case Changed:
+		return true
+	case Removed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProcessingStatus.
 const (
 	Analyzed  ProcessingStatus = "analyzed"
@@ -2129,7 +2153,10 @@ type Item struct {
 	NoteAdded nullable.Nullable[string] `json:"note_added"`
 
 	// NoteLeftOut What its capture note made its last analysis leave out of the fiche, on one line without a final full stop (RG-155); null when nothing was.
-	NoteLeftOut   nullable.Nullable[string]    `json:"note_left_out"`
+	NoteLeftOut nullable.Nullable[string] `json:"note_left_out"`
+
+	// Passages What its user changed, annotated, added and removed in its fiche (RG-164), in the order of the last write of each; empty without any. `fiche` is the one of Hippo, without them.
+	Passages      []Passage                    `json:"passages"`
 	PromptVersion nullable.Nullable[int]       `json:"prompt_version"`
 	ReadAt        nullable.Nullable[time.Time] `json:"read_at"`
 	ReadProgress  float64                      `json:"read_progress"`
@@ -2217,6 +2244,14 @@ type ItemPatch struct {
 	ContentType *ContentTypeKey `json:"content_type,omitempty"`
 	IsPinned    *bool           `json:"is_pinned,omitempty"`
 	IsPrivate   *bool           `json:"is_private,omitempty"`
+
+	// Passage One thing the user does to one passage of a fiche, written whole (RG-164). `id` is chosen by the client, so that a write sent twice is one.
+	Passage *PassageChange `json:"passage,omitempty"`
+
+	// RemovedPassage The `id` of a record of `passages` to remove, which puts back the text of Hippo or removes what the user added or annotated.
+	//
+	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+	RemovedPassage *Ulid `json:"removed_passage,omitempty"`
 
 	// SecondaryCategoryIds Replaces the other categories of the item: live categories of the user, active or proposed, as a set from which the main one is left out. `[]` removes them all. At most 50 ids, a technical bound; refused for an item left without a main category.
 	SecondaryCategoryIds *[]int64 `json:"secondary_category_ids,omitempty"`
@@ -2492,6 +2527,71 @@ type NoteRequestKind string
 // `no_fiche`: no other fiche has these words; `not_sent`: it could not be asked; `answered`: see
 // `answer`.
 type NoteRequestState string
+
+// Passage One thing the user did to one passage of a fiche (RG-164, ADR-0062). It has its place in the fiche while `analyzed_at` is the one of the item and the words of Hippo are still at `path`, or elsewhere in the same list; it is read under « Noté par toi » otherwise (RG-165). Those added after the same passage are read in the order of their `id`, which the client makes between two others when one is added between them: it does not tell when it was written.
+type Passage struct {
+	// AnalyzedAt The `analyzed_at` of the item whose fiche it was written on.
+	AnalyzedAt time.Time `json:"analyzed_at"`
+
+	// Change What the user did to a passage of a fiche (RG-164).
+	Change PassageChangeKind `json:"change"`
+
+	// HippoQuantity The quantity Hippo had written, as in the fiche, for an ingredient; null otherwise.
+	HippoQuantity nullable.Nullable[string] `json:"hippo_quantity"`
+
+	// HippoText What Hippo had written there, as in the fiche; the name of an ingredient.
+	HippoText string `json:"hippo_text"`
+
+	// Id ULID, sortable by creation time.
+	//
+	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+	Id Ulid `json:"id"`
+
+	// Path The passage in this fiche, by its members, counted from 0: `tldr`, `steps/3`, `details/0/body`. For `added`, the one it comes after.
+	//
+	// Examples: steps/3
+	Path string `json:"path"`
+
+	// Quantity The quantity the user wrote, on one line, for an ingredient; null otherwise.
+	Quantity nullable.Nullable[string] `json:"quantity"`
+
+	// Text The words of the user, never blank; the name of an ingredient. Null for `removed` only.
+	Text nullable.Nullable[string] `json:"text"`
+}
+
+// PassageChange One thing the user does to one passage of a fiche, written whole (RG-164). `id` is chosen by the client, so that a write sent twice is one.
+type PassageChange struct {
+	// AnalyzedAt The `analyzed_at` of the item whose fiche it was written on.
+	AnalyzedAt time.Time `json:"analyzed_at"`
+
+	// Change What the user did to a passage of a fiche (RG-164).
+	Change PassageChangeKind `json:"change"`
+
+	// HippoQuantity The quantity Hippo had written, as in the fiche, for an ingredient; null otherwise.
+	HippoQuantity nullable.Nullable[string] `json:"hippo_quantity"`
+
+	// HippoText What Hippo had written there, as in the fiche; the name of an ingredient.
+	HippoText string `json:"hippo_text"`
+
+	// Id ULID, sortable by creation time.
+	//
+	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+	Id Ulid `json:"id"`
+
+	// Path The passage in this fiche, by its members, counted from 0: `tldr`, `steps/3`, `details/0/body`. For `added`, the one it comes after.
+	//
+	// Examples: steps/3
+	Path string `json:"path"`
+
+	// Quantity The quantity the user wrote, on one line, for an ingredient; null otherwise.
+	Quantity nullable.Nullable[string] `json:"quantity"`
+
+	// Text The words of the user, never blank; the name of an ingredient. Null for `removed` only.
+	Text nullable.Nullable[string] `json:"text"`
+}
+
+// PassageChangeKind What the user did to a passage of a fiche (RG-164).
+type PassageChangeKind string
 
 // PreviousStep A step of a thread, by its day and its title, as the thread keeps it; never written again by the AI.
 type PreviousStep struct {

@@ -1,7 +1,7 @@
 // The table of contents and the page cannot drift apart (fiche-redesign design D5): on each example
 // of docs/prompt/schemas/examples, each part the fiche shows is an anchor, under the key and in the
 // order of the outline the « Sommaire » lists.
-import { screen } from 'expo-router/testing-library';
+import { screen, within } from 'expo-router/testing-library';
 
 import {
   anAnalysedItem,
@@ -9,6 +9,8 @@ import {
   openFiche,
   type ExampleName,
 } from '@/features/fiche/__fixtures__/fiche';
+import { aPassage } from '@/features/offline/__fixtures__/builders';
+import { shownFiche } from '@/features/offline/passages';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { textOf } from '@/testing/renderApp';
 
@@ -57,3 +59,47 @@ test.each(Object.keys(EXAMPLES) as ExampleName[])(
     }
   },
 );
+
+test.each<[ExampleName, string]>([
+  ['tech_article', 'details/0/body'],
+  ['generic', 'sections/0/body'],
+  ['note', 'extra_sections/0/body'],
+])(
+  'a section emptied by the user keeps its title and leaves the « Sommaire » (%s)',
+  async (name, path) => {
+    const example = EXAMPLES[name];
+    const text = 'Le seul texte de sa section.';
+    const [member] = path.split('/') as [string];
+    const sections = [
+      { heading: 'Vidée', body: text },
+      { heading: 'Suite', body: 'Un autre texte.' },
+    ];
+    const item = anAnalysedItem({ ...example, [member]: sections }, { title: 'Exemple' });
+    const removed = aPassage(item, { path, text }, null, { change: 'removed' });
+    const changed = { ...item, passages: [removed] };
+
+    await openFiche([changed]);
+
+    const listed = outlineOf(templateFor(shownFiche(changed).fiche)).sections;
+    // What puts it back stays at hand (RG-164).
+    expect(anchors().filter(({ title }) => title !== 'Vidée')).toEqual(listed);
+    expect(anchors().map(({ title }) => title)).toContain('Vidée');
+    expect(screen.getByLabelText('Passage retiré')).toBeVisible();
+    expect(listed.map(({ title }) => title)).not.toContain('Vidée');
+    expect(listed.map(({ title }) => title)).toContain('Suite');
+  },
+);
+
+test('an essential emptied by the user leaves its title and the line that puts it back', async () => {
+  const item = anAnalysedItem(EXAMPLES.tip, { title: 'Exemple' });
+  const removed = aPassage(item, { path: 'tip', text: EXAMPLES.tip.tip }, null, {
+    change: 'removed',
+  });
+
+  await openFiche([{ ...item, passages: [removed] }]);
+
+  const lead = within(screen.getByTestId('fiche-lead'));
+  expect(lead.getByRole('header', { name: 'Astuce' })).toBeVisible();
+  expect(lead.getByLabelText('Passage retiré')).toBeVisible();
+  expect(anchors().length).toBeGreaterThan(0);
+});

@@ -19,6 +19,8 @@ const image: ImageRequireSource = require('../../../assets/art/margin-stroke.png
 type Props = {
   /** A pen draws it when it is first shown, once what brings the text has landed; else it is there. */
   draws: boolean;
+  /** How much further to the left the margin is: past a box or a number the text is in, in points. */
+  aside?: number;
 };
 
 /**
@@ -26,7 +28,7 @@ type Props = {
  * from its top, as a hand marks a text. A frame that comes from above cuts it, and it goes as much down in
  * the frame. Simply there with reduced motion. Another drawing of it is another one: give it a key.
  */
-export function MarginStroke({ draws }: Props) {
+export function MarginStroke({ draws, aside = 0 }: Props) {
   const { colors } = useTheme();
   const reducedMotion = useReducedMotion();
   const drawn = useSharedValue(draws && !reducedMotion ? 0 : 1);
@@ -44,7 +46,11 @@ export function MarginStroke({ draws }: Props) {
     transform: [{ translateY: `${((1 - drawn.get()) * 100).toFixed(2)}%` }],
   }));
   return (
-    <View {...DECORATION} testID="margin-stroke" style={styles.stroke}>
+    <View
+      {...DECORATION}
+      testID="margin-stroke"
+      style={[styles.stroke, { left: -MARGIN_STROKE.aside - aside }]}
+    >
       <Animated.View testID="margin-stroke-frame" style={[styles.whole, styles.cut, frame]}>
         <Animated.View testID="margin-stroke-content" style={[styles.whole, content]}>
           <Image
@@ -61,7 +67,6 @@ export function MarginStroke({ draws }: Props) {
 const styles = StyleSheet.create({
   stroke: {
     bottom: MARGIN_STROKE.inset,
-    left: -MARGIN_STROKE.aside,
     position: 'absolute',
     top: MARGIN_STROKE.inset,
     width: MARGIN_STROKE.width,

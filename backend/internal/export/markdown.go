@@ -24,7 +24,30 @@ func aiLines(s string) []string { return escapeLines(s, true) }
 // "**Label** : value" entry): no block can start there, so its first line keeps its start.
 func aiLinesAfter(s string) []string { return escapeLines(s, false) }
 
+// The marks of what the user wrote in a fiche (RG-145, RG-164).
+const (
+	changedMark   = " (modifié par toi)"
+	addedMark     = " (ajouté par toi)"
+	annotatedMark = " — Noté par toi : "
+)
+
+// escapeLines escapes apart what the user wrote beside a text of Hippo, an annotation or a paragraph added: a **
+// or a backtick that they left alone takes neither the bold nor the code of Hippo away.
 func escapeLines(s string, firstAtStart bool) []string {
+	if strings.Contains(s, addedMark) {
+		if first, rest, ok := strings.Cut(strings.ReplaceAll(s, "\r\n", "\n"), "\n\n"); ok {
+			return slices.Concat(escapeLines(first, firstAtStart), []string{""}, escapeLines(rest, true))
+		}
+	}
+	if text, annotation, ok := strings.Cut(s, annotatedMark); ok {
+		lines, more := escapeText(text, firstAtStart), escapeText(annotation, false)
+		lines[len(lines)-1] += annotatedMark + more[0]
+		return append(lines, more[1:]...)
+	}
+	return escapeText(s, firstAtStart)
+}
+
+func escapeText(s string, firstAtStart bool) []string {
 	raw := splitLines(s)
 	lines := make([]aiLineParts, len(raw))
 	pairs := 0
@@ -46,6 +69,9 @@ func aiLine(s string) string { return aiSingle(s, false) }
 // aiInline is aiLine for a text that follows other text on its line: its start is no line
 // start.
 func aiInline(s string) string {
+	if text, annotation, ok := strings.Cut(s, annotatedMark); ok {
+		return aiInline(text) + annotatedMark + aiInline(annotation)
+	}
 	line := scanAILine(strings.TrimSpace(lineBreaks.Replace(s)), false)
 	return line.render(line.doubleStars%2 == 0, false)
 }
@@ -68,6 +94,9 @@ func aiHeading(s string) string { return aiSingle(s, true) }
 var lineBreaks = strings.NewReplacer("\r\n", " ", "\r", " ", "\n", " ")
 
 func aiSingle(s string, heading bool) string {
+	if text, annotation, ok := strings.Cut(s, annotatedMark); ok && !heading {
+		return aiSingle(text, false) + annotatedMark + aiInline(annotation)
+	}
 	line := scanAILine(strings.TrimSpace(lineBreaks.Replace(s)), true)
 	return line.render(line.doubleStars%2 == 0, heading)
 }

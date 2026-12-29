@@ -620,18 +620,14 @@ Demandé par Ghislain le 26 décembre 2026 : une publication Reddit partagée ne
 - L'aperçu fait par l'iPhone au partage est montré dans la fiche et lu par l'IA, jamais pour un élément privé (RG-12) : change `link-preview`. Trois essais payants, 0,05 $ en tout.
 - Une demande écrite dans la note (« cherche… », « compare… ») est suivie pour une publication qui a un aperçu, comme pour une photo (RG-158, décidé par Ghislain le 26 décembre 2026) : change `preview-note-requests`.
 
-### E7-08 — Personnaliser une fiche · à estimer
+### E7-08 — Personnaliser une fiche · L
 
 RG-03 · RG-41 · RG-44 · RG-60 · RG-63 · RG-78 · RG-102 · RG-145 · RG-163 · [ADR-0060](adr/0060-ecrire-par-dessus-l-ia.md)
 
 Idée de Ghislain, 26 décembre 2026 : modifier une fiche, modifier son titre, l'annoter, et plus largement personnaliser ce que l'IA a écrit. Cadré avec lui le 28 décembre 2026, en deux livraisons. Le texte de Hippo est toujours gardé et peut être remis ; ce que l'utilisateur écrit ne part jamais à l'IA.
 
 1. **Le titre** : ✅ 28 décembre 2026, change `item-title` ([archive](../openspec/changes/archive/2026-12-28-item-title/proposal.md)). Le NAS se met à jour d’abord, puis l’appli se réinstalle.
-2. **Les passages** : reste à faire, dans un second change, sur les mêmes composants. Modifier, annoter, ajouter, retirer. Décidé par Ghislain le 28 décembre 2026 :
-   - toucher un passage le soulève ;
-   - un bouton remet le texte de Hippo ;
-   - après une réanalyse, les ajouts descendent dans « Noté par toi » ;
-   - une annotation est dépliée sous son passage.
+2. **Les passages** : ✅ 29 décembre 2026, change `fiche-passages` ([archive](../openspec/changes/archive/2026-12-29-fiche-passages/proposal.md)). Toucher un passage le soulève : le modifier, l'annoter, en ajouter un après, le retirer. « Remettre » rend le texte de Hippo, une annotation est dépliée sous son passage, et après une réanalyse ce que l'utilisateur a écrit descend dans « Noté par toi ». Décidé par Ghislain le 28 décembre 2026. Le NAS se met à jour d'abord, puis l'appli se réinstalle : un ancien serveur refuse la modification, et l'appli le dit.
 
 Déjà possible avant cette story : corriger le type, les catégories et les tags (RG-60), écrire des annotations (RG-78).
 
