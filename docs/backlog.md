@@ -647,7 +647,9 @@ Demandé par Ghislain le 29 décembre 2026 : les ingrédients de certaines recet
 
 RG-166 · RG-108 · RG-109 · RG-150
 
-Demandé par Ghislain le 29 décembre 2026, après E7-09 : une recette en anglais garde ses tasses, ses « oz » et ses °F (RG-40). En cours, change `metric-measures`.
+Demandé par Ghislain le 29 décembre 2026, après E7-09 : une recette en anglais garde ses tasses, ses « oz » et ses °F (RG-40).
+
+✅ Terminé le 29 décembre 2026 par le change `metric-measures` ([archive](../openspec/changes/archive/2026-12-29-metric-measures/proposal.md)), dans l'appli seule : une recette déjà gardée a ses équivalents sans être réanalysée. À trancher par Ghislain : « 8 oz » de lait est montré en grammes (≈ 225 g), une once de boisson étant plutôt une once liquide (≈ 240 ml).
 
 - À droite de l'ingrédient, l'équivalent métrique : « 2 tasses farine … ≈ 240 g ». Dans une étape, entre parenthèses : « 350 °F (≈ 175 °C) ».
 - Des grammes pour les ingrédients courants, des millilitres pour le reste. Un calcul de l'appli, sans IA ni coût.
