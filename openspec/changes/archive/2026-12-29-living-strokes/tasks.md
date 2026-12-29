@@ -17,4 +17,4 @@ Each test is named after its scenario, written first and seen to fail. On the Ma
 - [x] 3.1 The simulator, iPhone 18 Pro: a fiche opened again, one begun, one of the review; « Plus tard », « Précédente », two in a row; light, dark, reduced motion.
 - [x] 3.2 `code-reviewer`, whole suite, `make check`, `/opsx:verify`.
 - [x] 3.3 Documentation: `docs/dev/conventions-app.md`, glossary, backlog.
-- [ ] 3.4 `/dod-check`, archive, post-archive.
+- [x] 3.4 `/dod-check`, archive, post-archive.
