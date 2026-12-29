@@ -27,13 +27,15 @@ const image = () => StyleSheet.flatten(screen.getByTestId('stroke-image', hidden
 /** What shows of the page, how far it is scrolled at its end, and where its part is. */
 const [VISIBLE, END, TOP] = [800, 3_000, 1_500];
 
-function Page({ scope = true, children }: { scope?: boolean; children: ReactNode }) {
+type PageProps = { scope?: boolean; enters?: boolean; children: ReactNode };
+
+function Page({ scope = true, enters, children }: PageProps) {
   const own = useRef<ScrollViewInstance | null>(null);
   const { ref, position } = useFollowedScroll(own);
   const reveals = useReveals(position);
   const { page, measure } = useMeasuredPage(position);
   return (
-    <RevealScope value={reveals}>
+    <RevealScope value={reveals} enters={enters}>
       <StrokeScope page={scope ? page : null}>
         <Animated.ScrollView
           ref={ref}
@@ -105,6 +107,25 @@ test('it is drawn from its left end as its title goes up, and goes back with it'
       expect.closeTo(ofDot, 10),
     ]);
   }
+});
+
+test('it is drawn, and goes back, in a page where nothing enters', async () => {
+  await render(<Page enters={false}>{underATitle}</Page>);
+  expect([drawn(), dot()]).toEqual([0, 0]);
+  await layOut();
+
+  for (const [down, share] of [
+    [0.99, 0],
+    [0.66, 0.5],
+    [0.1, 1],
+    [0.66, 0.5],
+    [0.99, 0],
+    [0.66, 0.5],
+  ] as const) {
+    await scroll(TOP - down * VISIBLE);
+    expect([down, drawn()]).toEqual([down, expect.closeTo(share, 10)]);
+  }
+  expect(screen.getByTestId('part').props.jestAnimatedStyle).toBeUndefined();
 });
 
 test('it is of the ink of the thread, right under its title', async () => {

@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle, type CSSAnimationProperties } from 'react-n
 
 import { useEntranceName } from './motion/EntranceScope';
 import { titleBelowOf, titleRiseOf } from './motion/movements';
-import { usePart, type PartPlace } from './motion/Reveal';
+import { usePart, type Part } from './motion/Reveal';
 import type { TitleSize } from './theme/theme';
 import { useTheme } from './theme/useTheme';
 import { ThemedText } from './ThemedText';
@@ -112,9 +112,10 @@ function RisingTitle({
   opening,
   ...title
 }: RisingProps & { opening: CSSAnimationProperties | null }) {
-  const part = usePart();
+  /** Null in no part, and in one that does not enter. */
+  const entered = usePart()?.entered ?? null;
   const reducedMotion = useReducedMotion();
-  if (reducedMotion || (part === null && opening === null)) {
+  if (reducedMotion || (entered === null && opening === null)) {
     return <TitleText {...title} />;
   }
   const text = <TitleText {...title} framed />;
@@ -128,7 +129,7 @@ function RisingTitle({
     );
   return (
     <Frame size={title.size} opens={opening !== null}>
-      {part === null ? opens : <WithPart part={part}>{opens}</WithPart>}
+      {entered === null ? opens : <WithPart entered={entered}>{opens}</WithPart>}
     </Frame>
   );
 }
@@ -159,7 +160,9 @@ function Frame({ size, opens, children }: FrameProps) {
   );
 }
 
-function WithPart({ part: { entered }, children }: { part: PartPlace; children: ReactNode }) {
+type WithPartProps = { entered: Pick<Part['entered'], 'get'>; children: ReactNode };
+
+function WithPart({ entered, children }: WithPartProps) {
   const risen = useAnimatedStyle(() => ({
     transform: [{ translateY: `${(100 * titleBelowOf(entered.get())).toFixed(2)}%` }],
   }));

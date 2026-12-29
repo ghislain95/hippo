@@ -112,7 +112,7 @@ describe('The pile steps aside to let a card go under it', () => {
     expect(look(a)).toEqual(IN_FRONT);
 
     await pressCard('Plus tard');
-    await settle(430);
+    await settle(310);
     const [out, front] = [look(a), look(b)];
     expect(out.x).toBeLessThan(-0.3 * SIZE.width);
     expect(out.scale).toBeCloseTo(0.64, 1);
@@ -122,7 +122,7 @@ describe('The pile steps aside to let a card go under it', () => {
     expect(within(cardOf(a)!).getByText('Remise à plus tard', hidden)).toBeOnTheScreen();
     expect(drawnStyle(within(cardOf(a)!).getByTestId('later-mark', hidden)).opacity).toBeCloseTo(1);
 
-    await settle(100);
+    await settle(80);
     expect(look(a).zIndex).toBeLessThan(look(c).zIndex!);
     await settle(1_000);
     expect(cardOf(a)).toBeNull();
@@ -144,7 +144,7 @@ describe('The pile steps aside to let a card go under it', () => {
   test('The buttons answer while the pile moves', async () => {
     const [a, b, c, d] = (await show(5)) as [Item, Item, Item, Item];
     await pressCard('Plus tard');
-    await settle(300);
+    await settle(210);
     expect(isAside()).toBe(true);
 
     await pressCard('Bien rangé');

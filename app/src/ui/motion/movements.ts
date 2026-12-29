@@ -61,11 +61,11 @@ export const movements = {
   move: { duration: 280, curve: [0.77, 0, 0.175, 1] },
   /**
    * The pile that steps aside to let a card go under it (`shuffle.ts`, where each part has its own curve):
-   * a second, because one follows a card from its place to another. It holds no button.
+   * long, because one follows a card from its place to another. It holds no button.
    */
-  shuffle: { duration: 1_050, curve: [0, 0, 1, 1] },
+  shuffle: { duration: 790, curve: [0, 0, 1, 1] },
   /** The same the other way round: one knows where the card is. */
-  unshuffle: { duration: 800, curve: [0, 0, 1, 1] },
+  unshuffle: { duration: 600, curve: [0, 0, 1, 1] },
   /** What a control sends away: gone at once, where `move` would hesitate. */
   leave: { duration: 280, curve: [0.4, 0, 0.2, 1] },
   /** The covers of a proposal that open in a fan from their pile (`features/review/ProposalFan`). */

@@ -1460,7 +1460,7 @@ describe('The pile steps aside to let a card go under it', () => {
     const { to } = await showPile('abcde');
 
     await to(putOff('abcde'));
-    await advance(480);
+    await advance(360);
     expect(look('a').x).toBeCloseTo(-0.41 * 400, 0);
     expect(look('a').scale).toBeCloseTo(0.64, 2);
     expect([look('b').x, look('c').x, look('edge').x]).toEqual(
@@ -1476,7 +1476,7 @@ describe('The pile steps aside to let a card go under it', () => {
       ['red', 1],
     ]);
 
-    await advance(100);
+    await advance(80);
     expect(level('a')).toBeLessThan(level('c')!);
 
     await advance(600);
@@ -1500,7 +1500,7 @@ describe('The pile steps aside to let a card go under it', () => {
       expect(now.scale).toBeCloseTo(before[index]!.scale, 2);
     });
 
-    await advance(1_016);
+    await advance(760);
     const last = [look('b'), look('edge')];
     await advance(200);
     [look('b'), look('edge')].forEach((now, index) => {
@@ -1538,23 +1538,23 @@ describe('The pile steps aside to let a card go under it', () => {
     // It starts, then ends.
     await to({ ...away, move: { key: 'a', way: 'under' } });
     expect(await jumps(40)).toBeLessThan(1);
-    await advance(960);
+    await advance(710);
     expect(await jumps(100)).toBeLessThan(1);
     await advance(5_000);
     await to(back);
     expect(await jumps(40)).toBeLessThan(1);
-    await advance(700);
+    await advance(510);
     expect(await jumps(100)).toBeLessThan(1);
 
     // Turned round, then another one put off, the pile being aside.
     await advance(5_000);
     await to({ ...away, move: { key: 'a', way: 'under' } });
-    await advance(350);
+    await advance(260);
     await to(back);
     expect(await jumps(40)).toBeLessThan(12);
     await advance(5_000);
     await to({ ...away, move: { key: 'a', way: 'under' } });
-    await advance(400);
+    await advance(300);
     await to(putOff('bcdea'));
     expect(await jumps(40)).toBeLessThan(12);
   });
@@ -1563,7 +1563,7 @@ describe('The pile steps aside to let a card go under it', () => {
     const { to } = await showPile('ab');
 
     await to(putOff('ab'));
-    await advance(480);
+    await advance(360);
     expect(look('a').x).toBeLessThan(-100);
     expect(look('b').x).toBeGreaterThan(50);
     await advance(1_000);
@@ -1582,12 +1582,12 @@ describe('The pile steps aside to let a card go under it', () => {
     await advance(16);
     // It comes from under the pile, where it is not seen.
     expect(look('a').opacity).toBeLessThan(0.1);
-    await advance(400);
+    await advance(296);
     expect(look('a').x).toBeCloseTo(-0.41 * 400, -1);
     expect(level('a')).toBeLessThan(level('b')!);
-    await advance(50);
+    await advance(40);
     expect(level('a')).toBeGreaterThan(level('b')!);
-    await advance(350);
+    await advance(270);
 
     expect(look('a')).toEqual(AT_REST);
     expect(look('b')).toEqual(resting(1));
@@ -1597,7 +1597,7 @@ describe('The pile steps aside to let a card go under it', () => {
   test('called back on its way, it turns round from where it is', async () => {
     const { to } = await showPile('abcde');
     await to(putOff('abcde'));
-    await advance(460);
+    await advance(345);
     const { x } = look('a');
     expect(x).toBeLessThan(-150);
 
@@ -1611,7 +1611,7 @@ describe('The pile steps aside to let a card go under it', () => {
   test('a card passed meanwhile leaves at once, and the pile goes to its place', async () => {
     const { to } = await showPile('abcde');
     await to(putOff('abcde'));
-    await advance(300);
+    await advance(225);
     const aside = look('b');
 
     await to({ front: 1, cards: pile('bcdea'), move: null });
@@ -1687,7 +1687,7 @@ describe('The pile steps aside to let a card go under it', () => {
   });
 
   test.each([
-    ['turned round on its way', 600],
+    ['turned round on its way', 450],
     ['brought back once it was over', 6000],
   ])(
     'a card called back while the pile is still aside for one %s comes over it',
@@ -1698,7 +1698,7 @@ describe('The pile steps aside to let a card go under it', () => {
       await to({ front: 1, cards: pile('acdeb'), move: { key: 'b', way: 'under' } });
       await advance(wait);
       await to({ front: 1, cards: pile('abcde'), move: { key: 'b', way: 'over' } });
-      await advance(200);
+      await advance(150);
 
       await to({ front: 0, cards: pile('abcde'), move: null });
       await advance(16);
@@ -1738,7 +1738,7 @@ describe('The pile steps aside to let a card go under it', () => {
           }
         });
       await to(putOff('abcde'));
-      await advance(300);
+      await advance(225);
       await change(true);
       await advance(50);
       expect(strips()).toEqual([]);
@@ -1751,7 +1751,7 @@ describe('The pile steps aside to let a card go under it', () => {
 
       // Nor does the next one start from it.
       await to({ front: 0, cards: pile('abcde'), move: { key: 'a', way: 'over' } });
-      await advance(32);
+      await advance(24);
       expect(look('b').x).toBeLessThan(10);
       expect(look('a').opacity).toBeLessThan(0.1);
       await advance(1_000);
@@ -1762,7 +1762,7 @@ describe('The pile steps aside to let a card go under it', () => {
   test('another one put off meanwhile starts with the pile already aside', async () => {
     const { to } = await showPile('abcde');
     await to(putOff('abcde'));
-    await advance(400);
+    await advance(300);
     expect(look('c').x).toBeCloseTo(0.23 * 400, 0);
 
     await to(putOff('bcdea'));
@@ -1793,15 +1793,20 @@ describe('The pile steps aside to let a card go under it', () => {
     await advance(5_000 - second);
     const third = await lasts(putOff('cdeab'));
 
-    expect(first).toBe(1_050);
-    expect(second).toBe(680);
+    // By steps of ten: 790 ms, then 64 % of it.
+    expect(first).toBe(790);
+    expect(second).toBe(510);
     expect(third).toBe(first);
+
+    await advance(5_000);
+    const back = await lasts({ front: 0, cards: pile('cdeab'), move: { key: 'c', way: 'over' } });
+    expect(back).toBe(600);
   });
 
   test('no finger takes a card until the pile is back', async () => {
     const { to } = await showPile('abc');
     await to(putOff('abc'));
-    await advance(300);
+    await advance(225);
     expect(slot('b')).toHaveProp('pointerEvents', 'none');
     expect(() => getByGestureTestId('card-pan')).toThrow();
 
@@ -1871,7 +1876,7 @@ describe('The pile steps aside to let a card go under it', () => {
     // The one of Reanimated for its next image.
     const atRest = jest.getTimerCount();
     await to(putOff('abc'));
-    await advance(300);
+    await advance(225);
     await screen.unmount();
     await advance(32);
     expect(jest.getTimerCount()).toBe(atRest);
