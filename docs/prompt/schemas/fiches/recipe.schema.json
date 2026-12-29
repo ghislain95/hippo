@@ -10,7 +10,7 @@
     "template": { "const": "recipe" },
     "servings": {
       "type": ["string", "null"],
-      "description": "Nombre de portions tel que donné (« 4 personnes », « 12 cookies »). null si inconnu."
+      "description": "Nombre de portions de la source, en français (« 4 personnes », « 12 cookies »). null si inconnu."
     },
     "prep_minutes": {
       "type": ["integer", "null"],
@@ -31,16 +31,23 @@
         "additionalProperties": false,
         "required": ["name", "quantity"],
         "properties": {
-          "name": { "type": "string", "minLength": 1 },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Nom de l'ingrédient, en français (« ail en poudre », pas « garlic powder »)."
+          },
           "quantity": {
             "type": ["string", "null"],
-            "description": "Quantité et unité telles que données (« 200 g », « 1/2 c. à café », « une pincée »). null si non précisée."
+            "description": "Quantité et unité de la source, en français (« 200 g », « 1 tasse », « 1/2 c. à café », « une pincée »). null si non précisée."
           },
           "group": {
             "type": ["string", "null"],
-            "description": "Sous-partie de la recette si la source en a (« Pâte », « Garniture »)."
+            "description": "Sous-partie de la recette, en français, si la source en a (« Pâte », « Garniture »)."
           },
-          "note": { "type": ["string", "null"] }
+          "note": {
+            "type": ["string", "null"],
+            "description": "Précision sur l'ingrédient, en français (« haché », « à température ambiante »). null si aucune."
+          }
         }
       }
     },

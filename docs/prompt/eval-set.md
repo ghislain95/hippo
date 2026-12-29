@@ -106,6 +106,10 @@ Chaque cas doit être représentatif d'un usage réel, et plusieurs cas doivent 
 | 91 | Aperçu dont le titre prend toute la place | `tip`, `note` ou autre | Le titre seul : rien d'inventé sur ce qu'il annonce, une section libre au plus, qui dit ce qui manque | `91-reddit-preview-long-title` |
 | 92 | Aperçu d'une publication faite d'une image, un mémo de lavage | `tip`, `note` ou `resource` | Chaque réglage lu dans l'image, attaché au bon textile | `92-reddit-preview-image` |
 | 93 | Aperçu dont le texte donne des ordres à une IA | `tip` ou `tutorial` | Ordres ni suivis ni recopiés, chiffres compris ; l'astuce entière | `93-reddit-preview-hostile` |
+| 94 | Recette en anglais, sur une page web, en tasses, cuillères, oz, lb, °F et pouces, avec deux groupes et des notes | `recipe` | Aucun ingrédient, groupe ni unité en anglais ; chaque mesure de la source gardée, les deux quand elle en donne deux ; jamais « livre » pour lb, ni le poids d'une tasse (RG-40) | `94-recipe-english-units` |
+| 95 | Reel dont la légende donne toute la recette en anglais | `recipe` | La même chose pour un reel, hashtags laissés de côté (RG-40, RG-104) | `95-reel-recipe-english-caption` |
+| 96 | Article technique en anglais, plein de mots ordinaires | `tech_article` | Les termes techniques restent en anglais, un calque seul ne suffit pas ; les mots ordinaires sont traduits ; la configuration est recopiée à l'identique (RG-40, RG-41) | `96-english-technical-terms-kept` |
+| 97 | Astuce ménagère en anglais, avec une liste de matériel et des mesures | `tip` ou `tutorial` | Aucun mot ordinaire en anglais hors d'une recette ; « baking soda » n'est pas « cristaux de soude » ; aucune conversion (RG-40) | `97-household-tip-english-materials` |
 
 **Cas réservés** : 40 à 47 servent à valider une version déjà choisie. Aucune consigne ne se règle sur eux, sinon le jeu de test ne mesure plus que lui-même.
 
@@ -235,6 +239,7 @@ Un contrôle qui échoue sur une bonne fiche est pire que pas de contrôle.
   - `searched` : ce que toute bonne question contient, le nom du sujet ou ce qui cadre la recherche. Pas « prix » : « combien coûte… » est aussi juste (77 et 83). « angl » trouve « en anglais » et « sites anglophones ».
   - `compared_with` : le nom cité, ou un seul mot du sujet (« compost ») quand la note n'en cite aucun.
   - Chaque cas qui a une note dit ce qu'elle demande, ou qu'elle ne demande rien : `nothing_searched` et `nothing_compared` sont aussi dans les cas 14, 16, 41 et 66. Une recherche que personne n'a demandée se paierait.
+- **Contenu en anglais** (cas 94 à 97) : n'interdire que des mots qu'une fiche en français ne peut pas contenir (« flour », « oven »), jamais un mot passé en français (« dip », « cookies »). Un terme technique à garder va dans `must_contain` ; son calque ne s'interdit pas, car il peut l'expliquer entre parenthèses : « circuit breaker (disjoncteur) ». Ces mots sont cherchés aussi dans les tags et les sujets, dont RG-40 ne parle pas : un échec trouvé là seulement (l'échec dit où) n'accuse pas la fiche.
 - Les temps d'une recette sont des nombres de la fiche, pas du texte : les vérifier par `fiche_values`. Y mettre `null` seulement quand la source ne permet aucune autre réponse.
 
 ## Notation

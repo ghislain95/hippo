@@ -500,3 +500,24 @@ func TestWireEndsNoObjectOnAnOptionalList(t *testing.T) {
 		})
 	}
 }
+
+// TestEveryTextOfAnIngredientIsAskedForInFrench: these texts do not use the common definition that says
+// it, and stayed in English for a page in English (RG-40, change french-fiches).
+func TestEveryTextOfAnIngredientIsAskedForInFrench(t *testing.T) {
+	t.Parallel()
+	recipe := object(t, wire(t))
+	members := []string{"$defs", "fiche_recipe", "properties"}
+	ingredient := append(slices.Clone(members), "ingredients", "items", "properties")
+	for _, path := range [][]string{
+		append(slices.Clone(members), "servings"),
+		append(slices.Clone(ingredient), "name"),
+		append(slices.Clone(ingredient), "quantity"),
+		append(slices.Clone(ingredient), "group"),
+		append(slices.Clone(ingredient), "note"),
+	} {
+		text, _ := at(recipe, append(path, "description")...).(string)
+		if !strings.Contains(text, "en français") {
+			t.Errorf("%s does not ask for French: %q", path[len(path)-1], text)
+		}
+	}
+}

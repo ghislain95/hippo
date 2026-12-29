@@ -1,0 +1,41 @@
+{
+  "types": [
+    "tech_article"
+  ],
+  "categories": [
+    "Dev",
+    "Dev › Architecture & pratiques"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "circuit breaker",
+    "backpressure",
+    "feature flag",
+    "thread",
+    "40",
+    "45",
+    "500",
+    "420",
+    "letter queue"
+  ],
+  "must_not_contain": [
+    "warehouse",
+    "parcel",
+    "parcels",
+    "supplier",
+    "suppliers",
+    "furniture",
+    "customer",
+    "customers",
+    "clerk",
+    "handwritten",
+    "because",
+    "should"
+  ],
+  "code_verbatim": [
+    "label.breaker.failure-rate-threshold=40",
+    "label.breaker.wait-duration-in-open-state=45s"
+  ],
+  "max_missing_facts": 2,
+  "max_output_tokens": 3000
+}

@@ -463,7 +463,7 @@
           "const": "recipe"
         },
         "servings": {
-          "description": "Nombre de portions tel que donné (« 4 personnes », « 12 cookies »). Chaîne vide si inconnu.",
+          "description": "Nombre de portions de la source, en français (« 4 personnes », « 12 cookies »). Chaîne vide si inconnu.",
           "type": "string"
         },
         "prep_minutes": {
@@ -487,19 +487,19 @@
             "type": "object",
             "properties": {
               "name": {
-                "description": "Jamais vide.",
+                "description": "Nom de l'ingrédient, en français (« ail en poudre », pas « garlic powder »). Jamais vide.",
                 "type": "string"
               },
               "quantity": {
-                "description": "Quantité et unité telles que données (« 200 g », « 1/2 c. à café », « une pincée »). Chaîne vide si non précisée.",
+                "description": "Quantité et unité de la source, en français (« 200 g », « 1 tasse », « 1/2 c. à café », « une pincée »). Chaîne vide si non précisée.",
                 "type": "string"
               },
               "group": {
-                "description": "Sous-partie de la recette si la source en a (« Pâte », « Garniture »). Chaîne vide si l'information manque.",
+                "description": "Sous-partie de la recette, en français, si la source en a (« Pâte », « Garniture »). Chaîne vide si l'information manque.",
                 "type": "string"
               },
               "note": {
-                "description": "Chaîne vide si l'information manque.",
+                "description": "Précision sur l'ingrédient, en français (« haché », « à température ambiante »). Chaîne vide si aucune.",
                 "type": "string"
               }
             },

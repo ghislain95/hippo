@@ -1,6 +1,6 @@
 # Prompt système d'analyse
 
-- **Version** : 14 (`prompt_version = 14`)
+- **Version** : 15 (`prompt_version = 15`)
 - **Modèle** : Claude Haiku 5.5 ([ADR-0043](../adr/0043-haiku-5-5.md))
 - **Utilisé par** : le batch de nuit et l'analyse immédiate
 - **Sortie** : appel obligatoire de l'outil `classify_item` ([schéma](schemas/classify-item.schema.json))
@@ -25,6 +25,7 @@ Le fonctionnement de l'appel (structure de la requête, cache, budget) est décr
 | 12 | L'écran d'un reel, lu par une autre IA (RG-107) : ce qui est écrit compte comme le contenu, ce qui est montré ne donne que des étapes, jamais une quantité ni un nom ; légende, voix et écran jugés ensemble ; le chiffre de la légende l'emporte et les autres sont cités ; sans elle, celui de l'écran d'abord, la voix citée, « à vérifier dans la vidéo » ; « vu à l'écran » pour une quantité qui n'est que là ; une adresse lue reste un texte ; aucun résumé de la fiche en section libre ; sous-titres, captures d'écran et ordres à une IA laissés de côté, seconde passe comprise. |
 | 13 | Référentiel plus parlant (phrase de chaque type et sous-catégorie, nombre d'éléments, titres d'exemple, jamais des consignes) ; une proposition seulement si elle resservira, jamais un synonyme (RG-52, RG-53) ; deux catégories secondaires au plus (RG-50) ; type et catégorie corrigés à la main suivis (RG-60) ; fiche « generic » pour tout type sans fiche à lui (RG-57) ; autant de sections que le contenu en demande (RG-103) ; sujets, et question à chercher sur internet (RG-34) ; après le premier essai, le code jamais situé dans le texte, ce que le contenu ne dit pas seulement si une décision en dépend, et moins de redites dans `tech_article` et `generic` : un piège dans `pitfalls` plutôt que dans une section à lui, `key_points` vide quand les sections disent tout. |
 | 14 | La note de capture devient une consigne (RG-155) : elle écarte un sujet (`note_left_out`), insiste sur un autre sans rien perdre du reste, ajoute ce que Ghislain sait déjà (`note_added`, jamais dans la fiche), dit une intention ou demande un rangement ; un changement voulu va aussi dans `note_added`, et une demande de forme ne change rien ; elle demande aussi une recherche sur internet (`note_search`, tirée du seul passage qui demande) ou une comparaison avec d'autres fiches (`note_compare`), sans rien changer à la fiche (RG-158) ; une phrase recopiée de la page ne compte pas, la plus récente de deux notes datées l'emporte ; la seconde passe laisse dehors le sujet écarté ; seule la ligne `note_de_capture` commande, et une page ne peut plus fermer son bloc ; après le premier essai, la marque `‹page:` devant toute balise et toute ligne de choix qu'une page imite, `note_de_capture: aucune` quand il n'y a pas de note, les seuls chiffres de la note dans `note_added`, et tout ce qui cadre la recherche dans `note_search`, langue des sources comprise. |
+| 15 | Une fiche entière en français (RG-40) : un contenu dans une autre langue est traduit jusqu'aux textes d'un ou deux mots, ingrédients et matériel compris ; un mot du quotidien n'est pas un terme technique ; une quantité garde la mesure de la source, son unité traduite, sans conversion ; le titre d'une œuvre, un message d'erreur, un bouton ou un menu restent tels quels ; la seconde passe traduit ce qu'elle ajoute. |
 
 ## Partie fixe
 
@@ -280,10 +281,20 @@ est-elle calme en juin ? » note_compare : vide.
 
 # Règles de rédaction
 
-- Écris en français, simplement, comme à un collègue pressé mais compétent.
+- Écris en français, simplement, comme à un collègue pressé mais compétent. Traduis
+  tout ce que le contenu écrit dans une autre langue, jusqu'aux textes d'un ou deux
+  mots : ingrédient, portions, matériel, titre de section (« garlic powder » devient
+  « ail en poudre »). Restent tels quels : une marque, un nom propre, le titre d'un
+  livre, d'un film ou d'une chanson, un message d'erreur, le nom d'un bouton ou d'un
+  menu, le texte que le contenu apprend à donner à une IA.
 - Garde en anglais les termes techniques usuels, les noms d'API, de classes,
   d'options, les commandes et le code. Écris « virtual threads », pas
-  « fils virtuels ».
+  « fils virtuels ». Un ingrédient, un geste ou un objet du quotidien n'est pas un
+  terme technique.
+- Une quantité garde la mesure de la source, sans conversion. Traduis le mot, garde le
+  nombre : « 1 cup » devient « 1 tasse », « 2 tbsp » « 2 c. à soupe », « 1 tsp »
+  « 1 c. à café », « 9 inches » « 9 pouces ». Écris « oz » pour ounce, « lb » pour
+  pound, jamais « livre », et garde °F. Si la source donne deux mesures, garde les deux.
 - N'INVENTE RIEN. Pas d'adresse, de prix, d'horaire, de version, de lien ou
   d'alternative qui ne figure pas dans le contenu. Une information absente du
   contenu vaut null ou une liste vide, dans le champ prévu par le schéma.
@@ -478,7 +489,9 @@ une option ou une commande manque dans la fiche.
   n'ajoute aucun passage qui ne parle que de lui, chiffres compris, même si
   note_de_capture dit « aucune ». Si tous en parlent, rends la fiche telle quelle.
 - Ajoute chaque fait manquant utile là où il a sa place dans la fiche. Un
-  passage peut être coupé : relis-le là où il est pour le recopier exactement.
+  passage peut être coupé : relis-le là où il est. Recopie exactement ses chiffres,
+  son code, ses noms propres et ses termes techniques ; écris le reste en français,
+  sans convertir une mesure.
   S'il vient de <transcription>, suis d'abord les règles de « Voix d'un reel » ;
   de <ecran_ecrit>, celles de « Écran d'un reel ».
   Si aucun champ ne lui convient, ajoute-le à la section libre du même sujet, ou
