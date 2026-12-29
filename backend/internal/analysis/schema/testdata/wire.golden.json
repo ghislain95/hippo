@@ -138,7 +138,7 @@
       "type": "string"
     },
     "tags": {
-      "description": "2 à 5 tags. Réutiliser en priorité les tags existants. Nouveau tag : minuscules, mots séparés par des tirets, sans accent. Au moins 2 entrées. 5 entrées au plus. Sans doublon.",
+      "description": "2 à 5 tags, en français sauf terme technique ou nom propre. Réutiliser en priorité les tags existants, sauf un mot du quotidien resté en anglais. Nouveau tag : minuscules, mots séparés par des tirets, sans accent, « oe » pour « œ ». Au moins 2 entrées. 5 entrées au plus. Sans doublon.",
       "type": "array",
       "items": {
         "description": "40 caractères au plus.",
@@ -148,7 +148,7 @@
       "minItems": 1
     },
     "subjects": {
-      "description": "De quoi parle le contenu : 1 à 3 noms, le plus important d'abord, noms propres en priorité, sans version. Jamais un mot large ni le nom d'une catégorie.",
+      "description": "De quoi parle le contenu : 1 à 3 noms, le plus important d'abord, noms propres en priorité, sans version, en français sauf terme technique ou nom propre. Jamais un mot large ni le nom d'une catégorie.",
       "type": "array",
       "items": {
         "type": "string"

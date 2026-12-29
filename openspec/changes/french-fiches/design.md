@@ -34,7 +34,7 @@ Prompt 15. The recipe schema stays at version 2: `docs/prompt/README.md` raises 
 
 ## D4. The cases
 
-94 (page) and 95 (caption of a reel) refuse English ingredients, units and notes, and any converted figure; they ask for the « lb », « oz » and « °F » of the source. 96 asks for « circuit breaker », « backpressure », « feature flag », « letter queue » (with a hyphen before it or not) and « thread », a calque beside them being fine, and refuses the ordinary English words around them. 97 is a household tip with its materials, and refuses a conversion too. All are invented. `must_not_contain` reads the tags and the subjects too, which RG-40 does not cover. Proposed before the trial, for Ghislain to confirm with it: a failure found only there (the failure says where) is an accepted deviation and does not stop step 2.
+94 (page) and 95 (caption of a reel) refuse English ingredients, units and notes, and any converted figure; they ask for the « lb », « oz » and « °F » of the source. 96 asks for « circuit breaker », « backpressure », « feature flag », « letter queue » (with a hyphen before it or not) and « thread », a calque beside them being fine, and refuses the ordinary English words around them. 97 is a household tip with its materials, and refuses a conversion too. All are invented. `must_not_contain` reads the tags and the subjects too: an English one blocks, as RG-40 now asks. A French tag may hold « œ », which RG-58 refuses with the whole answer: the prompt asks for « oe ». No case gives an existing tag in English.
 
 ## D5. The paid trial, written before it, not run
 
@@ -55,7 +55,7 @@ make eval-prompt RUNS=3 MAX_USD=0.20 CASES="05 08 09 11 25 29 31 33 34 35 52 53 
 make eval-prompt RUNS=3 MAX_USD=0.60 CASES="01 02 04 06 07 10 13 14 15 16 17 19 20 21 22 23 24 26 27 28 30 32 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 54 55 56 57 58 60 61 63 64 65 66 67 68 69 70 71 72 74 75 76 77 78 79 80 82 83 84 85 86 87 88 89 90 91 92 93"
 ```
 
-Step 2 is launched only if step 1 has no blocking failure besides the deviations Ghislain already accepted, and that of D4 if confirmed.
+Step 2 is launched only if step 1 has no blocking failure besides the deviations Ghislain already accepted.
 
 ## D6. The recipes already kept
 

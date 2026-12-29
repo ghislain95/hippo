@@ -3122,16 +3122,18 @@ export interface components {
             extra_sections?: components["schemas"]["FicheExtraSections"];
             /** @description Tous les ingrédients, avec leurs quantités exactes. */
             ingredients: {
-                /** @description Sous-partie de la recette si la source en a (« Pâte », « Garniture »). */
+                /** @description Sous-partie de la recette, en français, si la source en a (« Pâte », « Garniture »). */
                 group?: string | null;
+                /** @description Nom de l'ingrédient, en français (« ail en poudre », pas « garlic powder »). */
                 name: string;
+                /** @description Précision sur l'ingrédient, en français (« haché », « à température ambiante »). null si aucune. */
                 note?: string | null;
-                /** @description Quantité et unité telles que données (« 200 g », « 1/2 c. à café », « une pincée »). null si non précisée. */
+                /** @description Quantité et unité de la source, en français (« 200 g », « 1 tasse », « 1/2 c. à café », « une pincée »). null si non précisée. */
                 quantity: string | null;
             }[];
             /** @description Temps de préparation en minutes. null si la source ne le donne pas : ne pas estimer. */
             prep_minutes: number | null;
-            /** @description Nombre de portions tel que donné (« 4 personnes », « 12 cookies »). null si inconnu. */
+            /** @description Nombre de portions de la source, en français (« 4 personnes », « 12 cookies »). null si inconnu. */
             servings: string | null;
             /** @description Toutes les étapes, dans l'ordre, avec températures et durées. */
             steps: components["schemas"]["FicheTextList"];

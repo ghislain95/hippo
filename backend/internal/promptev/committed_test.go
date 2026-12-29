@@ -437,8 +437,8 @@ func TestCommittedTechnicalTermsStayEnglish(t *testing.T) {
 	}
 }
 
-// TestCommittedEnglishContentsInFrench: a good French fiche passes cases 95 and 97, and a measure converted
-// in it does not (RG-40).
+// TestCommittedEnglishContentsInFrench: a good French answer passes cases 95 and 97, and the same one with a
+// measure converted, or with a tag or a subject left in English, does not (RG-40).
 func TestCommittedEnglishContentsInFrench(t *testing.T) {
 	t.Parallel()
 	ingredient := func(name, quantity string, group, note any) object {
@@ -482,17 +482,27 @@ func TestCommittedEnglishContentsInFrench(t *testing.T) {
 		name, eval        string
 		answer            object
 		source, converted string // converted takes the place of source in the good fiche
+		english           string // an ordinary word of the source, neither a tag nor a subject
 	}{
-		{"the caption of a reel", "95-reel-recipe-english-caption", potatoes, "450 °F", "450 °F (230 °C)"},
-		{"a household tip", "97-household-tip-english-materials", saucepan, "1 tasse de", "1 tasse (240 ml) de"},
+		{"the caption of a reel", "95-reel-recipe-english-caption", potatoes, "450 °F", "450 °F (230 °C)", "potatoes"},
+		{"a household tip", "97-household-tip-english-materials", saucepan, "1 tasse de", "1 tasse (240 ml) de", "vinegar"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			if blocking, others := playCommitted(t, tt.eval, tt.answer); len(blocking)+len(others) > 0 {
 				t.Errorf("a good fiche is refused: %+v %+v", blocking, others)
 			}
-			if blocking, _ := playCommitted(t, tt.eval, rewritten(t, tt.answer, tt.source, tt.converted)); len(blocking) == 0 {
-				t.Errorf("%q is accepted", tt.converted)
+			for _, bad := range []struct {
+				name   string
+				answer object
+			}{
+				{tt.converted, rewritten(t, tt.answer, tt.source, tt.converted)},
+				{"tag " + tt.english, tt.answer.with("tags", []string{tt.english, "cuisson"})},
+				{"subject " + tt.english, tt.answer.with("subjects", []string{tt.english})},
+			} {
+				if blocking, _ := playCommitted(t, tt.eval, bad.answer); len(blocking) == 0 {
+					t.Errorf("%q is accepted", bad.name)
+				}
 			}
 		})
 	}

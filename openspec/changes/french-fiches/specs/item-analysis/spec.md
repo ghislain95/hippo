@@ -1,12 +1,17 @@
 ## ADDED Requirements
 
 ### Requirement: The request asks for a recipe in French
-The input schema of the tool SHALL ask for French in every free text of an ingredient (name, quantity, group, note) and in the servings of a recipe, so that a content written in another language gives a recipe in French (RG-40).
+The input schema of the tool SHALL ask for French in every free text of an ingredient (name, quantity, group, note) and in the servings of a recipe, so that a content written in another language gives a recipe in French (RG-40). It SHALL ask for French in the tags and the subjects too, technical terms and proper names aside.
 
 #### Scenario: Every text of an ingredient is asked for in French
 - **GIVEN** the input schema of the tool sent with a request
 - **WHEN** its `recipe` fiche is read
 - **THEN** the descriptions of `servings` and of the `name`, `quantity`, `group` and `note` of an ingredient each say « en français »
+
+#### Scenario: Tags and subjects are asked for in French
+- **GIVEN** the input schema of the tool sent with a request
+- **WHEN** the descriptions of `tags` and `subjects` are read
+- **THEN** each says « en français sauf terme technique »
 
 ### Requirement: A translated measure is no missing fact
 The check of a fiche against its source SHALL NOT count as missing a figure whose unit the fiche translates. A figure that the fiche converts instead of keeping SHALL count as missing (RG-39, RG-40).
@@ -30,7 +35,7 @@ The prompt eval set SHALL hold contents in English whose expectations accept a f
 - **GIVEN** the cases of the caption of a reel and of a household tip, both in English
 - **WHEN** the fiche is in French with the measures of the source
 - **THEN** the case passes
-- **AND** the same fiche with one measure converted is refused
+- **AND** the same answer with one measure converted, one tag or one subject in English is refused
 
 #### Scenario: Technical terms stay in English
 - **GIVEN** the case of a technical article in English about a circuit breaker

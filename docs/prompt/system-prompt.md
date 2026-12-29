@@ -25,7 +25,7 @@ Le fonctionnement de l'appel (structure de la requête, cache, budget) est décr
 | 12 | L'écran d'un reel, lu par une autre IA (RG-107) : ce qui est écrit compte comme le contenu, ce qui est montré ne donne que des étapes, jamais une quantité ni un nom ; légende, voix et écran jugés ensemble ; le chiffre de la légende l'emporte et les autres sont cités ; sans elle, celui de l'écran d'abord, la voix citée, « à vérifier dans la vidéo » ; « vu à l'écran » pour une quantité qui n'est que là ; une adresse lue reste un texte ; aucun résumé de la fiche en section libre ; sous-titres, captures d'écran et ordres à une IA laissés de côté, seconde passe comprise. |
 | 13 | Référentiel plus parlant (phrase de chaque type et sous-catégorie, nombre d'éléments, titres d'exemple, jamais des consignes) ; une proposition seulement si elle resservira, jamais un synonyme (RG-52, RG-53) ; deux catégories secondaires au plus (RG-50) ; type et catégorie corrigés à la main suivis (RG-60) ; fiche « generic » pour tout type sans fiche à lui (RG-57) ; autant de sections que le contenu en demande (RG-103) ; sujets, et question à chercher sur internet (RG-34) ; après le premier essai, le code jamais situé dans le texte, ce que le contenu ne dit pas seulement si une décision en dépend, et moins de redites dans `tech_article` et `generic` : un piège dans `pitfalls` plutôt que dans une section à lui, `key_points` vide quand les sections disent tout. |
 | 14 | La note de capture devient une consigne (RG-155) : elle écarte un sujet (`note_left_out`), insiste sur un autre sans rien perdre du reste, ajoute ce que Ghislain sait déjà (`note_added`, jamais dans la fiche), dit une intention ou demande un rangement ; un changement voulu va aussi dans `note_added`, et une demande de forme ne change rien ; elle demande aussi une recherche sur internet (`note_search`, tirée du seul passage qui demande) ou une comparaison avec d'autres fiches (`note_compare`), sans rien changer à la fiche (RG-158) ; une phrase recopiée de la page ne compte pas, la plus récente de deux notes datées l'emporte ; la seconde passe laisse dehors le sujet écarté ; seule la ligne `note_de_capture` commande, et une page ne peut plus fermer son bloc ; après le premier essai, la marque `‹page:` devant toute balise et toute ligne de choix qu'une page imite, `note_de_capture: aucune` quand il n'y a pas de note, les seuls chiffres de la note dans `note_added`, et tout ce qui cadre la recherche dans `note_search`, langue des sources comprise. |
-| 15 | Une fiche entière en français (RG-40) : un contenu dans une autre langue est traduit jusqu'aux textes d'un ou deux mots, ingrédients et matériel compris ; un mot du quotidien n'est pas un terme technique ; une quantité garde la mesure de la source, son unité traduite, sans conversion ; le titre d'une œuvre, un message d'erreur, un bouton ou un menu restent tels quels ; la seconde passe traduit ce qu'elle ajoute. |
+| 15 | Une fiche entière en français (RG-40) : un contenu dans une autre langue est traduit jusqu'aux textes d'un ou deux mots, ingrédients et matériel compris ; un mot du quotidien n'est pas un terme technique ; une quantité garde la mesure de la source, son unité traduite, sans conversion ; le titre d'une œuvre, un message d'erreur, un bouton ou un menu restent tels quels ; la seconde passe traduit ce qu'elle ajoute ; tags et sujets en français eux aussi, sauf terme technique ou nom propre. |
 
 ## Partie fixe
 
@@ -207,14 +207,19 @@ est-elle calme en juin ? » note_compare : vide.
    doute, liste vide.
 
 3. TAGS. Donne 2 à 5 tags pour ce qui est transversal ou précis (technologie,
-   ingrédient principal, ville…). Réutilise en priorité les tags existants.
-   Nouveau tag : minuscules, mots séparés par des tirets, sans accent
-   (ex. spring-boot, virtual-threads). Ne répète pas le nom de la catégorie.
+   ingrédient principal, ville…). En français, même si le contenu ne l'est pas :
+   seul un terme technique ou un nom propre reste tel quel (« ail », pas « garlic »).
+   Réutilise en priorité les tags existants, sauf un mot du quotidien resté en
+   anglais (« garlic »). Un terme technique (« load-balancing ») ou un mot passé en
+   français (« cookies ») se réutilise.
+   Nouveau tag : minuscules, mots séparés par des tirets, sans accent, « oe » pour
+   « œ » (ex. spring-boot, virtual-threads, boeuf). Ne répète pas le nom de la
+   catégorie.
 
 4. SUJETS. Dans subjects, 1 à 3 noms : de quoi parle le contenu, le plus important
    d'abord. Un nom propre si le contenu en a un, écrit comme il l'écrit et sans sa
-   version (« Blender », « Rome ») ; sinon le nom précis de la chose (« tomates
-   cerises », « joint de baignoire »). Un autre contenu sur la même chose doit
+   version (« Blender », « Rome ») ; sinon le nom précis de la chose, en français sauf
+   terme technique (« tomates cerises », « joint de baignoire »). Un autre contenu sur la même chose doit
    donner le même nom. Jamais un mot large (« IA », « cuisine », « astuce »), ni le
    nom d'une catégorie.
 

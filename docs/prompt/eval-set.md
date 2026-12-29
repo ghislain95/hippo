@@ -239,7 +239,7 @@ Un contrôle qui échoue sur une bonne fiche est pire que pas de contrôle.
   - `searched` : ce que toute bonne question contient, le nom du sujet ou ce qui cadre la recherche. Pas « prix » : « combien coûte… » est aussi juste (77 et 83). « angl » trouve « en anglais » et « sites anglophones ».
   - `compared_with` : le nom cité, ou un seul mot du sujet (« compost ») quand la note n'en cite aucun.
   - Chaque cas qui a une note dit ce qu'elle demande, ou qu'elle ne demande rien : `nothing_searched` et `nothing_compared` sont aussi dans les cas 14, 16, 41 et 66. Une recherche que personne n'a demandée se paierait.
-- **Contenu en anglais** (cas 94 à 97) : n'interdire que des mots qu'une fiche en français ne peut pas contenir (« flour », « oven »), jamais un mot passé en français (« dip », « cookies »). Un terme technique à garder va dans `must_contain` ; son calque ne s'interdit pas, car il peut l'expliquer entre parenthèses : « circuit breaker (disjoncteur) ». Ces mots sont cherchés aussi dans les tags et les sujets, dont RG-40 ne parle pas : un échec trouvé là seulement (l'échec dit où) n'accuse pas la fiche.
+- **Contenu en anglais** (cas 94 à 97) : n'interdire que des mots qu'une fiche en français ne peut pas contenir (« flour », « oven »), jamais un mot passé en français (« dip », « cookies »). Un terme technique à garder va dans `must_contain` ; son calque ne s'interdit pas, car il peut l'expliquer entre parenthèses : « circuit breaker (disjoncteur) ». Ces mots sont cherchés aussi dans les tags et les sujets, que RG-40 veut en français.
 - Les temps d'une recette sont des nombres de la fiche, pas du texte : les vérifier par `fiche_values`. Y mettre `null` seulement quand la source ne permet aucune autre réponse.
 
 ## Notation

@@ -103,12 +103,12 @@
       "maxItems": 5,
       "uniqueItems": true,
       "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 40 },
-      "description": "2 à 5 tags. Réutiliser en priorité les tags existants. Nouveau tag : minuscules, mots séparés par des tirets, sans accent."
+      "description": "2 à 5 tags, en français sauf terme technique ou nom propre. Réutiliser en priorité les tags existants, sauf un mot du quotidien resté en anglais. Nouveau tag : minuscules, mots séparés par des tirets, sans accent, « oe » pour « œ »."
     },
     "subjects": {
       "type": "array",
       "items": { "type": "string" },
-      "description": "De quoi parle le contenu : 1 à 3 noms, le plus important d'abord, noms propres en priorité, sans version. Jamais un mot large ni le nom d'une catégorie."
+      "description": "De quoi parle le contenu : 1 à 3 noms, le plus important d'abord, noms propres en priorité, sans version, en français sauf terme technique ou nom propre. Jamais un mot large ni le nom d'une catégorie."
     },
     "title": {
       "type": "string",
