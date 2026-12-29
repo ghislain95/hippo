@@ -57,6 +57,26 @@ make eval-prompt RUNS=3 MAX_USD=0.60 CASES="01 02 04 06 07 10 13 14 15 16 17 19 
 
 Step 2 is launched only if step 1 has no blocking failure besides the deviations Ghislain already accepted.
 
+### Results of 2026-12-29
+
+| Run of step 1 | Cost | Blocking failures | Report |
+| --- | --- | --- | --- |
+| First | 0.1016 $ | 14 | `2026-12-29-prompt-v15.md` |
+| Replay, prompt corrected | 0.1044 $ | 9 | `2026-12-29-prompt-v15-2.md` |
+
+The first run kept « cup », « tbsp » and « tsp » in one play of case 94, added centimetres in three plays of 94 and 95, kept « inches » once in 97 and translated technical terms in 96. The correction names each unit, forbids an equivalent even in brackets, and says that a technical term stays in English even when French has a word. The examples of the prompt taken from the cases (« garlic powder », « 9 inches ») are replaced.
+
+In the replay, cases 94, 95 and 97 have no blocking failure in nine plays. What still blocks:
+
+- **59** (2 plays of 3), a recipe in French: a step gives the 15 minutes of the voice although the caption says 25 (RG-107), and a free section repeats the fiche. Neither happened with prompts 13 and 14, three plays each. The cause is not proven; the new rule on measures is the first suspect.
+- **52** (1 play): a free section repeats the fiche. Not an accepted deviation for this case.
+- **96** (1 play): the link to the page carries its English title.
+- **11** (1 play, free section) and **34** (1 play, tag « productivite ») are deviations Ghislain accepted before.
+
+Read by hand, blocked by no check: « dead letter queue » and « backpressure » are still translated in the summary of two plays of 96; the tag of 08 is « limitation-de-debit » in one play instead of « rate-limiting »; « one spoonful » became « une c. à soupe » in one play of 97; one play of 95 adds up a cooking time of 43 minutes.
+
+Step 2 was not launched and nothing was pushed: a blocking failure after the replay stops the trial.
+
 ## D6. The recipes already kept
 
 They change only by a reanalysis asked by hand (RG-63), item by item: « Réanalyser cette nuit » or « Réanalyser maintenant ». The app has no action for all the recipes at once. Computed with the prices of the code (0.10 $ and 0.50 $ per million tokens, half of it in a batch), about 24,000 tokens in and 1,900 out, as the recipes of the last trials:

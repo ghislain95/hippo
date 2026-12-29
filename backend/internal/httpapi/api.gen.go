@@ -1753,13 +1753,13 @@ type FicheRecipe struct {
 		// Group Sous-partie de la recette, en français, si la source en a (« Pâte », « Garniture »).
 		Group nullable.Nullable[string] `json:"group,omitempty"`
 
-		// Name Nom de l'ingrédient, en français (« ail en poudre », pas « garlic powder »).
+		// Name Nom de l'ingrédient, en français (« cannelle moulue », pas « ground cinnamon »).
 		Name string `json:"name"`
 
 		// Note Précision sur l'ingrédient, en français (« haché », « à température ambiante »). null si aucune.
 		Note nullable.Nullable[string] `json:"note,omitempty"`
 
-		// Quantity Quantité et unité de la source, en français (« 200 g », « 1 tasse », « 1/2 c. à café », « une pincée »). null si non précisée.
+		// Quantity Quantité et unité de la source, sans conversion, l'unité en français : cup → tasse, tbsp → c. à soupe, tsp → c. à café (« 200 g », « 1 tasse », « 1/2 c. à café », « une pincée »). null si non précisée.
 		Quantity nullable.Nullable[string] `json:"quantity"`
 	} `json:"ingredients"`
 
