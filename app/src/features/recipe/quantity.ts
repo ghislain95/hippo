@@ -1,5 +1,6 @@
 import { NO_BREAK_SPACE } from '@/features/library/itemText';
 
+import { metricSize } from './metric';
 import {
   isNumberWord,
   matchAt,
@@ -172,23 +173,72 @@ function thingsOf(rest: string, before: number, after: number): string {
     return rest;
   }
   const things = rest.slice(skipSpaces(rest, 0));
+  // « 1/4 de tasse » four times is « 1 tasse »; « 1/2 de la pâte » is no such unit.
+  const named =
+    before < 1 && after >= 1
+      ? things.replace(/^(?:de +(?!l(?:a|es?)?(?!\p{L}))|d['’] *)/iu, '')
+      : things;
   const areSeveral = after >= 2;
-  return NO_BREAK_SPACE + (before >= 2 === areSeveral ? things : agree(things, areSeveral));
+  return NO_BREAK_SPACE + (before >= 2 === areSeveral ? named : agree(named, areSeveral));
 }
 
-/** A quantity as its fiche writes it, and what it is multiplied by. */
-export type Share = { text: string; factor: number };
+/**
+ * A quantity as its fiche writes it, and what it is multiplied by. With the `name` of its ingredient,
+ * an American measure is read in its metric equivalent (RG-166); without it, as it is written.
+ */
+export type Share = { text: string; factor: number; name?: string };
+
+/** What a metric equivalent starts with, wherever it is shown. */
+export const ABOUT_SIGN = `≈${NO_BREAK_SPACE}`;
+
+/** A text with metric equivalents, « ≈ 240 g », as VoiceOver reads it. */
+export function equivalentLabel(text: string): string {
+  return text.replaceAll('≈', 'environ');
+}
+
+/** An American measure in grams or in millilitres; null for any other. */
+function toMetric({ low, high, separator, unit, rest }: Quantity, name: string): Quantity | null {
+  const size = unit === null ? metricSize(rest, name) : null;
+  return size === null
+    ? null
+    : {
+        prefix: '',
+        low: low * size.size,
+        high: high === null ? null : high * size.size,
+        separator,
+        unit: size.unit,
+        rest: '',
+      };
+}
+
+/** A share as it is counted, and whether it was converted. */
+function readShare({ text, name }: Share): { quantity: Quantity; converted: boolean } | null {
+  const quantity = readQuantity(text);
+  if (quantity === null) {
+    return null;
+  }
+  const metric = name === undefined ? null : toMetric(quantity, name);
+  return { quantity: metric ?? quantity, converted: metric !== null };
+}
+
+/**
+ * « ≈ 240 g »: the metric equivalent of an American measure, on its exact amount (RG-166); null when
+ * there is nothing to convert.
+ */
+export function metricText(share: Required<Share>): string | null {
+  return readShare(share)?.converted === true ? totalText([share], { toBuy: false }) : null;
+}
 
 const TABLESPOON = /^(?:cs|cas|(?:c|cuil\w*) a s(?:oupe)?)$/;
 const TEASPOON = /^(?:cc|cac|(?:c|cuil\w*) a c(?:afe)?)$/;
 
 /** Only quantities of the same kind are added up (shopping-list design D4). */
-export function quantityKind(text: string): string {
-  const quantity = readQuantity(text);
-  if (quantity === null) {
+export function quantityKind(text: string, name?: string): string {
+  const read = readShare({ text, factor: 1, name });
+  if (read === null) {
     return `text ${fold(text.trim())}`;
   }
-  const { unit, rest } = quantity;
+  const { unit, rest } = read.quantity;
   if (unit !== null) {
     return isWeight(unit) ? 'weight' : 'volume';
   }
@@ -201,8 +251,12 @@ export function quantityKind(text: string): string {
 }
 
 /** The sum of quantities of the same kind, in the words of the first; null when one is not read. */
-function sumOf(shares: readonly Share[]): { words: Quantity; total: Range } | null {
-  const quantities = shares.flatMap(({ text }) => readQuantity(text) ?? []);
+function sumOf(
+  shares: readonly Share[],
+): { words: Quantity; total: Range; converted: boolean } | null {
+  const read = shares.flatMap((share) => readShare(share) ?? []);
+  const quantities = read.map(({ quantity }) => quantity);
+  const converted = read.some((one) => one.converted);
   const [first] = quantities;
   if (first === undefined || quantities.length < shares.length) {
     return null;
@@ -216,7 +270,10 @@ function sumOf(shares: readonly Share[]): { words: Quantity; total: Range } | nu
   return {
     words: {
       ...first,
-      prefix: quantities.find(({ prefix }) => prefix !== '')?.prefix ?? '',
+      // « environ » is said once.
+      prefix: converted
+        ? ABOUT_SIGN
+        : (quantities.find(({ prefix }) => prefix !== '')?.prefix ?? ''),
       separator: quantities.find(({ separator }) => separator !== '')?.separator ?? '',
       // « 500 g égouttés » and « 200 g »; things of the same kind have the same words.
       rest:
@@ -225,6 +282,7 @@ function sumOf(shares: readonly Share[]): { words: Quantity; total: Range } | nu
           : '',
     },
     total: { low: sum('low'), high: isRange ? sum('high') : null },
+    converted,
   };
 }
 
@@ -232,8 +290,8 @@ function sumOf(shares: readonly Share[]): { words: Quantity; total: Range } | nu
 const MEASURES: ReadonlySet<string> = new Set([
   ...SPOONS,
   ...stems('verre', 'tasse', 'mug', 'bol', 'louche', 'poignée', 'pincée', 'goutte', 'trait'),
-  // Kept as the source gives them, never converted, so not among the metric units.
-  ...stems('lb', 'oz'),
+  // Kept as the source gives them, so not among the metric units: converted beside it (RG-166).
+  ...stems('lb', 'oz', 'once'),
 ]);
 
 /** An egg, a clove, a tin, when there is not a whole number of them. */
@@ -266,7 +324,8 @@ export function totalText(shares: readonly Share[], { toBuy }: { toBuy: boolean 
     return `${shares.length}${NO_BREAK_SPACE}×${NO_BREAK_SPACE}${first.text}`;
   }
   const cut = toBuy && sum !== null && isCutThing(sum.words, sum.total);
-  if (first === undefined || sum === null || (shares.length === 1 && first.factor === 1 && !cut)) {
+  const isWritten = shares.length === 1 && first?.factor === 1 && !cut && sum?.converted !== true;
+  if (first === undefined || sum === null || isWritten) {
     return first?.text ?? '';
   }
   return write(sum.words, sum.total, cut ? showWhole : showCounted)?.text ?? first.text;
@@ -290,7 +349,7 @@ export function needsMore(before: Share, after: Share): boolean {
   return (
     had != null &&
     needed != null &&
-    quantityKind(before.text) === quantityKind(after.text) &&
+    quantityKind(before.text, before.name) === quantityKind(after.text, after.name) &&
     needed > had + 1e-6
   );
 }
@@ -322,11 +381,11 @@ function showMeasured(amount: number, unit: MetricUnit): Shown | null {
 }
 
 /** « 1,25 », without useless zeros. */
-function decimal(value: number): string {
+export function decimal(value: number): string {
   return String(Number(value.toFixed(2))).replace('.', ',');
 }
 
-function stepOf(value: number): number {
+export function stepOf(value: number): number {
   if (value >= 100) {
     return 5;
   }
@@ -336,7 +395,7 @@ function stepOf(value: number): number {
   return value >= 5 ? 0.5 : 0.1;
 }
 
-function roundTo(value: number, step: number): number {
+export function roundTo(value: number, step: number): number {
   // A hair more: 0.35 / 0.1 is 3.4999…, and a half goes up.
   return Math.round(value / step + 1e-9) * step;
 }

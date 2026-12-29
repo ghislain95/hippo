@@ -12,7 +12,7 @@ import { CopyGate } from '@/features/offline/CopyGate';
 import { shownFiche } from '@/features/offline/passages';
 import { useFicheEntry } from '@/features/offline/useFicheEntry';
 import { useShoppingList } from '@/features/offline/useShoppingList';
-import { isKept, totalText } from '@/features/recipe/quantity';
+import { isKept, metricText, totalText } from '@/features/recipe/quantity';
 import { originalPortions, readServings } from '@/features/recipe/servings';
 import { Button } from '@/ui/Button';
 import { HeaderButton } from '@/ui/HeaderButton';
@@ -260,11 +260,15 @@ function RecipeSheetContent({ itemId, title, fiche, listed, shown }: ContentProp
 }
 
 /** What its row says: the amount, why the line is there, and whether it could not be recalculated. */
-function shownOfChoice({ quantity, factor, at }: Choice & { factor: number }) {
+function shownOfChoice({ name, quantity, factor, at }: Choice & { factor: number }) {
   const share = quantity === null ? null : { text: quantity, factor };
+  const written = share === null ? '' : totalText([share], { toBuy: false });
+  // In metric first, as the list will show it (RG-166).
+  const metric = share === null ? null : metricText({ ...share, name });
   return {
-    amount: share === null ? '' : totalText([share], { toBuy: false }),
+    amount: metric ?? written,
     detail: [
+      ...(metric === null ? [] : [written]),
       ...(at === null ? [sheetTexts.left] : []),
       ...(share !== null && isKept(share) ? [portionsTexts.kept] : []),
     ].join(' · '),

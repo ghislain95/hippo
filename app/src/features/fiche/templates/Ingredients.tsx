@@ -1,12 +1,14 @@
-import { useContext } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { scaleQuantity } from '@/features/recipe/quantity';
-import { holdsNumber } from '@/features/recipe/reading';
+import { equivalentLabel, metricText, scaleQuantity } from '@/features/recipe/quantity';
+import { holdsMetric, holdsNumber } from '@/features/recipe/reading';
 import { CheckCircle } from '@/ui/CheckCircle';
 import { menuAccessibility } from '@/ui/menuAccessibility';
 import { Inked, InkedColumn } from '@/ui/motion/Inked';
+import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
+import type { TextSize } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { useTitleOf } from '../Anchor';
@@ -40,6 +42,61 @@ export function amountOf(
   factor: number,
 ): { text: string; scaled: boolean } {
   return scaleQuantity(isShown(quantity) ? quantity : '', factor);
+}
+
+/**
+ * The metric equivalent of its quantity, « ≈ 240 g » (RG-166); null without one, or when the source
+ * gives its own beside it.
+ */
+function metricOf({ name, quantity, note }: Ingredient, factor: number): string | null {
+  return isShown(quantity) && !holdsMetric(`${name} ${note ?? ''}`)
+    ? metricText({ text: quantity, name, factor })
+    : null;
+}
+
+type WithMetricProps = {
+  ingredient: Ingredient;
+  factor: number;
+  size?: TextSize;
+  struck?: boolean;
+  /** Its words; what is under them comes last. */
+  children: ReactNode;
+};
+
+/**
+ * The words of an ingredient, its metric equivalent at their right on the first line, so that they make
+ * a column; under them with an accessibility text size, as in the shopping list (`CheckRow`).
+ */
+export function WithMetric({
+  ingredient,
+  factor,
+  size,
+  struck = false,
+  children,
+}: WithMetricProps) {
+  const theme = useTheme();
+  const large = useAccessibilityTextSize();
+  const metric = metricOf(ingredient, factor);
+  if (metric === null) {
+    return children;
+  }
+  return (
+    <View
+      // Drawn anew when the text size crosses the line: kept, the words keep the width they had.
+      key={large ? 'under' : 'beside'}
+      style={large ? { gap: theme.spacing.xxs } : [styles.withMetric, { gap: theme.spacing.md }]}
+    >
+      <View style={large ? null : styles.text}>{children}</View>
+      <ThemedText
+        size={size}
+        color="textMuted"
+        accessibilityLabel={equivalentLabel(metric)}
+        style={[styles.metric, struck ? styles.struck : null]}
+      >
+        {metric}
+      </ThemedText>
+    </View>
+  );
 }
 
 /** What is drawn at the place of each: an ingredient, or the line of a removed one. */
@@ -146,14 +203,17 @@ function captionsOf({ quantity, note }: Ingredient, factor: number): string[] {
 function spokenIngredient(ingredient: Ingredient, factor: number): string {
   const { name, note } = ingredient;
   const { text: amount, scaled } = amountOf(ingredient, factor);
+  const metric = metricOf(ingredient, factor);
   const read = [
     scaled ? recalculatedLabel(amount) : amount,
     name,
     isShown(note) ? `(${note})` : '',
   ];
-  return [read.filter((part) => part !== '').join(' '), ...captionsOf(ingredient, factor)].join(
-    ', ',
-  );
+  return [
+    read.filter((part) => part !== '').join(' '),
+    ...(metric === null ? [] : [equivalentLabel(metric)]),
+    ...captionsOf(ingredient, factor),
+  ].join(', ');
 }
 
 /** An ingredient as it is read, with what its portions make it say. */
@@ -165,25 +225,27 @@ function IngredientWords({ ingredient, factor, checked, selectable }: WordsProps
   const struck = checked ? styles.struck : null;
   return (
     <View style={{ gap: theme.spacing.xxs }}>
-      <ThemedText selectable={selectable} color={checked ? 'textMuted' : 'text'} style={struck}>
-        {amount === '' ? null : (
-          <ThemedText
-            weight="semibold"
-            color={checked ? 'textMuted' : scaled ? 'accent' : 'text'}
-            style={struck}
-          >
-            {amount}
-          </ThemedText>
-        )}
-        {amount === '' ? null : ' '}
-        {name}
-        {isShown(note) ? ' ' : null}
-        {isShown(note) ? (
-          <ThemedText color="textMuted" style={struck}>
-            ({note})
-          </ThemedText>
-        ) : null}
-      </ThemedText>
+      <WithMetric ingredient={ingredient} factor={factor} struck={checked}>
+        <ThemedText selectable={selectable} color={checked ? 'textMuted' : 'text'} style={struck}>
+          {amount === '' ? null : (
+            <ThemedText
+              weight="semibold"
+              color={checked ? 'textMuted' : scaled ? 'accent' : 'text'}
+              style={struck}
+            >
+              {amount}
+            </ThemedText>
+          )}
+          {amount === '' ? null : ' '}
+          {name}
+          {isShown(note) ? ' ' : null}
+          {isShown(note) ? (
+            <ThemedText color="textMuted" style={struck}>
+              ({note})
+            </ThemedText>
+          ) : null}
+        </ThemedText>
+      </WithMetric>
       {captions.map((caption) => (
         <ThemedText key={caption} size="caption" color="textMuted">
           {caption}
@@ -322,6 +384,12 @@ const styles = StyleSheet.create({
   },
   words: {
     justifyContent: 'center',
+  },
+  withMetric: {
+    flexDirection: 'row',
+  },
+  metric: {
+    fontVariant: ['tabular-nums'],
   },
   struck: {
     textDecorationLine: 'line-through',

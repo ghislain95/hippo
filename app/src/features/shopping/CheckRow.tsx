@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { equivalentLabel } from '@/features/recipe/quantity';
 import { CheckCircle } from '@/ui/CheckCircle';
 import { ContextMenu, type MenuAction } from '@/ui/ContextMenu';
 import { menuAccessibility } from '@/ui/menuAccessibility';
@@ -59,7 +60,9 @@ export function CheckRow({
         testID="check-row"
         // `role`, not `accessibilityRole`: the link of the context menu passes its own `role`.
         role="checkbox"
-        accessibilityLabel={[name, amount, detailLabel].filter((part) => part !== '').join(', ')}
+        accessibilityLabel={[name, equivalentLabel(amount), equivalentLabel(detailLabel)]
+          .filter((part) => part !== '')
+          .join(', ')}
         accessibilityState={{ checked }}
         {...menuAccessibility(actions)}
         onPress={onPress}
@@ -109,6 +112,7 @@ const styles = StyleSheet.create({
   },
   // A long text kept as the fiche writes it leaves the name its room.
   amount: {
+    fontVariant: ['tabular-nums'],
     maxWidth: '45%',
     textAlign: 'right',
   },

@@ -52,6 +52,14 @@ export function holdsNumber(text: string): boolean {
   );
 }
 
+/** Whether a text gives a weight or a volume in metric: « 250 g », « soit 240 ml ». */
+export function holdsMetric(text: string): boolean {
+  const plain = withPlainSpaces(text);
+  return [...plain.matchAll(/\p{N}+/gu)].some(
+    ({ 0: digits, index }) => readMetricUnit(plain, index + digits.length) !== null,
+  );
+}
+
 export function isNumberWord(word: string): boolean {
   return NUMBERS.has(word);
 }

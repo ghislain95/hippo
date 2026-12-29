@@ -497,3 +497,13 @@ describe('The portions last while the fiche is open', () => {
     await goBack();
   });
 });
+
+describe('The list is in metric first', () => {
+  test('The sheet of a recipe is in metric first', async () => {
+    await open(recipe({ ingredients: [ingredient('2 tasses', 'farine')] }));
+    await openSheet(ADD);
+
+    const row = screen.getByRole('checkbox', { name: 'Farine, environ 240 g, 2 tasses' });
+    expect(plain(textOf(row))).toBe('Farine≈ 240 g2 tasses');
+  });
+});

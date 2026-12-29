@@ -1,10 +1,18 @@
-import { recalculatedLabel } from '../texts';
-import { inlineText, plainText, withEdits, type TextEdit } from './inlineText';
+import { equivalentLabel } from '@/features/recipe/quantity';
 
-/** A fiche text as VoiceOver reads it: without its marks, what is recalculated said to be. */
-export function spokenText(text: string, editsOf?: (plain: string) => readonly TextEdit[]): string {
-  const edits = editsOf?.(plainText(text)) ?? [];
-  return withEdits(inlineText(text), edits)
-    .map((piece) => (piece.edited ? recalculatedLabel(piece.text) : piece.text))
+import { recalculatedLabel } from '../texts';
+import { inlineText, plainText, withEdits, type DrawnPiece, type TextEdit } from './inlineText';
+
+/** Pieces as VoiceOver reads them: what is recalculated is said to be, « ≈ » is « environ ». */
+export function spokenPieces(pieces: readonly DrawnPiece[]): string {
+  return pieces
+    .map(({ text, edited, added }) =>
+      edited ? recalculatedLabel(text) : added === true ? equivalentLabel(text) : text,
+    )
     .join('');
+}
+
+/** A fiche text as VoiceOver reads it, without its marks. */
+export function spokenText(text: string, editsOf?: (plain: string) => readonly TextEdit[]): string {
+  return spokenPieces(withEdits(inlineText(text), editsOf?.(plainText(text)) ?? []));
 }

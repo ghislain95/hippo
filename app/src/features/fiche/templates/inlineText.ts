@@ -47,15 +47,20 @@ export function inlineText(text: string): InlinePiece[] {
   return pieces;
 }
 
-/** A range of the plain text of a fiche text, and what is shown in its place. */
+/** A range of the plain text of a fiche text, and what is shown in its place; added there when it is empty. */
 export type TextEdit = { start: number; end: number; text: string };
 
-/** A piece as it is drawn: `edited` when its text is not the one of the fiche. */
-export type DrawnPiece = InlinePiece & { edited: boolean };
+/** Whether an edit adds to the text, which stays as it is written. */
+export function isAddition({ start, end }: TextEdit): boolean {
+  return start === end;
+}
+
+/** A piece as it is drawn: `edited` when its text is not the one of the fiche, `added` when it comes with it. */
+export type DrawnPiece = InlinePiece & { edited: boolean; added?: true };
 
 /**
  * The pieces with these edits of their joined text, in order: an amount is read whole whatever its
- * marks (« **200** g »). An edit takes the look of the piece it starts in.
+ * marks (« **200** g »). An edit takes the look of the piece it starts in, an addition none.
  */
 export function withEdits(
   pieces: readonly InlinePiece[],
@@ -72,7 +77,14 @@ export function withEdits(
       }
     };
     for (const edit of edits) {
-      if (edit.start < end && edit.end > at) {
+      if (isAddition(edit)) {
+        // At the end of a piece rather than at the start of the next one.
+        if (edit.start > start && edit.start <= end) {
+          keepUntil(edit.start);
+          at = edit.start;
+          drawn.push({ text: edit.text, bold: false, code: false, edited: false, added: true });
+        }
+      } else if (edit.start < end && edit.end > at) {
         keepUntil(edit.start);
         if (edit.start >= start) {
           drawn.push({ ...piece, text: edit.text, edited: true });

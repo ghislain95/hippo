@@ -10,7 +10,7 @@ import {
 } from './reading';
 import { fold, isLeadingAdjective, stem, stems, wordsOf, SPOONS } from './words';
 
-/** A range of the text of a step, and what is shown in its place. */
+/** A range of the text of a step, and what is shown in its place; added there when it is empty. */
 export type StepEdit = { start: number; end: number; text: string };
 
 /**
@@ -96,7 +96,9 @@ function tokensOf(text: string, from: number, to: number): Token[] {
       }
       continue;
     }
-    readTo = endOfUnit(text, amount.end) ?? amount.end;
+    // « 1/4 de tasse »
+    const beforeUnit = amount.low < 1 ? skipOf(text, amount.end) : amount.end;
+    readTo = endOfUnit(text, beforeUnit) ?? amount.end;
     tokens.push({
       kind: 'amount',
       start,
@@ -109,6 +111,21 @@ function tokensOf(text: string, from: number, to: number): Token[] {
     });
   }
   return tokens;
+}
+
+/** Every amount of a text, whatever it is of. */
+export function amountsIn(text: string): AmountToken[] {
+  return tokensOf(text, 0, text.length).flatMap((token) =>
+    token.kind === 'amount' ? [token] : [],
+  );
+}
+
+/** Those of these names that a text gives here, « de » before them or not. */
+export function namedAt(text: string, at: number, names: readonly string[]): string[] {
+  return names.filter((name) => {
+    const head = headOf(name);
+    return head.length > 0 && isNamed(text, skipOf(text, at), [head]);
+  });
 }
 
 /** An amount for each, or for how many: « 20 g par personne », « 2 œufs chacun ». */
@@ -284,6 +301,7 @@ export const COUNTED_UNITS = stems(
   ...['gousse', 'feuille', 'brin', 'branche', 'tige', 'tête', 'bouquet', 'botte', 'bâton'],
   ...['boîte', 'sachet', 'pot', 'paquet', 'brique', 'cube', 'tranche', 'filet'],
   ...['verre', 'tasse', 'bol', 'louche', 'poignée', 'pincée', 'noix', 'goutte'],
+  ...['oz', 'once', 'lb'],
 );
 
 const DOTS_AND_SPACES = /[. ]*/y;
@@ -297,6 +315,17 @@ function endOfUnit(text: string, at: number): number | null {
   const word = readWord(text, skipSpaces(text, at));
   if (word === null) {
     return null;
+  }
+  if (word.word === 'fl') {
+    const ounce = readWord(
+      text,
+      word.end + (matchAt(DOTS_AND_SPACES, text, word.end)?.[0].length ?? 0),
+    );
+    return ounce?.word === 'oz' ? ounce.end : null;
+  }
+  if (word.word === 'oz' || stem(word.word) === 'once') {
+    const next = readWord(text, skipSpaces(text, word.end));
+    return next !== null && stem(next.word) === 'liquide' ? next.end : word.end;
   }
   if (!SPOONS.has(stem(word.word))) {
     return COUNTED_UNITS.has(stem(word.word)) ? word.end : null;

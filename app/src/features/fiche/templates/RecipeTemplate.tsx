@@ -5,7 +5,7 @@ import type { components } from '@/api/schema.gen';
 import { entryKeys, type ShownFiche } from '@/features/offline/passages';
 import { useShoppingList } from '@/features/offline/useShoppingList';
 import { keptPortions, originalPortions, readServings } from '@/features/recipe/servings';
-import { stepEdits } from '@/features/recipe/stepQuantities';
+import { editsOfStep } from '@/features/recipe/stepMeasures';
 import { listedRecipe } from '@/features/shopping/recipe';
 import { RecipeShopping } from '@/features/shopping/RecipeShopping';
 import { recipeSheetHref } from '@/features/shopping/RecipeSheet';
@@ -145,7 +145,7 @@ export function RecipeTemplate({ fiche, hippo, keys: shownKeys, itemId, onOpenSh
   const factor = chosen / original;
   const editsOf = useCallback(
     (step: string) =>
-      stepEdits(
+      editsOfStep(
         step,
         ingredients.map(({ name }) => name),
         factor,
