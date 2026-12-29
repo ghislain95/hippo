@@ -360,3 +360,13 @@ describe('A recalculated amount is rounded to what can be measured', () => {
     expect(scaled(text, factor).text).toBe(expected);
   });
 });
+
+test('A part of a unit that becomes whole loses its « de »', () => {
+  const shown = (text: string, factor: number) =>
+    scaleQuantity(text, factor).text.replace(/\u00a0/g, ' ');
+  expect(shown('1/4 de tasse', 4)).toBe('1 tasse');
+  expect(shown('1/4 de tasse', 8)).toBe('2 tasses');
+  expect(shown("1/2 d'once", 4)).toBe('2 onces');
+  expect(shown('1/4 de tasse', 2)).toBe('½ de tasse');
+  expect(shown('1/2 de la pâte', 4)).toBe('2 de la pâte');
+});

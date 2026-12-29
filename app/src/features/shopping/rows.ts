@@ -34,7 +34,7 @@ export function shoppingRows(lines: readonly ShoppingLine[]): ShoppingRow[] {
 
 function rowsAmong(lines: readonly ShoppingLine[]): ShoppingRow[] {
   const keyOf = ({ name, quantity }: ShoppingLine) =>
-    quantity === null ? nameKey(name) : `${nameKey(name)} | ${quantityKind(quantity)}`;
+    quantity === null ? nameKey(name) : `${nameKey(name)} | ${quantityKind(quantity, name)}`;
   /** The first row of each name: a line without quantity joins it. */
   const firstRows = new Map<string, string>();
   for (const line of lines) {
@@ -57,7 +57,7 @@ function rowOf(key: string, lines: readonly ShoppingLine[]): ShoppingRow {
   const detailWith = (titleOf: (title: string) => string) =>
     sources
       .map(([, own]) => {
-        const shares = sharesOf(own);
+        const shares = asWritten(sharesOf(own));
         const part = totalText(shares, { toBuy: false });
         const title = titleOf(own[0]?.recipe_title ?? listTexts.byHand);
         if (shares.some(isKept)) {
@@ -65,7 +65,8 @@ function rowOf(key: string, lines: readonly ShoppingLine[]): ShoppingRow {
         }
         return part === '' || (sources.length === 1 && part === amount)
           ? title
-          : `${title}${NO_BREAK_SPACE}${part}`;
+          : // « 4 oz » is never cut at the end of a line.
+            `${title}${NO_BREAK_SPACE}${part.replace(/(?<=\p{N}) /gu, NO_BREAK_SPACE)}`;
       })
       .join(' · ');
   return {
@@ -82,10 +83,17 @@ function rowOf(key: string, lines: readonly ShoppingLine[]): ShoppingRow {
   };
 }
 
-function sharesOf(lines: readonly ShoppingLine[]): Share[] {
-  return lines.flatMap(({ quantity, factor }) =>
-    quantity === null ? [] : [{ text: quantity, factor: factor ?? 1 }],
+/** With their names: an American measure counts in metric (RG-166). */
+function sharesOf(lines: readonly ShoppingLine[]): Required<Share>[] {
+  return lines.flatMap(({ name, quantity, factor }) =>
+    quantity === null ? [] : [{ text: quantity, factor: factor ?? 1, name }],
   );
+}
+
+/** The part of one recipe in the measure it is written in, unless it has two: « 100 g » and « 1 tasse ». */
+function asWritten(shares: readonly Required<Share>[]): readonly Share[] {
+  const kinds = new Set(shares.map(({ text }) => quantityKind(text)));
+  return kinds.size > 1 ? shares : shares.map(({ text, factor }) => ({ text, factor }));
 }
 
 function groupBy<K>(

@@ -98,11 +98,14 @@ export function saveGestures(
   recipe: Saved,
   choices: readonly (Choice & { factor: number })[],
 ): ShoppingGesture[] {
-  const grown = choices.flatMap(({ line, quantity, factor }) =>
+  const grown = choices.flatMap(({ line, name, quantity, factor }) =>
     line?.ticked === true &&
     line.quantity !== null &&
     quantity !== null &&
-    needsMore({ text: line.quantity, factor: line.factor ?? 1 }, { text: quantity, factor })
+    needsMore(
+      { text: line.quantity, factor: line.factor ?? 1, name: line.name },
+      { text: quantity, factor, name },
+    )
       ? [line.id]
       : [],
   );

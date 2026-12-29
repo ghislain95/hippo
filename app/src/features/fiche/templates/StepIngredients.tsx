@@ -7,7 +7,7 @@ import { useTheme } from '@/ui/theme/useTheme';
 
 import { portionsTexts, recalculatedLabel, stepModeTexts } from '../texts';
 import type { Ingredient } from './ingredientRuns';
-import { amountOf } from './Ingredients';
+import { amountOf, WithMetric } from './Ingredients';
 import { plainText } from './inlineText';
 
 type Props = {
@@ -49,17 +49,22 @@ function NamedIngredient({ ingredient, factor }: { ingredient: Ingredient; facto
   const theme = useTheme();
   const { text: amount, scaled } = amountOf(ingredient, factor);
   return (
-    <View style={{ gap: theme.spacing.xxs }}>
-      <ThemedText
-        size="subheading"
-        // VoiceOver does not tell the colour of a recalculated quantity.
-        accessibilityLabel={scaled ? `${recalculatedLabel(amount)} ${ingredient.name}` : undefined}
-      >
-        <ThemedText size="subheading" weight="semibold" color={scaled ? 'accent' : 'text'}>
-          {amount}
-        </ThemedText>{' '}
-        {ingredient.name}
-      </ThemedText>
+    // One stop for VoiceOver, its equivalent included.
+    <View accessible style={{ gap: theme.spacing.xxs }}>
+      <WithMetric ingredient={ingredient} factor={factor} size="subheading">
+        <ThemedText
+          size="subheading"
+          // VoiceOver does not tell the colour of a recalculated quantity.
+          accessibilityLabel={
+            scaled ? `${recalculatedLabel(amount)} ${ingredient.name}` : undefined
+          }
+        >
+          <ThemedText size="subheading" weight="semibold" color={scaled ? 'accent' : 'text'}>
+            {amount}
+          </ThemedText>{' '}
+          {ingredient.name}
+        </ThemedText>
+      </WithMetric>
       {factor === 1 || scaled ? null : (
         <ThemedText size="caption" color="textMuted">
           {portionsTexts.kept}

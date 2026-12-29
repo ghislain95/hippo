@@ -2,7 +2,7 @@
 
 Backlog story: **E7-10** (new, epic E7), « Les mesures américaines en grammes ».
 
-Rules applied: **RG-166** (new, 2026-12-29 with Ghislain); RG-108, RG-109 and RG-150 follow it. Rules that hold as they are: RG-12, RG-40, RG-41, RG-44, RG-91, RG-102, RG-164. ADRs applied, none contradicted, none new: ADR-0018, ADR-0026.
+Rules applied: **RG-166** (new, 2026-12-29 with Ghislain); RG-108 and RG-109 follow it, RG-150 as it is. Rules that hold as they are: RG-12, RG-40, RG-41, RG-44, RG-91, RG-102, RG-164. ADRs applied, none contradicted, none new: ADR-0018, ADR-0026.
 
 ## Why
 

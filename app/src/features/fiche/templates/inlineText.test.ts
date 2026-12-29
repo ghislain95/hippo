@@ -76,6 +76,30 @@ describe('withEdits, what is shown in another way than written (recipe-portions 
       ],
       [edited('4'), kept(plain(' œufs et ')), edited('6')],
     ],
+    [
+      'an addition, without the look of what it follows',
+      [plain('Fondre '), bold('4 oz'), plain(' de beurre')],
+      [{ start: 11, end: 11, text: ' (≈ 115 g)' }],
+      [
+        kept(plain('Fondre ')),
+        kept(bold('4 oz')),
+        { ...kept(plain(' (≈ 115 g)')), added: true },
+        kept(plain(' de beurre')),
+      ],
+    ],
+    [
+      'an addition right after an edit across pieces',
+      [bold('4'), plain(' oz de beurre')],
+      [
+        { start: 0, end: 4, text: '8 oz' },
+        { start: 4, end: 4, text: ' (≈ 225 g)' },
+      ],
+      [
+        edited('8 oz', true),
+        { ...kept(plain(' (≈ 225 g)')), added: true },
+        kept(plain(' de beurre')),
+      ],
+    ],
     ['no text', [], [], []],
   ])('%s', (_name, pieces, edits, drawn) => {
     expect(withEdits(pieces, edits)).toEqual(drawn);

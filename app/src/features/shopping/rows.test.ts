@@ -170,3 +170,55 @@ describe('A row stands for its lines', () => {
     ]);
   });
 });
+
+describe('The list is in metric first', () => {
+  test('Cups and grams make one row', () => {
+    const lines = [
+      ...recipeLines('Crêpes', { written: 4 }, [['250 g', 'farine']]),
+      ...recipeLines('Gâteau aux myrtilles', { written: 8 }, [['2 tasses', 'farine']]),
+    ];
+
+    expect(shown(lines)).toEqual([
+      ['Farine', '≈ 490 g', 'Crêpes 250 g · Gâteau aux myrtilles 2 tasses'],
+    ]);
+  });
+
+  test('A food without a known weight is in millilitres', () => {
+    expect(shown(recipeLines('Gâteau', { written: 8 }, [['1 tasse', 'myrtilles']]))).toEqual([
+      ['Myrtilles', '≈ 240 ml', 'Gâteau 1 tasse'],
+    ]);
+  });
+
+  test('Two measures of one recipe are given as one part', () => {
+    const lines = [
+      ...recipeLines('Tarte', { written: 4 }, [
+        ['100 g', 'sucre'],
+        ['1 tasse', 'sucre'],
+      ]),
+      ...recipeLines('Curry', { written: 4 }, [['50 g', 'sucre']]),
+    ];
+
+    expect(shown(lines)).toEqual([['Sucre', '≈ 350 g', 'Tarte ≈ 300 g · Curry 50 g']]);
+  });
+
+  test('A list without American measures is as before', () => {
+    const lines = recipeLines('Tarte', { written: 4 }, [
+      ['200 g', 'farine'],
+      ['2 c. à soupe', 'sucre'],
+    ]);
+
+    expect(shown(lines)).toEqual([
+      ['Farine', '200 g', 'Tarte'],
+      ['Sucre', '2 c. à soupe', 'Tarte'],
+    ]);
+  });
+
+  test('ounces follow the portions, and add up with a pound', () => {
+    const lines = [
+      ...recipeLines('Chili', { written: 4, portions: 6 }, [['8 oz', 'bœuf haché']]),
+      ...recipeLines('Burgers', { written: 4 }, [['environ 1 lb', 'bœuf haché']]),
+    ];
+
+    expect(shown(lines)).toEqual([['Bœuf haché', '≈ 795 g', 'Chili 12 oz · Burgers environ 1 lb']]);
+  });
+});

@@ -152,3 +152,24 @@ describe('Saving unticks what grows, and nothing else', () => {
     expect(save(1.25)).toHaveLength(1);
   });
 });
+
+describe('The list is in metric first', () => {
+  test('A row that grows across two measures loses its tick', () => {
+    const lines = tickedOnes(
+      recipeLines('Tarte', { written: 4, itemId: RECIPE }, [['200 g', 'farine']]),
+      0,
+    );
+    const untickedBy = (quantity: string) =>
+      saveGestures(
+        { itemId: RECIPE, title: 'Tarte', portions: 4 },
+        choicesOf([ingredient('farine', quantity)], lines).map((choice) => ({
+          ...choice,
+          factor: 1,
+        })),
+      ).slice(1);
+
+    expect(untickedBy('2 tasses')).toEqual([{ kind: 'tick', ids: [lines[0]?.id], ticked: false }]);
+    // 120 g: less than what is in the basket.
+    expect(untickedBy('1 tasse')).toEqual([]);
+  });
+});

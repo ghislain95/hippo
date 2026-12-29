@@ -11,7 +11,7 @@ import type { LiftableRow, PassageRow, PassageValues } from '../editing/passageR
 import type { PassageLook, Passages } from '../editing/passagesContext';
 import { useLiveOf } from '../live';
 import { FicheText } from './FicheText';
-import { plainText, type TextEdit } from './inlineText';
+import { isAddition, plainText, type TextEdit } from './inlineText';
 import { KeptContext, usePassage } from './PassageEntry';
 import { PassageNote } from './PassageNote';
 import { spokenText } from './spokenText';
@@ -79,7 +79,7 @@ export function PassageText({
     return draw(row);
   }
   const writtenForIn = (text: string) =>
-    (editsOf?.(plainText(text)) ?? []).length > 0 ? writtenFor : null;
+    (editsOf?.(plainText(text)) ?? []).some((edit) => !isAddition(edit)) ? writtenFor : null;
   const look: PassageLook = {
     draw,
     drawAdded: drawn === undefined ? draw : ({ text }) => <FicheText text={text} size={size} />,

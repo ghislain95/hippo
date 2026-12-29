@@ -34,12 +34,12 @@ The fiche SHALL show, at the right of an ingredient whose quantity is read with 
 - **THEN** it says « environ 240 g »
 
 ### Requirement: A cup weighs what its ingredient weighs
-A cup SHALL be converted to grams when the name of the ingredient is, for certain, one of those whose weight the app holds, and to 240 ml each otherwise; a name that goes on with something that makes it another thing SHALL be in millilitres (RG-166, decided by Ghislain on 29 December 2026).
+A cup SHALL be converted to grams when the name of the ingredient is, for certain, one of those whose weight the app holds, and to 240 ml each otherwise; a name that goes on with a word not known to leave its weight as it is SHALL be in millilitres (RG-166, decided by Ghislain on 29 December 2026).
 
 #### Scenario: A cup is in grams or in millilitres
-- **GIVEN** « 1 tasse » of farine, farine de blé T55, sucre, sucre glace, cassonade, beurre mou, cacao en poudre, riz, lait, myrtilles, farine de lupin, riz cuit and beurre d'escargot
+- **GIVEN** « 1 tasse » of farine, farine de blé T55, sucre, sucre glace, cassonade, beurre mou, cacao en poudre, riz, lait, myrtilles, farine de lupin, riz cuit, beurre d'escargot, amandes moulues and oignons verts
 - **WHEN** their equivalents are asked
-- **THEN** they are ≈ 120 g, 120 g, 200 g, 115 g, 215 g, 225 g, 84 g and 200 g, then ≈ 240 ml for the last five
+- **THEN** they are ≈ 120 g, 120 g, 200 g, 115 g, 215 g, 225 g, 84 g and 200 g, then ≈ 240 ml for the last seven
 
 ### Requirement: The equivalent is computed on the exact amount
 The equivalent SHALL follow the portions, computed on the exact amount and not on the one shown, and SHALL be rounded as a recalculated weight or volume (RG-108, RG-166).
@@ -79,6 +79,11 @@ In the fiche and in « Pas à pas », a step SHALL show after a temperature in �
 
 #### Scenario: What may not be an amount is left as written
 - **GIVEN** steps saying « Répartir dans 4 tasses. », « 1 tasse et demie de farine », « 1 tasse + 2 c. à soupe de farine » and « 1 tasse à café d'huile »
+- **WHEN** they are read
+- **THEN** every one of them is as written
+
+#### Scenario: What cannot be converted for certain is left as written
+- **GIVEN** steps saying « Baisser le four de 25 °F. », « Couper à 1 pouce et demi du bord. », « Ajouter 1 lb et 4 oz de beurre. » and « Répartir dans 4 ramequins de 6 oz. »
 - **WHEN** they are read
 - **THEN** every one of them is as written
 
