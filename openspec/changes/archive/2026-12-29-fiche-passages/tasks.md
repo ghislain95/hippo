@@ -43,9 +43,9 @@ Each test is named after its scenario, written first and seen to fail. On the Ma
 
 ## 6. Integration checks
 
-- [ ] 6.1 The simulator, iPhone 18 Pro, in production mode: light, dark, reduced motion, largest text, offline; a recipe, a long article, a fiche of a former type; a body of 900 characters written with the keyboard up; scrolling with a finger on the passages; a long press that selects.
+- [x] 6.1 The simulator, iPhone 18 Pro, in production mode: light, dark, reduced motion, largest text, offline; a recipe, a long article, a fiche of a former type; a body of 900 characters written with the keyboard up; scrolling with a finger on the passages; a long press that selects.
 - [x] 6.2 The app of today against the new server, and the new app against the server of today: nothing is lost, the refusal is said once.
-- [ ] 6.3 Whole suites, `make check`.
-- [ ] 6.4 `code-reviewer` on the whole, asked to look for any read of `passages` or `shown_text` that leaves (D6), then `/opsx:verify`.
-- [ ] 6.5 `docs/backlog.md`, E7-08; archive, post-archive.
-- [ ] 6.6 `/dod-check` passes (`make check` green, definition of done in `docs/dev/workflow.md`).
+- [x] 6.3 Whole suites, `make check`.
+- [x] 6.4 `code-reviewer` on the whole, asked to look for any read of `passages` or `shown_text` that leaves (D6), then `/opsx:verify`.
+- [x] 6.5 `docs/backlog.md`, E7-08; archive, post-archive.
+- [x] 6.6 `/dod-check` passes (`make check` green, definition of done in `docs/dev/workflow.md`).

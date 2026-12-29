@@ -417,7 +417,7 @@ describe('A passage is changed and put back', () => {
     expect(questions()).toEqual([]);
   });
 
-  test('Two versions of one passage are both kept, the field open meanwhile', async () => {
+  test('A passage changed on the other iPhone while it is written', async () => {
     const app = await openPassages(tipExample());
     await startWritingOn(STEP);
     await typeIn('Les mots de A.');

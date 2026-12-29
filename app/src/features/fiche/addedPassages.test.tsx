@@ -286,7 +286,7 @@ describe('A passage is added', () => {
     ]);
   });
 
-  test('it is changed, another comes after it, and it goes with « Annuler »', async () => {
+  test('What is added comes right after the passage it was asked on, is changed, and goes', async () => {
     const app = await openPassages(tipExample());
     await addAfter(STEPS[0], 'Attendre.');
     await settleLayer();
@@ -462,8 +462,8 @@ describe('What the other iPhone wrote meanwhile stays', () => {
   });
 });
 
-describe('« Annuler » that the iPhone cannot keep', () => {
-  test('comes back with the words, and a second one brings them back', async () => {
+describe('« Annuler »', () => {
+  test('« Annuler » that cannot be kept offers the words again', async () => {
     const app = await openPassages(tipExample());
     await annotate(STEPS[0], 'Trop chaud.');
     await settleLayer();
