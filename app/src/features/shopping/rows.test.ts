@@ -183,6 +183,15 @@ describe('The list is in metric first', () => {
     ]);
   });
 
+  test('Ounces of milk and centilitres make one row', () => {
+    const lines = [
+      ...recipeLines('Crêpes', { written: 4 }, [['50 cl', 'lait']]),
+      ...recipeLines('Gâteau aux myrtilles', { written: 8 }, [['8 oz', 'lait']]),
+    ];
+
+    expect(shown(lines)).toEqual([['Lait', '≈ 74 cl', 'Crêpes 50 cl · Gâteau aux myrtilles 8 oz']]);
+  });
+
   test('A food without a known weight is in millilitres', () => {
     expect(shown(recipeLines('Gâteau', { written: 8 }, [['1 tasse', 'myrtilles']]))).toEqual([
       ['Myrtilles', '≈ 240 ml', 'Gâteau 1 tasse'],

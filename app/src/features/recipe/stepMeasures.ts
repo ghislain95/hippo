@@ -189,16 +189,41 @@ function nameHere(after: string): string {
   return name;
 }
 
+/** The last name before parentheses that hold its amount: « le beurre et le lait (8 oz) ». */
+const NAME_BEFORE = /.*(?<!\p{L})(?:(?:les?|la|du|des) |l['’])([^()\d.,;:!?\n]*?) *\([^()]*$/isu;
+
+/**
+ * What ounces are of, a liquid being measured and anything else weighed: the name after them, past
+ * parentheses (« 8 oz (1 tasse) de lait »), or the one before those they are in.
+ */
+function weighedNames(before: string, after: string, names: readonly string[]): string[] {
+  const past = after.replace(/^ *\([^()]*\)|^[^()]*\)/, '');
+  const isAfter = !/^[^()]*\)/.test(after) || /^ *(?:de |d['’])/.test(past);
+  const said = isAfter ? nameHere(past) : (NAME_BEFORE.exec(before)?.[1] ?? '');
+  const words = stemsOf(said);
+  const fuller = names.filter((name) => {
+    const all = new Set(stemsOf(name));
+    return words.length > 0 && words.every((word) => all.has(word));
+  });
+  // The list may say it more fully: « lait concentré » for « 14 oz de lait ».
+  const isListed = fuller.some((name) => stemsOf(name).length === words.length);
+  return isListed || fuller.length === 0 ? [said] : fuller;
+}
+
+function stemsOf(name: string): string[] {
+  return wordsOf(name).map(stem);
+}
+
 /**
  * Whether a cup of what the step names weighs what the one of the list does: « farine » for « farine
  * complète »; but « riz cuit » is not the raw rice of the list, nor « sucre glace » its sugar.
  */
 function weighsAs(here: string, name: string): boolean {
-  const words = new Set(wordsOf(name).map(stem));
+  const words = new Set(stemsOf(name));
   const weight = cupWeight(here);
   return (
     weight !== null &&
-    (weight === cupWeight(name) || wordsOf(here).every((word) => words.has(stem(word))))
+    (weight === cupWeight(name) || stemsOf(here).every((word) => words.has(word)))
   );
 }
 
@@ -222,7 +247,9 @@ function amountsOf(
     const factor = factorAt(start);
     const equivalentOf = (name: string) => metricText({ text: written, name, factor });
     const here = nameHere(after);
-    const meant = isCup ? named.map((name) => (weighsAs(here, name) ? name : '')) : named;
+    const meant = isCup
+      ? named.map((name) => (weighsAs(here, name) ? name : ''))
+      : weighedNames(before, after, names);
     const known = new Set(meant.map(equivalentOf));
     const [metric = null] = known.size === 1 ? known : [equivalentOf('')];
     if (metric === null) {
