@@ -67,6 +67,37 @@ describe('A step shows its equivalents in parentheses', () => {
     expect(steps.map((step) => read(step, ['beurre', 'lait']))).toEqual(steps);
   });
 
+  test('A step reads the liquid beside its ounces', () => {
+    const shown = (step: string, names: string[] = []) => read(step, names);
+    expect(shown('Verser 8 oz de lait.')).toBe('Verser 8 oz (≈ 240 ml) de lait.');
+    expect(shown('Verser 1 tasse (8 oz) de lait.')).toBe(
+      'Verser 1 tasse (8 oz, ≈ 240 ml) de lait.',
+    );
+    expect(shown('Verser 8 oz (1 tasse) de lait.')).toBe(
+      'Verser 8 oz (1 tasse, ≈ 240 ml) de lait.',
+    );
+    expect(shown('Verser le lait (8 oz).')).toBe('Verser le lait (8 oz, ≈ 240 ml).');
+    expect(shown('Ajouter le bouillon de poulet (14 oz) et cuire.')).toBe(
+      'Ajouter le bouillon de poulet (14 oz, ≈ 420 ml) et cuire.',
+    );
+    expect(shown('Mélanger le beurre et le lait (8 oz).')).toBe(
+      'Mélanger le beurre et le lait (8 oz, ≈ 240 ml).',
+    );
+    expect(shown('Fondre le chocolat au lait (8 oz).')).toBe(
+      'Fondre le chocolat au lait (8 oz, ≈ 225 g).',
+    );
+    // The list says it more fully than the step.
+    expect(shown('Verser 14 oz de lait.', ['lait concentré sucré'])).toBe(
+      'Verser 14 oz (≈ 395 g) de lait.',
+    );
+    expect(
+      shown('Verser 14 oz de lait.', ['lait concentré sucré', 'lait concentré non sucré']),
+    ).toBe('Verser 14 oz (≈ 395 g) de lait.');
+    expect(shown('Verser 8 oz de lait.', ['lait', 'lait concentré sucré'])).toBe(
+      'Verser 8 oz (≈ 240 ml) de lait.',
+    );
+  });
+
   test('What cannot be converted for certain is left as written', () => {
     const steps = [
       // A difference is no temperature.

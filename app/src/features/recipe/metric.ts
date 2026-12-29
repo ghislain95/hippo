@@ -29,7 +29,7 @@ export function metricSize(rest: string, name: string): MetricSize | null {
   switch (stem(unit)) {
     case 'oz':
     case 'once':
-      return stem(next) === 'liquide'
+      return stem(next) === 'liquide' || isLiquid(name)
         ? { unit: 'ml', size: FLUID_OUNCE_ML }
         : { unit: 'g', size: OUNCE };
     case 'fl':
@@ -193,33 +193,140 @@ const CUP_WEIGHTS: readonly Row[] = [
   },
 ];
 
+/**
+ * What a recipe gives in fluid ounces when it says « oz »: it is measured, not weighed. Closed words as
+ * above: « lait concentré » and « bouillon en poudre » are none, nor « café », which may be the beans.
+ */
+const LIQUIDS: readonly Omit<Row, 'grams'>[] = [
+  {
+    names: ['eau'],
+    then: [
+      'chaude',
+      'froide',
+      'tiède',
+      'bouillante',
+      'glacée',
+      'gazeuse',
+      'pétillante',
+      'de',
+      'cuisson',
+    ],
+  },
+  {
+    names: [
+      ...['lait', "lait d'amande", "lait d'avoine", 'lait de soja', 'lait de coco'],
+      ...['lait ribot', 'lait fermenté', 'babeurre'],
+    ],
+    then: ['entier', 'écrémé', 'demi', 'végétal', 'chaud', 'froid', 'tiède'],
+  },
+  { names: ['crème liquide', 'crème à fouetter'], then: ['entière', 'froide'] },
+  {
+    names: ['bouillon'],
+    then: [
+      ...['de', 'poulet', 'volaille', 'bœuf', 'légume', 'poisson', 'chaud', 'tiède'],
+      ...[
+        'faible',
+        'à',
+        'teneur',
+        'réduite',
+        'en',
+        'sodium',
+        'sel',
+        'sans',
+        'ajouté',
+        'non',
+        'salé',
+      ],
+    ],
+  },
+  {
+    names: ['jus'],
+    then: [
+      ...[
+        'de',
+        'd',
+        'citron',
+        'vert',
+        'jaune',
+        'lime',
+        'orange',
+        'pamplemousse',
+        'ananas',
+        'pomme',
+      ],
+      ...['canneberge', 'cranberry', 'tomate', 'raisin', 'frais', 'fraîchement', 'pressé'],
+    ],
+  },
+  { names: ['café noir', 'café fort', 'café chaud', 'café froid', 'café infusé', 'expresso'] },
+  { names: ['vin', 'champagne', 'prosecco'], then: ['blanc', 'rouge', 'rosé', 'sec', 'doux'] },
+  { names: ['bière', 'cidre'], then: ['blonde', 'brune', 'blanche', 'doux', 'brut'] },
+  {
+    names: [
+      ...['gin', 'vodka', 'rhum', 'whisky', 'whiskey', 'bourbon', 'tequila', 'cognac', 'brandy'],
+      ...['vermouth', 'triple sec', 'campari', 'aperol'],
+    ],
+    then: ['blanc', 'brun', 'ambré', 'sec', 'rouge', 'doux'],
+  },
+  { names: ['sauce soja'], then: ['sucrée', 'salée', 'claire', 'foncée'] },
+  {
+    names: ['vinaigre'],
+    then: ['de', 'cidre', 'vin', 'riz', 'blanc', 'rouge', 'balsamique', 'xérès', 'alcool'],
+  },
+  { names: ['liqueur'], then: ['de', 'd', 'café', 'orange'] },
+  { names: ['sirop simple', 'sirop de sucre', "sirop d'érable"] },
+  {
+    names: ['huile'],
+    then: [
+      ...['de', 'd', 'olive', 'tournesol', 'colza', 'arachide', 'sésame', 'végétale', 'neutre'],
+      ...['vierge', 'extra'],
+    ],
+  },
+];
+
 /** What changes nothing, whatever it is said of. */
 const ANYWHERE = ['bio', 'divisé', 'divisée', 'restant', 'restante'];
 
-type Weight = { words: string[]; grams: number; then: ReadonlySet<string> };
+/** One name of a row, ready to be compared. */
+type Entry<Kind> = { words: string[]; then: ReadonlySet<string>; row: Kind };
 
 /** The longest names first: « sucre glace » is no « sucre ». */
-const WEIGHTS: readonly Weight[] = CUP_WEIGHTS.flatMap(({ grams, names, then = [] }) =>
-  names.map((name) => ({
-    words: wordsOf(name).map(stem),
-    grams,
-    then: stems(...ANYWHERE, ...then),
-  })),
-).sort((one, other) => other.words.length - one.words.length);
+function entriesOf<Kind extends Omit<Row, 'grams'>>(rows: readonly Kind[]): Entry<Kind>[] {
+  return rows
+    .flatMap((row) =>
+      row.names.map((name) => ({
+        words: wordsOf(name).map(stem),
+        then: stems(...ANYWHERE, ...(row.then ?? [])),
+        row,
+      })),
+    )
+    .sort((one, other) => other.words.length - one.words.length);
+}
+
+const WEIGHT_ENTRIES = entriesOf(CUP_WEIGHTS);
+const LIQUID_ENTRIES = entriesOf(LIQUIDS);
 
 /** « farine, plus un peu pour le plan de travail » */
 const EXTRA = /[,(]? *(?:et un peu )?\b(?:plus|\+)\b.*$/iu;
 
 /**
- * Grams in one cup of an ingredient; null unless every word of its name is known. « Riz cuit »,
- * « amandes moulues », « oignons verts », « sucre ou miel »: a word that is not may change the weight.
+ * The row of an ingredient; null unless every word of its name is known. « Riz cuit », « amandes
+ * moulues », « oignons verts », « sucre ou miel »: a word that is not may change what it is worth.
  */
-export function cupWeight(name: string): number | null {
+function rowOf<Kind>(entries: readonly Entry<Kind>[], name: string): Kind | null {
   const all = wordsOf(name.replace(EXTRA, ''));
   const words = all.slice(all.findIndex((word) => !isLeadingAdjective(word))).map(stem);
-  const known = WEIGHTS.find((weight) => weight.words.every((word, at) => word === words[at]));
+  const known = entries.find((entry) => entry.words.every((word, at) => word === words[at]));
   return known !== undefined &&
     words.slice(known.words.length).every((word) => known.then.has(word))
-    ? known.grams
+    ? known.row
     : null;
+}
+
+/** Grams in one cup of an ingredient; null when they are not known for certain. */
+export function cupWeight(name: string): number | null {
+  return rowOf(WEIGHT_ENTRIES, name)?.grams ?? null;
+}
+
+function isLiquid(name: string): boolean {
+  return rowOf(LIQUID_ENTRIES, name) !== null;
 }

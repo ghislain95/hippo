@@ -114,3 +114,36 @@ describe('The equivalent is computed on the exact amount', () => {
     expect(metric('8 tasses', 'bouillon')).toBe('≈ 1,9 l');
   });
 });
+
+describe('An ounce of a liquid is a fluid ounce', () => {
+  test('An ounce of a liquid is in millilitres', () => {
+    expect(metric('8 oz', 'lait entier')).toBe('≈ 240 ml');
+    expect(metric('2 oz', 'gin')).toBe('≈ 60 ml');
+    expect(metric('14 oz', 'bouillon de poulet faible en sodium')).toBe('≈ 420 ml');
+  });
+
+  test('What is sold by weight stays in grams', () => {
+    expect(metric('14 oz', 'lait concentré sucré')).toBe('≈ 395 g');
+    expect(metric('8 oz', 'crème fraîche')).toBe('≈ 225 g');
+    expect(metric('8 oz', 'chocolat au lait')).toBe('≈ 225 g');
+  });
+
+  test.each([
+    ...['liqueur de café', 'sirop simple', 'jus de citron vert', 'vin blanc sec', "huile d'olive"],
+    ...['eau tiède', 'crème liquide entière', 'café noir', 'lait de coco', 'triple sec'],
+    ...['eau de cuisson', 'vinaigre de cidre', 'sauce soja'],
+  ])('« 1 oz » of %s is 30 ml', (name) => {
+    expect(metric('1 oz', name)).toBe('≈ 30 ml');
+  });
+
+  test.each([
+    ...['café', 'café moulu', 'bouillon en poudre', 'lait en poudre', 'huile de coco solide'],
+    ...['crème', 'vin blanc ou bouillon', 'bœuf haché'],
+  ])('« 1 oz » of %s is 28 g', (name) => {
+    expect(metric('1 oz', name)).toBe('≈ 28 g');
+  });
+
+  test('A pound of a liquid is still a weight', () => {
+    expect(metric('1 lb', 'lait')).toBe('≈ 455 g');
+  });
+});
