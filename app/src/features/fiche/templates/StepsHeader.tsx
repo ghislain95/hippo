@@ -16,7 +16,8 @@ type Props = {
   label: string;
   /** What VoiceOver says of « Pas à pas », which the fiche already has at its top. */
   openLabel: string;
-  onOpen: () => void;
+  /** Null when there is no step left to follow: the title is alone. */
+  onOpen: (() => void) | null;
 };
 
 /** « Étapes », with « Pas à pas » beside it: a pill, its touch area 44 points high. */
@@ -29,35 +30,37 @@ export function StepsHeader({ label, openLabel, onOpen }: Props) {
       <View style={{ paddingTop: STROKE_ROOM }}>
         <SectionTitle title={templateTexts.steps} />
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label === stepModeTexts.open ? openLabel : label}
-        onPress={onOpen}
-        drop={null}
-        style={[styles.button, { minHeight: theme.sizes.target }]}
-      >
-        {({ pressed }) => (
-          <View
-            style={[
-              styles.pill,
-              {
-                gap: theme.spacing.xs,
-                paddingVertical: theme.spacing.xs,
-                paddingHorizontal: theme.spacing.md,
-                borderRadius,
-                backgroundColor: pressed
-                  ? theme.colors.border
-                  : tint(theme.colors.accent, theme.colors.surface),
-              },
-            ]}
-          >
-            <Icon name="play.fill" size="caption" color="accent" />
-            <ThemedText size="callout" weight="semibold" color="accent" style={styles.label}>
-              {label}
-            </ThemedText>
-          </View>
-        )}
-      </Pressable>
+      {onOpen === null ? null : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={label === stepModeTexts.open ? openLabel : label}
+          onPress={onOpen}
+          drop={null}
+          style={[styles.button, { minHeight: theme.sizes.target }]}
+        >
+          {({ pressed }) => (
+            <View
+              style={[
+                styles.pill,
+                {
+                  gap: theme.spacing.xs,
+                  paddingVertical: theme.spacing.xs,
+                  paddingHorizontal: theme.spacing.md,
+                  borderRadius,
+                  backgroundColor: pressed
+                    ? theme.colors.border
+                    : tint(theme.colors.accent, theme.colors.surface),
+                },
+              ]}
+            >
+              <Icon name="play.fill" size="caption" color="accent" />
+              <ThemedText size="callout" weight="semibold" color="accent" style={styles.label}>
+                {label}
+              </ThemedText>
+            </View>
+          )}
+        </Pressable>
+      )}
     </View>
   );
 }

@@ -2,10 +2,8 @@ import type { components } from '@/api/schema.gen';
 
 import { templateTexts } from '../texts';
 import { FicheSection } from './FicheSection';
-import { isFilled } from './outline';
 import { Lead } from './Lead';
-import { Part } from './Part';
-import { TextList } from './TextList';
+import { ListPart } from './TextPart';
 
 type Fiche = components['schemas']['FicheGeneric'];
 
@@ -16,17 +14,16 @@ type Fiche = components['schemas']['FicheGeneric'];
 export function GenericTemplate({ fiche }: { fiche: Fiche }) {
   return (
     <>
-      <Lead text={fiche.summary} />
-      {fiche.key_points.length === 0 ? null : (
-        <Part id="key_points" title={templateTexts.keyPoints}>
-          <TextList items={fiche.key_points} />
-        </Part>
-      )}
-      {fiche.sections.map((section, index) =>
-        isFilled(section) ? (
-          <FicheSection key={index} id={`section:${index}`} section={section} />
-        ) : null,
-      )}
+      <Lead at="summary" text={fiche.summary} />
+      <ListPart at="key_points" title={templateTexts.keyPoints} items={fiche.key_points} />
+      {fiche.sections.map((section, index) => (
+        <FicheSection
+          key={index}
+          id={`section:${index}`}
+          at={`sections/${index}/body`}
+          section={section}
+        />
+      ))}
     </>
   );
 }

@@ -655,10 +655,13 @@ describe('A step of a tutorial its user emptied', () => {
     return { ...written, passages };
   };
 
-  test('is left out when it has no code, and the next ones close up', async () => {
+  test('has no number nor page when it has no code, and the next ones close up', async () => {
     await openFiche([emptied([])]);
 
-    expect(template().queryByText('Vidée')).toBeNull();
+    // Its title stays, with what puts its text back (RG-164).
+    expect(template().getByText('Vidée')).toBeVisible();
+    expect(template().getByLabelText('Passage retiré')).toBeVisible();
+    expect(template().getAllByTestId('fiche-step-number').map(textOf)).toEqual(['1', '2']);
     expect(template().getByText('Suite')).toBeVisible();
     await open();
     await pressIn('Suivante');
@@ -681,10 +684,11 @@ describe('A step of a tutorial its user emptied', () => {
     expect(empty).toEqual([]);
   });
 
-  test('leaves neither title nor Pas à pas when all of them are', async () => {
+  test('leaves no Pas à pas when all of them are', async () => {
     await openFiche([emptied([], 3)]);
 
-    expect(template().queryByText('Étapes')).toBeNull();
+    expect(template().getByText('Étapes')).toBeVisible();
+    expect(template().getAllByLabelText('Passage retiré')).toHaveLength(3);
     expect(template().queryByText('Pas à pas')).toBeNull();
     expect(template().getByText('Prérequis')).toBeVisible();
   });

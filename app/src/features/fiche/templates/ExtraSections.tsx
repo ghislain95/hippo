@@ -1,7 +1,6 @@
 import type { components } from '@/api/schema.gen';
 
 import { FicheSection } from './FicheSection';
-import { isFilled } from './outline';
 
 type Props = {
   /** Absent from a fiche that has none. */
@@ -15,11 +14,14 @@ type Props = {
 export function ExtraSections({ sections = [] }: Props) {
   return (
     <>
-      {sections.map((section, index) =>
-        isFilled(section) ? (
-          <FicheSection key={index} id={`extra:${index}`} section={section} />
-        ) : null,
-      )}
+      {sections.map((section, index) => (
+        <FicheSection
+          key={index}
+          id={`extra:${index}`}
+          at={`extra_sections/${index}/body`}
+          section={section}
+        />
+      ))}
     </>
   );
 }

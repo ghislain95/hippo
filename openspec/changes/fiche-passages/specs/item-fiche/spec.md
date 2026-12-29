@@ -41,8 +41,18 @@ Pressing a passage of a fiche SHALL lift it over the page, which pales, with « 
 - **WHEN** a sync brings another analysis, then « C'est bon » is pressed
 - **THEN** the new fiche is shown, and the words are under « Noté par toi »
 
+#### Scenario: A passage changed on the other iPhone while it is written
+- **GIVEN** a passage being written
+- **WHEN** a sync brings another text of the user for it, then « C'est bon » is pressed
+- **THEN** the words just written are in the fiche, and the other ones under « Noté par toi »
+
+#### Scenario: Words kept on a passage removed meanwhile are read
+- **GIVEN** a passage being written
+- **WHEN** a sync brings its removal, then « C'est bon » is pressed
+- **THEN** the words are in the fiche, and « Passage retiré » is gone
+
 ### Requirement: A passage is annotated, and one is added
-« Annoter » SHALL open an empty card under the passage; the annotation SHALL then be shown unfolded under it, as « Noté par toi ». « Ajouter » SHALL open an empty card under the passage; the text SHALL then be a passage of the same kind right after it, with « Ajouté par toi ». Removing an annotation or an added passage SHALL say so with « Annuler », which brings it back (RG-145, RG-164).
+« Annoter » SHALL open an empty card under the passage; the annotation SHALL then be shown unfolded under it, as « Noté par toi ». « Ajouter » SHALL open an empty card under the passage, which says after what the text will come; the text SHALL then be a passage of the same kind right after it, whatever was already added there, with « Ajouté par toi ». Removing an annotation or an added passage SHALL say so with « Annuler », which brings it back (RG-145, RG-164).
 
 #### Scenario: An annotation is read under its passage
 - **WHEN** a passage is annotated, the fiche left, then opened again
@@ -53,10 +63,20 @@ Pressing a passage of a fiche SHALL lift it over the page, which pales, with « 
 - **WHEN** a step is added after the first
 - **THEN** it is the second of four, with « Ajouté par toi »
 
+#### Scenario: What is added comes right after the passage it was asked on
+- **GIVEN** a step after which the user added two others
+- **WHEN** a step is added after the one of Hippo, then one after the first that was added
+- **THEN** each is right after the step it was asked on, and its card had said « Après : » with this step
+
 #### Scenario: A removed annotation comes back
 - **GIVEN** an annotated passage
 - **WHEN** its annotation is removed, then « Annuler » pressed
 - **THEN** the annotation is under its passage again, whole
+
+#### Scenario: « Annuler » that cannot be kept offers the words again
+- **GIVEN** an annotation removed, and an iPhone that cannot write
+- **WHEN** « Annuler » is pressed
+- **THEN** « Enregistrement impossible » says so, then the message is there again with « Annuler »
 
 ### Requirement: A removed passage leaves a line that puts it back
 « Retirer » SHALL replace the passage by the line « Passage retiré », with « Remettre », without a question; a section SHALL stay while one of its passages can be put back (RG-164).

@@ -41,6 +41,10 @@ export type ShownFiche = {
   annotations: readonly Passage[];
   /** What has no place, but the removals, by id: what is read under « Noté par toi ». */
   left: readonly Passage[];
+  /** The passages of Hippo something was done to, by path: for the lines of the app alone (`passageRows`). */
+  touched: ReadonlyMap<string, PassageSlot>;
+  /** Which analysis it is of. */
+  analyzedAt: string | null;
 };
 
 type Laid = Pick<Item, 'fiche' | 'analyzed_at'> & { passages?: readonly Passage[] };
@@ -175,7 +179,7 @@ function holds({ member, kind, inner }: Field, path: string): boolean {
 }
 
 /** A passage of the fiche of Hippo, with what the user did to it. */
-type Slot = {
+export type PassageSlot = {
   path: string;
   /** Its index in a list. */
   entry: number;
@@ -184,12 +188,13 @@ type Slot = {
   quantity: string;
   changed: Passage | null;
   annotated: Passage | null;
-  removed: boolean;
+  /** The ids of its removals: one by iPhone that removed it. */
+  removed: string[];
   added: Passage[];
 };
 
 /** A member of the fiche with its passages: none in a value of another shape than its template says. */
-type Board = { field: Field; value: unknown; slots: Slot[] };
+type Board = { field: Field; value: unknown; slots: PassageSlot[] };
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -202,7 +207,7 @@ function memberOf(value: unknown, key: string): unknown {
 
 function boardOf(field: Field, value: unknown): Board {
   const { member, kind, inner = '' } = field;
-  const slots: Slot[] = [];
+  const slots: PassageSlot[] = [];
   const add = (path: string, entry: number, text: unknown, quantity?: unknown) => {
     if (typeof text === 'string') {
       slots.push({
@@ -212,7 +217,7 @@ function boardOf(field: Field, value: unknown): Board {
         quantity: typeof quantity === 'string' ? quantity : '',
         changed: null,
         annotated: null,
-        removed: false,
+        removed: [],
         added: [],
       });
     }
@@ -237,11 +242,44 @@ function boardOf(field: Field, value: unknown): Board {
   return { field, value, slots };
 }
 
+/** In the order of the fiche, not of its template: the annotations follow it. */
+function boardsOf(fiche: Item['fiche']): Board[] {
+  const fields = FIELDS.get(memberOf(fiche, 'template')) ?? [];
+  return Object.entries(fiche ?? {}).flatMap(([member, value]): Board[] => {
+    const field = fields.find((each) => each.member === member);
+    return field === undefined ? [] : [boardOf(field, value)];
+  });
+}
+
+/**
+ * Every passage of the fiche of Hippo with what the user did to it, by what its template draws at once:
+ * the member of a list, else the path of a text on its own.
+ */
+export function passageSlots({
+  hippo,
+  touched,
+}: Pick<ShownFiche, 'hippo' | 'touched'>): ReadonlyMap<string, readonly PassageSlot[]> {
+  const fields = new Map<string, readonly PassageSlot[]>();
+  for (const { field, slots } of boardsOf(hippo)) {
+    const now = slots.map((slot) => touched.get(slot.path) ?? slot);
+    if (field.kind === 'within') {
+      now.forEach((slot) => fields.set(slot.path, [slot]));
+    } else {
+      fields.set(field.member, now);
+    }
+  }
+  return fields;
+}
+
+/** The paths of the passages of a fiche of Hippo. */
+export const passagePaths = (fiche: Item['fiche']): string[] =>
+  boardsOf(fiche).flatMap(({ slots }) => slots.map(({ path }) => path));
+
 /**
  * The place of a passage: where it was written when the words of Hippo are still there, else the first
  * entry of the same list that holds exactly them.
  */
-function placeOf(boards: readonly Board[], passage: Passage): Slot | undefined {
+function placeOf(boards: readonly Board[], passage: Passage): PassageSlot | undefined {
   const { path, hippo_text, hippo_quantity } = passage;
   const same = boards
     .find(({ field }) => holds(field, path))
@@ -252,7 +290,7 @@ function placeOf(boards: readonly Board[], passage: Passage): Slot | undefined {
 }
 
 /** Gives a passage its place, and answers the one that loses this place to it. */
-function take(slot: Slot, passage: Passage): Passage | null {
+function take(slot: PassageSlot, passage: Passage): Passage | null {
   let before: Passage | null = null;
   switch (passage.change) {
     case 'changed':
@@ -265,15 +303,15 @@ function take(slot: Slot, passage: Passage): Passage | null {
       slot.added.push(passage);
       break;
     case 'removed':
-      slot.removed = true;
+      slot.removed.push(passage.id);
   }
   return before;
 }
 
-const isTouched = ({ changed, removed, added }: Slot) =>
-  changed !== null || removed || added.length > 0;
+const isTouched = ({ changed, removed, added }: PassageSlot) =>
+  changed !== null || removed.length > 0 || added.length > 0;
 
-/** By code unit, as the server does: an id is a ULID, in the order they were made. */
+/** By code unit, as the server does: the id of what is added is its place (`newUlidBetween`). */
 const byId = (a: Passage, b: Passage) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 function lay(item: Laid): ShownFiche {
@@ -283,16 +321,13 @@ function lay(item: Laid): ShownFiche {
   const keys = new Map<string, readonly string[]>();
   const annotations: Passage[] = [];
   const left: Passage[] = [];
+  const touched = new Map<string, PassageSlot>();
+  const same = { hippo: fiche, places, keys, annotations, left, touched, analyzedAt: analyzed_at };
   if (passages.length === 0) {
-    return { hippo: fiche, fiche, places, keys, annotations, left };
+    return { ...same, fiche };
   }
 
-  const fields = FIELDS.get(memberOf(fiche, 'template')) ?? [];
-  // In the order of the fiche, not of its template: the annotations follow it.
-  const boards = Object.entries(fiche ?? {}).flatMap(([member, value]): Board[] => {
-    const field = fields.find((each) => each.member === member);
-    return field === undefined ? [] : [boardOf(field, value)];
-  });
+  const boards = boardsOf(fiche);
   const leave = (passage: Passage) => {
     places.delete(passage.id);
     left.push(passage);
@@ -318,13 +353,16 @@ function lay(item: Laid): ShownFiche {
   for (const { field, value, slots } of boards) {
     for (const slot of slots) {
       if (slot.annotated !== null) {
-        if (slot.removed) {
+        if (slot.removed.length > 0) {
           leave(slot.annotated);
         } else {
           annotations.push(slot.annotated);
         }
       }
       slot.added.sort(byId);
+      if (isTouched(slot) || slot.annotated !== null) {
+        touched.set(slot.path, slot);
+      }
     }
     if (!slots.some(isTouched)) {
       continue;
@@ -342,19 +380,15 @@ function lay(item: Laid): ShownFiche {
   }
   left.sort(byId);
   return {
-    hippo: fiche,
+    ...same,
     // Each member keeps its place, and its type: a text for a text, a list for a list.
     fiche: Object.keys(written).length === 0 ? fiche : ({ ...fiche, ...written } as Fiche),
-    places,
-    keys,
-    annotations,
-    left,
   };
 }
 
 /** What a slot shows of the passage itself; null once it is removed. */
-function baseOf({ text, quantity, changed, removed }: Slot) {
-  if (removed) {
+function baseOf({ text, quantity, changed, removed }: PassageSlot) {
+  if (removed.length > 0) {
     return null;
   }
   return changed === null
@@ -366,7 +400,7 @@ function baseOf({ text, quantity, changed, removed }: Slot) {
  * A text on its own, what was added being a paragraph more. Without anything left, it is null when its
  * schema lets it be, else empty.
  */
-function textOf({ nullable }: Field, slot: Slot): string | null {
+function textOf({ nullable }: Field, slot: PassageSlot): string | null {
   const base = baseOf(slot)?.text ?? '';
   const paragraphs = [...(base === '' ? [] : [base]), ...slot.added.map(({ text }) => text ?? '')];
   return paragraphs.length === 0 && nullable === true ? null : paragraphs.join('\n\n');
@@ -376,7 +410,7 @@ function textOf({ nullable }: Field, slot: Slot): string | null {
 function entriesOf(
   field: Field,
   value: readonly unknown[],
-  slots: readonly Slot[],
+  slots: readonly PassageSlot[],
 ): { key: string; entry: unknown }[] {
   const { member, kind, inner = '' } = field;
   const byEntry = new Map(slots.map((slot) => [slot.entry, slot]));
@@ -407,7 +441,7 @@ function entriesOf(
 }
 
 /** An ingredient with the name and the quantity of the user; its group and its note stay. */
-function ingredientOf(entry: Fields, { changed }: Slot): Fields {
+function ingredientOf(entry: Fields, { changed }: PassageSlot): Fields {
   return changed === null
     ? entry
     : { ...entry, name: changed.text ?? '', quantity: changed.quantity };

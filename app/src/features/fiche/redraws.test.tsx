@@ -23,6 +23,8 @@ import {
 
 /** Each drawing of a part of the fiche: a section of its template, its annotations, its header. */
 const mockDrawn = jest.fn<void, [string]>();
+/** The same of a passage. */
+const mockTexts = jest.fn<void, [string]>();
 
 jest.mock('./templates/FicheSection', () => {
   const actual = jest.requireActual<typeof import('./templates/FicheSection')>(
@@ -32,6 +34,17 @@ jest.mock('./templates/FicheSection', () => {
     FicheSection: (props: Parameters<typeof actual.FicheSection>[0]) => {
       mockDrawn(props.section.heading);
       return <actual.FicheSection {...props} />;
+    },
+  };
+});
+
+jest.mock('./templates/FicheText', () => {
+  const actual =
+    jest.requireActual<typeof import('./templates/FicheText')>('./templates/FicheText');
+  return {
+    FicheText: (props: Parameters<typeof actual.FicheText>[0]) => {
+      mockTexts(props.text);
+      return <actual.FicheText {...props} />;
     },
   };
 });
@@ -48,6 +61,7 @@ jest.mock('./Annotations', () => {
 
 afterEach(async () => {
   mockDrawn.mockClear();
+  mockTexts.mockClear();
   await setFontScale();
   await tearDown();
 });
@@ -141,6 +155,52 @@ describe('A scroll does not redraw the fiche', () => {
     await settle();
 
     expect(screen.queryByTestId('passage-layer')).toBeNull();
+    expect(mockDrawn).not.toHaveBeenCalled();
+  });
+
+  test('A long fiche stays still: lifting a passage draws nothing else again', async () => {
+    await setFontScale(1);
+    const points = Array.from({ length: 80 }, (_, index) => `Point ${index + 1}.`);
+    await openFiche(
+      [reading({ ...genericExample(), key_points: points, sections: sections(20) })],
+      {
+        writes: (writes) => {
+          writes.networkOff = true;
+        },
+      },
+    );
+    await settle();
+    const template = within(screen.getByTestId('fiche-template'));
+    expect(mockTexts).toHaveBeenCalledWith('Point 80.');
+    mockTexts.mockClear();
+    mockDrawn.mockClear();
+
+    await press(template.getByText('Point 40.'));
+    await press(screen.getByRole('button', { name: 'Modifier' }));
+    await fireEvent.changeText(screen.getByLabelText('Passage'), 'Autrement.');
+    await moveKeyboard(336);
+    await press(screen.getByRole('button', { name: 'Annuler' }));
+    await pressAlertButton('Abandonner');
+    for (let phase = 0; phase < 4; phase += 1) {
+      await settle(400);
+    }
+
+    expect(screen.queryByTestId('passage-layer')).toBeNull();
+    expect(new Set(mockTexts.mock.calls.flat())).toEqual(new Set(['Point 40.']));
+    expect(mockDrawn).not.toHaveBeenCalled();
+
+    // Nor does an empty card opened from it.
+    await press(template.getByText('Point 40.'));
+    await press(screen.getByRole('button', { name: 'Annoter' }));
+    await settle(400);
+    await fireEvent.changeText(screen.getByLabelText('Annotation'), 'Trop.');
+    await press(screen.getByRole('button', { name: 'Annuler' }));
+    await pressAlertButton('Abandonner');
+    for (let phase = 0; phase < 4; phase += 1) {
+      await settle(400);
+    }
+    expect(screen.queryByTestId('passage-layer')).toBeNull();
+    expect(new Set(mockTexts.mock.calls.flat())).toEqual(new Set(['Point 40.']));
     expect(mockDrawn).not.toHaveBeenCalled();
   });
 

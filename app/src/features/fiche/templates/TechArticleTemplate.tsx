@@ -8,11 +8,10 @@ import { useTheme } from '@/ui/theme/useTheme';
 import { templateTexts } from '../texts';
 import { FicheLink } from './FicheLink';
 import { FicheSection } from './FicheSection';
-import { isFilled } from './outline';
 import { Lead } from './Lead';
 import { Part } from './Part';
-import { TextList } from './TextList';
 import { WarningList } from './WarningList';
+import { ListPart } from './TextPart';
 
 type Fiche = components['schemas']['FicheTechArticle'];
 
@@ -25,7 +24,7 @@ export function TechArticleTemplate({ fiche }: { fiche: Fiche }) {
   const theme = useTheme();
   return (
     <>
-      <Lead title={templateTexts.tldr} text={fiche.tldr} />
+      <Lead title={templateTexts.tldr} at="tldr" text={fiche.tldr} />
       {fiche.versions.length === 0 ? null : (
         <View style={[styles.badges, { gap: theme.spacing.sm }]}>
           {fiche.versions.map((version, index) => (
@@ -35,21 +34,21 @@ export function TechArticleTemplate({ fiche }: { fiche: Fiche }) {
           ))}
         </View>
       )}
-      {fiche.key_changes.length === 0 ? null : (
-        <Part id="key_changes" title={templateTexts.keyChanges}>
-          <TextList items={fiche.key_changes} />
-        </Part>
-      )}
-      {fiche.details.map((section, index) =>
-        isFilled(section) ? (
-          <FicheSection key={index} id={`section:${index}`} section={section} />
-        ) : null,
-      )}
-      {fiche.pitfalls.length === 0 ? null : (
-        <Part id="pitfalls" title={templateTexts.pitfalls}>
-          <WarningList items={fiche.pitfalls} />
-        </Part>
-      )}
+      <ListPart at="key_changes" title={templateTexts.keyChanges} items={fiche.key_changes} />
+      {fiche.details.map((section, index) => (
+        <FicheSection
+          key={index}
+          id={`section:${index}`}
+          at={`details/${index}/body`}
+          section={section}
+        />
+      ))}
+      <ListPart
+        at="pitfalls"
+        title={templateTexts.pitfalls}
+        items={fiche.pitfalls}
+        List={WarningList}
+      />
       {fiche.links.length === 0 ? null : (
         <Part id="links" title={templateTexts.links}>
           {fiche.links.map((link, index) => (

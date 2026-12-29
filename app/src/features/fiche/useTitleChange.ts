@@ -4,9 +4,7 @@ import { AccessibilityInfo } from 'react-native';
 import type { components } from '@/api/schema.gen';
 import type { ItemWrites } from '@/features/offline/itemWrites';
 import { cleanTitle } from '@/features/offline/titleText';
-import { focusLater } from '@/ui/useFocusWhen';
 
-import type { Anchors } from './Anchor';
 import { TOP } from './contents';
 import type { Lift } from './editing/useLift';
 import type { TitleChange } from './ItemTitle';
@@ -28,13 +26,12 @@ export type TitleWriting = {
 
 /**
  * What the fiche of an item does with its title (RG-163, item-title design D7): writes it to the queue, or
- * puts Hippo's back, says so to VoiceOver, and gives it back its focus once the layer has left.
+ * puts Hippo's back, and says so to VoiceOver.
  */
 export function useTitleChange(
   item: Item | null,
   writes: ItemWrites,
-  { lifted, hidden, raise }: Lift,
-  anchors: Anchors,
+  { hidden, raise }: Lift,
 ): TitleWriting {
   const [kept] = useState(() => createLive(0));
   /** The item as last drawn: the title in the fiche is not drawn again for each of its changes. */
@@ -90,16 +87,6 @@ export function useTitleChange(
     },
     [kept, write],
   );
-
-  const over = lifted !== null;
-  const wasOver = useRef(false);
-  useEffect(() => {
-    if (wasOver.current && !over) {
-      wasOver.current = false;
-      return focusLater(() => anchors.titleOf(TOP));
-    }
-    wasOver.current = over;
-  }, [anchors, over]);
 
   return { title, keep, putBack };
 }

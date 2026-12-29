@@ -2528,7 +2528,7 @@ type NoteRequestKind string
 // `answer`.
 type NoteRequestState string
 
-// Passage One thing the user did to one passage of a fiche (RG-164, ADR-0062). It has its place in the fiche while `analyzed_at` is the one of the item and the words of Hippo are still at `path`, or elsewhere in the same list; it is read under « Noté par toi » otherwise (RG-165).
+// Passage One thing the user did to one passage of a fiche (RG-164, ADR-0062). It has its place in the fiche while `analyzed_at` is the one of the item and the words of Hippo are still at `path`, or elsewhere in the same list; it is read under « Noté par toi » otherwise (RG-165). Those added after the same passage are read in the order of their `id`, which the client makes between two others when one is added between them: it does not tell when it was written.
 type Passage struct {
 	// AnalyzedAt The `analyzed_at` of the item whose fiche it was written on.
 	AnalyzedAt time.Time `json:"analyzed_at"`

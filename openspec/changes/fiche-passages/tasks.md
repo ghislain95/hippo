@@ -27,24 +27,24 @@ Each test is named after its scenario, written first and seen to fail. On the Ma
 
 ## 4. Changing, removing, putting back
 
-- [ ] 4.1 The first drawing of the longest example fiche timed in production mode on the simulator, before anything is changed.
-- [ ] 4.2 Failing tests, then `PassagesContext`, `useRows`, `PassageRow` and `at` in the components of the templates (D9): « Every passage of every type lifts »; the tests of the templates unchanged but for the circle.
-- [ ] 4.3 Failing tests, then `PassageLayer`, `PassageActions` and `useLift` made general (D10), the tests of the title unchanged.
-- [ ] 4.4 Failing tests, then « Modifier », « Remettre », « Retirer », the two fields of an ingredient and its circle, a fiche replaced meanwhile.
-- [ ] 4.5 Failing tests, then the menu, VoiceOver, reduced motion and the largest sizes; « Lifting a passage draws nothing else again » in `redraws.test.tsx`.
-- [ ] 4.6 The first drawing timed again and written in D9. Review, commit.
+- [x] 4.1 The first drawing of the longest example fiche timed in production mode on the simulator, before anything is changed.
+- [x] 4.2 Failing tests, then `PassagesContext`, `useRows`, `PassageRow` and `at` in the components of the templates (D9): « Every passage of every type lifts »; the tests of the templates unchanged but for the circle.
+- [x] 4.3 Failing tests, then `PassageLayer`, `PassageActions` and `useLift` made general (D10), the tests of the title unchanged.
+- [x] 4.4 Failing tests, then « Modifier », « Remettre », « Retirer », the two fields of an ingredient and its circle, a fiche replaced meanwhile.
+- [x] 4.5 Failing tests, then the menu, VoiceOver, reduced motion and the largest sizes; « Lifting a passage draws nothing else again » in `redraws.test.tsx`.
+- [x] 4.6 The first drawing timed again and written in D9. Review, commit.
 
 ## 5. Annotating, adding, « Noté par toi »
 
-- [ ] 5.1 Failing tests, then the empty card, « Annoter » and « Ajouter », the annotation under its passage, « Annuler ».
-- [ ] 5.2 Failing tests, then the lines of « Noté par toi », the count at the top, the question before a reanalysis (D11).
-- [ ] 5.3 The movements: the stroke, the wave of an annotation, the mascot. Seen on the simulator with 4.4, light and dark, before the review.
-- [ ] 5.4 Documentation: `docs/dev/conventions-app.md` (« Le texte d'une fiche n'est pas éditable », the layer), `docs/spec-v1.md` (the ticks of the ingredients, the screen of the fiche). Review, commit.
+- [x] 5.1 Failing tests, then the empty card, « Annoter » and « Ajouter », the annotation under its passage, « Annuler ».
+- [x] 5.2 Failing tests, then the lines of « Noté par toi », the count at the top, the question before a reanalysis (D11).
+- [x] 5.3 The movements: the stroke, the wave of an annotation, the mascot. Seen on the simulator with 4.4, light and dark, before the review.
+- [x] 5.4 Documentation: `docs/dev/conventions-app.md` (« Le texte d'une fiche n'est pas éditable », the layer), `docs/spec-v1.md` (the ticks of the ingredients, the screen of the fiche). Review, commit.
 
 ## 6. Integration checks
 
 - [ ] 6.1 The simulator, iPhone 18 Pro, in production mode: light, dark, reduced motion, largest text, offline; a recipe, a long article, a fiche of a former type; a body of 900 characters written with the keyboard up; scrolling with a finger on the passages; a long press that selects.
-- [ ] 6.2 The app of today against the new server, and the new app against the server of today: nothing is lost, the refusal is said once.
+- [x] 6.2 The app of today against the new server, and the new app against the server of today: nothing is lost, the refusal is said once.
 - [ ] 6.3 Whole suites, `make check`.
 - [ ] 6.4 `code-reviewer` on the whole, asked to look for any read of `passages` or `shown_text` that leaves (D6), then `/opsx:verify`.
 - [ ] 6.5 `docs/backlog.md`, E7-08; archive, post-archive.

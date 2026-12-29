@@ -5,6 +5,7 @@ import type { ShownFiche } from '@/features/offline/passages';
 import { RevealColumn } from '@/ui/motion/Reveal';
 import { useTheme } from '@/ui/theme/useTheme';
 
+import { rowsOf } from '../editing/passageRows';
 import { ExtraSections } from './ExtraSections';
 import { FallbackTemplate } from './FallbackTemplate';
 import { GenericTemplate } from './GenericTemplate';
@@ -12,6 +13,7 @@ import { NoteTemplate } from './NoteTemplate';
 import { PlaceTemplate } from './PlaceTemplate';
 import { RecipeTemplate, type RecipeContext } from './RecipeTemplate';
 import { ResourceTemplate } from './ResourceTemplate';
+import { RowsContext } from './rows';
 import { TechArticleTemplate } from './TechArticleTemplate';
 import { extraSectionsOf, templateFor, type TemplateChoice } from './templateFor';
 import { TipTemplate } from './TipTemplate';
@@ -31,11 +33,14 @@ export const FicheTemplate = memo(function FicheTemplate({
 }: { shown: ShownFiche; onLayout: (event: LayoutChangeEvent) => void } & RecipeContext) {
   const theme = useTheme();
   const choice = useMemo(() => templateFor(shown.fiche), [shown]);
+  const rows = useMemo(() => rowsOf(shown), [shown]);
   return (
-    <RevealColumn testID="fiche-template" onLayout={onLayout} style={{ gap: theme.spacing.xl }}>
-      <ChosenTemplate choice={choice} shown={shown} {...context} />
-      <ExtraSections sections={extraSectionsOf(choice)} />
-    </RevealColumn>
+    <RowsContext.Provider value={rows}>
+      <RevealColumn testID="fiche-template" onLayout={onLayout} style={{ gap: theme.spacing.xl }}>
+        <ChosenTemplate choice={choice} shown={shown} {...context} />
+        <ExtraSections sections={extraSectionsOf(choice)} />
+      </RevealColumn>
+    </RowsContext.Provider>
   );
 });
 

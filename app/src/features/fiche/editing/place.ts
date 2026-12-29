@@ -15,6 +15,12 @@ export function frameIn(page: Placed | null, passage: Placed | null): Frame | nu
   return { x: frame.x - x, y: frame.y - y, width: frame.width, height: frame.height };
 }
 
+/** The place of a card that opens under a passage, `aside` points in from each of its sides. */
+export const underOf = (
+  { x, y, width, height }: Frame,
+  { gap, aside, line }: { gap: number; aside: number; line: number },
+): Frame => ({ x: x + aside, y: y + height + gap, width: width - 2 * aside, height: line });
+
 /** How far out of sight a card that leaves from there starts: clear of its shadow, in points. */
 const AWAY = 60;
 
@@ -57,4 +63,24 @@ export function besideOf(
   return under >= height.whole || under >= above
     ? { side: 'under', from: card.bottom + gap, most: under }
     : { side: 'above', from: card.top - gap, most: above };
+}
+
+/**
+ * Which passage is the first on the screen, by its rank: the highest of those that start in `room`, else of
+ * those that cross it, else the nearest; null without any.
+ */
+export function firstOnScreen(
+  frames: readonly (Frame | null)[],
+  room: { top: number; bottom: number },
+): number | null {
+  const placed = frames
+    .flatMap((frame, index) => (frame === null ? [] : [{ frame, index }]))
+    .sort((one, other) => one.frame.y - other.frame.y);
+  const away = ({ frame }: { frame: Frame }) =>
+    Math.max(room.top - frame.y - frame.height, frame.y - room.bottom);
+  const chosen =
+    placed.find(({ frame }) => frame.y >= room.top && frame.y < room.bottom) ??
+    placed.find((each) => away(each) < 0) ??
+    [...placed].sort((one, other) => away(one) - away(other))[0];
+  return chosen?.index ?? null;
 }

@@ -1,4 +1,12 @@
-import { aboveKeyboard, besideOf, cardTopOf, frameIn, nearScreen } from './place';
+import {
+  aboveKeyboard,
+  besideOf,
+  cardTopOf,
+  frameIn,
+  nearScreen,
+  firstOnScreen,
+  type Frame,
+} from './place';
 
 const at = (x: number, y: number, width = 361, height = 41) => ({
   getBoundingClientRect: () => ({ x, y, width, height }) as DOMRect,
@@ -43,5 +51,24 @@ test.each([
     side,
     from,
     most,
+  });
+});
+
+describe('firstOnScreen, the passage the menu lifts', () => {
+  const room = { top: 100, bottom: 700 };
+  const at = (y: number, height = 40): Frame => ({ x: 16, y, width: 361, height });
+
+  test.each([
+    ['the highest that starts on it, whatever the order', [at(500), at(-20), at(180)], 2],
+    ['not one half under the bar while another starts under it', [at(80), at(130)], 1],
+    ['one that crosses all of it', [at(-900, 60), at(-300, 1_400), at(1_200)], 1],
+    ['the nearest, above or below', [at(-900), at(20), at(2_000)], 1],
+    ['one not drawn is none', [null, at(200)], 1],
+  ])('%s', (_what, frames, expected) => {
+    expect(firstOnScreen(frames, room)).toBe(expected);
+  });
+
+  test('none on a fiche without any', () => {
+    expect(firstOnScreen([], room)).toBeNull();
   });
 });

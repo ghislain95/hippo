@@ -89,6 +89,20 @@ describe('ficheActions, the menu of a fiche (design D13)', () => {
     ]);
   });
 
+  test('a fiche with a passage offers to change one, right after its title', () => {
+    const actions = ficheActions({ item: item(), offline: true, passages: true });
+    const at = actions.findIndex(({ key }) => key === 'passage');
+    expect(actions[at - 1]!.key).toBe('title');
+    expect(actions[at]).toEqual({
+      key: 'passage',
+      title: 'Modifier un passage',
+      subtitle: null,
+      icon: 'pencil.line',
+      destructive: false,
+      disabled: false,
+    });
+  });
+
   test('a pinned item offers to unpin it', () => {
     const [pin] = ficheActions({ item: item({ is_pinned: true }), offline: false });
     expect(pin).toMatchObject({ key: 'pin', title: 'Ne plus épingler', icon: 'pin.slash' });

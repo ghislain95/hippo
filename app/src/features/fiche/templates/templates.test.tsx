@@ -386,7 +386,8 @@ describe('An ingredient is ticked while the fiche is open', () => {
     const spaghetti = () => within(template()).getByRole('checkbox', { name: '200 g spaghetti' });
     expect(spaghetti()).not.toBeChecked();
 
-    await press(spaghetti());
+    const circle = () => within(spaghetti()).getByTestId('check-circle');
+    await press(circle());
     expect(spaghetti()).toBeChecked();
     expect(styleOf(within(spaghetti()).getByText('spaghetti', { exact: false }))).toMatchObject({
       textDecorationLine: 'line-through',
@@ -395,7 +396,7 @@ describe('An ingredient is ticked while the fiche is open', () => {
       within(template()).getByRole('checkbox', { name: '40 g parmesan râpé' }),
     ).not.toBeChecked();
 
-    await press(spaghetti());
+    await press(circle());
     expect(spaghetti()).not.toBeChecked();
     await settle();
     expect(app.writes.requests.length).toBe(sent);

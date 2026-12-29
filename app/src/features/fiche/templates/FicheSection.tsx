@@ -2,8 +2,7 @@ import type { components } from '@/api/schema.gen';
 import { Inked } from '@/ui/motion/Inked';
 
 import { CodeBlock } from '../CodeBlock';
-import { isShown } from '../texts';
-import { FicheText } from './FicheText';
+import { FicheProse, useHasProse } from './FicheProse';
 import { Part } from './Part';
 
 type Section = components['schemas']['FicheSection'];
@@ -11,19 +10,26 @@ type Section = components['schemas']['FicheSection'];
 type Props = {
   /** Its key in `outlineOf`: its rank, for a title is not an identity. */
   id: string;
+  /** The path of its text in the fiche. */
+  at: string;
   section: Section;
 };
 
-/** A section written by the AI: its heading, its text if it has one, then its code blocks in their order. */
-export function FicheSection({ id, section }: Props) {
-  return (
+/**
+ * A section written by the AI: its heading, its text if it has one, then its code blocks in their order.
+ * Nothing when it says nothing; once its user removed its text, the line that puts it back.
+ */
+export function FicheSection({ id, at, section }: Props) {
+  const hasProse = useHasProse()(at, section.body);
+  const code = section.code ?? [];
+  return !hasProse && code.length === 0 ? null : (
     <Part id={id} title={section.heading}>
-      {isShown(section.body) ? (
+      {hasProse ? (
         <Inked>
-          <FicheText text={section.body} />
+          <FicheProse at={at} text={section.body} />
         </Inked>
       ) : null}
-      {(section.code ?? []).map((block, index) => (
+      {code.map((block, index) => (
         <Inked key={index}>
           <CodeBlock language={block.language} code={block.code} caption={block.caption} />
         </Inked>

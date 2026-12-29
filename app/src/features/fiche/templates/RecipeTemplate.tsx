@@ -22,18 +22,20 @@ import {
   stepModeTexts,
   stepsPortionsText,
   templateTexts,
+  writtenForText,
   type Portions,
 } from '../texts';
 import { Facts, type Fact } from './Facts';
 import { Ingredients } from './Ingredients';
 import { NumberedList } from './NumberedList';
 import { Part } from './Part';
+import { useRowsAt } from './rows';
 import { PortionsControl } from './PortionsControl';
 import { StepMode } from './StepMode';
 import { recipePages } from './stepPages';
 import { StepsHeader } from './StepsHeader';
-import { TextList } from './TextList';
 import { useStepMode } from './useStepMode';
+import { ListPart } from './TextPart';
 
 type Fiche = components['schemas']['FicheRecipe'];
 
@@ -151,6 +153,10 @@ export function RecipeTemplate({ fiche, hippo, keys: shownKeys, itemId, onOpenSh
     [ingredients, factor],
   );
 
+  // The quantities are written for these: what a field holds is not what is read.
+  const writtenFor = factor === 1 ? null : writtenForText(portions);
+  const rowsAt = useRowsAt();
+
   const pages = recipePages({
     ingredients,
     steps,
@@ -181,44 +187,44 @@ export function RecipeTemplate({ fiche, hippo, keys: shownKeys, itemId, onOpenSh
       </Entrance>
       <Facts facts={facts} layout="tiles" />
       {steps.length === 0 ? null : <Button label={stepMode.label} onPress={stepMode.open} />}
-      {ingredients.length === 0 ? null : (
+      {ingredients.length === 0 && rowsAt('ingredients').length === 0 ? null : (
         <Part id="ingredients" title={templateTexts.ingredients}>
           <Ingredients
+            at="ingredients"
             ingredients={ingredients}
+            writtenFor={writtenFor}
             factor={factor}
             ticked={ticked}
             onToggle={toggle}
           />
-          <RecipeShopping
-            servings={servings}
-            chosen={chosen}
-            listed={listed}
-            onOpen={() => onOpenSheet(recipeSheetHref(itemId, { chosen, ticked: [...ticked] }))}
-          />
+          {ingredients.length === 0 ? null : (
+            <RecipeShopping
+              servings={servings}
+              chosen={chosen}
+              listed={listed}
+              onOpen={() => onOpenSheet(recipeSheetHref(itemId, { chosen, ticked: [...ticked] }))}
+            />
+          )}
         </Part>
       )}
-      {steps.length === 0 ? null : (
+      {steps.length === 0 && rowsAt('steps').length === 0 ? null : (
         <Anchor id="steps" enters style={{ gap: theme.spacing.sm }}>
           <StepsHeader
             label={stepMode.label}
             openLabel={stepModeTexts.recipeLabel}
-            onOpen={stepMode.open}
+            onOpen={steps.length === 0 ? null : stepMode.open}
           />
-          {factor === 1 ? null : (
+          {factor === 1 || steps.length === 0 ? null : (
             <Inked>
               <ThemedText size="caption" color="textMuted">
                 {stepsPortionsText(portions)}
               </ThemedText>
             </Inked>
           )}
-          <NumberedList items={steps} editsOf={editsOf} />
+          <NumberedList at="steps" items={steps} editsOf={editsOf} writtenFor={writtenFor} />
         </Anchor>
       )}
-      {fiche.tips.length === 0 ? null : (
-        <Part id="tips" title={templateTexts.tips}>
-          <TextList items={fiche.tips} />
-        </Part>
-      )}
+      <ListPart at="tips" title={templateTexts.tips} items={fiche.tips} />
       {steps.length === 0 ? null : <StepMode {...stepMode.mode} pages={pages} />}
     </>
   );

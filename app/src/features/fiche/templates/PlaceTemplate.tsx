@@ -13,7 +13,7 @@ import { FicheLink } from './FicheLink';
 import { Lead } from './Lead';
 import { mapsUrl } from './mapsUrl';
 import { Part } from './Part';
-import { TextList } from './TextList';
+import { ListPart, ProsePart } from './TextPart';
 
 type Fiche = components['schemas']['FichePlace'];
 
@@ -36,23 +36,17 @@ export function PlaceTemplate({ fiche }: { fiche: Fiche }) {
   }
   return (
     <>
-      <Lead title={templateTexts.whatToDo} text={fiche.what_to_do} />
+      <Lead title={templateTexts.whatToDo} at="what_to_do" text={fiche.what_to_do} />
       <View style={{ gap: theme.spacing.sm }}>
         <Facts facts={facts} layout="rows" />
         <OpenInMaps query={fiche.maps_query} />
       </View>
-      {fiche.practical_info.length === 0 ? null : (
-        <Part id="practical_info" title={templateTexts.practicalInfo}>
-          <TextList items={fiche.practical_info} />
-        </Part>
-      )}
-      {fiche.best_time === null ? null : (
-        <Part id="best_time" title={templateTexts.bestTime}>
-          <Inked>
-            <ThemedText selectable>{fiche.best_time}</ThemedText>
-          </Inked>
-        </Part>
-      )}
+      <ListPart
+        at="practical_info"
+        title={templateTexts.practicalInfo}
+        items={fiche.practical_info}
+      />
+      <ProsePart at="best_time" title={templateTexts.bestTime} text={fiche.best_time} plain />
       {fiche.website === null ? null : (
         <Part id="website" title={templateTexts.website}>
           <Inked>

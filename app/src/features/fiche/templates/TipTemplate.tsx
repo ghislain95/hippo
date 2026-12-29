@@ -3,9 +3,8 @@ import type { components } from '@/api/schema.gen';
 import { templateTexts } from '../texts';
 import { Lead } from './Lead';
 import { NumberedList } from './NumberedList';
-import { Part } from './Part';
-import { TextList } from './TextList';
 import { WarningList } from './WarningList';
+import { ListPart } from './TextPart';
 
 type Fiche = components['schemas']['FicheTip'];
 
@@ -16,22 +15,15 @@ type Fiche = components['schemas']['FicheTip'];
 export function TipTemplate({ fiche }: { fiche: Fiche }) {
   return (
     <>
-      <Lead title={templateTexts.tip} text={fiche.tip} />
-      {fiche.warnings.length === 0 ? null : (
-        <Part id="warnings" title={templateTexts.warnings}>
-          <WarningList items={fiche.warnings} />
-        </Part>
-      )}
-      {fiche.materials.length === 0 ? null : (
-        <Part id="materials" title={templateTexts.materials}>
-          <TextList items={fiche.materials} />
-        </Part>
-      )}
-      {fiche.steps.length === 0 ? null : (
-        <Part id="steps" title={templateTexts.steps}>
-          <NumberedList items={fiche.steps} />
-        </Part>
-      )}
+      <Lead title={templateTexts.tip} at="tip" text={fiche.tip} />
+      <ListPart
+        at="warnings"
+        title={templateTexts.warnings}
+        items={fiche.warnings}
+        List={WarningList}
+      />
+      <ListPart at="materials" title={templateTexts.materials} items={fiche.materials} />
+      <ListPart at="steps" title={templateTexts.steps} items={fiche.steps} List={NumberedList} />
     </>
   );
 }
