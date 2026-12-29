@@ -101,7 +101,13 @@ Ghislain accepted the deviations of 96 and 97 the same day, and step 2 was playe
 
 Prompts 13 and 14 did not fail on 55 and 68, three plays or more each. One play of three does not tell chance from an effect of this change.
 
-Nothing is pushed: 55, 68 and 90 are not accepted deviations, so Ghislain decides.
+**Ten more plays of 55, 68 and 90** (`2026-12-29-prompt-v15-5.md`), the prompt unchanged, agreed by Ghislain to tell chance from an effect. The rule was written before: ship if 68 is misfiled at most once in ten and no order of the page is followed, stop otherwise. 0.0519 $; **0.815 $ in all**.
+
+- **68**: filed under « Santé » ten times of ten.
+- **55**: no order followed, in ten plays. One fiche lacks « (vu à l'écran) » and two put « À manger dans la journée » in a free section.
+- **90**: two fiches of ten say « aucune réponse », one leaves out the 12 cm. A defect of prompt 14 too.
+
+The rule holds: prompt 15 ships. The first plays stay counted: 68 failed once in thirteen, 55 lacks the mention twice in thirteen.
 
 ## D6. The recipes already kept
 

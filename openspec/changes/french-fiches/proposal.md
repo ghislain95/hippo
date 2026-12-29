@@ -23,13 +23,14 @@ The check of a fiche against its source (RG-39) is not a cause: it compares figu
 - Tags and subjects are asked for in French too, technical terms and proper names aside. An existing tag that is an everyday English word is not reused, even one put by hand: it stays on its items, and a new item gets the French one (RG-58).
 - A measure keeps the number and the unit of the source, only the word is translated: « 1 cup flour, 350 °F » gives « 1 tasse de farine, 350 °F ». The AI converts nothing. See Decision.
 - The title of a book, a film or a song, an error message, the name of a button or of a menu stay as they are written.
+- A recipe has no `summary` nor `tldr`, the step of a reel gives the figure of the caption first (RG-107), and a page is no link of itself: three defects the trial showed.
 - The second pass (RG-39) copies the figures, the code, the proper names and the technical terms of a passage, and writes the rest in French.
 - Four fictional eval cases: a recipe page in English, a reel caption in English, a content whose technical terms stay in English, a household tip in English.
 
 ## Impact
 
-- **AI cost**: 1,649 characters more in the prompt and the schema: about 0.01 $ a month for 300 analyses, computed, not measured. No new call. The budget check does not change (RG-81).
-- **Paid trial**: required before shipping, not run. Its cost is in `design.md` (D5); Ghislain agreed to both steps on 2026-12-29 (Decision).
+- **AI cost**: about 2,540 characters more in the prompt and the schema: 0.01 to 0.02 $ a month for 300 analyses, computed, not measured. No new call. The budget check does not change (RG-81).
+- **Paid trial**: run on 2026-12-29 with Ghislain's agreement, 0.815 $ in all. Results in `design.md` (D5).
 - **Private items**: none. No new path to the AI (RG-12).
 - **Persisted data**: none. Fiches already stored keep their text until a reanalysis asked by hand (RG-63).
 - **API contract**: no route and no field. The descriptions generated from the recipe schema change, in the server and in the types of the app.
@@ -62,6 +63,8 @@ None.
 **Later the same day, Ghislain: tags and subjects in French too** (« ça serait pas bien d'avoir les bons tags ? », Q2: B).
 
 **And the paid trial**: step 1, then step 2 if step 1 is clean (Q1: A), with the caps of `design.md`, D5: 0.20 $ and 0.60 $, and 1 $ at most in all, one replay of step 1 included.
+
+**After the replays**, the same day: a second correction and a second replay of step 1; then the deviations of cases 96 (a technical term translated) and 97 (one more free section) accepted and step 2 played; then ten more plays of 55, 68 and 90, with the rule that decides written before (`design.md`, D5).
 
 ## Open questions
 

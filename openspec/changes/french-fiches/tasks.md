@@ -18,7 +18,7 @@
 
 - [x] 3.1 `DRY_RUN=1` for each step, costs written in D5. Nothing sent.
 - [x] 3.2 Step 1, agreed on 2026-12-29: played and replayed twice (0.307 $), every fiche of the last replay read. Ghislain accepted the deviations of 96 and 97 (`design.md`, D5).
-- [ ] 3.3 Step 2, 0.60 $ at most, 1 $ in all: played (0.4563 $, 0.763 $ in all) and compared with prompt 14, **stopped** on cases 55, 68 and 90. Ghislain decides what follows.
+- [x] 3.3 Step 2, 0.60 $ at most, 1 $ in all: played (0.4563 $) and compared with prompt 14. Cases 55, 68 and 90 played ten more times (0.0519 $), agreed by Ghislain: the rule written before holds. 0.815 $ in all.
 
 ## 4. Checks
 
