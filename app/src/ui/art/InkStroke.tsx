@@ -57,8 +57,8 @@ function Drawing({
  * The short stroke of ink under the title of a block (touch-and-depth design D5), right after it, at the
  * head of its `Reveal`, whose place is its own: a wave, then a dot (fiche-end design D6). The scroll draws
  * it from its left end, the dot last, and takes it back. It is not there until iOS has laid out the page
- * and its part, which it does for every view it shows. Anywhere else, and with reduced motion, it is whole
- * and still.
+ * and its part, which it does for every view it shows; whether the part enters does not matter. Anywhere
+ * else, and with reduced motion, it is whole and still.
  */
 export function InkStroke() {
   const strokes = useContext(StrokeContext);

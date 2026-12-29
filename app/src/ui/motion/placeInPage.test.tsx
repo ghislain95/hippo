@@ -118,11 +118,11 @@ describe('A view that follows its own place on the screen', () => {
       />
     );
   }
-  function Followed({ enters }: { enters?: boolean }) {
+  function Followed({ enters, late }: { enters?: boolean; late?: boolean }) {
     const position = useScrollPosition();
-    const scope = useReveals(position, enters);
+    const scope = useReveals(position, late || enters);
     return (
-      <RevealScope value={scope}>
+      <RevealScope value={scope} enters={enters}>
         <View
           testID="page"
           onLayout={() => {
@@ -148,10 +148,14 @@ describe('A view that follows its own place on the screen', () => {
   /** What is followed is computed at the next image. */
   const nextImage = () => act(async () => jest.advanceTimersByTime(20));
 
-  test.each([true, false])(
+  test.each([
+    ['they do', true, false],
+    ['they do not', false, false],
+    ['they do not, which the page learns late', false, true],
+  ])(
     'it knows how far it has come in, through its columns, whether parts enter or not: %s',
-    async (enters) => {
-      await render(<Followed enters={enters} />);
+    async (_name, enters, late) => {
+      await render(<Followed enters={enters} late={late} />);
       await layOut('end', 950);
       expect(into!.get()).toBeNaN();
       await layOut('page', 0);
@@ -166,6 +170,8 @@ describe('A view that follows its own place on the screen', () => {
       expect(into!.get()).toBe(-100);
       // The parts of a page that is only followed are plain views.
       expect(screen.getByTestId('part').props.jestAnimatedStyle === undefined).toBe(!enters);
+      // What moves elsewhere on the page does not look into them.
+      expect(screen.getByTestId('part').props.collapsable).toBe(false);
     },
   );
 

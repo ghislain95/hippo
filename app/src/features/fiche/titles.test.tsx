@@ -38,6 +38,8 @@ import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { copyWithBlock, itemCard, showReview } from '@/features/review/__fixtures__/review';
 import { writeAnswers } from '@/testing/fakeWrites';
 import {
+  goBack,
+  inLibraryList,
   layOutFiche,
   layOutSections,
   press,
@@ -48,18 +50,12 @@ import {
 } from '@/testing/renderApp';
 import { aReview } from '@/testing/review';
 import * as inkStroke from '@/ui/art/InkStroke';
-import * as stroke from '@/ui/motion/stroke';
 
 jest.unmock('react-native-reanimated');
 
 jest.mock('@/ui/art/InkStroke', () => {
   const actual = jest.requireActual<typeof inkStroke>('@/ui/art/InkStroke');
   return { ...actual, InkStroke: jest.fn(actual.InkStroke) };
-});
-
-jest.mock('@/ui/motion/stroke', () => {
-  const actual = jest.requireActual<typeof stroke>('@/ui/motion/stroke');
-  return { ...actual, strokeTipOf: jest.fn(actual.strokeTipOf) };
 });
 
 const IPHONE = { height: 874, headerHeight: 116, tabBarHeight: 83 };
@@ -202,6 +198,10 @@ describe('The titles of a fiche rise at its first reading', () => {
           expect(aroundTitle(title)).toEqual([]);
         }
       }
+      // Its strokes follow the scroll all the same: the page is at its end, then at its top.
+      expect(drawnUnder()).toEqual(Array(parts().length).fill(1));
+      await scrollTo(0);
+      expect(drawnUnder().slice(1)).toEqual(Array(parts().length - 1).fill(0));
       await tearDown();
     }
 
@@ -392,20 +392,55 @@ describe('A stroke of ink underlines the title of each section', () => {
     expect(styleOf(stroke.parent!.parent!).paddingTop).toBe(Number(height) + Number(marginTop));
   });
 
+  test.each([
+    ['begun', inProgress(0.4)],
+    ['« Lu »', { read_status: 'read', read_progress: 1, read_at: '2026-11-25T08:00:00Z' }],
+    ['opened a moment ago', {}],
+  ] as const)(
+    'A fiche opened again draws its strokes, and takes them back: %s',
+    async (name, reading) => {
+      await openFiche([aFiche(reading, fifteen())], accepted);
+      if (name === 'opened a moment ago') {
+        await goBack();
+        await press(inLibraryList().getByTestId('item-row'));
+      }
+      // Never seen whole, then going back.
+      expect([...drawnUnder(), ...dotsUnder()]).toEqual(Array(30).fill(0));
+      const end = await layOutParts();
+      const third = () => [drawnUnder()[3], dotsUnder()[3]];
+      const halfway = TEMPLATE + 3 * APART - 0.66 * VISIBLE;
+
+      expect(third()).toEqual([0, 0]);
+      for (let pass = 0; pass < 2; pass += 1) {
+        await scrollTo(halfway);
+        expect(third()).toEqual([expect.closeTo(0.5, 5), 0]);
+        await scrollTo(end);
+        expect([...drawnUnder(), ...dotsUnder()]).toEqual(Array(30).fill(1));
+        await scrollTo(halfway);
+        expect(third()).toEqual([expect.closeTo(0.5, 5), 0]);
+        await scrollTo(0);
+        expect(third()).toEqual([0, 0]);
+      }
+      // They alone: no title comes out of a line, no section is hidden, no text is pale.
+      expect(parts().map(headingOf).flatMap(aroundTitle)).toEqual([]);
+      expect(parts().every((part) => part.props.jestAnimatedStyle === undefined)).toBe(true);
+      expect(screen.queryAllByTestId('inked', hidden)).toEqual([]);
+    },
+  );
+
   test('Where nothing enters, the stroke is whole and still', async () => {
-    await openFiche([aFiche(inProgress(0.4), fifteen())], accepted);
-    // From the first drawing, before iOS lays anything out.
+    // A page that draws none: `ui/art/InkStroke.test.tsx`.
+    jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(true);
+    await openFiche([aFiche({}, fifteen())], accepted);
     expect(strokes().length).toBeGreaterThanOrEqual(15);
     const still = (one: Host) => strokeDrawn(one) === null && dotDrawn(one) === null;
+    // From the first drawing, before iOS lays anything out.
     expect(strokes().every(still)).toBe(true);
     const end = await layOutParts();
-    const followed = jest.mocked(stroke.strokeTipOf).mockClear();
-    for (const distance of [end / 3, end, 0]) {
+    for (const distance of [0, end / 3, end, 0]) {
       await scrollTo(distance);
       expect(strokes().every(still)).toBe(true);
     }
-    // Nor is anything worked out for them at each image.
-    expect(followed).not.toHaveBeenCalled();
   });
 
   test('a heading inside a section has none', async () => {
