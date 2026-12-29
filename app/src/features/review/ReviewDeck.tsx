@@ -50,6 +50,7 @@ import type { DeckCard } from './deck';
 import type { EndProps } from './end/EndTexts';
 import { LastPage } from './end/LastPage';
 import { Night } from './end/Night';
+import type { Ending } from './end/useCelebration';
 import { useNightfall } from './end/useNightfall';
 import { useOpening } from './opening/openingSea';
 import type { ShownProposal } from './ProposalCard';
@@ -104,9 +105,9 @@ type Props = {
   finished: boolean;
   /** Something hides the screen, the night too: that one rests. */
   covered: boolean;
-  /** The last page was shown before: it does not enter again. */
-  ended: boolean;
-  onEnd: () => void;
+  /** What was seen of the last page before: once seen, it does not enter again. */
+  ending: Ending;
+  onEnding: (ending: Ending) => void;
   /** Passes the card in front, this one only when a key is given. */
   onPass: (key?: string) => void;
   /** « Plus tard »: puts the card in front off, this one only when a key is given. */
@@ -142,15 +143,16 @@ const LINES = 104;
 export function ReviewDeck(props: Props) {
   const { subtitle, cards, front, pending, onNight } = props;
   const { onPass, onBack, onCorrect, onShowList, typing, typed } = props;
-  const { nothing, waiting, untreated, finished, covered, ended, onEnd, onFinish, onKeep } = props;
+  const { nothing, waiting, untreated, finished, covered, ending, onEnding } = props;
+  const { onFinish, onKeep } = props;
   // Named one by one: a prop of the deck that the last page does not read would go down to its texts.
   const end: EndProps = {
     nothing,
     waiting,
     untreated,
     pending: pending || finished,
-    ended,
-    onEnd,
+    ending,
+    onEnding,
     onFinish,
     onKeep,
   };

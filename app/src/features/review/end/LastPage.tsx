@@ -9,12 +9,12 @@ import { useCelebration } from './useCelebration';
 /** The last page at the accessibility text sizes: its texts alone, in the page. */
 export function LastPage({
   takesFocus,
-  ended,
-  onEnd,
+  ending,
+  onEnding,
   ...texts
 }: EndProps & { takesFocus: boolean }) {
   const { spacing } = useTheme();
-  const celebrates = useCelebration(takesFocus, ended, onEnd);
+  const celebrates = useCelebration({ reached: takesFocus, up: true, ending, onEnding });
   return (
     <EntranceScope plays={celebrates}>
       <View style={{ paddingTop: spacing.xl }}>

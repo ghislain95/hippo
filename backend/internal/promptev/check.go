@@ -10,9 +10,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/ghislain95/hippo/backend/internal/analysis"
 	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
 	"github.com/ghislain95/hippo/backend/internal/capture"
+	"github.com/ghislain95/hippo/backend/internal/fiche"
 )
 
 // Answer is a valid answer, as the analysis wrote it on the item of a case.
@@ -85,7 +85,7 @@ func Check(e Expected, a Answer) []Failure {
 	failures = append(failures, checkBeside(e, a)...)
 	failures = append(failures, checkNote(e, a)...)
 
-	flat, err := analysis.SearchText(a.Fiche)
+	flat, err := fiche.SearchText(a.Fiche)
 	var fiche map[string]any
 	if err == nil {
 		err = json.Unmarshal(a.Fiche, &fiche)

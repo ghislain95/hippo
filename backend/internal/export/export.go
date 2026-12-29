@@ -1,9 +1,10 @@
 // Package export writes the Markdown export of GET /api/export (E4-10, RG-91, RG-92, ADR-0007):
 // a zip archive of every live item of a user, private ones included, one Markdown file per item
 // in the folder of its category, with its front matter, capture note and what the fiche made of it,
-// fiche, answers to the requests of the note, web supplement, links, annotations and images, readable in
-// Obsidian. The archive is written as a stream to the writer it is given: items read by short pages, one
-// image file copied at a time, nothing written to disk.
+// fiche as its user reads it, answers to the requests of the note, web supplement, links, what the user
+// wrote that has no place in the fiche, annotations and images, readable in Obsidian. The archive is
+// written as a stream to the writer it is given: items read by short pages, one image file copied at a
+// time, nothing written to disk.
 //
 // It works in two phases (markdown-export design D1), so that a failure before the first byte
 // can still answer an error: Prepare reads the category tree and the first page; Run.Write
@@ -19,6 +20,7 @@ import (
 	"archive/zip"
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -26,11 +28,13 @@ import (
 	"log/slog"
 	"os"
 	"path"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/ghislain95/hippo/backend/internal/capture"
+	"github.com/ghislain95/hippo/backend/internal/fiche"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
@@ -318,7 +322,7 @@ func (r *Run) otherPaths(ctx context.Context, ids []int64) ([]string, error) {
 
 // markdown writes the item's file (design D5): front matter, title, images, capture note or text,
 // what the note adds, fiche, what the note left out, the answers to what it asks, what was found on the web,
-// links with other fiches, annotations.
+// links with other fiches, what the user wrote that has no place in the fiche, annotations.
 func (r *Run) markdown(item store.ExportItem, categoryPath, otherPaths []string, depth int, images []openImage) string {
 	m := meta{
 		Title: item.Title, URL: item.URL, Type: item.TypeName, TypeKey: item.TypeKey, Category: categoryPath,
@@ -351,12 +355,13 @@ func (r *Run) markdown(item store.ExportItem, categoryPath, otherPaths []string,
 	if item.NoteAdded != nil {
 		parts = append(parts, "Noté par toi : "+aiInline(*item.NoteAdded))
 	}
-	if len(item.FicheJSON) > 0 && string(item.FicheJSON) != "null" {
-		fiche, ok := renderFiche(item.FicheJSON)
+	raw, left := r.versionOfTheUser(item)
+	if len(raw) > 0 && string(raw) != "null" {
+		written, ok := renderFiche(raw)
 		if !ok {
 			r.svc.log.Warn("export fiche unreadable", "item_id", item.ID)
 		}
-		parts = append(parts, fiche...)
+		parts = append(parts, written...)
 	}
 	if item.NoteLeftOut != nil {
 		parts = append(parts, "Laissé de côté à ta demande : "+closed(aiInline(*item.NoteLeftOut)))
@@ -364,10 +369,67 @@ func (r *Run) markdown(item store.ExportItem, categoryPath, otherPaths []string,
 	parts = append(parts, r.requestParts(item.Requests)...)
 	parts = append(parts, r.webParts(item.WebSupplement)...)
 	parts = append(parts, linkParts(item.Links)...)
+	parts = append(parts, leftParts(left)...)
 	if item.Annotations != nil && strings.TrimSpace(*item.Annotations) != "" {
 		parts = append(parts, "## Annotations", userText(*item.Annotations))
 	}
 	return joinParts(parts)
+}
+
+// versionOfTheUser returns the fiche of item as its user reads it, each of their words marked as theirs
+// (RG-145, RG-164), and what they wrote that has no place in it. Without passages, it is the one of Hippo.
+func (r *Run) versionOfTheUser(item store.ExportItem) (json.RawMessage, []fiche.Passage) {
+	if len(item.Passages) == 0 {
+		return item.FicheJSON, nil
+	}
+	var at time.Time
+	if item.AnalyzedAt != nil {
+		at = *item.AnalyzedAt
+	}
+	shown, err := fiche.ShowMarked(item.FicheJSON, at, item.Passages, fiche.Marks{
+		Changed: changedMark, Added: addedMark, Annotated: annotatedMark,
+	})
+	if err != nil {
+		// The error of a decoding may quote the fiche. Nothing is lost: every word of the user is written apart.
+		r.svc.log.Warn("export passages without their fiche", "item_id", item.ID)
+		return item.FicheJSON, slices.DeleteFunc(slices.Clone(item.Passages), func(p fiche.Passage) bool { return p.Change == fiche.Removed })
+	}
+	return shown.Fiche, shown.Left
+}
+
+// leftParts writes what the user wrote that has no place in the fiche (RG-165), nothing without any: what
+// Hippo had written there, on one line, left out when it is empty, then their words, as text.
+func leftParts(left []fiche.Passage) []string {
+	if len(left) == 0 {
+		return nil
+	}
+	parts := []string{"## Noté par toi"}
+	for _, p := range left {
+		about := "Ajouté par toi"
+		if p.Change != fiche.Added {
+			label := "À propos de : "
+			if p.Change == fiche.Changed {
+				label = "À la place de : "
+			}
+			if about = aiInline(quantified(p.HippoQuantity, p.HippoText)); about != "" {
+				about = label + about
+			}
+		}
+		var text string
+		if p.Text != nil {
+			text = quantified(p.Quantity, *p.Text)
+		}
+		parts = append(parts, about, paragraph(text))
+	}
+	return parts
+}
+
+// quantified is the name of an ingredient after its quantity, or text without one.
+func quantified(quantity *string, text string) string {
+	if quantity == nil || *quantity == "" {
+		return text
+	}
+	return *quantity + " " + text
 }
 
 // closed is the line s with its final stop, but after a sign that ends it already, that of a line that was

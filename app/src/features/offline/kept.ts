@@ -5,6 +5,7 @@ import type { components } from '@/api/schema.gen';
 import type { CaptureState } from '@/features/offline/captures';
 import { normalizeUrl } from '@/features/offline/normalizeUrl';
 import { overlayItem, tagIdsByName } from '@/features/offline/overlay';
+import { passagesOf } from '@/features/offline/passages';
 import { captureStateOf, type Stores, type SyncEngine } from '@/features/offline/sync';
 
 type Item = components['schemas']['Item'];
@@ -179,6 +180,7 @@ export async function isUndoable(stores: Stores, item: Item, tagIds?: TagIds): P
     !shown.is_pinned &&
     // Absent from an item an older server answered.
     (shown.given_title ?? null) === null &&
+    passagesOf(shown).length === 0 &&
     // Without a fiche, only the user gives a type.
     shown.content_type === null &&
     shown.category_id === null &&

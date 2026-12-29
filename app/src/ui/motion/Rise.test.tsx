@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { AccessibilityInfo, Text } from 'react-native';
 
 import { styleOf } from '@/testing/renderApp';
+import { resetSettings, tellSetting } from '@/testing/settings';
 
 import { Relay } from './Relay';
 import { Rise } from './Rise';
@@ -12,7 +13,7 @@ const reduceMotion = (reduced: boolean) =>
 
 beforeEach(() => {
   jest.useFakeTimers();
-  reduceMotion(false);
+  resetSettings();
 });
 afterEach(() => jest.useRealTimers());
 
@@ -67,6 +68,20 @@ describe('What comes over the page rises into place', () => {
     );
     expect(way('it')).toBeNull();
   });
+});
+
+test('The bar does not rise again when reduced motion ends', async () => {
+  await show(
+    <Rise testID="it" from={86}>
+      <Text>Sommaire</Text>
+    </Rise>,
+  );
+  expect(way('it')).not.toBeNull();
+
+  await act(async () => tellSetting('reduceMotionChanged', true));
+  expect(way('it')).toBeNull();
+  await act(async () => tellSetting('reduceMotionChanged', false));
+  expect(way('it')).toBeNull();
 });
 
 describe('What takes the place of something else slides to it', () => {

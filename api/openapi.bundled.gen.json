@@ -310,7 +310,7 @@
       "patch": {
         "operationId": "updateItem",
         "summary": "Correct, pin, annotate an item",
-        "description": "Applies every member of the body in one write, all or nothing: when one member is\nrefused, nothing is applied. An absent member changes nothing; `null` clears\n`category_id` (back to À trier), `annotations` and `user_note`, and puts back Hippo's `title`;\n`null` for any other\nmember answers `400 about:blank`. A write advances `updated_at` and the modification\nsequence once; a body that changes nothing writes nothing (RG-77, RG-78).\n\n**Corrections** (RG-60): a `content_type`, `category_id`, `secondary_category_ids` or\n`tags` set to a value different from the current one adds `content_type`, `category` (for\nthe main category and the others alike) or `tags` to `user_edited`, once; the current value\nsent again records nothing (tags and other categories compared as sets). No reanalysis\noverwrites a correction (RG-61). A content type or category may be a proposed one; choosing\nit does not accept it. Changing the content type keeps the\nfiche with its own template and queues no reanalysis (RG-63): render by\n`fiche.template`. An unknown or deleted content type answers `unknown-content-type`; an\nunknown, deleted or another user's category answers `unknown-category` (RG-90).\n\n**Title** (RG-163, ADR-0060): any live item may have a title of its user, whatever its status\nand its privacy. Each run of whitespace becomes one space, the edges are trimmed; blank or\nlonger than 1,000 characters answers `400 about:blank`. A title different from the current one\nadds `title` to `user_edited`, and `given_title` keeps the one Hippo gave. `null`, or the title\nof `given_title`, puts Hippo's back and takes `title` out of `user_edited`. Neither an\nextraction, an analysis nor a changed note replaces a title of the user; it never leaves for\nthe AI (RG-12).\n\n**Categories** (RG-50): `category_id` is the main one; it leaves the others as they are, but\nthe one that becomes the main one. `secondary_category_ids` replaces the others, as a set:\na repeated id counts once, the main one is left out, at any place of the tree. `null` for\n`category_id` takes the item out of every category. Other categories for an item left\nwithout a main one answer `no-main-category`.\n\n**Tags** replace the item's tags by name: each name is normalised as the AI's tags are\n(lower case, no accent, spaces and `_` as dashes, 40 characters at most, RG-58),\nduplicates merged, a name without a live tag of the user creating one. `[]` removes\nevery tag. A name that stays empty or holds another character than unaccented\nlower-case letters, digits and dashes answers `invalid-tag`; more than 5 distinct names\nonce normalised answer `too-many-tags`.\n\n**Annotations and note**: `annotations` and `user_note` are trimmed (RG-09), inner\nwhitespace kept; blank clears them. For a `note` item, `user_note` is its text: blank or\n`null` answers `empty-note` (RG-02). Until the item is first analysed, a new `user_note`\nrecomputes its provisional title as a capture does (RG-26); a link's title never\nfollows its note. Nothing is reanalysed. `user_note_bases` are the notes the change may have\nstarted from, several when the client does not know which of its former changes the server\naccepted: what sharing the link again added since (RG-04) is then kept after the new note,\nand the same body sent twice applies once; a note changed\notherwise since is replaced, or left when `user_note` clears it: the user did not see it.\nWithout `user_note`, empty or longer than 20, they answer `400 about:blank`. A request that\nthe new note no longer makes leaves `requests` when it has no answer; an answer stays until\n`removeRequestAnswer` (RG-158).\n\n**Privacy**: changing the private flag never changes the processing status (RG-14).\nUnchecking private puts an item without fiche back in the analysis queue: an\n`extracted` item that is no longer private is selected by the nightly batch again. An\nanalysed item keeps its fiche and is not reanalysed (reanalysis is asked by hand); a\n`failed` item waits for « Relancer » (RG-35). Checking private keeps the status and the\nfiche, cancels a queued reanalysis, keeps the item from the AI (RG-12), and removes its\nlinks with other items, on both sides; making it public again brings none back by itself\n(RG-144). It also cancels the requests of its note that wait, and takes what its fiche gave\nout of the comparisons of the other items; the answers of its own requests stay (RG-158).\n",
+        "description": "Applies every member of the body in one write, all or nothing: when one member is\nrefused, nothing is applied. An absent member changes nothing; `null` clears\n`category_id` (back to À trier), `annotations` and `user_note`, and puts back Hippo's `title`;\n`null` for any other\nmember answers `400 about:blank`. A write advances `updated_at` and the modification\nsequence once; a body that changes nothing writes nothing (RG-77, RG-78).\n\n**Corrections** (RG-60): a `content_type`, `category_id`, `secondary_category_ids` or\n`tags` set to a value different from the current one adds `content_type`, `category` (for\nthe main category and the others alike) or `tags` to `user_edited`, once; the current value\nsent again records nothing (tags and other categories compared as sets). No reanalysis\noverwrites a correction (RG-61). A content type or category may be a proposed one; choosing\nit does not accept it. Changing the content type keeps the\nfiche with its own template and queues no reanalysis (RG-63): render by\n`fiche.template`. An unknown or deleted content type answers `unknown-content-type`; an\nunknown, deleted or another user's category answers `unknown-category` (RG-90).\n\n**Title** (RG-163, ADR-0060): any live item may have a title of its user, whatever its status\nand its privacy. Each run of whitespace becomes one space, the edges are trimmed; blank or\nlonger than 1,000 characters answers `400 about:blank`. A title different from the current one\nadds `title` to `user_edited`, and `given_title` keeps the one Hippo gave. `null`, or the title\nof `given_title`, puts Hippo's back and takes `title` out of `user_edited`. Neither an\nextraction, an analysis nor a changed note replaces a title of the user; it never leaves for\nthe AI (RG-12).\n\n**Passages** (RG-164, RG-165, ADR-0062): `passage` writes one thing that the user did to one\npassage of the fiche, whole, for any live item, whatever its status and its privacy; `fiche`\nstays the one of Hippo. A record of the same `id` is replaced and goes last; the same one sent\nagain changes nothing. A `changed` that says what Hippo wrote removes this record.\n`removed_passage` removes a record by its `id`, an unknown one changing nothing; with\n`passage` in the same body, it is applied first. The edges of `text` are trimmed, its line\nbreaks kept; `quantity` is put on one line, blank being `null`. A blank or too long text, a\ntext or a quantity given to `removed`, a quantity on anything but an ingredient, and an item\nthat would hold more than 500 records answer `400 about:blank`. A record is never refused for\nthe passage it names: written on a fiche replaced meanwhile, on an unknown passage or on an\nitem without a fiche, it is kept; only a `removed` of another analysis is accepted and not\nkept. Nothing else of the item changes, no analysis is queued, and nothing of a passage ever\nleaves for the AI nor the web (RG-12).\n\n**Categories** (RG-50): `category_id` is the main one; it leaves the others as they are, but\nthe one that becomes the main one. `secondary_category_ids` replaces the others, as a set:\na repeated id counts once, the main one is left out, at any place of the tree. `null` for\n`category_id` takes the item out of every category. Other categories for an item left\nwithout a main one answer `no-main-category`.\n\n**Tags** replace the item's tags by name: each name is normalised as the AI's tags are\n(lower case, no accent, spaces and `_` as dashes, 40 characters at most, RG-58),\nduplicates merged, a name without a live tag of the user creating one. `[]` removes\nevery tag. A name that stays empty or holds another character than unaccented\nlower-case letters, digits and dashes answers `invalid-tag`; more than 5 distinct names\nonce normalised answer `too-many-tags`.\n\n**Annotations and note**: `annotations` and `user_note` are trimmed (RG-09), inner\nwhitespace kept; blank clears them. For a `note` item, `user_note` is its text: blank or\n`null` answers `empty-note` (RG-02). Until the item is first analysed, a new `user_note`\nrecomputes its provisional title as a capture does (RG-26); a link's title never\nfollows its note. Nothing is reanalysed. `user_note_bases` are the notes the change may have\nstarted from, several when the client does not know which of its former changes the server\naccepted: what sharing the link again added since (RG-04) is then kept after the new note,\nand the same body sent twice applies once; a note changed\notherwise since is replaced, or left when `user_note` clears it: the user did not see it.\nWithout `user_note`, empty or longer than 20, they answer `400 about:blank`. A request that\nthe new note no longer makes leaves `requests` when it has no answer; an answer stays until\n`removeRequestAnswer` (RG-158).\n\n**Privacy**: changing the private flag never changes the processing status (RG-14).\nUnchecking private puts an item without fiche back in the analysis queue: an\n`extracted` item that is no longer private is selected by the nightly batch again. An\nanalysed item keeps its fiche and is not reanalysed (reanalysis is asked by hand); a\n`failed` item waits for « Relancer » (RG-35). Checking private keeps the status and the\nfiche, cancels a queued reanalysis, keeps the item from the AI (RG-12), and removes its\nlinks with other items, on both sides; making it public again brings none back by itself\n(RG-144). It also cancels the requests of its note that wait, and takes what its fiche gave\nout of the comparisons of the other items; the answers of its own requests stay (RG-158).\n",
         "tags": [
           "items"
         ],
@@ -336,7 +336,7 @@
             }
           },
           "400": {
-            "description": "`unknown-content-type`, `unknown-category`, `no-main-category`, `invalid-tag`, `too-many-tags`, `empty-note`; `about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, `null` for a member that cannot be cleared, malformed content type key, a category id below 1, more than 50 other categories).",
+            "description": "`unknown-content-type`, `unknown-category`, `no-main-category`, `invalid-tag`, `too-many-tags`, `empty-note`; `about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, `null` for a member that cannot be cleared, malformed content type key, a category id below 1, more than 50 other categories, a passage outside its bounds or one too many).",
             "$ref": "#/components/responses/Problem"
           },
           "401": {
@@ -350,7 +350,7 @@
       "delete": {
         "operationId": "deleteItem",
         "summary": "Delete an item",
-        "description": "Deletes the item for good (RG-79): its fiche, extracted content, note, annotations,\nURL, other categories, tags, images, links with other items, on both sides (RG-144), and\nwhat was found on the web about it (RG-143); only a\ntombstone `{id, deleted_at}` stays for the sync, purged after 30 days. Capturing the same link or replaying the same `client_id` afterwards\ncreates a new item. An item in tonight's batch or under an immediate analysis can be\ndeleted; its result is dropped. Deleting an item already deleted and not purged yet\nanswers `204`, so that a delete replayed by the app's offline queue succeeds; an\nunknown, purged, another user's (RG-90) or malformed `item_id` answers `404`. A `404`\nreplayed from the app's queue drops the entry.\n",
+        "description": "Deletes the item for good (RG-79): its fiche, the passages of its user, extracted content, note, annotations,\nURL, other categories, tags, images, links with other items, on both sides (RG-144), and\nwhat was found on the web about it (RG-143); only a\ntombstone `{id, deleted_at}` stays for the sync, purged after 30 days. Capturing the same link or replaying the same `client_id` afterwards\ncreates a new item. An item in tonight's batch or under an immediate analysis can be\ndeleted; its result is dropped. Deleting an item already deleted and not purged yet\nanswers `204`, so that a delete replayed by the app's offline queue succeeds; an\nunknown, purged, another user's (RG-90) or malformed `item_id` answers `404`. A `404`\nreplayed from the app's queue drops the entry.\n",
         "tags": [
           "items"
         ],
@@ -3446,6 +3446,7 @@
           "note_left_out",
           "note_added",
           "requests",
+          "passages",
           "created_at",
           "updated_at",
           "extracted_at",
@@ -3727,6 +3728,14 @@
               "$ref": "#/components/schemas/NoteRequest"
             }
           },
+          "passages": {
+            "type": "array",
+            "maxItems": 500,
+            "description": "What its user changed, annotated, added and removed in its fiche (RG-164), in the order of the last write of each; empty without any. `fiche` is the one of Hippo, without them.",
+            "items": {
+              "$ref": "#/components/schemas/Passage"
+            }
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -3856,6 +3865,145 @@
           }
         }
       },
+      "PassageChangeKind": {
+        "type": "string",
+        "enum": [
+          "changed",
+          "annotated",
+          "added",
+          "removed"
+        ],
+        "description": "What the user did to a passage of a fiche (RG-164)."
+      },
+      "Passage": {
+        "type": "object",
+        "description": "One thing the user did to one passage of a fiche (RG-164, ADR-0062). It has its place in the fiche while `analyzed_at` is the one of the item and the words of Hippo are still at `path`, or elsewhere in the same list; it is read under « Noté par toi » otherwise (RG-165). Those added after the same passage are read in the order of their `id`, which the client makes between two others when one is added between them: it does not tell when it was written.",
+        "required": [
+          "id",
+          "change",
+          "analyzed_at",
+          "path",
+          "hippo_text",
+          "hippo_quantity",
+          "text",
+          "quantity"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Ulid"
+          },
+          "change": {
+            "$ref": "#/components/schemas/PassageChangeKind"
+          },
+          "analyzed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The `analyzed_at` of the item whose fiche it was written on."
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^[a-z_]+(/[0-9]{1,4}(/(body|note))?)?$",
+            "description": "The passage in this fiche, by its members, counted from 0: `tldr`, `steps/3`, `details/0/body`. For `added`, the one it comes after.",
+            "examples": [
+              "steps/3"
+            ]
+          },
+          "hippo_text": {
+            "type": "string",
+            "maxLength": 50000,
+            "description": "What Hippo had written there, as in the fiche; the name of an ingredient."
+          },
+          "hippo_quantity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50000,
+            "description": "The quantity Hippo had written, as in the fiche, for an ingredient; null otherwise."
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 10000,
+            "description": "The words of the user, never blank; the name of an ingredient. Null for `removed` only."
+          },
+          "quantity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "The quantity the user wrote, on one line, for an ingredient; null otherwise."
+          }
+        }
+      },
+      "PassageChange": {
+        "type": "object",
+        "description": "One thing the user does to one passage of a fiche, written whole (RG-164). `id` is chosen by the client, so that a write sent twice is one.",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "change",
+          "analyzed_at",
+          "path",
+          "hippo_text",
+          "hippo_quantity",
+          "text",
+          "quantity"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Ulid"
+          },
+          "change": {
+            "$ref": "#/components/schemas/PassageChangeKind"
+          },
+          "analyzed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The `analyzed_at` of the item whose fiche it was written on."
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^[a-z_]+(/[0-9]{1,4}(/(body|note))?)?$",
+            "description": "The passage in this fiche, by its members, counted from 0: `tldr`, `steps/3`, `details/0/body`. For `added`, the one it comes after.",
+            "examples": [
+              "steps/3"
+            ]
+          },
+          "hippo_text": {
+            "type": "string",
+            "maxLength": 50000,
+            "description": "What Hippo had written there, as in the fiche; the name of an ingredient."
+          },
+          "hippo_quantity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50000,
+            "description": "The quantity Hippo had written, as in the fiche, for an ingredient; null otherwise."
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 10000,
+            "description": "The words of the user, never blank; the name of an ingredient. Null for `removed` only."
+          },
+          "quantity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "The quantity the user wrote, on one line, for an ingredient; null otherwise."
+          }
+        }
+      },
       "ItemPatch": {
         "type": "object",
         "description": "Fields to change; absent fields stay as they are, `null` clears a nullable field.",
@@ -3926,6 +4074,13 @@
           },
           "is_private": {
             "type": "boolean"
+          },
+          "passage": {
+            "$ref": "#/components/schemas/PassageChange"
+          },
+          "removed_passage": {
+            "description": "The `id` of a record of `passages` to remove, which puts back the text of Hippo or removes what the user added or annotated.",
+            "$ref": "#/components/schemas/Ulid"
           }
         }
       },

@@ -53,8 +53,8 @@ export function Night({
   top,
   room,
   onHeight,
-  ended,
-  onEnd,
+  ending,
+  onEnding,
   ...texts
 }: Props) {
   const { spacing, scheme } = useTheme();
@@ -62,7 +62,7 @@ export function Night({
   const reducedMotion = useReducedMotion();
   const { up, there, falls, reached } = nightfall;
   const { moves } = useAmbient({ covered: !up || covered });
-  const celebrates = useCelebration(reached, ended, onEnd);
+  const celebrates = useCelebration({ reached, up, ending, onEnding });
   // Decided once, as an `Entrance`'s.
   const [fades] = useState(() =>
     reducedMotion && reached ? entranceOf('content', 0, true) : null,

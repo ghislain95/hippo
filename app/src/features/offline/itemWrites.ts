@@ -1,4 +1,5 @@
 import type { Filing } from '@/features/offline/itemCategories';
+import type { Passage } from '@/features/offline/passages';
 import { analysisDateOf, keptPlace } from '@/features/offline/queries';
 import type { NoteChange } from '@/features/offline/queue/WriteQueue';
 import type { KeptPlace } from '@/features/offline/reading';
@@ -24,6 +25,13 @@ export type ItemWrites = {
    * The title of the user, neither blank nor too long (`isTitle`); null puts Hippo's back (RG-163).
    */
   setTitle(itemId: string, title: string | null): Promise<void>;
+  /**
+   * One thing the user does to one passage of the fiche, whole (RG-164): the one of the same id is
+   * replaced. Its text is neither blank nor too long: the caller sees to it.
+   */
+  setPassage(itemId: string, passage: Passage): Promise<void>;
+  /** « Remettre », or what the user annotated or added taken away, by the id of its record. */
+  removePassage(itemId: string, passageId: string): Promise<void>;
   /** Every category of the item, always together (RG-50); no main one moves it to À trier. */
   setFiling(itemId: string, filing: Filing): Promise<void>;
   setContentType(itemId: string, key: string): Promise<void>;
@@ -94,6 +102,10 @@ export function createItemWrites(engine: SyncEngine): ItemWrites {
       engine.writeItem(itemId, (queue, ms) => queue.setUserNote(itemId, change, ms), notified),
     setTitle: (itemId, title) =>
       engine.writeItem(itemId, (queue, ms) => queue.setTitle(itemId, title, ms), notified),
+    setPassage: (itemId, passage) =>
+      engine.writeItem(itemId, (queue, ms) => queue.setPassage(itemId, passage, ms), notified),
+    removePassage: (itemId, passageId) =>
+      engine.writeItem(itemId, (queue, ms) => queue.removePassage(itemId, passageId, ms), notified),
     setFiling: (itemId, filing) =>
       engine.writeItem(itemId, (queue, ms) => queue.setFiling(itemId, filing, ms), notified),
     setContentType: (itemId, key) =>

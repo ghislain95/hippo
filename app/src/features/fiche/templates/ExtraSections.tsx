@@ -15,7 +15,12 @@ export function ExtraSections({ sections = [] }: Props) {
   return (
     <>
       {sections.map((section, index) => (
-        <FicheSection key={index} id={`extra:${index}`} section={section} />
+        <FicheSection
+          key={index}
+          id={`extra:${index}`}
+          at={`extra_sections/${index}/body`}
+          section={section}
+        />
       ))}
     </>
   );

@@ -11,6 +11,7 @@ const recipe = (steps: readonly string[], ingredients = recipeExample().ingredie
   recipePages({
     ingredients,
     steps,
+    stepKeys: steps.map((_, index) => `steps/${index}`),
     portions: { written: null, servings: null, chosen: 1 },
     onPortions: () => undefined,
     factor: 1,

@@ -6,6 +6,7 @@ import { coverOf } from '@/features/covers/coverOf';
 import { outlineOf } from '@/features/fiche/templates/outline';
 import { templateFor } from '@/features/fiche/templates/templateFor';
 import { noticeTexts } from '@/features/fiche/texts';
+import { shownFiche } from '@/features/offline/passages';
 import type { ReviewEntry } from '@/features/offline/queries';
 import { useFicheEntry } from '@/features/offline/useFicheEntry';
 import { Badge } from '@/ui/Badge';
@@ -56,7 +57,7 @@ export function ReviewCard({ entry: now, actions, takesFocus, place, marked }: P
   const entry = useLastHeld(now, now.copied !== null);
   const { summary } = entry;
   const { answered, value } = useFicheEntry(summary.id);
-  const fiche = answered ? value?.item.fiche : undefined;
+  const fiche = answered && value ? shownFiche(value.item).fiche : undefined;
   const outline = useLastHeld(
     useMemo(() => outlineOf(templateFor(fiche)), [fiche]),
     answered && value !== null,

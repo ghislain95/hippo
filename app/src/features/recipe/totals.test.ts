@@ -131,6 +131,42 @@ describe('What is bought whole is rounded up', () => {
   });
 });
 
+describe('A pound or an ounce is weighed, never bought whole', () => {
+  test.each([
+    [[['1/2 lb', 1]], '1/2 lb'],
+    [[['1 1/2 lb', 1]], '1 1/2 lb'],
+    [[['1/2 lbs', 1]], '1/2 lbs'],
+    [[['1 lb', 1.5]], '1 ½ lb'],
+    [[['3 oz', 0.5]], '1 ½ oz'],
+    [[['1 à 2 lb', 0.5]], '½ à 1 lb'],
+    [
+      [
+        ['1/2 lb', 1],
+        ['1/2 lb', 1],
+      ],
+      '1 lb',
+    ],
+    [
+      [
+        ['1/2 lb', 1],
+        ['1 lb', 1],
+      ],
+      '1 ½ lb',
+    ],
+    [[['8 oz', 2]], '16 oz'],
+    [
+      [
+        ['8 oz', 1],
+        ['8 oz', 1],
+      ],
+      '16 oz',
+    ],
+  ] as const)('%j is %s', (shares, total) => {
+    expect(toBuy(...shares)).toBe(total);
+    expect(exact(...shares)).toBe(total);
+  });
+});
+
 describe('More is needed when what is bought grows', () => {
   test.each([
     [['200 g', 1], ['200 g', 1.5], true],
@@ -141,6 +177,7 @@ describe('More is needed when what is bought grows', () => {
     // 3,75 then 3,9 eggs are four to buy.
     [['3', 1.25], ['3', 1.3], false],
     [['3', 1], ['3', 1.25], true],
+    [['1/2 lb', 1], ['1/2 lb', 1.5], true],
     [['une pincée', 1], ['une pincée', 3], false],
     [['200 g', 1], ['3', 1], false],
   ] as const)('%j then %j: %s', (before, after, more) => {

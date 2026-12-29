@@ -9,11 +9,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/ghislain95/hippo/backend/internal/analysis"
 	"github.com/ghislain95/hippo/backend/internal/analysis/prompt"
 	"github.com/ghislain95/hippo/backend/internal/analysis/schema"
 	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/classification"
+	"github.com/ghislain95/hippo/backend/internal/fiche"
 	"github.com/ghislain95/hippo/backend/internal/naming"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
@@ -274,16 +274,16 @@ func (f *filer) file(ctx context.Context, title string, in store.CategoryChoice,
 			return err
 		}
 	}
-	fiche, err := json.Marshal(map[string]any{"template": capture.KindNote, "idea": title, "key_points": []string{}, "leads": []string{}})
+	raw, err := json.Marshal(map[string]any{"template": capture.KindNote, "idea": title, "key_points": []string{}, "leads": []string{}})
 	if err != nil {
 		return err
 	}
-	text, err := analysis.SearchText(fiche)
+	text, err := fiche.SearchText(raw)
 	if err != nil {
 		return err
 	}
 	written, err := f.store.WriteCallAnalysis(ctx, f.userID, id, f.provenance, store.Analysis{
-		Type: store.TypeChoice{Key: capture.KindNote}, Template: capture.KindNote, Category: in, Title: title, FicheJSON: fiche, SearchText: text,
+		Type: store.TypeChoice{Key: capture.KindNote}, Template: capture.KindNote, Category: in, Title: title, FicheJSON: raw, SearchText: text,
 		Language: "fr", Freshness: "timeless", ContentOK: true, SchemaVersion: f.version,
 	})
 	if err != nil {

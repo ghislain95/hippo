@@ -34,3 +34,11 @@ export function createLive<T>(initial: T): Live<T> {
 export function useLive<T>(live: Live<T>): T {
   return useSyncExternalStore(live.subscribe, live.get);
 }
+
+/** What `select` reads of it: what is drawn stays as it is while that does not change, whatever else does. */
+export function useLiveOf<T, V extends string | number | boolean | null>(
+  live: Live<T>,
+  select: (value: T) => V,
+): V {
+  return useSyncExternalStore(live.subscribe, () => select(live.get()));
+}

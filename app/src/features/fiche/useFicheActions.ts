@@ -24,6 +24,7 @@ import {
   analyzeConfirmation,
   deleteConfirmation,
   firstAnalysisConfirmation,
+  goingDownText,
 } from './texts';
 
 /** Every network action of the fiche runs under this key: one at a time, with the management writes. */
@@ -55,14 +56,15 @@ export type FicheActions = {
   /** The network action of the item waiting for its answer, asked here or from its sheet. */
   pending: NetworkAction | null;
   retry: () => void;
-  analyze: () => void;
+  /** `mine`: how many passages of the user leave the fiche with it, which its question says (RG-165). */
+  analyze: (mine: number) => void;
   /** The same for an item without a fiche to replace. */
   analyzeFirst: () => void;
   /**
    * To call before a changed note is written; what it answers offers a new analysis, once the
    * note is kept. Nothing leaves unless he chooses to (RG-63).
    */
-  offerAnalysis: () => () => void;
+  offerAnalysis: (mine: number) => () => void;
   delete: () => void;
 };
 
@@ -176,12 +178,16 @@ export function useFicheActions(itemId: string, onDeleted: () => void): FicheAct
     return {
       pending,
       retry: () => void send(asked('retry')),
-      analyze: () => void confirmed('analyze', analyzeConfirmation),
+      analyze: (mine) =>
+        void confirmed('analyze', {
+          ...analyzeConfirmation,
+          message: analyzeConfirmation.message + goingDownText(mine),
+        }),
       analyzeFirst: () => void confirmed('analyze', firstAnalysisConfirmation),
-      offerAnalysis: () => {
+      offerAnalysis: (mine) => {
         const refusedBefore = writes.refusedChanges(itemId);
         const offer = async () => {
-          const action = await askNewAnalysis();
+          const action = await askNewAnalysis(mine);
           if (action === null) {
             return;
           }

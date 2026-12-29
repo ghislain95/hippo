@@ -1,6 +1,7 @@
 // The « Sommaire » of a fiche (RG-149, fiche-redesign design D1, D5): what it lists, where a part is
 // gone to, and which one the reader is at. Pure.
 import type { components } from '@/api/schema.gen';
+import { shownFiche } from '@/features/offline/passages';
 
 import type { Place } from './Anchor';
 import { outlineOf, type OutlineEntry } from './templates/outline';
@@ -75,9 +76,12 @@ const BELOW: readonly { key: string; titleIn: (below: Below) => string | null }[
 
 export type Contents = { sections: OutlineEntry[]; below: OutlineEntry[] };
 
-/** The titled sections the fiche of an item shows, then what is below it, in the screen's order. */
+/** The titled sections the fiche of an item shows, as its user changed it, then what is below it, in the screen's order. */
 export function contentsOf(item: Item, added: Added): Contents {
-  return { sections: outlineOf(templateFor(item.fiche)).sections, below: belowOf(item, added) };
+  return {
+    sections: outlineOf(templateFor(shownFiche(item).fiche)).sections,
+    below: belowOf(item, added),
+  };
 }
 
 /** What is present below the template, in the order of the screen. */

@@ -620,18 +620,14 @@ Demandé par Ghislain le 26 décembre 2026 : une publication Reddit partagée ne
 - L'aperçu fait par l'iPhone au partage est montré dans la fiche et lu par l'IA, jamais pour un élément privé (RG-12) : change `link-preview`. Trois essais payants, 0,05 $ en tout.
 - Une demande écrite dans la note (« cherche… », « compare… ») est suivie pour une publication qui a un aperçu, comme pour une photo (RG-158, décidé par Ghislain le 26 décembre 2026) : change `preview-note-requests`.
 
-### E7-08 — Personnaliser une fiche · à estimer
+### E7-08 — Personnaliser une fiche · L
 
 RG-03 · RG-41 · RG-44 · RG-60 · RG-63 · RG-78 · RG-102 · RG-145 · RG-163 · [ADR-0060](adr/0060-ecrire-par-dessus-l-ia.md)
 
 Idée de Ghislain, 26 décembre 2026 : modifier une fiche, modifier son titre, l'annoter, et plus largement personnaliser ce que l'IA a écrit. Cadré avec lui le 28 décembre 2026, en deux livraisons. Le texte de Hippo est toujours gardé et peut être remis ; ce que l'utilisateur écrit ne part jamais à l'IA.
 
 1. **Le titre** : ✅ 28 décembre 2026, change `item-title` ([archive](../openspec/changes/archive/2026-12-28-item-title/proposal.md)). Le NAS se met à jour d’abord, puis l’appli se réinstalle.
-2. **Les passages** : reste à faire, dans un second change, sur les mêmes composants. Modifier, annoter, ajouter, retirer. Décidé par Ghislain le 28 décembre 2026 :
-   - toucher un passage le soulève ;
-   - un bouton remet le texte de Hippo ;
-   - après une réanalyse, les ajouts descendent dans « Noté par toi » ;
-   - une annotation est dépliée sous son passage.
+2. **Les passages** : ✅ 29 décembre 2026, change `fiche-passages` ([archive](../openspec/changes/archive/2026-12-29-fiche-passages/proposal.md)). Toucher un passage le soulève : le modifier, l'annoter, en ajouter un après, le retirer. « Remettre » rend le texte de Hippo, une annotation est dépliée sous son passage, et après une réanalyse ce que l'utilisateur a écrit descend dans « Noté par toi ». Décidé par Ghislain le 28 décembre 2026. Le NAS se met à jour d'abord, puis l'appli se réinstalle : un ancien serveur refuse la modification, et l'appli le dit.
 
 Déjà possible avant cette story : corriger le type, les catégories et les tags (RG-60), écrire des annotations (RG-78).
 
@@ -719,6 +715,8 @@ Validée par Ghislain sur maquette le 22 décembre 2026. La direction artistique
 | E10-20 | Deuxième livraison : choisir plusieurs catégories et en créer une se voit dans « Corriger », une seule carte pour créer, modifier et déplacer une catégorie, avec l'arbre dedans, et un « + » dans la Bibliothèque (RG-50, RG-51, RG-59, RG-74) | `category-card` | ✅ 28 décembre 2026 ([archive](../openspec/changes/archive/2026-12-28-category-card/proposal.md)) |
 | E10-21 | Troisième livraison : le reste de l'audit des signes et des gestes (un « + » sur « Types » et « Ta veille », un menu ⋯ pour les types et les tags, où tout passe par l'appui long, le même menu sur les lignes de la Bibliothèque, l'horloge gardée pour ce qui attend) | `signs-and-gestures` | ✅ 28 décembre 2026 ([archive](../openspec/changes/archive/2026-12-28-signs-and-gestures/proposal.md)) |
 | E10-22 | La fin d'une fiche, retours d'usage de Ghislain du 28 décembre 2026 : « J'ai lu » toujours à portée du pouce, la mascotte qui reste les yeux au ras de la barre, « Et maintenant ? » avec la prochaine fiche à lire, le trait sous les titres en vaguelettes, dessiné plus lentement et fini par un point (RG-75, RG-162) | `fiche-end` | ✅ 28 décembre 2026 ([archive](../openspec/changes/archive/2026-12-28-fiche-end/proposal.md)) |
+| E10-23 | Retours d'usage de Ghislain du 29 décembre 2026 : le trait sous les titres d'une fiche se tire et se reprend à chaque passage, même dans une fiche déjà lue ou rouverte à sa place, et « Plus tard » est un quart plus court dans la revue (RG-75, RG-148) | `living-strokes` | ✅ 29 décembre 2026 ([archive](../openspec/changes/archive/2026-12-29-living-strokes/proposal.md)) |
+| E10-24 | Retours d'usage de Ghislain du 29 décembre 2026, « Vérifie toutes les animations partout » : les boutons de « Pas à pas » pressés vite mènent à la bonne page, le trait d'une étape se tire à chaque passage, la fin de la revue joue son entrée quand on la voit, une ligne rattrapée en sortant ne fait plus son action, une barre ne remonte plus quand « Réduire les animations » s'éteint (RG-71, RG-134, RG-148, RG-150) | `steady-motion` | ✅ 29 décembre 2026 ([archive](../openspec/changes/archive/2026-12-29-steady-motion/proposal.md)) |
 
 ---
 

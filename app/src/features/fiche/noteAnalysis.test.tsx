@@ -4,7 +4,7 @@
 import { act, fireEvent, screen } from 'expo-router/testing-library';
 
 import { anAnalysedItem, genericExample, openFiche } from '@/features/fiche/__fixtures__/fiche';
-import { anItem, lastPage, type Item } from '@/features/offline/__fixtures__/builders';
+import { anItem, aPassage, lastPage, type Item } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { captureConsole } from '@/testing/captureConsole';
@@ -99,6 +99,16 @@ describe('A changed note offers a new analysis, and starts none', () => {
 
     expect(received(app)).toEqual([NOTE, `${item.id}/retry`]);
     expect(titles()).toEqual([QUESTION]);
+  });
+
+  test('its question says what the user wrote that goes down', async () => {
+    const item = aLink();
+    const summary = { path: 'summary', text: (item.fiche as { summary: string }).summary };
+    await opened({ ...item, passages: [aPassage(item, summary, 'Autrement.')] });
+    await change('cherche le prix');
+    expect(alertsShown()[0]!.message).toMatch(
+      /au début\. Ton passage descend dans «\sNoté par toi\s»\.$/,
+    );
   });
 
   test('Maintenant analyses at once without a second question', async () => {

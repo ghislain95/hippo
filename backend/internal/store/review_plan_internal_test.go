@@ -37,8 +37,8 @@ func TestReviewColumns(t *testing.T) {
 	t.Parallel()
 	want := strings.NewReplacer("i.user_note", "NULL", "i.annotations", "NULL", "i.fiche_json", "NULL", "i.transcript", "NULL",
 		"i.screen_text", "NULL", "i.screen_shown", "NULL", "i.web_supplement", "NULL", "i.web_searched_at", "NULL",
-		"i.note_left_out", "NULL", "i.note_added", "NULL", "i.given_title", "NULL").Replace(itemColumns)
-	if reviewColumns != want || strings.Count(want, "NULL") != 11 {
+		"i.note_left_out", "NULL", "i.note_added", "NULL", "i.given_title", "NULL", "i.passages", "NULL").Replace(itemColumns)
+	if reviewColumns != want || strings.Count(want, "NULL") != 12 {
 		t.Errorf("reviewColumns = %s\nwant %s", reviewColumns, want)
 	}
 }

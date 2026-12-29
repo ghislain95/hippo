@@ -1,12 +1,13 @@
 import type { components } from '@/api/schema.gen';
 import { cleanTitle, isTitle, MAX_TITLE_LENGTH } from '@/features/offline/titleText';
+import { ThemedText } from '@/ui/ThemedText';
 import { useTitleStyle } from '@/ui/Title';
 
 import { PassageLayer, type PassageWords } from './editing/PassageLayer';
 import type { Lift, Lifted } from './editing/useLift';
 import { useItemTitleSize } from './ItemTitle';
 import type { Live } from './live';
-import { titleTexts } from './texts';
+import { passageTexts, titleTexts } from './texts';
 import { hippoTitleOf } from './titleWrites';
 import type { TitleWriting } from './useTitleChange';
 
@@ -23,6 +24,8 @@ type Props = {
   mascotWaits: Live<boolean>;
 };
 
+const read = ([title = '']: readonly string[]) => title;
+
 /** The title of an item, lifted from its fiche then written (RG-163, item-title design D6, D7). */
 export function TitleLayer({ item, change, lift, ...layer }: Props) {
   const style = useTitleStyle(useItemTitleSize());
@@ -31,16 +34,22 @@ export function TitleLayer({ item, change, lift, ...layer }: Props) {
     <PassageLayer
       {...layer}
       lift={lift}
-      text={item.title}
-      style={style}
-      label={titleTexts.field}
-      words={words}
+      values={[item.title]}
+      heading
+      draw={(values) => <ThemedText style={style}>{read(values)}</ThemedText>}
+      read={read}
+      fields={[{ label: titleTexts.field, words, style, returns: 'keeps' }]}
       former={
         given === null
           ? null
-          : { title: titleTexts.hippoWrote, text: given, onPutBack: change.putBack }
+          : {
+              title: passageTexts.hippoWrote,
+              text: given,
+              values: [given],
+              onPutBack: change.putBack,
+            }
       }
-      onKeep={change.keep}
+      onKeep={(values) => change.keep(read(values))}
     />
   );
 }

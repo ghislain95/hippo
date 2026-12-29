@@ -5,7 +5,7 @@ type Frame = { object: boolean; key: string | null };
  * one per line, except the root member `template` and a member `language` of a nested object
  * (a code block's language); keys, numbers, booleans and null are left out.
  *
- * Mirrors `analysis.SearchText` (backend/internal/analysis/searchtext.go): a change there must be
+ * Mirrors `fiche.SearchText` (backend/internal/fiche/text.go): a change there must be
  * made here too.
  */
 export function searchText(fiche: unknown): string {

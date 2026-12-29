@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ViewProps } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { type CSSAnimationProperties } from 'react-native-reanimated';
 
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
@@ -19,6 +19,10 @@ type Props = ViewProps & {
 export function Rise({ from, style, ...props }: Props) {
   const reducedMotion = useReducedMotion();
   // Decided once: another animation given later would play again.
-  const [rising] = useState(() => riseOf(from));
-  return <Animated.View {...props} style={[style, reducedMotion ? null : rising]} />;
+  const [rising, setRising] = useState<CSSAnimationProperties | null>(() => riseOf(from));
+  if (reducedMotion && rising !== null) {
+    // For good: the end of the setting brings nothing over the page.
+    setRising(null);
+  }
+  return <Animated.View {...props} style={[style, rising]} />;
 }

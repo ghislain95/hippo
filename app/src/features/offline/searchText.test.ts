@@ -9,7 +9,7 @@ import tutorial from '../../../../docs/prompt/schemas/examples/tutorial.json';
 
 import { searchText } from './searchText';
 
-// The cases of backend/internal/analysis/searchtext_test.go (TestSearchText), as is.
+// The cases of backend/internal/fiche/text_test.go (TestSearchText), as is.
 describe('searchText mirrors the server', () => {
   test.each([
     [

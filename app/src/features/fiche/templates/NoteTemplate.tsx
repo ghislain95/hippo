@@ -2,8 +2,7 @@ import type { components } from '@/api/schema.gen';
 
 import { templateTexts } from '../texts';
 import { Lead } from './Lead';
-import { Part } from './Part';
-import { TextList } from './TextList';
+import { ListPart } from './TextPart';
 
 type Fiche = components['schemas']['FicheNote'];
 
@@ -14,17 +13,9 @@ type Fiche = components['schemas']['FicheNote'];
 export function NoteTemplate({ fiche }: { fiche: Fiche }) {
   return (
     <>
-      <Lead title={templateTexts.idea} text={fiche.idea} />
-      {fiche.key_points.length === 0 ? null : (
-        <Part id="key_points" title={templateTexts.keyPoints}>
-          <TextList items={fiche.key_points} />
-        </Part>
-      )}
-      {fiche.leads.length === 0 ? null : (
-        <Part id="leads" title={templateTexts.leads}>
-          <TextList items={fiche.leads} />
-        </Part>
-      )}
+      <Lead title={templateTexts.idea} at="idea" text={fiche.idea} />
+      <ListPart at="key_points" title={templateTexts.keyPoints} items={fiche.key_points} />
+      <ListPart at="leads" title={templateTexts.leads} items={fiche.leads} />
     </>
   );
 }

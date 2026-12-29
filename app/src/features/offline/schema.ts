@@ -4,7 +4,7 @@ import { sha256Hex } from '@/features/offline/sha256';
 import { indexedFiche } from '@/features/offline/webSupplement';
 
 /** The schema version of the copy this build creates (`PRAGMA user_version`, design D3). */
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 /** The live copy's tables, or the next copy's a full sync fills (design D8). */
 export type CopyTarget = 'live' | 'next';
@@ -193,6 +193,23 @@ async function indexAskedSentences(tx: CacheExecutor, target: CopyTarget): Promi
 }
 
 /**
+ * Indexes again the items of a target whose user did something to a passage (fiche-passages design D8),
+ * as `indexWebSupplements` does those that hold a supplement.
+ */
+async function indexPassages(tx: CacheExecutor, target: CopyTarget): Promise<void> {
+  const { items, fts } = tablesOf(target);
+  const rows = await tx.all<{ key: number; item: string }>(
+    `SELECT key, item FROM ${items} WHERE json_type(item, '$.passages[0]') = 'object'`,
+  );
+  for (const { key, item } of rows) {
+    await tx.run(`UPDATE ${fts} SET fiche = ? WHERE rowid = ?`, [
+      indexedFiche(JSON.parse(item) as components['schemas']['Item']),
+      key,
+    ]);
+  }
+}
+
+/**
  * The migrations, in order: entry n brings a copy from version n to n + 1. A later version adds
  * an entry, it never edits one (design D4). Exported for the migration tests only.
  */
@@ -345,6 +362,14 @@ export const MIGRATIONS: readonly ((tx: CacheExecutor) => Promise<void>)[] = [
     await indexAskedSentences(tx, 'live');
     if (await hasTable(tx, tablesOf('next').items)) {
       await indexAskedSentences(tx, 'next');
+    }
+  },
+  // Entry 15 (fiche-passages design D8): the version of the user is searched. Same reason as entry 13:
+  // an older app stored the passages a newer server sent and indexed the fiche of Hippo.
+  async (tx) => {
+    await indexPassages(tx, 'live');
+    if (await hasTable(tx, tablesOf('next').items)) {
+      await indexPassages(tx, 'next');
     }
   },
 ];

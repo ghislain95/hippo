@@ -1,4 +1,4 @@
-import { ulid } from '@/features/offline/queue/ulid';
+import { newUlid } from '@/features/offline/queue/newUlid';
 
 /** In memory: an app ended before its answer is shown loses the name, and the hundred (D3). */
 let kept: string | null = null;
@@ -9,7 +9,7 @@ let kept: string | null = null;
  * lost, or came once the review was left, is shown at the next try.
  */
 export function completionName(): string {
-  kept ??= ulid(Date.now(), randomHex());
+  kept ??= newUlid();
   return kept;
 }
 
@@ -17,7 +17,3 @@ export function completionName(): string {
 export function dropCompletionName(): void {
   kept = null;
 }
-
-/** Eighty bits, enough to tell two iPhones apart: nothing is protected by them. */
-const randomHex = () =>
-  Array.from({ length: 20 }, () => Math.floor(Math.random() * 16).toString(16)).join('');

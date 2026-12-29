@@ -75,6 +75,8 @@ export function useSwipe(options: Options): Swipe {
   const moved = useRef(0);
   /** The finger is beyond the third: a release would do the action. */
   const beyond = useRef(false);
+  /** The movement of the row, let go: what follows it is not done once the finger took the row again. */
+  const way = useRef<object | null>(null);
   /** The scroll of the screen is stopped by this row: it must be given back, whatever happens. */
   const [holding] = useState(createHolding);
 
@@ -93,6 +95,8 @@ export function useSwipe(options: Options): Swipe {
 
   const settle = useCallback(
     (to: number, then?: () => void) => {
+      const own = {};
+      way.current = own;
       if (latest.current.reducedMotion) {
         offset.stopAnimation();
         offset.setValue(to);
@@ -103,7 +107,8 @@ export function useSwipe(options: Options): Swipe {
         to === 0
           ? Animated.spring(offset, { toValue: 0, useNativeDriver: true, bounciness: 0 })
           : Animated.timing(offset, { toValue: to, duration: LEAVE_MS, useNativeDriver: true });
-      animation.start(() => then?.());
+      // Whether it finished says nothing: a row taken off the screen stops it too, and still does its action.
+      animation.start(() => (way.current === own ? then?.() : undefined));
     },
     [offset],
   );
@@ -159,6 +164,8 @@ export function useSwipe(options: Options): Swipe {
   };
 
   const onResponderGrant = ({ nativeEvent }: GestureResponderEvent) => {
+    // Before the movement is stopped, which ends it.
+    way.current = null;
     offset.stopAnimation();
     holding.take();
     lock(true);
@@ -183,9 +190,10 @@ export function useSwipe(options: Options): Swipe {
       );
     if (latest.current.leaves(swiped)) {
       settle(dx > 0 ? width : -width, () => {
+        const out = way.current;
         void act().then((done) => {
-          // Left in place: it comes back.
-          if (!done) {
+          // Left in place: it comes back, unless the finger took it again meanwhile.
+          if (!done && way.current === out) {
             settle(0, () => setSide(null));
           }
         });

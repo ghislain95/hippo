@@ -11,6 +11,7 @@ import (
 
 	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
 	"github.com/ghislain95/hippo/backend/internal/analysis/schema"
+	"github.com/ghislain95/hippo/backend/internal/fiche"
 	"github.com/ghislain95/hippo/backend/internal/naming"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
@@ -628,26 +629,26 @@ func (p *Pass) typed(input json.RawMessage, tags []string) (store.Analysis, bool
 	if err := json.Unmarshal(input, &in); err != nil {
 		return store.Analysis{}, false
 	}
-	var fiche bytes.Buffer
-	if err := json.Compact(&fiche, in.Fiche); err != nil {
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, in.Fiche); err != nil {
 		return store.Analysis{}, false
 	}
 	var head struct {
 		Template string `json:"template"`
 	}
-	if err := json.Unmarshal(fiche.Bytes(), &head); err != nil {
+	if err := json.Unmarshal(compact.Bytes(), &head); err != nil {
 		return store.Analysis{}, false
 	}
 	version, ok := p.validator.FicheVersion(head.Template)
 	if !ok {
 		return store.Analysis{}, false
 	}
-	text, err := SearchText(fiche.Bytes())
+	text, err := fiche.SearchText(compact.Bytes())
 	if err != nil {
 		return store.Analysis{}, false
 	}
 	a := store.Analysis{
-		Template: head.Template, Tags: tags, Title: in.Title, FicheJSON: fiche.Bytes(), SearchText: text,
+		Template: head.Template, Tags: tags, Title: in.Title, FicheJSON: compact.Bytes(), SearchText: text,
 		Language: in.Language, Freshness: in.Freshness, ContentOK: in.ContentOK, ContentIssue: in.ContentIssue,
 		SchemaVersion: version, Subjects: subjects(in.Subjects), WebQuestion: in.WebQuestion,
 		NoteLeftOut: written(in.NoteLeftOut), NoteAdded: written(in.NoteAdded), Asks: asksOf(in.NoteSearch, in.NoteCompare),

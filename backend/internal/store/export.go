@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+
+	"github.com/ghislain95/hippo/backend/internal/fiche"
 )
 
 // ExportCursor is the place of the last item of an export page, in ascending (created_at, id)
@@ -53,6 +55,9 @@ type ExportItem struct {
 	// NoteLeftOut is what its capture note left out of its fiche, NoteAdded what it adds (RG-155), nil for
 	// nothing.
 	NoteLeftOut, NoteAdded *string
+	// Passages are what its user did to the passages of its fiche, FicheJSON being the one of Hippo (RG-164);
+	// nil without any.
+	Passages []fiche.Passage
 }
 
 // ExportLink is a link of an exported item, with the title of the other item.
@@ -105,7 +110,7 @@ func exportItems(ctx context.Context, db querier, userID string, after ExportCur
 	rows, err := db.QueryContext(ctx,
 		`SELECT i.id, i.kind, i.title, i.url, i.user_note, i.annotations, i.is_private, ct.key, ct.name,
 		        i.category_id, i.created_at, i.updated_at, i.analyzed_at, i.fiche_json, i.web_supplement, i.web_searched_at,
-		        i.note_left_out, i.note_added
+		        i.note_left_out, i.note_added, i.passages
 		 FROM items i LEFT JOIN content_types ct ON ct.id = i.type_id
 		 WHERE i.user_id = ? AND i.deleted_at IS NULL AND (i.created_at, i.id) > (?, ?)
 		 ORDER BY i.created_at, i.id LIMIT ?`, userID, after.CreatedAt, after.ID, limit)
@@ -129,17 +134,18 @@ func exportItems(ctx context.Context, db querier, userID string, after ExportCur
 
 func scanExportItem(scan func(dest ...any) error) (ExportItem, error) {
 	var (
-		item                                 ExportItem
-		url, userNote, annotations           sql.Null[string]
-		typeKey, typeName, fiche, analyzedAt sql.Null[string]
-		supplement, searchedAt               sql.Null[string]
-		noteLeftOut, noteAdded               sql.Null[string]
-		categoryID                           sql.Null[int64]
-		createdAt, updatedAt                 string
+		item                          ExportItem
+		url, userNote, annotations    sql.Null[string]
+		typeKey, typeName, analyzedAt sql.Null[string]
+		ficheJSON, passages           sql.Null[string]
+		supplement, searchedAt        sql.Null[string]
+		noteLeftOut, noteAdded        sql.Null[string]
+		categoryID                    sql.Null[int64]
+		createdAt, updatedAt          string
 	)
 	if err := scan(&item.ID, &item.Kind, &item.Title, &url, &userNote, &annotations, &item.IsPrivate,
-		&typeKey, &typeName, &categoryID, &createdAt, &updatedAt, &analyzedAt, &fiche, &supplement, &searchedAt,
-		&noteLeftOut, &noteAdded); err != nil {
+		&typeKey, &typeName, &categoryID, &createdAt, &updatedAt, &analyzedAt, &ficheJSON, &supplement, &searchedAt,
+		&noteLeftOut, &noteAdded, &passages); err != nil {
 		return ExportItem{}, fmt.Errorf("export page: %w", err)
 	}
 	item.URL, item.UserNote, item.Annotations = ptr(url), ptr(userNote), ptr(annotations)
@@ -149,8 +155,8 @@ func scanExportItem(scan func(dest ...any) error) (ExportItem, error) {
 		// A merged type keeps its key and an empty name (manage-types-and-tags design D2).
 		item.TypeName = nil
 	}
-	if fiche.Valid {
-		item.FicheJSON = json.RawMessage(fiche.V)
+	if ficheJSON.Valid {
+		item.FicheJSON = json.RawMessage(ficheJSON.V)
 	}
 	var err error
 	if item.CreatedAt, err = parseTime(createdAt); err != nil {
@@ -165,6 +171,9 @@ func scanExportItem(scan func(dest ...any) error) (ExportItem, error) {
 			return ExportItem{}, fmt.Errorf("export item %s: analyzed_at: %w", item.ID, err)
 		}
 		item.AnalyzedAt = &parsed
+	}
+	if item.Passages, err = readPassages(passages); err != nil {
+		return ExportItem{}, fmt.Errorf("export item %s: %w", item.ID, err)
 	}
 	if item.WebSupplement, err = readSupplement(supplement, searchedAt); err != nil {
 		return ExportItem{}, fmt.Errorf("export item %s: %w", item.ID, err)

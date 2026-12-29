@@ -49,14 +49,14 @@ type section struct {
 // the heading of the member, one a line, as the app and the export show the lines of a section. Every
 // text is kept word for word.
 func sectionsOf(m member) ([]section, error) {
-	heading, known := sectionHeadings[m.key]
+	heading, known := sectionHeadings[m.Key]
 	if !known {
 		return nil, nil
 	}
 	var entries []json.RawMessage // decoded into a new slice: Unmarshal writes over the entries of another
-	if list := bytes.HasPrefix(m.value, []byte("[")); !list {
-		entries = append(entries, m.value)
-	} else if err := json.Unmarshal(m.value, &entries); err != nil {
+	if list := bytes.HasPrefix(m.Value, []byte("[")); !list {
+		entries = append(entries, m.Value)
+	} else if err := json.Unmarshal(m.Value, &entries); err != nil {
 		return nil, err
 	}
 	var (
@@ -73,7 +73,7 @@ func sectionsOf(m member) ([]section, error) {
 			if strings.TrimSpace(text) != "" {
 				texts = append(texts, text)
 			}
-		case bytes.HasPrefix(entry, []byte("{")) && len(m.value) > len(entry):
+		case bytes.HasPrefix(entry, []byte("{")) && len(m.Value) > len(entry):
 			s, ok, err := readSection(entry)
 			if err != nil || !ok {
 				return nil, err
@@ -110,17 +110,17 @@ func readSection(raw json.RawMessage) (section, bool, error) {
 	texts := map[string]string{}
 	for _, m := range members {
 		var text string
-		switch m.key {
+		switch m.Key {
 		case "code":
 			continue
 		case "heading", "body":
-			if !bytes.HasPrefix(m.value, []byte(`"`)) {
+			if !bytes.HasPrefix(m.Value, []byte(`"`)) {
 				return section{}, false, nil
 			}
-			if err := json.Unmarshal(m.value, &text); err != nil {
+			if err := json.Unmarshal(m.Value, &text); err != nil {
 				return section{}, false, err
 			}
-			texts[m.key] = strings.TrimSpace(text)
+			texts[m.Key] = strings.TrimSpace(text)
 		default:
 			return section{}, false, nil
 		}
@@ -138,12 +138,12 @@ func (t *tree) withSections(nodes []*node, fiche, moved []member) ([]member, boo
 		return nil, false, nil // tech_article and generic have sections of their own
 	}
 	var raws []json.RawMessage
-	at := slices.IndexFunc(fiche, func(m member) bool { return m.key == extraSections })
+	at := slices.IndexFunc(fiche, func(m member) bool { return m.Key == extraSections })
 	if at >= 0 {
-		if !bytes.HasPrefix(fiche[at].value, []byte("[")) {
+		if !bytes.HasPrefix(fiche[at].Value, []byte("[")) {
 			return nil, false, nil // for Validate
 		}
-		if err := json.Unmarshal(fiche[at].value, &raws); err != nil {
+		if err := json.Unmarshal(fiche[at].Value, &raws); err != nil {
 			return nil, false, err
 		}
 	}
@@ -178,8 +178,8 @@ func (t *tree) withSections(nodes []*node, fiche, moved []member) ([]member, boo
 	}
 	fiche = slices.Clone(fiche)
 	if at < 0 {
-		return append(fiche, member{key: extraSections, value: value}), true, nil
+		return append(fiche, member{Key: extraSections, Value: value}), true, nil
 	}
-	fiche[at].value = value
+	fiche[at].Value = value
 	return fiche, true, nil
 }

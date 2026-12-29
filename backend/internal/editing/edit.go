@@ -2,6 +2,7 @@ package editing
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"regexp"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
 	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/extraction"
+	"github.com/ghislain95/hippo/backend/internal/fiche"
 	"github.com/ghislain95/hippo/backend/internal/naming"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
@@ -48,6 +50,10 @@ type Patch struct {
 	// changes; refused without it.
 	UserNoteBases *[]*string
 	IsPrivate     *bool
+	// Passage is one thing the user did to one passage of the fiche, written whole; RemovedPassage the id of
+	// one to remove (RG-164).
+	Passage        *fiche.Passage
+	RemovedPassage *string
 }
 
 // members are the names of the members the patch carries, in the order of the contract.
@@ -67,6 +73,8 @@ func (p Patch) members() []string {
 		{"user_note", p.UserNote.Set},
 		{"user_note_bases", p.UserNoteBases != nil},
 		{"is_private", p.IsPrivate != nil},
+		{"passage", p.Passage != nil},
+		{"removed_passage", p.RemovedPassage != nil},
 	} {
 		if m.present {
 			names = append(names, m.name)
@@ -79,7 +87,7 @@ func (p Patch) members() []string {
 // D2, D4), and returns the item as stored. The shape is checked first (*ValidationError: no
 // member, no base, too many, or one without a note, malformed content type key, too many other categories
 // or an id below 1 among them, a title blank or longer than extraction.MaxTitleLength once on one line,
-// RG-163), then the tags (ErrInvalidTag, ErrTooManyTags); the annotations and the note
+// RG-163, a passage outside its form or its bounds, RG-164, cleanPassage), then the tags (ErrInvalidTag, ErrTooManyTags); the annotations and the note
 // are trimmed, blank clearing them (RG-09, RG-78). The store refuses an unknown item (store.ErrNotFound),
 // content type (store.ErrUnknownContentType) or category (store.ErrUnknownCategory), other categories
 // without a main one (store.ErrNoMainCategory) and a note emptied (ErrEmptyNote), and records the
@@ -119,6 +127,15 @@ func (s *Service) Edit(ctx context.Context, userID, itemID string, p Patch) (sto
 		}
 		p.Title.Value = &title
 	}
+	if p.RemovedPassage != nil && !passageIDPattern.MatchString(*p.RemovedPassage) {
+		return store.Item{}, &ValidationError{Field: "removed_passage", Reason: "malformed id"}
+	}
+	if p.Passage != nil {
+		var err error
+		if p.Passage, err = cleanPassage(*p.Passage); err != nil {
+			return store.Item{}, err
+		}
+	}
 	edit := store.ItemEdit{
 		ContentType:          p.ContentType,
 		CategoryID:           p.CategoryID,
@@ -128,6 +145,8 @@ func (s *Service) Edit(ctx context.Context, userID, itemID string, p Patch) (sto
 		Annotations:          trimmed(p.Annotations),
 		UserNote:             trimmed(p.UserNote),
 		IsPrivate:            p.IsPrivate,
+		Passage:              p.Passage,
+		RemovedPassage:       p.RemovedPassage,
 		ProvisionalTitle: func(kind string, note *string, createdAt time.Time) (string, bool) {
 			return ProvisionalTitle(kind, note, createdAt, s.paris)
 		},
@@ -151,6 +170,9 @@ func (s *Service) Edit(ctx context.Context, userID, itemID string, p Patch) (sto
 		edit.Tags = &tags
 	}
 	item, err := s.store.EditItem(ctx, userID, itemID, edit)
+	if errors.Is(err, store.ErrTooManyPassages) {
+		return store.Item{}, &ValidationError{Field: "passage", Reason: "too many"}
+	}
 	if err != nil {
 		return store.Item{}, err
 	}

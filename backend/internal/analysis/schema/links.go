@@ -82,8 +82,8 @@ func (t *tree) removeMemberLinks(raw json.RawMessage, nodes []*node, known func(
 	}
 	removed := 0
 	for i, m := range members {
-		described := property(nodes, m.key)
-		value, n, err := t.removeLinks(m.value, described, known)
+		described := property(nodes, m.Key)
+		value, n, err := t.removeLinks(m.Value, described, known)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -94,7 +94,7 @@ func (t *tree) removeMemberLinks(raw json.RawMessage, nodes []*node, known func(
 			}
 			value = json.RawMessage("null")
 		}
-		members[i].value = value
+		members[i].Value = value
 	}
 	if removed == 0 {
 		return raw, 0, nil

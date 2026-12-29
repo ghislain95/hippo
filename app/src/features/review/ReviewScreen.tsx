@@ -37,6 +37,7 @@ import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useNow } from '@/ui/useNow';
 
+import type { Ending } from './end/useCelebration';
 import { dropCompletionName } from './hundred/completionName';
 import { HeldInk } from './hundred/HeldInk';
 import { HundredMoment } from './hundred/HundredMoment';
@@ -164,7 +165,7 @@ export function ReviewScreen() {
   /** None as it opens under the sea, then that of iOS: it is asked again to close. */
   const animation = useUnderSea(!waits);
   // Whatever is shown since: the last page enters once a review.
-  const [ended, setEnded] = useState(false);
+  const [ending, setEnding] = useState<Ending>('new');
   /** The night of the last page is behind the native bar. */
   const [night, setNight] = useState<BehindBar | null>(null);
   const { headerTitleStyle } = useBarTitles();
@@ -335,8 +336,8 @@ export function ReviewScreen() {
         waiting={deck.aside}
         marked={deck.marked}
         last={deck.last}
-        ended={ended}
-        onEnd={() => setEnded(true)}
+        ending={ending}
+        onEnding={setEnding}
         entries={byId}
         roots={roots}
         proposals={proposalsByKey}

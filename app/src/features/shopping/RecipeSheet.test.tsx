@@ -3,8 +3,14 @@
 // list held with the changes of the queue.
 import { act, screen } from 'expo-router/testing-library';
 
-import { anAnalysedItem, openFiche, recipeExample } from '@/features/fiche/__fixtures__/fiche';
 import {
+  anAnalysedItem,
+  changePassages,
+  openFiche,
+  recipeExample,
+} from '@/features/fiche/__fixtures__/fiche';
+import {
+  aPassage,
   aShoppingLine,
   startingContentTypes,
   type Item,
@@ -216,6 +222,63 @@ describe('A recipe is added to the list from its fiche', () => {
     await settle();
 
     expect(screen.getByText("Cet élément n'est plus dans ta bibliothèque.")).toBeVisible();
+  });
+});
+
+describe('The list takes the ingredients of the user', () => {
+  const SPAGHETTI = { path: 'ingredients/0', text: 'spaghetti', quantity: '200 g' };
+  const PEPPER = { path: 'ingredients/3', text: 'poivre' };
+
+  test('The version of the user goes to the list', async () => {
+    const written = recipe();
+    const passages = [
+      aPassage(written, SPAGHETTI, 'linguine', { quantity: '250 g' }),
+      aPassage(written, SPAGHETTI, 'basilic', { change: 'added' }),
+      aPassage(written, PEPPER, null, { change: 'removed' }),
+    ];
+    const app = await open({ ...written, passages });
+
+    await openSheet();
+    expect(offered().map(([, name]) => name)).toEqual([
+      'Linguine, 250 g',
+      'Basilic',
+      'Citron non traité, 1',
+      'Parmesan râpé, 40 g',
+    ]);
+    await save();
+
+    expect((await listed(app)).sort()).toEqual([
+      'Basilic',
+      'Citron non traité 1',
+      'Linguine 250 g',
+      'Parmesan râpé 40 g',
+    ]);
+  });
+
+  test('what is ticked under an ingredient the user added arrives unchecked', async () => {
+    const written = recipe();
+    const basil = aPassage(written, SPAGHETTI, 'basilic', { change: 'added' });
+    const app = await open(written);
+    await press(fiche().getByRole('checkbox', { name: /parmesan/ }));
+    await changePassages(app, written, basil);
+
+    await openSheet();
+
+    expect(offered().filter(([checked]) => !checked)).toEqual([[false, 'Parmesan râpé, 40 g']]);
+  });
+
+  test('A list already made does not change by itself', async () => {
+    const written = recipe();
+    const app = await open(written, exampleLines(written, 2));
+
+    const more250 = aPassage(written, SPAGHETTI, 'spaghetti', { quantity: '250 g' });
+    await changePassages(app, written, more250);
+
+    expect(fiche().getByText('250 g')).toBeVisible();
+    expect(await listed(app)).toContain('Spaghetti 200 g');
+    await openSheet('Dans la liste, pour 2');
+    await save();
+    expect(await listed(app)).toContain('Spaghetti 250 g');
   });
 });
 

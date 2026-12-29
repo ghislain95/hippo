@@ -1,3 +1,5 @@
+import { View } from 'react-native';
+
 import type { components } from '@/api/schema.gen';
 import { Inked, InkedColumn } from '@/ui/motion/Inked';
 import { ThemedText } from '@/ui/ThemedText';
@@ -9,7 +11,10 @@ import { Facts, type Fact } from './Facts';
 import { FicheLink } from './FicheLink';
 import { Lead } from './Lead';
 import { Part } from './Part';
-import { TextList } from './TextList';
+import { PassageEntry } from './PassageEntry';
+import { PassageText } from './PassageText';
+import { useRows } from './rows';
+import { ListPart, ProsePart } from './TextPart';
 
 type Fiche = components['schemas']['FicheResource'];
 
@@ -32,31 +37,16 @@ export function ResourceTemplate({ fiche }: { fiche: Fiche }) {
   }
   return (
     <>
-      <Lead title={templateTexts.whatItIs} text={fiche.what_it_is} />
+      <Lead title={templateTexts.whatItIs} at="what_it_is" text={fiche.what_it_is} />
       <Facts facts={facts} layout="rows" />
-      {fiche.use_cases.length === 0 ? null : (
-        <Part id="use_cases" title={templateTexts.useCases}>
-          <TextList items={fiche.use_cases} />
-        </Part>
-      )}
-      {fiche.when_to_use === null ? null : (
-        <Part id="when_to_use" title={templateTexts.whenToUse}>
-          <Inked>
-            <ThemedText selectable>{fiche.when_to_use}</ThemedText>
-          </Inked>
-        </Part>
-      )}
+      <ListPart at="use_cases" title={templateTexts.useCases} items={fiche.use_cases} />
+      <ProsePart at="when_to_use" title={templateTexts.whenToUse} text={fiche.when_to_use} plain />
       {fiche.alternatives.length === 0 ? null : (
         <Part id="alternatives" title={templateTexts.alternatives}>
           <InkedColumn style={{ gap: theme.spacing.sm }}>
             {fiche.alternatives.map((alternative, index) => (
               <Inked key={index}>
-                <BulletRow>
-                  <ThemedText selectable>
-                    <ThemedText weight="bold">{alternative.name}</ThemedText>
-                    {isShown(alternative.note) ? alternativeNote(alternative.note) : null}
-                  </ThemedText>
-                </BulletRow>
+                <Alternative at={`alternatives/${index}/note`} {...alternative} />
               </Inked>
             ))}
           </InkedColumn>
@@ -65,3 +55,51 @@ export function ResourceTemplate({ fiche }: { fiche: Fiche }) {
     </>
   );
 }
+
+type AlternativeProps = Fiche['alternatives'][number] & { at: string };
+
+/** Its note alone is a passage: removed, the name stays, above the line that puts it back. */
+function Alternative({ at, name, note }: AlternativeProps) {
+  const { spacing } = useTheme();
+  const rows = useRows(at, NO_NOTE);
+  const draw = (said: Fiche['alternatives'][number]['note']) => (
+    <ThemedText selectable>
+      <ThemedText weight="bold">{name}</ThemedText>
+      {isShown(said) ? alternativeNote(said) : null}
+    </ThemedText>
+  );
+  const [row, ...added] = rows;
+  const first = () => {
+    if (row === undefined || row.entry === null || !isShown(row.text)) {
+      return (
+        <View>
+          <BulletRow>{draw(row === undefined ? note : null)}</BulletRow>
+          {row === undefined ? null : <PassageEntry row={row}>{null}</PassageEntry>}
+        </View>
+      );
+    }
+    return (
+      <PassageEntry row={row}>
+        <BulletRow>
+          <PassageText row={row} drawn={{ about: name, draw }} />
+        </BulletRow>
+      </PassageEntry>
+    );
+  };
+  return added.length === 0 ? (
+    first()
+  ) : (
+    <View style={{ gap: spacing.sm }}>
+      {first()}
+      {added.map((each) => (
+        <PassageEntry key={each.key} row={each}>
+          <BulletRow bare>
+            <PassageText row={each} />
+          </BulletRow>
+        </PassageEntry>
+      ))}
+    </View>
+  );
+}
+
+const NO_NOTE: readonly string[] = [];

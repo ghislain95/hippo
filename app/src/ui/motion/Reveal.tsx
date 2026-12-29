@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   AccessibilityInfo,
   AppState,
@@ -90,7 +98,7 @@ export type Reveals = {
   stoppedAt: ScrollDistance;
   /** The parts tell where they are, each time they are laid out, and in which column of the screen's. */
   placed: (part: Part, place: Place, column?: Column | null) => void;
-  /** The same, of a view that is never hidden (`useComingIn`). */
+  /** The same, of a view that is never hidden (`useStillPart`). */
   placedStill: (part: Part, place: Place, column: Column | null) => void;
   /** A column inside the one of the screen is laid out elsewhere: its parts with it. */
   columnMoved: () => void;
@@ -209,13 +217,13 @@ function createReveals(position: ScrollDistance, stoppedAt: SharedValue<number>,
 }
 
 /**
- * What the parts of a screen need to enter once each, when the user first scrolls to them
- * (fiche-redesign design D6): to give to `RevealScope`, or null for a screen already read. Visible is
- * the default: a part is hidden only when, at the opening, it was laid out wholly below the visible
- * area and is no taller than it, before any scroll, and neither with reduced motion nor with
- * VoiceOver. The screen says when it is laid out (`measure`), when a finger takes it (`touch`), where
- * it is let go or stops (`stopped`), and calls `settle` before it scrolls itself. `enters` false, for good:
- * nothing is ever hidden, and the page only says where it is to what follows its own place (`useComingIn`).
+ * What the parts of a screen need to enter once each, when the user first scrolls to them (fiche-redesign
+ * design D6): to give to `RevealScope`, whose `enters` is false for a screen already read. Visible is the
+ * default: a part is hidden only when, at the opening, it was laid out wholly below the visible area and
+ * is no taller than it, before any scroll, and neither with reduced motion nor with VoiceOver. The screen
+ * says when it is laid out (`measure`), when a finger takes it (`touch`), where it is let go or stops
+ * (`stopped`), and calls `settle` before it scrolls itself. `enters` false, for good: nothing is ever
+ * hidden, and the page only says where it is to what follows its own place (`useComingIn`).
  */
 export function useReveals(position: ScrollDistance, enters = true): Reveals {
   const reducedMotion = useReducedMotion();
@@ -250,8 +258,19 @@ export function useReveals(position: ScrollDistance, enters = true): Reveals {
 /** For a brick that has its own parts (`Inked`). */
 export const RevealsContext = createContext<Reveals | null>(null);
 
-/** Around the parts of a screen that enter as it is scrolled; null: they are simply there. */
-export const RevealScope = RevealsContext.Provider;
+type ScopeProps = { value: Reveals | null; enters?: boolean; children: ReactNode };
+
+/**
+ * Around the parts of a screen that enter as it is scrolled; null: they are simply there. `enters` false,
+ * for a screen that knows it only once its content has come, as `useReveals` has it from the start.
+ */
+export function RevealScope({ value, enters = true, children }: ScopeProps) {
+  const reveals = useMemo(
+    () => (value === null || enters ? value : { ...value, enters: false }),
+    [value, enters],
+  );
+  return <RevealsContext.Provider value={reveals}>{children}</RevealsContext.Provider>;
+}
 
 /** The column that this is in; null in the one of the screen. */
 export const ColumnContext = createContext<Column | null>(null);
@@ -312,21 +331,27 @@ export function usePlaceInPage(): Pick<Followed, 'top' | 'rank'> & Pick<ViewProp
  */
 export function useComingIn(): { into: ScrollDistance | null } & Pick<ViewProps, 'onLayout'> {
   const reveals = useContext(RevealsContext);
+  const { showsAt, onLayout } = useStillPart(reveals);
+  const position = reveals === null ? null : reveals.position;
+  const told = useDerivedValue(() => (position === null ? 0 : position.get()) - showsAt.get());
+  // Reanimated's own never changes; its mock gives another one at each drawing.
+  const [into] = useState<ScrollDistance>(told);
+  return { into: reveals === null ? null : into, onLayout };
+}
+
+/** When the top of a view that is never hidden comes into view; `onLayout` goes to the view. */
+function useStillPart(reveals: Reveals | null) {
   const column = useContext(ColumnContext);
   const showsAt = useSharedValue(Number.NaN);
   const waits = useSharedValue(false);
   const entered = useSharedValue(1);
   const [part] = useState<Part>(() => ({ showsAt, waits, entered }));
-  const position = reveals === null ? null : reveals.position;
-  const told = useDerivedValue(() => (position === null ? 0 : position.get()) - showsAt.get());
-  // Reanimated's own never changes; its mock gives another one at each drawing.
-  const [into] = useState<ScrollDistance>(told);
   const onLayout = useCallback(
     ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
       reveals?.placedStill(part, { y: layout.y, height: layout.height }, column),
     [reveals, part, column],
   );
-  return { into: reveals === null ? null : into, onLayout };
+  return { showsAt: part.showsAt, onLayout };
 }
 
 type Props = {
@@ -336,25 +361,57 @@ type Props = {
   onLayout?: (event: LayoutChangeEvent) => void;
 };
 
-/** What a part tells what is in it: how far it has entered, and when its top comes into view. */
-export type PartPlace = { [Name in 'showsAt' | 'entered']: Pick<SharedValue<number>, 'get'> };
+/** What a part tells what is in it. */
+export type PartPlace = {
+  /** When its top comes into view (`Part`). */
+  showsAt: Pick<SharedValue<number>, 'get'>;
+  /** How far it has entered; null where parts do not. */
+  entered: Pick<SharedValue<number>, 'get'> | null;
+};
 
 const PartContext = createContext<PartPlace | null>(null);
 
 /**
  * The part that this is in, on the UI thread, for what follows it: its title (`Title`) and the stroke
- * under it (`ui/art/InkStroke`). Null outside any, and where parts are simply there.
+ * under it (`ui/art/InkStroke`). Null outside any, and outside a `RevealScope`.
  */
 export const usePart = () => useContext(PartContext);
 
 /**
  * A part that rises into place and fades in when the user first scrolls to it, once; outside a
- * `RevealScope`, or in one whose parts do not enter, it is simply there. Its parent is the column `VisibleArea.top` tells, or a
- * `RevealColumn` in it.
+ * `RevealScope`, or in one whose parts do not enter, it is simply there. Its parent is the column
+ * `VisibleArea.top` tells, or a `RevealColumn` in it.
  */
 export function Reveal(props: Props) {
   const reveals = useContext(RevealsContext);
-  return reveals?.enters ? <Revealed reveals={reveals} {...props} /> : <View {...props} />;
+  if (reveals === null) {
+    return <View {...props} />;
+  }
+  return reveals.enters ? (
+    <Revealed reveals={reveals} {...props} />
+  ) : (
+    <Placed reveals={reveals} {...props} />
+  );
+}
+
+/** Simply there: it only tells where it is, to what follows its place (the stroke under its title). */
+function Placed({ reveals, children, onLayout, ...props }: Props & { reveals: Reveals }) {
+  const { showsAt, onLayout: placed } = useStillPart(reveals);
+  const part = useMemo<PartPlace>(() => ({ showsAt, entered: null }), [showsAt]);
+  return (
+    <View
+      {...props}
+      // It keeps its content to itself, as a part that enters: a stroke that moves elsewhere on the page
+      // does not make iOS look into it.
+      collapsable={false}
+      onLayout={(event) => {
+        placed(event);
+        onLayout?.(event);
+      }}
+    >
+      <PartContext.Provider value={part}>{children}</PartContext.Provider>
+    </View>
+  );
 }
 
 function Revealed({ reveals, children, style, onLayout, ...props }: Props & { reveals: Reveals }) {

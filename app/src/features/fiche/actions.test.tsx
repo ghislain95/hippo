@@ -3,8 +3,13 @@
 // app's real routes; `FicheMenu` drawn as plain buttons by `renderApp`.
 import { fireEvent, screen } from 'expo-router/testing-library';
 
-import { anAnalysedItem, genericExample, openFiche } from '@/features/fiche/__fixtures__/fiche';
-import { anItem, lastPage, type Item } from '@/features/offline/__fixtures__/builders';
+import {
+  anAnalysedItem,
+  changePassages,
+  genericExample,
+  openFiche,
+} from '@/features/fiche/__fixtures__/fiche';
+import { anItem, aPassage, lastPage, type Item } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
@@ -620,6 +625,30 @@ describe('Deleting, analysing and queuing again are never queued', () => {
 
     expect(await app.queue.pending()).toEqual([]);
     expect(app.writes.requests.map((r) => r.method)).toEqual(['DELETE']);
+  });
+
+  test('An analysis waits for the passages', async () => {
+    const example = genericExample();
+    const item = anAnalysedItem(example, { title: 'Conférence Go' });
+    const app = await openFiche([item], serverWith(null));
+    app.writes.networkOff = true;
+    const changed = aPassage(item, { path: 'summary', text: example.summary }, 'Mon résumé.');
+    await changePassages(app, item, changed);
+    expect((await app.queue.pending()).map(({ kind }) => kind)).toEqual(['passage']);
+    const before = app.writes.requests.length;
+    app.writes.networkOff = false;
+    app.writes.fallback = () => writeAnswers.ok(item);
+
+    await chooseFromMenu('Réanalyser maintenant');
+    await pressAlertButton('Réanalyser');
+    await settle();
+
+    expect(
+      app.writes.requests.slice(before).map(({ method, path, body }) => [method, path, body]),
+    ).toEqual([
+      ['PATCH', `/api/items/${item.id}`, { passage: changed }],
+      ['POST', `/api/items/${item.id}/analyze`, null],
+    ]);
   });
 
   test('An immediate analysis drops the pending positions of its item', async () => {

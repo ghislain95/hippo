@@ -31,3 +31,36 @@ function encode(value: number, characters: number): string {
   }
   return text;
 }
+
+/** Above every ULID: its first character is 7 at most, for 128 bits in 26 characters of 5. */
+const TOP = 1n << 128n;
+
+/**
+ * A ULID after `low` and before `high`, null for no end, drawn from all of those there are by 160 random bits
+ * given as 40 hex digits: two iPhones that ask for the same place do not meet. It says no moment. Null when
+ * the two are neighbours: there is none between them. Pure, as `ulid`.
+ */
+export function ulidBetween(
+  low: string | null,
+  high: string | null,
+  randomHex: string,
+): string | null {
+  if (!/^[0-9A-Fa-f]{40}$/.test(randomHex)) {
+    throw new Error('An id between two others needs 160 bits of randomness');
+  }
+  const first = low === null ? 0n : valueOf(low) + 1n;
+  const end = high === null ? TOP : valueOf(high);
+  const room = (end < TOP ? end : TOP) - first;
+  return room <= 0n ? null : textOf(first + (BigInt(`0x${randomHex}`) % room));
+}
+
+const valueOf = (id: string): bigint =>
+  [...id].reduce((value, digit) => value * 32n + BigInt(ALPHABET.indexOf(digit)), 0n);
+
+function textOf(value: bigint): string {
+  let text = '';
+  for (let rest = value; text.length < 26; rest /= 32n) {
+    text = ALPHABET.charAt(Number(rest % 32n)) + text;
+  }
+  return text;
+}

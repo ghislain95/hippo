@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/ghislain95/hippo/backend/internal/fiche"
 )
 
 // node is what the repairs of this package need of a JSON Schema of the bundle: the members an
@@ -108,15 +110,15 @@ func (t *tree) settleUnknown(raw json.RawMessage, repeats Repeats) (out json.Raw
 	if err != nil || at < 0 {
 		return raw, 0, 0, err
 	}
-	nodes, err := t.fiche(answer[at].value)
+	nodes, err := t.fiche(answer[at].Value)
 	if err != nil || len(nodes) == 0 {
 		return raw, 0, 0, err // without a known template, nothing tells an unknown member
 	}
-	fiche, err := readMembers(answer[at].value)
+	fiche, err := readMembers(answer[at].Value)
 	if err != nil {
 		return nil, 0, 0, err
 	}
-	inFiche := func(m member) bool { return len(property(nodes, m.key)) == 0 }
+	inFiche := func(m member) bool { return len(property(nodes, m.Key)) == 0 }
 	beside := func(m member) bool { return !t.inEnvelope(m) }
 	if unknown := len(filter(fiche, inFiche)) + len(filter(answer, beside)); unknown == 0 || unknown > maxUnknown {
 		return raw, 0, 0, nil
@@ -143,10 +145,10 @@ func (t *tree) settleUnknown(raw json.RawMessage, repeats Repeats) (out json.Raw
 		if !beside(m) {
 			return false
 		}
-		if own := property(nodes, m.key); len(own) > 0 { // a second copy loses nothing: repaired as the first was
-			value, _, err := t.repair(m.value, own, below)
+		if own := property(nodes, m.Key); len(own) > 0 { // a second copy loses nothing: repaired as the first was
+			value, _, err := t.repair(m.Value, own, below)
 			failed = errors.Join(failed, err)
-			return err == nil && sameMember(written, member{key: m.key, value: value})
+			return err == nil && sameMember(written, member{Key: m.Key, Value: value})
 		}
 		return sameMember(written, m) || repeated(m)
 	})
@@ -170,8 +172,8 @@ func (t *tree) settleUnknown(raw json.RawMessage, repeats Repeats) (out json.Raw
 	if removed+moved == 0 {
 		return raw, 0, 0, nil
 	}
-	at = slices.IndexFunc(answer, func(m member) bool { return m.key == "fiche" })
-	if answer[at].value, err = joinObject(fiche); err != nil {
+	at = slices.IndexFunc(answer, func(m member) bool { return m.Key == "fiche" })
+	if answer[at].Value, err = joinObject(fiche); err != nil {
 		return nil, 0, 0, err
 	}
 	out, err = joinObject(answer)
@@ -184,16 +186,16 @@ func filter(members []member, is func(member) bool) []member {
 }
 
 // inEnvelope tells whether the schema of an answer names m beside the fiche.
-func (t *tree) inEnvelope(m member) bool { return len(property([]*node{&t.node}, m.key)) > 0 }
+func (t *tree) inEnvelope(m member) bool { return len(property([]*node{&t.node}, m.Key)) > 0 }
 
 // hasMember tells whether members has one named as m.
 func hasMember(members []member, m member) bool {
-	return slices.ContainsFunc(members, func(of member) bool { return of.key == m.key })
+	return slices.ContainsFunc(members, func(of member) bool { return of.Key == m.Key })
 }
 
 // sameMember tells whether members has m, with the same value.
 func sameMember(members []member, m member) bool {
-	return slices.ContainsFunc(members, func(of member) bool { return of.key == m.key && sameValue(of.value, m.value) })
+	return slices.ContainsFunc(members, func(of member) bool { return of.Key == m.Key && sameValue(of.Value, m.Value) })
 }
 
 // ownMembers are the members of a fiche that its schema names, against which the others are judged.
@@ -203,7 +205,7 @@ type ownMembers struct {
 }
 
 func (t *tree) ownOf(nodes []*node, fiche []member, title string, repeats Repeats) (ownMembers, error) {
-	rest, err := joinObject(slices.DeleteFunc(slices.Clone(fiche), func(m member) bool { return len(property(nodes, m.key)) == 0 }))
+	rest, err := joinObject(slices.DeleteFunc(slices.Clone(fiche), func(m member) bool { return len(property(nodes, m.Key)) == 0 }))
 	if err != nil {
 		return ownMembers{}, err
 	}
@@ -213,7 +215,7 @@ func (t *tree) ownOf(nodes []*node, fiche []member, title string, repeats Repeat
 // repeatedBy tells whether m, a member that its place does not know, only repeats the fiche. One that
 // the fiche knows is not: in the wrong place, it may hold what the fiche lacks, such as a free section.
 func (o ownMembers) repeatedBy(m member) (bool, error) {
-	if len(property(o.nodes, m.key)) > 0 {
+	if len(property(o.nodes, m.Key)) > 0 {
 		return false, nil
 	}
 	alone, err := joinObject([]member{m})
@@ -271,32 +273,32 @@ func (t *tree) repairObject(raw json.RawMessage, nodes []*node, at place) (json.
 	if err != nil {
 		return nil, repairs{}, err
 	}
-	filled := filter(members, func(m member) bool { return !isEmpty(m.value) })
+	filled := filter(members, func(m member) bool { return !isEmpty(m.Value) })
 	kept := members[:0]
 	var done repairs
 	for _, m := range members {
-		known := property(nodes, m.key)
-		if isEmpty(m.value) && (len(known) == 0 || besideAnother(nodes, m, filled)) {
+		known := property(nodes, m.Key)
+		if isEmpty(m.Value) && (len(known) == 0 || besideAnother(nodes, m, filled)) {
 			done.removed++
 			continue
 		}
-		if at == inFiche && isEmpty(m.value) && !slices.ContainsFunc(nodes, func(n *node) bool { return slices.Contains(n.Required, m.key) }) {
+		if at == inFiche && isEmpty(m.Value) && !slices.ContainsFunc(nodes, func(n *node) bool { return slices.Contains(n.Required, m.Key) }) {
 			done.omitted++
 			continue
 		}
 		next := below
-		if at == inAnswer && m.key == "fiche" {
+		if at == inAnswer && m.Key == "fiche" {
 			next = inFiche
-			if known, err = t.fiche(m.value); err != nil {
+			if known, err = t.fiche(m.Value); err != nil {
 				return nil, repairs{}, err
 			}
 		}
-		value, inside, err := t.repair(m.value, known, next)
+		value, inside, err := t.repair(m.Value, known, next)
 		if err != nil {
 			return nil, repairs{}, err
 		}
 		done.add(inside)
-		kept = append(kept, member{key: m.key, value: value})
+		kept = append(kept, member{Key: m.Key, Value: value})
 	}
 	if done == (repairs{}) {
 		return raw, done, nil
@@ -310,11 +312,11 @@ func (t *tree) repairObject(raw json.RawMessage, nodes []*node, at place) (json.
 // it does not name.
 func besideAnother(nodes []*node, m member, filled []member) bool {
 	return slices.ContainsFunc(nodes, func(n *node) bool {
-		if n.Properties == nil || n.Properties[m.key] != nil {
+		if n.Properties == nil || n.Properties[m.Key] != nil {
 			return false
 		}
-		return !slices.ContainsFunc(n.Required, func(key string) bool { return !hasMember(filled, member{key: key}) }) &&
-			!slices.ContainsFunc(filled, func(f member) bool { return n.Properties[f.key] == nil })
+		return !slices.ContainsFunc(n.Required, func(key string) bool { return !hasMember(filled, member{Key: key}) }) &&
+			!slices.ContainsFunc(filled, func(f member) bool { return n.Properties[f.Key] == nil })
 	})
 }
 
@@ -389,7 +391,7 @@ func (t *tree) fiche(raw json.RawMessage) ([]*node, error) {
 	}
 	for _, m := range members {
 		var template string
-		if m.key != "template" || json.Unmarshal(m.value, &template) != nil {
+		if m.Key != "template" || json.Unmarshal(m.Value, &template) != nil {
 			continue
 		}
 		if def := t.Defs[ficheDefPrefix+template]; def != nil {
@@ -400,35 +402,13 @@ func (t *tree) fiche(raw json.RawMessage) ([]*node, error) {
 }
 
 // member is one member of an object, its value as written.
-type member struct {
-	key   string
-	value json.RawMessage
-}
+type member = fiche.Member
 
-// readMembers returns the members of the object raw in their order.
-func readMembers(raw json.RawMessage) ([]member, error) {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	if _, err := dec.Token(); err != nil { // the opening brace
-		return nil, err
-	}
-	var members []member
-	for dec.More() {
-		tok, err := dec.Token()
-		if err != nil {
-			return nil, err
-		}
-		key, ok := tok.(string)
-		if !ok {
-			return nil, fmt.Errorf("a member name is a %T", tok)
-		}
-		var value json.RawMessage
-		if err := dec.Decode(&value); err != nil {
-			return nil, err
-		}
-		members = append(members, member{key: key, value: value})
-	}
-	return members, nil
-}
+func readMembers(raw json.RawMessage) ([]member, error) { return fiche.ReadMembers(raw) }
+
+func joinObject(members []member) (json.RawMessage, error) { return fiche.JoinObject(members) }
+
+func joinArray(entries []json.RawMessage) json.RawMessage { return fiche.JoinArray(entries) }
 
 // isEmpty tells whether raw is exactly null, "", [] or {}.
 func isEmpty(raw json.RawMessage) bool {
@@ -440,32 +420,4 @@ func isEmpty(raw json.RawMessage) bool {
 		return len(bytes.TrimSpace(raw[1:len(raw)-1])) == 0
 	}
 	return false
-}
-
-// joinObject writes the object of members, in their order.
-func joinObject(members []member) (json.RawMessage, error) {
-	out := []byte{'{'}
-	for i, m := range members {
-		if i > 0 {
-			out = append(out, ',')
-		}
-		key, err := json.Marshal(m.key)
-		if err != nil {
-			return nil, err
-		}
-		out = append(append(append(out, key...), ':'), m.value...)
-	}
-	return append(out, '}'), nil
-}
-
-// joinArray writes the array of entries.
-func joinArray(entries []json.RawMessage) json.RawMessage {
-	out := []byte{'['}
-	for i, entry := range entries {
-		if i > 0 {
-			out = append(out, ',')
-		}
-		out = append(out, entry...)
-	}
-	return append(out, ']')
 }
