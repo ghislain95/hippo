@@ -228,10 +228,12 @@ function sumOf(shares: readonly Share[]): { words: Quantity; total: Range } | nu
   };
 }
 
-/** What is counted but never bought by the piece: a spoon, a glass, a cup. */
+/** What is counted but never bought by the piece: a spoon, a glass, a cup, an American weight. */
 const MEASURES: ReadonlySet<string> = new Set([
   ...SPOONS,
   ...stems('verre', 'tasse', 'mug', 'bol', 'louche', 'poignée', 'pincée', 'goutte', 'trait'),
+  // Kept as the source gives them, never converted, so not among the metric units.
+  ...stems('lb', 'oz'),
 ]);
 
 /** An egg, a clove, a tin, when there is not a whole number of them. */
