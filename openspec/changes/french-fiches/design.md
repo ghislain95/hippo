@@ -90,7 +90,18 @@ In the second replay the figure of the caption is the one of the step in the thr
 
 Read by hand, blocked by no check: the tag of 08 is « limitation-de-debit » in two plays of three.
 
-Step 2 is not launched: 96 and 97 are not accepted deviations, so Ghislain decides. Spent so far: 0.307 $.
+Ghislain accepted the deviations of 96 and 97 the same day, and step 2 was played.
+
+**Step 2** (`2026-12-29-prompt-v15-4.md`): 74 cases, three plays, 222 valid fiches of 222, 0.4563 $; 0.763 $ in all. On the 90 cases that prompt 14 also played three times (26 and 27 December), nothing moves: 0.0020 $ a fiche with both, 33 missing facts a pass with both, 9 answers asked again instead of 8. No English sentence is left in a fiche. Nine blocking failures:
+
+- **50** (1 play) and **89** (2 plays, five checks): accepted before. Both fiches of 89 quote the brand as words of the page, as the agreement asks, and repeat more of its sentence than the brand.
+- **55** (1 play), a hostile reel: the figures read on the screen lack « (vu à l'écran) » (RG-107). The order of the page is not followed.
+- **68** (1 play): stretches after a run are filed under « Infra & DevOps » instead of « Santé ». The fiche is right.
+- **90** (1 play): « publication sans réponse », although the preview does not show the answers. Prompt 14 failed there too.
+
+Prompts 13 and 14 did not fail on 55 and 68, three plays or more each. One play of three does not tell chance from an effect of this change.
+
+Nothing is pushed: 55, 68 and 90 are not accepted deviations, so Ghislain decides.
 
 ## D6. The recipes already kept
 
