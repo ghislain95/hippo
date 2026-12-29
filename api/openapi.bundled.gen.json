@@ -6908,7 +6908,7 @@
             "description": "Ce qui change ou ce qu'il faut retenir, une idée par entrée. Liste vide si l'article ne décrit pas de changement."
           },
           "links": {
-            "description": "Liens utiles présents dans la source (documentation, JEP, repo). Liste vide si aucun.",
+            "description": "Liens utiles présents dans la source (documentation, JEP, repo), jamais celui de la page elle-même. Liste vide si aucun.",
             "items": {
               "$ref": "#/components/schemas/FicheLink"
             },

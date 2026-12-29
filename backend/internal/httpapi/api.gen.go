@@ -1830,7 +1830,7 @@ type FicheTechArticle struct {
 	// KeyChanges Ce qui change ou ce qu'il faut retenir, une idée par entrée. Liste vide si l'article ne décrit pas de changement.
 	KeyChanges FicheTextList `json:"key_changes"`
 
-	// Links Liens utiles présents dans la source (documentation, JEP, repo). Liste vide si aucun.
+	// Links Liens utiles présents dans la source (documentation, JEP, repo), jamais celui de la page elle-même. Liste vide si aucun.
 	Links []FicheLink `json:"links"`
 
 	// Pitfalls Limites, pièges, incompatibilités, avertissements mentionnés par la source. Liste vide si aucun.

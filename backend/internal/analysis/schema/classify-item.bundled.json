@@ -425,7 +425,7 @@
           "description": "Ce qui change ou ce qu'il faut retenir, une idée par entrée. Liste vide si l'article ne décrit pas de changement."
         },
         "links": {
-          "description": "Liens utiles présents dans la source (documentation, JEP, repo). Liste vide si aucun.",
+          "description": "Liens utiles présents dans la source (documentation, JEP, repo), jamais celui de la page elle-même. Liste vide si aucun.",
           "items": {
             "$ref": "#/$defs/common_link"
           },
@@ -693,7 +693,7 @@
           "$ref": "#/$defs/fiche_generic"
         }
       ],
-      "description": "Fiche au format du type choisi. Le champ « template » doit être égal à la clé du type ; pour un type sans fiche à son nom, proposé ou non, utiliser « generic »."
+      "description": "Fiche au format du type choisi. Le champ « template » doit être égal à la clé du type ; pour un type sans fiche à son nom, proposé ou non, utiliser « generic ». Aucun champ d'un autre type : une recette n'a ni summary ni tldr."
     },
     "freshness": {
       "description": "« dated » si le contenu vieillit (actualité, version d'un outil, prix, horaires) ; « timeless » sinon (concept, recette, astuce).",

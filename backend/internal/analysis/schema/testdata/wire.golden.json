@@ -159,7 +159,7 @@
       "type": "string"
     },
     "fiche": {
-      "description": "Fiche au format du type choisi. Le champ « template » doit être égal à la clé du type ; pour un type sans fiche à son nom, proposé ou non, utiliser « generic ».",
+      "description": "Fiche au format du type choisi. Le champ « template » doit être égal à la clé du type ; pour un type sans fiche à son nom, proposé ou non, utiliser « generic ». Aucun champ d'un autre type : une recette n'a ni summary ni tldr.",
       "type": "object",
       "anyOf": [
         {
@@ -671,7 +671,7 @@
           }
         },
         "links": {
-          "description": "Liens utiles présents dans la source (documentation, JEP, repo). Liste vide si aucun.",
+          "description": "Liens utiles présents dans la source (documentation, JEP, repo), jamais celui de la page elle-même. Liste vide si aucun.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/common_link"

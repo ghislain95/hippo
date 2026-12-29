@@ -17,7 +17,7 @@
 ## 3. Paid trial
 
 - [x] 3.1 `DRY_RUN=1` for each step, costs written in D5. Nothing sent.
-- [ ] 3.2 Step 1, agreed on 2026-12-29: played and replayed (0.206 $), every fiche of cases 94 to 97 read, **stopped** on cases 52, 59 and 96 (`design.md`, D5). The next replay needs a new yes.
+- [ ] 3.2 Step 1, agreed on 2026-12-29: played and replayed twice (0.307 $), every fiche of the last replay read, **stopped** on cases 96 and 97 (`design.md`, D5). Ghislain decides what follows.
 - [ ] 3.3 Step 2 if step 1 is clean, 0.60 $ at most; 1 $ in all. Reports compared with prompt 14.
 
 ## 4. Checks

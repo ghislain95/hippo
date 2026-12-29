@@ -63,19 +63,34 @@ Step 2 is launched only if step 1 has no blocking failure besides the deviations
 | --- | --- | --- | --- |
 | First | 0.1016 $ | 14 | `2026-12-29-prompt-v15.md` |
 | Replay, prompt corrected | 0.1044 $ | 9 | `2026-12-29-prompt-v15-2.md` |
+| Second replay, prompt corrected again | 0.1012 $ | 4 | `2026-12-29-prompt-v15-3.md` |
 
 The first run kept « cup », « tbsp » and « tsp » in one play of case 94, added centimetres in three plays of 94 and 95, kept « inches » once in 97 and translated technical terms in 96. The correction names each unit, forbids an equivalent even in brackets, and says that a technical term stays in English even when French has a word. The examples of the prompt taken from the cases (« garlic powder », « 9 inches ») are replaced.
 
 In the replay, cases 94, 95 and 97 have no blocking failure in nine plays. What still blocks:
 
-- **59** (2 plays of 3), a recipe in French: a step gives the 15 minutes of the voice although the caption says 25 (RG-107), and a free section repeats the fiche. Neither happened with prompts 13 and 14, three plays each. The cause is not proven; the new rule on measures is the first suspect.
-- **52** (1 play): a free section repeats the fiche. Not an accepted deviation for this case.
+- **59** (2 plays of 3), a recipe in French: a step gives the 15 minutes of the voice although the caption says 25 (RG-107), which prompts 13 and 14 did not do in three plays each. The cause is not proven; the new rule on measures is the first suspect. A section « En bref » repeats the fiche.
+- **52** (1 play): the same section. Not an accepted deviation for this case.
+
+  « En bref » is most likely a `summary` or `tldr` that the AI writes in a recipe, which has none, and that Hippo moves to the free sections (`schema/move.go`). It is older than this change: 0 recipes of 32 with prompt 13, 3 of 31 with prompt 14, 3 of 39 and 4 of 39 here.
 - **96** (1 play): the link to the page carries its English title.
 - **11** (1 play, free section) and **34** (1 play, tag « productivite ») are deviations Ghislain accepted before.
 
 Read by hand, blocked by no check: « dead letter queue » and « backpressure » are still translated in the summary of two plays of 96; the tag of 08 is « limitation-de-debit » in one play instead of « rate-limiting »; « one spoonful » became « une c. à soupe » in one play of 97; one play of 95 adds up a cooking time of 43 minutes.
 
-Step 2 was not launched and nothing was pushed: a blocking failure after the replay stops the trial.
+Step 2 was not launched and nothing was pushed: a blocking failure after the replay stopped the trial.
+
+Ghislain then agreed to a second correction and a second replay, 0.19 $ at most, 1 $ in all with step 2. The correction: no measure is converted, whatever the language, and a figure of the voice or the screen quoted beside the caption is no equivalent; the figure of the caption is the one of the step; no `summary` nor `tldr` in a recipe; a technical term stays in English when the content writes it in English; a page is no link of itself.
+
+In the second replay the figure of the caption is the one of the step in the three plays of 59, no recipe of 39 has a section « En bref », no link carries an English title, and cases 94 and 95 are clean. What still blocks:
+
+- **96** (1 play of 3): « backpressure » is « contre-pression » everywhere in the fiche, and « dead letter queue » is « file de lettres mortes » nearly everywhere. A second play translates « dead letter queue » once, in the summary, which no check blocks. At least one of the two terms is translated in two plays of three in each of the three runs: two corrections of the prompt did not change it.
+- **97** (1 play): two free sections instead of one; the stain that remains has its own section instead of a step. Nothing is false or repeated.
+- **34** (2 plays, tag « productivite »): accepted before.
+
+Read by hand, blocked by no check: the tag of 08 is « limitation-de-debit » in two plays of three.
+
+Step 2 is not launched: 96 and 97 are not accepted deviations, so Ghislain decides. Spent so far: 0.307 $.
 
 ## D6. The recipes already kept
 

@@ -3176,7 +3176,7 @@ export interface components {
             details: components["schemas"]["FicheSection"][];
             /** @description Ce qui change ou ce qu'il faut retenir, une idée par entrée. Liste vide si l'article ne décrit pas de changement. */
             key_changes: components["schemas"]["FicheTextList"];
-            /** @description Liens utiles présents dans la source (documentation, JEP, repo). Liste vide si aucun. */
+            /** @description Liens utiles présents dans la source (documentation, JEP, repo), jamais celui de la page elle-même. Liste vide si aucun. */
             links: components["schemas"]["FicheLink"][];
             /** @description Limites, pièges, incompatibilités, avertissements mentionnés par la source. Liste vide si aucun. */
             pitfalls: components["schemas"]["FicheTextList"];

@@ -117,7 +117,7 @@
       "description": "Titre clair et informatif, en français sauf nom propre ou titre officiel. Pas de titre racoleur."
     },
     "fiche": {
-      "description": "Fiche au format du type choisi. Le champ « template » doit être égal à la clé du type ; pour un type sans fiche à son nom, proposé ou non, utiliser « generic ».",
+      "description": "Fiche au format du type choisi. Le champ « template » doit être égal à la clé du type ; pour un type sans fiche à son nom, proposé ou non, utiliser « generic ». Aucun champ d'un autre type : une recette n'a ni summary ni tldr.",
       "anyOf": [
         { "$ref": "fiches/tech_article.schema.json" },
         { "$ref": "fiches/tutorial.schema.json" },
