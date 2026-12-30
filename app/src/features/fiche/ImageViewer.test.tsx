@@ -191,6 +191,21 @@ test('taken while it goes back to its whole size, then let go, it is at its plac
   expect(image()).toMatchObject(WHOLE);
 });
 
+test('a double tap that slips a little enlarges the image all the same', async () => {
+  await opens();
+  const letGo = await pull(15);
+  await act(async () => {
+    const finger = createGestureController('image-double-tap');
+    finger.begin({ x: width / 2, y: height / 2 });
+    finger.activate({ x: width / 2, y: height / 2 });
+    finger.end({ x: width / 2, y: height / 2 });
+  });
+  await letGo();
+  await pass(movements.enter.duration + 50);
+
+  expect(image()).toMatchObject({ scale: 2.5, translateX: 0, translateY: 0 });
+});
+
 test('two pulls, one right after the other, are not a double tap', async () => {
   await opens();
   // iOS alone counts the taps: with no distance told, a finger that goes far is one.

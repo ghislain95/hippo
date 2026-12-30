@@ -110,8 +110,11 @@ export function useImageGestures({ held, window, reducedMotion, onClose }: Optio
               scheduleOnRN(onClose);
             } else {
               letBack();
-              // Taken while it was still on its way to its whole size, it was stopped beside its place.
-              goTo(WHOLE);
+              // Taken while it was still on its way to its whole size, it was stopped beside its place. At
+              // its place it is left alone: a double tap that slipped a little may have just enlarged it.
+              if (x.get() !== 0 || y.get() !== 0) {
+                goTo(WHOLE);
+              }
             }
             return;
           }
