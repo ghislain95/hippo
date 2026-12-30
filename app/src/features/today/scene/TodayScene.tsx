@@ -1,4 +1,5 @@
 import { useRouter, type Href } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -19,6 +20,8 @@ import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { Title } from '@/ui/Title';
 
+import { Bottle } from './Bottle';
+import { BottlePress } from './BottlePress';
 import { Layer } from './Layer';
 import { Glitter } from './Glitter';
 import { lookAt, momentAt, ON_WATER, poses, starsAt, sunAt } from './moments';
@@ -47,6 +50,8 @@ type Props = {
    */
   text: SceneText | null | undefined;
   scroll: SceneScroll;
+  /** The bottle of a Sunday (RG-167): whether its card is unfolded, and what a touch does; null without. */
+  bottle: { open: boolean; onPress: () => void } | null;
 };
 
 /**
@@ -55,7 +60,7 @@ type Props = {
  * under the bar; only the air has a height of its own, the water is as tall as its text. What is behind
  * the front wave follows the scroll (design D3), and the scene cuts what goes past its end.
  */
-export function TodayScene({ date, text, scroll }: Props) {
+export function TodayScene({ date, text, scroll, bottle }: Props) {
   const { scheme, spacing } = useTheme();
   const window = useWindowDimensions();
   const large = useAccessibilityTextSize();
@@ -80,6 +85,9 @@ export function TodayScene({ date, text, scroll }: Props) {
   const dateRight = underDate ? spacing.lg : right + width + spacing.sm;
   const above = mascot - TAIL;
   const { dive, answering, seen, onPress } = useSceneMascot(scroll, above);
+
+  /** A finger is on the bottle: it gives way, drawn as it is under its place. */
+  const [held, setHeld] = useState(false);
 
   const router = useRouter();
   const isShown = useIsShown();
@@ -162,6 +170,9 @@ export function TodayScene({ date, text, scroll }: Props) {
               depth={depth}
               moves={moves}
             />
+            {bottle === null ? null : (
+              <Bottle unit={unit} ground={look.ground} depth={depth} moves={moves} held={held} />
+            )}
             <Animated.View testID="scene-mascot" style={[styles.mascot, { right }, dive]}>
               <Animated.View testID="scene-answer" style={answering}>
                 <Mascot pose={pose} height={mascot} ground={look.ground} moves={moves} />
@@ -201,6 +212,16 @@ export function TodayScene({ date, text, scroll }: Props) {
           <Shade sun={sun} moves={moves} />
           <Bubbles seen={seen} across={across} colour={ON_WATER} />
           <ScenePress across={across} width={width} height={above} onPress={onPress} />
+          {/* Where it is seen, over what is said: VoiceOver reads the screen from its top. */}
+          {bottle === null ? null : (
+            <BottlePress
+              unit={unit}
+              open={bottle.open}
+              colour={look.written}
+              onPress={bottle.onPress}
+              onHeld={setHeld}
+            />
+          )}
           {text === null ? (
             <Title
               size={large ? 'subheading' : 'heading'}

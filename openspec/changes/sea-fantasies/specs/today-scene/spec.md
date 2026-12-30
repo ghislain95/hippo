@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: A bottle floats on the sea
-When there is a bottle (`today`), it SHALL float between the middle wave and the front one, on the side the mascot is not, over neither the date nor what is written. It SHALL go up and down and lean with the swell while the scene moves, rest with it, and leave with the scroll as the middle wave. Its place for a finger SHALL be at least 44 points on each side. With reduced motion it SHALL be still (ADR-0051).
+When there is a bottle (`today`), it SHALL float between the middle wave and the front one, on the side the mascot is not, over neither the date nor what is written. It SHALL go up and down and lean with the swell while the scene moves, rest with it, and leave with the scroll as the middle wave. Its place for a finger SHALL be at least 44 points on each side, and VoiceOver SHALL meet it there, after the date and before the sentence. With reduced motion it SHALL be still (ADR-0051).
 
 #### Scenario: The bottle floats and rests with the scene
 - **GIVEN** a Sunday with a bottle

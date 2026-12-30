@@ -15,6 +15,7 @@ import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { EndTexts, type EndProps } from './EndTexts';
 import { NightMascot } from './NightMascot';
+import { NightMoon } from './NightMoon';
 import { nightSizes, STARS } from './nightSizes';
 import { useCelebration } from './useCelebration';
 import { RISES_MS, type Nightfall } from './useNightfall';
@@ -108,34 +109,37 @@ export function Night({
         </>
       ) : null}
       <View
-        {...DECORATION}
         testID="night-sky"
         style={[styles.half, { paddingTop: top, backgroundColor: look.sky.top }]}
       >
-        <View
-          style={[
-            styles.beyond,
-            {
-              top,
-              bottom: SEAS.far - UNDER,
-              backgroundImage: `linear-gradient(to bottom, ${look.sky.top}, ${look.sky.horizon})`,
-            },
-          ]}
-        />
-        <View style={[styles.beyond, { top, bottom: SEAS.far }]}>
-          <Stars places={STARS} moves={moves} />
+        {/* All that is silent; the name of the moon, beside it, is read. */}
+        <View {...DECORATION} testID="night-drawing" style={StyleSheet.absoluteFill}>
+          <View
+            style={[
+              styles.beyond,
+              {
+                top,
+                bottom: SEAS.far - UNDER,
+                backgroundImage: `linear-gradient(to bottom, ${look.sky.top}, ${look.sky.horizon})`,
+              },
+            ]}
+          />
+          <View style={[styles.beyond, { top, bottom: SEAS.far }]}>
+            <Stars places={STARS} moves={moves} />
+          </View>
+          {(['far', 'middle'] as const).map((sea) => (
+            <View
+              key={sea}
+              style={[styles.beyond, { bottom: -UNDER, height: SEAS[sea] + WAVE.line + UNDER }]}
+            >
+              <Wave sea={sea} look={look} moves={moves} />
+            </View>
+          ))}
+          <NightMascot sizes={sizes} fallsAsleep={celebrates && !still} moves={moves} />
         </View>
         {/* The room of the mascot over the water: what the window has left is over it. */}
         <View style={{ height: sizes.awake - sizes.under }} />
-        {(['far', 'middle'] as const).map((sea) => (
-          <View
-            key={sea}
-            style={[styles.beyond, { bottom: -UNDER, height: SEAS[sea] + WAVE.line + UNDER }]}
-          >
-            <Wave sea={sea} look={look} moves={moves} />
-          </View>
-        ))}
-        <NightMascot sizes={sizes} fallsAsleep={celebrates && !still} moves={moves} />
+        <NightMoon look={look} top={top} bottom={SEAS.far + WAVE.line * swell} />
       </View>
       <View
         testID="night-water"

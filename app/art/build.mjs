@@ -27,13 +27,15 @@ function only(svg, id) {
   return `${svg.match(/<svg[^>]*>/)[0]}${part}</svg>`;
 }
 
-/** The slate of the edge that keeps the mascot apart from the night, and its width, half hidden. */
-const EDGE = 'fill="none" stroke="#6E7B85" stroke-width="7" stroke-linejoin="round"';
+/** The slate of the edge that keeps a drawing in colours apart from the night. */
+const EDGE = 'fill="none" stroke="#6E7B85" stroke-linejoin="round"';
+/** How wide it is in the unit of each drawing, what its ink hides included: some 2 points are seen. */
+const EDGES = { mascot: 7, bottle: 9 };
 
-/** The mascot with its edge, laid under its ink. */
-function atNight(svg) {
+/** A drawing with its edge, laid under its ink. */
+function atNight(svg, width) {
   const outline = svg.match(/<path id="ink"[^>]* d="([^"]*)"/)[1];
-  return svg.replace('<path id="ink"', `<path ${EDGE} d="${outline}"/>$&`);
+  return svg.replace('<path id="ink"', `<path ${EDGE} stroke-width="${width}" d="${outline}"/>$&`);
 }
 
 /** The size in pixels of a drawing `height` points high. */
@@ -45,14 +47,16 @@ function sized(svg, height, density = SHARP) {
   };
 }
 
-/** The two images of a pose: by day as it is drawn, by night with its edge. */
-function onEachGround(pose, size) {
-  const svg = read(`mascot/${pose}.svg`);
+/** The two images of a drawing in colours: by day as it is drawn, by night with its edge. */
+function onEachGround(name, svg, edge, size) {
   return [
-    { name: `art/mascot-${pose}.png`, svg, ...size(svg) },
-    { name: `art/mascot-${pose}-night.png`, svg: atNight(svg), ...size(svg) },
+    { name: `art/${name}.png`, svg, ...size(svg) },
+    { name: `art/${name}-night.png`, svg: atNight(svg, edge), ...size(svg) },
   ];
 }
+/** Those of a pose of the mascot. */
+const poseOnEachGround = (pose, size) =>
+  onEachGround(`mascot-${pose}`, read(`mascot/${pose}.svg`), EDGES.mascot, size);
 
 /** Where the images of a pose that has a body are in its drawing, in pixels: its head, then its strips. */
 function piecesOf(body) {
@@ -70,14 +74,16 @@ function piecesOf(body) {
 const ASLEEP = 268;
 
 const mascot = [
-  ...onEachGround('asleep', (svg) => sized(svg, ASLEEP)),
+  ...poseOnEachGround('asleep', (svg) => sized(svg, ASLEEP)),
   ...Object.entries(bodies).flatMap(([pose, body]) => {
     const [width, height] = [body.size.width, body.size.height].map((side) =>
       Math.round(side * SHARP),
     );
-    return onEachGround(pose, () => ({ width, height, pieces: piecesOf(body) }));
+    return poseOnEachGround(pose, () => ({ width, height, pieces: piecesOf(body) }));
   }),
 ];
+/** The bottle on the sea of Aujourd'hui, at its largest height in the app, in points. */
+const bottle = onEachGround('bottle', read('bottle.svg'), EDGES.bottle, (svg) => sized(svg, 78));
 const eyelid = read('mascot/eyelid.svg');
 const line = read('ink-line.svg');
 const wave = read('wave.svg');
@@ -109,6 +115,7 @@ const launch = ['splash-light', 'splash-dark'].map((name) => square(name, 440 * 
 
 const drawings = [
   ...mascot,
+  ...bottle,
   { name: 'art/mascot-eyelid.png', svg: eyelid, ...sized(eyelid, 20) },
   ...['above', 'below', 'stroke'].map((part) => ({
     name: `art/ink-line-${part}.png`,

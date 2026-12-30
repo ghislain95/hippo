@@ -371,6 +371,65 @@ export async function forgottenItem(
   return lowest === null ? null : summaryEntry(db, lowest.id);
 }
 
+/**
+ * An item is in a bottle once it was last read more days ago than these, on one Sunday only of this many
+ * that follow (RG-167).
+ */
+const BOTTLE = { days: 30, sundays: 8 };
+
+/**
+ * When the only Sunday of a reading starts, by the phone (sea-fantasies design D1): it follows from the
+ * item and from when it was last read. Nothing has to remember what was ignored, for it never comes back.
+ */
+export function bottleSunday(id: string, readAt: number): number {
+  const over = startOfDay(readAt, -(BOTTLE.days + 1));
+  const toSunday = (7 - new Date(over).getDay()) % 7;
+  const weeks = hashOf(`${id} ${readAt}`) % BOTTLE.sundays;
+  // By the calendar: a week may last an hour less, or more.
+  return startOfDay(over, -(toSunday + 7 * weeks));
+}
+
+/** What a bottle holds: an item, and when it was last read. */
+export type Bottle = { entry: LibraryEntry; readAt: number };
+
+/**
+ * The item the bottle of Aujourd'hui gives back (RG-167, sea-fantasies design D1); null without any, and,
+ * the copy not even read, on every day of the phone but Sunday. Of the read items that have a fiche and
+ * whose Sunday it is, the one whose rank of the day is the lowest, as `forgottenItem`. « Read » is what the
+ * user calls so (`isRead`): opened is enough. `shown`, the item of « Reprendre la lecture », is left out.
+ * The date is the one of the summary, pending writes included: read to its end again, an item may keep it.
+ */
+export async function bottleItem(
+  db: CacheExecutor,
+  { now, shown }: { now: number; shown: string | null },
+): Promise<Bottle | null> {
+  if (new Date(now).getDay() !== 0) {
+    return null;
+  }
+  const today = startOfDay(now);
+  const rows = await db.all<{ id: string; read_at: string | null }>(
+    `SELECT items.id, json_extract(items.summary, '$.read_progress_at') AS read_at FROM items
+     WHERE ${IS_READ} AND ${HAS_FICHE}
+     ORDER BY items.created_ms DESC, items.id DESC`,
+  );
+  let lowest: { id: string; readAt: number; rank: number } | null = null;
+  for (const { id, read_at } of rows) {
+    // No date, or one that cannot be read, is no number: no Sunday is its own.
+    const readAt = read_at === null ? NaN : Date.parse(read_at);
+    if (id !== shown && bottleSunday(id, readAt) === today) {
+      const rank = rankOn(now, id);
+      if (lowest === null || rank < lowest.rank) {
+        lowest = { id, readAt, rank };
+      }
+    }
+  }
+  if (lowest === null) {
+    return null;
+  }
+  const entry = await summaryEntry(db, lowest.id);
+  return entry === null ? null : { entry, readAt: lowest.readAt };
+}
+
 /** An item as a list gives it; null for an id the copy lacks. */
 async function summaryEntry(db: CacheExecutor, id: string): Promise<LibraryEntry | null> {
   const [entry] = await entriesById(db, [id]);

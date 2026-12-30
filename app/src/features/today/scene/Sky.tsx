@@ -1,9 +1,14 @@
+import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { Moon } from '@/ui/art/Moon';
+import { moonAt } from '@/ui/art/moonPhase';
+import { mix } from '@/ui/colour';
 import type { ScrollDistance } from '@/ui/motion/scroll';
 
 import { Layer } from './Layer';
 import type { Look, Sun } from './moments';
+import { useSceneNow } from './SceneClock';
 import { UNDER } from './sceneSizes';
 import { Stars } from './Stars';
 
@@ -86,10 +91,14 @@ export function Sky({ look, sun, stars, unit, horizon, depth, moves }: Props) {
             },
           ]}
         >
-          <View
-            testID="scene-sun-disc"
-            style={[circle(SUN.disc * size), { backgroundColor: look.sun }]}
-          />
+          {body === 'moon' ? (
+            <MoonNow look={look} up={up} radius={Math.round(SUN.disc * size)} />
+          ) : (
+            <View
+              testID="scene-sun-disc"
+              style={[circle(SUN.disc * size), { backgroundColor: look.sun }]}
+            />
+          )}
           {RINGS.map(({ radius, opacity }) => (
             <View
               key={radius}
@@ -99,6 +108,19 @@ export function Sky({ look, sun, stars, unit, horizon, depth, moves }: Props) {
           ))}
         </View>
       </Layer>
+    </View>
+  );
+}
+
+/** The moon in the phase it has at the minute of the scene (sea-fantasies design D5), around the point it is in. */
+function MoonNow({ look, up, radius }: { look: Look; up: number; radius: number }) {
+  const now = useSceneNow();
+  const phase = useMemo(() => moonAt(now), [now]);
+  /** The sky at its height: at dusk its two colours are far apart. */
+  const sky = mix(look.sky.horizon, look.sky.top, Math.min(Math.max(up, 0), 1));
+  return (
+    <View style={circle(radius)}>
+      <Moon phase={phase} size={2 * radius} colour={look.sun} sky={sky} testID="scene-sun-disc" />
     </View>
   );
 }

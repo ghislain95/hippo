@@ -8,9 +8,9 @@
 
 ### D1. One Sunday for each reading
 
-`bottleItem(db, { now })` in `features/offline/queries.ts`, null on every day but Sunday, by the clock of the phone.
+`bottleItem(db, { now, shown })` in `features/offline/queries.ts`, null on every day but Sunday, by the clock of the phone.
 
-- The candidates: `read_status` « read », a fiche, and `read_progress_at` more than 30 days ago (in days of the phone, as RG-151).
+- The candidates: read as the user calls it (`isRead`, RG-75: opened is enough), a fiche, and `read_progress_at` more than 30 days ago (in days of the phone, as RG-151). The item of « Reprendre la lecture » is left out: it is not there twice.
 - Each has **one Sunday only**: the first one 30 days are over on, plus a number of weeks from 0 to 7 drawn from its id and its `read_progress_at`. On that Sunday it may be in the bottle; on every other, never. Among those of the same Sunday, the lowest `rankOn` is drawn.
 - So an item ignored never comes back, nothing is stored, two iPhones say the same, and it works offline. Read again, its date changes, and it gets a new Sunday, much later.
 - Items of a Sunday that were not drawn have lost it. This is accepted: the bottle is a chance, not a list; « Bibliothèque » still has them all.
@@ -23,11 +23,11 @@ Rejected: keeping the ids already shown in `expo-sqlite/kv-store`: a list that g
 - The drawing is `app/art/bottle.svg`, one image in full colours (`make art`), glass, cork, a rolled paper, with its ink outline and, by night, the edge the mascot has.
 - It floats at the left of the scene, between the middle wave and the front one, tilted, cut by the water at its lower third. It goes up and down and leans with the swell while `useAmbient` of the scene says so, by one of the movements that exist; it leaves with the scroll as the middle wave does (`Layer`).
 - It never covers the date nor a text: over the water, on the side the mascot is not.
-- It is a button, at least 44 points, « Une bouteille à la mer », with its state unfolded or not. The drawing itself is silent, and its place for a finger is in the view of the water, as `ScenePress`.
+- It is a button, at least 44 points, « Une bouteille à la mer », with its state unfolded or not. VoiceOver, which reads the screen from its top, meets it where it is seen: after the date, before the sentence. The drawing itself is silent, and its place for a finger is in the view of the water, as `ScenePress`.
 
 ### D3. What it holds
 
-- Touched, it gives a drop, and a card unfolds under the scene (`Fold`), pushing the page: « Une bouteille à la mer » as its title, then the card of the item, the one of « Remonté à la surface » with other words under it: « Lu le 14 mars, pas rouvert depuis » (with the year when it is another one). A second touch folds it back.
+- Touched, it gives a drop, and a card unfolds under the scene (`Fold`), pushing the page: « Une bouteille à la mer » as its title, then the card of the item, the one of « Remonté à la surface » with other words under it: « Lu le 14 mars, et gardé depuis » (with the year when it is another one). Not « pas rouvert depuis », as on the mockup: a fiche read to its end, then read again, may keep its first date, and the app must not say what it does not know. A second touch folds it back.
 - The card is the button that opens the fiche, which grows from it (`ZoomLink`). Two gestures: nothing is opened by a touch of curiosity.
 - At the accessibility text sizes nothing else changes.
 - With reduced motion, the bottle is still and the card is there at once.
@@ -48,5 +48,6 @@ Rejected: keeping the ids already shown in `expo-sqlite/kv-store`: a list that g
 
 ## Risks
 
+- **A journey**: the Sunday follows the time zone of the iPhone. A reading late in the evening may have another Sunday in Tokyo than in Paris, a week apart: an item ignored can then come back once. Accepted, rather than one zone for a rule that speaks of the days of the iPhone.
 - **A bottle that never comes**: until 30 days after the first items were read, and on a Sunday that has none. The page is then as it is today.
 - **A bottle taken for an action to do**: it has no count, no dot, and is not in the sentence of the scene.

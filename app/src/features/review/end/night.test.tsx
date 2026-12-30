@@ -1,7 +1,13 @@
 // The end of a review (living-review design D7 to D9), on the app's real routes. The moments of the night
 // are proven apart (`useNightfall.test.ts`); what the real engine is given, in `alive.test.tsx`.
 import { notificationAsync } from 'expo-haptics';
-import { act, fireEvent, screen, within } from 'expo-router/testing-library';
+import {
+  act,
+  fireEvent,
+  isHiddenFromAccessibility,
+  screen,
+  within,
+} from 'expo-router/testing-library';
 import { AccessibilityInfo, Dimensions, StyleSheet, useColorScheme } from 'react-native';
 
 import { move, save } from '@/features/classification/sheet/__fixtures__/filingSheet';
@@ -9,6 +15,7 @@ import { toastBottom } from '@/features/edition/__fixtures__/edition';
 import { aCategory, anItem, type Item } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { lookOf, ON_WATER } from '@/features/today/scene/moments';
+import { SEAS } from '@/features/today/scene/sceneSizes';
 import { writeAnswers } from '@/testing/fakeWrites';
 import { openReview } from '@/testing/openReview';
 import {
@@ -116,9 +123,11 @@ async function showItems(
   items: Item[],
   size: Partial<typeof window> = {},
   review: Partial<Omit<Review, 'items'>> = {},
+  now?: string,
 ): Promise<App> {
   await setWindow(size);
   const app = await showReview(aReview({ items, ...review }), {
+    ...(now === undefined ? {} : { now }),
     content: copyWithBlock({
       categories: [...categories, ...(review.proposed_categories ?? [])],
       items,
@@ -711,5 +720,96 @@ describe('What plays once at the end of a review is seen', () => {
     await goOn(1_000);
     await pressNow('Bien rangé');
     expect([plays(), poses(), success()]).toEqual([true, ['awake', 'asleep'], 1]);
+  });
+});
+
+describe('The night of the review has the moon of the evening', () => {
+  /** 30 December 2026 at 21:00: an hour after the last quarter. */
+  const EVENING = '2026-12-30T21:00:00+01:00';
+  const named = () => within(night()!).getByLabelText(/^Lune : /);
+  const partOf = (testID: string) => within(night()!).getByTestId(testID, hidden);
+  /** The sky, and the name, as iOS lays them out. */
+  const layOutMoon = async (room: number, name: number) => {
+    await layOut('night-moon', { y: 0, height: room });
+    await layOut('night-moon-name', { y: 0, height: name });
+  };
+
+  test('The review ends under the moon of the evening', async () => {
+    await show(['Helm'], {}, {}, EVENING);
+    await pressCard('Bien rangé');
+    await rises();
+
+    expect(styleOf(partOf('moon-half')).left).toBe(0);
+    const [{ scaleX }] = styleOf(partOf('moon-ellipse')).transform as [{ scaleX: number }];
+    expect(scaleX).toBeLessThan(0.05);
+    // Read, though what is drawn around it is not.
+    expect(named()).toHaveTextContent('Dernier quartier');
+    expect(named()).toHaveProp('accessibilityLabel', 'Lune : dernier quartier');
+    for (const silent of ['moon', 'night-drawing']) {
+      expect(isHiddenFromAccessibility(partOf(silent))).toBe(true);
+    }
+    // After the stars, which it hides.
+    const order = within(night()!)
+      .getAllByTestId(/^(scene-star|moon-disc)$/, hidden)
+      .map(({ props }) => props.testID as string);
+    expect(order.at(-1)).toBe('moon-disc');
+  });
+
+  test('it takes no focus from the texts of the end', async () => {
+    jest.mocked(AccessibilityInfo.isScreenReaderEnabled).mockResolvedValue(true);
+    await show(['Helm'], {}, {}, EVENING);
+    const send = jest.mocked(AccessibilityInfo.sendAccessibilityEvent);
+    send.mockClear();
+    await pressNow('Bien rangé');
+    await settle(1);
+
+    expect(named()).toBeOnTheScreen();
+    expect(send.mock.calls.map(([view]) => labelOf(view))).toEqual(['Tout est vu']);
+  });
+
+  test('it is under the lines of the top, over the far sea, and smaller when it has less room', async () => {
+    await show(['Helm'], {}, {}, EVENING);
+    await pressCard('Bien rangé');
+    await rises();
+    const frame = styleOf(partOf('night-moon'));
+    expect(frame.top).toBe(styleOf(partOf('night-sky')).paddingTop);
+    expect(Number(frame.bottom)).toBeGreaterThan(SEAS.far);
+
+    const place = () => {
+      const { top, width } = styleOf(partOf('night-moon-disc'));
+      return { top: Number(top), size: Number(width) };
+    };
+    await layOutMoon(163, 16);
+    expect(place().size).toBe(86);
+    await layOutMoon(80, 42);
+    expect(place().size).toBeLessThan(86);
+    expect(place().top + place().size).toBeLessThan(80);
+    expect(Number(styleOf(partOf('night-moon-name')).top)).toBeGreaterThan(
+      place().top + place().size,
+    );
+  });
+
+  test('its hour is the one the night rises at, and it does not change', async () => {
+    // A few hours before the moon stops being called « Dernier quartier ».
+    await show(['Helm'], {}, {}, '2026-12-31T04:30:00+01:00');
+    await pressCard('Bien rangé');
+    await rises();
+    const seen = () => [
+      named().props.accessibilityLabel as string,
+      styleOf(partOf('moon-ellipse')).transform,
+    ];
+    const before = seen();
+    await settle(24 * 3_600_000);
+    await layOutMoon(163, 16);
+    expect(seen()).toEqual(before);
+  });
+
+  test('its name is readable on the sky, and on the sea it may reach', () => {
+    for (const scheme of ['light', 'dark'] as const) {
+      const { sky, sea } = lookOf('night', scheme);
+      for (const ground of [sky.top, sky.horizon, sea.far, sea.middle]) {
+        expect(contrast(ON_WATER, ground)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });

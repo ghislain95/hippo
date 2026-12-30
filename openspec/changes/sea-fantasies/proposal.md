@@ -10,7 +10,7 @@ Ghislain asked for some fantasy in the app. « Remonté à la surface » (RG-151
 
 ## What Changes
 
-- **« La bouteille à la mer »**: some Sundays, a bottle floats on the sea of Aujourd'hui. Touched, it gives back an item read long ago and not opened again since: its title, and when it was read. Its fiche opens from there. Ignored, it goes with the Sunday, and does not come back.
+- **« La bouteille à la mer »**: some Sundays, a bottle floats on the sea of Aujourd'hui. Touched, it gives back an item read long ago: its title, and when it was read. Its fiche opens from there. Ignored, it goes with the Sunday, and does not come back.
 - **« La vraie lune »**: the night at the end of the review has a moon, in the phase of that very evening, with its name (« Dernier quartier »). The moon that Aujourd'hui draws at night has the same phase.
 
 **What stays alive**: the mascot, its answers and its bubbles, the three waves, the sun, the stars, the glitter, « Remonté à la surface ».

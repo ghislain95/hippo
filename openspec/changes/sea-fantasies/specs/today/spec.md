@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: A Sunday may bring a bottle
-On a Sunday, by the clock of the iPhone, Aujourd'hui SHALL hold a bottle when the copy has an item for it: an item « Lu » with a fiche, whose last reading is more than 30 days old, and whose own Sunday it is. Each reading SHALL give an item one Sunday, among the eight that follow these 30 days, the same on every iPhone; among the items of a Sunday, one SHALL be drawn. Ignored, an item MUST NOT come back in a bottle until it is read again. Nothing SHALL be stored nor sent for it (RG-97, RG-167).
+On a Sunday, by the clock of the iPhone, Aujourd'hui SHALL hold a bottle when the copy has an item for it: an item « Lu » with a fiche, other than the one of « Reprendre la lecture », whose last reading is more than 30 days old, and whose own Sunday it is. Each reading SHALL give an item one Sunday, among the eight that follow these 30 days, the same on every iPhone; among the items of a Sunday, one SHALL be drawn. Ignored, an item MUST NOT come back in a bottle until it is read again. Nothing SHALL be stored nor sent for it (RG-97, RG-167).
 
 #### Scenario: A bottle comes on the Sunday of an item only
 - **GIVEN** an item read 40 days ago and not since
@@ -20,13 +20,18 @@ On a Sunday, by the clock of the iPhone, Aujourd'hui SHALL hold a bottle when th
 - **WHEN** it is read again that day, and the bottle is asked for on the four next Sundays
 - **THEN** it is in none of them
 
+#### Scenario: What is to be resumed is not in the bottle too
+- **GIVEN** a Sunday, and two items whose Sunday it is, one of them in « Reprendre la lecture »
+- **WHEN** the bottle is asked for
+- **THEN** it holds the other one
+
 ### Requirement: The bottle gives back what it holds
-The bottle SHALL be a button, « Une bouteille à la mer ». Touched, a card SHALL unfold under the scene, with the title of the item, its lock when it is private, and when it was last read, « Lu le 14 mars, pas rouvert depuis »; touched again, it SHALL fold back. The card SHALL open the fiche, which grows from it. No count, badge nor notification SHALL speak of the bottle (RG-167).
+The bottle SHALL be a button, « Une bouteille à la mer ». Touched, a card SHALL unfold under the scene, with the title of the item, its lock when it is private, and when it was last read, « Lu le 14 mars, et gardé depuis »; touched again, it SHALL fold back. The card SHALL open the fiche, which grows from it. No count, badge nor notification SHALL speak of the bottle (RG-167).
 
 #### Scenario: The bottle is opened, then its fiche
 - **GIVEN** a Sunday with a bottle, its item read on 14 March
 - **WHEN** the bottle is touched, then the card
-- **THEN** nothing of the item was shown before, the card said its title and « Lu le 14 mars, pas rouvert depuis », and its fiche is open
+- **THEN** nothing of the item was shown before, the card said its title and « Lu le 14 mars, et gardé depuis », and its fiche is open
 
 #### Scenario: The bottle is closed again
 - **GIVEN** a bottle whose card is unfolded
