@@ -26,4 +26,4 @@ Each test is named after its scenario. On the Mac, one jest at a time through `h
 - [x] 4.1 Documentation: `docs/dev/conventions-app.md`, `docs/dev/testing.md`, `docs/spec-v1.md`, backlog.
 - [x] 4.2 The simulator, iPhone 18 Pro: light, dark, reduced motion, large text.
 - [x] 4.3 `code-reviewer`, whole suite, `make check`, `/opsx:verify`.
-- [ ] 4.4 `/dod-check`, archive, post-archive.
+- [x] 4.4 `/dod-check`, archive, post-archive.

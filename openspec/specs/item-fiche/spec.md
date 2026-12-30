@@ -1,7 +1,7 @@
 # item-fiche Specification
 
 ## Purpose
-The fiche screen of the iPhone app: what an item shows (cover, the shared preview of a post of Reddit, header, what the AI read to write the fiche, notices, the template of its fiche by content type, its free sections after it, or the fallback, or the reason it has none, coloured and copyable code blocks, the recipe's ingredient ticks, the way into « Pas à pas » (`step-by-step`), « Ouvrir dans Plans », the ways into « Ranger » (`filing-sheet`), which files it and gives its type, what its other fiches bring (`related-items`), what the capture note left out, added and asked (`note-requests`), and the sheet « Ma note » that changes it, what the user noted, original, image, what a reel was written from and its transcript, what the item has cost), how its text takes its ink and what is under it enters at the first reading, how its end is told, how it is said to be read and what is offered next, how its reading is recorded, and every action of its menu, with its confirmation and its behaviour without network (E5-04).
+The fiche screen of the iPhone app: what an item shows (cover, the shared preview of a post of Reddit, header, what the AI read to write the fiche, notices, the template of its fiche by content type, its free sections after it, or the fallback, or the reason it has none, coloured and copyable code blocks, the recipe's ingredient ticks, the way into « Pas à pas » (`step-by-step`), « Ouvrir dans Plans », the ways into « Ranger » (`filing-sheet`), which files it and gives its type, what its other fiches bring (`related-items`), what the capture note left out, added and asked (`note-requests`), and the sheet « Ma note » that changes it, what the user noted, original, image and how it is looked at closely, what a reel was written from and its transcript, what the item has cost), how its text takes its ink and what is under it enters at the first reading, how its end is told, how it is said to be read and what is offered next, how its reading is recorded, and every action of its menu, with its confirmation and its behaviour without network (E5-04).
 
 Terms used below: **the copy** is the app's local copy (`offline-cache`); **the queue** is its local queue of writes (`offline-writes`); an item **has a fiche** once analysed, its fiche kept while a new analysis is queued; **offline** is the sync state « offline »; **without network**, every request fails before reaching the server, which records none. The fiches are the examples of `docs/prompt/schemas/examples/`. Every scenario runs in jest on the real routes, with a real SQLite copy and queue filled by fake sync pages, the server's answers to the writes scripted at the generated API client; nothing mocks SQLite.
 
@@ -467,7 +467,7 @@ With the sync state offline, the fiche SHALL show « Hors ligne · N modificatio
 - **THEN** « Réanalyser cette nuit », « Réanalyser maintenant » and « Supprimer » are disabled with « Disponible avec le réseau », and « Épingler », « Annoter », « Marquer comme non lu » and « Corriger… » are enabled
 
 ### Requirement: An image item shows its image, loaded on demand
-An image item SHALL show its image on top, loaded from `/api/assets/{asset_id}` with the build's token and kept by the system's cache; not loaded, it SHALL say « Image disponible avec le réseau » in the place of the image, a square at most, so that an image no taller than wide comes back without moving the text; pressed, it SHALL show full screen (RG-45, RG-76, RG-90, ADR-0016, ADR-0018).
+An image item SHALL show its image on top, loaded from `/api/assets/{asset_id}` with the build's token and kept by the system's cache; not loaded, it SHALL say « Image disponible avec le réseau » in the place of the image, a square at most, so that an image no taller than wide comes back without moving the text; pressed, it SHALL show full screen, growing from its place on the fiche. There, a pinch SHALL enlarge it, a double tap SHALL enlarge it where it is touched then give it back its size, and a pull down, a button « Fermer » or the escape gesture of VoiceOver SHALL close it, the image going back to its place. With reduced motion it SHALL fade instead of growing (RG-45, RG-76, RG-90, ADR-0016, ADR-0018).
 
 #### Scenario: The image is asked with the token
 - **GIVEN** an image item with the asset A1
@@ -482,6 +482,21 @@ An image item SHALL show its image on top, loaded from `/api/assets/{asset_id}` 
 #### Scenario: Pressing the image shows it full screen
 - **WHEN** the image of an image item is pressed
 - **THEN** it is shown full screen, and closing it shows the fiche again
+
+#### Scenario: A pull down closes the image
+- **GIVEN** an image shown full screen, at its size
+- **WHEN** it is pulled down and let go
+- **THEN** it goes back to its place, and the fiche is there
+
+#### Scenario: A double tap enlarges the image where it is touched
+- **GIVEN** a long screenshot shown full screen
+- **WHEN** it is touched twice
+- **THEN** it is as wide as the screen at least, and two more touches give it back its size
+
+#### Scenario: The image fades with reduced motion
+- **GIVEN** iOS set to reduce motion
+- **WHEN** the image is pressed, then closed
+- **THEN** it comes and leaves without growing
 
 ### Requirement: The fiche shows the capture note and the text of a note whole
 The fiche SHALL show the capture note under « Note de capture », and the text of a note item whole under « Texte de la note », selectable, never cut (RG-03, RG-45).
