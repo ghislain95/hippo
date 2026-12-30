@@ -18,6 +18,10 @@ case "${HIPPO_API_URL:-}" in
     ;;
 esac
 
+# SideStore adds the team to the identifiers itself: with it already there, it would install a
+# second Hippo.
+unset HIPPO_APPLE_TEAM_ID
+
 # CocoaPods refuses a terminal that is not in UTF-8.
 export LANG="${LANG:-en_US.UTF-8}"
 # prebuild --clean only rewrites the git-ignored ios/ folder: no need to check the git status.

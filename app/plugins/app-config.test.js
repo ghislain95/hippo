@@ -21,6 +21,35 @@ describe('The morning notification needs no paid Apple account (morning-notifica
   });
 });
 
+describe('A build signed by Xcode replaces the app SideStore installed', () => {
+  const env = process.env;
+
+  afterEach(() => {
+    process.env = env;
+  });
+
+  /** The iOS configuration of a build for this team: the file reads the variables as it loads. */
+  function iosFor(team) {
+    process.env = { ...env, HIPPO_APPLE_TEAM_ID: team };
+    let ios;
+    jest.isolateModules(() => {
+      ({ ios } = require('../app.config').default({ config: { name: 'Hippo', slug: 'hippo' } }));
+    });
+    return ios;
+  }
+
+  test('a signed build has the identifier SideStore gives, which ends with the team', () => {
+    expect(iosFor('ABCDE12345')).toMatchObject({
+      bundleIdentifier: 'com.ghislain95.hippo.ABCDE12345',
+      appleTeamId: 'ABCDE12345',
+    });
+  });
+
+  test('an unsigned build has no team in its identifier', () => {
+    expect(iosFor('').bundleIdentifier).toBe('com.ghislain95.hippo');
+  });
+});
+
 describe('Titles are in the title font', () => {
   test('The build embeds the title font with its licence', () => {
     const { plugins } = appConfig({ config: { name: 'Hippo', slug: 'hippo' } });

@@ -2,7 +2,7 @@
 
 Procédure pour installer l'appli Hippo sur l'iPhone avec un compte Apple gratuit (ADR-0013), puis la garder active. Elle sert à Ghislain, seul, sans l'agent.
 
-> **État** : sections 1, 2, 4 et 6 vérifiées avec le prototype E1 sur un iPhone 15 sous iOS 27, les 2026-10-26 et 2026-10-27 ([résultats](../openspec/changes/archive/2026-10-27-ios-prototype/results.md)). Section 5 (vraie appli et son extension, E5-02) : `make ipa` vérifié sur le Mac le 13 novembre 2026 avec une URL et un token factices (le `.ipa` contient l'extension) ; l'installation sur l'iPhone est vérifiée à la QA d'E5-02. Widget de l'édition (E8-08, change `ios-widget`, 19 décembre 2026) : pas encore vérifié sur l'iPhone, ni sa signature par SideStore, ni sa lecture du serveur par Tailscale, ni « Ajouter le widget ».
+> **État** : sections 1, 2, 4 et 6 vérifiées avec le prototype E1 sur un iPhone 15 sous iOS 27, les 2026-10-26 et 2026-10-27 ([résultats](../openspec/changes/archive/2026-10-27-ios-prototype/results.md)). Section 5 (vraie appli et son extension, E5-02) : `make ipa` vérifié sur le Mac le 13 novembre 2026 avec une URL et un token factices (le `.ipa` contient l'extension) ; l'installation sur l'iPhone est vérifiée à la QA d'E5-02. Widget de l'édition (E8-08, change `ios-widget`, 19 décembre 2026) : pas encore vérifié sur l'iPhone, ni sa signature par SideStore, ni sa lecture du serveur par Tailscale, ni « Ajouter le widget ». Section 3 (30 décembre 2026) : la construction et la signature de `make install-iphone` sont vérifiées sur le Mac, et l'installation par-dessus l'appli de SideStore l'a été sur l'iPhone 18 Pro avec les mêmes outils, à la main ; la commande entière, avec le vrai token, pas encore, ni le retour à SideStore par-dessus cette version.
 
 ## Ce qu'il faut
 
@@ -35,7 +35,7 @@ Procédure pour installer l'appli Hippo sur l'iPhone avec un compte Apple gratui
    defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier | grep -E 'teamID|teamName'
    ```
 
-   Il ne s'écrit jamais dans le dépôt. Il ne sert qu'à un build signé (variable `HIPPO_APPLE_TEAM_ID`) ; le `.ipa` pour SideStore (section 5) n'en a pas besoin.
+   Il ne s'écrit jamais dans le dépôt. `make install-iphone` (section 3) le trouve seul ; le `.ipa` pour SideStore (section 5) n'en a pas besoin.
 
 ## 2. Tailscale en HTTPS (une fois)
 
@@ -66,16 +66,44 @@ Le serveur n'est joignable que depuis le tailnet. Rien n'est exposé sur Interne
 
 À savoir : un Mac ne joint pas sa propre adresse `.ts.net` (vu en E1), et ne résout ces noms que si « Use Tailscale DNS » est actif. Vérifier depuis l'iPhone, pas depuis le Mac.
 
-## 3. Installer depuis Xcode (option sans SideStore)
+## 3. Installer depuis le Mac, en une commande (sans SideStore)
 
-Utile pour un premier essai ou un dépannage. L'appli expire au bout de 7 jours et se réinstalle depuis le Mac.
+La voie à prendre quand SideStore ne peut pas se connecter à Apple (erreur `-20970`, [ci-dessous](#erreur--20970-à-la-connexion-de-sidestore)). L'appli expire au bout de 7 jours ; relancer la commande repart pour 7 jours.
 
-Vérifiée avec le prototype E1 seulement. Pour la vraie appli, construire depuis l'interface de Xcode ne marche pas : l'appli embarquerait un token vide ([conventions](dev/conventions-app.md#configuration-au-build)). Passer par SideStore (section 5).
+### Avant la première fois
 
-1. Brancher l'iPhone au Mac, le déverrouiller, puis « Se fier à cet ordinateur ».
-2. Réglages › Confidentialité et sécurité › **Mode développeur** : activer. L'iPhone redémarre ; le déverrouiller et confirmer **Activer**. L'option apparaît une fois l'iPhone appairé au Mac.
-3. Construire et installer sur l'iPhone, en configuration Release : le JavaScript est embarqué, l'appli marche loin du Mac. Xcode crée un profil « iOS Team Provisioning Profile » pour l'appli et un pour l'extension.
-4. Réglages › Général › VPN et gestion de l'appareil › l'identifiant Apple › **Se fier**. Sans cette étape, l'appli refuse de s'ouvrir.
+1. Xcode est prêt (section 1) et l'identifiant Apple y est ajouté.
+2. Brancher l'iPhone au Mac, le déverrouiller, puis « Se fier à cet ordinateur ».
+3. Réglages › Confidentialité et sécurité › **Mode développeur** : activer. L'iPhone redémarre ; le déverrouiller et confirmer **Activer**. L'option apparaît une fois l'iPhone appairé au Mac.
+
+### Installer ou mettre à jour
+
+1. iPhone branché au Mac et déverrouillé. Une fois appairé, le même Wi-Fi suffit.
+2. Dans un terminal du Mac, depuis la racine du dépôt, sur `main` :
+
+   ```bash
+   make install-iphone
+   ```
+
+   Tailscale actif sur le Mac : le script vérifie auprès du serveur l'adresse et le token qu'il met dans l'appli. Sans réponse, il demande avant de continuer.
+3. La première fois seulement :
+   - ouvrir Hippo et attendre que « À envoyer » soit vide : si l'adresse ou le token diffère de celui de l'appli installée, ce qui attend serait perdu ([pourquoi](#changer-durl-ou-de-token)). Si Hippo a expiré et ne s'ouvre plus : donner la même adresse et le même token que dans l'appli installée, rien ne se perd ;
+   - donner l'adresse du serveur, la même que d'habitude ;
+   - coller le token (gestionnaire de mots de passe, « Hippo NAS — API_TOKEN » ; rien ne s'affiche). Une fois acceptés par le serveur, les deux sont gardés dans le trousseau du Mac.
+4. Attendre « ✓ Hippo est installé ». La ligne dit jusqu'à quand l'appli marche.
+5. Si Hippo refuse de s'ouvrir : Réglages › Général › VPN et gestion de l'appareil › l'identifiant Apple › **Se fier**.
+
+La commande récupère la dernière version de `main`, construit l'appli avec son extension et son widget, la signe avec Xcode, puis l'installe **par-dessus** celle qui est là. L'identifiant est celui que SideStore donne (`com.ghislain95.hippo.<équipe>`) : les données restent, et SideStore pourra reprendre la main ensuite. Elle s'arrête sans rien installer si le dossier n'est pas sur `main`, si `app/` a des modifications non commitées, si le serveur refuse le token, ou si l'appli construite est incomplète.
+
+Elle ne renouvelle que Hippo : SideStore expire de son côté.
+
+### Changer d'adresse ou de token
+
+Vider d'abord « À envoyer » dans Hippo ([pourquoi](#changer-durl-ou-de-token)), puis :
+
+```bash
+app/scripts/install-iphone.sh --forget
+```
 
 ## 4. Installer SideStore (une fois)
 
@@ -132,7 +160,7 @@ Ce qu'affiche le prebuild : un avertissement sur `ios.appleTeamId` quand `HIPPO_
 1. Envoyer `Hippo.ipa.zip` sur l'iPhone par AirDrop. Il arrive dans Fichiers › Téléchargements ; le toucher pour en extraire le `.ipa`.
    - Un `.ipa` envoyé seul par AirDrop est ouvert par iOS comme une appli à installer. Il laisse une icône cassée (« intégrité non vérifiée ») : la supprimer.
 2. Activer LocalDevVPN (Tailscale se coupe : voir section 6), en Wi-Fi.
-3. Supprimer la version installée par Xcode, si elle existe.
+3. Ne pas supprimer la version installée par `make install-iphone` (section 3) : elle a le même identifiant, donc SideStore devrait la remplacer en gardant les données. Ce sens-là n'est pas encore vérifié : attendre d'abord que « À envoyer » soit vide.
 4. SideStore › My Apps › **+** › choisir le `.ipa`. À la question sur les extensions, choisir **Keep app extension (register app ID for each extension)** : l'extension de partage et le widget prennent chacun leur propre App ID.
 5. Réactiver Tailscale.
 6. Vérifier : l'appli s'ouvre sur Aujourd'hui, et Réglages (⚙) affiche « Serveur joignable » ; dans Safari, Partager › **Hippo** ouvre le formulaire de l'extension.
@@ -140,7 +168,7 @@ Ce qu'affiche le prebuild : un avertissement sur `ios.appleTeamId` quand `HIPPO_
 
 **Mise à jour du 19 décembre 2026 (notification du matin, change `morning-notification`)** : cette version ajoute des capacités natives (notifications locales, tâche de fond). Il faut reconstruire le `.ipa` et le réinstaller (« Construire le `.ipa` », puis « Installer »). Au premier lancement, iOS demande d'autoriser les notifications de Hippo. Si SideStore refuse de signer cette version, le signaler : elle n'ajoute aucun entitlement, mais sa signature par le compte gratuit n'a pas encore été vérifiée.
 
-SideStore ajoute l'identifiant d'équipe à la fin des identifiants de bundle (`….spike.<équipe>` en E1). Rien ne doit en dépendre.
+SideStore ajoute l'identifiant d'équipe à la fin des identifiants de bundle (`….spike.<équipe>` en E1). Seule la signature par Xcode en dépend, pour donner le même identifiant (`app/app.config.ts`, section 3).
 
 ### Ajouter le widget
 
@@ -154,7 +182,7 @@ Le widget lit le serveur lui-même : il lui faut Tailscale actif. Quand il ne pe
 
 ### Changer d'URL ou de token
 
-L'URL et le token sont figés dans l'appli, l'extension et le widget au build ([ADR-0014](adr/0014-extension-de-partage-autonome.md)). Les changer demande un **nouveau build** : reprendre « Construire le `.ipa` » avec les nouvelles valeurs, puis « Installer ». Les identifiants de bundle ne changent pas : aucun nouvel App ID n'est consommé.
+L'URL et le token sont figés dans l'appli, l'extension et le widget au build ([ADR-0014](adr/0014-extension-de-partage-autonome.md)). Les changer demande un **nouveau build** : reprendre « Construire le `.ipa` » avec les nouvelles valeurs, puis « Installer ». Les identifiants de bundle ne changent pas : aucun nouvel App ID n'est consommé. Le trousseau du Mac garde les anciennes valeurs pour `make install-iphone` : les changer aussi, avec `app/scripts/install-iphone.sh --forget` (section 3).
 
 **Avant** de changer le token sur le NAS et d'installer le nouveau build : ouvrir l'appli, Tailscale actif, et attendre que le bloc « À envoyer » disparaisse (copier puis retirer une capture refusée). Les captures et les modifications pas encore envoyées sont perdues au changement d'URL ou de token (RG-06, RG-102).
 
@@ -194,7 +222,9 @@ Une appli expirée ne fait rien perdre : les données sont sur le NAS, sauf les 
 | `make ipa` : « HIPPO_API_TOKEN is missing » ou « must have at least 32 characters » | token non défini dans ce terminal, ou mal collé : reprendre l'étape 2 de « Construire le `.ipa` » |
 | SideStore : erreur de connexion ou d'AFC | LocalDevVPN connecté **et** Wi-Fi actif ; sinon remplacer le fichier d'appairage |
 | SideStore : « Failed to sign in », erreur `-80045` | voir ci-dessous |
-| L'appli ne s'ouvre plus | elle a expiré : rafraîchir (section 6) |
+| SideStore : « Your account information was entered incorrectly » (`-20970`), alors que le mot de passe est juste | voir ci-dessous |
+| `make install-iphone` s'arrête | le message dit quoi faire ; le détail d'une construction échouée est dans `app/build/install-iphone.log` |
+| L'appli ne s'ouvre plus | elle a expiré : rafraîchir (section 6), ou `make install-iphone` si SideStore est en panne (section 3) |
 | La notification du matin n'arrive pas | Réglages d'iOS › Notifications › Hippo : autoriser ; puis Réglages de Hippo › « Notification du matin » : interrupteur allumé, heure voulue. Elle n'arrive pas non plus le matin où l'édition est déjà terminée, ni après 7 jours sans que l'appli soit ouverte ou réveillée par iOS (RG-135) |
 | La notification montre encore l'ancienne icône après une mise à jour | iOS la garde en mémoire, alors que l'écran d'accueil montre la nouvelle : éteindre puis rallumer l'iPhone (reproduit au simulateur sous iOS 27, le 25 décembre 2026) |
 | La notification dit « L'édition du matin · Ouvre Hippo pour la recevoir. », sans les nombres | l'iPhone n'a pas pu chercher l'édition en arrière-plan avant l'heure : Actualisation en arrière-plan coupée pour Hippo (Réglages d'iOS › Général), Tailscale coupé, mode économie d'énergie, ou iOS qui ne l'a pas lancée. Rien à réparer : le texte ne promet alors rien, et l'édition arrive à l'ouverture |
@@ -209,4 +239,12 @@ Apple refuse ces connexions depuis mi-octobre 2026. Le contournement de [SideSto
 4. User Customizations › **Reset adi.pb**.
 5. Se reconnecter : c'est plus lent que d'habitude.
 
-Si ça ne suffit plus : réinstaller l'appli depuis Xcode chaque semaine (section 3). C'est possible, mais demande le Mac : ADR-0013 l'avait écarté pour cette raison.
+Si ça ne suffit plus : réinstaller l'appli depuis le Mac chaque semaine (section 3). C'est possible, mais demande le Mac : ADR-0013 l'avait écarté pour cette raison.
+
+### Erreur `-20970` à la connexion de SideStore
+
+Depuis le 25 décembre 2026 environ, Apple refuse la connexion de SideStore avec ce message, même quand le mot de passe est juste ([SideStore#1861](https://github.com/SideStore/SideStore/issues/1861)). Aucune version corrigée n'était sortie le 30 décembre 2026.
+
+- Ne pas insister : trop d'échecs peuvent verrouiller l'identifiant Apple. Ne pas changer de mot de passe, ne révoquer aucun certificat.
+- Ne supprimer ni Hippo ni SideStore, et ne pas se déconnecter de SideStore s'il est encore connecté.
+- En attendant, installer depuis le Mac (section 3). C'est un dépannage : ADR-0013 reste la règle, et SideStore reprend quand une version corrigée sort.

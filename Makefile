@@ -116,6 +116,7 @@ check-tooling: ## Test the agent hooks, check that `make check` covers the CI an
 	bash .github/scripts/check-gitignore.sh
 	bash .github/scripts/check-ci-parity.test.sh
 	bash .github/scripts/check-ci-parity.sh
+	bash app/scripts/install-iphone.test.sh
 	shellcheck -S warning .claude/hooks/protect-files.sh .claude/hooks/protect-files.test.sh .claude/hooks/format-on-edit.sh app/scripts/*.sh .github/scripts/*.sh
 	shellcheck -S error .claude/hooks/block-git-writes.sh .claude/hooks/block-git-writes.test.sh
 	actionlint
@@ -313,6 +314,10 @@ build-ios-sim: ## Prebuild and build the app and its extensions for the simulato
 .PHONY: ipa
 ipa: ## Build the unsigned app/build/Hippo.ipa for SideStore (HIPPO_API_URL https, HIPPO_API_TOKEN)
 	app/scripts/build-ipa.sh
+
+.PHONY: install-iphone
+install-iphone: ## Update main, then build, sign with Xcode and install the app on the iPhone (docs/runbook-ios.md)
+	app/scripts/install-iphone.sh
 
 # --- Extensions (Swift) -----------------------------------------------------------
 # swift format ships with Xcode; the rules are in app/targets/.swift-format (design D12). Only

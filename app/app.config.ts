@@ -7,8 +7,14 @@ import tokens from './src/ui/theme/tokens.json';
 // HIPPO_API_URL and HIPPO_API_TOKEN in the shell that runs `expo start`, `make build-ios-sim` or
 // `make ipa`. They are never written in the code nor committed. The share extension gets the same
 // values from ./plugins/with-share-config.js, which refuses a missing token or an insecure URL at
-// prebuild (design D1). HIPPO_APPLE_TEAM_ID is only needed for a signed device build.
+// prebuild (design D1). HIPPO_APPLE_TEAM_ID is only set for a signed device build, by
+// `make install-iphone`.
 const apiUrl = resolveApiUrl(process.env);
+
+// SideStore adds the team to the identifier of the apps it signs. A build signed by Xcode takes the
+// same one: it then replaces the installed app and keeps its data, instead of adding a second Hippo.
+const appleTeamId = process.env.HIPPO_APPLE_TEAM_ID;
+const bundleIdentifier = ['com.ghislain95.hippo', appleTeamId].filter(Boolean).join('.');
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -20,9 +26,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   icon: './assets/icon/light.png',
   userInterfaceStyle: 'automatic',
   ios: {
-    bundleIdentifier: 'com.ghislain95.hippo',
+    bundleIdentifier,
     supportsTablet: false,
-    appleTeamId: process.env.HIPPO_APPLE_TEAM_ID,
+    appleTeamId,
     // Made from app/art/icon/ by `make art` (art-direction design D8).
     icon: {
       light: './assets/icon/light.png',

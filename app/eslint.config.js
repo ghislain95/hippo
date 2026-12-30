@@ -498,7 +498,13 @@ module.exports = defineConfig([
     // eslint-config-expo, which relaxes no-undef, does not apply to .js files.
     files: ['plugins/**/*.test.js', 'art/**/*.test.js'],
     languageOptions: {
-      globals: { describe: 'readonly', test: 'readonly', expect: 'readonly' },
+      globals: {
+        describe: 'readonly',
+        test: 'readonly',
+        expect: 'readonly',
+        afterEach: 'readonly',
+        jest: 'readonly',
+      },
     },
   },
 ]);
