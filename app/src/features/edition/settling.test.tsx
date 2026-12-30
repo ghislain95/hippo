@@ -50,7 +50,7 @@ async function end(): Promise<void> {
   await endReturn();
 }
 
-const places = () => today().getAllByTestId('landing', hidden);
+const places = () => today().getAllByTestId('story-line', hidden);
 /** The titles of the events whose line settles now. */
 const settling = () =>
   today()

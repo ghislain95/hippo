@@ -218,6 +218,17 @@ export function placeAfter(
   return [mine?.id ?? null, next?.mine?.id ?? null];
 }
 
+/** The line right above this one in its list; null for the first, and for what is in no list. */
+export function lineAbove(rows: PassageRows, id: string): string | null {
+  for (const field of rows.values()) {
+    const at = field.findIndex((row) => row.id === id);
+    if (at !== -1) {
+      return field[at - 1]?.id ?? null;
+    }
+  }
+  return null;
+}
+
 /** The lines under this one, or under the one it is noted on, in the same box: what it pushes as it comes. */
 export function linesUnder(rows: PassageRows, id: string): string[] {
   for (const field of rows.values()) {

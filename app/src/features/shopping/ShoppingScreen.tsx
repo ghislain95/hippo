@@ -1,5 +1,5 @@
 import { Stack, useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { confirm } from '@/features/classification/dialogs';
@@ -8,6 +8,7 @@ import { ShelfSection } from '@/features/library/shelves/ShelfSection';
 import { CopyGate, gateMessages } from '@/features/offline/CopyGate';
 import { listContentTypes } from '@/features/offline/queries';
 import { SyncLineOf, useSaidSync } from '@/features/offline/SyncLine';
+import type { ShoppingLine } from '@/features/offline/shopping';
 import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useCopyQuery } from '@/features/offline/useCopyQuery';
 import { useShoppingList } from '@/features/offline/useShoppingList';
@@ -15,6 +16,9 @@ import { useRequestSync, useSyncSelector } from '@/features/offline/useSyncState
 import { Button } from '@/ui/Button';
 import type { MenuAction } from '@/ui/ContextMenu';
 import { headerMenu } from '@/ui/headerIcon';
+import { Fold } from '@/ui/motion/Fold';
+import { FoldRows } from '@/ui/motion/FoldRows';
+import { movements } from '@/ui/motion/movements';
 import { stateIcons } from '@/ui/stateIcons';
 import { StateMessage } from '@/ui/StateMessage';
 import { ThemedText } from '@/ui/ThemedText';
@@ -30,11 +34,16 @@ import {
   basketTitle,
   emptyConfirmation,
   listTexts,
-  movedText,
   seeRecipeText,
   waitingText,
 } from './texts';
 import { useShoppingGestures } from './useShoppingGestures';
+import { useTicks } from './useTicks';
+
+const NONE: readonly ShoppingLine[] = [];
+
+/** How far the shadow of a group of rows goes (points). */
+const SHADOW = 16;
 
 /**
  * The shopping list (RG-109, shopping-list design D7): what is left to buy by aisle, then what is in
@@ -47,21 +56,21 @@ export function ShoppingScreen() {
   const make = useShoppingGestures();
   const { value: list, unavailable } = useShoppingList();
   const isUnavailable = useCopyGate(unavailable) === 'unavailable';
-  const rows = useMemo(() => shoppingRows(list?.lines ?? []), [list?.lines]);
-  const left = rows.filter(({ ticked }) => !ticked);
-  const basket = rows.filter(({ ticked }) => ticked);
+  const lines = list?.lines ?? NONE;
+  const { places, toggle } = useTicks(lines);
+  /** What the list holds, which its texts and its gestures follow at once. */
+  const rows = useMemo(() => shoppingRows(lines), [lines]);
+  const ticked = rows.filter((row) => row.ticked);
+  /** Where it is drawn: a row just ticked is not yet in the basket. */
+  const drawn = useMemo(() => shoppingRows(lines, places), [lines, places]);
+  const left = drawn.filter(({ inBasket }) => !inBasket);
+  const basket = drawn.filter(({ inBasket }) => inBasket);
 
   const removeRows = (gone: readonly ShoppingRow[]) =>
     make({ kind: 'remove', ids: gone.flatMap(({ ids }) => ids) });
 
-  const toggle = async ({ ids, name, ticked }: ShoppingRow) => {
-    if (await make({ kind: 'tick', ids, ticked: !ticked })) {
-      AccessibilityInfo.announceForAccessibility(movedText(name, !ticked));
-    }
-  };
-
   const removeTicked = async () => {
-    if (await removeRows(basket)) {
+    if (await removeRows(ticked)) {
       AccessibilityInfo.announceForAccessibility(listTexts.tickedRemoved);
     }
   };
@@ -92,21 +101,26 @@ export function ShoppingScreen() {
     ];
   };
 
-  const rowsOf = (shown: readonly ShoppingRow[]) =>
-    shown.map((row, index) => (
-      <CheckRow
-        key={row.key}
-        checked={row.ticked}
-        name={row.name}
-        detail={row.detail}
-        detailLabel={row.detailLabel}
-        amount={row.amount}
-        listed
-        first={index === 0}
-        onPress={() => void toggle(row)}
-        actions={actionsOf(row)}
-      />
-    ));
+  const rowsOf = (shown: readonly ShoppingRow[]) => (
+    <FoldRows>
+      {shown.map((row, index) => (
+        <CheckRow
+          key={row.key}
+          checked={row.ticked}
+          name={row.name}
+          detail={row.detail}
+          detailLabel={row.detailLabel}
+          amount={row.amount}
+          listed
+          first={index === 0}
+          onPress={() => void toggle(row)}
+          actions={actionsOf(row)}
+        />
+      ))}
+    </FoldRows>
+  );
+  /** A part of the page that comes and goes with what it holds. */
+  const part = { gap: theme.spacing.lg, bleed: SHADOW };
 
   return (
     <>
@@ -143,24 +157,27 @@ export function ShoppingScreen() {
           paddingBottom: theme.spacing.lg + keyboardHeight,
         }}
       >
-        <Worth waiting={list?.waiting ?? 0} />
+        {/* Anew once the list is read: what it says then is simply there. */}
+        <Worth key={list === undefined ? 'reading' : 'read'} waiting={list?.waiting ?? 0} />
         {isUnavailable ? <CopyGate gate="unavailable" /> : null}
         {isUnavailable || list === undefined ? null : (
           <>
             <ShoppingField />
             {AISLES.map((aisle) => {
               const own = left.filter(({ name }) => aisleOf(name) === aisle);
-              return own.length === 0 ? null : (
-                <ShelfSection key={aisle} heading={<Heading title={aisleTitles[aisle]} />}>
-                  {rowsOf(own)}
-                </ShelfSection>
+              return (
+                <Fold key={aisle} open={own.length > 0} {...part}>
+                  <ShelfSection heading={<Heading title={aisleTitles[aisle]} />}>
+                    {rowsOf(own)}
+                  </ShelfSection>
+                </Fold>
               );
             })}
-            {basket.length === 0 ? null : (
+            <Fold open={basket.length > 0} {...part}>
               <ShelfSection
                 heading={
                   <View style={[styles.line, styles.basket]}>
-                    <Heading title={basketTitle(basket.length)} />
+                    <Heading title={basketTitle(ticked.length)} />
                     <Pressable
                       accessibilityRole="button"
                       onPress={() => void removeTicked()}
@@ -178,8 +195,10 @@ export function ShoppingScreen() {
               >
                 {rowsOf(basket)}
               </ShelfSection>
-            )}
-            {!list.received ? <NotReceived /> : rows.length === 0 ? <NothingToBuy /> : null}
+            </Fold>
+            <Fold open={!list.received || rows.length === 0} gap={theme.spacing.lg}>
+              {!list.received ? <NotReceived /> : <NothingToBuy />}
+            </Fold>
           </>
         )}
       </ScrollView>
@@ -239,16 +258,38 @@ function NothingToBuy() {
 function Worth({ waiting }: { waiting: number }) {
   const theme = useTheme();
   const said = useSaidSync();
-  return said === null && waiting === 0 ? null : (
-    <View testID="shopping-worth" style={[styles.line, { columnGap: theme.spacing.xs }]}>
-      {said === null ? null : <SyncLineOf {...said} />}
-      {waiting === 0 ? null : (
-        <ThemedText size="caption" color="textMuted" accessibilityLabel={waitingText(waiting)}>
-          {said === null ? waitingText(waiting) : `· ${waitingText(waiting)}`}
-        </ThemedText>
-      )}
-    </View>
+  const lasts = useLasting(waiting > 0);
+  return (
+    <Fold open={said !== null || lasts} gap={theme.spacing.lg}>
+      <View testID="shopping-worth" style={[styles.line, { columnGap: theme.spacing.xs }]}>
+        {said === null ? null : <SyncLineOf {...said} />}
+        {!lasts ? null : (
+          <ThemedText size="caption" color="textMuted" accessibilityLabel={waitingText(waiting)}>
+            {said === null ? waitingText(waiting) : `· ${waitingText(waiting)}`}
+          </ThemedText>
+        )}
+      </View>
+    </Fold>
   );
+}
+
+/**
+ * Whether something waits, once it has for a moment: a change sent at once would move the list down and up
+ * again, under the finger that ticks. What waits when it is first drawn is said at once.
+ */
+function useLasting(waits: boolean): boolean {
+  const [lasts, setLasts] = useState(waits);
+  if (!waits && lasts) {
+    setLasts(false);
+  }
+  useEffect(() => {
+    if (!waits) {
+      return;
+    }
+    const timer = setTimeout(() => setLasts(true), movements.trace.duration);
+    return () => clearTimeout(timer);
+  }, [waits]);
+  return waits && lasts;
 }
 
 const styles = StyleSheet.create({

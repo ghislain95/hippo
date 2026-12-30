@@ -24,6 +24,8 @@ type Props = {
   /** What the field finds, in its order; null with nothing typed, for the tree. */
   found: CategoryRowOfTree[] | null;
   unfolded: ReadonlySet<FoldKey>;
+  /** They are at once: one of them is brought in sight (`useUnfolded`). */
+  still: boolean;
   onMove: (id: number) => void;
   onCheck: (id: number) => void;
   onMakeMain: (id: number) => void;
@@ -45,6 +47,7 @@ export function CategoryChoices({
   filing,
   found,
   unfolded,
+  still,
   onMove,
   onCheck,
   onMakeMain,
@@ -72,7 +75,7 @@ export function CategoryChoices({
       title={found === null ? filingTexts.touches : undefined}
       footnote={found === null ? filingTexts.correctionKept : undefined}
     >
-      <CategoryTree rows={rows} reducedMotion={reducedMotion}>
+      <CategoryTree rows={rows} reducedMotion={reducedMotion} flat={found !== null} still={still}>
         {(row, { id, display_color: colour }, place) => (
           <ItemCategoryRow
             {...row}

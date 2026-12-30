@@ -11,6 +11,7 @@ import { useNow } from '@/ui/useNow';
 import { AddedBlock, RemoveFoot } from './AddedBlock';
 import { ComparedTables } from './ComparedTables';
 import { COMPARISON, SEARCH } from './contents';
+import { FoldedPart } from './FoldedPart';
 import { FoundSentences } from './FoundSentences';
 import {
   standingText,
@@ -71,39 +72,42 @@ function RequestBlock({ itemId, kind, block, offline, children }: BlockProps) {
   const { pending, busy, remove } = useAnswerRemoval();
   const answer = block?.answer ?? null;
   const leaving = useRemovalSaid(answer === null ? 0 : 1, ANSWER_REMOVED);
-  if (block === null) {
-    return null;
-  }
   const { id, texts, swatch } = LOOKS[kind];
-  const { standing } = block;
+  const standing = block?.standing ?? null;
   const rule = { borderColor: theme.colors.border };
   return (
-    <AddedBlock id={id} heading={texts.heading} colours={tintedCard(swatch, theme.scheme)}>
-      {answer === null ? null : (
-        <>
-          <Inked>
-            <View style={[styles.above, rule]}>
-              <Asked question={answer.asked} said={answer.origin} />
-            </View>
-          </Inked>
-          {children}
-          <RemoveFoot
-            label={texts.removeLabel}
-            offline={offline}
-            busy={busy}
-            pending={pending !== null}
-            onPress={() => remove({ itemId, kind, answeredAt: answer.answeredAt }, leaving)}
-          />
-        </>
-      )}
-      {standing === null ? null : (
-        <Inked>
-          <View style={answer === null ? null : [styles.below, rule]}>
-            <Waiting standing={standing} />
-          </View>
-        </Inked>
-      )}
-    </AddedBlock>
+    <FoldedPart open={block !== null} gap={theme.spacing.lg}>
+      <AddedBlock id={id} heading={texts.heading} colours={tintedCard(swatch, theme.scheme)}>
+        <FoldedPart open={answer !== null}>
+          {answer === null ? null : (
+            <>
+              <Inked>
+                <View style={[styles.above, rule]}>
+                  <Asked question={answer.asked} said={answer.origin} />
+                </View>
+              </Inked>
+              {children}
+              <RemoveFoot
+                label={texts.removeLabel}
+                offline={offline}
+                busy={busy}
+                pending={pending !== null}
+                onPress={() => remove({ itemId, kind, answeredAt: answer.answeredAt }, leaving)}
+              />
+            </>
+          )}
+        </FoldedPart>
+        <FoldedPart open={standing !== null}>
+          {standing === null ? null : (
+            <Inked>
+              <View style={answer === null ? null : [styles.below, rule]}>
+                <Waiting standing={standing} />
+              </View>
+            </Inked>
+          )}
+        </FoldedPart>
+      </AddedBlock>
+    </FoldedPart>
   );
 }
 

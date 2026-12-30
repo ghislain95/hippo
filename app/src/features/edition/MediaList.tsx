@@ -1,9 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { Icon } from '@/ui/Icon';
+import { Fold } from '@/ui/motion/Fold';
+import { transitionOf } from '@/ui/motion/movements';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { ArticleRow } from './ArticleRow';
 import { acceptsAi } from './keep';
@@ -13,6 +17,8 @@ import { mediaListText } from './texts';
 type Props = {
   story: EditionStory;
   unfolded: boolean;
+  /** A tag unfolded it: its card then scrolls to it, and has to know how high it is. */
+  still: boolean;
   onToggle: () => void;
   /** The articles of the sentence whose tag was touched. */
   marked: readonly EditionArticle[];
@@ -34,8 +40,9 @@ function readByAi(story: EditionStory): number | null {
  * « Les N médias · K lus par l'IA », folded, then every article of the event in its order, each
  * saying what the AI did of it (RG-112, RG-116, RG-121, RG-122, edition-redesign design D11).
  */
-export function MediaList({ story, unfolded, onToggle, marked, focusWhen, onOpen }: Props) {
+export function MediaList({ story, unfolded, still, onToggle, marked, focusWhen, onOpen }: Props) {
   const theme = useTheme();
+  const reducedMotion = useReducedMotion();
   const title = useRef<ViewInstance>(null);
   useEffect(() => {
     if (focusWhen === 0) {
@@ -83,18 +90,25 @@ export function MediaList({ story, unfolded, onToggle, marked, focusWhen, onOpen
         <ThemedText size="callout" weight="semibold" style={styles.titleText}>
           {text}
         </ThemedText>
-        <Icon name={unfolded ? 'chevron.up' : 'chevron.down'} />
+        <Animated.View
+          style={[
+            { transform: [{ rotate: unfolded ? '180deg' : '0deg' }] },
+            reducedMotion || still ? null : transitionOf(unfolded ? 'unfold' : 'fold', 'transform'),
+          ]}
+        >
+          <Icon name="chevron.down" />
+        </Animated.View>
       </Pressable>
-      {unfolded
-        ? story.articles.map((article, index) => (
-            <ArticleRow
-              key={index}
-              article={article}
-              marked={marked.includes(article)}
-              onOpen={onOpen}
-            />
-          ))
-        : null}
+      <Fold open={unfolded} still={still}>
+        {story.articles.map((article, index) => (
+          <ArticleRow
+            key={index}
+            article={article}
+            marked={marked.includes(article)}
+            onOpen={onOpen}
+          />
+        ))}
+      </Fold>
     </View>
   );
 }

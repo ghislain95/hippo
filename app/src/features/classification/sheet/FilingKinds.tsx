@@ -5,6 +5,7 @@ import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
+import { ChosenLayer } from '../ChosenLayer';
 import { filingTexts } from '../filingTexts';
 import { rowLabel } from '../tree/labels';
 
@@ -60,11 +61,19 @@ export function FilingKinds({ values, several, open, onOpen, disabled }: Props) 
                 minHeight: theme.sizes.target,
                 padding: theme.spacing.md,
                 borderRadius: theme.radius.card,
-                borderColor: selected ? theme.colors.text : theme.colors.surface,
+                borderColor: theme.colors.surface,
                 backgroundColor: pressed ? theme.colors.border : theme.colors.surface,
               },
             ]}
           >
+            <ChosenLayer
+              chosen={selected}
+              edge={EDGE}
+              style={[
+                styles.edge,
+                { borderRadius: theme.radius.card, borderColor: theme.colors.text },
+              ]}
+            />
             <ThemedText size="caption" color="textMuted">
               {name}
             </ThemedText>
@@ -82,5 +91,8 @@ const styles = StyleSheet.create({
   kind: {
     borderWidth: EDGE,
     justifyContent: 'center',
+  },
+  edge: {
+    borderWidth: EDGE,
   },
 });

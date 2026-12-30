@@ -74,12 +74,14 @@ function createRowFocus() {
   const viewOf = (id: string) => () => views.get(id) ?? null;
 
   return {
-    seen: (id: string, view: ViewInstance | null) => {
-      if (view === null) {
-        views.delete(id);
-      } else {
-        views.set(id, view);
-      }
+    seen: (id: string, view: ViewInstance) => {
+      views.set(id, view);
+      return () => {
+        // Pinned, an item is already in its new place while its row folds in the old one.
+        if (views.get(id) === view) {
+          views.delete(id);
+        }
+      };
     },
     shows: (now: readonly ListRow[], shown: boolean) => {
       rows = now;

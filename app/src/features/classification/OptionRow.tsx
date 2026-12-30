@@ -2,6 +2,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/ui/Icon';
 import { useIndentation } from '@/ui/indentation';
+import { Unrolled } from '@/ui/motion/Unrolled';
+import { useTurned } from '@/ui/motion/useTurned';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -20,7 +22,7 @@ type Props = {
   place?: string | null;
 };
 
-/** A choice of a sheet's group: its check mark tells it is chosen. */
+/** A choice of a sheet's group: its check mark tells it is chosen, drawn then and taken back. */
 export function OptionRow({
   label,
   onPress,
@@ -33,6 +35,7 @@ export function OptionRow({
 }: Props) {
   const theme = useTheme();
   const paddingLeft = useIndentation(depth);
+  const { moves } = useTurned(selected, 'trace');
   return (
     <Pressable
       accessibilityRole="button"
@@ -58,8 +61,10 @@ export function OptionRow({
         {label}
       </ThemedText>
       <View style={{ minWidth: theme.spacing.xl }}>
-        {selected ? <Icon name="checkmark" size="body" color="accent" /> : null}
-        {opens && !selected ? <Icon name="chevron.right" size="body" /> : null}
+        <Unrolled there={selected}>
+          {selected || moves ? <Icon name="checkmark" size="body" color="accent" /> : null}
+        </Unrolled>
+        {opens && !selected && !moves ? <Icon name="chevron.right" size="body" /> : null}
       </View>
     </Pressable>
   );

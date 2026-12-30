@@ -1,11 +1,9 @@
-// What covers a fiche whole is a `Modal` of React Native, the one place where iOS reads its `StatusBar`:
+// « Pas à pas » is an opaque `Modal` of React Native, the one place where iOS reads its `StatusBar`:
 // it keeps the colour the clock had as it opened, until the app asks for another one.
 import { render } from '@testing-library/react-native';
-import type { ReactElement } from 'react';
 import * as ReactNative from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { ImageViewer } from './ImageViewer';
 import { StepMode } from './templates/StepMode';
 
 jest.mock('expo-keep-awake', () => ({
@@ -38,14 +36,12 @@ async function asked(): Promise<unknown> {
   return setStyle.mock.calls.at(-1)?.[0];
 }
 
-test.each<[name: string, () => ReactElement]>([
-  ['an image', () => <ImageViewer source={{}} label="Capture" visible onClose={ignore} />],
-  [
-    '« Pas à pas »',
-    () => <StepMode visible pages={[]} at={0} onPage={ignore} onClose={ignore} onDone={ignore} />,
-  ],
-])('the clock over %s follows the theme', async (_, draw) => {
-  const shown = () => <SafeAreaProvider initialMetrics={METRICS}>{draw()}</SafeAreaProvider>;
+test('the clock over « Pas à pas » follows the theme', async () => {
+  const shown = () => (
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <StepMode visible pages={[]} at={0} onPage={ignore} onClose={ignore} onDone={ignore} />
+    </SafeAreaProvider>
+  );
   const { rerender } = await render(shown());
   expect(await asked()).toBe('dark-content');
 

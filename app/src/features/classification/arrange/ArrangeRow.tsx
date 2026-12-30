@@ -1,11 +1,6 @@
 import { memo } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-  type LayoutChangeEvent,
-} from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { Badge } from '@/ui/Badge';
 import { CategoryIcon } from '@/ui/CategoryIcon';
@@ -13,6 +8,7 @@ import { FoldArrow } from '@/ui/FoldArrow';
 import { Icon } from '@/ui/Icon';
 import { useIndentation } from '@/ui/indentation';
 import { itemCount } from '@/ui/itemCount';
+import { transitionOf } from '@/ui/motion/movements';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -45,7 +41,6 @@ type Props = {
   reducedMotion: boolean;
   onToggle: (id: number) => void;
   onGesture: (id: number, gesture: RowGesture) => void;
-  onLayout: (id: number, event: LayoutChangeEvent) => void;
 };
 
 const GESTURES: { name: RowGesture; label: string }[] = [
@@ -77,7 +72,6 @@ export const ArrangeRow = memo(function ArrangeRow({
   reducedMotion,
   onToggle,
   onGesture,
-  onLayout,
 }: Props) {
   const theme = useTheme();
   const { fontScale } = useWindowDimensions();
@@ -104,17 +98,18 @@ export const ArrangeRow = memo(function ArrangeRow({
   );
 
   return (
-    <View
-      testID="arrange-row"
-      onLayout={(event) => onLayout(id, event)}
+    <Animated.View
       style={[
         styles.row,
         {
+          backgroundColor: theme.colors.surface,
           minHeight: depth === 0 ? theme.sizes.shelf : theme.sizes.subshelf,
           borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
           borderTopColor: theme.colors.border,
         },
         dimmed ? styles.dimmed : null,
+        // Whole at once when it is let go: it takes the place of its copy.
+        dimmed && !reducedMotion ? transitionOf('turn', 'opacity') : null,
       ]}
     >
       <Pressable
@@ -138,9 +133,11 @@ export const ArrangeRow = memo(function ArrangeRow({
           }
         }}
         onPress={expanded === undefined ? undefined : () => onToggle(id)}
-        style={[
+        style={({ pressed }) => [
           styles.category,
           {
+            backgroundColor:
+              pressed && expanded !== undefined ? theme.colors.border : theme.colors.surface,
             gap: large ? theme.spacing.sm : theme.spacing.md,
             paddingLeft,
             paddingVertical: theme.spacing.sm,
@@ -180,7 +177,7 @@ export const ArrangeRow = memo(function ArrangeRow({
         {/* At one size: wider than its column, it would be touched where it does not drag. */}
         <Icon name="line.3.horizontal" size="body" fixed />
       </View>
-    </View>
+    </Animated.View>
   );
 });
 

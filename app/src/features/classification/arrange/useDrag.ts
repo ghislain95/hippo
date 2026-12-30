@@ -9,8 +9,10 @@ import {
   type View,
 } from 'react-native';
 
+import { tick } from '@/ui/haptics';
+
 import type { Place } from './draft';
-import { aimAt, boxesOf, liftOver, sameAim, type Aim, type RowBox } from './dropAt';
+import { aimAt, boxesOf, liftOver, sameAim, samePlace, type Aim, type RowBox } from './dropAt';
 import { edgeSpeed } from './edgeScroll';
 import { createListOffset } from './listOffset';
 
@@ -22,7 +24,12 @@ const UNFOLD_MS = 650;
 export type DragRow = Omit<RowBox, 'y' | 'height'>;
 
 /** The category dragged, and every one it takes with it. */
-export type Dragged = { id: number; branch: ReadonlySet<number> };
+export type Dragged = {
+  id: number;
+  branch: ReadonlySet<number>;
+  /** How far under its copy its row is as it is taken, in points: the copy rises from it. */
+  from: number;
+};
 
 type Options = {
   /** The rows drawn, in order. */
@@ -37,8 +44,11 @@ type Options = {
   onGrab: () => void;
   /** The finger rested on a category: it unfolds if it is folded and has something to show. */
   onRest: (id: number) => void;
-  /** Let go; `null` where nothing can be dropped, and when iOS took the touch away. */
-  onRelease: (id: number, place: Place | null) => void;
+  /**
+   * Let go; `null` where nothing can be dropped, and when iOS took the touch away. `heldAt`: the top of its
+   * copy then, from that of the rows.
+   */
+  onRelease: (id: number, place: Place | null, heldAt: number) => void;
 };
 
 /**
@@ -105,6 +115,9 @@ export function useDrag(options: Options) {
     boxes.current = boxesOf(latest.current.rows, layouts.current, rowsTop.current) ?? boxes.current;
     return boxes.current;
   }, []);
+  /** Not while rows fold between them: the row under the finger would not be the one taken. */
+  const areAtRest = () => boxesOf(latest.current.rows, layouts.current, rowsTop.current) !== null;
+  const heightOf = useCallback((id: number) => layouts.current.get(id)?.height ?? 0, []);
 
   const measure = useCallback(() => {
     // Answers at once, from the tree of views (UIManagerBinding.cpp, `measure`).
@@ -138,6 +151,10 @@ export function useDrag(options: Options) {
       copyBottom.setValue(held.pageY - frame.current.top - held.lift);
     }
     if (!sameAim(aimed.current, next)) {
+      const before = aimed.current?.place;
+      if (next !== null && (before === undefined || !samePlace(before, next.place))) {
+        tick();
+      }
       aimed.current = next;
       setAim(next);
     }
@@ -169,10 +186,11 @@ export function useDrag(options: Options) {
       setAim(null);
       setDragged(null);
       if (held !== null) {
-        latest.current.onRelease(held.id, place);
+        const bottom = inContent(held.pageY) - held.lift - rowsTop.current;
+        latest.current.onRelease(held.id, place, bottom - heightOf(held.id));
       }
     },
-    [offset],
+    [heightOf, inContent, offset],
   );
 
   // One loop for as long as a row is dragged: the scroll near an edge, the place, the rest.
@@ -229,7 +247,7 @@ export function useDrag(options: Options) {
       return false;
     }
     measure();
-    return handleUnder(event) !== null;
+    return areAtRest() && handleUnder(event) !== null;
   };
 
   const onResponderGrant = (event: GestureResponderEvent) => {
@@ -238,7 +256,11 @@ export function useDrag(options: Options) {
       return;
     }
     const { identifier, pageY } = event.nativeEvent;
-    const row: Dragged = { id: box.id, branch: options.branchOf(box.id) };
+    const row: Dragged = {
+      id: box.id,
+      branch: options.branchOf(box.id),
+      from: box.y + 2 * box.height - inContent(pageY),
+    };
     touch.current = { ...row, identifier, pageY, lift: box.height };
     offset.hold();
     copyBottom.setValue(pageY - frame.current.top - box.height);
@@ -311,5 +333,7 @@ export function useDrag(options: Options) {
     },
     onRowsLayout,
     onRowLayout,
+    /** The height of a row, as it was last laid out; 0 for one that never was. */
+    heightOf,
   };
 }

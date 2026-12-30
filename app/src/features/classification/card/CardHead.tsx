@@ -11,6 +11,7 @@ import { StyleSheet, useWindowDimensions, View, type ViewInstance } from 'react-
 
 import { INK_LINE } from '@/ui/art/InkLine';
 import { ChoiceSegment, type SegmentOption } from '@/ui/ChoiceSegment';
+import { Fold } from '@/ui/motion/Fold';
 import { MakesWay, type WayMade } from '@/ui/motion/MakesWay';
 import { Notice } from '@/ui/Notice';
 import { stateIcons } from '@/ui/stateIcons';
@@ -173,15 +174,18 @@ export function CardTabs({ tab, onTab, offline, proposed, searches, onNoticeHeig
           track="soft"
         />
       </View>
-      {said === '' || searches ? null : (
-        <View
-          testID="card-notice"
-          onLayout={({ nativeEvent }) => onNoticeHeight(nativeEvent.layout.height)}
-          style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.md }}
-        >
-          <Notice icon={offline ? stateIcons.noAnswer : 'sparkles'} text={said} />
-        </View>
-      )}
+      <Fold open={said !== ''}>
+        {/* At once for a search: the list slides by its height then (`useCardList`). */}
+        {searches ? null : (
+          <View
+            testID="card-notice"
+            onLayout={({ nativeEvent }) => onNoticeHeight(nativeEvent.layout.height)}
+            style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.md }}
+          >
+            <Notice icon={offline ? stateIcons.noAnswer : 'sparkles'} text={said} />
+          </View>
+        )}
+      </Fold>
     </View>
   );
 }

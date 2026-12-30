@@ -125,11 +125,15 @@ const buttonsUnder = (title: string) => {
         .filter(({ props }) => props.testID !== 'reading-next');
 };
 
+/** What a button says, without the word it had, which fades (`Turned`). */
+const wordOf = (one: Host) =>
+  textOf(one.queryAll(({ props }) => props.testID === 'turned')[0] ?? one);
+
 /** The words of the actions under the card in front, the first on the leading side. */
-export const wordsUnder = (title: string) => buttonsUnder(title).map(textOf);
+export const wordsUnder = (title: string) => buttonsUnder(title).map(wordOf);
 
 export function buttonUnder(title: string, word: string): Host {
-  const button = buttonsUnder(title).find((one) => textOf(one) === word);
+  const button = buttonsUnder(title).find((one) => wordOf(one) === word);
   if (button === undefined) {
     throw new Error(`No « ${word} » under ${title}, only ${wordsUnder(title).join(', ')}`);
   }

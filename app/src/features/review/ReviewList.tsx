@@ -4,6 +4,8 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { WritePending } from '@/features/classification/WritePending';
 import type { ReviewEntry } from '@/features/offline/queries';
 import { Button } from '@/ui/Button';
+import { Fold } from '@/ui/motion/Fold';
+import { useFoldedRows, type FoldedRow } from '@/ui/motion/foldedRows';
 import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -33,7 +35,8 @@ type Props = {
 
 /**
  * The whole review at once (RG-148, review-deck design D1): the proposals with their gestures, then
- * every item in the order answered, each with its context menu, and « Terminer la revue ».
+ * every item in the order answered, each with its context menu, and « Terminer la revue ». An item that
+ * leaves the review meanwhile folds in its place.
  */
 export function ReviewList({
   subtitle,
@@ -47,6 +50,21 @@ export function ReviewList({
   onFinish,
 }: Props) {
   const theme = useTheme();
+  const { rows, settled } = useFoldedRows(entries, idOf);
+  // The room over an item is its own, the first one too: it goes with it.
+  const over = theme.spacing.sm;
+  const renderItem = ({ item: { key, item, open, appears } }: { item: FoldedRow<ReviewEntry> }) => (
+    <Fold
+      testID="review-fold"
+      open={open}
+      appears={appears}
+      onSettled={(isOpen) => settled(key, isOpen)}
+    >
+      <View style={{ paddingTop: over }}>
+        <ReviewItemRow entry={item} />
+      </View>
+    </Fold>
+  );
   const header = (
     <View style={{ gap: theme.spacing.md }}>
       {subtitle === null ? null : (
@@ -54,7 +72,9 @@ export function ReviewList({
           {subtitle}
         </ThemedText>
       )}
-      <WritePending pending={pending} />
+      <Fold open={pending} gap={theme.spacing.md}>
+        <WritePending pending={pending} />
+      </Fold>
       <View style={styles.end}>
         <TextAction label={deckTexts.cards} icon="rectangle.stack" onPress={onShowCards} />
       </View>
@@ -68,11 +88,11 @@ export function ReviewList({
           ))}
         </>
       )}
-      {entries.length === 0 ? null : (
+      <Fold open={entries.length > 0} gap={theme.spacing.md}>
         <Title size="subheading" accessibilityRole="header">
           Rangés cette nuit
         </Title>
-      )}
+      </Fold>
     </View>
   );
   const footer = (
@@ -89,25 +109,24 @@ export function ReviewList({
       style={{ backgroundColor: theme.colors.background }}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={[styles.content, { padding: theme.spacing.lg }]}
-      data={entries}
-      keyExtractor={(entry) => entry.summary.id}
-      renderItem={({ item }) => <ReviewItemRow entry={item} />}
-      ItemSeparatorComponent={Separator}
+      data={rows}
+      keyExtractor={({ key }) => key}
+      renderItem={renderItem}
       ListHeaderComponent={header}
-      ListHeaderComponentStyle={{ paddingBottom: theme.spacing.md }}
+      ListHeaderComponentStyle={{ paddingBottom: theme.spacing.md - over }}
       ListEmptyComponent={
-        nothing === null ? undefined : <ThemedText color="textMuted">{nothing}</ThemedText>
+        nothing === null ? undefined : (
+          <ThemedText color="textMuted" style={{ paddingTop: over }}>
+            {nothing}
+          </ThemedText>
+        )
       }
       ListFooterComponent={footer}
     />
   );
 }
 
-/** The room between two items. */
-function Separator() {
-  const theme = useTheme();
-  return <View style={{ height: theme.spacing.sm }} />;
-}
+const idOf = ({ summary }: ReviewEntry) => summary.id;
 
 const styles = StyleSheet.create({
   content: {

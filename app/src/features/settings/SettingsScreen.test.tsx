@@ -120,18 +120,21 @@ describe('Réglages shows the state of the server and of the copy', () => {
     const button = () => screen.getByRole('button', { name: 'Synchroniser maintenant' });
     const wheel = () => within(button()).queryByTestId('action-wheel');
     const width = () => styleOf(within(button()).getByTestId('action-icon')).width;
-    expect([symbolsOf(button()), wheel()]).toEqual([['arrow.triangle.2.circlepath'], null]);
+    const seen = () => styleOf(within(button()).getByTestId('action-symbol')).opacity;
+    expect(symbolsOf(button())).toEqual(['arrow.triangle.2.circlepath']);
+    expect([seen(), wheel()]).toEqual([1, null]);
     const place = width();
     expect(place).toEqual(expect.any(Number));
 
     await press(button());
-    expect(symbolsOf(button())).toEqual([]);
+    // It fades out under the wheel.
+    expect(seen()).toBe(0);
     expect(wheel()).toBeOnTheScreen();
     expect(width()).toBe(place);
 
     await act(async () => held.release(answers.page(lastPage({}, 'T3'))));
     await settle();
-    expect([symbolsOf(button()), wheel()]).toEqual([['arrow.triangle.2.circlepath'], null]);
+    expect([seen(), wheel()]).toEqual([1, null]);
     expect(width()).toBe(place);
   });
 

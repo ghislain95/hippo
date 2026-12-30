@@ -87,6 +87,8 @@ export const queryButton = (name: string | RegExp) => screen.queryByRole('button
 
 export async function typeIn(label: string, text: string): Promise<void> {
   await fireEvent.changeText(screen.getByLabelText(label), text);
+  // An error under a field unfolds.
+  await settle(0);
 }
 
 export async function setFontScale(fontScale: number): Promise<void> {

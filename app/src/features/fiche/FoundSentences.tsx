@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
+import { Fold } from '@/ui/motion/Fold';
 import { Inked } from '@/ui/motion/Inked';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
@@ -52,7 +53,7 @@ function Sentence({ sentence: { text, lead, pages } }: { sentence: FoundSentence
           />
         ))}
       </View>
-      {failed ? (
+      <Fold open={failed}>
         <ThemedText
           size="caption"
           color="danger"
@@ -61,7 +62,7 @@ function Sentence({ sentence: { text, lead, pages } }: { sentence: FoundSentence
         >
           {templateTexts.linkFailed}
         </ThemedText>
-      ) : null}
+      </Fold>
     </View>
   );
 }

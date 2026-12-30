@@ -177,7 +177,8 @@ describe("Aujourd'hui is stretched by a fast scroll", () => {
     await showEdition({ general: stories(1), read_at: READ_AT }, unanswered);
     await layOutScene();
     await layOutPage(undefined, { edition: EDITION });
-    await layOut('today-empty', 1_500, 200);
+    await layOut('today-empty', 0, 200);
+    await layOut('nothing-to-read', 1_500, 200);
     await advance(50);
     const block = within(drawn('today-empty')).getByTestId('elastic-block', hidden);
     expect(within(block).getByText('Rien à lire', hidden)).toBeOnTheScreen();

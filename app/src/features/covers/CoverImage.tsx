@@ -1,5 +1,6 @@
 import { useMemo, type ComponentProps } from 'react';
-import { Image, StyleSheet, View, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { assetSource } from '@/features/fiche/imageSource';
 import { kindIcons } from '@/features/library/itemText';
@@ -13,6 +14,7 @@ import type { Theme } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import type { Cover } from './coverOf';
+import { useImageArrival } from './useImageArrival';
 
 /**
  * Where the picture of an item is shown: a card of Aujourd'hui, or behind what is written on a large
@@ -110,7 +112,7 @@ export function CoverPicture({
     >
       <InkPattern id={id} on={on} scale={large ? 1 : 0.5} glide={glide} />
       <Icon name={kindIcons[kind]} size={large ? 'heading' : 'body'} tintColor={on} />
-      {cover === null ? null : <LoadedImage cover={cover} />}
+      {cover === null ? null : <LoadedImage key={cover.id} cover={cover} />}
     </View>
   );
 }
@@ -119,13 +121,15 @@ export function CoverPicture({
 function LoadedImage({ cover }: { cover: Cover }) {
   const [failed, onError] = useFailedImage();
   const source = useMemo(() => assetSource(cover.id), [cover.id]);
+  const { onLoad, style } = useImageArrival(cover.id);
   return failed ? null : (
-    <Image
+    <Animated.Image
       testID="cover-image"
       source={source}
       resizeMode="cover"
+      onLoad={onLoad}
       onError={onError}
-      style={StyleSheet.absoluteFill}
+      style={[StyleSheet.absoluteFill, style]}
     />
   );
 }

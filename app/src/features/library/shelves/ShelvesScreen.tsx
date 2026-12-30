@@ -15,11 +15,11 @@ import { OfflineSearchNotice } from '@/features/library/OfflineSearchNotice';
 import { useOpenLibrary } from '@/features/library/openLibrary';
 import { resultCount } from '@/features/library/resultCount';
 import { ALL_ITEMS } from '@/features/library/scope';
-import { useList } from '@/features/library/useList';
-import { ResyncNotice } from '@/features/offline/ResyncNotice';
-import { SyncLine } from '@/features/offline/SyncLine';
+import { SyncTop } from '@/features/library/SyncTop';
+import { useList, type ListRow } from '@/features/library/useList';
 import { useCopyGate } from '@/features/offline/useCopyGate';
 import { EntranceScope } from '@/ui/motion/EntranceScope';
+import { Fold } from '@/ui/motion/Fold';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -29,6 +29,8 @@ import { Shortcuts } from './Shortcuts';
 import { useLandingPlace } from './useLandingPlace';
 import { useLeavingSearchBar } from './useLeavingSearchBar';
 import { useShelves } from './useShelves';
+
+const NO_ROW: ListRow[] = [];
 
 /**
  * The library opens on its shelves (RG-131). While a text is searched, the results of the whole
@@ -44,7 +46,7 @@ export function ShelvesScreen() {
   const searching = hasSearch(filters);
   const page = useMemo(() => ({ ...filters, scope: ALL_ITEMS, narrowedTo: null }), [filters]);
   const found = useList(page, { results: true });
-  const results = searching ? found : { ...found, rows: [], q: '' };
+  const results = searching ? found : { ...found, rows: NO_ROW, q: '', asked: '' };
   const bar = useLeavingSearchBar();
   const gate = useCopyGate(shelves.unavailable || (searching && found.unavailable));
   const content = gate === 'content';
@@ -78,13 +80,14 @@ export function ShelvesScreen() {
             <EntranceScope>
               <ElasticShelves still={searching}>
                 <ShelfPart testID="shelves-top" style={{ gap }}>
-                  <SyncLine />
-                  {content ? <ResyncNotice /> : null}
+                  <SyncTop content={content} gap={gap} still={folding.still} />
                   {/* Outside the gate: a capture made before the first sync is shown too. */}
                   {searching ? null : <ToSendBlock />}
                   {shown === undefined ? null : (
                     <>
-                      <WritePending pending={actions.pending} />
+                      <Fold open={actions.pending} gap={gap} still={folding.still}>
+                        <WritePending pending={actions.pending} />
+                      </Fold>
                       <Shortcuts counts={shown.counts} onOpen={(kind) => openLibrary({ kind })} />
                     </>
                   )}
@@ -98,14 +101,15 @@ export function ShelvesScreen() {
                     onSeaRead={onSeaRead}
                     onOpen={openLibrary}
                     landing={landing}
+                    gap={gap}
                   />
                 )}
               </ElasticShelves>
             </EntranceScope>
             {content && searching ? (
               <>
-                <ActiveFilters of="search" withButton />
-                <OfflineSearchNotice />
+                <ActiveFilters of="search" withButton gap={gap} />
+                <OfflineSearchNotice gap={gap} />
                 {found.narrowed && found.count > 0 ? (
                   <ThemedText size="caption" color="textMuted">
                     {resultCount(found.count)}

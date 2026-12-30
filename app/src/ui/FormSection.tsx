@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { Fold } from './motion/Fold';
 import { ThemedText } from './ThemedText';
 import { useTheme } from './theme/useTheme';
 
@@ -32,16 +33,16 @@ export function FormSection({ title, children, error, footnote }: Props) {
       >
         {children}
       </View>
-      {error === null || error === undefined ? null : (
+      <Fold open={error != null} gap={theme.spacing.xs}>
         <ThemedText size="caption" color="danger" style={aside}>
           {error}
         </ThemedText>
-      )}
-      {footnote === undefined ? null : (
+      </Fold>
+      <Fold open={footnote !== undefined} gap={theme.spacing.xs}>
         <ThemedText size="caption" color="textMuted" style={aside}>
           {footnote}
         </ThemedText>
-      )}
+      </Fold>
     </View>
   );
 }

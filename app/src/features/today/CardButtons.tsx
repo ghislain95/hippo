@@ -4,6 +4,7 @@ import type { ItemAction } from '@/features/item-actions/itemActions';
 import { NEXT_CARD, ofCards } from '@/ui/deckTexts';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/motion/Pressable';
+import { Turned } from '@/ui/motion/Turned';
 import { RollingNumber } from '@/ui/motion/RollingNumber';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -64,22 +65,25 @@ export function CardButtons({ sides, place, onPress, onNext }: Props) {
             styles.button,
             height,
             {
-              columnGap: theme.spacing.sm,
               // The first icon is under the text of the card.
               paddingHorizontal: theme.spacing.lg,
               backgroundColor: pressed ? theme.colors.soft : undefined,
             },
           ]}
         >
-          {/* Pinned, it shows the state: the swipe shows what it does, a pin struck out. */}
-          {action.key === 'unpin' ? (
-            <Icon name="pin.fill" size="callout" color="accent" />
-          ) : (
-            <Icon name={action.icon} size="callout" />
-          )}
-          <ThemedText size="callout" weight="semibold" style={styles.name}>
-            {action.word}
-          </ThemedText>
+          <Turned face={action.key} style={styles.name}>
+            <View style={[styles.button, { columnGap: theme.spacing.sm }]}>
+              {/* Pinned, it shows the state: the swipe shows what it does, a pin struck out. */}
+              {action.key === 'unpin' ? (
+                <Icon name="pin.fill" size="callout" color="accent" />
+              ) : (
+                <Icon name={action.icon} size="callout" />
+              )}
+              <ThemedText size="callout" weight="semibold" style={styles.name}>
+                {action.word}
+              </ThemedText>
+            </View>
+          </Turned>
         </Pressable>
       ))}
       {place === null ? null : (

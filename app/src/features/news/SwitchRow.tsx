@@ -113,7 +113,7 @@ export function SwitchRow({
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
         >
-          <Switch value={shown} disabled={disabled} />
+          <Switch value={shown} disabled={disabled} trackColor={{ true: theme.colors.accent }} />
         </View>
       </Pressable>
     </View>

@@ -22,6 +22,7 @@ import type { StoryState } from '@/features/offline/useEditions';
 import type { KeptPages } from '@/features/offline/useKept';
 import { Entrance } from '@/ui/motion/Entrance';
 import { EntranceScope } from '@/ui/motion/EntranceScope';
+import { Fold } from '@/ui/motion/Fold';
 import { useFollowedScroll } from '@/ui/motion/scroll';
 import { useCardPlace } from '@/ui/motion/useCardPlace';
 import { useBottomInset } from '@/ui/tabBar';
@@ -118,11 +119,14 @@ export function StoryCard({
 
   // An event without text shows its articles at once.
   const [unfolded, setUnfolded] = useState(story.sentences.length === 0);
+  /** By a tag, which brings it in sight. */
+  const [byTag, setByTag] = useState(false);
   const [marked, setMarked] = useState<readonly EditionArticle[]>([]);
   const [tagged, setTagged] = useState(0);
   const onTag = (sentence: ToldSentence) => {
     setMarked(sentence.articles.map(({ article }) => article));
     setUnfolded(true);
+    setByTag(true);
     setTagged((count) => count + 1);
     reveal.ask(unfolded);
   };
@@ -174,8 +178,10 @@ export function StoryCard({
           <MediaList
             story={story}
             unfolded={unfolded}
+            still={byTag}
             onToggle={() => {
               setMarked([]);
+              setByTag(false);
               setUnfolded((was) => !was);
             }}
             marked={marked}
@@ -184,11 +190,11 @@ export function StoryCard({
           />
         </Entrance>
       </EntranceScope>
-      {failed ? (
+      <Fold open={failed} gap={theme.spacing.lg}>
         <ThemedText size="caption" color="danger" accessibilityRole="alert">
           {editionTexts.linkFailed}
         </ThemedText>
-      ) : null}
+      </Fold>
       {children}
       {large ? null : <CardFoot away={away} position={position} inFront={inFront} />}
       {/* The bar at the bottom covers as much. */}

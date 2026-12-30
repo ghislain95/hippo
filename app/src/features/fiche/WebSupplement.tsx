@@ -1,7 +1,9 @@
 import type { FicheEntry } from '@/features/offline/queries';
+import { useTheme } from '@/ui/theme/useTheme';
 
 import { AddedBlock, RemoveFoot } from './AddedBlock';
 import { WEB } from './contents';
+import { FoldedPart } from './FoldedPart';
 import { FoundSentences } from './FoundSentences';
 import { webTexts } from './texts';
 import { useRemovalSaid } from './useRemoval';
@@ -23,19 +25,21 @@ export function WebSupplement({ entry, offline }: Props) {
   const supplement = useSupplementOf(entry);
   const { pending, busy, remove } = useSupplementRemoval();
   const leaving = useRemovalSaid(supplement === null ? 0 : 1, webTexts.removed);
-  if (supplement === null) {
-    return null;
-  }
+  const { spacing } = useTheme();
   return (
-    <AddedBlock id={WEB} heading={webTexts.heading} origin={supplement.origin}>
-      <FoundSentences sentences={supplement.sentences} />
-      <RemoveFoot
-        label={webTexts.removeLabel}
-        offline={offline}
-        busy={busy}
-        pending={pending !== null}
-        onPress={() => remove(id, leaving)}
-      />
-    </AddedBlock>
+    <FoldedPart open={supplement !== null} gap={spacing.lg}>
+      {supplement === null ? null : (
+        <AddedBlock id={WEB} heading={webTexts.heading} origin={supplement.origin}>
+          <FoundSentences sentences={supplement.sentences} />
+          <RemoveFoot
+            label={webTexts.removeLabel}
+            offline={offline}
+            busy={busy}
+            pending={pending !== null}
+            onPress={() => remove(id, leaving)}
+          />
+        </AddedBlock>
+      )}
+    </FoldedPart>
   );
 }

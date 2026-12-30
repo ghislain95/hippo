@@ -1,6 +1,7 @@
 import {
   useCallback,
   useMemo,
+  useState,
   type ComponentProps,
   type ReactElement,
   type RefObject,
@@ -14,6 +15,8 @@ import {
 } from 'react-native';
 
 import type { CategoryNode } from '@/features/offline/categoryTree';
+import { Entrance } from '@/ui/motion/Entrance';
+import { EntranceScope } from '@/ui/motion/EntranceScope';
 import { MakesWay } from '@/ui/motion/MakesWay';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -100,6 +103,12 @@ export function CardList({
       onChosen: settle,
     });
 
+  /** What the card opened on is simply there; what a tab brings enters. */
+  const [opened, setOpened] = useState<CardTab | null>(tab);
+  if (opened !== null && opened !== tab) {
+    setOpened(null);
+  }
+
   const last = rows.length - 1;
   const renderItem = useCallback(
     ({ item, index }: ListRenderItemInfo<CardRow>) => (
@@ -168,7 +177,9 @@ export function CardList({
                 />
               </View>
             ) : (
-              <View style={{ paddingHorizontal: spacing.lg }}>{look}</View>
+              <EntranceScope plays={opened === null}>
+                <Entrance style={{ paddingHorizontal: spacing.lg }}>{look}</Entrance>
+              </EntranceScope>
             )}
             {ground === null ? null : (
               // Under the rows that slide: between two of them, their surface, not the page.

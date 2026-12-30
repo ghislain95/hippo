@@ -18,6 +18,11 @@ import { useClassificationWrites } from '@/features/classification/useClassifica
 import { WritePending } from '@/features/classification/WritePending';
 import { CopyGate } from '@/features/offline/CopyGate';
 import { HeaderButton } from '@/ui/HeaderButton';
+import { Entrance } from '@/ui/motion/Entrance';
+import { EntranceScope } from '@/ui/motion/EntranceScope';
+import { Fold } from '@/ui/motion/Fold';
+import { useFoldedRows } from '@/ui/motion/foldedRows';
+import { MakesWay } from '@/ui/motion/MakesWay';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useReducedMotion } from '@/ui/useReducedMotion';
@@ -28,15 +33,21 @@ import { DragCopy } from './DragCopy';
 import { DropMark } from './DropMark';
 import { arrangeAlertOf, saysChanged } from './outcomes';
 import { PlaceList } from './PlaceList';
-import { arrangedRows, branchOf } from './rows';
+import { arrangedRows, branchOf, type ArrangedRow } from './rows';
 import { useArrangement } from './useArrangement';
 import { useDrag } from './useDrag';
 import { useLeaveArrangement } from './useLeaveArrangement';
+import { useSlides, type LetGo } from './useSlides';
 
 type Props = {
   /** The categories unfolded on the shelves. */
   unfolded: readonly number[];
 };
+
+/** How many rows a touch unfolds one by one: more than a screen of them. */
+const MOST_UNFOLDED = 30;
+
+const keyOf = ({ category }: ArrangedRow) => String(category.id);
 
 const HINT = 'Glisse une catégorie entre deux autres, ou sur une autre pour la mettre dedans.';
 
@@ -59,6 +70,8 @@ export function ArrangeScreen({ unfolded: opened }: Props) {
   const [moving, setMoving] = useState<number | null>(null);
   const moved = moving === null ? null : (findInTree(tree, moving)?.category ?? null);
 
+  const [letGo, setLetGo] = useState<LetGo | null>(null);
+
   const rows = useMemo(() => arrangedRows(tree, unfolded), [tree, unfolded]);
   const dragRows = useMemo(
     () =>
@@ -71,26 +84,49 @@ export function ArrangeScreen({ unfolded: opened }: Props) {
     [rows],
   );
 
-  const { dragged, aim, copyBottom, scrolled, areaProps, listProps, onRowLayout, onRowsLayout } =
-    useDrag({
-      rows: dragRows,
-      handles: { right: theme.spacing.lg, width: theme.sizes.target },
-      visible: { top: headerHeight, bottom: windowHeight - safeArea.bottom },
-      enabled: !pending && moved === null,
-      branchOf: (id) => branchOf(tree, id),
-      onGrab: arranged.hold,
-      onRest: (id) => {
-        if (rows.some((row) => row.category.id === id && row.category.subcategories.length > 0)) {
-          arranged.unfold([id]);
-        }
-      },
-      onRelease: (id, place) => {
-        arranged.letGo();
-        if (place !== null) {
-          change(id, place);
-        }
-      },
-    });
+  const {
+    dragged,
+    aim,
+    copyBottom,
+    scrolled,
+    areaProps,
+    listProps,
+    heightOf,
+    onRowLayout,
+    onRowsLayout,
+  } = useDrag({
+    rows: dragRows,
+    handles: { right: theme.spacing.lg, width: theme.sizes.target },
+    visible: { top: headerHeight, bottom: windowHeight - safeArea.bottom },
+    enabled: !pending && moved === null,
+    branchOf: (id) => branchOf(tree, id),
+    onGrab: arranged.hold,
+    onRest: (id) => {
+      if (rows.some((row) => row.category.id === id && row.category.subcategories.length > 0)) {
+        arranged.unfold([id]);
+      }
+    },
+    onRelease: (id, place, heldAt) => {
+      arranged.letGo();
+      setLetGo({ id, heldAt });
+      if (place !== null) {
+        change(id, place);
+      }
+    },
+  });
+  const { subshelf } = theme.sizes;
+  const { moved: passing, ways } = useSlides({
+    rows,
+    // One that comes with the others, not laid out yet: nearly what it is.
+    heightOf: useCallback((id: number) => heightOf(id) || subshelf, [heightOf, subshelf]),
+    letGo,
+    onSlid: setLetGo,
+  });
+  // Let go, the rows take their new places at once: they slide, none folds.
+  const { rows: folded, settled } = useFoldedRows(rows, keyOf, {
+    still: letGo !== null,
+    most: MOST_UNFOLDED,
+  });
   const copied = dragged === null ? null : (findInTree(tree, dragged.id)?.category ?? null);
 
   const onToggle = useCallback(
@@ -115,6 +151,7 @@ export function ArrangeScreen({ unfolded: opened }: Props) {
       const siblings = siblingsIn(tree, parentId);
       const at = siblings.indexOf(id);
       const before = siblings[gesture === 'raise' ? at - 1 : at + 2] ?? null;
+      setLetGo({ id, heldAt: null });
       change(id, { kind: 'between', parentId, before });
     },
     [change, pending, tree],
@@ -196,31 +233,46 @@ export function ArrangeScreen({ unfolded: opened }: Props) {
               { borderRadius: theme.radius.card, backgroundColor: theme.colors.surface },
             ]}
           >
-            {rows.map(
-              ({ category, parents, depth, unfolded: open, rank, siblings, movable }, index) => (
-                <ArrangeRow
-                  key={category.id}
-                  id={category.id}
-                  name={oneLine(category.name)}
-                  place={placeLabel(parents)}
-                  proposed={category.status === 'proposed'}
-                  icon={category.display_icon}
-                  colour={category.display_color}
-                  count={category.item_count}
-                  depth={depth}
-                  rank={rank}
-                  siblings={siblings}
-                  movable={movable}
-                  expanded={category.subcategories.length > 0 ? open : undefined}
-                  first={index === 0}
-                  dimmed={dragged?.branch.has(category.id) ?? false}
-                  reducedMotion={reducedMotion}
-                  onToggle={onToggle}
-                  onGesture={onGesture}
-                  onLayout={onRowLayout}
-                />
-              ),
-            )}
+            {folded.map(({ key, item: row, open: isShown, appears }, index) => {
+              const { category, parents, depth, unfolded: open, rank, siblings, movable } = row;
+              const { id } = category;
+              return (
+                // It tells the place of its row, as high as it is while it folds.
+                <View
+                  key={key}
+                  testID="arrange-row"
+                  onLayout={(event) => onRowLayout(id, event)}
+                  style={id === passing ? styles.over : null}
+                >
+                  <Fold open={isShown} appears={appears} onSettled={(on) => settled(key, on)}>
+                    <MakesWay
+                      way={ways.get(id) ?? null}
+                      pace={id === passing ? 'sheet' : 'makeWay'}
+                    >
+                      <ArrangeRow
+                        id={id}
+                        name={oneLine(category.name)}
+                        place={placeLabel(parents)}
+                        proposed={category.status === 'proposed'}
+                        icon={category.display_icon}
+                        colour={category.display_color}
+                        count={category.item_count}
+                        depth={depth}
+                        rank={rank}
+                        siblings={siblings}
+                        movable={movable}
+                        expanded={category.subcategories.length > 0 ? open : undefined}
+                        first={index === 0}
+                        dimmed={dragged?.branch.has(id) ?? false}
+                        reducedMotion={reducedMotion}
+                        onToggle={onToggle}
+                        onGesture={onGesture}
+                      />
+                    </MakesWay>
+                  </Fold>
+                </View>
+              );
+            })}
           </View>
         </Animated.ScrollView>
         <DragCopy
@@ -228,6 +280,7 @@ export function ArrangeScreen({ unfolded: opened }: Props) {
           name={copied === null ? null : oneLine(copied.name)}
           icon={copied?.display_icon ?? ''}
           colour={copied?.display_color ?? ''}
+          from={dragged?.from ?? 0}
         />
         <DropMark scrolled={scrolled} mark={aim?.mark ?? null} />
       </View>
@@ -237,35 +290,42 @@ export function ArrangeScreen({ unfolded: opened }: Props) {
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{ padding: theme.spacing.lg }}
         >
-          <PlaceList
-            places={placeChoices(moved.id, tree)}
-            parentId={moved.parent_id}
-            onChoose={(parentId) => {
-              if (change(moved.id, { kind: 'onto', parentId })) {
-                setMoving(null);
-              }
-            }}
-          />
+          <EntranceScope>
+            <Entrance>
+              <PlaceList
+                places={placeChoices(moved.id, tree)}
+                parentId={moved.parent_id}
+                onChoose={(parentId) => {
+                  setLetGo({ id: moved.id, heldAt: null });
+                  if (change(moved.id, { kind: 'onto', parentId })) {
+                    setMoving(null);
+                  }
+                }}
+              />
+            </Entrance>
+          </EntranceScope>
         </ScrollView>
       )}
       {pending ? (
-        <View
-          pointerEvents="none"
-          style={[styles.pending, { bottom: safeArea.bottom + theme.spacing.lg }]}
-        >
+        <EntranceScope>
           <View
-            style={{
-              paddingHorizontal: theme.spacing.lg,
-              paddingVertical: theme.spacing.sm,
-              borderRadius: theme.radius.pill,
-              borderWidth: StyleSheet.hairlineWidth,
-              borderColor: theme.colors.border,
-              backgroundColor: theme.colors.surface,
-            }}
+            pointerEvents="none"
+            style={[styles.pending, { bottom: safeArea.bottom + theme.spacing.lg }]}
           >
-            <WritePending pending />
+            <Entrance
+              style={{
+                paddingHorizontal: theme.spacing.lg,
+                paddingVertical: theme.spacing.sm,
+                borderRadius: theme.radius.pill,
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: theme.colors.border,
+                backgroundColor: theme.colors.surface,
+              }}
+            >
+              <WritePending pending />
+            </Entrance>
           </View>
-        </View>
+        </EntranceScope>
       ) : null}
     </View>
   );
@@ -277,6 +337,9 @@ const styles = StyleSheet.create({
   },
   surface: {
     overflow: 'hidden',
+  },
+  over: {
+    zIndex: 1,
   },
   // Over the list, wherever it is scrolled.
   pending: {

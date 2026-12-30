@@ -1,7 +1,7 @@
 // The « Image » form of the Capture sheet (capture-screen, app-capture design D7): the picker, the
 // formats, the sizes, and the files it leaves.
 import { act, fireEvent, isHiddenFromAccessibility, screen } from 'expo-router/testing-library';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, Keyboard } from 'react-native';
 
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { cacheFileBytes, cacheFiles, failCopies, putCacheFile } from '@/testing/fakeFileSystem';
@@ -76,6 +76,18 @@ describe('An image comes from the photo library, one at a time', () => {
 
     await press(button('Choisir une photo'));
     expect(app.picker.openings).toHaveLength(2);
+  });
+
+  test('the form that leaves loses the keyboard: nothing more is typed in it', async () => {
+    const app = await offlineSheet();
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    await press(formTab('Note'));
+    expect(dismiss).not.toHaveBeenCalled();
+    app.picker.answer(pickerAnswers.cancelled());
+
+    await press(formTab('Image'));
+
+    expect(dismiss).toHaveBeenCalledTimes(1);
   });
 
   test('Another photo replaces the first', async () => {

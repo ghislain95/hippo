@@ -1,8 +1,10 @@
 import { useRouter } from 'expo-router';
-import { useState, type Ref } from 'react';
+import { useLayoutEffect, useState, type Ref } from 'react';
 import { Pressable as PlainPressable, StyleSheet, View, type ViewInstance } from 'react-native';
 
 import type { FicheEntry } from '@/features/offline/queries';
+import { Fold } from '@/ui/motion/Fold';
+import { useFoldedRows } from '@/ui/motion/foldedRows';
 import { Inked } from '@/ui/motion/Inked';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
@@ -11,6 +13,7 @@ import { useLineFocus } from '@/ui/useLineFocus';
 
 import { AddedBlock, RemoveFoot } from './AddedBlock';
 import { RELATED } from './contents';
+import { FoldedPart } from './FoldedPart';
 import { foldOf, LINKS_SHOWN, type Link } from './related';
 import {
   relatedLabel,
@@ -48,59 +51,89 @@ export function RelatedFiches({ entry, offline }: Props) {
   );
   // Once the only link is removed, nothing is left here to give the focus to.
   const leaving = useRemovalSaid(links.length, relatedTexts.removed);
-  if (links.length === 0) {
-    return null;
-  }
+  // The heading is still drawn while the block folds: gone for VoiceOver, it is not where to go.
+  const isEmpty = links.length === 0;
+  useLayoutEffect(() => {
+    if (isEmpty) {
+      endLine(null);
+    }
+  }, [isEmpty, endLine]);
+  const { rows, settled } = useFoldedRows(useSame(shown), idOf);
+  /** Of what is drawn, those that are there: a line that leaves has no rank any more. */
+  const rankOf = (id: string) => shown.findIndex((link) => link.id === id);
   return (
-    <AddedBlock
-      id={RELATED}
-      heading={relatedTexts.heading}
-      origin={relatedOriginText(links.length)}
-      // Where VoiceOver goes once the last line of several is removed.
-      headingRef={endLine}
-    >
-      {shown.map((link, index) => (
-        <Inked key={link.id}>
-          <LinkRow
-            ref={lines[index]}
-            link={link}
-            first={index === 0}
-            offline={offline}
-            busy={busy}
-            pending={pending?.otherId === link.id}
-            // Another item: `navigate` opens it above this fiche, once for two presses in a row.
-            onOpen={() => router.navigate({ pathname: '/item/[id]', params: { id: link.id } })}
-            onRemove={() =>
-              remove({ itemId, otherId: link.id }, () => {
-                leftAt[index]?.();
-                leaving();
-              })
-            }
-          />
-        </Inked>
-      ))}
-      {others === 0 ? null : (
-        <PlainPressable
-          accessibilityRole="button"
-          onPress={() => setUnfolded(true)}
-          style={({ pressed }) => [
-            styles.others,
-            {
-              minHeight: theme.sizes.target,
-              paddingHorizontal: theme.spacing.lg,
-              paddingVertical: theme.spacing.md,
-              borderTopColor: theme.colors.border,
-              backgroundColor: pressed ? theme.colors.border : undefined,
-            },
-          ]}
-        >
-          <ThemedText size="callout" color="accent">
-            {seeOtherLinks(others)}
-          </ThemedText>
-        </PlainPressable>
-      )}
-    </AddedBlock>
+    <FoldedPart open={!isEmpty} gap={theme.spacing.lg}>
+      <AddedBlock
+        id={RELATED}
+        heading={relatedTexts.heading}
+        origin={relatedOriginText(links.length)}
+        // Where VoiceOver goes once the last line of several is removed.
+        headingRef={endLine}
+      >
+        {rows.map(({ key, item: link, open, appears }, at) => (
+          <FoldedPart
+            key={key}
+            open={open}
+            appears={appears}
+            // Only of a line on its way: the others have nothing to end.
+            onSettled={open && !appears ? undefined : (isOpen) => settled(key, isOpen)}
+          >
+            <Inked>
+              <LinkRow
+                ref={lines[rankOf(key)]}
+                link={link}
+                first={at === 0}
+                offline={offline}
+                busy={busy}
+                pending={pending?.otherId === link.id}
+                // Another item: `navigate` opens it above this fiche, once for two presses in a row.
+                onOpen={() => router.navigate({ pathname: '/item/[id]', params: { id: link.id } })}
+                onRemove={() =>
+                  remove({ itemId, otherId: link.id }, () => {
+                    leftAt[rankOf(key)]?.();
+                    leaving();
+                  })
+                }
+              />
+            </Inked>
+          </FoldedPart>
+        ))}
+        <Fold open={others > 0}>
+          <PlainPressable
+            accessibilityRole="button"
+            onPress={() => setUnfolded(true)}
+            style={({ pressed }) => [
+              styles.others,
+              {
+                minHeight: theme.sizes.target,
+                paddingHorizontal: theme.spacing.lg,
+                paddingVertical: theme.spacing.md,
+                borderTopColor: theme.colors.border,
+                backgroundColor: pressed ? theme.colors.border : undefined,
+              },
+            ]}
+          >
+            <ThemedText size="callout" color="accent">
+              {seeOtherLinks(others)}
+            </ThemedText>
+          </PlainPressable>
+        </Fold>
+      </AddedBlock>
+    </FoldedPart>
   );
+}
+
+const idOf = ({ id }: Link) => id;
+
+/** Made anew at each drawing: the same list as long as it says the same. */
+function useSame(links: readonly Link[]): readonly Link[] {
+  const said = JSON.stringify(links);
+  const [kept, setKept] = useState({ said, links });
+  if (kept.said === said) {
+    return kept.links;
+  }
+  setKept({ said, links });
+  return links;
 }
 
 type LinkProps = {

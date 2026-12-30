@@ -1,13 +1,12 @@
 import { useLayoutEffect, useState } from 'react';
-import { View, type ViewStyle } from 'react-native';
+import { View } from 'react-native';
 
 import { oneLine } from '@/features/classification/names';
 import { WritePending } from '@/features/classification/WritePending';
-import { ResyncNotice } from '@/features/offline/ResyncNotice';
-import { SyncLineOf, useSaidSync } from '@/features/offline/SyncLine';
 import { useCopyGate } from '@/features/offline/useCopyGate';
 import { categoryFill } from '@/ui/colour';
 import { EntranceScope } from '@/ui/motion/EntranceScope';
+import { Fold } from '@/ui/motion/Fold';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -27,6 +26,7 @@ import { PageSummary } from './PageSummary';
 import { resultCount } from './resultCount';
 import { scopeTitle } from './scope';
 import { SubcategoryRow } from './SubcategoryRow';
+import { SyncTop } from './SyncTop';
 import { useList } from './useList';
 
 /**
@@ -58,6 +58,8 @@ export function ListScreen() {
   const colour = ofCategory ? (lastColour ?? scope.colour) : null;
   const colours = colour === null ? undefined : categoryFill(colour);
   const inset = { paddingHorizontal: theme.spacing.lg };
+  const gap = theme.spacing.sm;
+  const counted = list.narrowed && list.count > 0 && !ofCategory;
 
   const subcategories =
     content && category !== undefined && category.subcategories.length > 0 ? (
@@ -70,7 +72,7 @@ export function ListScreen() {
     ) : null;
 
   return (
-    // The number of a category's page rolls as it first comes.
+    // The first rows enter as they are first read.
     <EntranceScope>
       <ItemList
         list={list}
@@ -85,35 +87,36 @@ export function ListScreen() {
           )
         }
         header={
-          <View style={{ gap: theme.spacing.sm }}>
-            {ofCategory && colours !== undefined ? (
-              <CategoryHeader id={scope.id} colours={colours}>
-                <View style={inset}>
-                  <PageSummary list={list} read={content && list.answered} on={colours.on} />
+          // The number of a category's page rolls as it first comes.
+          <EntranceScope>
+            <View style={{ gap }}>
+              {ofCategory && colours !== undefined ? (
+                <CategoryHeader id={scope.id} colours={colours}>
+                  <View style={inset}>
+                    <PageSummary list={list} read={content && list.answered} on={colours.on} />
+                  </View>
+                  {large ? null : subcategories}
+                </CategoryHeader>
+              ) : null}
+              <SyncTop content={content} gap={gap} style={inset} />
+              <Fold open={pending} gap={gap} style={inset}>
+                <WritePending pending={pending} />
+              </Fold>
+              {/* Wrapped, they have no limit of height: on the page, in its colours. */}
+              {large ? subcategories : null}
+              {content ? (
+                <View style={[inset, { gap }]}>
+                  <ActiveFilters of="page" withButton={hasSearch(page)} gap={gap} />
+                  {hasSearch(page) ? <OfflineSearchNotice gap={gap} /> : null}
+                  <Fold open={counted} gap={gap}>
+                    <ThemedText size="caption" color="textMuted">
+                      {resultCount(list.count)}
+                    </ThemedText>
+                  </Fold>
                 </View>
-                {large ? null : subcategories}
-              </CategoryHeader>
-            ) : null}
-            <SyncTop content={content} inset={inset} />
-            {pending ? (
-              <View style={inset}>
-                <WritePending pending />
-              </View>
-            ) : null}
-            {/* Wrapped, they have no limit of height: on the page, in its colours. */}
-            {large ? subcategories : null}
-            {content ? (
-              <View style={[inset, { gap: theme.spacing.sm }]}>
-                <ActiveFilters of="page" withButton={hasSearch(page)} />
-                {hasSearch(page) ? <OfflineSearchNotice /> : null}
-                {list.narrowed && list.count > 0 && !ofCategory ? (
-                  <ThemedText size="caption" color="textMuted">
-                    {resultCount(list.count)}
-                  </ThemedText>
-                ) : null}
-              </View>
-            ) : null}
-          </View>
+              ) : null}
+            </View>
+          </EntranceScope>
         }
         empty={
           <LibraryEmpty
@@ -126,20 +129,5 @@ export function ListScreen() {
       />
       <ClosesFromEdge />
     </EntranceScope>
-  );
-}
-
-/**
- * What the copy is worth, over a list; nothing while there is nothing to say of it, nor any room. Apart
- * from the screen, which is not drawn again after each page of a sync.
- */
-function SyncTop({ content, inset }: { content: boolean; inset: ViewStyle }) {
-  const theme = useTheme();
-  const said = useSaidSync();
-  return said === null ? null : (
-    <View testID="sync-top" style={[inset, { gap: theme.spacing.sm }]}>
-      <SyncLineOf {...said} />
-      {content ? <ResyncNotice /> : null}
-    </View>
   );
 }

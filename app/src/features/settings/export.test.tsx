@@ -133,19 +133,22 @@ describe('The icon of the export', () => {
     const symbols = () => symbolsOf(screen.getByTestId('export-row'));
     const wheel = () => exportRow().queryByTestId('action-wheel');
     const width = () => styleOf(exportRow().getByTestId('action-icon')).width;
-    expect([symbols(), wheel()]).toEqual([['square.and.arrow.up'], null]);
+    const seen = () => styleOf(exportRow().getByTestId('action-symbol')).opacity;
+    expect(symbols()).toEqual(['square.and.arrow.up']);
+    expect([seen(), wheel()]).toEqual([1, null]);
     const place = width();
     expect(place).toEqual(expect.any(Number));
 
     await confirmExport();
-    expect(symbols()).toEqual([]);
+    // It fades out under the wheel.
+    expect(seen()).toBe(0);
     expect(wheel()).toBeOnTheScreen();
     expect(width()).toBe(place);
 
     app.export.release(exportAnswers.zip(ARCHIVE));
     await settle();
     await closeShareSheet();
-    expect([symbols(), wheel()]).toEqual([['square.and.arrow.up'], null]);
+    expect([seen(), wheel()]).toEqual([1, null]);
     expect(width()).toBe(place);
   });
 });

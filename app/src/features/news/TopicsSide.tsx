@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { categoryFill } from '@/ui/colour';
+import { Fold } from '@/ui/motion/Fold';
+import { FoldRows } from '@/ui/motion/FoldRows';
 import { RowGroup } from '@/ui/RowGroup';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -21,11 +23,15 @@ type Props = { choices: NewsChoices; editable: boolean };
 /** How many sources tell what a proposal is about. */
 const EXAMPLES = 3;
 
+/** How far the shadow of a card goes, in points. */
+const SHADOW = 16;
+
 /**
  * The side « Thèmes » (news-screens design D3): the general news and the topics followed, each a card in
  * its colour, those proposed, paler, then what it costs.
  */
 export function TopicsSide({ choices, editable }: Props) {
+  const theme = useTheme();
   const router = useRouter();
   const { topics } = choices;
   return (
@@ -44,14 +50,16 @@ export function TopicsSide({ choices, editable }: Props) {
         }
         footnote={newsTexts.perMorning}
       >
-        {topics.length === 0 ? (
-          <RowGroup>
-            <EmptyRow text={newsTexts.noTopic} />
-          </RowGroup>
-        ) : null}
-        {topics.map((topic, index) => (
-          <TopicCard key={topic.id} topic={topic} editable={editable} order={index + 1} />
-        ))}
+        <FoldRows gap={theme.spacing.md} bleed={SHADOW}>
+          {topics.length === 0 ? (
+            <RowGroup key="none">
+              <EmptyRow text={newsTexts.noTopic} />
+            </RowGroup>
+          ) : null}
+          {topics.map((topic, index) => (
+            <TopicCard key={topic.id} topic={topic} editable={editable} order={index + 1} />
+          ))}
+        </FoldRows>
       </Cards>
       <Proposals choices={choices} editable={editable} after={topics.length + 1} />
       <Cost choices={choices} />
@@ -133,25 +141,24 @@ function Proposals({ choices, editable, after }: Props & { after: number }) {
   const theme = useTheme();
   const router = useRouter();
   const proposals = proposedTopics(choices);
-  if (proposals.length === 0) {
-    return null;
-  }
   return (
-    <Cards heading={<RowGroup title={newsTexts.proposed} />}>
-      <View style={[styles.proposals, { gap: theme.spacing.md }]}>
-        {proposals.map(({ key, name, feeds }, index) => (
-          <ProposedCard
-            key={key}
-            look={lookOf(key)}
-            name={name}
-            examples={feeds.slice(0, EXAMPLES).map((feed) => feed.name)}
-            disabled={!editable}
-            onPress={() => router.navigate({ pathname: '/news-topic', params: { key } })}
-            order={after + index}
-          />
-        ))}
-      </View>
-    </Cards>
+    <Fold testID="proposals" open={proposals.length > 0} gap={theme.spacing.lg} bleed={SHADOW}>
+      <Cards heading={<RowGroup title={newsTexts.proposed} />}>
+        <View style={[styles.proposals, { gap: theme.spacing.md }]}>
+          {proposals.map(({ key, name, feeds }, index) => (
+            <ProposedCard
+              key={key}
+              look={lookOf(key)}
+              name={name}
+              examples={feeds.slice(0, EXAMPLES).map((feed) => feed.name)}
+              disabled={!editable}
+              onPress={() => router.navigate({ pathname: '/news-topic', params: { key } })}
+              order={after + index}
+            />
+          ))}
+        </View>
+      </Cards>
+    </Fold>
   );
 }
 

@@ -1,7 +1,8 @@
-import { StyleSheet } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { Icon, type IconName } from './Icon';
 import { Pressable } from './motion/Pressable';
+import { Turned, TurnedGround } from './motion/Turned';
 import { useAccessibilityTextSize } from './textScale';
 import { ThemedText } from './ThemedText';
 import { themeFor, type TextColorName } from './theme/theme';
@@ -30,6 +31,11 @@ type Props = {
   /** Muted, and does nothing (a write waits). */
   disabled?: boolean;
   /**
+   * What it does is being done: a wait takes the place of its text, which keeps its room and its name, and it
+   * does nothing more.
+   */
+  busy?: boolean;
+  /**
    * In a row of buttons: `equal` shares the row in equal widths, `grow` takes the room its text
    * needs and grows into what is left (where the row wraps). Its text is then a size smaller.
    */
@@ -53,6 +59,7 @@ export function Button({
   selected,
   colour: own = 'text',
   disabled = false,
+  busy,
   fill,
   ground,
 }: Props) {
@@ -65,17 +72,16 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? (iconAlone === undefined ? undefined : label)}
+      // Said, not read from what is written: that is there twice while it turns.
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled, selected }}
-      disabled={disabled}
+      accessibilityState={{ disabled: disabled || busy === true, selected, busy }}
+      disabled={disabled || busy}
       onPress={onPress}
       drop={primary ? onAction : colors.text}
       style={({ pressed }) => [
         styles.button,
-        icon === undefined ? null : styles.withIcon,
         {
-          gap: theme.spacing.sm,
           minWidth: theme.sizes.target,
           minHeight: theme.sizes.target,
           marginTop: theme.spacing.sm,
@@ -90,17 +96,35 @@ export function Button({
         },
       ]}
     >
-      {icon === undefined ? null : (
-        <Icon name={icon} size="body" weight="semibold" tintColor={colour} />
-      )}
-      {iconAlone !== undefined ? null : (
-        <ThemedText
-          size={fill === undefined ? 'body' : 'callout'}
-          weight="semibold"
-          style={[styles.label, icon === undefined ? null : styles.beside, { color: colour }]}
-        >
-          {label}
-        </ThemedText>
+      {({ pressed }) => (
+        <>
+          <TurnedGround
+            face={primary}
+            colour={primary ? colors.action : pressed ? colors.border : colors.surface}
+            radius={theme.radius.control}
+          />
+          <Turned face={`${icon} ${label} ${colour} ${busy}`} style={styles.content}>
+            <View style={[styles.row, { gap: theme.spacing.sm }, busy && styles.unseen]}>
+              {icon === undefined ? null : (
+                <Icon name={icon} size="body" weight="semibold" tintColor={colour} />
+              )}
+              {iconAlone !== undefined ? null : (
+                <ThemedText
+                  size={fill === undefined ? 'body' : 'callout'}
+                  weight="semibold"
+                  style={[styles.label, { color: colour }]}
+                >
+                  {label}
+                </ThemedText>
+              )}
+            </View>
+            {busy ? (
+              <View style={[StyleSheet.absoluteFill, styles.wait]}>
+                <ActivityIndicator color={colour} />
+              </View>
+            ) : null}
+          </Turned>
+        </>
       )}
     </Pressable>
   );
@@ -112,14 +136,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
   },
-  withIcon: {
+  content: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  row: {
+    alignItems: 'center',
     flexDirection: 'row',
   },
+  // Beside its icon, a long text goes on another line.
   label: {
+    flexShrink: 1,
     textAlign: 'center',
   },
-  // Beside its icon, a long text goes on another line.
-  beside: {
-    flexShrink: 1,
+  unseen: {
+    opacity: 0,
+  },
+  wait: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

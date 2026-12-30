@@ -29,7 +29,7 @@ What unfolds in a page that is there SHALL grow from under what opens it to its 
 - **THEN** its block has its height at once, then is gone at once
 
 ### Requirement: A row that comes or leaves makes or gives back its room
-In a list that is there, a row that leaves (ticked, removed, filed elsewhere, sent) SHALL fold in its place, and a row that comes SHALL unfold in its own, the others following. A row that leaves MUST NOT be read by VoiceOver nor touched from the moment it has left, and nothing that is counted or said SHALL wait for it. Another list altogether, as another filter, another search or what a first read brings, SHALL take the place of the first at once (ADR-0051).
+In a list that is there, a row that leaves (ticked, removed, filed elsewhere, sent) SHALL fold in its place, and a row that comes SHALL unfold in its own, the others following. A row that leaves MUST NOT be read by VoiceOver nor touched from the moment it has left, and nothing that is counted or said SHALL wait for it. Another list altogether, as another filter, another search or what a first read brings, SHALL take the place of the first at once, and so SHALL a change that moves more than eight rows, as a sync that brings a lot; in « Organiser », where one touch unfolds a whole branch, more than thirty (ADR-0051).
 
 #### Scenario: A row that leaves folds in its place
 - **GIVEN** three rows
@@ -47,6 +47,11 @@ In a list that is there, a row that leaves (ticked, removed, filed elsewhere, se
 #### Scenario: Another list is there at once
 - **WHEN** a list gives its place to another that shares no row with it
 - **THEN** the second is whole at the first image
+
+#### Scenario: A sync that brings a lot does not move
+- **GIVEN** a list of three rows
+- **WHEN** nine others come to it together
+- **THEN** all are there at once
 
 ### Requirement: What is chosen is seen to change
 A state that changes under the finger SHALL go from one look to the other: the plate of a segmented choice SHALL slide to the option chosen, a tick SHALL be drawn, a colour that says « chosen » SHALL turn in its place. The new state SHALL be told to VoiceOver, and its action done, at once. What is already chosen when its screen is drawn SHALL be simply so. With reduced motion, the new look SHALL be there at once (ADR-0051).
@@ -99,10 +104,10 @@ What enters together SHALL rise by 8 points and fade in, in 240 ms, one element 
 - **WHEN** the list removes one, as when it is scrolled away, then draws it again
 - **THEN** it is shown at once
 
-#### Scenario: A line that comes later does not enter as the first ones
+#### Scenario: A line that comes later is shown at once
 - **GIVEN** lines that have entered
 - **WHEN** a new line comes
-- **THEN** it neither rises nor waits for its turn
+- **THEN** it is shown at once: it neither rises nor waits for its turn, and in a list that folds its rows only the room it takes unfolds
 
 #### Scenario: A text opened for the first time comes from further, and more slowly
 - **WHEN** three parts of a text opened for the first time enter together

@@ -1,5 +1,6 @@
 // « Organiser » (category-arrangement), on the app's real routes.
 import { act, screen } from 'expo-router/testing-library';
+import { impactAsync } from 'expo-haptics';
 import { AccessibilityInfo, Animated } from 'react-native';
 
 import { setFontScale, setPhone, SHOWN } from '@/features/library/__fixtures__/entries';
@@ -48,10 +49,16 @@ import tokens from '@/ui/theme/tokens.json';
 
 import { sent } from '../__fixtures__/shelves';
 
+jest.mock('expo-haptics', () => ({
+  ...jest.requireActual<typeof import('expo-haptics')>('expo-haptics'),
+  impactAsync: jest.fn(async () => undefined),
+}));
+
 let said: string[] = [];
 
 beforeEach(() => {
   said = [];
+  jest.mocked(impactAsync).mockClear();
   jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(false);
   jest
     .spyOn(AccessibilityInfo, 'announceForAccessibility')
@@ -533,7 +540,7 @@ describe('A category is dragged by its handle', () => {
     await showArrange({ categories: [CUISINE, MAISON, TECH, DEV] }, 'Tech');
     const hidden = { includeHiddenElements: true };
     const opacity = (index: number) =>
-      styleOf(arrange().getAllByTestId('arrange-row')[index]!).opacity ?? 1;
+      styleOf(arrange().getAllByTestId('arrange-category')[index]!.parent!).opacity ?? 1;
 
     expect(await putFinger('Tech')).toBe(true);
     await moveFinger({ on: 'Cuisine' });
@@ -557,6 +564,48 @@ describe('A category is dragged by its handle', () => {
     expect(screen.queryByTestId('arrange-copy', hidden)).toBeNull();
     expect(screen.queryByTestId('arrange-line', hidden)).toBeNull();
     expect([0, 1, 2, 3].map(opacity)).toEqual([1, 1, 1, 1]);
+  });
+
+  test('a tick tells each new place under the finger, and nothing else', async () => {
+    await showArrange({ categories: [CUISINE, MAISON, TECH] });
+    const ticks = () => jest.mocked(impactAsync).mock.calls.length;
+
+    await putFinger('Tech');
+    const before = ticks();
+    await moveFinger({ on: 'Cuisine' });
+    expect(ticks()).toBe(before + 1);
+    await moveFinger({ on: 'Cuisine', part: 0.55 });
+    expect(ticks()).toBe(before + 1);
+    await moveFinger({ on: 'Cuisine', part: 0.1 });
+    expect(ticks()).toBe(before + 2);
+    await liftFinger();
+    expect(ticks()).toBe(before + 2);
+  });
+
+  test('let go, a category goes from where it was held to its place, and those it passed make room', async () => {
+    await showArrange({ categories: [CUISINE, MAISON, TECH] });
+    /** How far under its place the row comes from; null for one that does not move. */
+    const comesFrom = (name: string): number | null => {
+      for (let host = row(name).parent; host !== null; host = host.parent) {
+        const { animationName } = styleOf(host) as {
+          animationName?: { from: { transform: { translateY: number }[] } };
+        };
+        if (animationName !== undefined) {
+          return animationName.from.transform[0]!.translateY;
+        }
+        if (host.props.testID === 'arrange-row') {
+          return null;
+        }
+      }
+      return null;
+    };
+
+    await dragRow('Tech', { on: 'Maison', part: 0.1 });
+
+    expect(shown()).toEqual(['Cuisine', 'Tech', 'Maison']);
+    expect(comesFrom('Maison')).toBeLessThan(0);
+    expect(comesFrom('Tech')).not.toBeNull();
+    expect(comesFrom('Cuisine')).toBeNull();
   });
 });
 

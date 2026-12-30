@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 
 import { Icon } from '@/ui/Icon';
 import { useIndentation } from '@/ui/indentation';
+import { Arrival } from '@/ui/motion/Arrival';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { pathAbove, placeLabel } from '../names';
@@ -10,6 +11,7 @@ import { categoryRowOf } from '../tree/CategoryTree';
 import { rowLabel } from '../tree/labels';
 import { RowContent } from '../tree/RowContent';
 import type { ShownCategory } from '../tree/shownRows';
+import { useArrivals } from '../useArrivals';
 import { cardTexts } from './cardTexts';
 
 /** A place touched, and its row, to see where the category lands under it. */
@@ -92,6 +94,7 @@ function Choice({ parentId, depth, label, chosen, disabled, onChoose, children }
   const { colors, sizes, spacing } = useTheme();
   const paddingLeft = useIndentation(depth);
   const row = useRef<ViewInstance>(null);
+  const arrivals = useArrivals();
   return (
     <Pressable
       ref={row}
@@ -114,7 +117,11 @@ function Choice({ parentId, depth, label, chosen, disabled, onChoose, children }
       ]}
     >
       {children}
-      {chosen ? <Icon name="checkmark" size="body" color="accent" /> : null}
+      {chosen ? (
+        <Arrival {...arrivals}>
+          <Icon name="checkmark" size="body" color="accent" />
+        </Arrival>
+      ) : null}
     </Pressable>
   );
 }

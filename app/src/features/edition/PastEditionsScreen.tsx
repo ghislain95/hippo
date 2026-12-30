@@ -6,6 +6,8 @@ import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useMornings } from '@/features/offline/useEditions';
 import { formatDateAlone, parisTime } from '@/ui/dates';
 import { Icon } from '@/ui/Icon';
+import { Entrance } from '@/ui/motion/Entrance';
+import { EntranceScope } from '@/ui/motion/EntranceScope';
 import { Pressable } from '@/ui/motion/Pressable';
 import { RaisedGroup } from '@/ui/RaisedGroup';
 import { Screen } from '@/ui/Screen';
@@ -33,40 +35,45 @@ export function PastEditionsScreen() {
       ) : mornings === null ? null : mornings.length === 0 ? (
         <StateMessage icon="newspaper" title={editionTexts.noPastMorning} />
       ) : (
-        <RaisedGroup>
-          {mornings.map(({ date, events }, index) => {
-            const day = formatDateAlone(date) ?? date;
-            return (
-              <Pressable
-                key={date}
-                testID="past-morning"
-                accessibilityRole="button"
-                accessibilityLabel={`${day}, ${eventCount(events)}`}
-                onPress={() => router.navigate({ pathname: '/editions/[date]', params: { date } })}
-                style={({ pressed }) => [
-                  styles.row,
-                  {
-                    gap: theme.spacing.md,
-                    minHeight: theme.sizes.target,
-                    paddingHorizontal: theme.spacing.lg,
-                    paddingVertical: theme.spacing.md,
-                    borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
-                    borderTopColor: theme.colors.border,
-                    backgroundColor: pressed ? theme.colors.border : undefined,
-                  },
-                ]}
-              >
-                <View style={[styles.texts, { gap: theme.spacing.xxs }]}>
-                  <ThemedText>{day}</ThemedText>
-                  <ThemedText size="caption" color="textMuted">
-                    {eventCount(events)}
-                  </ThemedText>
-                </View>
-                <Icon name="chevron.right" />
-              </Pressable>
-            );
-          })}
-        </RaisedGroup>
+        <EntranceScope>
+          <RaisedGroup>
+            {mornings.map(({ date, events }, index) => {
+              const day = formatDateAlone(date) ?? date;
+              return (
+                <Entrance key={date} order={index}>
+                  <Pressable
+                    testID="past-morning"
+                    accessibilityRole="button"
+                    accessibilityLabel={`${day}, ${eventCount(events)}`}
+                    onPress={() =>
+                      router.navigate({ pathname: '/editions/[date]', params: { date } })
+                    }
+                    style={({ pressed }) => [
+                      styles.row,
+                      {
+                        gap: theme.spacing.md,
+                        minHeight: theme.sizes.target,
+                        paddingHorizontal: theme.spacing.lg,
+                        paddingVertical: theme.spacing.md,
+                        borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
+                        borderTopColor: theme.colors.border,
+                        backgroundColor: pressed ? theme.colors.border : undefined,
+                      },
+                    ]}
+                  >
+                    <View style={[styles.texts, { gap: theme.spacing.xxs }]}>
+                      <ThemedText>{day}</ThemedText>
+                      <ThemedText size="caption" color="textMuted">
+                        {eventCount(events)}
+                      </ThemedText>
+                    </View>
+                    <Icon name="chevron.right" />
+                  </Pressable>
+                </Entrance>
+              );
+            })}
+          </RaisedGroup>
+        </EntranceScope>
       )}
     </Screen>
   );

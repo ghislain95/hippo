@@ -20,28 +20,38 @@ export const unfoldedCategories = (unfolded: ReadonlySet<FoldKey>): number[] =>
  * design D8) is held by the first screen of the tab, mounted at launch and never unmounted: it lasts
  * as long as the app, and nothing is stored. That of « Ranger » is its own, gone with it.
  * A category folded keeps what was unfolded in it. One moved by « Déplacer vers… » does not vanish:
- * those it went into are unfolded (category-order design D11).
+ * those it went into are unfolded (category-order design D11), at once: `still`, since something is
+ * brought to its place, which is measured then (fluid-changes design D1).
  */
 export function useUnfolded() {
-  const [unfolded, setUnfolded] = useState<ReadonlySet<FoldKey>>(new Set());
+  const [{ unfolded, still }, setFolding] = useState<{
+    unfolded: ReadonlySet<FoldKey>;
+    still: boolean;
+  }>({ unfolded: new Set(), still: false });
 
   const toggle = useCallback((key: FoldKey) => {
-    setUnfolded((current) => {
-      const next = new Set(current);
+    setFolding((current) => {
+      const next = new Set(current.unfolded);
       if (!next.delete(key)) {
         next.add(key);
       }
-      return next;
+      return { unfolded: next, still: false };
     });
   }, []);
   const unfold = useCallback((ids: readonly number[]) => {
-    setUnfolded((current) => new Set([...current, ...ids.map(categoryKey)]));
+    setFolding((current) => ({
+      unfolded: new Set([...current.unfolded, ...ids.map(categoryKey)]),
+      still: true,
+    }));
   }, []);
   useEffect(() => onMoved(({ above }) => unfold(above)), [unfold]);
   /** « Tout replier »: the categories, those unfolded inside a folded one included. */
   const foldCategories = useCallback(() => {
-    setUnfolded((current) => new Set([...current].filter((key) => !key.startsWith(CATEGORY))));
+    setFolding((current) => ({
+      unfolded: new Set([...current.unfolded].filter((key) => !key.startsWith(CATEGORY))),
+      still: false,
+    }));
   }, []);
 
-  return { unfolded, toggle, unfold, foldCategories };
+  return { unfolded, still, toggle, unfold, foldCategories };
 }

@@ -8,12 +8,14 @@ import {
 } from 'react-native';
 
 import { filingTexts } from '@/features/classification/filingTexts';
+import { useArrivals } from '@/features/classification/useArrivals';
 import { Badge } from '@/ui/Badge';
 import { CheckCircle } from '@/ui/CheckCircle';
 import { categoryColour } from '@/ui/colour';
 import { FoldArrow } from '@/ui/FoldArrow';
 import { useIndentation } from '@/ui/indentation';
 import { itemCount } from '@/ui/itemCount';
+import { Arrival } from '@/ui/motion/Arrival';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -75,6 +77,8 @@ export function ItemCategoryRow({
   const paddingLeft = useIndentation(depth);
   const { name, count, badge, expanded, reducedMotion = false } = content;
   const { target } = theme.sizes;
+  // At its end, « Principale » and the plus take the place of one another.
+  const arrivals = useArrivals();
   const gap = large ? theme.spacing.sm : theme.spacing.md;
   const minHeight = depth === 0 ? theme.sizes.shelf : theme.sizes.subshelf;
   const background = ({ pressed }: { pressed: boolean }) => ({
@@ -162,7 +166,9 @@ export function ItemCategoryRow({
       {main ? (
         large ? null : (
           <View style={[styles.end, { paddingRight: theme.spacing.lg }]}>
-            <Badge label={filingTexts.main} color="accent" />
+            <Arrival {...arrivals}>
+              <Badge label={filingTexts.main} color="accent" />
+            </Arrival>
           </View>
         )
       ) : (
@@ -181,11 +187,13 @@ export function ItemCategoryRow({
             },
           ]}
         >
-          <CheckCircle
-            checked={checked}
-            colour={categoryColour(colour, theme.scheme, theme.colors.accent)}
-            empty="plus"
-          />
+          <Arrival {...arrivals}>
+            <CheckCircle
+              checked={checked}
+              colour={categoryColour(colour, theme.scheme, theme.colors.accent)}
+              empty="plus"
+            />
+          </Arrival>
         </Pressable>
       )}
     </View>

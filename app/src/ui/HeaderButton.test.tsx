@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Dimensions, View } from 'react-native';
+import { Dimensions, StyleSheet, View } from 'react-native';
+
+import { holdPress, liftPress, wait } from '@/testing/press';
 
 import { HeaderButton } from './HeaderButton';
 import { Icon } from './Icon';
@@ -101,4 +103,21 @@ describe('A button of a native header, disabled or back', () => {
     expect(screen.getByText('Modifier')).toBeVisible();
     expect(symbolSizes()).toEqual([tokens.textSizes.body]);
   });
+});
+
+test('under a finger, what is written is paler, and never the button iOS puts on its glass', async () => {
+  jest.useFakeTimers();
+  await render(<HeaderButton label="Annuler" onPress={() => undefined} />);
+  const button = () => screen.getByRole('button', { name: 'Annuler' });
+  const written = () => screen.getByTestId('header-button-content');
+  expect(written()).toHaveStyle({ opacity: 1 });
+
+  await holdPress(button());
+  expect(written()).toHaveStyle({ opacity: 0.6 });
+  expect(StyleSheet.flatten(button().props.style).opacity).toBeUndefined();
+
+  await liftPress(button());
+  await wait(200);
+  expect(written()).toHaveStyle({ opacity: 1 });
+  jest.useRealTimers();
 });

@@ -17,6 +17,7 @@ import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { Anchor } from '../Anchor';
+import { FoldedPart } from '../FoldedPart';
 import {
   minutesText,
   stepModeTexts,
@@ -214,13 +215,13 @@ export function RecipeTemplate({ fiche, hippo, keys: shownKeys, itemId, onOpenSh
             openLabel={stepModeTexts.recipeLabel}
             onOpen={steps.length === 0 ? null : stepMode.open}
           />
-          {factor === 1 || steps.length === 0 ? null : (
+          <FoldedPart open={factor !== 1 && steps.length > 0} gap={theme.spacing.sm}>
             <Inked>
               <ThemedText size="caption" color="textMuted">
                 {stepsPortionsText(portions)}
               </ThemedText>
             </Inked>
-          )}
+          </FoldedPart>
           <NumberedList at="steps" items={steps} editsOf={editsOf} writtenFor={writtenFor} />
         </Anchor>
       )}

@@ -1,3 +1,6 @@
+import { FoldRows } from '@/ui/motion/FoldRows';
+import { useTheme } from '@/ui/theme/useTheme';
+
 import { proposedArticle, type Kept } from './keep';
 import { KeepOffer } from './KeepOffer';
 import { KeptLine } from './KeptLine';
@@ -14,12 +17,19 @@ type Props = {
 
 /**
  * On the card of an event, under its text (RG-125, news-cards design D7): the medium « Garder » would
- * keep, or what became of it. « Garder » itself, and what undoes it, are in the bar.
+ * keep, or what became of it: one folds as the other unfolds. « Garder » itself, and what undoes it, are
+ * in the bar. A child of the column of the card, whose gap it takes.
  */
 export function KeepRow({ story, kept, chosen, onChoose }: Props) {
-  if (kept !== null) {
-    return <KeptLine story={story} kept={kept} />;
-  }
+  const theme = useTheme();
   const named = chosen ?? proposedArticle(story);
-  return named === null ? null : <KeepOffer story={story} named={named} onChoose={onChoose} />;
+  return (
+    <FoldRows gap={theme.spacing.lg}>
+      {kept !== null ? (
+        <KeptLine key="kept" story={story} kept={kept} />
+      ) : named === null ? null : (
+        <KeepOffer key="offer" story={story} named={named} onChoose={onChoose} />
+      )}
+    </FoldRows>
+  );
 }

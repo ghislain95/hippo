@@ -8,6 +8,7 @@ import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useAnnounced } from '@/ui/useAnnounced';
 
+import { ChosenLayer } from '../ChosenLayer';
 import { filingTexts } from '../filingTexts';
 import { EDGE, type FilingKind } from './FilingKinds';
 
@@ -59,11 +60,19 @@ export function FilingField({
               gap: theme.spacing.sm,
               paddingHorizontal: theme.spacing.lg,
               borderRadius: theme.radius.pill,
-              borderColor: focused ? theme.colors.text : theme.colors.surface,
+              borderColor: theme.colors.surface,
               backgroundColor: theme.colors.surface,
             },
           ]}
         >
+          <ChosenLayer
+            chosen={focused}
+            edge={EDGE}
+            style={[
+              styles.edge,
+              { borderRadius: theme.radius.pill, borderColor: theme.colors.text },
+            ]}
+          />
           <Icon name="magnifyingglass" size="body" />
           <TextInput
             accessibilityLabel={filingTexts.field}
@@ -119,6 +128,7 @@ export function FilingField({
           </Pressable>
         )}
       </View>
+      {/* At once: the head it is in is measured, and the list follows its height (`useShownRow`). */}
       {error === null ? null : (
         <ThemedText size="caption" color="danger" style={{ marginHorizontal: theme.spacing.lg }}>
           {error}
@@ -148,6 +158,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: EDGE,
     flexDirection: 'row',
+  },
+  edge: {
+    borderWidth: EDGE,
   },
   input: {
     flex: 1,

@@ -10,6 +10,8 @@ import { CopyGate } from '@/features/offline/CopyGate';
 import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useBarHeight } from '@/ui/glass/measures';
 import { useBarTitles } from '@/ui/largeTitle';
+import { Entrance } from '@/ui/motion/Entrance';
+import { EntranceScope } from '@/ui/motion/EntranceScope';
 import { useFollowedList, useScrollPosition } from '@/ui/motion/scroll';
 import { useCarried } from '@/ui/motion/useCarried';
 import { Screen } from '@/ui/Screen';
@@ -72,13 +74,9 @@ export function DiveScreen() {
   return (
     // Another list, at its top, when iOS goes to an accessibility size or comes back from it: a list
     // keeps the heights that it has measured, before those that it is given.
-    <Stops
-      key={free ? 'measured' : 'known'}
-      stops={value.stops}
-      oldestMs={value.oldestMs}
-      now={now}
-      free={free}
-    />
+    <EntranceScope key={free ? 'measured' : 'known'}>
+      <Stops stops={value.stops} oldestMs={value.oldestMs} now={now} free={free} />
+    </EntranceScope>
   );
 }
 
@@ -163,13 +161,15 @@ function Stops({ stops, oldestMs, now, free }: Props) {
     ({ item, index }: ListRenderItemInfo<ShownStop>) => {
       const known = places?.stops[index];
       return (
-        <DiveStopView
-          stop={item.stop}
-          entries={item.entries}
-          height={known?.height}
-          parts={known === undefined ? undefined : parts}
-          open={open}
-        />
+        <Entrance order={index}>
+          <DiveStopView
+            stop={item.stop}
+            entries={item.entries}
+            height={known?.height}
+            parts={known === undefined ? undefined : parts}
+            open={open}
+          />
+        </Entrance>
       );
     },
     [places, parts, open],

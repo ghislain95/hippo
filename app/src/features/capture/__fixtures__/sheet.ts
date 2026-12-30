@@ -23,6 +23,8 @@ export const privateSwitch = () => screen.getByRole('switch', { name: 'Privé' }
 
 export async function typeIn(label: string, text: string): Promise<void> {
   await fireEvent.changeText(field(label), text);
+  // An error under a field unfolds.
+  await settle(0);
 }
 
 export async function turnPrivateOn(): Promise<void> {

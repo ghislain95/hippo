@@ -2,6 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { FormSection } from '@/ui/FormSection';
+import { Fold } from '@/ui/motion/Fold';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useAccessibilityTextSize } from '@/ui/textScale';
@@ -102,15 +103,17 @@ export function LinkForm({
           </ThemedText>
         </Pressable>
       </View>
-      {urlError === null ? null : (
-        <ThemedText
-          size="caption"
-          color="danger"
-          style={{ paddingBottom: theme.spacing.md, paddingHorizontal: theme.spacing.lg }}
-        >
-          {urlError}
-        </ThemedText>
-      )}
+      <Fold
+        testID="url-error-fold"
+        open={urlError !== null}
+        style={{ paddingBottom: theme.spacing.md, paddingHorizontal: theme.spacing.lg }}
+      >
+        {urlError === null ? null : (
+          <ThemedText size="caption" color="danger">
+            {urlError}
+          </ThemedText>
+        )}
+      </Fold>
       <CaptureNoteField
         value={note}
         onChangeText={onChangeNote}

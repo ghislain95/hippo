@@ -17,7 +17,8 @@ Not chosen:
 
 `ui/motion/Fold.tsx`. `open` says where it goes. It measures what it holds before iOS draws it (`useLayoutEffect`, `getBoundingClientRect`), then moves its height with `withTiming`; at rest it is a plain view with an `auto` height, so a text that grows or a row that comes needs nothing. Closed, it renders nothing.
 
-- While it moves, what it holds is out of the flow: Yoga would otherwise make it no higher than the block it is in, which is nothing at the first image. Seen on the simulator.
+- While it moves, what it holds is out of the flow: Yoga would otherwise make it no higher than the block it is in, which is nothing at the first image. It leaves the flow in the same animated style as the height: told by React, it left one image before, and the rows jumped up then back. Seen on the simulator.
+- A row of a card is given the surface of the card (`ground`), drawn under it while it moves: the row fades, and the page showed through the card.
 - It keeps what it last held open while it closes: the caller may already give nothing.
 - No more than a window of height is animated. The rest of a long list comes at the end, out of sight.
 - `gap`: the gap of its parent, which would come and go in one image. `bleed`: the room of the shadow of what it holds, cut any closer.
@@ -33,13 +34,17 @@ Not chosen:
 
 `FoldRows` draws them for a list drawn whole. A list that draws only what is in sight (`ItemList`) uses `useFoldedRows`: what left stays in its data until it has folded.
 
+More than eight rows that come and leave together are there at once: each row that moves costs a layout of the page at every image, and that many is a sync, not one thing done. « Organiser » draws its tree flat, so that a touch may unfold a long branch: its limit is thirty, more than a screen.
+
 `RowGroup` uses `FoldRows`, so every group of rows has it.
+
+The rows and what they were made from are one state: React may drop what a drawing set while a row settles, and apart the rows would stay those of before.
 
 ### D4. States
 
 - `ChoiceSegment`: one plate, under the options, that slides (`move`). Where the options are one under the other (large text), the same, vertically.
 - `CheckCircle` and `ChoiceRow`: the disc grows and the check is drawn (`Unrolled`); what is ticked at the first drawing does not play.
-- `Chip`: its « chosen » look is a second face over the first, which fades in (`turn`).
+- What changes look in its place, as a chip, a label or an icon: `Turned`. The new look is there at once for the touch, for VoiceOver and for the layout, and the one before fades over it (`turn`). It fills its place only where told (`fills`): on a page that scrolls, Yoga would give it all the height there is. Seen on the simulator, where the shelves were gone under a heading of 27 000 points. `useTurned` is the same between on and off.
 - A number that counts what is on the screen: `RollingNumber`, already there.
 - An error, a footnote, a button that depends on a choice: `Fold`.
 
@@ -51,7 +56,11 @@ None of them moves the size of what is touched: ticks, choices and swatches stil
 
 ### D6. What does not move
 
-The living scene of Aujourd'hui, the night of the review, a fiche shown for the first time, the cards of « Ta veille », a card opened whole (`whole`), and any scroll the app makes. The bricks that measure (`Reveal`, `usePageEnd`, `useReadingPosition`, `useContents`, `LandingPlace`, `useCardList`, `useDrag`) get what they measure at rest: where a `Fold` would move under them, it is `still`.
+The living scene of Aujourd'hui, the night of the review, a fiche shown for the first time, the cards of « Ta veille », a card opened whole (`whole`), and any scroll the app makes. The bricks that measure (`Reveal`, `usePageEnd`, `useReadingPosition`, `useContents`, `LandingPlace`) get what they measure at rest: where a `Fold` would move under them, it is `still`, or it tells its place again as it moves (`FoldedPart`, `PartFold`). In « Organiser », the rows tell theirs at each layout, and none can be grabbed while they move.
+
+### D7. The image of a fiche opens from its place
+
+The viewer grows from the image and goes back to it. Full screen, an image is there to be looked at closely: it answers a pinch, a double tap and a pull down, as in Photos. It is laid out at the size of its largest zoom, up to 16 million pixels, since React Native decodes an image at the size of its view: enlarged, a long screenshot would be blurred. With reduced motion it fades, and the gestures stay.
 
 ## Risks
 

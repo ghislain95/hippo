@@ -53,6 +53,7 @@ import {
   styleOf,
   type App,
 } from '@/testing/renderApp';
+import { movements } from '@/ui/motion/movements';
 import tokens from '@/ui/theme/tokens.json';
 
 /** Two presses in a row, before the app has drawn anything, as a finger does. */
@@ -68,6 +69,14 @@ const redditPost = {
 } as const;
 
 const fiche = () => within(screen.getByTestId('fiche-scroll'));
+const imageItem = () =>
+  anItem({
+    title: 'Capture d’écran',
+    kind: 'image',
+    url: null,
+    site_name: null,
+    assets: [anAsset('A1')],
+  });
 const original = () => screen.queryByRole('button', { name: "Ouvrir l'original" });
 
 beforeEach(() => {
@@ -328,18 +337,17 @@ describe('An item without fiche says why', () => {
 });
 
 describe('An image item shows its image, loaded on demand', () => {
-  const imageItem = () =>
-    anItem({
-      title: 'Capture d’écran',
-      kind: 'image',
-      url: null,
-      site_name: null,
-      assets: [anAsset('A1')],
-    });
   const MISSING = 'Image disponible avec le réseau';
   const failToLoad = async () => {
     await fireEvent(fiche().getByTestId('item-image'), 'error', { nativeEvent: {} });
     expect(fiche().getByText(MISSING)).toBeVisible();
+  };
+  /** It is there, and seen once it is loaded. */
+  const loads = async () => {
+    await fireEvent(fiche().getByTestId('item-image'), 'load', {
+      nativeEvent: { source: { uri: '', width: 100, height: 100 } },
+    });
+    expect(fiche().getByTestId('item-image')).toBeVisible();
   };
   /** A sync that succeeds a minute after the last one: the clock of the tests stands still. */
   const syncsLater = async (app: App) => {
@@ -410,7 +418,7 @@ describe('An image item shows its image, loaded on demand', () => {
 
     await syncsLater(app);
 
-    expect(fiche().getByTestId('item-image')).toBeVisible();
+    await loads();
     expect(fiche().queryByText(MISSING)).toBeNull();
   });
 
@@ -421,7 +429,7 @@ describe('An image item shows its image, loaded on demand', () => {
 
     await syncsLater(app);
 
-    expect(fiche().getByTestId('item-image')).toBeVisible();
+    await loads();
   });
 
   test('an image that failed after a 500 waits for a sync that succeeds', async () => {
@@ -433,7 +441,7 @@ describe('An image item shows its image, loaded on demand', () => {
     expect(fiche().getByText(MISSING)).toBeVisible();
 
     await syncsLater(app);
-    expect(fiche().getByTestId('item-image')).toBeVisible();
+    await loads();
   });
 
   test('an image asked again that fails again is asked after the next sync', async () => {
@@ -444,7 +452,7 @@ describe('An image item shows its image, loaded on demand', () => {
 
     await syncsLater(app);
 
-    expect(fiche().getByTestId('item-image')).toBeVisible();
+    await loads();
   });
 
   test('Pressing the image shows it full screen', async () => {
@@ -455,11 +463,73 @@ describe('An image item shows its image, loaded on demand', () => {
     expect(viewer.getByTestId('item-image-full').props.source.uri).toBe(
       `${TEST_SERVER_URL}/api/assets/A1`,
     );
-    expect(viewer.getByRole('image', { name: 'Capture d’écran' })).toBeVisible();
+    // That it is seen as it grows: `ImageViewer.test.tsx`, with the real engine.
+    expect(viewer.getByRole('image', { name: 'Capture d’écran' })).toBeOnTheScreen();
 
     await press(viewer.getByRole('button', { name: 'Fermer' }));
     expect(screen.queryByTestId('image-viewer')).toBeNull();
-    expect(fiche().getByTestId('item-image')).toBeVisible();
+    await loads();
+  });
+});
+
+describe('An image full screen takes the place of the one of the page', () => {
+  const load = (view: Parameters<typeof fireEvent>[0], width: number, height: number) =>
+    fireEvent(view, 'load', { nativeEvent: { source: { uri: '', width, height } } });
+  const full = () => screen.getByTestId('item-image-full', hidden);
+  const ratioOf = () => Number(styleOf(full()).width) / Number(styleOf(full()).height);
+  const enlarge = () => press(fiche().getByRole('button', { name: "Agrandir l'image" }));
+  /** As a HEIC or a WebP: the server does not know its size. */
+  const unsized = (id: string) => ({
+    ...imageItem(),
+    assets: [anAsset(id, { width: null, height: null })],
+  });
+
+  test('in the ratio told by the image, whose place on the page does not move', async () => {
+    await openFiche([unsized('A8')]);
+    await load(fiche().getByTestId('item-image'), 750, 1_000);
+    expect(styleOf(fiche().getByTestId('item-image')).aspectRatio).toBe(4 / 3);
+
+    await enlarge();
+    expect(ratioOf()).toBeCloseTo(0.75);
+  });
+
+  test('told by its own image when the page had none yet', async () => {
+    await openFiche([unsized('A9')]);
+    await enlarge();
+    expect(ratioOf()).not.toBeCloseTo(0.75);
+    await load(full(), 750, 1_000);
+    expect(ratioOf()).toBeCloseTo(0.75);
+  });
+
+  test('once it is loaded, and gives it back at once', async () => {
+    await openFiche([{ ...imageItem(), assets: [anAsset('A10', { width: 100, height: 100 })] }]);
+    const onPage = () => styleOf(fiche().getByTestId('item-image', hidden));
+    // Waited for: it fades in.
+    await settle(400);
+    await load(fiche().getByTestId('item-image', hidden), 100, 100);
+    expect(onPage()).toMatchObject({ opacity: 1, transitionProperty: 'opacity' });
+    await settle(movements.turn.duration);
+    await enlarge();
+    expect(onPage().opacity ?? 1).toBe(1);
+    await load(full(), 100, 100);
+    expect(onPage().opacity).toBe(0);
+
+    await press(screen.getByRole('button', { name: 'Fermer' }));
+    expect(onPage().opacity ?? 1).toBe(1);
+    expect(onPage()).not.toHaveProperty('transitionProperty');
+  });
+
+  test('and keeps it on the page when its file comes once it is closed', async () => {
+    await openFiche([{ ...imageItem(), assets: [anAsset('A11', { width: 100, height: 100 })] }]);
+    await load(fiche().getByTestId('item-image', hidden), 100, 100);
+    await enlarge();
+    const { onLoad } = full().props as { onLoad: (event: unknown) => void };
+    await press(screen.getByRole('button', { name: 'Fermer' }));
+    await act(async () => {
+      onLoad({ nativeEvent: { source: { uri: '', width: 100, height: 100 } } });
+    });
+
+    expect(styleOf(fiche().getByTestId('item-image', hidden)).opacity ?? 1).toBe(1);
   });
 });
 
@@ -468,11 +538,18 @@ describe('A link shows its shared preview', () => {
     anAnalysedItem(genericExample(), { ...redditPost, ...overrides });
   const image = () => fiche().queryByTestId('item-image');
   const cover = () => fiche().queryByTestId('cover', hidden);
+  /** It is there, and seen once it is loaded. */
+  const shown = async () => {
+    await fireEvent(image()!, 'load', {
+      nativeEvent: { source: { uri: '', width: 100, height: 100 } },
+    });
+    expect(image()).toBeVisible();
+  };
 
   test('The preview takes the place of the cover', async () => {
     await openFiche([analysed({ assets: [READ_PREVIEW], cover: aCover('C1') })]);
 
-    expect(image()).toBeVisible();
+    await shown();
     expect(image()!.props).toMatchObject({
       source: {
         uri: `${TEST_SERVER_URL}/api/assets/P1`,
@@ -523,14 +600,14 @@ describe('A link shows its shared preview', () => {
 
     await goBack();
     await press(inLibraryList().getByTestId('item-row'));
-    expect(image()).toBeVisible();
+    await shown();
     expect(cover()).toBeNull();
   });
 
   test('A post waiting for the night shows its preview', async () => {
     const item = anItem({ ...redditPost, status: 'extracted' });
     await openFiche([{ ...item, assets: [UNREAD_PREVIEW] }]);
-    expect(image()).toBeVisible();
+    await shown();
     expect(cover()).toBeNull();
     await tearDown();
 
@@ -538,7 +615,7 @@ describe('A link shows its shared preview', () => {
     const app = await openFiche([item]);
     expect(image()).toBeNull();
     await app.syncs({ items: [{ ...item, assets: [UNREAD_PREVIEW] }] });
-    expect(image()).toBeVisible();
+    await shown();
   });
 
   test('a preview that does not load says so', async () => {

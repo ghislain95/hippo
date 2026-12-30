@@ -136,7 +136,7 @@ describe('A fiche of three sections or more offers its table of contents', () =>
   test('its name slides to the next one, and changes at once with reduced motion', async () => {
     await open(FIVE);
     await scrollFiche(at(200 + 600), IPHONE);
-    const comes = () => styleOf(within(bar()).getByTestId('relay-comes')).animationName;
+    const comes = () => styleOf(within(bar()).getAllByTestId('relay-comes')[0]!).animationName;
     expect(comes()).toBeDefined();
     await tearDown();
 

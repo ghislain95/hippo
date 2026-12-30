@@ -270,9 +270,9 @@ describe('« Reprendre la lecture » shows the item read last', () => {
   });
 
   test.each([
-    ['light', 0.45, '45%'],
-    ['dark', 0.8, '80%'],
-  ] as const)('its bar is as long as what is read, and shows: %s', async (scheme, read, width) => {
+    ['light', 0.45],
+    ['dark', 0.8],
+  ] as const)('its bar is as long as what is read, and shows: %s', async (scheme, read) => {
     setScheme(scheme);
     await show([started({ read_progress: read })]);
 
@@ -282,7 +282,7 @@ describe('« Reprendre la lecture » shows the item read last', () => {
     expect(styleOf(bar)).toMatchObject({ height: tokens.sizes.bar, backgroundColor: border });
     const [fill] = bar.children;
     const { backgroundColor, ...drawn } = styleOf(fill as typeof bar);
-    expect(drawn).toEqual({ height: '100%', width });
+    expect(drawn).toMatchObject({ height: '100%', transform: [{ scaleX: read }] });
     // It is the colour of the category in this theme, on the card and on its track.
     const colour = String(backgroundColor);
     expect(colour).toBe(categoryColour('#3F71D3', scheme, ''));

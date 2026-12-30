@@ -8,6 +8,7 @@ import { tick } from './haptics';
 import { useEntranceName } from './motion/EntranceScope';
 import { shareOf } from './motion/gauge';
 import { timingOf } from './motion/movements';
+import { Turned } from './motion/Turned';
 import { useGaugePan } from './motion/useGaugePan';
 import { ThemedText } from './ThemedText';
 import { useTheme } from './theme/useTheme';
@@ -164,14 +165,16 @@ export function InkGauge({
             />
           ))}
         </View>
-        <View pointerEvents="none" style={[styles.words, { columnGap: theme.spacing.sm }]}>
-          <ThemedText size="caption" weight="semibold" style={{ color: on }}>
-            {name}
-          </ThemedText>
-          <ThemedText size="caption" style={{ color: on }}>
-            {detail}
-          </ThemedText>
-        </View>
+        <Turned face={name}>
+          <View pointerEvents="none" style={[styles.words, { columnGap: theme.spacing.sm }]}>
+            <ThemedText size="caption" weight="semibold" style={{ color: on }}>
+              {name}
+            </ThemedText>
+            <ThemedText size="caption" style={{ color: on }}>
+              {detail}
+            </ThemedText>
+          </View>
+        </Turned>
         <View style={styles.places}>
           {places.map((one, index) => (
             // Not a control of its own for VoiceOver: the gauge is.

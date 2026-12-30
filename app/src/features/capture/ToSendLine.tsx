@@ -11,6 +11,7 @@ import {
 import type { CaptureToSend } from '@/features/offline/captures';
 import { useCaptureActions } from '@/features/offline/useCaptures';
 import { Icon } from '@/ui/Icon';
+import { FoldRows } from '@/ui/motion/FoldRows';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useAccessibilityTextSize } from '@/ui/textScale';
@@ -93,21 +94,24 @@ export function ToSendLine({ capture, first }: Props) {
       <Icon name={kindIcons[capture.kind]} size="body" />
       <View style={[styles.texts, { gap: theme.spacing.xxs }]}>
         <ThemedText numberOfLines={uncut ? undefined : 2}>{content}</ThemedText>
-        <View style={[styles.state, { gap: theme.spacing.xs }]}>
-          {capture.state.kind === 'sending' ? (
-            <ActivityIndicator size="small" color={theme.colors.textMuted} />
-          ) : null}
-          {capture.isPrivate ? (
-            <Icon name="lock.fill" color={refused ? 'danger' : 'textMuted'} />
-          ) : null}
-          <ThemedText
-            size="caption"
-            color={refused ? 'danger' : 'textMuted'}
-            style={styles.stateText}
-          >
-            {state}
-          </ThemedText>
-        </View>
+        {/* A state that gives its place to the next. */}
+        <FoldRows gap={theme.spacing.xxs}>
+          <View key={capture.state.kind} style={[styles.state, { gap: theme.spacing.xs }]}>
+            {capture.state.kind === 'sending' ? (
+              <ActivityIndicator size="small" color={theme.colors.textMuted} />
+            ) : null}
+            {capture.isPrivate ? (
+              <Icon name="lock.fill" color={refused ? 'danger' : 'textMuted'} />
+            ) : null}
+            <ThemedText
+              size="caption"
+              color={refused ? 'danger' : 'textMuted'}
+              style={styles.stateText}
+            >
+              {state}
+            </ThemedText>
+          </View>
+        </FoldRows>
       </View>
     </Pressable>
   );

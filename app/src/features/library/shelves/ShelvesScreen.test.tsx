@@ -1,6 +1,6 @@
 // The first screen of the library, its shelves (library-shelves), on the app's real routes.
 import { act, fireEvent, isHiddenFromAccessibility, screen } from 'expo-router/testing-library';
-import { AccessibilityInfo, Animated, View, type ViewProps } from 'react-native';
+import { AccessibilityInfo, View, type ViewProps } from 'react-native';
 
 import * as bandTitle from '@/features/library/BandTitle';
 import { setFontScale, setPhone, SHOWN } from '@/features/library/__fixtures__/entries';
@@ -51,6 +51,7 @@ import {
   type App,
   type AppOptions,
 } from '@/testing/renderApp';
+import { movements } from '@/ui/motion/movements';
 import tokens from '@/ui/theme/tokens.json';
 
 beforeEach(() => {
@@ -358,35 +359,35 @@ describe.each(SHOWN)('Categories are folded and unfold in place, %s', (_, scale)
     expect(names()).toEqual(['Tech', 'Tout Tech', 'Dev', 'Tout Dev', 'Java & Spring']);
   });
 
+  const arrowOf = (name: string) =>
+    styleOf(within(row(name)).getByTestId('arrow', { includeHiddenElements: true }));
   const turnOf = (name: string) => {
-    const [turn] = styleOf(within(row(name)).getByTestId('arrow', { includeHiddenElements: true }))
-      .transform as [{ rotate: string }];
+    const [turn] = arrowOf(name).transform as [{ rotate: string }];
     return Number.parseFloat(turn.rotate);
   };
 
   test('The arrow turns at once with reduced motion', async () => {
     jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(true);
     await showShelves({ content: { categories: [TECH, DEV] } });
-    const timing = jest.spyOn(Animated, 'timing');
     expect(turnOf('Tech')).toBe(0);
 
     // Before any timer runs.
     await act(async () => row('Tech').props.onClick({ nativeEvent: {}, persist: () => undefined }));
 
     expect(turnOf('Tech')).toBe(90);
-    expect(timing).not.toHaveBeenCalled();
+    expect(arrowOf('Tech').transitionDuration).toBeUndefined();
   });
 
-  test('without reduced motion, the arrow turns in 180 ms', async () => {
+  test('without reduced motion, the arrow turns with what it unfolds, then folds', async () => {
     await showShelves({ content: { categories: [TECH, DEV] } });
-    const timing = jest.spyOn(Animated, 'timing');
 
     await unfold('Tech');
-    await settle();
-
-    expect(timing.mock.calls.map(([, config]) => [config.toValue, config.duration])).toEqual([
-      [1, 180],
-    ]);
+    expect(arrowOf('Tech')).toMatchObject({
+      transitionProperty: 'transform',
+      transitionDuration: movements.unfold.duration,
+    });
+    await unfold('Tech');
+    expect(arrowOf('Tech')).toMatchObject({ transitionDuration: movements.fold.duration });
   });
 
   test('an unfolded row still points down once a search is left', async () => {
@@ -410,12 +411,11 @@ describe.each(SHOWN)('Categories are folded and unfold in place, %s', (_, scale)
       return { remove: () => undefined };
     }) as never);
     await showShelves({ content: { categories: [TECH, DEV] } });
-    const timing = jest.spyOn(Animated, 'timing');
 
     await act(async () => listeners.reduceMotionChanged?.(true));
     await unfold('Tech');
 
-    expect(timing).not.toHaveBeenCalled();
+    expect(arrowOf('Tech').transitionDuration).toBeUndefined();
   });
 });
 

@@ -6,6 +6,8 @@ import type { EditionCloseStory } from '@/features/offline/editions';
 import { followTexts } from '@/features/follow/texts';
 import { useEdition, useStoryMarks } from '@/features/offline/useEditions';
 import { FoldArrow } from '@/ui/FoldArrow';
+import { Fold } from '@/ui/motion/Fold';
+import { Turned } from '@/ui/motion/Turned';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -70,24 +72,24 @@ export function CloseLine({ closes, first, reducedMotion }: Props) {
         </ThemedText>
         <FoldArrow expanded={open} reducedMotion={reducedMotion} />
       </Pressable>
-      {open
-        ? closes.map((close, index) => (
-            <View
-              // The close events never change once their edition is made.
-              key={index}
-              testID="close-story"
-              style={{
-                borderTopWidth: StyleSheet.hairlineWidth,
-                borderTopColor: theme.colors.border,
-              }}
-            >
-              {close.articles.map((article, rank) => (
-                <ArticleRow key={rank} article={article} marked={false} onOpen={openLink} />
-              ))}
-              {close.dismissed === null ? null : <Resemblance dismissed={close.dismissed} />}
-            </View>
-          ))
-        : null}
+      <Fold open={open}>
+        {closes.map((close, index) => (
+          <View
+            // The close events never change once their edition is made.
+            key={index}
+            testID="close-story"
+            style={{
+              borderTopWidth: StyleSheet.hairlineWidth,
+              borderTopColor: theme.colors.border,
+            }}
+          >
+            {close.articles.map((article, rank) => (
+              <ArticleRow key={rank} article={article} marked={false} onOpen={openLink} />
+            ))}
+            {close.dismissed === null ? null : <Resemblance dismissed={close.dismissed} />}
+          </View>
+        ))}
+      </Fold>
     </View>
   );
 }
@@ -131,22 +133,26 @@ function Resemblance({ dismissed }: { dismissed: Dismissed }) {
       <ThemedText size="caption" color="textMuted" style={large ? null : styles.text}>
         {resemblesText(dismissed.title)}
       </ThemedText>
-      {!held ? null : isDismissed ? (
-        <RowAction
-          label={closeTexts.putBack}
-          accessibilityLabel={`${closeTexts.putBack}, ${dismissed.title}`}
-          onPress={() =>
-            void putBack(marked).then(
-              // The button leaves for « Remis »: VoiceOver is told.
-              () => AccessibilityInfo.announceForAccessibility(putBackText(dismissed.title)),
-              () => tell({ title: followTexts.notKept, message: followTexts.notKeptHint }),
-            )
-          }
-        />
-      ) : (
-        <ThemedText size="callout" color="textMuted">
-          {closeTexts.putBackDone}
-        </ThemedText>
+      {!held ? null : (
+        <Turned face={isDismissed}>
+          {isDismissed ? (
+            <RowAction
+              label={closeTexts.putBack}
+              accessibilityLabel={`${closeTexts.putBack}, ${dismissed.title}`}
+              onPress={() =>
+                void putBack(marked).then(
+                  // The button leaves for « Remis »: VoiceOver is told.
+                  () => AccessibilityInfo.announceForAccessibility(putBackText(dismissed.title)),
+                  () => tell({ title: followTexts.notKept, message: followTexts.notKeptHint }),
+                )
+              }
+            />
+          ) : (
+            <ThemedText size="callout" color="textMuted">
+              {closeTexts.putBackDone}
+            </ThemedText>
+          )}
+        </Turned>
       )}
     </View>
   );

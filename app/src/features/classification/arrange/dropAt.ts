@@ -91,12 +91,14 @@ export function sameAim(a: Aim | null, b: Aim | null): boolean {
   if (a === null || b === null) {
     return a === b;
   }
+  return samePlace(a.place, b.place) && a.mark.y === b.mark.y;
+}
+
+export function samePlace(a: Place, b: Place): boolean {
   return (
-    a.place.kind === b.place.kind &&
-    a.place.parentId === b.place.parentId &&
-    (a.place.kind === 'between' ? a.place.before : null) ===
-      (b.place.kind === 'between' ? b.place.before : null) &&
-    a.mark.y === b.mark.y
+    a.kind === b.kind &&
+    a.parentId === b.parentId &&
+    (a.kind === 'between' ? a.before : null) === (b.kind === 'between' ? b.before : null)
   );
 }
 

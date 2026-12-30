@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 
 import { Pressable } from '@/ui/motion/Pressable';
+import { TurnedGround } from '@/ui/motion/Turned';
 import { themeFor } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useReducedMotion } from '@/ui/useReducedMotion';
@@ -95,6 +96,11 @@ export function BarControl({
               },
             ]}
           >
+            <TurnedGround
+              face={disabled}
+              colour={disabled ? colors.surface : colors.action}
+              radius={radius}
+            />
             {content}
           </View>
         );

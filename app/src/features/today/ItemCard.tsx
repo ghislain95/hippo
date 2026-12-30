@@ -89,6 +89,7 @@ export function ItemCard({ entry, place, takesFocus, onAction, onNext }: Props) 
             percent={percentRead(summary)}
             colour={categoryColour(category?.color, theme.scheme, theme.colors.accent)}
             height="thinBar"
+            moves
           />
         ) : null}
       </Pressable>

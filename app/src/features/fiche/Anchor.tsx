@@ -2,6 +2,8 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
+  useRef,
   useState,
   type ReactNode,
   type RefCallback,
@@ -16,6 +18,8 @@ import {
 } from 'react-native';
 
 import { InkedReveal } from '@/ui/motion/Inked';
+
+import type { Live } from './live';
 
 /** What VoiceOver goes to: the text of a heading, or the view around the title of the item. */
 type Title = TextInstance | ViewInstance;
@@ -85,6 +89,9 @@ export function useAnchorTitle(): RefCallback<TextInstance> | undefined {
   return useContext(TitleContext);
 }
 
+/** Where the `FoldedPart` around a part is in the content, which its own place is counted from; null outside one. */
+export const FoldTopContext = createContext<Live<number> | null>(null);
+
 type Props = {
   /** Its key in the « Sommaire »: the one of `outlineOf` or of `belowOf`. */
   id: string;
@@ -101,10 +108,20 @@ type Props = {
 export function Anchor({ id, enters = false, style, children }: Props) {
   const anchors = useContext(AnchorsContext);
   const title = useTitleOf(id);
+  const fold = useContext(FoldTopContext);
+  const own = useRef<Place | null>(null);
+  const tell = useCallback(() => {
+    if (own.current !== null) {
+      const { y, height } = own.current;
+      anchors?.place(id, { y: y + (fold?.get() ?? 0), height });
+    }
+  }, [anchors, fold, id]);
+  useEffect(() => fold?.subscribe(tell), [fold, tell]);
   // Sent again by iOS when the layout changes, a change of the text size included.
   const onLayout = (event: LayoutChangeEvent) => {
     const { y, height } = event.nativeEvent.layout;
-    anchors?.place(id, { y, height });
+    own.current = { y, height };
+    tell();
   };
   const Block = enters ? InkedReveal : View;
   return (

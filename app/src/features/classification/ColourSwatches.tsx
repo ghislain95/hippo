@@ -4,10 +4,13 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { CATEGORY_PALETTE } from '@/ui/categoryPalette';
 import { categoryColour } from '@/ui/colour';
 import { Icon } from '@/ui/Icon';
+import { Arrival } from '@/ui/motion/Arrival';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { ChoiceGrid, useCellWidth } from './card/ChoiceGrid';
 import { cardTexts } from './card/cardTexts';
+import { ChosenLayer } from './ChosenLayer';
+import { useArrivals } from './useArrivals';
 
 type Props = {
   /** The swatch chosen; null for the colour of the one above, or none. */
@@ -20,6 +23,7 @@ type Props = {
 };
 
 const COLUMNS = 5;
+const FRAME = 2;
 
 /**
  * The nine swatches of the category palette (app-category-palette design D5), each named for
@@ -34,6 +38,7 @@ export const ColourSwatches = memo(function ColourSwatches({
 }: Props) {
   const theme = useTheme();
   const width = useCellWidth(COLUMNS);
+  const arrivals = useArrivals();
   return (
     <ChoiceGrid
       title={cardTexts.colour}
@@ -52,17 +57,25 @@ export const ColourSwatches = memo(function ColourSwatches({
             accessibilityState={{ selected, disabled }}
             disabled={disabled}
             onPress={() => onChange(swatch.stored)}
-            style={[
+            // Not its size: one tries several in a row.
+            style={({ pressed }) => [
               styles.target,
               {
                 width,
                 height: theme.sizes.subshelf,
                 padding: theme.spacing.xxs,
-                borderRadius: theme.radius.control,
-                borderColor: selected ? theme.colors.text : theme.colors.background,
+                opacity: pressed ? 0.6 : 1,
               },
             ]}
           >
+            <ChosenLayer
+              chosen={selected}
+              edge={FRAME}
+              style={[
+                styles.frame,
+                { borderRadius: theme.radius.control, borderColor: theme.colors.text },
+              ]}
+            />
             <View
               testID="swatch"
               style={[
@@ -76,20 +89,22 @@ export const ColourSwatches = memo(function ColourSwatches({
               ]}
             >
               {selected ? (
-                <View
-                  testID="swatch-check"
-                  style={[
-                    styles.check,
-                    {
-                      width: theme.sizes.swatchCheck,
-                      height: theme.sizes.swatchCheck,
-                      borderRadius: theme.radius.pill,
-                      backgroundColor: theme.colors.surface,
-                    },
-                  ]}
-                >
-                  <Icon name="checkmark" size="caption" color="text" fixed />
-                </View>
+                <Arrival {...arrivals}>
+                  <View
+                    testID="swatch-check"
+                    style={[
+                      styles.check,
+                      {
+                        width: theme.sizes.swatchCheck,
+                        height: theme.sizes.swatchCheck,
+                        borderRadius: theme.radius.pill,
+                        backgroundColor: theme.colors.surface,
+                      },
+                    ]}
+                  >
+                    <Icon name="checkmark" size="caption" color="text" fixed />
+                  </View>
+                </Arrival>
               ) : null}
             </View>
           </Pressable>
@@ -100,8 +115,13 @@ export const ColourSwatches = memo(function ColourSwatches({
 });
 
 const styles = StyleSheet.create({
+  // The room of the frame, which is that of the one chosen.
   target: {
-    borderWidth: 2,
+    borderColor: 'transparent',
+    borderWidth: FRAME,
+  },
+  frame: {
+    borderWidth: FRAME,
   },
   swatch: {
     alignItems: 'center',

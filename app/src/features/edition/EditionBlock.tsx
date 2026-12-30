@@ -15,6 +15,7 @@ import type { Bring } from '@/ui/useBring';
 
 import { EditionTiles } from './EditionTiles';
 import { MorningEdition } from './MorningEdition';
+import { PartFold } from './PartFold';
 import { blockState } from './shown';
 import { awaitedText, editionTexts } from './texts';
 
@@ -61,11 +62,13 @@ export function EditionBlock({ now, held, onFinished, onChanged, bring }: Props)
     <>
       <ThreadGap gap="lg" />
       <RevealColumn testID="edition" style={{ gap: theme.spacing.sm }}>
-        {shown.kind === 'edition' && shown.awaited !== null ? (
-          <ElasticReveal enters={false}>
-            <Notice icon="newspaper" text={awaitedText(shown.awaited, true)} />
-          </ElasticReveal>
-        ) : null}
+        <PartFold open={shown.kind === 'edition' && shown.awaited !== null} gap={theme.spacing.sm}>
+          {shown.kind === 'edition' && shown.awaited !== null ? (
+            <ElasticReveal enters={false}>
+              <Notice icon="newspaper" text={awaitedText(shown.awaited, true)} />
+            </ElasticReveal>
+          ) : null}
+        </PartFold>
         {shown.kind === 'missing' ? (
           shown.why === null ? null : (
             <ElasticReveal enters={false}>

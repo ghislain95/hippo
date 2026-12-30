@@ -12,6 +12,9 @@ import Animated from 'react-native-reanimated';
 import { useItemRunner } from '@/features/item-actions/useItemRunner';
 import { CopyGate } from '@/features/offline/CopyGate';
 import type { CopyGateState } from '@/features/offline/useCopyGate';
+import { Entrance } from '@/ui/motion/Entrance';
+import { Fold } from '@/ui/motion/Fold';
+import type { FoldedRow } from '@/ui/motion/foldedRows';
 import { useFollowedList } from '@/ui/motion/scroll';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -22,6 +25,7 @@ import { ItemRow, type RowGestures } from './ItemRow';
 import type { ListRow, ShownList } from './useList';
 import { usePullToSync } from './usePullToSync';
 import { useRowFocus } from './useRowFocus';
+import { useShownRows } from './useShownRows';
 
 type Props = {
   list: ShownList;
@@ -38,6 +42,13 @@ type Props = {
   wheel?: string;
 };
 
+type ShownRow = FoldedRow<ListRow>;
+
+const NO_ROW: ShownRow[] = [];
+
+/** How far the shadow of a row goes, in points: a fold that moves cuts what is further. */
+const SHADOW = 16;
+
 /**
  * The items of a list of the library under the titles of their bands, in one `FlatList`: the first
  * subview of its screen, which the large title and the insets follow (library design D6). Titles
@@ -47,7 +58,7 @@ type Props = {
 export function ItemList({ list, gate, header, empty, of, over, wheel }: Props) {
   const theme = useTheme();
   const pull = usePullToSync();
-  const scroll = useRef<FlatList<ListRow>>(null);
+  const scroll = useRef<FlatList<ShownRow>>(null);
   const offset = useRef<number | null>(null);
   const { ref, followed } = useFollowedList(scroll);
   const [around] = useState<ListAround>(() => ({
@@ -72,6 +83,8 @@ export function ItemList({ list, gate, header, empty, of, over, wheel }: Props) 
     },
   }));
   const { q } = list;
+  // Those that left are drawn until they have folded: what is counted or said reads `list.rows`.
+  const { rows, onSettled } = useShownRows(list);
   const runItem = useItemRunner();
   const focus = useRowFocus(list.rows, of);
   // One for every row, that never changes: only the rows that changed are drawn again.
@@ -92,16 +105,39 @@ export function ItemList({ list, gate, header, empty, of, over, wheel }: Props) 
     offset.current = event.nativeEvent.contentOffset.y;
   }, []);
   const renderItem = useCallback(
-    ({ item: row }: { item: ListRow }) => (
-      <View style={{ paddingHorizontal: theme.spacing.lg }}>
-        {row.band === null ? (
-          <ItemRow entry={row.entry} q={q} gestures={gestures} first={row.first} last={row.last} />
-        ) : (
-          <BandTitle band={row.band} />
-        )}
-      </View>
+    ({ item: { key, item: row, open, appears }, index }: { item: ShownRow; index: number }) => (
+      <Fold
+        testID="list-fold"
+        open={open}
+        appears={appears}
+        bleed={SHADOW}
+        // Between two rows only: the first and the last have the round corners of the card.
+        ground={
+          row.band !== null || row.first || row.last
+            ? undefined
+            : {
+                marginHorizontal: SHADOW + theme.spacing.lg,
+                backgroundColor: theme.colors.surface,
+              }
+        }
+        onSettled={(isOpen) => onSettled(key, isOpen)}
+      >
+        <Entrance order={index} style={{ paddingHorizontal: theme.spacing.lg }}>
+          {row.band === null ? (
+            <ItemRow
+              entry={row.entry}
+              q={q}
+              gestures={gestures}
+              first={row.first}
+              last={row.last}
+            />
+          ) : (
+            <BandTitle band={row.band} />
+          )}
+        </Entrance>
+      </Fold>
     ),
-    [theme, q, gestures],
+    [theme, q, gestures, onSettled],
   );
 
   return (
@@ -117,7 +153,7 @@ export function ItemList({ list, gate, header, empty, of, over, wheel }: Props) 
         scrollEventThrottle={16}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
-        data={gate === 'content' ? list.rows : []}
+        data={gate === 'content' ? rows : NO_ROW}
         keyExtractor={keyOf}
         renderItem={renderItem}
         onEndReached={list.more}
@@ -166,7 +202,7 @@ export function ItemList({ list, gate, header, empty, of, over, wheel }: Props) 
  * is laid out. Measured: iOS tells nothing before the first scroll, and the list then starts higher than
  * its bar, by a large title and a search.
  */
-function placeOf(list: FlatList<ListRow> | null) {
+function placeOf(list: FlatList<ShownRow> | null) {
   const view = list?.getNativeScrollRef();
   const content = view?.getInnerViewRef()?.getBoundingClientRect();
   if (view == null || content === undefined || content.height === 0) {
@@ -176,7 +212,7 @@ function placeOf(list: FlatList<ListRow> | null) {
   return { from: seen.y - content.y, height: content.height, window: seen.height };
 }
 
-function keyOf(row: ListRow): string {
+function keyOf(row: ShownRow): string {
   return row.key;
 }
 

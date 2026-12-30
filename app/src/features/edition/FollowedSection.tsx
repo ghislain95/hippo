@@ -4,15 +4,18 @@ import { stateOf, type StoryStates } from '@/features/offline/useEditions';
 import type { EditionGestures } from '@/features/offline/useGestures';
 import type { KeptPages } from '@/features/offline/useKept';
 import { ElasticReveal } from '@/ui/motion/ElasticReveal';
+import { Fold } from '@/ui/motion/Fold';
 import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
 import { useLineFocus } from '@/ui/useLineFocus';
 import { useTheme } from '@/ui/theme/useTheme';
 
+import { useOpenCards } from './cardInFront';
 import { lineKey, type Edition } from './stories';
 import { DismissedLine } from './DismissedLine';
 import type { Lines } from './lines';
 import { StoryRow } from './StoryRow';
+import { StoryRows } from './StoryRows';
 import { followedTexts, quietLine } from './texts';
 
 type Props = {
@@ -49,6 +52,8 @@ export function FollowedSection({
   const dismissed = all.filter((story) => stateOf(states, story).dismissed);
   const quiet = quietLine(edition.followed_quiet, all.length);
   const { lines, leftAt, endLine } = useLineFocus(steps.map(lineKey), null);
+  // As in `EditionSection`.
+  const covered = useOpenCards(edition.made_at, (cards) => cards !== null);
   if (!hasFollowed(edition)) {
     return null;
   }
@@ -59,25 +64,27 @@ export function FollowedSection({
       </Title>
       {all.length === 0 ? null : (
         <View>
-          {steps.map((story, index) => (
-            <StoryRow
-              key={lineKey(story, index)}
-              ref={lines[index]}
-              onDismissed={leftAt[index]}
-              story={story}
-              edition={edition}
-              state={stateOf(states, story)}
-              gestures={gestures}
-              // `followed` does not tell the section of a step: one of Ta veille has its topic.
-              tech={story.topic !== null}
-              first={index === 0}
-              front={false}
-              reducedMotion={reducedMotion}
-              pages={pages}
-              lines={drawn}
-            />
-          ))}
-          {dismissed.length === 0 ? null : (
+          <StoryRows still={covered}>
+            {steps.map((story, index) => (
+              <StoryRow
+                key={lineKey(story, index)}
+                ref={lines[index]}
+                onDismissed={leftAt[index]}
+                story={story}
+                edition={edition}
+                state={stateOf(states, story)}
+                gestures={gestures}
+                // `followed` does not tell the section of a step: one of Ta veille has its topic.
+                tech={story.topic !== null}
+                first={index === 0}
+                front={false}
+                reducedMotion={reducedMotion}
+                pages={pages}
+                lines={drawn}
+              />
+            ))}
+          </StoryRows>
+          <Fold open={dismissed.length > 0} still={covered}>
             <DismissedLine
               ref={endLine}
               stories={dismissed}
@@ -85,7 +92,7 @@ export function FollowedSection({
               first={steps.length === 0}
               reducedMotion={reducedMotion}
             />
-          )}
+          </Fold>
         </View>
       )}
       {quiet === null ? null : (

@@ -1,7 +1,9 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
+import { Fold } from '@/ui/motion/Fold';
 import { RowGroup } from '@/ui/RowGroup';
+import { useTheme } from '@/ui/theme/useTheme';
 import { useNow } from '@/ui/useNow';
 
 import { ActionRow } from './ActionRow';
@@ -24,6 +26,7 @@ export function GeneralScreen() {
 }
 
 function GeneralPage({ choices, editable }: { choices: NewsChoices; editable: boolean }) {
+  const theme = useTheme();
   const router = useRouter();
   const now = useNow();
   const writes = useNewsWrites();
@@ -41,8 +44,8 @@ function GeneralPage({ choices, editable }: { choices: NewsChoices; editable: bo
       'feed',
     );
 
-  const section = (title: string, rows: SourceRow[], footnote?: string) =>
-    rows.length === 0 ? null : (
+  const section = (title: string, rows: SourceRow[], footnote?: string) => (
+    <Fold open={rows.length > 0} gap={theme.spacing.lg}>
       <RowGroup title={title} footnote={footnote}>
         {rows.map((row) => (
           <SourceSwitch
@@ -55,7 +58,8 @@ function GeneralPage({ choices, editable }: { choices: NewsChoices; editable: bo
           />
         ))}
       </RowGroup>
-    );
+    </Fold>
+  );
   const held = (title: string, feeds: NewsFeed[], footnote?: string) =>
     section(title, feeds.map(heldRow), footnote);
 

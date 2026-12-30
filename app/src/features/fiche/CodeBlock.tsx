@@ -2,6 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Turned } from '@/ui/motion/Turned';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -92,15 +93,18 @@ export function CodeBlock({ language, code, caption }: Props) {
           accessibilityRole="button"
           accessibilityLabel={codeTexts.copyLabel}
           onPress={copy}
-          style={{
+          style={({ pressed }) => ({
             justifyContent: 'center',
             minHeight: theme.sizes.target,
             paddingHorizontal: theme.spacing.md,
-          }}
+            opacity: pressed ? 0.6 : 1,
+          })}
         >
-          <ThemedText size="caption" weight="semibold" color="accent">
-            {copied ? codeTexts.copied : codeTexts.copy}
-          </ThemedText>
+          <Turned face={copied} style={styles.said}>
+            <ThemedText size="caption" weight="semibold" color="accent">
+              {copied ? codeTexts.copied : codeTexts.copy}
+            </ThemedText>
+          </Turned>
         </Pressable>
       </View>
       <ScrollView
@@ -140,6 +144,9 @@ export function CodeBlock({ language, code, caption }: Props) {
 }
 
 const styles = StyleSheet.create({
+  said: {
+    alignItems: 'center',
+  },
   block: {
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',

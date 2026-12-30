@@ -387,6 +387,8 @@ describe('The choices are changed online only', () => {
     // Told as well by the screen opened meanwhile, where a press would do nothing.
     await goBack();
     await settle();
+    // The time it takes to come up.
+    await settle();
     expect(page().getByText('Envoi au serveur…')).toBeVisible();
   });
 

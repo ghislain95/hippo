@@ -262,7 +262,8 @@ describe('« Et maintenant ? » ends a fiche', () => {
     await openFiche([aFiche()], accepted);
     const names = ['Épingler', 'Annoter', 'Garder à lire'];
     const placed = names.map((name) => {
-      const { justifyContent, paddingVertical } = styleOf(action(name));
+      const { justifyContent } = styleOf(action(name));
+      const { paddingVertical } = styleOf(within(action(name)).getByTestId('choice-face'));
       return { justifyContent, paddingVertical };
     });
     expect(placed).toEqual(

@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Icon } from './Icon';
+import { Turned } from './motion/Turned';
 import { ThemedText } from './ThemedText';
 import { themeFor } from './theme/theme';
 import { useTheme } from './theme/useTheme';
@@ -33,7 +34,8 @@ const WIDEST_BACK = 0.45;
 /**
  * A text button of a sheet's native header, 44 points: the bar does not grow with the text size. Its
  * text follows it (specs/app-shell) up to what the bar holds, its chevron keeps its size. An icon of a
- * bar over a list is a `headerIcon`.
+ * bar over a list is a `headerIcon`. Under a finger, what is written is paler, never the button itself:
+ * iOS may have it on glass.
  */
 export function HeaderButton({
   label,
@@ -58,7 +60,6 @@ export function HeaderButton({
       style={[
         styles.button,
         {
-          gap: theme.spacing.xxs,
           minWidth: theme.sizes.target,
           minHeight: theme.sizes.target,
           maxHeight: theme.sizes.target,
@@ -67,17 +68,26 @@ export function HeaderButton({
         },
       ]}
     >
-      {back ? (
-        <Icon name="chevron.left" size="body" tintColor={written ?? colors.accent} fixed />
-      ) : null}
-      <ThemedText
-        weight={bold && !(disabled && written !== undefined) ? 'semibold' : 'regular'}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        style={[styles.label, { color: colour }]}
-      >
-        {label}
-      </ThemedText>
+      {({ pressed }) => (
+        <View
+          testID="header-button-content"
+          style={[styles.content, { gap: theme.spacing.xxs, opacity: pressed ? 0.6 : 1 }]}
+        >
+          {back ? (
+            <Icon name="chevron.left" size="body" tintColor={written ?? colors.accent} fixed />
+          ) : null}
+          <Turned face={disabled} style={styles.text}>
+            <ThemedText
+              weight={bold && !(disabled && written !== undefined) ? 'semibold' : 'regular'}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={[styles.label, { color: colour }]}
+            >
+              {label}
+            </ThemedText>
+          </Turned>
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -85,8 +95,15 @@ export function HeaderButton({
 const styles = StyleSheet.create({
   button: {
     alignItems: 'center',
-    flexDirection: 'row',
     justifyContent: 'center',
+  },
+  content: {
+    alignItems: 'center',
+    flexDirection: 'row',
+  },
+  text: {
+    alignItems: 'center',
+    flexShrink: 1,
   },
   // The bar keeps the width of the text before it is reduced.
   label: {

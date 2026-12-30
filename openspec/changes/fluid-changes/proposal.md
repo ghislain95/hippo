@@ -14,6 +14,9 @@ Ghislain saw that a category of the library unfolds without any movement, « un 
 - **A row that leaves a list folds in its place; one that comes unfolds in its own**: shopping, lists of the library, « Ta veille », followed stories, what waits to be sent.
 - **A state changes where one looks**: the plate of a segmented choice slides, a tick is drawn, a chip turns to its colour, an error unfolds under its field, a counter rolls.
 - **What answered nothing under the finger now does**: the buttons of a header, a colour, an icon, a code to copy, an image to open.
+- **An image opens from its place** and answers as in Photos: a pinch, a double tap, a pull down to close it. New gestures: to be confirmed by Ghislain once seen.
+- **The switches take the colour of the theme**, no longer the green of iOS.
+- **The share sheet too**: what it says when it changes state fades and settles, still with reduced motion.
 - **A message that comes also leaves**: the toast goes down as it came.
 
 **What stays alive**: everything. Nothing that moves today is taken away or slowed.
@@ -27,6 +30,7 @@ None.
 ### Modified Capabilities
 
 - `app-motion`: what comes into a page that is there, or leaves it, pushes what is below; what is chosen is seen to change.
+- `item-fiche`: the image shown full screen opens from its place, and is looked at closely.
 
 ## Non-goals
 

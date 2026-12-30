@@ -10,6 +10,7 @@ import { useSyncSelector } from '@/features/offline/useSyncState';
 import { ChoiceRow } from '@/ui/ChoiceRow';
 import { FormSection } from '@/ui/FormSection';
 import { HeaderButton } from '@/ui/HeaderButton';
+import { Fold } from '@/ui/motion/Fold';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -71,7 +72,9 @@ export function GestureSideSheet<K extends GestureKind>({ kind, side }: Props<K>
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.lg }}
       >
-        <WritePending pending={sending} />
+        <Fold open={sending} gap={theme.spacing.lg}>
+          <WritePending pending={sending} />
+        </Fold>
         {gestures === 'unknown' ? (
           <ThemedText testID="gestures-unknown" color="textMuted">
             {gestureTexts.unknown}

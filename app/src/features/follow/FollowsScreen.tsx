@@ -4,6 +4,8 @@ import { CopyGate } from '@/features/offline/CopyGate';
 import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useFollows } from '@/features/offline/useFollows';
 import { EntranceScope } from '@/ui/motion/EntranceScope';
+import { Fold } from '@/ui/motion/Fold';
+import { FoldRows } from '@/ui/motion/FoldRows';
 import { Screen } from '@/ui/Screen';
 import { StateMessage } from '@/ui/StateMessage';
 import { ThemedText } from '@/ui/ThemedText';
@@ -53,7 +55,13 @@ export function FollowsScreen() {
   );
 }
 
-/** « Suivies » or « Arrêtées », and their stories; nothing without any. `after`: how many come before. */
+/** How far the shadow of a card goes (points). */
+const SHADOW = 16;
+
+/**
+ * « Suivies » or « Arrêtées », and their stories; nothing without any. A story that goes from one to the
+ * other folds in the first and unfolds in the second. `after`: how many come before.
+ */
 function Part({
   title,
   rows,
@@ -66,11 +74,13 @@ function Part({
   after?: number;
 }) {
   const theme = useTheme();
-  if (rows.length === 0) {
-    return null;
-  }
   return (
-    <View style={{ gap: theme.spacing.md }}>
+    <Fold
+      open={rows.length > 0}
+      gap={theme.spacing.xl}
+      bleed={SHADOW}
+      style={{ gap: theme.spacing.md }}
+    >
       <ThemedText
         size="caption"
         weight="semibold"
@@ -80,9 +90,11 @@ function Part({
       >
         {title}
       </ThemedText>
-      {rows.map((row, index) => (
-        <FollowCard key={row.follow.id} row={row} now={now} order={after + index} />
-      ))}
-    </View>
+      <FoldRows gap={theme.spacing.md} bleed={SHADOW}>
+        {rows.map((row, index) => (
+          <FollowCard key={row.follow.id} row={row} now={now} order={after + index} />
+        ))}
+      </FoldRows>
+    </Fold>
   );
 }

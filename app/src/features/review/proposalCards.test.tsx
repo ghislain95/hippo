@@ -160,6 +160,13 @@ const label = () =>
       .accessibilityLabel,
   );
 const field = () => inReview().getByTestId('proposal-name');
+/** How much of the look of the card that says this is drawn: 1 once it has taken its place (`Turned`). */
+const drawnWith = (text: string, kind?: 'category' | 'type') => {
+  const look = card(kind)
+    .getAllByTestId('turned')
+    .find((one) => within(one).queryByText(text) !== null);
+  return look === undefined ? null : drawnStyle(look).opacity;
+};
 const button = (name: string) => inReview().getByRole('button', { name });
 const type = (text: string) => fireEvent.changeText(field(), text);
 const three = () =>
@@ -236,7 +243,7 @@ describe('The card of a proposal shows the items it is about', () => {
     await press(button('Accepter Kubernetes'));
     await settle();
 
-    expect(card().getByText('✓ Acceptée')).toBeVisible();
+    expect(drawnWith('✓ Acceptée')).toBe(1);
     expect(covers()).toHaveLength(3);
     // However long after: it is not read again.
     await pressCard('Suivante');
@@ -258,7 +265,7 @@ describe('The card of a proposal shows the items it is about', () => {
     await settle();
     await app.syncs({ deletedContentTypes: ['video_guide'] });
 
-    expect(card('type').getByText('✓ Fusionné')).toBeVisible();
+    expect(drawnWith('✓ Fusionné', 'type')).toBe(1);
     expect(covers()).toHaveLength(2);
   });
 });
@@ -280,8 +287,8 @@ describe('The name of a proposal is changed on its card', () => {
     expect(sentWrites(app)).toEqual([
       ['PATCH', '/api/categories/7', { name: 'Conteneurs', status: 'active' }],
     ]);
-    expect(card().getByText('✓ Renommée et acceptée')).toBeVisible();
-    expect(card().getByText('Kubernetes → Conteneurs')).toBeVisible();
+    expect(drawnWith('✓ Renommée et acceptée')).toBe(1);
+    expect(drawnWith('Kubernetes → Conteneurs')).toBe(1);
     expect(inReview().queryByTestId('proposal-name')).toBeNull();
   });
 
@@ -381,7 +388,7 @@ describe('The name of a proposal is changed on its card', () => {
     await answerPrompt('Conteneurs', 'Accepter');
     await settle();
 
-    expect(card().getByText('✓ Renommée et acceptée')).toBeVisible();
+    expect(drawnWith('✓ Renommée et acceptée')).toBe(1);
   });
 
   test('the keyboard has its room under the card while a name is changed, and only then', async () => {

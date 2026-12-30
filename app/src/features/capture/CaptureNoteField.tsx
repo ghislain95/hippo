@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
+import { Fold } from '@/ui/motion/Fold';
 import { TextArea } from '@/ui/TextArea';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -53,11 +54,13 @@ export function CaptureNoteField({
         disabled={disabled}
         ref={field}
       />
-      {starters ? (
-        <View style={{ paddingBottom: theme.spacing.sm, paddingHorizontal: theme.spacing.lg }}>
-          <StarterRow disabled={disabled} onBegin={begin} />
-        </View>
-      ) : null}
+      <Fold
+        testID="starters-fold"
+        open={starters}
+        style={{ paddingBottom: theme.spacing.sm, paddingHorizontal: theme.spacing.lg }}
+      >
+        <StarterRow disabled={disabled} onBegin={begin} />
+      </Fold>
     </View>
   );
 }

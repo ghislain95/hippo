@@ -5,6 +5,8 @@ import { markedStory, useStoryMarks } from '@/features/offline/useEditions';
 import { tell } from '@/features/classification/dialogs';
 import { followTexts } from '@/features/follow/texts';
 import { FoldArrow } from '@/ui/FoldArrow';
+import { Fold } from '@/ui/motion/Fold';
+import { FoldRows } from '@/ui/motion/FoldRows';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -78,8 +80,9 @@ export function DismissedLine({ stories, edition, first, reducedMotion, ref }: P
         </ThemedText>
         <FoldArrow expanded={open} reducedMotion={reducedMotion} />
       </Pressable>
-      {open
-        ? stories.map((story) => (
+      <Fold open={open}>
+        <FoldRows>
+          {stories.map((story) => (
             <View
               key={story.id ?? story.title}
               testID="dismissed-story"
@@ -105,8 +108,9 @@ export function DismissedLine({ stories, edition, first, reducedMotion, ref }: P
                 onPress={() => remettre(story)}
               />
             </View>
-          ))
-        : null}
+          ))}
+        </FoldRows>
+      </Fold>
     </View>
   );
 }

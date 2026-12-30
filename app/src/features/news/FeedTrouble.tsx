@@ -4,6 +4,7 @@ import { StyleSheet, View, type ViewInstance } from 'react-native';
 
 import { NO_BREAK_SPACE } from '@/features/library/itemText';
 import { markedCard } from '@/ui/colour';
+import { Fold } from '@/ui/motion/Fold';
 import { RowGroup } from '@/ui/RowGroup';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -87,11 +88,13 @@ export function FeedTrouble({ feed, now, editable, onCut, onRetried, ref }: Prop
         </ThemedText>
         <ThemedText size="callout">{why}</ThemedText>
         {isFailing ? null : <ThemedText size="callout">{newsTexts.notAFailure}</ThemedText>}
-        {stillFails === null ? null : (
-          <ThemedText size="callout" weight="semibold">
-            {stillFails}
-          </ThemedText>
-        )}
+        <Fold testID="still-fails" open={stillFails !== null} gap={theme.spacing.xs}>
+          {stillFails === null ? null : (
+            <ThemedText size="callout" weight="semibold">
+              {stillFails}
+            </ThemedText>
+          )}
+        </Fold>
       </View>
       <RowGroup>
         {isFailing ? (

@@ -3,6 +3,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { syncLineText } from '@/features/offline/syncLineText';
 import { useSyncState } from '@/features/offline/useSyncState';
+import { FoldRows } from '@/ui/motion/FoldRows';
 import { ThemedText } from '@/ui/ThemedText';
 import type { ColorName } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -55,11 +56,17 @@ const leftOf = (startedAt: number) => Math.max(0, startedAt + LASTS_MS - perform
 
 /**
  * The line that says what the copy is worth, on each tab (RG-97), only when something is sent, waits or
- * fails. It follows the sync alone, so that a list is not drawn again after each page.
+ * fails. It follows the sync alone, so that a list is not drawn again after each page. It unfolds as it
+ * comes, and one that says something else takes the place of the one before.
  */
 export function SyncLine() {
+  const theme = useTheme();
   const said = useSaidSync();
-  return said === null ? null : <SyncLineOf {...said} />;
+  return (
+    <FoldRows gap={theme.spacing.lg}>
+      {said === null ? null : <SyncLineOf key={said.kind} {...said} />}
+    </FoldRows>
+  );
 }
 
 /** The line itself, for what is written beside it (`ShoppingScreen`). */
