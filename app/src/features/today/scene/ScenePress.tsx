@@ -2,8 +2,7 @@ import { Pressable, StyleSheet } from 'react-native';
 
 import { DECORATION } from '@/ui/art/decoration';
 
-/** The least a finger can aim at, in points. */
-const LEAST = 44;
+import { LEAST_TARGET } from './sceneSizes';
 
 type Props = {
   /** The middle of the mascot, from the right of the water; what shows of it over the water. */
@@ -19,7 +18,7 @@ type Props = {
  * and VoiceOver does not meet it. A scroll that starts there takes the finger back.
  */
 export function ScenePress({ across, width, height, onPress }: Props) {
-  const [wide, tall] = [Math.max(width, LEAST), Math.max(height, LEAST)];
+  const [wide, tall] = [Math.max(width, LEAST_TARGET), Math.max(height, LEAST_TARGET)];
   return (
     <Pressable
       {...DECORATION}

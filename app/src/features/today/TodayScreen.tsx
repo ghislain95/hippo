@@ -29,6 +29,7 @@ import { useBring } from '@/ui/useBring';
 import { useNow } from '@/ui/useNow';
 import { useStillWhileOpening } from '@/ui/useStillWhileOpening';
 
+import { BottleBlock } from './BottleBlock';
 import { CAPTURE_EXPLANATION } from './captureExplanation';
 import { ForgottenBlock } from './ForgottenBlock';
 import { ReadingBlock } from './ReadingBlock';
@@ -37,6 +38,7 @@ import { SceneClock } from './scene/SceneClock';
 import { SceneStrip } from './scene/SceneStrip';
 import { sceneText } from './scene/sceneText';
 import { TodayScene } from './scene/TodayScene';
+import { useBottle } from './useBottle';
 import { usePageScroll } from './usePageScroll';
 import { useToday } from './useToday';
 
@@ -53,8 +55,8 @@ const SHADOW = 16;
  * at an edition to read. The budget alert reads the statistics (RG-81, settings design D3). An ink
  * thread links the blocks to read, in the rooms between them (living-today design D6), and a stroke is
  * drawn under their titles (touch-and-depth design D5); a fast scroll stretches all that is under the first
- * room (today-pile design D7). Laid over the page, the strip of sea that stays
- * at its top once the scene is passed.
+ * room (today-pile design D7). Some Sundays, a bottle on its sea unfolds a card right under it (RG-167).
+ * Laid over the page, the strip of sea that stays at its top once the scene is passed.
  */
 export function TodayScreen() {
   const theme = useTheme();
@@ -64,6 +66,8 @@ export function TodayScreen() {
   const today = useStillWhileOpening(useToday(now));
   const editions = useStillWhileOpening(useEditionOfDay(parisTime(now).date));
   const gate = useCopyGate(today.unavailable);
+  // What was held of the copy says nothing once it has gone.
+  const bottle = useBottle(gate === 'content' ? (today.value?.bottle ?? null) : null, now);
   const { stats } = useStats();
   const router = useRouter();
   const screen = useRef<ScrollViewInstance>(null);
@@ -111,7 +115,16 @@ export function TodayScreen() {
                         : null
                   }
                   scroll={scene}
+                  bottle={bottle.held === null ? null : bottle}
                 />
+                <Fold
+                  testID="today-bottle"
+                  open={bottle.open}
+                  gap={theme.spacing.lg}
+                  bleed={SHADOW}
+                >
+                  {bottle.held === null ? null : <BottleBlock bottle={bottle.held} now={now} />}
+                </Fold>
                 <SyncLine />
                 <Fold open={stats?.budget_reached === true} gap={theme.spacing.lg} bleed={SHADOW}>
                   <BudgetAlert onPress={() => router.navigate('/settings')} />

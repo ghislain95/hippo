@@ -52,6 +52,48 @@ export function sceneSizes(
   };
 }
 
+/**
+ * The bottle of a Sunday (sea-fantasies design D2): the frame of its drawing (`app/art/bottle.svg`), how
+ * tall it is in points, how far from the left, and the part of its frame that is over the water: two thirds
+ * of the bottle itself.
+ */
+export const BOTTLE = {
+  box: { width: 62, height: 92 },
+  least: 54,
+  most: 78,
+  left: 40,
+  over: 0.655,
+};
+
+/** The least a finger can aim at, in points. */
+export const LEAST_TARGET = 44;
+
+/** What a finger may miss the bottle by, in points: it leans and goes up and down. */
+const AROUND = 8;
+
+/**
+ * The frame of the bottle, `unit` being the size of what is drawn in the air, and its place for a finger,
+ * from the front wave up. On the smallest iPhones and at the accessibility sizes it stays large enough to be
+ * seen: what shows of it is less than half of the least air under the date.
+ */
+export function bottleSizes(unit: number) {
+  const { box, least, most, left, over } = BOTTLE;
+  const height = Math.max(least, Math.round(most * unit));
+  const width = (box.width / box.height) * height;
+  return {
+    left,
+    width,
+    height,
+    /** How much of it is under the line of the front wave. */
+    under: (1 - over) * height,
+    place: {
+      left: left - AROUND,
+      width: Math.max(width + 2 * AROUND, LEAST_TARGET),
+      height: Math.max(over * height + AROUND, LEAST_TARGET),
+    },
+  };
+}
+
 /** Where the water is in the scene, in points from its top: where it begins, and where the scene ends. */
 export type WaterPlace = { top: number; end: number };
 

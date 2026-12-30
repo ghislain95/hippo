@@ -1,9 +1,11 @@
 import {
+  bottleItem,
   countItems,
   fichesToRead,
   forgottenItem,
   itemToResume,
   reviewCounts,
+  type Bottle,
   type ItemFilters,
   type LibraryEntry,
   type ReviewCounts,
@@ -30,6 +32,8 @@ export type Today = {
   toRead: number;
   /** The item to read captured long ago that comes back up on that day, if there is any (RG-151). */
   forgotten: LibraryEntry | null;
+  /** What the bottle on the sea holds, on a Sunday that has one (RG-167). */
+  bottle: Bottle | null;
 };
 
 /** The blocks of Aujourd'hui on the day of `now`, read together, and again when the day changes. */
@@ -38,13 +42,15 @@ export function useToday(now: number): CopyQuery<Today> {
   return useCopyQuery(['today', day], async (db) => {
     const counts = await reviewCounts(db);
     const reading = await fichesToRead(db, READING_LIMIT);
+    const resume = await itemToResume(db);
     return {
       // Proposals alone show no block (RG-73).
       review: counts !== null && counts.items > 0 ? counts : null,
-      resume: await itemToResume(db),
+      resume,
       reading,
       toRead: await countItems(db, TO_READ),
       forgotten: await forgottenItem(db, { now: day, shown: reading.map((e) => e.summary.id) }),
+      bottle: await bottleItem(db, { now: day, shown: resume?.summary.id ?? null }),
     };
   });
 }
