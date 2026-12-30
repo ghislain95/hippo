@@ -1,34 +1,45 @@
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import type { ApiClient } from '@/api/client';
+import { WaitWave } from '@/ui/art/WaitWave';
 import { FoldRows } from '@/ui/motion/FoldRows';
+import { Turned } from '@/ui/motion/Turned';
 import { ThemedText } from '@/ui/ThemedText';
-import type { ColorName } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import { useHealth } from './useHealth';
+import { CHECKING, serverSaid } from './texts';
+import type { ServerHealth } from './useHealth';
 
 type Props = {
-  client?: ApiClient;
+  status: ServerHealth;
+  /** How wide the place of its dot is, in points: that of the icons of the rows around it. */
+  column?: number;
 };
 
-/** Shows whether the Hippo server answers, as a row with a dot (Réglages, section « Serveur »). */
-export function ServerStatus({ client }: Props) {
-  const health = useHealth(client);
+/** Whether the Hippo server answers, as a row with a dot. */
+export function ServerStatus({ status, column }: Props) {
   const theme = useTheme();
-
-  const dot = (state: ColorName) => ({
-    width: theme.sizes.dot,
-    height: theme.sizes.dot,
-    borderRadius: theme.radius.pill,
-    backgroundColor: theme.colors[state],
-  });
   const line = [styles.line, { gap: theme.spacing.md }];
-
+  const answer = (of: 'success' | 'error') => (
+    <View key={of} style={line}>
+      <View style={[styles.mark, { width: column }]}>
+        <View
+          style={{
+            width: theme.sizes.dot,
+            height: theme.sizes.dot,
+            borderRadius: theme.radius.pill,
+            backgroundColor: theme.colors[of === 'error' ? 'danger' : 'success'],
+          }}
+        />
+      </View>
+      <ThemedText color={of === 'error' ? 'danger' : 'text'} style={styles.words}>
+        {serverSaid[of].whole}
+      </ThemedText>
+    </View>
+  );
   return (
     <View
       accessible
-      accessibilityRole={health.isError ? 'alert' : undefined}
+      accessibilityRole={status === 'error' ? 'alert' : undefined}
       style={[
         styles.row,
         {
@@ -40,24 +51,39 @@ export function ServerStatus({ client }: Props) {
     >
       {/* The answer takes the place of the wait. */}
       <FoldRows>
-        {health.isPending ? (
+        {status === 'pending' ? (
           <View key="pending" style={line}>
-            <ActivityIndicator color={theme.colors.textMuted} />
-            <ThemedText color="textMuted">Vérification du serveur…</ThemedText>
-          </View>
-        ) : health.isError ? (
-          <View key="error" style={line}>
-            <View style={dot('danger')} />
-            <ThemedText color="danger">Serveur injoignable</ThemedText>
+            <View style={[styles.mark, { width: column }]}>
+              <WaitWave size="small" colour={theme.colors.textMuted} />
+            </View>
+            <ThemedText color="textMuted" style={styles.words}>
+              {CHECKING}
+            </ThemedText>
           </View>
         ) : (
-          <View key="ok" style={line}>
-            <View style={dot('success')} />
-            <ThemedText>Serveur joignable</ThemedText>
-          </View>
+          answer(status)
         )}
       </FoldRows>
     </View>
+  );
+}
+
+/** The same in one word, for the end of a row; the sign of a wait until the server answers. */
+export function ServerReach({ status }: Pick<Props, 'status'>) {
+  const theme = useTheme();
+  return (
+    <Turned face={status}>
+      {status === 'pending' ? (
+        <WaitWave size="small" colour={theme.colors.textMuted} testID="server-wait" />
+      ) : (
+        <ThemedText
+          accessibilityRole={status === 'error' ? 'alert' : undefined}
+          color={status === 'error' ? 'danger' : 'textMuted'}
+        >
+          {serverSaid[status].short}
+        </ThemedText>
+      )}
+    </Turned>
   );
 }
 
@@ -68,5 +94,11 @@ const styles = StyleSheet.create({
   line: {
     alignItems: 'center',
     flexDirection: 'row',
+  },
+  mark: {
+    alignItems: 'center',
+  },
+  words: {
+    flexShrink: 1,
   },
 });

@@ -91,6 +91,11 @@ export const movements = {
    */
   climb: { duration: 900, curve: SWELL },
   /**
+   * The sea of the shopping list that goes to another level (`features/shopping/useSea`): slow as water,
+   * it holds nothing, and what it says is written from the start.
+   */
+  swell: { duration: 900, curve: SWELL },
+  /**
    * The night that rises over the whole screen at the end of a review (`features/review/end`): the way is
    * long, and it is seen once a day.
    */
@@ -138,6 +143,11 @@ export const movements = {
    * at the pace of a hand, and it holds nothing.
    */
   inked: { duration: 700, curve: SWELL },
+  /**
+   * The sun of a previous morning (`features/edition/Dawn`): the pace of a dawn, once, and it holds
+   * nothing.
+   */
+  sunrise: { duration: 1_200, curve: OUT },
   /** All that is left of an entrance with reduced motion: opacity only. */
   fade: { duration: 160, curve: OUT },
 } satisfies Record<string, { duration: number; curve: Curve }>;
@@ -316,6 +326,17 @@ export function comingFrom(name: Movement, from: number): CSSAnimationProperties
     animationDuration: duration,
     animationTimingFunction: cubicBezier(...curve),
     animationFillMode: 'backwards',
+  };
+}
+
+/**
+ * The sun that rises from `from` points under its place, as the card of rank `order` it is in comes in
+ * (`Entrance`). Never with reduced motion: the caller leaves it out.
+ */
+export function sunriseOf(from: number, order: number): CSSAnimationProperties {
+  return {
+    ...comingFrom('sunrise', from),
+    animationDelay: Math.min(order, MOST_WAITS) * entrances.content.step,
   };
 }
 
@@ -949,6 +970,30 @@ export function driftOf({
     animationDelay: -phase * duration,
     animationPlayState: plays ? 'running' : 'paused',
   };
+}
+
+/** One run of the ink along the sign of a wait (ms): quick, a slow one makes a wait longer. */
+const RUN_MS = 1_300;
+
+/**
+ * The ink that runs along the swell of a wait (`ui/art/WaitWave`), without end: a frame `share` of its
+ * `width` wide goes across from beyond one side to beyond the other, and what it holds goes back by as
+ * much, so that it is seen to stay still. Given together, both keep in step. Never with reduced motion.
+ */
+export function runOf(
+  width: number,
+  share: number,
+): Record<'frame' | 'content', CSSAnimationProperties> {
+  const goes = (from: number, to: number): CSSAnimationProperties => ({
+    animationName: {
+      from: { transform: [{ translateX: from }] },
+      to: { transform: [{ translateX: to }] },
+    },
+    animationDuration: RUN_MS,
+    animationTimingFunction: 'linear',
+    animationIterationCount: 'infinite',
+  });
+  return { frame: goes(-share * width, width), content: goes(share * width, -width) };
 }
 
 /** How bright what shimmers is, and how wide. */

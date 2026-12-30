@@ -112,7 +112,11 @@ describe('The line of an event opens its card', () => {
     expect(app.pathname()).toBe(`/editions/${YESTERDAY}/3`);
     expect(shownTitle()).toBe('Hier 3');
     expect(closesInto()).toMatch(/^Hier 3,/);
-    expect(grownScreens()).toEqual([`/editions/${DAY}/2`, `/editions/${YESTERDAY}/3`]);
+    expect(grownScreens()).toEqual([
+      `/editions/${DAY}/2`,
+      `/editions/${YESTERDAY}`,
+      `/editions/${YESTERDAY}/3`,
+    ]);
   });
 
   test('cards made again for another edition hold no head that a line grew into', async () => {

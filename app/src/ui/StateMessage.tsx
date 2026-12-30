@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { DECORATION } from './art/decoration';
 import { Mascot } from './art/Mascot';
 import type { Pose } from './art/mascotPoses';
+import { WaitWave } from './art/WaitWave';
 import { Icon, type IconName } from './Icon';
 import { Turned } from './motion/Turned';
 import { useAccessibilityTextSize } from './textScale';
@@ -26,7 +27,7 @@ type Props = {
   children?: ReactNode;
 } & (
   | {
-      /** The symbol above the title; an activity indicator without it. */
+      /** The symbol above the title; the sign of a wait without it. */
       icon?: IconName;
       mascot?: never;
     }
@@ -68,7 +69,9 @@ export function StateMessage({ icon, mascot, title, text, children }: Props) {
             {
               minWidth: theme.sizes.stateIcon,
               minHeight: theme.sizes.stateIcon,
-              padding: theme.spacing.md,
+              paddingVertical: theme.spacing.md,
+              // The sign of a wait is as wide as the frame, which keeps its width once it is an icon.
+              paddingHorizontal: icon === undefined ? 0 : theme.spacing.md,
               borderRadius: theme.radius.card,
               backgroundColor: theme.colors.surface,
             },
@@ -76,7 +79,7 @@ export function StateMessage({ icon, mascot, title, text, children }: Props) {
         >
           <Turned face={icon ?? 'waits'} style={styles.icon}>
             {icon === undefined ? (
-              <ActivityIndicator color={theme.colors.textMuted} />
+              <WaitWave size="large" colour={theme.colors.textMuted} />
             ) : (
               <Icon name={icon} size="heading" color="text" />
             )}

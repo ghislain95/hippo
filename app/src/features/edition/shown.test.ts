@@ -1,6 +1,7 @@
-import { shownDay } from '@/features/offline/editions';
+import { pastMornings, shownDay } from '@/features/offline/editions';
+import { firstEditionDay } from '@/ui/dates';
 
-import { blockState, pastMornings } from './shown';
+import { blockState } from './shown';
 
 const at = (time: string) => Date.parse(`2026-12-${time}:00+01:00`);
 const morning = (date: string, events = 3) => ({ date: `2026-12-${date}`, events });
@@ -72,16 +73,17 @@ describe("Which edition Aujourd'hui shows (edition-redesign design D7)", () => {
 
 describe('The previous mornings', () => {
   test('are those of the seven days but the one shown', () => {
-    expect(pastMornings(at('16T07:00'), copy('16', ['16', '15', '10', '09'])).map(dateOf)).toEqual([
-      '2026-12-15',
-      '2026-12-10',
-    ]);
+    expect(
+      pastMornings(copy('16', ['16', '15', '10', '09']), firstEditionDay(at('16T07:00'))).map(
+        dateOf,
+      ),
+    ).toEqual(['2026-12-15', '2026-12-10']);
   });
 
   test('leave out the edition of yesterday while it is shown', () => {
-    expect(pastMornings(at('16T07:00'), copy('16', ['15', '14'])).map(dateOf)).toEqual([
-      '2026-12-14',
-    ]);
+    expect(
+      pastMornings(copy('16', ['15', '14']), firstEditionDay(at('16T07:00'))).map(dateOf),
+    ).toEqual(['2026-12-14']);
   });
 });
 

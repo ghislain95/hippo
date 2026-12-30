@@ -35,7 +35,7 @@ type Props = Omit<ComponentProps<typeof Settling>, 'count'> & {
  * that screen is back in it, the card settles (`Settling`), once for each return (cards-that-open design
  * D5). Not for a card that leaves its place as it is opened, nor for one of the review, which flies away.
  */
-export function Landing({ card, colour, style, children }: Props) {
+export function Landing({ card, colour, radius, style, children }: Props) {
   /** Which touch opened the screen that has yet to come back; 0: none. */
   const [touch, setTouch] = useState(0);
   /** 1 once that screen is back; 0 again as another one opens. */
@@ -58,7 +58,7 @@ export function Landing({ card, colour, style, children }: Props) {
 
   return (
     <LandingContext value={source}>
-      <Settling count={landed} colour={colour} style={style}>
+      <Settling count={landed} colour={colour} radius={radius} style={style}>
         {children}
       </Settling>
       {touch === 0 ? null : (

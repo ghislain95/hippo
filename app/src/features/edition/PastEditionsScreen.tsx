@@ -1,90 +1,76 @@
-import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
-
 import { CopyGate } from '@/features/offline/CopyGate';
 import { useCopyGate } from '@/features/offline/useCopyGate';
-import { useMornings } from '@/features/offline/useEditions';
-import { formatDateAlone, parisTime } from '@/ui/dates';
-import { Icon } from '@/ui/Icon';
+import { usePastMornings, type PastMorning } from '@/features/offline/useEditions';
+import { useAmbient } from '@/ui/art/useAmbient';
+import { firstEditionDay, parisTime } from '@/ui/dates';
 import { Entrance } from '@/ui/motion/Entrance';
 import { EntranceScope } from '@/ui/motion/EntranceScope';
-import { Pressable } from '@/ui/motion/Pressable';
-import { RaisedGroup } from '@/ui/RaisedGroup';
+import { FoldRows } from '@/ui/motion/FoldRows';
 import { Screen } from '@/ui/Screen';
 import { StateMessage } from '@/ui/StateMessage';
+import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import { Title } from '@/ui/Title';
 import { useNow } from '@/ui/useNow';
 
-import { pastMornings } from './shown';
-import { editionTexts, eventCount } from './texts';
+import { Dawn } from './Dawn';
+import { dawnDate, editionTexts } from './texts';
 
 /** « Matins précédents » (RG-124): the mornings of the last seven days but the one Aujourd'hui shows. */
 export function PastEditionsScreen() {
-  const theme = useTheme();
-  const router = useRouter();
   const now = useNow();
-  const { value, unavailable } = useMornings(parisTime(now).date);
+  const { value, unavailable } = usePastMornings(parisTime(now).date, firstEditionDay(now));
   const gate = useCopyGate(unavailable);
-  const mornings = value === undefined ? null : pastMornings(now, value);
 
   return (
     <Screen testID="past-editions-screen">
       {gate !== 'content' ? (
         <CopyGate gate={gate} />
-      ) : mornings === null ? null : mornings.length === 0 ? (
-        <StateMessage icon="newspaper" title={editionTexts.noPastMorning} />
+      ) : value === undefined ? null : value.length === 0 ? (
+        <StateMessage
+          icon="newspaper"
+          title={editionTexts.noPastMorning}
+          text={editionTexts.keptMornings}
+        />
       ) : (
-        <EntranceScope>
-          <RaisedGroup>
-            {mornings.map(({ date, events }, index) => {
-              const day = formatDateAlone(date) ?? date;
-              return (
-                <Entrance key={date} order={index}>
-                  <Pressable
-                    testID="past-morning"
-                    accessibilityRole="button"
-                    accessibilityLabel={`${day}, ${eventCount(events)}`}
-                    onPress={() =>
-                      router.navigate({ pathname: '/editions/[date]', params: { date } })
-                    }
-                    style={({ pressed }) => [
-                      styles.row,
-                      {
-                        gap: theme.spacing.md,
-                        minHeight: theme.sizes.target,
-                        paddingHorizontal: theme.spacing.lg,
-                        paddingVertical: theme.spacing.md,
-                        borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
-                        borderTopColor: theme.colors.border,
-                        backgroundColor: pressed ? theme.colors.border : undefined,
-                      },
-                    ]}
-                  >
-                    <View style={[styles.texts, { gap: theme.spacing.xxs }]}>
-                      <ThemedText>{day}</ThemedText>
-                      <ThemedText size="caption" color="textMuted">
-                        {eventCount(events)}
-                      </ThemedText>
-                    </View>
-                    <Icon name="chevron.right" />
-                  </Pressable>
-                </Entrance>
-              );
-            })}
-          </RaisedGroup>
-        </EntranceScope>
+        <Dawns mornings={value} />
       )}
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    alignItems: 'center',
-    flexDirection: 'row',
-  },
-  texts: {
-    flex: 1,
-  },
-});
+/** The mornings as dawns, under the name of their month, then how long they are kept. */
+function Dawns({ mornings }: { mornings: PastMorning[] }) {
+  const { spacing } = useTheme();
+  const large = useAccessibilityTextSize();
+  // One answer for them all, without `scroll`: a morning that leaves would give those under it a wrong place.
+  // They rest after their minute.
+  const { moves } = useAmbient();
+  return (
+    <>
+      <EntranceScope>
+        <FoldRows gap={spacing.lg} bleed={spacing.lg}>
+          {mornings.map((morning, index) => {
+            const { month } = dawnDate(morning.date);
+            const before = mornings[index - 1];
+            const opens = before === undefined || dawnDate(before.date).month !== month;
+            return (
+              <Entrance key={morning.date} order={index} style={{ gap: spacing.md }}>
+                {opens && month !== null ? (
+                  <Title size={large ? 'body' : 'subheading'} accessibilityRole="header">
+                    {month}
+                  </Title>
+                ) : null}
+                <Dawn morning={morning} order={index} moves={moves} />
+              </Entrance>
+            );
+          })}
+        </FoldRows>
+      </EntranceScope>
+      <ThemedText size="caption" color="textMuted">
+        {editionTexts.keptMornings}
+      </ThemedText>
+    </>
+  );
+}

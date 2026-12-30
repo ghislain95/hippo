@@ -1,9 +1,10 @@
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
 import type { WriteOutcome } from '@/features/classification/problems';
+import { WaitWave } from '@/ui/art/WaitWave';
 import { Button } from '@/ui/Button';
 import { FormSection } from '@/ui/FormSection';
 import { HeaderButton } from '@/ui/HeaderButton';
@@ -199,7 +200,7 @@ function Fields({ mode, choices, editable, onRefused, opened }: FieldsProps) {
           options={{
             headerRight: () =>
               sending ? (
-                <ActivityIndicator color={theme.colors.textMuted} />
+                <WaitWave label="Envoi au serveur…" colour={theme.colors.textMuted} />
               ) : (
                 <HeaderButton
                   label={texts.send}

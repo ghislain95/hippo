@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 
 import { symbolsOf } from './__fixtures__/state';
@@ -50,7 +50,7 @@ test('busy, a wait takes the place of its text, which keeps its room and its nam
   expect(shown).toBeBusy();
   expect(shown).toBeDisabled();
   expect(screen.getByText('Enregistrer')).not.toBeVisible();
-  expect(shown.queryAll(({ type }) => type === 'ActivityIndicator')).toHaveLength(1);
+  expect(within(shown).getByTestId('wait-wave', { includeHiddenElements: true })).toBeOnTheScreen();
   await fireEvent.press(shown);
   expect(onPress).not.toHaveBeenCalled();
 

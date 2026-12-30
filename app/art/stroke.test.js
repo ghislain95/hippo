@@ -7,6 +7,8 @@ const { MARGIN_STROKE, STROKE } = require('../src/ui/motion/stroke');
 
 const readPng = require('./readPng');
 
+/** Those of `ui/art/WaitWave`. */
+const SIZES = { large: { width: 56, height: 20 }, small: { width: 26, height: 10 } };
 const image = readPng('art/ink-stroke.png');
 const alpha = (x, y) => image.pixel(x, y)[3] / 255;
 const columns = Array.from({ length: image.width }, (_, x) =>
@@ -27,6 +29,22 @@ test('it goes from one end to the other without a gap, and nothing of it is cut'
   expect([inked[0], inked.at(-1)].every((width) => width < 1)).toBe(true);
   // Above and below, the edges of the image are clear.
   expect([inkOf(rows[0]), inkOf(rows.at(-1))]).toEqual([0, 0]);
+});
+
+test.each(['large', 'small'])('the swell of a wait is whole, as large as shown: %s', (size) => {
+  const { width, height } = SIZES[size];
+  const swell = readPng(`art/wait-wave${size === 'small' ? '-small' : ''}.png`);
+  const inkAt = (x, y) => swell.pixel(x, y)[3] / 255;
+  expect([swell.width, swell.height]).toEqual([3 * width, 3 * height]);
+  const across = Array.from({ length: swell.width }, (_, x) =>
+    inkOf(Array.from({ length: swell.height }, (__, y) => inkAt(x, y))),
+  );
+  // Without a gap, up to the round of its ends.
+  expect(across.slice(6, -6).every((ink) => ink > 5)).toBe(true);
+  const edges = [0, swell.height - 1].map((y) =>
+    inkOf(Array.from({ length: swell.width }, (_, x) => inkAt(x, y))),
+  );
+  expect(edges).toEqual([0, 0]);
 });
 
 test('the stroke of the margin goes from its top to its bottom, and nothing of it is cut', () => {

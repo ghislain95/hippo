@@ -25,6 +25,8 @@ const launchDoors = [
 // a `StatusBar`, that of Expo or of React Native, only counts inside a `Modal`.
 const statusBar =
   'Use ScreenStatusBar of @/features/navigation in a tab, ModalStatusBar of @/ui/statusBar in a Modal: elsewhere, iOS never reads this one.';
+// Every wait has one sign (bare-screens design D1).
+const wait = 'A wait is a <WaitWave> of @/ui/art/WaitWave.';
 /** What no file may import, whatever its block. */
 const everywhere = {
   paths: [reducedMotion, { name: 'expo-status-bar', message: statusBar }, ...launchDoors],
@@ -473,7 +475,12 @@ module.exports = defineConfig([
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
-        { paths: [{ name: 'react-native', importNames: ['StatusBar'], message: statusBar }] },
+        {
+          paths: [
+            { name: 'react-native', importNames: ['StatusBar'], message: statusBar },
+            { name: 'react-native', importNames: ['ActivityIndicator'], message: wait },
+          ],
+        },
       ],
     },
   },

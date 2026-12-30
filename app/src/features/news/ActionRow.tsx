@@ -1,6 +1,7 @@
 import type { Ref } from 'react';
-import { ActivityIndicator, StyleSheet, View, type ViewInstance } from 'react-native';
+import { StyleSheet, View, type ViewInstance } from 'react-native';
 
+import { WaitWave } from '@/ui/art/WaitWave';
 import { Icon, type IconName } from '@/ui/Icon';
 import { FoldRows } from '@/ui/motion/FoldRows';
 import { Pressable } from '@/ui/motion/Pressable';
@@ -14,7 +15,7 @@ type Props = {
   /** In red: it stops or cuts something. */
   destructive?: boolean;
   disabled?: boolean;
-  /** Its answer is awaited: a spinner before its label. */
+  /** Its answer is awaited: the sign of a wait before its label. */
   waiting?: boolean;
   /** To give it VoiceOver's focus. */
   ref?: Ref<ViewInstance>;
@@ -53,7 +54,7 @@ export function ActionRow({
       {/* What it says while it waits takes the place of its name, then gives it back. */}
       <FoldRows>
         <View key={waiting ? 'waits' : 'rests'} style={[styles.line, { gap: theme.spacing.md }]}>
-          {waiting ? <ActivityIndicator color={theme.colors.textMuted} /> : null}
+          {waiting ? <WaitWave colour={theme.colors.textMuted} /> : null}
           {icon === undefined || waiting ? null : <Icon name={icon} size="body" color={colour} />}
           <ThemedText color={colour} style={styles.label}>
             {label}

@@ -1,5 +1,6 @@
-import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 
+import { WaitWave } from '@/ui/art/WaitWave';
 import { Button } from '@/ui/Button';
 import { FormSection } from '@/ui/FormSection';
 import { Fold } from '@/ui/motion/Fold';
@@ -49,7 +50,7 @@ export function ImageForm({
               key="choosing"
               style={[styles.choosing, { gap: theme.spacing.sm, minHeight: theme.sizes.target }]}
             >
-              <ActivityIndicator accessible={false} color={theme.colors.textMuted} />
+              <WaitWave colour={theme.colors.textMuted} />
               <ThemedText size="callout" color="textMuted" style={styles.choosingText}>
                 {captureTexts.choosing}
               </ThemedText>

@@ -1,11 +1,12 @@
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
 import { CopyGate } from '@/features/offline/CopyGate';
 import { listContentTypes } from '@/features/offline/queries';
 import { useCopyQuery } from '@/features/offline/useCopyQuery';
+import { WaitWave } from '@/ui/art/WaitWave';
 import { FormSection } from '@/ui/FormSection';
 import { HeaderButton } from '@/ui/HeaderButton';
 import { Fold } from '@/ui/motion/Fold';
@@ -140,10 +141,7 @@ function TypeFormBody({ type }: { type: ContentType | null }) {
           headerLeft: () => <HeaderButton label="Annuler" onPress={() => router.back()} />,
           headerRight: () =>
             writes.pending ? (
-              <ActivityIndicator
-                accessibilityLabel="Envoi au serveur…"
-                color={theme.colors.textMuted}
-              />
+              <WaitWave label="Envoi au serveur…" colour={theme.colors.textMuted} />
             ) : (
               <HeaderButton
                 label={type === null ? 'Créer' : 'Enregistrer'}

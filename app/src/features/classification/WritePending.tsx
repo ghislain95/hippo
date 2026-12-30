@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent } from 'react';
-import { AccessibilityInfo, ActivityIndicator, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
+import { WaitWave } from '@/ui/art/WaitWave';
 import { ThemedText } from '@/ui/ThemedText';
 import { themeFor } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -50,7 +51,7 @@ export function WritePending({ pending, text = SENDING, hint = null, ground }: P
       accessibilityLabel={label}
       style={[styles.line, { gap: theme.spacing.sm }]}
     >
-      <ActivityIndicator size="small" color={color} />
+      <WaitWave colour={color} />
       <View style={styles.texts}>
         <ThemedText size="caption" style={{ color }}>
           {text}

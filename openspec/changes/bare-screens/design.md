@@ -6,17 +6,17 @@ Folder: `app/`. No migration, no contract, no prompt. Conventions: `docs/dev/con
 
 ### D1. `WaitWave`: the sign of a wait
 
-`ui/art/WaitWave.tsx`, over one new mask, `wait-wave.png` (ADR-0056). The whole swell is drawn faint; over it, a frame narrower than it runs from one side to the other while its content goes back by as much, so that a stroke of ink seems to run along a swell that is still. Two linear CSS animations of the same time, made in `movements.ts` (`runOf`), on `transform` alone.
+`ui/art/WaitWave.tsx`, over two new masks, one for each size, `wait-wave.png` and `wait-wave-small.png` (ADR-0056). The whole swell is drawn faint; over it, a frame narrower than it runs from one side to the other while its content goes back by as much, so that a stroke of ink seems to run along a swell that is still. Two linear CSS animations of the same time, made in `movements.ts` (`runOf`), on `transform` alone.
 
 - `size`: `small` in a line or a button, `large` on a whole screen. It has no more height than the wheel it replaces: no text moves.
 - `colour`: that of the text it is with.
 - `label`: with one, VoiceOver reads it as a progress; without, it is a decoration, what is beside it saying the wait.
 - With reduced motion nothing runs: the swell is whole and only breathes in opacity, as iOS keeps its own wheel turning.
-- It does not rest after a minute as a decoration does (`useAmbient`): it says something. It is on the screen only while something runs.
+- It does not rest after a minute as a decoration does (`useAmbient`): it says something. It is on the screen only while something runs. Nor does it rest on a screen that is mounted and not shown: a wait is short, and what would tell it apart needs a navigation the bricks of `ui/` may not have.
 
 `ActivityIndicator` is then imported by nobody; ESLint forbids it.
 
-### D2. `SeaHeader`: the sea of the shopping list
+### D2. `ShoppingSea`: the sea of the shopping list
 
 `features/shopping/ShoppingSea.tsx`, under a transparent bar as the scene of Aujourd'hui (`headerTransparent`, `scrollEdgeEffects`). It uses `Wave`, `Mascot`, `useAmbient` and the looks of the hour that are already there (`lookAt`): the same sky as Aujourd'hui at the same minute.
 
@@ -49,7 +49,8 @@ A stroke drawn from the left over each line of the name (`onTextLayout`), in the
 `features/edition/Dawn.tsx`, drawn from `dawnLook(date, events, read)`, pure: the sky by the number of the day among four, the height of the sun by the number of events (nine and more: the highest), down and faded once the edition is read.
 
 - `useMornings` keeps its shape for Aujourd'hui. A second hook, `usePastMornings`, reads each morning whole through the engine, as « Écartés ces 7 jours » does: at most seven, and the marks that wait are laid over.
-- The main event is the first one of the edition that was not dismissed, in the order of the page: general, then tech, then the next steps of what is followed. A title dismissed MUST NOT come back here.
+- The main event is the first one that was not dismissed: general, then tech, then the next steps of what is followed. Not the order of the page, where « Tu suis » comes first: a next step says less of what the morning was. A title dismissed MUST NOT come back here.
+- The mornings are under the name of their month, as in the mockup: a dawn says « Mardi 15 », which it has the room for, and VoiceOver reads the whole date.
 - It opens with `ZoomLink`: the page grows from it.
 - The sentence about the seven days is under the list, and under the message when there is none.
 

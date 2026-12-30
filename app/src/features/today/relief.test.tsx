@@ -174,8 +174,7 @@ describe('Three levels of ink raise what opens on a page', () => {
       ['follow-row', 'card'],
     ]);
     await followLink('/editions');
-    expect(screen.getAllByTestId('past-morning').length).toBeGreaterThan(0);
-    expect(relief(screen.getByTestId('past-editions-screen'))).toEqual(GROUPS(1));
+    expect(relief(screen.getByTestId('past-editions-screen'))).toEqual([['past-morning', 'card']]);
 
     // Two aisles, then what is ticked.
     expect(relief(await showShopping())).toEqual(GROUPS(3));

@@ -13,6 +13,7 @@ import { StateMessage } from '@/ui/StateMessage';
 import { useBring } from '@/ui/useBring';
 import { useNow } from '@/ui/useNow';
 import { useStillWhileOpening } from '@/ui/useStillWhileOpening';
+import { ClosesFromEdge } from '@/ui/zoom';
 
 import { EditionView } from './EditionView';
 import { EmptyEdition } from './EmptyEdition';
@@ -61,6 +62,8 @@ export function PastEditionScreen({ date }: { date: string }) {
           )}
         </Screen>
       </RevealScope>
+      {/* Its lines swipe, to the right too: iOS would take the finger to close it. */}
+      <ClosesFromEdge />
     </>
   );
 }

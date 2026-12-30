@@ -1,8 +1,7 @@
-// The texts of « Échecs », « Export », « Gestes de l'édition » and « Gestes de « À lire » » in
-// Réglages (mockups S1 to S5, settings design D5, D6; edition-redesign design D13;
-// reading-gestures design D5). Pure: no React. The reasons of a failure are the fiche's
-// (`failureReasonOf`), the names of the actions those of the edition's list and of the actions of
-// an item of « À lire » (`itemActionTexts`).
+// The texts of the groups of Réglages, of the failures, of the export and of the gestures (mockups S1
+// to S5, settings design D5, D6; edition-redesign design D13; reading-gestures design D5; bare-screens
+// design D5). Pure: no React. The reasons of a failure are the fiche's (`failureReasonOf`), the names of
+// the actions those of the edition's list and of the actions of an item of « À lire » (`itemActionTexts`).
 import { actionTexts } from '@/features/edition/storyActions';
 import { itemActionTexts } from '@/features/item-actions/itemActions';
 import type { GestureAction, GestureKind } from '@/features/offline/useGestures';
@@ -11,15 +10,28 @@ import type { GestureAction, GestureKind } from '@/features/offline/useGestures'
 export const PENDING_VALUE = '–';
 export const PENDING_LABEL = 'en attente';
 
-export const newsSectionTexts = {
-  title: 'Ta veille',
-  open: 'Thèmes et sources',
+/** The groups of Réglages; « Échecs » is in `failureTexts` (bare-screens design D5). */
+export const sectionTexts = {
+  morning: 'Le matin',
+  gestures: 'Gestes',
+  appearance: 'Apparence',
+  application: 'Application',
+} as const;
+
+/** The way to the topics and the sources of the watch (RG-126). */
+export const NEWS_ROW = 'Thèmes et sources';
+
+export const serverTexts = {
+  title: 'Le serveur',
+  lastSync: 'Dernière synchro',
+  never: 'Jamais',
+  items: "Éléments sur l'iPhone",
 } as const;
 
 export type GestureSide = 'right' | 'left';
 
 export const gestureTexts = {
-  /** The title of each section. */
+  /** The row that unfolds each. */
   title: {
     edition: "Gestes de l'édition",
     item: 'Gestes de «\u00a0À lire\u00a0»',
@@ -28,7 +40,7 @@ export const gestureTexts = {
     right: 'Glisser vers la droite',
     left: 'Glisser vers la gauche',
   } satisfies Record<GestureSide, string>,
-  /** The note under each section. */
+  /** The note under the two sides. */
   note: {
     edition:
       "Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans l'écran de chaque événement.",
@@ -92,7 +104,6 @@ export function retryLabel(title: string): string {
 }
 
 export const exportTexts = {
-  title: 'Export',
   action: 'Exporter en Markdown',
   footnote:
     'Une archive zip : un fichier par élément, rangé par catégorie, avec ses images. Compatible Obsidian.',

@@ -1,9 +1,16 @@
 import { useContext, useMemo } from 'react';
 
-import { heldEditions, heldMornings, type HeldMornings } from '@/features/offline/editions';
+import {
+  heldEditions,
+  heldMornings,
+  pastMornings,
+  type HeldMornings,
+  type Morning,
+} from '@/features/offline/editions';
 import type { MarkedStory } from '@/features/offline/queue/StoryMarks';
 import {
   dismissedOf,
+  stateOf,
   type DismissedStory,
   type ShownEdition,
 } from '@/features/offline/storyStates';
@@ -47,6 +54,42 @@ export function useEditionOfDay(
 /** The mornings of the copy alone, on `today`. */
 export function useMornings(today: string): CopyQuery<HeldMornings> {
   return useCopyQuery(['mornings', today], (db) => heldMornings(db, today));
+}
+
+/** A previous morning, with what its dawn says of it. */
+export type PastMorning = Morning & {
+  read: boolean;
+  /** Of its main event (`mainTitleOf`); null without any left. */
+  title: string | null;
+};
+
+/**
+ * The title of the main event of an edition (bare-screens design D6): the first one that is not
+ * dismissed, of « Actualités », then of « Ta veille », then of the next steps of « Tu suis ».
+ */
+function mainTitleOf({ edition, states }: ShownEdition): string | null {
+  const stories = [...edition.general, ...edition.tech, ...(edition.followed ?? [])];
+  return stories.find((story) => !stateOf(states, story).dismissed)?.title ?? null;
+}
+
+/**
+ * The mornings of the copy since `firstDay` but the one Aujourd'hui shows on `today` (RG-124), the latest
+ * first: seven at most, each read whole for its dawn, the marks waiting laid over, offline too.
+ */
+export function usePastMornings(today: string, firstDay: string): CopyQuery<PastMorning[]> {
+  const engine = useEngine();
+  return useCopyQuery(['past-mornings', today, firstDay], async (db) => {
+    const past: PastMorning[] = [];
+    for (const morning of pastMornings(await heldMornings(db, today), firstDay)) {
+      const shown = await engine.shownEdition(morning.date);
+      past.push({
+        ...morning,
+        read: shown?.read ?? false,
+        title: shown === null ? null : mainTitleOf(shown),
+      });
+    }
+    return past;
+  });
 }
 
 /** An edition of the copy with the state of its events; null when it does not hold it. */

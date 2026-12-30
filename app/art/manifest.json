@@ -1,6 +1,6 @@
 {
   "sources": {
-    "build.mjs": "f5d5fc7a54404f279d3c5817e26fd85de36a2771b4e744b6064933cfa62dfa7f",
+    "build.mjs": "ff5f7572abf8f02fa7f7dd5c3fd8a55447998a940e6e02ae0dd5e95e5d9ab7d3",
     "dive-line-end.svg": "81033fd9601ec1c4f5402e4c56fb84f180cf5b73d9ef8fc9cac2ffd9ac0a3564",
     "dive-line.svg": "78c341b1c656b36472f2e2d83597ff1de2c3fc222d15246d3773e84d370ec383",
     "icon/dark.svg": "a502277611d46b66fc844091614c6a01aa21e6b25dfa9ad69c2d960e2e571a62",
@@ -21,6 +21,8 @@
     "png.mjs": "bd0aaab348230ccd6c074a73ccee42d401688abf4de1724be2c95fd946f5d908",
     "render.swift": "1bd94201c6efd97f7f774eacc449fe9ba9777bd289384e38f2b64cd6d89b62a6",
     "story-thread.svg": "cff011621d36d97506f8c064fbcb0e4ff404a344080fe4ecbb7c03cdcc6e3229",
+    "wait-wave-small.svg": "f27155c0c30356a911553745a94e713da85ae1dfea0e82e069be213e50d44f07",
+    "wait-wave.svg": "08dc5fdf02a78bd0fdd1097d63ed862183b7361b26209cf9bbdbea40c87fab78",
     "wave.svg": "1c7317ba0a7eea8a777c768d62c89c53a907360c95120c9bbd56e46cb017d2c1"
   },
   "images": {
@@ -428,6 +430,16 @@
       "sha256": "28d165e17b86883259bf62bb971b128e7011a6b1dc46d5ca55699047529e2fb1",
       "width": 30,
       "height": 300
+    },
+    "art/wait-wave.png": {
+      "sha256": "08853b991d4d5a9b00e81f49e9ccb696be82244d1ac514ed0160de7d05a5cfc8",
+      "width": 168,
+      "height": 60
+    },
+    "art/wait-wave-small.png": {
+      "sha256": "91c6002a8b8a6645d813e995d7f1bc3f1ba8583165eea60ab8f6a7b460a42a7d",
+      "width": 78,
+      "height": 30
     },
     "art/pattern-1.png": {
       "sha256": "58370f68630dde88f5b4a427da6b58508a04e344bb3eee95c3b33e11875745be",

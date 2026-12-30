@@ -22,7 +22,7 @@ import {
   type App,
   type AppOptions,
 } from '@/testing/renderApp';
-import { symbolsOf } from '@/ui/__fixtures__/state';
+import { symbolsOf, waitIn } from './__fixtures__/settings';
 
 afterEach(async () => {
   jest.restoreAllMocks();
@@ -131,7 +131,7 @@ describe('The icon of the export', () => {
     const app = await showSettings();
     app.export.answer = exportAnswers.held();
     const symbols = () => symbolsOf(screen.getByTestId('export-row'));
-    const wheel = () => exportRow().queryByTestId('action-wheel');
+    const wheel = () => exportRow().queryByTestId('action-wait');
     const width = () => styleOf(exportRow().getByTestId('action-icon')).width;
     const seen = () => styleOf(exportRow().getByTestId('action-symbol')).opacity;
     expect(symbols()).toEqual(['square.and.arrow.up']);
@@ -143,6 +143,7 @@ describe('The icon of the export', () => {
     // It fades out under the wheel.
     expect(seen()).toBe(0);
     expect(wheel()).toBeOnTheScreen();
+    expect(waitIn(exportRow())).toBeOnTheScreen();
     expect(width()).toBe(place);
 
     app.export.release(exportAnswers.zip(ARCHIVE));

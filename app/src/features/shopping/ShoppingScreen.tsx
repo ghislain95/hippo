@@ -1,6 +1,13 @@
-import { Stack, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import {
+  AccessibilityInfo,
+  Pressable,
+  StyleSheet,
+  View,
+  type ScrollViewInstance,
+  type ViewInstance,
+} from 'react-native';
 
 import { confirm } from '@/features/classification/dialogs';
 import { useOpenLibrary } from '@/features/library/openLibrary';
@@ -13,30 +20,34 @@ import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useCopyQuery } from '@/features/offline/useCopyQuery';
 import { useShoppingList } from '@/features/offline/useShoppingList';
 import { useRequestSync, useSyncSelector } from '@/features/offline/useSyncState';
+import { SceneClock } from '@/features/today/scene/SceneClock';
+import { SceneStrip } from '@/features/today/scene/SceneStrip';
 import { Button } from '@/ui/Button';
 import type { MenuAction } from '@/ui/ContextMenu';
-import { headerMenu } from '@/ui/headerIcon';
 import { Fold } from '@/ui/motion/Fold';
 import { FoldRows } from '@/ui/motion/FoldRows';
 import { movements } from '@/ui/motion/movements';
+import { TrackedScrollView } from '@/ui/motion/TrackedScrollView';
+import { Turned } from '@/ui/motion/Turned';
+import { Notice } from '@/ui/Notice';
+import { LightScope } from '@/ui/relief';
 import { stateIcons } from '@/ui/stateIcons';
-import { StateMessage } from '@/ui/StateMessage';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import { Title } from '@/ui/Title';
 import { useKeyboardHeight } from '@/ui/useKeyboardHeight';
+import { useRevealFocused } from '@/ui/useRevealFocused';
 
+import { AisleHeading } from './AisleHeading';
 import { AISLES, aisleOf } from './aisles';
 import { CheckRow } from './CheckRow';
 import { shoppingRows, type ShoppingRow } from './rows';
+import { SeaBar } from './SeaBar';
+import { seaText } from './seaText';
 import { ShoppingField } from './ShoppingField';
-import {
-  aisleTitles,
-  basketTitle,
-  emptyConfirmation,
-  listTexts,
-  seeRecipeText,
-  waitingText,
-} from './texts';
+import { ShoppingSea } from './ShoppingSea';
+import { basketTitle, emptyConfirmation, listTexts, seeRecipeText, waitingText } from './texts';
+import { useSea } from './useSea';
 import { useShoppingGestures } from './useShoppingGestures';
 import { useTicks } from './useTicks';
 
@@ -47,7 +58,9 @@ const SHADOW = 16;
 
 /**
  * The shopping list (RG-109, shopping-list design D7): what is left to buy by aisle, then what is in
- * the basket. Read from the copy and changed through the queue, with or without network.
+ * the basket. Read from the copy and changed through the queue, with or without network. It opens on a sea
+ * that rises as things are taken, and the bar is on it (bare-screens design D2); a copy that cannot be read
+ * has none, and a plain bar.
  */
 export function ShoppingScreen() {
   const theme = useTheme();
@@ -61,6 +74,17 @@ export function ShoppingScreen() {
   /** What the list holds, which its texts and its gestures follow at once. */
   const rows = useMemo(() => shoppingRows(lines), [lines]);
   const ticked = rows.filter((row) => row.ticked);
+  const toTake = rows.filter((row) => !row.ticked);
+  const text = list === undefined ? undefined : seaText(rows, list.received);
+  const sea = useSea({
+    taken: rows.length === 0 ? 0 : ticked.length / rows.length,
+    out: text?.kind === 'taken',
+    known: list !== undefined,
+  });
+  const scroll = useRef<ScrollViewInstance>(null);
+  const content = useRef<ViewInstance>(null);
+  // With a large text size, the sea leaves the field under the keyboard.
+  useRevealFocused(scroll, content);
   /** Where it is drawn: a row just ticked is not yet in the basket. */
   const drawn = useMemo(() => shoppingRows(lines, places), [lines, places]);
   const left = drawn.filter(({ inBasket }) => !inBasket);
@@ -122,99 +146,95 @@ export function ShoppingScreen() {
   /** A part of the page that comes and goes with what it holds. */
   const part = { gap: theme.spacing.lg, bleed: SHADOW };
 
+  const menu = { canEmpty: rows.length > 0, onEmpty: () => void empty() };
+
   return (
-    <>
-      <Stack.Screen
-        options={{
-          unstable_headerRightItems: () => [
-            headerMenu(theme, {
-              label: listTexts.more,
-              actions: [
-                {
-                  key: 'empty',
-                  title: listTexts.empty,
-                  icon: 'trash',
-                  destructive: true,
-                  disabled: rows.length === 0,
-                  onPress: () => void empty(),
-                },
-              ],
-            }),
-          ],
-        }}
-      />
-      <ScrollView
+    <SceneClock>
+      <TrackedScrollView
+        ref={scroll}
+        innerViewRef={content}
+        position={sea.scroll.position}
         testID="shopping-list"
         style={{ backgroundColor: theme.colors.background }}
         contentInsetAdjustmentBehavior="automatic"
+        // `useRevealFocused` may ask an offset above 0, between the header and the top.
+        scrollToOverflowEnabled
         // A row is ticked while the next line is being typed.
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         contentContainerStyle={{
           gap: theme.spacing.lg,
           padding: theme.spacing.lg,
-          paddingTop: theme.spacing.sm,
+          paddingTop: isUnavailable ? theme.spacing.sm : 0,
           paddingBottom: theme.spacing.lg + keyboardHeight,
         }}
       >
-        {/* Anew once the list is read: what it says then is simply there. */}
-        <Worth key={list === undefined ? 'reading' : 'read'} waiting={list?.waiting ?? 0} />
-        {isUnavailable ? <CopyGate gate="unavailable" /> : null}
-        {isUnavailable || list === undefined ? null : (
-          <>
-            <ShoppingField />
-            {AISLES.map((aisle) => {
-              const own = left.filter(({ name }) => aisleOf(name) === aisle);
-              return (
-                <Fold key={aisle} open={own.length > 0} {...part}>
-                  <ShelfSection heading={<Heading title={aisleTitles[aisle]} />}>
-                    {rowsOf(own)}
-                  </ShelfSection>
-                </Fold>
-              );
-            })}
-            <Fold open={basket.length > 0} {...part}>
-              <ShelfSection
-                heading={
-                  <View style={[styles.line, styles.basket]}>
-                    <Heading title={basketTitle(ticked.length)} />
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => void removeTicked()}
-                      style={({ pressed }) => [
-                        styles.removeTicked,
-                        { minHeight: theme.sizes.target, opacity: pressed ? 0.6 : 1 },
-                      ]}
+        {/* The sun of the sea lights the shadows of Aujourd'hui only (ink-relief). */}
+        <LightScope value={null}>
+          {isUnavailable ? <SeaBar {...menu} /> : <ShoppingSea sea={sea} text={text} menu={menu} />}
+          {/* Anew once the list is read: what it says then is simply there. */}
+          <Worth key={list === undefined ? 'reading' : 'read'} waiting={list?.waiting ?? 0} />
+          {isUnavailable ? <CopyGate gate="unavailable" /> : null}
+          {isUnavailable || list === undefined ? null : (
+            <>
+              <ShoppingField />
+              {AISLES.map((aisle) => {
+                const own = left.filter(({ name }) => aisleOf(name) === aisle);
+                return (
+                  <Fold key={aisle} open={own.length > 0} {...part}>
+                    <ShelfSection
+                      heading={
+                        <AisleHeading
+                          aisle={aisle}
+                          // At once: a row just ticked is still drawn there.
+                          count={toTake.filter(({ name }) => aisleOf(name) === aisle).length}
+                        />
+                      }
                     >
-                      <ThemedText size="callout" weight="semibold" color="accent">
-                        {listTexts.removeTicked}
-                      </ThemedText>
-                    </Pressable>
-                  </View>
-                }
-              >
-                {rowsOf(basket)}
-              </ShelfSection>
-            </Fold>
-            <Fold open={!list.received || rows.length === 0} gap={theme.spacing.lg}>
-              {!list.received ? <NotReceived /> : <NothingToBuy />}
-            </Fold>
-          </>
-        )}
-      </ScrollView>
-    </>
+                      {rowsOf(own)}
+                    </ShelfSection>
+                  </Fold>
+                );
+              })}
+              <Fold open={basket.length > 0} {...part}>
+                <ShelfSection
+                  heading={
+                    <View style={[styles.line, styles.basket]}>
+                      <Title size="body" accessibilityRole="header">
+                        {basketTitle(ticked.length)}
+                      </Title>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => void removeTicked()}
+                        style={({ pressed }) => [
+                          styles.removeTicked,
+                          { minHeight: theme.sizes.target, opacity: pressed ? 0.6 : 1 },
+                        ]}
+                      >
+                        <ThemedText size="callout" weight="semibold" color="accent">
+                          {listTexts.removeTicked}
+                        </ThemedText>
+                      </Pressable>
+                    </View>
+                  }
+                >
+                  {rowsOf(basket)}
+                </ShelfSection>
+              </Fold>
+              <Fold open={!list.received || rows.length === 0} gap={theme.spacing.lg}>
+                {!list.received ? <NotReceived /> : <NothingToBuy />}
+              </Fold>
+            </>
+          )}
+        </LightScope>
+      </TrackedScrollView>
+      {/* After the page, which the native screen looks for first. */}
+      {isUnavailable ? null : <SceneStrip scroll={sea.scroll} />}
+    </SceneClock>
   );
 }
 
-function Heading({ title }: { title: string }) {
-  return (
-    <ThemedText size="caption" weight="semibold" color="textMuted" accessibilityRole="header">
-      {title}
-    </ThemedText>
-  );
-}
-
-/** An empty list the server never gave says nothing of what there is to buy. */
+/** Why the list the sea says is not there yet is not, and the way to ask it again. */
 function NotReceived() {
   const requestSync = useRequestSync();
   const kind = useSyncSelector((state) => state.kind);
@@ -228,9 +248,9 @@ function NotReceived() {
       ? gateMessages[cause]
       : { icon: stateIcons.noAnswer, text: listTexts.notReceivedHint };
   return (
-    <StateMessage icon={icon} title={listTexts.notReceived} text={text}>
+    <UnderSea icon={icon} text={text}>
       <Button label={listTexts.retry} onPress={() => void requestSync()} />
-    </StateMessage>
+    </UnderSea>
   );
 }
 
@@ -242,7 +262,7 @@ function NothingToBuy() {
     ),
   );
   return (
-    <StateMessage icon="cart" title={listTexts.nothing} text={listTexts.nothingHint}>
+    <UnderSea icon="cart" text={listTexts.nothingHint}>
       {recipes === undefined ? null : (
         <Button
           label={listTexts.seeRecipes}
@@ -250,7 +270,24 @@ function NothingToBuy() {
           onPress={() => openLibrary({ kind: 'type', id: recipes.key, name: recipes.name })}
         />
       )}
-    </StateMessage>
+    </UnderSea>
+  );
+}
+
+/** What goes with the title on the sea: why, and what to do. The next reason takes its place in it. */
+function UnderSea({
+  icon,
+  text,
+  children,
+}: ComponentProps<typeof Notice> & { children: ReactNode }) {
+  const { spacing } = useTheme();
+  return (
+    <View testID="state-message" style={{ gap: spacing.md }}>
+      <Turned face={text} solid>
+        <Notice icon={icon} text={text} />
+      </Turned>
+      {children}
+    </View>
   );
 }
 

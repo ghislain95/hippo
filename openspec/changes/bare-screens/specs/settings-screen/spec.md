@@ -43,7 +43,7 @@ Each time Réglages opens it SHALL read the statistics, then show two tanks of w
 - **THEN** « 5,02 $ » and « sur 5 $ ce mois-ci » are visible and the level reads 100 %
 
 ### Requirement: The export asks first, then shares the archive
-« Exporter en Markdown » SHALL first ask « Exporter toutes les fiches ? », saying the archive holds the private items and leaves the NAS if saved to iCloud Drive; on « Exporter » it SHALL download `GET /api/export` with the token into the app's caches, showing the megabytes received, then open the iOS share sheet with the file. Its icon SHALL stand before its words; while the archive is prepared, a wheel SHALL take the place of the icon (RG-91, RG-92).
+« Exporter en Markdown » SHALL first ask « Exporter toutes les fiches ? », saying the archive holds the private items and leaves the NAS if saved to iCloud Drive; on « Exporter » it SHALL download `GET /api/export` with the token into the app's caches, showing the megabytes received, then open the iOS share sheet with the file. Its icon SHALL stand before its words; while the archive is prepared, the sign of a wait SHALL take the place of the icon (RG-91, RG-92).
 
 #### Scenario: The export asks for a confirmation
 - **WHEN** « Exporter en Markdown » is pressed

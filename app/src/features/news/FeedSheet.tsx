@@ -1,7 +1,8 @@
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Keyboard, TextInput, View } from 'react-native';
+import { Keyboard, TextInput, View } from 'react-native';
 
+import { WaitWave } from '@/ui/art/WaitWave';
 import { HeaderButton } from '@/ui/HeaderButton';
 import { FoldRows } from '@/ui/motion/FoldRows';
 import { RowGroup } from '@/ui/RowGroup';
@@ -138,7 +139,7 @@ function Search({ mode, choices, editable }: BodyProps) {
         {isSearching ? (
           <RowGroup key={`searching:${looks}`}>
             <View style={{ gap: theme.spacing.md, padding: theme.spacing.lg }}>
-              <ActivityIndicator color={theme.colors.textMuted} />
+              <WaitWave size="large" colour={theme.colors.textMuted} />
               <ThemedText size="callout" color="textMuted">
                 {sheetTexts.searching}
               </ThemedText>

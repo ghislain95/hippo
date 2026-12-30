@@ -113,6 +113,14 @@ export type HeldMornings = {
   checkedMs: number | null;
 };
 
+/** The mornings since `firstDay` but the one Aujourd'hui shows, the latest first (RG-124). */
+export function pastMornings(
+  { day, mornings }: Pick<HeldMornings, 'day' | 'mornings'>,
+  firstDay: string,
+): Morning[] {
+  return mornings.filter(({ date }) => date !== day && date >= firstDay);
+}
+
 /**
  * The mornings the copy holds on `today` (the date in Paris), and the day of the one Aujourd'hui
  * shows; their events are counted without reading what they tell, the next steps included

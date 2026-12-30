@@ -1,5 +1,6 @@
 // The texts of the morning edition (news-today design D6, D7). Pure.
 import { NO_BREAK_SPACE } from '@/features/library/itemText';
+import { formatDateAlone } from '@/ui/dates';
 
 import type { Awaited } from './shown';
 import { eventsOf, mediaOf, type Edition, type EditionStory } from './stories';
@@ -23,6 +24,8 @@ export const editionTexts = {
   pastMornings: 'Matins précédents',
   news: 'Régler ta veille',
   noPastMorning: 'Aucun matin précédent.',
+  /** How long they are kept (RG-124), under the list and when it is empty. */
+  keptMornings: `Hippo garde les éditions des 7${NO_BREAK_SPACE}derniers${NO_BREAK_SPACE}jours.`,
   gone: "Cette édition n'est plus disponible.",
 } as const;
 
@@ -154,6 +157,28 @@ const AWAITED = `L'édition de ce matin arrive vers 6${NO_BREAK_SPACE}h${NO_BREA
 /** « Aucun événement », « 1 événement », « 16 événements ». */
 export function eventCount(count: number): string {
   return count === 0 ? 'Aucun événement' : `${count} ${count < 2 ? 'événement' : 'événements'}`;
+}
+
+/** What a dawn says under its title: « 6 événements », « 6 événements, lue » once the edition is read. */
+export const dawnText = (events: number, read: boolean) =>
+  `${eventCount(events)}${read ? ', lue' : ''}`;
+
+/**
+ * The date of a dawn: whole for VoiceOver, « Mardi 15 » on its sky, and « Décembre » above the first of
+ * the month; without a month for what is no date.
+ */
+export function dawnDate(date: string): { label: string; day: string; month: string | null } {
+  const label = formatDateAlone(date);
+  if (label === null) {
+    return { label: date, day: date, month: null };
+  }
+  const end = label.lastIndexOf(' ');
+  const month = label.slice(end + 1);
+  return {
+    label,
+    day: label.slice(0, end),
+    month: `${month.charAt(0).toUpperCase()}${month.slice(1)}`,
+  };
 }
 
 /**

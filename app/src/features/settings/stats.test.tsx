@@ -1,7 +1,7 @@
-// The figures of « Analyse » and the budget alert of Réglages (settings design D3, D4), on the
+// The two tanks and the budget alert of Réglages (settings design D3, D4; bare-screens D5), on the
 // app's real routes; the statistics answered by `FakeStats`, apart from the writes.
-import { screen } from 'expo-router/testing-library';
-import { StyleSheet } from 'react-native';
+import { act, screen } from 'expo-router/testing-library';
+import { Dimensions } from 'react-native';
 
 import { TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
@@ -12,6 +12,7 @@ import {
   press,
   renderApp,
   settle,
+  styleOf,
   within,
   type App,
   type AppOptions,
@@ -40,12 +41,13 @@ async function showSettings(stats: StatsAnswer, options: AppOptions = {}): Promi
   return app;
 }
 
-/** What VoiceOver reads of the cost row: the cost and the gauge. */
-const costRow = () => settings().getByLabelText(/^Coût du mois : /);
+/** What VoiceOver reads as one: a tank, its number, what it counts and its level. */
+const costTank = () => settings().getByLabelText(/^Coût du mois : /);
+const nightTank = () => settings().getByLabelText(/^File de la nuit : /);
 
-/** How much of the gauge is filled, as drawn. */
-const gaugeFill = (): unknown =>
-  StyleSheet.flatten(within(costRow()).getByTestId('progress-fill').props.style).transform;
+/** The level of the cost, as VoiceOver reads it. */
+const costLevel = (): unknown => costTank().props.accessibilityValue;
+const percent = (now: number) => ({ min: 0, max: 100, now });
 
 const ALERT_TITLE = 'Budget du mois atteint';
 
@@ -55,16 +57,23 @@ describe('Réglages shows the nightly queue and the cost of the month', () => {
       statsAnswers.stats({ queue_size: 7, month_cost_usd: 1.2391, monthly_budget_usd: 5 }),
     );
 
-    expect(settings().getByText('7 éléments')).toBeVisible();
-    expect(settings().getByText('1,24 $ sur 5 $')).toBeVisible();
-    expect(costRow().props.accessibilityLabel).toBe('Coût du mois : 1,24 $ sur 5 $, 25 %');
-    expect(gaugeFill()).toEqual([{ scaleX: 0.25 }]);
+    expect(within(costTank()).getByText('1,24 $')).toBeVisible();
+    expect(within(costTank()).getByText('sur 5 $ ce mois-ci')).toBeVisible();
+    expect(within(nightTank()).getByText('7')).toBeVisible();
+    expect(within(nightTank()).getByText('à ranger cette nuit')).toBeVisible();
+    expect(costTank().props.accessibilityLabel).toBe('Coût du mois : 1,24 $ sur 5 $');
+    expect(costTank().props.accessibilityRole).toBe('progressbar');
+    expect(costLevel()).toEqual(percent(25));
+    expect(nightTank().props.accessibilityLabel).toBe('File de la nuit : 7 éléments');
+    // It has no most: its level is not a share of anything.
+    expect(nightTank().props.accessibilityValue).toBeUndefined();
+    expect([costTank(), nightTank()].map(({ props }) => props.accessible)).toEqual([true, true]);
   });
 
   test('One item in the queue', async () => {
     await showSettings(statsAnswers.stats({ queue_size: 1 }));
 
-    expect(settings().getByText('1 élément')).toBeVisible();
+    expect(nightTank().props.accessibilityLabel).toBe('File de la nuit : 1 élément');
   });
 
   test('The statistics are read at each opening', async () => {
@@ -86,9 +95,35 @@ describe('Réglages shows the nightly queue and the cost of the month', () => {
   test('A cost over the budget fills the gauge', async () => {
     await showSettings(statsAnswers.stats({ month_cost_usd: 5.02, monthly_budget_usd: 5 }));
 
-    expect(settings().getByText('5,02 $ sur 5 $')).toBeVisible();
-    expect(costRow().props.accessibilityLabel).toBe('Coût du mois : 5,02 $ sur 5 $, 100 %');
-    expect(gaugeFill()).toEqual([{ scaleX: 1 }]);
+    expect(settings().getByText('5,02 $')).toBeVisible();
+    expect(settings().getByText('sur 5 $ ce mois-ci')).toBeVisible();
+    expect(costLevel()).toEqual(percent(100));
+  });
+
+  test('the two tanks go one under the other at the accessibility text sizes', async () => {
+    const window = Dimensions.get('window');
+    const setFontScale = (fontScale: number) =>
+      act(async () => Dimensions.set({ window: { ...window, fontScale } }));
+    await showSettings(statsAnswers.stats());
+    const direction = () => styleOf(settings().getByTestId('tanks')).flexDirection;
+
+    await setFontScale(1.353);
+    expect(direction()).toBe('row');
+    await setFontScale(1.786);
+    expect(direction()).toBeUndefined();
+
+    await setFontScale(window.fontScale);
+  });
+
+  test('before the answer, the tanks are there and empty', async () => {
+    await showSettings(statsAnswers.never());
+
+    expect(costTank().props.accessibilityLabel).toBe('Coût du mois : en attente');
+    expect(costLevel()).toBeUndefined();
+    expect(nightTank().props.accessibilityLabel).toBe('File de la nuit : en attente');
+    for (const tank of [costTank(), nightTank()]) {
+      expect(within(tank).getByText('–')).toBeVisible();
+    }
   });
 });
 
@@ -103,8 +138,8 @@ describe('Without an answer, Réglages shows the last statistics of the session'
 
     await openSettings();
 
-    expect(settings().getByText('7 éléments')).toBeVisible();
-    expect(settings().getByText('1,24 $ sur 5 $')).toBeVisible();
+    expect(within(nightTank()).getByText('7')).toBeVisible();
+    expect(within(costTank()).getByText('1,24 $')).toBeVisible();
     expect(settings().getByText('Chiffres lus il y a 12 min.')).toBeVisible();
   });
 
@@ -145,11 +180,11 @@ describe('Réglages alerts when the budget is reached', () => {
       "Plus aucune analyse jusqu'au 1er janvier. Les éléments restent dans la file.",
       { exact: false },
     );
-    // The first thing of the screen, above « Serveur ».
+    // The first thing of the screen, above the state of the copy.
     const order = settings()
-      .getAllByText(new RegExp(`^(${ALERT_TITLE}|Serveur)$`))
+      .getAllByText(new RegExp(`^(${ALERT_TITLE}|Tout est à jour)$`))
       .map((node) => node.props.children);
-    expect(order).toEqual([ALERT_TITLE, 'Serveur']);
+    expect(order).toEqual([ALERT_TITLE, 'Tout est à jour']);
   });
 
   test('No alert under the budget', async () => {
@@ -174,6 +209,7 @@ describe('Réglages alerts when the budget is reached', () => {
     );
 
     expect(settings().getByText(ALERT_TITLE)).toBeVisible();
-    expect(costRow().props.accessibilityLabel).toBe('Coût du mois : 0,00 $ sur 0 $, 100 %');
+    expect(costTank().props.accessibilityLabel).toBe('Coût du mois : 0,00 $ sur 0 $');
+    expect(costLevel()).toEqual(percent(100));
   });
 });
