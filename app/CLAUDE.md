@@ -47,4 +47,5 @@ make format-swift           # swift format en place
 make test-swift             # swift test dans app/targets
 make build-ios-sim          # prebuild --clean + build simulateur, non signé (HIPPO_API_TOKEN) ; la CI ne le fait pas
 make ipa                    # app/build/Hippo.ipa pour SideStore (HIPPO_API_URL en https, HIPPO_API_TOKEN)
+make install-iphone         # met main à jour, construit, signe avec Xcode et installe sur l'iPhone (sans SideStore)
 ```
