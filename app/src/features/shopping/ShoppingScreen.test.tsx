@@ -14,6 +14,7 @@ import {
 } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
+import { symbolsOf } from '@/ui/__fixtures__/state';
 import { captureConsole } from '@/testing/captureConsole';
 import { writeAnswers } from '@/testing/fakeWrites';
 import {
@@ -32,11 +33,16 @@ import {
   settle,
   styleOf,
   textOf,
+  topBar,
+  topBarItems,
   topTitle,
   within,
   type App,
   type AppOptions,
+  type Host,
 } from '@/testing/renderApp';
+
+import tokens from '@/ui/theme/tokens.json';
 
 import { onionsOfTwo, plain, recipeLines } from './__fixtures__/lines';
 
@@ -73,11 +79,45 @@ const row = (name: string | RegExp) =>
   list().getByRole('checkbox', { name: typeof name === 'string' ? new RegExp(`^${name}`) : name });
 const button = (name: string) => inTop('library').getByRole('button', { name });
 const field = () => screen.getByLabelText('Ajouter à la liste de courses');
-/** Every text of the list, in order. */
-const texts = () =>
-  allTexts(screen.getByTestId('shopping-list'))
+const hidden = { includeHiddenElements: true };
+const readIn = (view: Host) =>
+  allTexts(view)
     .filter((text) => !isHiddenFromAccessibility(text))
     .map((text) => plain(textOf(text)));
+/** What is written on the sea. */
+const water = () => readIn(screen.getByTestId('sea-water'));
+/** Every text of the list, in order, under its sea. */
+const texts = () => readIn(screen.getByTestId('shopping-list')).slice(water().length);
+/** Whether each line of a name is struck (`Unrolled`), as iOS tells its lines. */
+async function strokesOf(line: Host, name: string, widths = [60]): Promise<boolean[]> {
+  await fireEvent(within(line).getByText(name), 'textLayout', {
+    nativeEvent: {
+      lines: widths.map((width, index) => ({
+        text: name,
+        x: 0,
+        y: 20 * index,
+        width,
+        height: 20,
+        ascender: 16,
+        descender: 4,
+        capHeight: 12,
+        xHeight: 9,
+      })),
+    },
+  });
+  return within(line)
+    .getAllByTestId('name-stroke', hidden)
+    .map((stroke) => {
+      const [frame] = within(stroke).getAllByTestId('unrolled', hidden);
+      return JSON.stringify(styleOf(frame!).transform) === '[{"translateX":"0%"}]';
+    });
+}
+/** The number beside the title of an aisle. */
+const countOf = (aisle: string) => {
+  const heading = list().getByRole('header', { name: aisle }).parent!;
+  // The first text: over it, others roll to it.
+  return textOf(allTexts(within(heading).getByTestId('aisle-count', hidden))[0]!);
+};
 const type = async (text: string) => {
   await fireEvent.changeText(field(), text);
   await fireEvent(field(), 'submitEditing');
@@ -122,6 +162,24 @@ describe('The list follows the aisles of a shop', () => {
   });
 });
 
+describe('Each aisle has its look', () => {
+  test('An aisle is told by its icon', async () => {
+    await openList([aShoppingLine('oignon'), aShoppingLine('éponges')]);
+
+    const plates = list().getAllByTestId('aisle-icon', hidden);
+    const drawn = plates.map((plate) => [symbolsOf(plate)[0], styleOf(plate).backgroundColor]);
+    expect(drawn).toEqual([
+      ['leaf', '#4B6A3B'],
+      ['house', '#34587C'],
+    ]);
+    expect(plates.every((plate) => isHiddenFromAccessibility(plate))).toBe(true);
+    const read = list().getAllByRole('header').slice(1);
+    expect(read.map(textOf)).toEqual(['Fruits et légumes', 'Maison']);
+    expect([countOf('Fruits et légumes'), countOf('Maison')]).toEqual(['1', '1']);
+    expect(texts()).not.toContain('1');
+  });
+});
+
 describe('A row is ticked and goes to the basket', () => {
   test('an ingredient in the basket and asked again has a row in each', async () => {
     const [curry, tart] = onionsOfTwo() as [ShoppingLine, ShoppingLine];
@@ -145,9 +203,7 @@ describe('A row is ticked and goes to the basket', () => {
     expect(row('Oignon')).toBeChecked();
     expect(texts()).toContain('Dans le panier · 1');
     expect(texts()).not.toContain('Fruits et légumes');
-    expect(styleOf(within(row('Oignon')).getByText('Oignon')).textDecorationLine).toBe(
-      'line-through',
-    );
+    expect(await strokesOf(row('Oignon'), 'Oignon')).toEqual([true]);
     expect((await app.shopping.pending()).map(({ change }) => change.tick?.ids)).toEqual([
       [expect.any(String), expect.any(String)],
     ]);
@@ -156,9 +212,26 @@ describe('A row is ticked and goes to the basket', () => {
     await settle();
 
     expect(row('Oignon')).not.toBeChecked();
+    expect(await strokesOf(row('Oignon'), 'Oignon')).toEqual([false]);
     expect(texts()).toContain('Fruits et légumes');
     expect(texts().join()).not.toContain('Dans le panier');
     expect(announced()).toEqual(['Oignon, dans le panier', 'Oignon, à acheter']);
+  });
+
+  test('a long name is struck on each of its lines, from its left', async () => {
+    const name = 'Lait de coco entier sans sucre ajouté';
+    await openList([aShoppingLine(name)]);
+    expect(await strokesOf(row(name), name, [280, 90])).toEqual([false, false]);
+
+    await press(row(name));
+
+    expect(await strokesOf(row(name), name, [280, 90])).toEqual([true, true]);
+    const strokes = within(row(name)).getAllByTestId('name-stroke', hidden);
+    const [first, second] = strokes.map((stroke) => Number(styleOf(stroke).top));
+    expect(second! - first!).toBe(20);
+    for (const stroke of strokes) {
+      expect(isHiddenFromAccessibility(stroke)).toBe(true);
+    }
   });
 
   test('A row just ticked is struck where it is, while the count and VoiceOver say it, then goes', async () => {
@@ -176,7 +249,8 @@ describe('A row is ticked and goes to the basket', () => {
 
     expect(labels()).toEqual(['Riz', 'Pâtes', 'Café']);
     expect(row('Riz')).toBeChecked();
-    expect(styleOf(within(row('Riz')).getByText('Riz')).textDecorationLine).toBe('line-through');
+    expect(await strokesOf(row('Riz'), 'Riz')).toEqual([true]);
+    expect(countOf('Épicerie')).toBe('1');
     expect(texts()).toContain('Dans le panier · 2');
     expect(announced()).toEqual(['Riz, dans le panier']);
 
@@ -392,6 +466,7 @@ describe('The list says what it is worth', () => {
     expect(screen.queryByTestId('shopping-worth')).toBeNull();
     const [first] = texts();
     expect(first).toBe('Épicerie');
+    expect(water()).toEqual(['1 à prendre']);
   });
 
   test('Changes that wait are counted', async () => {
@@ -472,7 +547,7 @@ describe('The list says what it is worth', () => {
     expect(list().queryByText('Rien à acheter')).toBeNull();
   });
 
-  test('an unavailable copy says so, without a field', async () => {
+  test('an unavailable copy says so, without a field, a sea nor its bar', async () => {
     const app = await renderApp({
       initialUrl: '/shopping',
       content: {},
@@ -483,6 +558,14 @@ describe('The list says what it is worth', () => {
     expect(app.pathname()).toBe('/shopping');
     expect(list().getByText("Ferme puis rouvre l'appli.")).toBeVisible();
     expect(screen.queryByLabelText('Ajouter à la liste de courses')).toBeNull();
+    expect(screen.queryByTestId('shopping-sea', hidden)).toBeNull();
+    expect(inTop('library').queryByTestId('scene-strip', hidden)).toBeNull();
+    expect(topBar('library')).toMatchObject({
+      title: 'Courses',
+      titleColor: tokens.colors.light.text,
+      translucent: false,
+    });
+    expect(topBarItems('library').map(({ menu }) => menu?.items?.[0]?.disabled)).toEqual([true]);
   });
 });
 

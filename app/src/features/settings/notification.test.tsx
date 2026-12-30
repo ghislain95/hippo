@@ -1,4 +1,4 @@
-// « Notification du matin » in Réglages (settings-screen, morning-notification design D9): the
+// The notification of the edition, under « Le matin » in Réglages (settings-screen, morning-notification design D9): the
 // switch, the hour sheet, a permission refused in iOS. On the app's real routes and a real copy;
 // iOS notifications are fakes (design D12).
 import { act, fireEvent, screen } from 'expo-router/testing-library';
@@ -91,10 +91,7 @@ describe('Réglages turns the morning notification on and off', () => {
       },
       stats: statsAnswers.noAnswer(),
     });
-    // Réglages says the gestures need the network: the app is offline.
-    expect(
-      within(screen.getByTestId('gestures-edition')).getByTestId('gestures-offline'),
-    ).toBeVisible();
+    expect(section().getByText('Hors ligne')).toBeVisible();
 
     await turn(false);
 
@@ -173,6 +170,19 @@ describe('Réglages chooses the hour of the notification', () => {
     expect(rows.filter((row) => row.props.accessibilityState?.selected).map(textOf)).toEqual([
       '7:00',
     ]);
+  });
+
+  test('the hour unfolds under its switch, and folds with it', async () => {
+    await showSettings({ morningChoice: rawOf({ on: false, minutes: 420 }) });
+    expect(section().queryByTestId('hour-fold')).toBeNull();
+
+    await turn(true);
+    expect(
+      within(section().getByTestId('hour-fold')).getByRole('button', { name: 'Heure : 7:00' }),
+    ).toBeVisible();
+
+    await turn(false);
+    expect(section().queryByTestId('hour-fold')).toBeNull();
   });
 
   test('Off hides the hour', async () => {

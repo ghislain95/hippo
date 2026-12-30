@@ -17,6 +17,7 @@ import { at as at7, TITLE as REVIEW } from '@/features/review/__fixtures__/revie
 import { turnTo } from '@/testing/cards';
 import { phoneInTokyo } from '@/testing/phoneInUtc';
 import {
+  chooseInMenu,
   goBack,
   press,
   pressTab,
@@ -25,6 +26,7 @@ import {
   setHeaderHeight,
   settle,
   styleOf,
+  textOf,
   topTitle,
   within,
   type AppOptions,
@@ -60,6 +62,11 @@ afterEach(async () => {
 });
 
 const READ_AT = '2026-12-16T05:50:00Z';
+/** A next step of a followed event. */
+const aStep = (title: string) =>
+  aStory(title, {
+    follow: { id: 'F1', since: '2026-12-13', previous: null },
+  });
 const LATE = "L'édition de ce matin n'est pas encore arrivée.";
 const AWAITED = "L'édition de ce matin arrive vers 6\u00a0h\u00a015. En attendant, celle d'hier.";
 const NONE = "Pas d'édition aujourd'hui.";
@@ -664,7 +671,10 @@ describe('The previous mornings stay readable', () => {
       top()
         .getAllByTestId('past-morning')
         .map((row) => row.props.accessibilityLabel),
-    ).toEqual(['Mardi 15 décembre, 2 événements', 'Dimanche 13 décembre, Aucun événement']);
+    ).toEqual([
+      'Mardi 15 décembre, Actualité 1, 2 événements, lue',
+      'Dimanche 13 décembre, Aucun événement',
+    ]);
 
     await press(top().getByRole('button', { name: /^Mardi 15 décembre/ }));
     expect(app.pathname()).toBe('/editions/2026-12-15');
@@ -686,6 +696,90 @@ describe('The previous mornings stay readable', () => {
     expect(marksSent(app)).toEqual([]);
   });
 
+  test('A dawn says what the morning was', async () => {
+    await showEdition([
+      anEdition(DAY),
+      anEdition('2026-12-15', {
+        // A next step comes before on the page: it is not the main event.
+        followed: [aStep('Corval')],
+        general: [aStory('Le pont ferme'), ...stories(4)],
+      }),
+      anEdition('2026-12-14', { general: stories(6, 'Hier'), read_at: READ_AT }),
+    ]);
+
+    await press(today().getByRole('button', { name: PAST }));
+
+    const [unread, read] = top().getAllByTestId('past-morning');
+    expect(top().getByRole('header', { name: 'Décembre' })).toBeVisible();
+    expect(within(unread!).getByText('Mardi 15')).toBeVisible();
+    expect(within(unread!).getByText('Le pont ferme')).toBeVisible();
+    expect(within(unread!).getByText('6 événements')).toBeVisible();
+    expect(within(read!).getByText('6 événements, lue')).toBeVisible();
+    expect([unread, read].map((dawn) => dawn!.props.accessibilityLabel)).toEqual([
+      'Mardi 15 décembre, Le pont ferme, 6 événements',
+      'Lundi 14 décembre, Hier 1, 6 événements, lue',
+    ]);
+    const [up, down] = top()
+      .getAllByTestId('dawn-sun', { includeHiddenElements: true })
+      .map((sun) => Number(styleOf(sun).bottom));
+    expect(down).toBeLessThan(up!);
+  });
+
+  test('A dismissed event is not the title of its dawn', async () => {
+    await showEdition(
+      [anEdition(DAY), anEdition('2026-12-15', { general: stories(1), tech: stories(1, 'Outil') })],
+      {
+        writes: (writes) => {
+          writes.networkOff = true;
+        },
+      },
+    );
+    const label = () => String(top().getByTestId('past-morning').props.accessibilityLabel);
+    await press(today().getByRole('button', { name: PAST }));
+    expect(label()).toBe('Mardi 15 décembre, Actualité 1, 2 événements');
+
+    for (const [title, left] of [
+      ['Actualité 1', 'Mardi 15 décembre, Outil 1, 2 événements'],
+      // Without any left, the dawn only says how many there were.
+      ['Outil 1', 'Mardi 15 décembre, 2 événements'],
+    ] as const) {
+      await press(top().getByTestId('past-morning'));
+      await chooseInMenu(`${title},`, 'Pas pour moi');
+      await settle();
+      await goBack();
+      await settle();
+      expect(label()).toBe(left);
+    }
+  });
+
+  test('The screen says how long the mornings are kept', async () => {
+    const KEPT = 'Hippo garde les éditions des 7 derniers jours.';
+    const app = await showEdition([anEdition(DAY), anEdition('2026-12-15')]);
+    await press(today().getByRole('button', { name: PAST }));
+    expect(top().getByText(KEPT)).toBeVisible();
+
+    app.server.editions.kept = [anEdition(DAY)];
+    await app.syncs({});
+
+    expect(top().getByText('Aucun matin précédent.')).toBeVisible();
+    expect(top().getByText(KEPT)).toBeVisible();
+  });
+
+  test('the mornings of two months are each under their own', async () => {
+    await showEdition([anEdition('2026-12-02'), anEdition('2026-12-01'), anEdition('2026-11-30')], {
+      now: '2026-12-02T07:00:00+01:00',
+      initialUrl: '/editions',
+    });
+
+    expect(
+      top()
+        .getAllByRole('header')
+        .map((header) => textOf(header)),
+    ).toEqual(['Décembre', 'Novembre']);
+    expect(top().getByText('Mardi 1er')).toBeVisible();
+    expect(top().getByText('Lundi 30')).toBeVisible();
+  });
+
   test('the tile stays in the margins at the largest text size', async () => {
     await setFontScale(3.1);
     await showEdition([anEdition(DAY), anEdition('2026-12-15')]);
@@ -705,7 +799,7 @@ describe('The previous mornings stay readable', () => {
       top()
         .getAllByTestId('past-morning')
         .map((row) => row.props.accessibilityLabel),
-    ).toEqual(['Lundi 14 décembre, 1 événement']);
+    ).toEqual([`Lundi 14 décembre, ${titleOfDay('2026-12-14')}, 1 événement`]);
   });
 
   test('Without another morning there is no line', async () => {

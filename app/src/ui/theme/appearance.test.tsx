@@ -266,7 +266,7 @@ describe('Text sizes follow the iOS text size setting', () => {
 
     await pressTab('today');
     await press(inTab('today').getByRole('button', { name: 'Réglages' }));
-    expect(screen.getByText('Synchroniser maintenant')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Synchroniser maintenant' })).toBeVisible();
     check(72);
     expect(screen.queryByText('Couleur')).toBeNull();
   });

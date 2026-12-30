@@ -188,9 +188,10 @@ describe('A screen with nothing to show says so in one form', () => {
       failed: "Hippo n'a pas pu copier ta bibliothèque.",
     };
     for (const outage of OUTAGES) {
-      const state = stateIn(await showShopping(outage));
-      expect(readOf(state)).toEqual([
-        ['header', 'Liste pas encore reçue'],
+      const list = await showShopping(outage);
+      // On the sea of the list; what goes with it is under it (bare-screens design D2).
+      expect(list.getByRole('header', { name: 'Liste pas encore reçue' })).toBeVisible();
+      expect(readOf(stateIn(list))).toEqual([
         ['text', reasons[outage]],
         ['button', 'Réessayer'],
       ]);
@@ -295,7 +296,13 @@ describe('A screen with nothing to show says so in one form', () => {
   });
 
   test.each([
-    ['/editions', [['header', 'Aucun matin précédent.']]],
+    [
+      '/editions',
+      [
+        ['header', 'Aucun matin précédent.'],
+        ['text', 'Hippo garde les éditions des 7\u00a0derniers\u00a0jours.'],
+      ],
+    ],
     [
       '/follows',
       [

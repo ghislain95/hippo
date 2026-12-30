@@ -8,17 +8,21 @@ Terms used below: **the statistics** are the answer of `GET /api/stats`; **the c
 ## Requirements
 
 ### Requirement: Réglages shows its sections in order
-Réglages SHALL show, top to bottom: the budget alert when the budget is reached, then the sections « Serveur », « Analyse », « Ta veille », « Gestes de l'édition », « Gestes de « À lire » », « Notification du matin », « Échecs », « Apparence », « Export » and « Application » (the version) (RG-81, RG-82, RG-126, RG-134, RG-135, RG-137).
+Réglages SHALL show, top to bottom: the budget alert when the budget is reached; the state of the copy (`app-shell`); the cost of the month and the queue of the night; then « Le matin » (the notification of the edition, its hour under it while it is on, « Thèmes et sources »), « Gestes » (those of the edition, those of « À lire », each unfolding its two sides), « Échecs », « Apparence » (the theme, the text size) and « Application » (the export, « Le serveur », the version). Each row that sets or opens something SHALL have its icon, silent to VoiceOver. What a row unfolds SHALL be folded when Réglages opens (RG-81, RG-82, RG-126, RG-134, RG-135, RG-137).
 
 #### Scenario: Sections are shown in order
 - **GIVEN** statistics with the budget not reached
 - **WHEN** Réglages is shown
-- **THEN** the section titles read « Serveur », « Analyse », « Ta veille », « Gestes de l'édition », « Gestes de « À lire » », « Notification du matin », « Échecs », « Apparence », « Export », « Application », in that order
+- **THEN** the state of the copy, the cost of the month and the queue of the night come first, then the section titles read « Le matin », « Gestes », « Échecs », « Apparence », « Application », in that order
 
 #### Scenario: Réglages opens the page of the watch
 - **GIVEN** Réglages opened from the Bibliothèque
-- **WHEN** « Thèmes et sources » is pressed under « Ta veille »
+- **WHEN** « Thèmes et sources » is pressed under « Le matin »
 - **THEN** Réglages is closed, and the page « Ta veille » is open in Aujourd'hui, with Aujourd'hui behind it
+
+#### Scenario: No line of Réglages is lost
+- **WHEN** Réglages is shown, then « Gestes de l'édition », « Gestes de « À lire » » and « Le serveur » are unfolded
+- **THEN** the four sides of the gestures with their actions, the state of the server, the last sync, the number of items, the theme, the text size, the export and the version are all there
 
 ### Requirement: The theme can be forced
 Réglages SHALL offer « Automatique », « Clair » and « Sombre », one selected. « Clair » and « Sombre » SHALL apply at once to every screen, whatever the iOS appearance; « Automatique » SHALL follow iOS. Nothing is sent to the server.
@@ -59,17 +63,17 @@ Réglages SHALL say « Taille du texte » with « Suit le réglage d'iOS », and
 - **THEN** « Taille du texte » and « Suit le réglage d'iOS » are visible, and no control sets a text size
 
 ### Requirement: Réglages shows the nightly queue and the cost of the month
-Each time Réglages opens it SHALL read the statistics, then show « File de la nuit » with `queue_size` items and « Coût du mois » as the cost rounded to the cent « sur » the budget, with a gauge of their ratio, at most full (RG-82).
+Each time Réglages opens it SHALL read the statistics, then show two tanks of water: the cost of the month rounded to the cent, « sur » the budget, its level being their ratio, at most full; and `queue_size`, « à ranger cette nuit », its level higher when there are more. Each SHALL be read by VoiceOver as one element, « Coût du mois » and « File de la nuit » with their values (RG-82).
 
 #### Scenario: Queue and cost are shown
 - **GIVEN** statistics with `queue_size` 7, `month_cost_usd` 1.2391 and `monthly_budget_usd` 5
 - **WHEN** Réglages is shown
-- **THEN** « 7 éléments » and « 1,24 $ sur 5 $ » are visible, and the gauge reads 25 %
+- **THEN** « 1,24 $ », « sur 5 $ ce mois-ci », « 7 » and « à ranger cette nuit » are visible, and the level of the cost reads 25 %
 
 #### Scenario: One item in the queue
 - **GIVEN** statistics with `queue_size` 1
 - **WHEN** Réglages is shown
-- **THEN** « 1 élément » is visible
+- **THEN** the tank reads « File de la nuit : 1 élément »
 
 #### Scenario: The statistics are read at each opening
 - **GIVEN** the app started, its statistics read once by Aujourd'hui
@@ -79,7 +83,7 @@ Each time Réglages opens it SHALL read the statistics, then show « File de la 
 #### Scenario: A cost over the budget fills the gauge
 - **GIVEN** statistics with `month_cost_usd` 5.02 and `monthly_budget_usd` 5
 - **WHEN** Réglages is shown
-- **THEN** « 5,02 $ sur 5 $ » is visible and the gauge reads 100 %
+- **THEN** « 5,02 $ » and « sur 5 $ ce mois-ci » are visible and the level reads 100 %
 
 ### Requirement: Without an answer, Réglages shows the last statistics of the session
 When the statistics are not answered (no network, an error, or 10 seconds without answer), Réglages SHALL show the last answer received since launch with its age; without one, it SHALL say « Disponible avec le réseau » instead of the queue and the cost. Nothing is kept across launches.
@@ -120,7 +124,7 @@ When the last statistics say `budget_reached`, Réglages SHALL head with an aler
 #### Scenario: A budget of zero is alerted
 - **GIVEN** statistics with `monthly_budget_usd` 0, `month_cost_usd` 0 and `budget_reached` true
 - **WHEN** Réglages is shown
-- **THEN** the alert is shown and the gauge reads 100 %
+- **THEN** the alert is shown and the level of the cost reads 100 %
 
 ### Requirement: Réglages lists the failed items from the copy
 Réglages SHALL list, under « Échecs · N », the items of the copy whose processing status is failed, most recently updated first, each with its category path or « À trier », its title and the reason of its last error; without one, « Aucun échec. ». It SHALL work offline (RG-35, RG-97).
@@ -182,7 +186,7 @@ A failed item that is private SHALL be listed with « Privé · jamais relancé 
 - **THEN** « Privé · jamais relancé » is visible, no « Relancer » is shown and no retry request is sent
 
 ### Requirement: The export asks first, then shares the archive
-« Exporter en Markdown » SHALL first ask « Exporter toutes les fiches ? », saying the archive holds the private items and leaves the NAS if saved to iCloud Drive; on « Exporter » it SHALL download `GET /api/export` with the token into the app's caches, showing the megabytes received, then open the iOS share sheet with the file. Its icon SHALL stand before its words; while the archive is prepared, a wheel SHALL take the place of the icon (RG-91, RG-92).
+« Exporter en Markdown » SHALL first ask « Exporter toutes les fiches ? », saying the archive holds the private items and leaves the NAS if saved to iCloud Drive; on « Exporter » it SHALL download `GET /api/export` with the token into the app's caches, showing the megabytes received, then open the iOS share sheet with the file. Its icon SHALL stand before its words; while the archive is prepared, the sign of a wait SHALL take the place of the icon (RG-91, RG-92).
 
 #### Scenario: The export asks for a confirmation
 - **WHEN** « Exporter en Markdown » is pressed
@@ -204,7 +208,7 @@ A failed item that is private SHALL be listed with « Privé · jamais relancé 
 
 #### Scenario: The wheel of the export takes the place of the icon
 - **WHEN** Réglages is shown, the export confirmed, then the share sheet closed
-- **THEN** the icon was before « Exporter en Markdown », then the wheel alone in a place of the same width while the archive was prepared, then the icon again
+- **THEN** the icon was before « Exporter en Markdown », then the sign of a wait alone in a place of the same width while the archive was prepared, then the icon again
 
 ### Requirement: An archive is shared only if it is complete
 After the download, the app SHALL check that the saved file is a complete zip archive (its end-of-central-directory record present, and the central directory it points to inside the file) before opening the share sheet; an incomplete or unreadable file SHALL count as a failed export, since a connection cut may reach the app as a clean end (backlog E4-10, RG-91).

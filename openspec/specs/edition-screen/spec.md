@@ -200,7 +200,7 @@ From midnight until the edition of the day is in the copy, at most until the end
 - **THEN** nothing about an edition is visible
 
 ### Requirement: The previous mornings stay readable
-The edition block SHALL have a tile « Matins précédents » under the edition, in every state, when the copy holds another edition of the last seven days than the one shown. It SHALL open their list, the latest first, each with its date and its number of events, « Aucun événement » for an empty one, and each SHALL open its edition, shown as in Aujourd'hui, ending with « Fin de l'édition », without « J'ai terminé », whether it was read or not (RG-97, RG-124).
+The edition block SHALL have a tile « Matins précédents » under the edition, in every state, when the copy holds another edition of the last seven days than the one shown. It SHALL open their list, the latest first, under the name of their month, each drawn as a dawn with its date, the title of its main event and its number of events, « Aucun événement » for an empty one. The main event is the first that was not dismissed, of the general news, then of the tech watch, then of the next steps of what is followed. The sky of a dawn SHALL come from its date, its sun SHALL be higher when there are more events, and down once the edition is read, which its text SHALL say too. Under the list SHALL be written that Hippo keeps the editions of the last seven days. Each dawn SHALL open its edition, which grows from it, shown as in Aujourd'hui, ending with « Fin de l'édition », without « J'ai terminé », whether it was read or not (RG-97, RG-124).
 
 #### Scenario: A previous morning is read offline
 - **GIVEN** a copy that holds the editions of 16, 15 and 13 December, the last one empty, and a server that does not answer
@@ -221,6 +221,20 @@ The edition block SHALL have a tile « Matins précédents » under the edition,
 - **GIVEN** the edition of 10 December opened from the list
 - **WHEN** a sync of 17 December no longer lists it, and a link opens the edition `hier`
 - **THEN** each screen says « Cette édition n'est plus disponible. »
+
+#### Scenario: A dawn says what the morning was
+- **GIVEN** the edition of 15 December, six events, the first « Le pont ferme », not read, and that of 14 December, read
+- **WHEN** « Matins précédents » is touched
+- **THEN** the dawn of the 15th shows « Le pont ferme » and « 6 événements » with its sun up, and that of the 14th says « lue » with its sun down
+
+#### Scenario: A dismissed event is not the title of its dawn
+- **GIVEN** an edition whose first event was dismissed on the iPhone, without network
+- **WHEN** « Matins précédents » is touched
+- **THEN** its dawn shows the title of the second event, and never that of the first
+
+#### Scenario: The screen says how long the mornings are kept
+- **WHEN** « Matins précédents » is shown, with mornings, then without any
+- **THEN** « Hippo garde les éditions des 7 derniers jours. » is written both times
 
 ### Requirement: An event says that it is in the library
 A line one of whose pages is an item of the copy, compared by their normalised URL, SHALL say « Gardée » in green with a bookmark when the item was kept from an edition, « Déjà dans ta bibliothèque » otherwise, on every iPhone; of several, the one kept from an edition first. Once the item is deleted, it SHALL say neither (RG-04, RG-05, RG-79, RG-125).

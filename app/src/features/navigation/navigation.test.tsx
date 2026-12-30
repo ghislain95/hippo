@@ -126,11 +126,11 @@ describe('Réglages opens from every tab', () => {
       await pressTab(tab);
       await press(inTab(tab).getByRole('button', { name: 'Réglages' }));
       expect(app.pathname()).toBe('/settings');
-      expect(screen.getByText('Synchroniser maintenant')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Synchroniser maintenant' })).toBeVisible();
 
       await press(screen.getByRole('button', { name: 'OK' }));
       expect(app.pathname()).toBe(paths[tab]);
-      expect(screen.queryByText('Synchroniser maintenant')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Synchroniser maintenant' })).toBeNull();
       expect(shownTab()).toBe(tab);
     }
   });

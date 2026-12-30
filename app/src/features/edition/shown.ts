@@ -1,6 +1,6 @@
 // Which edition Aujourd'hui shows, and what it says of the one of the day (news-today design D7, D8;
 // edition-redesign design D7). Pure.
-import type { HeldMornings, Morning } from '@/features/offline/editions';
+import { pastMornings, type HeldMornings } from '@/features/offline/editions';
 import { firstEditionDay, parisTime } from '@/ui/dates';
 
 /** From 05:00, the edition of the day is awaited, and a line says so above the one of yesterday. */
@@ -34,7 +34,7 @@ export type BlockState =
  */
 export function blockState(now: number, held: HeldMornings): BlockState {
   const { date, minutes } = parisTime(now);
-  const others = pastMornings(now, held).length > 0;
+  const others = pastMornings(held, firstEditionDay(now)).length > 0;
   if (held.mornings.some((morning) => morning.date === held.day)) {
     const past = held.day !== date;
     return {
@@ -62,10 +62,4 @@ function awaitedOf(now: number, { checkedMs }: HeldMornings): Awaited {
   }
   const checked = checkedMs === null ? null : parisTime(checkedMs);
   return checked !== null && checked.date === date && checked.minutes >= NOON ? 'none' : 'late';
-}
-
-/** The mornings of the last seven days but the one Aujourd'hui shows, the latest first (RG-124). */
-export function pastMornings(now: number, { day, mornings }: HeldMornings): Morning[] {
-  const first = firstEditionDay(now);
-  return mornings.filter(({ date }) => date !== day && date >= first);
 }

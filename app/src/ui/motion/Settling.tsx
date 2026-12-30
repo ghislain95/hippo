@@ -25,6 +25,8 @@ type Props = {
   count: number;
   /** The colour of the outline: the ink of the theme by default. */
   colour?: string;
+  /** The corners of its outline, in points: those of a card by default. */
+  radius?: number;
   /** The place it takes over from what it holds. */
   style?: ComponentProps<typeof Animated.View>['style'];
   children: ReactNode;
@@ -35,7 +37,7 @@ type Props = {
  * edge (cards-that-open design D5, news-cards design D10): once, holding nothing; at rest otherwise, by
  * its own style. Drawn for the first time, it is at rest whatever its count. `Landing` tells a card.
  */
-export function Settling({ count, colour, style, children }: Props) {
+export function Settling({ count, colour, radius, style, children }: Props) {
   const theme = useTheme();
   /** The outline, while it settles. */
   const [ring, setRing] = useState<CSSAnimationProperties | null>(null);
@@ -75,7 +77,7 @@ export function Settling({ count, colour, style, children }: Props) {
           testID="landing-ring"
           style={[
             styles.ring,
-            { borderColor: colour ?? theme.colors.text, borderRadius: theme.radius.card },
+            { borderColor: colour ?? theme.colors.text, borderRadius: radius ?? theme.radius.card },
             ring,
           ]}
         />

@@ -93,8 +93,15 @@ export default function TabLayout({ segment }: { segment: string }) {
           ]}
       <Stack.Screen
         name="shopping"
-        // Its menu takes the place of « Capturer » and « Réglages » (`ShoppingScreen`).
-        options={{ title: listTexts.title, unstable_headerRightItems: undefined }}
+        // Its sea goes under the bar, and gives it its colours; its menu takes the place of « Capturer »
+        // and « Réglages » (`SeaBar`).
+        options={{
+          title: listTexts.title,
+          headerLargeTitleEnabled: false,
+          headerTransparent: true,
+          scrollEdgeEffects: { top: 'hidden' },
+          unstable_headerRightItems: undefined,
+        }}
       />
       <Stack.Screen
         name="item/[id]"

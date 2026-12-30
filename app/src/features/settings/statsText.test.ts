@@ -2,11 +2,12 @@ import { aStats } from '@/testing/fakeStats';
 
 import {
   budgetAlertText,
+  costCaption,
   costLabel,
   costPercent,
-  costText,
   formatUsd,
-  queueText,
+  queueLabel,
+  queueLevel,
   statsAgeText,
 } from './statsText';
 
@@ -25,26 +26,32 @@ describe('The cost of the month is written to the cent', () => {
     expect(formatUsd(amount)).toBe(drawn(expected));
   });
 
-  test('the cost over a whole budget, without its decimals', () => {
-    expect(costText(aStats({ month_cost_usd: 1.2391, monthly_budget_usd: 5 }))).toBe(
-      drawn('1,24 $ sur 5 $'),
-    );
+  test('a whole budget is written without its decimals', () => {
+    expect(costCaption(aStats({ monthly_budget_usd: 5 }))).toBe(drawn('sur 5 $ ce mois-ci'));
   });
 
   test('a budget with cents keeps them', () => {
-    expect(costText(aStats({ month_cost_usd: 1, monthly_budget_usd: 7.5 }))).toBe(
-      drawn('1,00 $ sur 7,50 $'),
-    );
+    expect(costCaption(aStats({ monthly_budget_usd: 7.5 }))).toBe(drawn('sur 7,50 $ ce mois-ci'));
   });
 });
 
 describe('The queue counts its items', () => {
   test.each([
-    [0, '0 élément'],
-    [1, '1 élément'],
-    [7, '7 éléments'],
+    [0, 'File de la nuit : 0 élément'],
+    [1, 'File de la nuit : 1 élément'],
+    [7, 'File de la nuit : 7 éléments'],
   ])('%d in the queue', (size, expected) => {
-    expect(queueText(size)).toBe(expected);
+    expect(queueLabel(size)).toBe(expected);
+  });
+
+  test('its level is higher with more, and never full', () => {
+    const levels = [0, 1, 7, 10, 500].map(queueLevel);
+
+    expect(levels[0]).toBe(0);
+    expect(levels[3]).toBe(0.5);
+    expect(levels).toEqual([...levels].sort((a, b) => a - b));
+    expect(new Set(levels).size).toBe(levels.length);
+    expect(levels.at(-1)).toBeLessThan(1);
   });
 });
 
@@ -60,9 +67,9 @@ describe('The gauge is the share of the budget spent, at most full', () => {
     expect(costPercent(aStats({ month_cost_usd: cost, monthly_budget_usd: budget }))).toBe(percent);
   });
 
-  test('VoiceOver reads the cost and the gauge, with plain spaces', () => {
+  test('VoiceOver reads the cost and its budget, with plain spaces', () => {
     expect(costLabel(aStats({ month_cost_usd: 1.2391, monthly_budget_usd: 5 }))).toBe(
-      'Coût du mois : 1,24 $ sur 5 $, 25 %',
+      'Coût du mois : 1,24 $ sur 5 $',
     );
   });
 });

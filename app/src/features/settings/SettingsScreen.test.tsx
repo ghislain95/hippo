@@ -1,11 +1,10 @@
 import { act, screen } from 'expo-router/testing-library';
-import { Dimensions } from 'react-native';
+import { AccessibilityInfo, Dimensions, StyleSheet } from 'react-native';
 
 import { anItem, lastPage, type Item } from '@/features/offline/__fixtures__/builders';
 import { answers, TEST_TOKEN, type Answer } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { statsAnswers } from '@/testing/fakeStats';
-import { symbolsOf } from '@/ui/__fixtures__/state';
 import {
   goBack,
   inTab,
@@ -23,6 +22,9 @@ import {
   type App,
   type AppOptions,
 } from '@/testing/renderApp';
+import { contrast } from '@/ui/colour';
+
+import { symbolsOf, waitIn } from './__fixtures__/settings';
 
 jest.mock('expo-constants', () => ({ expoConfig: { version: '0.1.0' } }));
 
@@ -37,6 +39,16 @@ async function showSettings(
   await press(inTab('today').getByRole('button', { name: 'Réglages' }));
   await settle(100);
   return app;
+}
+
+/** The surface that says what the copy is worth. */
+const log = () => within(screen.getByTestId('log-card'));
+const button = () => screen.getByRole('button', { name: 'Synchroniser maintenant' });
+
+const server = () => screen.getByRole('button', { name: /^Le serveur/ });
+async function unfoldServer(): Promise<void> {
+  await press(server());
+  await settle();
 }
 
 describe('Every call of the app carries the build-time token', () => {
@@ -57,27 +69,45 @@ describe('Réglages shows the state of the server and of the copy', () => {
   test('Server reachable', async () => {
     await showSettings();
 
+    expect(server()).toHaveAccessibleName('Le serveur : Joignable');
+    expect(within(server()).getByText('Joignable')).toBeVisible();
+    expect(server()).toBeCollapsed();
+    expect(screen.queryByText('Serveur joignable')).toBeNull();
+
+    await unfoldServer();
+    expect(server()).toBeExpanded();
     expect(screen.getByText('Serveur joignable')).toBeVisible();
     expect(screen.queryByText('Serveur injoignable')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   test('Server unreachable', async () => {
     await showSettings({ content: {} }, 503);
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Serveur injoignable');
+    expect(server()).toBeCollapsed();
+    expect(screen.getByRole('alert')).toHaveTextContent('Injoignable');
+    expect(screen.getByText('Injoignable')).toBeVisible();
+    expect(server()).toHaveAccessibleName('Le serveur : Injoignable');
+    // On iOS the role of an alert says nothing by itself.
+    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith('Serveur injoignable');
+
+    await unfoldServer();
     expect(screen.getByText('Serveur injoignable')).toBeVisible();
     expect(screen.queryByText('Serveur joignable')).toBeNull();
   });
 
   test('A server that does not answer is unreachable', async () => {
     const app = await showSettings({ content: {} }, 'never');
-    await settle(9_800);
+    await unfoldServer();
+    await settle(9_400);
     expect(screen.getByText('Vérification du serveur…')).toBeVisible();
+    expect(server()).toHaveAccessibleName('Le serveur : en attente');
 
     await settle(200);
 
+    expect(app.health.requests).toHaveLength(1);
     expect(app.health.requests[0]?.aborted).toBe(true);
-    expect(screen.getByRole('alert')).toHaveTextContent('Serveur injoignable');
+    expect(within(server()).getByRole('alert')).toHaveTextContent('Injoignable');
   });
 
   test('the server is asked again at each opening', async () => {
@@ -89,10 +119,32 @@ describe('Réglages shows the state of the server and of the copy', () => {
     await settle(100);
 
     expect(app.health.requests).toHaveLength(2);
-    expect(screen.getByText('Serveur injoignable')).toBeVisible();
+    // Folded again too, whatever it was.
+    expect(server()).toBeCollapsed();
+    expect(screen.getByText('Injoignable')).toBeVisible();
   });
 
   test('Réglages tells what the copy holds', async () => {
+    const items: Item[] = Array.from({ length: 142 }, () => anItem());
+    await showSettings({ content: { items } });
+    // A minute at a time, as the date is told anew.
+    await settle(60_000);
+    await settle(60_000);
+
+    expect(log().getByText('Tout est à jour')).toBeVisible();
+    expect(log().getByText("142 éléments sur l'iPhone, il y a 2 min")).toBeVisible();
+    // Read as one.
+    expect(
+      log().getByLabelText("Tout est à jour. 142 éléments sur l'iPhone, il y a 2 min"),
+    ).toBeVisible();
+    expect(screen.getByText('0.1.0')).toBeVisible();
+
+    await unfoldServer();
+    expect(screen.getByLabelText('Dernière synchro : il y a 2 min')).toBeVisible();
+    expect(screen.getByLabelText("Éléments sur l'iPhone : 142")).toBeVisible();
+  });
+
+  test('What is wrong with the copy is said first', async () => {
     const items: Item[] = Array.from({ length: 142 }, () => anItem());
     await showSettings({
       content: { items },
@@ -101,24 +153,43 @@ describe('Réglages shows the state of the server and of the copy', () => {
       server: (server) => server.answer(answers.noAnswer()),
     });
 
-    expect(screen.getByText('il y a 2 min')).toBeVisible();
-    expect(screen.getByText('142')).toBeVisible();
-    expect(screen.getByText('0.1.0')).toBeVisible();
+    expect(log().getByText('Hors ligne')).toBeVisible();
+    expect(log().getByText("142 éléments sur l'iPhone, il y a 2 min")).toBeVisible();
+    expect(screen.queryByText('Tout est à jour')).toBeNull();
   });
+
+  test.each(['light', 'dark'] as const)(
+    'it is on the same deep water in the %s theme, where its words and its button read at 4.5:1',
+    async (themeChoice) => {
+      await showSettings({ content: {}, themeChoice });
+
+      const water = String(styleOf(screen.getByTestId('log-card')).backgroundColor);
+      expect(water).toBe('#2F6F6D');
+      for (const text of ['Tout est à jour', "0 élément sur l'iPhone, à l'instant"]) {
+        const colour = String(styleOf(log().getByText(text)).color);
+        expect(contrast(colour, water)).toBeGreaterThanOrEqual(4.5);
+      }
+      const ground = String(styleOf(button()).backgroundColor);
+      const word = String(styleOf(within(button()).getByText('Synchroniser')).color);
+      expect(contrast(word, ground)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
 
   test('a copy never synced has no last sync', async () => {
     await showSettings({ server: (server) => server.answer(answers.noAnswer()) });
 
-    expect(screen.getByText('Jamais')).toBeVisible();
-    expect(screen.getByText('0')).toBeVisible();
+    // Nothing is told of a date that is not.
+    expect(log().getByText("0 élément sur l'iPhone")).toBeVisible();
+    await unfoldServer();
+    expect(screen.getByLabelText('Dernière synchro : Jamais')).toBeVisible();
+    expect(screen.getByLabelText("Éléments sur l'iPhone : 0")).toBeVisible();
   });
 
   test('The wheel of a sync takes the place of the icon', async () => {
     const app = await showSettings();
     const held = app.server.hold();
     app.server.answer(held.answer);
-    const button = () => screen.getByRole('button', { name: 'Synchroniser maintenant' });
-    const wheel = () => within(button()).queryByTestId('action-wheel');
+    const wheel = () => within(button()).queryByTestId('action-wait');
     const width = () => styleOf(within(button()).getByTestId('action-icon')).width;
     const seen = () => styleOf(within(button()).getByTestId('action-symbol')).opacity;
     expect(symbolsOf(button())).toEqual(['arrow.triangle.2.circlepath']);
@@ -127,10 +198,13 @@ describe('Réglages shows the state of the server and of the copy', () => {
     expect(place).toEqual(expect.any(Number));
 
     await press(button());
-    // It fades out under the wheel.
+    // It fades out under the sign of a wait, beside words that stay.
     expect(seen()).toBe(0);
     expect(wheel()).toBeOnTheScreen();
+    expect(waitIn(within(button()))).toBeOnTheScreen();
+    expect(within(button()).getByText('Synchroniser')).toBeVisible();
     expect(width()).toBe(place);
+    expect(log().getByText('Synchronisation en cours')).toBeVisible();
 
     await act(async () => held.release(answers.page(lastPage({}, 'T3'))));
     await settle();
@@ -140,7 +214,6 @@ describe('Réglages shows the state of the server and of the copy', () => {
 
   test('Réglages asks for a sync', async () => {
     const app = await showSettings();
-    const button = () => screen.getByRole('button', { name: 'Synchroniser maintenant' });
     const sent = app.server.requests.length;
     const held = app.server.hold();
     app.server.answer(held.answer);
@@ -157,7 +230,7 @@ describe('Réglages shows the state of the server and of the copy', () => {
 
     expect(button()).toBeEnabled();
     expect(app.server.requests).toHaveLength(sent + 1);
-    expect(screen.getByText('1')).toBeVisible();
+    expect(log().getByText("1 élément sur l'iPhone, à l'instant")).toBeVisible();
   });
 });
 
@@ -165,19 +238,85 @@ describe('Réglages shows its sections in order', () => {
   test('Sections are shown in order', async () => {
     await showSettings();
 
-    const titles = within(screen.getByTestId('settings-screen')).getAllByRole('header').map(textOf);
-    expect(titles).toEqual([
-      'Serveur',
-      'Analyse',
-      'Ta veille',
-      "Gestes de l'édition",
-      'Gestes de «\u00a0À lire\u00a0»',
-      'Notification du matin',
-      'Échecs',
-      'Apparence',
-      'Export',
-      'Application',
+    const settings = within(screen.getByTestId('settings-screen'));
+    const titles = ['Le matin', 'Gestes', 'Échecs', 'Apparence', 'Application'];
+    expect(settings.getAllByRole('header').map(textOf)).toEqual(titles);
+    const firsts = ['Tout est à jour', 'sur 5 $ ce mois-ci', 'à ranger cette nuit'];
+    const said = [...firsts, ...titles];
+    const order = settings
+      .getAllByText(/./)
+      .map((text) => textOf(text).replaceAll('\u00a0', ' '))
+      .filter((text) => said.includes(text));
+    expect(order).toEqual(said);
+  });
+
+  test('No line of Réglages is lost', async () => {
+    await showSettings();
+    const settings = within(screen.getByTestId('settings-screen'));
+    const rows = ["Gestes de l'édition", 'Gestes de «\u00a0À lire\u00a0»', /^Le serveur/];
+    for (const name of rows) {
+      const row = settings.getByRole('button', { name });
+      expect(row).toBeCollapsed();
+      await press(row);
+      await settle();
+    }
+
+    for (const name of [
+      'Glisser vers la droite : Lue ou non lue',
+      'Glisser vers la gauche : Pas pour moi',
+      'Glisser vers la droite : Lu ou non lu',
+      'Glisser vers la gauche : Épingler',
+      'Thèmes et sources',
+      'Exporter en Markdown',
+      'Synchroniser maintenant',
+    ]) {
+      expect(settings.getByRole('button', { name })).toBeVisible();
+    }
+    for (const label of [
+      "Dernière synchro : à l'instant",
+      "Éléments sur l'iPhone : 0",
+      "Taille du texte : Suit le réglage d'iOS",
+      'Version : 0.1.0',
+    ]) {
+      expect(settings.getByLabelText(label)).toBeVisible();
+    }
+    expect(settings.getAllByRole('tab').map(textOf)).toEqual(['Automatique', 'Clair', 'Sombre']);
+    for (const text of ['Serveur joignable', 'Aucun échec.', /^Une archive zip/]) {
+      expect(settings.getByText(text)).toBeVisible();
+    }
+  });
+
+  test('each row that sets or opens something has its icon, which VoiceOver does not meet', async () => {
+    await showSettings();
+    const settings = within(screen.getByTestId('settings-screen'));
+
+    const plates = settings.getAllByTestId('settings-icon');
+    expect(plates.flatMap(symbolsOf)).toEqual([
+      'bell',
+      'newspaper',
+      'hand.draw',
+      'hand.point.left',
+      'moon',
+      'textformat.size',
+      'square.and.arrow.up',
+      'server.rack',
+      'info.circle',
     ]);
+    for (const plate of plates) {
+      const read = plate.queryAll(
+        ({ props }) => props.accessible === true || props.accessibilityLabel !== undefined,
+      );
+      expect(read).toEqual([]);
+    }
+  });
+
+  test('its surfaces are flat', async () => {
+    await showSettings();
+
+    const shadows = screen
+      .getByTestId('settings-screen')
+      .queryAll(({ props }) => StyleSheet.flatten(props.style)?.boxShadow !== undefined);
+    expect(shadows).toEqual([]);
   });
 });
 
@@ -267,21 +406,42 @@ describe('The theme choice is never cut', () => {
   });
 });
 
+describe('The state of the copy breaks no word at the largest text sizes', () => {
+  const window = Dimensions.get('window');
+  const setFontScale = (fontScale: number) =>
+    act(async () => Dimensions.set({ window: { ...window, fontScale } }));
+
+  afterEach(() => setFontScale(window.fontScale));
+
+  test('the sign of the button goes over its word, and the title is smaller', async () => {
+    await showSettings();
+    await setFontScale(1);
+    const direction = () => StyleSheet.flatten(button().props.style).flexDirection;
+    const size = () => StyleSheet.flatten(screen.getByText('Tout est à jour').props.style).fontSize;
+    expect(direction()).toBe('row');
+    const standard = size();
+
+    await setFontScale(2.4);
+
+    expect(direction()).toBeUndefined();
+    expect(size()).toBeLessThan(standard);
+  });
+});
+
 describe('Réglages reads well with VoiceOver', () => {
   test('Synchroniser maintenant says it is busy while it runs', async () => {
     const app = await showSettings();
     const held = app.server.hold();
     app.server.answer(held.answer);
-    const button = () => screen.getByRole('button', { name: 'Synchroniser maintenant' });
 
     await press(button());
 
     expect(button().props.accessibilityState).toEqual({ disabled: true, busy: true });
-    expect(within(button()).getByTestId('action-wheel')).toBeOnTheScreen();
+    expect(within(button()).getByTestId('action-wait')).toBeOnTheScreen();
     await act(async () => held.release(answers.page(lastPage({}, 'T3'))));
     await settle();
     expect(button().props.accessibilityState).toEqual({ disabled: false, busy: false });
-    expect(within(button()).queryByTestId('action-wheel')).toBeNull();
+    expect(within(button()).queryByTestId('action-wait')).toBeNull();
   });
 
   test('a value still awaited is read « en attente »', async () => {

@@ -300,7 +300,8 @@ describe('The list follows the card in front', () => {
     await settle(2_000);
     expect(brought()).toEqual([]);
     await openLine('Actualité 1');
-    expect(grownScreens()).toHaveLength(2);
+    // Each time the edition, from its dawn, then the card.
+    expect(grownScreens()).toHaveLength(4);
   });
 
   test.each([

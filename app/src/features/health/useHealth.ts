@@ -6,6 +6,9 @@ import { apiClient, type ApiClient } from '@/api/client';
 /** Without an answer for this long, the server is unreachable (library design D10). */
 export const HEALTH_TIMEOUT_MS = READ_TIMEOUT_MS;
 
+/** Whether it answered; `pending` until it did, or did not. */
+export type ServerHealth = 'pending' | 'success' | 'error';
+
 /** State of the server, from GET /healthz: asked each time it is shown, and never kept. */
 export function useHealth(client: ApiClient = apiClient) {
   return useQuery({

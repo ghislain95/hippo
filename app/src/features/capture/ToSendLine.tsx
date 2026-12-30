@@ -1,15 +1,9 @@
 import * as Clipboard from 'expo-clipboard';
-import {
-  AccessibilityInfo,
-  ActionSheetIOS,
-  ActivityIndicator,
-  Alert,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { AccessibilityInfo, ActionSheetIOS, Alert, StyleSheet, View } from 'react-native';
 
 import type { CaptureToSend } from '@/features/offline/captures';
 import { useCaptureActions } from '@/features/offline/useCaptures';
+import { WaitWave } from '@/ui/art/WaitWave';
 import { Icon } from '@/ui/Icon';
 import { FoldRows } from '@/ui/motion/FoldRows';
 import { Pressable } from '@/ui/motion/Pressable';
@@ -97,9 +91,7 @@ export function ToSendLine({ capture, first }: Props) {
         {/* A state that gives its place to the next. */}
         <FoldRows gap={theme.spacing.xxs}>
           <View key={capture.state.kind} style={[styles.state, { gap: theme.spacing.xs }]}>
-            {capture.state.kind === 'sending' ? (
-              <ActivityIndicator size="small" color={theme.colors.textMuted} />
-            ) : null}
+            {capture.state.kind === 'sending' ? <WaitWave colour={theme.colors.textMuted} /> : null}
             {capture.isPrivate ? (
               <Icon name="lock.fill" color={refused ? 'danger' : 'textMuted'} />
             ) : null}

@@ -33,18 +33,31 @@ const ITEM_NOTE =
   "Les boutons sous le paquet font les mêmes actions. Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans la fiche.";
 const ITEM_CHOICES = ['Lu ou non lu', 'Épingler', 'Annoter…', 'Corriger…', 'Aucune'];
 
+/** Réglages open, both settings unfolded. */
 async function showSettings(options: AppOptions = {}): Promise<App> {
   const app = await renderApp({ content: {}, ...options });
   await press(inTab('today').getByRole('button', { name: 'Réglages' }));
   await settle(100);
+  for (const kind of ['edition', 'item'] as const) {
+    expect(section(kind).queryByRole('button', { name: /^Glisser/ })).toBeNull();
+    await press(title(kind));
+    await settle();
+  }
   return app;
 }
 
 type Kind = 'edition' | 'item';
+const TITLES: Record<Kind, string> = {
+  edition: "Gestes de l'édition",
+  item: 'Gestes de «\u00a0À lire\u00a0»',
+};
 
 /** A section of the swipes in Réglages: « Gestes de l'édition », or « Gestes de « À lire » ». */
 const section = (kind: Kind) =>
   within(within(screen.getByTestId('settings-screen')).getByTestId(`gestures-${kind}`));
+
+/** The row that unfolds a section. */
+const title = (kind: Kind) => section(kind).getByRole('button', { name: TITLES[kind] });
 
 /** The row of a side in Réglages, in the section of the edition unless said. */
 const sideRow = (side: 'droite' | 'gauche', kind: Kind = 'edition') =>
@@ -260,7 +273,8 @@ describe('Réglages sets the swipes of « À lire »', () => {
   test('The defaults of « À lire » are shown', async () => {
     await showSettings();
 
-    expect(section('item').getByRole('header')).toHaveTextContent('Gestes de «\u00a0À lire\u00a0»');
+    expect(title('item')).toHaveTextContent(TITLES.item);
+    expect(title('item')).toBeExpanded();
     expect(sideValue('droite', 'item')).toBe('Lu ou non lu');
     expect(sideValue('gauche', 'item')).toBe('Épingler');
     expect(sideRow('gauche', 'item').props.accessibilityLabel).toBe(

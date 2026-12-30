@@ -8,7 +8,6 @@ export const notificationTexts = {
 };
 
 export const notificationSettingsTexts = {
-  title: 'Notification du matin',
   switchLabel: "Prévenir quand l'édition est prête",
   hour: 'Heure',
   hourSheetTitle: 'Heure de la notification',

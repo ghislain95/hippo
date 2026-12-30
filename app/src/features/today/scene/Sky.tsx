@@ -50,20 +50,22 @@ type Props = {
 export function Sky({ look, sun, stars, unit, horizon, depth, moves }: Props) {
   const { body, across, up } = sun;
   const size = body === 'moon' ? MOON * unit : unit;
+  /** Where the far sea begins, from the end of the frame. */
+  const end = horizon + UNDER;
   return (
-    <>
+    <View testID="scene-sky-frame" style={styles.frame}>
       <View
         testID="scene-gradient"
         style={[
           styles.sky,
           {
-            bottom: horizon - UNDER,
+            bottom: horizon,
             backgroundImage: `linear-gradient(to bottom, ${look.sky.top}, ${look.sky.horizon})`,
           },
         ]}
       />
       {stars > 0 ? (
-        <View style={[styles.sky, { bottom: horizon, opacity: stars }]}>
+        <View style={[styles.sky, { bottom: end, opacity: stars }]}>
           <Stars places={STARS} moves={moves} />
         </View>
       ) : null}
@@ -71,7 +73,7 @@ export function Sky({ look, sun, stars, unit, horizon, depth, moves }: Props) {
         of="sun"
         depth={depth}
         testID="scene-sun-path"
-        style={[styles.sky, { top: SUN.halo * size, bottom: horizon }]}
+        style={[styles.sky, { top: SUN.halo * size, bottom: end }]}
       >
         <View
           testID="scene-sun"
@@ -97,7 +99,7 @@ export function Sky({ look, sun, stars, unit, horizon, depth, moves }: Props) {
           ))}
         </View>
       </Layer>
-    </>
+    </View>
   );
 }
 
@@ -113,6 +115,13 @@ const circle = (radius: number) =>
   }) as const;
 
 const styles = StyleSheet.create({
+  // It ends where the seas behind do: a sun that has set would be seen through the front one, which is not
+  // quite opaque.
+  frame: {
+    ...StyleSheet.absoluteFill,
+    bottom: -UNDER,
+    overflow: 'hidden',
+  },
   sky: {
     position: 'absolute',
     left: 0,

@@ -1,5 +1,6 @@
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { WaitWave } from './art/WaitWave';
 import { Icon, type IconName } from './Icon';
 import { Pressable } from './motion/Pressable';
 import { Turned, TurnedGround } from './motion/Turned';
@@ -120,7 +121,7 @@ export function Button({
             </View>
             {busy ? (
               <View style={[StyleSheet.absoluteFill, styles.wait]}>
-                <ActivityIndicator color={colour} />
+                <WaitWave colour={colour} />
               </View>
             ) : null}
           </Turned>

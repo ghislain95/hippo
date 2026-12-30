@@ -2,7 +2,6 @@ import { Stack, useRouter } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -15,6 +14,7 @@ import type { CategoryNode } from '@/features/offline/categoryTree';
 import { listCategories } from '@/features/offline/queries';
 import { useCopyQuery } from '@/features/offline/useCopyQuery';
 import { useSyncSelector } from '@/features/offline/useSyncState';
+import { WaitWave } from '@/ui/art/WaitWave';
 import { categoryFill, groundOf } from '@/ui/colour';
 import { BarButton } from '@/ui/glass/BarButton';
 import { FloatingBar } from '@/ui/glass/FloatingBar';
@@ -277,7 +277,7 @@ function CardBody({ opened, tree, tab, itemId }: BodyProps) {
           ),
           headerRight: () =>
             !large ? null : waits ? (
-              <ActivityIndicator accessibilityLabel={SENDING} color={colours.on} />
+              <WaitWave label={SENDING} colour={colours.on} />
             ) : (
               <HeaderButton
                 label={creating ? cardTexts.create : cardTexts.save}

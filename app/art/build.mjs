@@ -91,6 +91,8 @@ const story = read('story-thread.svg');
 const stroke = read('ink-stroke.svg');
 /** The stroke in the margin of what the user wrote. */
 const margin = read('margin-stroke.svg');
+/** The sign of a wait, on a whole screen, then in a line. */
+const waits = { 'wait-wave': 20, 'wait-wave-small': 10 };
 const patterns = SEEDS.map((seed, index) => {
   const svg = patternOf(seed);
   return { name: `art/pattern-${index + 1}.png`, svg, ...sized(svg, PATTERN.height, SOFT) };
@@ -124,6 +126,10 @@ const drawings = [
   { name: 'art/story-thread.png', svg: story, ...sized(story, 16) },
   { name: 'art/ink-stroke.png', svg: stroke, ...sized(stroke, 9) },
   { name: 'art/margin-stroke.png', svg: margin, ...sized(margin, 100) },
+  ...Object.entries(waits).map(([name, height]) => {
+    const svg = read(`${name}.svg`);
+    return { name: `art/${name}.png`, svg, ...sized(svg, height) };
+  }),
   ...patterns,
   ...icons,
   ...launch,

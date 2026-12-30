@@ -121,7 +121,7 @@ The rows left to buy SHALL be grouped under « Fruits et légumes », « Pain et
 - **THEN** they are « Fruits et légumes », « Épicerie », « Épicerie », « Fruits et légumes », « Épicerie », « Viandes et poissons » and « Épicerie »
 
 ### Requirement: A row is ticked and goes to the basket
-Pressing a row SHALL tick every line of it and move it to « Dans le panier · N », at the bottom, struck through; pressing it again SHALL bring it back under its aisle; a ticked row SHALL stay until « Retirer les cochés » removes them all, or « Vider la liste », after a confirmation, removes everything shown (RG-102, RG-109).
+Pressing a row SHALL tick every line of it and move it to « Dans le panier · N », at the bottom, its name struck by a stroke of ink drawn from its left; pressing it again SHALL bring it back under its aisle; a ticked row SHALL stay until « Retirer les cochés » removes them all, or « Vider la liste », after a confirmation, removes everything shown (RG-102, RG-109).
 
 #### Scenario: Ticking moves a row to the basket and back
 - **GIVEN** a list with oignon of two recipes
@@ -160,7 +160,7 @@ A long press on a row SHALL offer « Retirer », and « Voir la recette » for e
 - **THEN** Oignon offers the curry alone and « Retirer », and Café « Retirer » only
 
 ### Requirement: The list says what it is worth
-The list SHALL show the sync line when it has something to say, and how many changes wait for the network; empty, « Rien à acheter » with « Voir les recettes » when the copy holds a recipe; never received, « Liste pas encore reçue » instead, and lines can be typed all the same (RG-97, RG-102, RG-109).
+The list SHALL show the sync line when it has something to say, and how many changes wait for the network; empty, « Rien à acheter » on its sea, and under it « Voir les recettes » when the copy holds a recipe; never received, « Liste pas encore reçue » instead, with « Réessayer », and lines can be typed all the same (RG-97, RG-102, RG-109).
 
 #### Scenario: Changes that wait are counted
 - **GIVEN** a list and no network
@@ -180,7 +180,7 @@ The list SHALL show the sync line when it has something to say, and how many cha
 #### Scenario: A list up to date starts with its field
 - **GIVEN** a list received, up to date, without any change that waits
 - **WHEN** it is opened
-- **THEN** neither the state of the sync nor a count is shown, and no room is kept for them above the field
+- **THEN** neither the state of the sync nor a count is shown, and no room is kept for them between the sea and the field
 
 ### Requirement: The list takes the ingredients of the user
 The sheet that adds a recipe to the shopping list SHALL offer its ingredients as the user changed or added them, without the removed ones. A list already made SHALL change only when the recipe is added again (RG-109, RG-164).
@@ -227,3 +227,34 @@ A line in cups, ounces or pounds SHALL be shown, and added up, in its metric equ
 - **GIVEN** « 200 g » of farine ticked in the list, its recipe reanalysed with « 2 tasses »
 - **WHEN** its sheet is saved
 - **THEN** Farine is not ticked any more
+
+### Requirement: The sea of the list rises as things are taken
+The list SHALL open on a sea, under the sky of the hour, whose level is the share of its rows that are ticked. On the water SHALL be written how many are left, « à prendre », and for how many recipes when there are some; « Tout est pris » once all are ticked, « Rien à acheter » when the list is empty, « Liste pas encore reçue » when it was never received. A tick SHALL make the sea rise in 900 ms and the number roll, and taking it back SHALL make it go down, from where it is. Once all is taken, the mascot SHALL come out of the water. What is written SHALL be readable at 4.5:1 at every level, hour and text size. The level SHALL be there at once when the screen is drawn, and with reduced motion (RG-109, ADR-0051).
+
+#### Scenario: The sea rises with each thing taken
+- **GIVEN** a list of six rows of two recipes, none ticked
+- **WHEN** it is opened, then a row is pressed
+- **THEN** the water said « 6 à prendre » and « pour 2 recettes », then says « 5 à prendre », and its level goes up by a sixth of its way
+
+#### Scenario: The mascot comes out once all is taken
+- **GIVEN** a list of two rows, one ticked
+- **WHEN** the other is pressed, then pressed again
+- **THEN** « Tout est pris » is written and the mascot is out of the water, then « 1 à prendre » and it is under it again
+
+#### Scenario: A list half taken opens at its level
+- **GIVEN** a list of four rows, two ticked
+- **WHEN** it is opened
+- **THEN** the sea is halfway from its first image
+
+#### Scenario: The sea changes at once with reduced motion
+- **GIVEN** iOS set to reduce motion
+- **WHEN** a row is pressed
+- **THEN** the sea is at its new level at once, and the mascot, once all is taken, is simply there
+
+### Requirement: Each aisle has its look
+The title of an aisle SHALL have its own icon on its own colour, and the number of its rows; the icon SHALL be silent to VoiceOver.
+
+#### Scenario: An aisle is told by its icon
+- **GIVEN** a list with oignon and éponges
+- **WHEN** it is opened
+- **THEN** « Fruits et légumes » and « Maison » each have an icon of their own, and VoiceOver reads their titles alone

@@ -33,6 +33,9 @@ export const listTexts = {
   seeRecipe: 'Voir la recette',
   more: "Plus d'actions",
   empty: 'Vider la liste',
+  /** On the sea, after the number of rows left. */
+  toTake: 'à prendre',
+  allTaken: 'Tout est pris',
   nothing: 'Rien à acheter',
   nothingHint: 'Ouvre une recette, choisis les portions, puis « Ajouter à la liste de courses ».',
   seeRecipes: 'Voir les recettes',
@@ -69,6 +72,11 @@ export function shortTitle(title: string): string {
 /** « 2 changements à envoyer », beside the sync line. */
 export function waitingText(count: number): string {
   return `${count}${NO_BREAK_SPACE}${count < 2 ? 'changement' : 'changements'} à envoyer`;
+}
+
+/** « pour 2 recettes », under what is left to take. */
+export function forRecipesText(count: number): string {
+  return `pour ${count}${NO_BREAK_SPACE}${count < 2 ? 'recette' : 'recettes'}`;
 }
 
 export function basketTitle(count: number): string {

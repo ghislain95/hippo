@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { syncLineText } from '@/features/offline/syncLineText';
 import { useSyncState } from '@/features/offline/useSyncState';
+import { WaitWave } from '@/ui/art/WaitWave';
 import { FoldRows } from '@/ui/motion/FoldRows';
 import { ThemedText } from '@/ui/ThemedText';
 import type { ColorName } from '@/ui/theme/theme';
@@ -76,7 +77,7 @@ export function SyncLineOf({ kind, text }: SaidSync) {
   return (
     <View style={[styles.line, { gap: theme.spacing.sm }]} accessible accessibilityRole="text">
       {dot === undefined ? (
-        <ActivityIndicator size="small" color={theme.colors.textMuted} />
+        <WaitWave colour={theme.colors.textMuted} />
       ) : (
         <View
           style={{

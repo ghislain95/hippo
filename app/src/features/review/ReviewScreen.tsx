@@ -8,13 +8,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  StyleSheet,
-  View,
-  type ViewInstance,
-} from 'react-native';
+import { AccessibilityInfo, StyleSheet, View, type ViewInstance } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
 import { correctHref } from '@/features/classification';
@@ -27,6 +21,7 @@ import type { CategoryNode } from '@/features/offline/categoryTree';
 import type { ReviewEntry } from '@/features/offline/queries';
 import { usePassedCards } from '@/features/offline/usePassedCards';
 import { ON_WATER } from '@/features/today/scene/moments';
+import { WaitWave } from '@/ui/art/WaitWave';
 import { Button } from '@/ui/Button';
 import { HeaderButton } from '@/ui/HeaderButton';
 import { useBarTitles } from '@/ui/largeTitle';
@@ -301,10 +296,7 @@ export function ReviewScreen() {
     content = (
       <Message>
         <View style={[styles.loading, { padding: theme.spacing.xxl }]}>
-          <ActivityIndicator
-            accessibilityLabel="Chargement de la revue…"
-            color={theme.colors.textMuted}
-          />
+          <WaitWave size="large" label="Chargement de la revue…" colour={theme.colors.textMuted} />
         </View>
       </Message>
     );

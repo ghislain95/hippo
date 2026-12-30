@@ -9,6 +9,8 @@ import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
+import { StruckName } from './StruckName';
+
 type Props = {
   checked: boolean;
   name: string;
@@ -18,7 +20,7 @@ type Props = {
   detailLabel?: string;
   /** At the right; empty without any. */
   amount: string;
-  /** A row of the list: its amount stands out, and it is struck through once checked. */
+  /** A row of the list: its amount stands out, and its name is struck once checked. */
   listed?: boolean;
   /** The first row of its surface, without a line above it. */
   first: boolean;
@@ -49,7 +51,7 @@ export function CheckRow({
       <ThemedText
         weight={listed ? 'semibold' : 'regular'}
         color={struck || !listed ? 'textMuted' : 'text'}
-        style={[struck ? styles.struck : null, large ? null : styles.amount]}
+        style={large ? null : styles.amount}
       >
         {amount}
       </ThemedText>
@@ -83,12 +85,7 @@ export function CheckRow({
       >
         <CheckCircle checked={checked} />
         <View style={[styles.texts, { gap: theme.spacing.xxs }]}>
-          <ThemedText
-            color={struck ? 'textMuted' : 'text'}
-            style={struck ? styles.struck : undefined}
-          >
-            {name}
-          </ThemedText>
+          {listed ? <StruckName name={name} struck={checked} /> : <ThemedText>{name}</ThemedText>}
           {large ? amountText : null}
           {detail === '' ? null : (
             <ThemedText size="caption" color="textMuted">
@@ -115,8 +112,5 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     maxWidth: '45%',
     textAlign: 'right',
-  },
-  struck: {
-    textDecorationLine: 'line-through',
   },
 });
