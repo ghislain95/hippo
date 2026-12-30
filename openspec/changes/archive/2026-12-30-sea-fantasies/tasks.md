@@ -18,4 +18,4 @@ Each test is named after its scenario. On the Mac, one jest at a time through `h
 - [x] 3.1 The simulator, iPhone 18 Pro: light, dark, reduced motion, large text.
 - [x] 3.2 Documentation: `docs/spec-v1.md`, `docs/dev/conventions-app.md`, `app/art/README.md`, backlog.
 - [x] 3.3 `code-reviewer`, whole suite, `make check`, `/opsx:verify`.
-- [ ] 3.4 `/dod-check`, archive, post-archive.
+- [x] 3.4 `/dod-check`, archive, post-archive.
