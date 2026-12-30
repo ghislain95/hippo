@@ -11,6 +11,7 @@ import {
   type DismissedStory,
 } from '@/features/offline/useEditions';
 import { firstEditionDay } from '@/ui/dates';
+import { Fold } from '@/ui/motion/Fold';
 import { RowGroup } from '@/ui/RowGroup';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
@@ -42,8 +43,9 @@ export function DismissedWeek() {
   const now = useNow();
   const large = useAccessibilityTextSize();
   const { putBack } = useStoryMarks();
-  const dismissed = useDismissedStories(firstEditionDay(now)).value ?? [];
-  if (dismissed.length === 0) {
+  const dismissed = useDismissedStories(firstEditionDay(now)).value;
+  // Until the copy is read: what was dismissed then is simply there.
+  if (dismissed === undefined) {
     return null;
   }
 
@@ -59,45 +61,47 @@ export function DismissedWeek() {
   };
 
   return (
-    <RowGroup title={newsTexts.dismissedWeek}>
-      {dismissed.map((one) => {
-        const place = placeOf(one);
-        return (
-          <View
-            key={`${one.edition.date}-${one.story.id}`}
-            testID="dismissed-week-story"
-            style={[
-              // At the accessibility text sizes « Remettre » is under the texts, which need the whole line.
-              large ? styles.stacked : styles.row,
-              {
-                gap: large ? theme.spacing.xs : theme.spacing.md,
-                minHeight: theme.sizes.target,
-                paddingLeft: theme.spacing.lg,
-                paddingRight: large ? theme.spacing.lg : theme.spacing.sm,
-                paddingVertical: theme.spacing.xs,
-              },
-            ]}
-          >
+    <Fold testID="dismissed-week" open={dismissed.length > 0} gap={theme.spacing.lg}>
+      <RowGroup title={newsTexts.dismissedWeek}>
+        {dismissed.map((one) => {
+          const place = placeOf(one);
+          return (
             <View
-              testID="dismissed-week-text"
-              accessible
-              accessibilityLabel={`${one.story.title}, ${place}`}
-              style={[large ? null : styles.text, { gap: theme.spacing.xxs }]}
+              key={`${one.edition.date}-${one.story.id}`}
+              testID="dismissed-week-story"
+              style={[
+                // At the accessibility text sizes « Remettre » is under the texts, which need the whole line.
+                large ? styles.stacked : styles.row,
+                {
+                  gap: large ? theme.spacing.xs : theme.spacing.md,
+                  minHeight: theme.sizes.target,
+                  paddingLeft: theme.spacing.lg,
+                  paddingRight: large ? theme.spacing.lg : theme.spacing.sm,
+                  paddingVertical: theme.spacing.xs,
+                },
+              ]}
             >
-              <ThemedText>{one.story.title}</ThemedText>
-              <ThemedText size="caption" color="textMuted">
-                {place}
-              </ThemedText>
+              <View
+                testID="dismissed-week-text"
+                accessible
+                accessibilityLabel={`${one.story.title}, ${place}`}
+                style={[large ? null : styles.text, { gap: theme.spacing.xxs }]}
+              >
+                <ThemedText>{one.story.title}</ThemedText>
+                <ThemedText size="caption" color="textMuted">
+                  {place}
+                </ThemedText>
+              </View>
+              <RowAction
+                label={dismissedTexts.putBack}
+                accessibilityLabel={controlLabel(dismissedTexts.putBack, one.story)}
+                onPress={() => remettre(one)}
+              />
             </View>
-            <RowAction
-              label={dismissedTexts.putBack}
-              accessibilityLabel={controlLabel(dismissedTexts.putBack, one.story)}
-              onPress={() => remettre(one)}
-            />
-          </View>
-        );
-      })}
-    </RowGroup>
+          );
+        })}
+      </RowGroup>
+    </Fold>
   );
 }
 

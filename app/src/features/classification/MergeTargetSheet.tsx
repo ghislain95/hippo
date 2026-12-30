@@ -10,6 +10,7 @@ import { FormSection } from '@/ui/FormSection';
 import { CategoryIcon } from '@/ui/CategoryIcon';
 import { ChoiceRow } from '@/ui/ChoiceRow';
 import { HeaderButton } from '@/ui/HeaderButton';
+import { Fold } from '@/ui/motion/Fold';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -217,7 +218,9 @@ export function MergeTargetSheet({ kind, id }: Props) {
               : alertOf({ kind: 'gone' }, kind)?.title}
           </ThemedText>
         ) : null}
-        <WritePending pending={writes.pending} />
+        <Fold open={writes.pending} gap={theme.spacing.lg}>
+          <WritePending pending={writes.pending} />
+        </Fold>
         {source === null ? null : (
           <>
             {source.line === undefined ? null : (

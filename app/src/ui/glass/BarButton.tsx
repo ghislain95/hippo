@@ -1,6 +1,7 @@
-import { StyleSheet, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { Icon, type IconName } from '@/ui/Icon';
+import { Turned } from '@/ui/motion/Turned';
 import { ThemedText } from '@/ui/ThemedText';
 import { themeFor } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -40,7 +41,8 @@ export function BarButton({
   alone = false,
   wordless = false,
   disabled = false,
-  accessibilityLabel = wordless ? label : undefined,
+  // Said, not read from what is written: that is there twice while it turns.
+  accessibilityLabel = label,
   ground,
   onPress,
   onLayout,
@@ -58,19 +60,22 @@ export function BarButton({
       onLayout={onLayout}
       style={[styles.button, even ? styles.even : null]}
       contentStyle={{
-        gap: theme.spacing.sm,
         // On two lines, its icon and its text would reach the round ends of the pill; beside another
         // button, the text needs the room.
         paddingHorizontal: alone ? theme.spacing.lg : theme.spacing.sm,
         paddingVertical: theme.spacing.xs,
       }}
     >
-      <Icon name={icon} size="callout" weight="semibold" tintColor={colour} />
-      {wordless ? null : (
-        <ThemedText size="callout" weight="semibold" style={[styles.label, { color: colour }]}>
-          {label}
-        </ThemedText>
-      )}
+      <Turned face={`${icon} ${label} ${disabled}`} style={styles.content}>
+        <View style={[styles.row, { gap: theme.spacing.sm }]}>
+          <Icon name={icon} size="callout" weight="semibold" tintColor={colour} />
+          {wordless ? null : (
+            <ThemedText size="callout" weight="semibold" style={[styles.label, { color: colour }]}>
+              {label}
+            </ThemedText>
+          )}
+        </View>
+      </Turned>
     </BarControl>
   );
 }
@@ -82,6 +87,15 @@ const styles = StyleSheet.create({
   },
   even: {
     flexBasis: 0,
+  },
+  content: {
+    alignItems: 'center',
+    flexShrink: 1,
+    justifyContent: 'center',
+  },
+  row: {
+    alignItems: 'center',
+    flexDirection: 'row',
   },
   label: {
     flexShrink: 1,

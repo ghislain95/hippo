@@ -4,6 +4,7 @@ import type { ScrollViewInstance } from 'react-native';
 
 import { ToSendBlock } from '@/features/capture/ToSendBlock';
 import { EditionBlock } from '@/features/edition/EditionBlock';
+import { PartFold } from '@/features/edition/PartFold';
 import { isToRead } from '@/features/edition/stories';
 import { CopyGate } from '@/features/offline/CopyGate';
 import type { LibraryEntry } from '@/features/offline/queries';
@@ -17,11 +18,13 @@ import { StrokeScope } from '@/ui/art/InkStroke';
 import { ThreadGap, ThreadScope } from '@/ui/art/InkThread';
 import { formatToday, parisTime } from '@/ui/dates';
 import { ElasticPage, ElasticReveal } from '@/ui/motion/ElasticReveal';
+import { Fold } from '@/ui/motion/Fold';
 import { RevealScope } from '@/ui/motion/Reveal';
 import { Screen } from '@/ui/Screen';
 import { ScrollToTop } from '@/ui/ScrollToTop';
 import { StateMessage } from '@/ui/StateMessage';
 import { useAccessibilityTextSize } from '@/ui/textScale';
+import { useTheme } from '@/ui/theme/useTheme';
 import { useBring } from '@/ui/useBring';
 import { useNow } from '@/ui/useNow';
 import { useStillWhileOpening } from '@/ui/useStillWhileOpening';
@@ -39,6 +42,9 @@ import { useToday } from './useToday';
 
 const NONE: LibraryEntry[] = [];
 
+/** How far the shadow of a row goes (points). */
+const SHADOW = 16;
+
 /**
  * Aujourd'hui, the screen the app opens on. Its scene says the review of the night when one waits
  * (RG-70); then come the captures to send (RG-06), the morning edition (RG-122), what there is to
@@ -51,6 +57,7 @@ const NONE: LibraryEntry[] = [];
  * at its top once the scene is passed.
  */
 export function TodayScreen() {
+  const theme = useTheme();
   const now = useNow();
   // An item and an event are read before what they open covers the page: a card would go, and the line
   // of the event turn grey, as they grow.
@@ -77,6 +84,15 @@ export function TodayScreen() {
     setBack(({ times }) => ({ times: times + 1, animated: false }));
   }, [settle]);
 
+  const nothing = useNothing({
+    toRead:
+      today.value?.resume != null ||
+      (today.value?.reading ?? NONE).length > 0 ||
+      isToRead(editions.value?.edition ?? null),
+    // Before the first copy, all is empty and nothing is known.
+    known: gate === 'content' && today.settled && (editions.answered || editions.unavailable),
+  });
+
   return (
     <RevealScope value={reveals}>
       <ThreadScope value={thread}>
@@ -97,9 +113,9 @@ export function TodayScreen() {
                   scroll={scene}
                 />
                 <SyncLine />
-                {stats?.budget_reached ? (
+                <Fold open={stats?.budget_reached === true} gap={theme.spacing.lg} bleed={SHADOW}>
                   <BudgetAlert onPress={() => router.navigate('/settings')} />
-                ) : null}
+                </Fold>
                 {/* Outside the gate: a capture made before the first sync is shown too. */}
                 <ToSendBlock />
                 {gate !== 'content' ? (
@@ -130,19 +146,17 @@ export function TodayScreen() {
                         </ElasticReveal>
                       </>
                     ) : null}
-                    {today.settled &&
-                    !today.value?.resume &&
-                    !today.value?.reading.length &&
-                    (editions.answered || editions.unavailable) &&
-                    !isToRead(editions.value?.edition ?? null) ? (
-                      <ElasticReveal testID="today-empty" enters={false} onlyDown>
-                        <StateMessage
-                          icon="checkmark"
-                          title="Rien à lire"
-                          text={CAPTURE_EXPLANATION}
-                        />
-                      </ElasticReveal>
-                    ) : null}
+                    {nothing === null ? null : (
+                      <PartFold testID="nothing-to-read" open={nothing} gap={theme.spacing.lg}>
+                        <ElasticReveal testID="today-empty" enters={false} onlyDown>
+                          <StateMessage
+                            icon="checkmark"
+                            title="Rien à lire"
+                            text={CAPTURE_EXPLANATION}
+                          />
+                        </ElasticReveal>
+                      </PartFold>
+                    )}
                   </>
                 )}
               </Screen>
@@ -154,4 +168,17 @@ export function TodayScreen() {
       </ThreadScope>
     </RevealScope>
   );
+}
+
+/**
+ * Whether there is nothing to read; null until it is known. While the copy is read again, the answer before
+ * stays, or its message would leave and come back at each sync.
+ */
+function useNothing({ toRead, known }: { toRead: boolean; known: boolean }): boolean | null {
+  const [before, setBefore] = useState<boolean | null>(null);
+  const nothing = toRead ? false : known ? true : before;
+  if (nothing !== before) {
+    setBefore(nothing);
+  }
+  return nothing;
 }

@@ -1,7 +1,7 @@
 import { aCategory } from '@/features/offline/__fixtures__/builders';
 import { categoryTree } from '@/features/offline/categoryTree';
 
-import { shownRows } from './shownRows';
+import { branchesOf, shownRows, type Branch } from './shownRows';
 import { categoryKey } from './useUnfolded';
 
 // Tech > Dev > Java & Spring, and Maison.
@@ -35,5 +35,20 @@ describe('shownRows', () => {
 
   test('one without subcategory is never unfolded', () => {
     expect(shown(4)).toEqual(['Maison', 'Tech']);
+  });
+});
+
+describe('branchesOf', () => {
+  const told = (branches: Branch[]): unknown[] =>
+    branches.map(({ row, under }) =>
+      under === null ? row.category.name : [row.category.name, ...told(under)],
+    );
+  const branches = (...unfolded: number[]) =>
+    told(branchesOf(shownRows(tree, new Set(unfolded.map(categoryKey)))));
+
+  test('each row holds those shown under it; one that holds none cannot be unfolded', () => {
+    expect(branches()).toEqual(['Maison', ['Tech']]);
+    expect(branches(1)).toEqual(['Maison', ['Tech', ['Dev']]]);
+    expect(branches(1, 2)).toEqual(['Maison', ['Tech', ['Dev', 'Java & Spring']]]);
   });
 });

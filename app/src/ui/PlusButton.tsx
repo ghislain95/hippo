@@ -2,6 +2,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Icon } from './Icon';
 import { Pressable } from './motion/Pressable';
+import { Turned } from './motion/Turned';
 import { useTheme } from './theme/useTheme';
 
 type Props = {
@@ -32,20 +33,22 @@ export function PlusButton({ label, onPress, disabled = false }: Props) {
         },
       ]}
     >
-      <View
-        testID="plus-disc"
-        style={{
-          padding: theme.spacing.sm,
-          borderRadius: theme.radius.pill,
-          backgroundColor: disabled ? theme.colors.border : theme.colors.action,
-        }}
-      >
-        <Icon
-          name="plus"
-          size="callout"
-          tintColor={disabled ? theme.colors.textMuted : theme.onAction}
-        />
-      </View>
+      <Turned face={disabled} solid>
+        <View
+          testID="plus-disc"
+          style={{
+            padding: theme.spacing.sm,
+            borderRadius: theme.radius.pill,
+            backgroundColor: disabled ? theme.colors.border : theme.colors.action,
+          }}
+        >
+          <Icon
+            name="plus"
+            size="callout"
+            tintColor={disabled ? theme.colors.textMuted : theme.onAction}
+          />
+        </View>
+      </Turned>
     </Pressable>
   );
 }

@@ -1,6 +1,7 @@
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { Badge } from '@/ui/Badge';
+import { Fold } from '@/ui/motion/Fold';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -61,11 +62,13 @@ export function RowTexts({
           {caption}
         </ThemedText>
       )}
-      {state === null ? null : (
-        <ThemedText size="caption" color={alert ? 'warning' : 'textMuted'}>
-          {state}
-        </ThemedText>
-      )}
+      <Fold open={state !== null} gap={theme.spacing.xxs}>
+        {state === null ? null : (
+          <ThemedText size="caption" color={alert ? 'warning' : 'textMuted'}>
+            {state}
+          </ThemedText>
+        )}
+      </Fold>
     </View>
   );
 }

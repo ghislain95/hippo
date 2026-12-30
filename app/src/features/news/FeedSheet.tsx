@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Keyboard, TextInput, View } from 'react-native';
 
 import { HeaderButton } from '@/ui/HeaderButton';
+import { FoldRows } from '@/ui/motion/FoldRows';
 import { RowGroup } from '@/ui/RowGroup';
 import { SheetScroll } from '@/ui/SheetScroll';
 import { ThemedText } from '@/ui/ThemedText';
@@ -73,6 +74,8 @@ function Search({ mode, choices, editable }: BodyProps) {
   /** What was found is being added: it is of the address written. */
   const [sending, setSending] = useState(false);
   const [stopped, setStopped] = useState(false);
+  /** Its answer is a new one, even when the one before still folds: VoiceOver goes to it. */
+  const [looks, setLooks] = useState(0);
   // « Arrêter la recherche » is gone once pressed.
   const again = useFocusWhen(stopped);
   const isSearching = search.kind === 'searching';
@@ -86,6 +89,7 @@ function Search({ mode, choices, editable }: BodyProps) {
       // What is found is under the keyboard otherwise.
       Keyboard.dismiss();
       setStopped(false);
+      setLooks((count) => count + 1);
       void look(address.trim());
     }
   };
@@ -129,37 +133,41 @@ function Search({ mode, choices, editable }: BodyProps) {
           onPress={start}
         />
       </RowGroup>
-      {isSearching ? (
-        <RowGroup>
-          <View style={{ gap: theme.spacing.md, padding: theme.spacing.lg }}>
-            <ActivityIndicator color={theme.colors.textMuted} />
-            <ThemedText size="callout" color="textMuted">
-              {sheetTexts.searching}
-            </ThemedText>
+      {/* One at a time under the field: the one that comes unfolds as the one before folds. */}
+      <FoldRows gap={theme.spacing.lg}>
+        {isSearching ? (
+          <RowGroup key={`searching:${looks}`}>
+            <View style={{ gap: theme.spacing.md, padding: theme.spacing.lg }}>
+              <ActivityIndicator color={theme.colors.textMuted} />
+              <ThemedText size="callout" color="textMuted">
+                {sheetTexts.searching}
+              </ThemedText>
+            </View>
+            <ActionRow
+              label={sheetTexts.stopSearch}
+              onPress={() => {
+                stop();
+                setStopped(true);
+              }}
+            />
+          </RowGroup>
+        ) : search.kind === 'failed' ? (
+          <ResultCard key={`failed:${looks}`} {...lookupFailure(search.outcome)} />
+        ) : search.kind === 'found' ? (
+          <View key={`found:${looks}`} style={{ gap: theme.spacing.lg }}>
+            <FoundSource
+              mode={mode}
+              choices={choices}
+              editable={editable}
+              found={search.feed}
+              sending={sending}
+              onSending={setSending}
+            />
           </View>
-          <ActionRow
-            label={sheetTexts.stopSearch}
-            onPress={() => {
-              stop();
-              setStopped(true);
-            }}
-          />
-        </RowGroup>
-      ) : null}
-      {search.kind === 'failed' ? <ResultCard {...lookupFailure(search.outcome)} /> : null}
-      {search.kind === 'found' ? (
-        <FoundSource
-          mode={mode}
-          choices={choices}
-          editable={editable}
-          found={search.feed}
-          sending={sending}
-          onSending={setSending}
-        />
-      ) : null}
-      {topic !== null && search.kind === 'idle' && address === '' ? (
-        <OtherSources choices={choices} topic={topic} editable={editable} />
-      ) : null}
+        ) : topic !== null && address === '' ? (
+          <OtherSources key="others" choices={choices} topic={topic} editable={editable} />
+        ) : null}
+      </FoldRows>
     </>
   );
 }

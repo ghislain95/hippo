@@ -1,8 +1,11 @@
 import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { Icon, type IconName } from '@/ui/Icon';
+import { transitionOf } from '@/ui/motion/movements';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import { useReducedMotion } from '@/ui/useReducedMotion';
 
 type Props = {
   icon: IconName;
@@ -15,10 +18,13 @@ type Props = {
   hint?: string;
 };
 
+const transition = transitionOf('turn', 'opacity');
+
 /** A row of Réglages that does something: its icon, or a wheel while it runs, then its words. */
 export function SettingsAction({ icon, label, onPress, busy, disabled, hint }: Props) {
   const theme = useTheme();
   const { fontScale } = useWindowDimensions();
+  const reducedMotion = useReducedMotion();
   const colour = disabled ? 'textMuted' : 'accent';
   return (
     <Pressable
@@ -43,11 +49,17 @@ export function SettingsAction({ icon, label, onPress, busy, disabled, hint }: P
         testID="action-icon"
         style={[styles.icon, { width: theme.textSizes.subheading * fontScale }]}
       >
-        {busy ? (
-          <ActivityIndicator testID="action-wheel" color={theme.colors.textMuted} />
-        ) : (
+        <Animated.View
+          testID="action-symbol"
+          style={[{ opacity: busy ? 0 : 1 }, reducedMotion ? null : transition]}
+        >
           <Icon name={icon} size="body" color={colour} />
-        )}
+        </Animated.View>
+        {busy ? (
+          <View style={styles.wheel}>
+            <ActivityIndicator testID="action-wheel" color={theme.colors.textMuted} />
+          </View>
+        ) : null}
       </View>
       <ThemedText color={colour} style={styles.label}>
         {label}
@@ -59,6 +71,11 @@ export function SettingsAction({ icon, label, onPress, busy, disabled, hint }: P
 const styles = StyleSheet.create({
   icon: {
     alignItems: 'center',
+  },
+  wheel: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   label: {
     flexShrink: 1,

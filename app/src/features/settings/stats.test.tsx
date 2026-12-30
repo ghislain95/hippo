@@ -43,14 +43,9 @@ async function showSettings(stats: StatsAnswer, options: AppOptions = {}): Promi
 /** What VoiceOver reads of the cost row: the cost and the gauge. */
 const costRow = () => settings().getByLabelText(/^Coût du mois : /);
 
-/** The width of the gauge's fill, as drawn. */
-function gaugeFill(): unknown {
-  const fills = costRow().queryAll(
-    (node) =>
-      node.type === 'View' && typeof StyleSheet.flatten(node.props.style)?.width === 'string',
-  );
-  return fills.map((node) => StyleSheet.flatten(node.props.style).width);
-}
+/** How much of the gauge is filled, as drawn. */
+const gaugeFill = (): unknown =>
+  StyleSheet.flatten(within(costRow()).getByTestId('progress-fill').props.style).transform;
 
 const ALERT_TITLE = 'Budget du mois atteint';
 
@@ -63,7 +58,7 @@ describe('Réglages shows the nightly queue and the cost of the month', () => {
     expect(settings().getByText('7 éléments')).toBeVisible();
     expect(settings().getByText('1,24 $ sur 5 $')).toBeVisible();
     expect(costRow().props.accessibilityLabel).toBe('Coût du mois : 1,24 $ sur 5 $, 25 %');
-    expect(gaugeFill()).toEqual(['25%']);
+    expect(gaugeFill()).toEqual([{ scaleX: 0.25 }]);
   });
 
   test('One item in the queue', async () => {
@@ -93,7 +88,7 @@ describe('Réglages shows the nightly queue and the cost of the month', () => {
 
     expect(settings().getByText('5,02 $ sur 5 $')).toBeVisible();
     expect(costRow().props.accessibilityLabel).toBe('Coût du mois : 5,02 $ sur 5 $, 100 %');
-    expect(gaugeFill()).toEqual(['100%']);
+    expect(gaugeFill()).toEqual([{ scaleX: 1 }]);
   });
 });
 

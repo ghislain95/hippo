@@ -633,7 +633,7 @@ describe('Choosing a section takes the fiche there', () => {
     await app.syncs({ items: [again] });
     expect(titles()).toEqual(['Début de la fiche', 'Contexte', 'Mesures', 'Suite']);
     // Pressed as the sync was coming: the line of the fiche that is gone.
-    expect(before.parent).toBeNull();
+    expect(before).not.toBeOnTheScreen();
     await press(screen.getByRole('button', { name: 'OK' }));
     await settle();
 

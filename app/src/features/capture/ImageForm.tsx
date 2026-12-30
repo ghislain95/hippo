@@ -2,6 +2,8 @@ import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-nat
 
 import { Button } from '@/ui/Button';
 import { FormSection } from '@/ui/FormSection';
+import { Fold } from '@/ui/motion/Fold';
+import { FoldRows } from '@/ui/motion/FoldRows';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -40,30 +42,44 @@ export function ImageForm({
   return (
     <FormSection error={noteError}>
       <View style={{ padding: theme.spacing.lg, gap: theme.spacing.sm }}>
-        {choosing ? (
-          <View style={[styles.choosing, { gap: theme.spacing.sm, minHeight: theme.sizes.target }]}>
-            <ActivityIndicator accessible={false} color={theme.colors.textMuted} />
-            <ThemedText size="callout" color="textMuted" style={styles.choosingText}>
-              {captureTexts.choosing}
-            </ThemedText>
-          </View>
-        ) : photo.kind === 'chosen' ? (
-          <ChosenPhoto photo={photo} error={photoError} onChoose={onChoose} disabled={disabled} />
-        ) : (
-          <>
-            {photoError === null ? null : (
-              <ThemedText size="callout" color="danger">
-                {photoError}
+        {/* One at a time: the one that comes unfolds as the one before folds. */}
+        <FoldRows gap={theme.spacing.sm}>
+          {choosing ? (
+            <View
+              key="choosing"
+              style={[styles.choosing, { gap: theme.spacing.sm, minHeight: theme.sizes.target }]}
+            >
+              <ActivityIndicator accessible={false} color={theme.colors.textMuted} />
+              <ThemedText size="callout" color="textMuted" style={styles.choosingText}>
+                {captureTexts.choosing}
               </ThemedText>
-            )}
-            <Button
-              label={captureTexts.choosePhoto}
-              kind="secondary"
+            </View>
+          ) : photo.kind === 'chosen' ? (
+            <ChosenPhoto
+              key="chosen"
+              photo={photo}
+              error={photoError}
+              onChoose={onChoose}
               disabled={disabled}
-              onPress={onChoose}
             />
-          </>
-        )}
+          ) : (
+            <View key="none" style={{ gap: theme.spacing.sm }}>
+              <Fold open={photoError !== null} gap={theme.spacing.sm}>
+                {photoError === null ? null : (
+                  <ThemedText size="callout" color="danger">
+                    {photoError}
+                  </ThemedText>
+                )}
+              </Fold>
+              <Button
+                label={captureTexts.choosePhoto}
+                kind="secondary"
+                disabled={disabled}
+                onPress={onChoose}
+              />
+            </View>
+          )}
+        </FoldRows>
       </View>
       <CaptureNoteField
         value={note}

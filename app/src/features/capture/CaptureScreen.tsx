@@ -1,6 +1,6 @@
 import { Stack, usePreventRemove } from 'expo-router';
 import { useReducer, useRef, useState, type ComponentRef } from 'react';
-import { Alert, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Alert, Keyboard, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
 import { useCloseSheet } from '@/features/classification/useCloseSheet';
 import { useCaptureActions } from '@/features/offline/useCaptures';
@@ -23,6 +23,7 @@ import {
   type CaptureForm,
   type CaptureFormAction,
 } from './captureForm';
+import { FormSwap } from './FormSwap';
 import { ImageForm } from './ImageForm';
 import { kindIcons } from './kindIcons';
 import { LinkForm } from './LinkForm';
@@ -126,6 +127,10 @@ export function CaptureScreen() {
     if (saving.current) {
       return;
     }
+    if (kind === 'image') {
+      // No field of it takes the keyboard from the one that leaves, which would still be typed in.
+      Keyboard.dismiss();
+    }
     dispatch({ type: 'kind', kind });
     if (kind === 'image' && form.photo.kind !== 'chosen') {
       choosePhoto();
@@ -182,41 +187,43 @@ export function CaptureScreen() {
             />
           </View>
         </FormSection>
-        {form.kind === 'link' ? (
-          <LinkForm
-            url={form.url}
-            onChangeUrl={(text) => change({ type: 'typed', field: 'url', text })}
-            urlError={contentError}
-            note={form.linkNote}
-            onChangeNote={(text) => change({ type: 'typed', field: 'linkNote', text })}
-            noteError={noteError}
-            starters={!form.isPrivate}
-            disabled={keeping}
-          />
-        ) : form.kind === 'note' ? (
-          <NoteForm
-            note={form.note}
-            onChangeNote={(text) => change({ type: 'typed', field: 'note', text })}
-            error={noteError}
-            disabled={keeping}
-          />
-        ) : (
-          <ImageForm
-            photo={form.photo}
-            choosing={form.choosing}
-            onChoose={() => {
-              if (!saving.current) {
-                choosePhoto();
-              }
-            }}
-            photoError={contentError}
-            note={form.imageNote}
-            onChangeNote={(text) => change({ type: 'typed', field: 'imageNote', text })}
-            noteError={noteError}
-            starters={!form.isPrivate}
-            disabled={keeping}
-          />
-        )}
+        <FormSwap kind={form.kind} gap={theme.spacing.md}>
+          {form.kind === 'link' ? (
+            <LinkForm
+              url={form.url}
+              onChangeUrl={(text) => change({ type: 'typed', field: 'url', text })}
+              urlError={contentError}
+              note={form.linkNote}
+              onChangeNote={(text) => change({ type: 'typed', field: 'linkNote', text })}
+              noteError={noteError}
+              starters={!form.isPrivate}
+              disabled={keeping}
+            />
+          ) : form.kind === 'note' ? (
+            <NoteForm
+              note={form.note}
+              onChangeNote={(text) => change({ type: 'typed', field: 'note', text })}
+              error={noteError}
+              disabled={keeping}
+            />
+          ) : (
+            <ImageForm
+              photo={form.photo}
+              choosing={form.choosing}
+              onChoose={() => {
+                if (!saving.current) {
+                  choosePhoto();
+                }
+              }}
+              photoError={contentError}
+              note={form.imageNote}
+              onChangeNote={(text) => change({ type: 'typed', field: 'imageNote', text })}
+              noteError={noteError}
+              starters={!form.isPrivate}
+              disabled={keeping}
+            />
+          )}
+        </FormSwap>
         <FormSection footnote={captureTexts.privateNote}>
           <View
             style={[
@@ -238,6 +245,7 @@ export function CaptureScreen() {
               accessibilityRole="switch"
               accessibilityLabel={captureTexts.private}
               value={form.isPrivate}
+              trackColor={{ true: theme.colors.accent }}
               disabled={keeping}
               onValueChange={(isPrivate) => change({ type: 'private', isPrivate })}
             />

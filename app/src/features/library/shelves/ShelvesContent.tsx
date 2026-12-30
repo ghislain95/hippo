@@ -25,6 +25,7 @@ import { leftToBuy, listTexts } from '@/features/shopping/texts';
 import type { MenuAction } from '@/ui/ContextMenu';
 import { Icon } from '@/ui/Icon';
 import { itemCount } from '@/ui/itemCount';
+import { Fold } from '@/ui/motion/Fold';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
@@ -55,6 +56,8 @@ type Props = {
   onOpen: (scope: ListScope) => void;
   /** The category just created, and where it is told. */
   landing: ReturnType<typeof useLandingPlace>;
+  /** Between two blocks of the page. */
+  gap: number;
 };
 
 /** « 1 type », « 7 types »: read by VoiceOver, the number alone is drawn. */
@@ -96,6 +99,7 @@ export function ShelvesContent({
   onSeaRead,
   onOpen,
   landing,
+  gap,
 }: Props) {
   const reducedMotion = useReducedMotion();
   const router = useRouter();
@@ -108,7 +112,7 @@ export function ShelvesContent({
   const { tree: categories, awaited } = useAwaitedCategories(shelves.categories);
   const headingPlace = useRef<ViewInstance>(null);
   const headingTitle = useRef<TextInstance>(null);
-  const { unfolded, toggle, foldCategories } = folding;
+  const { unfolded, still, toggle, foldCategories } = folding;
   const carried = tags.filter((tag) => tag.item_count > 0);
 
   const rows = shownRows(categories, unfolded);
@@ -186,19 +190,25 @@ export function ShelvesContent({
           columns={columnsFor(width, fontScale)}
           gestures={gestures}
           reducedMotion={reducedMotion}
+          still={still}
         />
       ) : (
         <ShelfPart>
           <ShelfSection heading={heading}>
-            <CategoryRows rows={rows} gestures={gestures} reducedMotion={reducedMotion} />
+            <CategoryRows
+              rows={rows}
+              gestures={gestures}
+              reducedMotion={reducedMotion}
+              still={still}
+            />
           </ShelfSection>
         </ShelfPart>
       )}
-      {rows.some((row) => row.unfolded) ? (
+      <Fold testID="fold-all" open={rows.some((row) => row.unfolded)} still={still} gap={gap}>
         <ShelfPart>
           <FoldAll heading={headingPlace} title={headingTitle} onFold={foldCategories} />
         </ShelfPart>
-      ) : null}
+      </Fold>
       {types.length + carried.length === 0 ? null : (
         <ShelfPart>
           <ShelfSection>
@@ -214,13 +224,13 @@ export function ShelvesContent({
                   onPress={() => toggle('types')}
                   onNew={actions.newType}
                 />
-                {typesUnfolded ? (
+                <Fold testID="types-fold" open={typesUnfolded}>
                   <TypeList
                     types={types}
                     actionsOf={(type) => menuOf(actions.typeActions(type, types))}
                     onOpen={({ key, name }) => onOpen({ kind: 'type', id: key, name })}
                   />
-                ) : null}
+                </Fold>
               </>
             )}
             {carried.length === 0 ? null : (
@@ -234,13 +244,13 @@ export function ShelvesContent({
                   reducedMotion={reducedMotion}
                   onPress={() => toggle('tags')}
                 />
-                {tagsUnfolded ? (
+                <Fold testID="tags-fold" open={tagsUnfolded}>
                   <TagList
                     tags={carried}
                     actionsOf={(tag) => menuOf(actions.tagActions(tag, tags))}
                     onOpen={({ id, name }) => onOpen({ kind: 'tag', id, name })}
                   />
-                ) : null}
+                </Fold>
               </>
             )}
           </ShelfSection>

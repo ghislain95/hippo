@@ -120,7 +120,7 @@ function Touched({ passages, row, look }: TouchedProps) {
           onPress={raise}
         />
       )}
-      {row.annotation === null ? null : <PassageNote passages={passages} row={row.annotation} />}
+      <PassageNote passages={passages} row={row.annotation} />
     </>
   );
 }

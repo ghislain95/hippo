@@ -15,6 +15,7 @@ import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { REST_MS } from './CardButtons';
+import { ClosingRoom } from './ClosingRoom';
 import { ReadingPile } from './ReadingPile';
 import { useReadingPile, type ReadingPileState } from './useReadingPile';
 
@@ -41,46 +42,53 @@ export function ReadingBlock({ entries, total, position }: Props) {
   const gestures = useGestures('item').value ?? DEFAULT_GESTURES.item;
   const pile = useReadingPile(entries);
   const { rests, rest } = useRest(pile, entries);
+  const [height, setHeight] = useState<number | null>(null);
 
-  return entries.length === 0 ? null : (
+  return (
     <>
-      <ThreadGap gap="lg" />
-      <RevealColumn
-        testID="today-reading"
-        // A touch then goes to the screen behind, which still scrolls. Always a view for iOS, which
-        // would otherwise make it and take it away each time.
-        pointerEvents={rests ? 'none' : 'auto'}
-        collapsable={false}
-        style={{ gap: theme.spacing.md }}
-      >
-        <ElasticReveal
-          testID="reading-head"
-          style={[styles.header, { columnGap: theme.spacing.md }]}
-        >
-          {/* As much above the title as its stroke takes under it: « Tout voir » stays level with it. */}
-          <View style={{ paddingTop: STROKE_ROOM }}>
-            <View accessible accessibilityRole="header" accessibilityLabel={TITLE}>
-              <Title size="subheading" rises="part">
-                {TITLE}
-              </Title>
-            </View>
-            <InkStroke />
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => openLibrary({ kind: 'toRead' })}
-            style={({ pressed }) => [
-              styles.all,
-              { minHeight: theme.sizes.target, opacity: pressed ? 0.6 : 1 },
-            ]}
+      {entries.length === 0 ? null : (
+        <>
+          <ThreadGap gap="lg" />
+          <RevealColumn
+            testID="today-reading"
+            onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}
+            // A touch then goes to the screen behind, which still scrolls. Always a view for iOS, which
+            // would otherwise make it and take it away each time.
+            pointerEvents={rests ? 'none' : 'auto'}
+            collapsable={false}
+            style={{ gap: theme.spacing.md }}
           >
-            <ThemedText size="callout" color="accent">
-              {`Tout voir (${total})`}
-            </ThemedText>
-          </Pressable>
-        </ElasticReveal>
-        <ReadingPile pile={pile} gestures={gestures} position={position} onButton={rest} />
-      </RevealColumn>
+            <ElasticReveal
+              testID="reading-head"
+              style={[styles.header, { columnGap: theme.spacing.md }]}
+            >
+              {/* As much above the title as its stroke takes under it: « Tout voir » stays level with it. */}
+              <View style={{ paddingTop: STROKE_ROOM }}>
+                <View accessible accessibilityRole="header" accessibilityLabel={TITLE}>
+                  <Title size="subheading" rises="part">
+                    {TITLE}
+                  </Title>
+                </View>
+                <InkStroke />
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => openLibrary({ kind: 'toRead' })}
+                style={({ pressed }) => [
+                  styles.all,
+                  { minHeight: theme.sizes.target, opacity: pressed ? 0.6 : 1 },
+                ]}
+              >
+                <ThemedText size="callout" color="accent">
+                  {`Tout voir (${total})`}
+                </ThemedText>
+              </Pressable>
+            </ElasticReveal>
+            <ReadingPile pile={pile} gestures={gestures} position={position} onButton={rest} />
+          </RevealColumn>
+        </>
+      )}
+      <ClosingRoom there={entries.length > 0} height={height} />
     </>
   );
 }

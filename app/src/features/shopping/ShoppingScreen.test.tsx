@@ -161,6 +161,72 @@ describe('A row is ticked and goes to the basket', () => {
     expect(announced()).toEqual(['Oignon, dans le panier', 'Oignon, à acheter']);
   });
 
+  test('A row just ticked is struck where it is, while the count and VoiceOver say it, then goes', async () => {
+    await openList(
+      ['café', 'riz', 'pâtes'].map((name) => aShoppingLine(name, { ticked: name === 'café' })),
+    );
+    jest.mocked(AccessibilityInfo.announceForAccessibility).mockClear();
+    const labels = () =>
+      list()
+        .getAllByRole('checkbox')
+        .map(({ props }) => String(props.accessibilityLabel).split(',')[0]);
+    expect(labels()).toEqual(['Riz', 'Pâtes', 'Café']);
+
+    await press(row('Riz'));
+
+    expect(labels()).toEqual(['Riz', 'Pâtes', 'Café']);
+    expect(row('Riz')).toBeChecked();
+    expect(styleOf(within(row('Riz')).getByText('Riz')).textDecorationLine).toBe('line-through');
+    expect(texts()).toContain('Dans le panier · 2');
+    expect(announced()).toEqual(['Riz, dans le panier']);
+
+    await settle();
+    expect(labels()).toEqual(['Pâtes', 'Café', 'Riz']);
+  });
+
+  test('Rows ticked one right after the other all go, and none moves in between', async () => {
+    const app = await openList(['café', 'riz', 'pâtes'].map((name) => aShoppingLine(name)));
+
+    for (const name of ['Café', 'Riz', 'Pâtes']) {
+      await press(row(name));
+      await settle(200);
+      expect(texts()).toContain('Épicerie');
+      expect(texts().join()).not.toContain('Dans le panier');
+    }
+    await settle();
+
+    expect(texts()).not.toContain('Épicerie');
+    expect(texts()).toContain('Dans le panier · 3');
+    expect(await app.shopping.pending()).toHaveLength(3);
+  });
+
+  test('Two touches at once on a row tick it once', async () => {
+    const app = await openList([aShoppingLine('café')]);
+    const coffee = row('Café');
+
+    await fireEvent.press(coffee);
+    await fireEvent.press(coffee);
+    await settle();
+
+    expect(row('Café')).toBeChecked();
+    expect(await app.shopping.pending()).toHaveLength(1);
+  });
+
+  test('A row touched again before it goes stays where it is, not ticked', async () => {
+    const app = await openList([aShoppingLine('café')]);
+
+    await press(row('Café'));
+    await press(row('Café'));
+    await settle();
+
+    expect(row('Café')).not.toBeChecked();
+    expect(texts()).toContain('Épicerie');
+    expect((await app.shopping.pending()).map(({ change }) => change.tick?.ticked)).toEqual([
+      true,
+      false,
+    ]);
+  });
+
   test('What is in the basket is not bought twice', async () => {
     const [bought, asked] = [
       ...recipeLines('Curry', { written: 4 }, [['2', 'oignons']]),
@@ -353,6 +419,21 @@ describe('The list says what it is worth', () => {
 
     expect(texts().join()).not.toContain('à envoyer');
     expect(texts()).toContain('Dans le panier · 2');
+  });
+
+  test('A change sent at once is not said to wait', async () => {
+    const coffee = aShoppingLine('café');
+    await openList([coffee], {
+      online: true,
+      writes: (writes) => writes.answer(writeAnswers.ok({ lines: [{ ...coffee, ticked: true }] })),
+    });
+
+    await press(row('Café'));
+    expect(screen.queryByTestId('shopping-worth')).toBeNull();
+    await settle();
+
+    expect(screen.queryByTestId('shopping-worth')).toBeNull();
+    expect(texts()).toContain('Dans le panier · 1');
   });
 
   test('An empty list leads to the recipes', async () => {

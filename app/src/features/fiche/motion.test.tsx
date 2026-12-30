@@ -396,12 +396,21 @@ describe('The sections of a fiche enter when the scroll reaches them', () => {
   test('only those wholly below the fold wait', async () => {
     await openFiche([aFiche(sixSections(), { user_note: 'Vu chez Paul.' })], accepted);
     await layOutSix();
-    await layOutSections({ note: 4_200 });
+    // The note is at the top of what folds with it: iOS tells the place of that one in the content.
+    await layOutSections({ note: 0 });
+    let fold = screen.getByTestId('fiche-anchor-note').parent!;
+    while (fold.props.testID !== 'fold-part') {
+      fold = fold.parent!;
+    }
+    await fireEvent(fold, 'layout', {
+      nativeEvent: { layout: { x: 0, y: 4_200, width: 362, height: 100 } },
+    });
 
     // 675 points show: the template starts at 200, its second section at 800. The parts are counted from
     // the top of the content: what is under the template is not in it.
     expect(mockAreas.at(-1)).toEqual({ top: 0, height: 675, under: 83 });
-    expect(waiting()).toEqual([600, 1_200, 1_800, 2_400, 3_000, 4_200]);
+    // The last one is the note, at the top of its fold: it waits for that one's place, 4,200 points down.
+    expect(waiting()).toEqual([600, 1_200, 1_800, 2_400, 3_000, 0]);
   });
 
   test('the steps of a recipe wait as any section', async () => {

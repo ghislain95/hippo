@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View, type ViewInstance } from 'react-native';
 
+import { useArrivals } from '@/features/classification/useArrivals';
 import { CoverImage } from '@/features/covers/CoverImage';
 import { coverOf } from '@/features/covers/coverOf';
 import { cardMenu, itemActions, type ItemAction } from '@/features/item-actions/itemActions';
@@ -11,6 +12,7 @@ import { CategoryIcon } from '@/ui/CategoryIcon';
 import { ContextMenu } from '@/ui/ContextMenu';
 import { Icon } from '@/ui/Icon';
 import { menuAccessibility } from '@/ui/menuAccessibility';
+import { Arrival } from '@/ui/motion/Arrival';
 import { Pressable } from '@/ui/motion/Pressable';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
@@ -23,8 +25,8 @@ import { StandingBadges } from './StandingBadges';
 /** What the rows of a list are given: the same object for all of them, that never changes. */
 export type RowGestures = {
   run: (id: string, action: ItemAction) => Promise<void>;
-  /** Told the view of each row drawn, null once it is not, for the focus of VoiceOver. */
-  seen: (id: string, view: ViewInstance | null) => void;
+  /** Told the view of each row drawn, for the focus of VoiceOver; what it gives is called once it is not. */
+  seen: (id: string, view: ViewInstance) => () => void;
 };
 
 type Props = {
@@ -58,7 +60,10 @@ export const ItemRow = memo(function ItemRow({
   const { run, seen } = gestures;
   // A plain style for the menu's link (`ContextMenu`): the pressed look by hand.
   const [pressed, setPressed] = useState(false);
-  const setView = useCallback((view: ViewInstance | null) => seen(id, view), [id, seen]);
+  const setView = useCallback(
+    (view: ViewInstance | null) => (view === null ? undefined : seen(id, view)),
+    [id, seen],
+  );
   const open = useCallback(
     () => router.navigate({ pathname: '/item/[id]', params: { id } }),
     [id, router],
@@ -139,31 +144,46 @@ export const ItemRow = memo(function ItemRow({
   );
 });
 
-/** Where its reading is, then its pin and its lock. */
+/** Where its reading is, then its pin and its lock: one that comes while the row is there grows into it. */
 function Marks({ summary }: { summary: LibraryEntry['summary'] }) {
   const theme = useTheme();
+  const arrivals = useArrivals();
   return (
     <>
       {summary.read_status === 'to_read' ? (
-        <View
-          accessibilityRole="image"
-          accessibilityLabel="À lire"
-          style={{
-            width: theme.sizes.dot,
-            height: theme.sizes.dot,
-            borderRadius: theme.radius.pill,
-            backgroundColor: theme.colors.signal,
-          }}
-        />
+        <Arrival {...arrivals}>
+          <View
+            accessibilityRole="image"
+            accessibilityLabel="À lire"
+            style={{
+              width: theme.sizes.dot,
+              height: theme.sizes.dot,
+              borderRadius: theme.radius.pill,
+              backgroundColor: theme.colors.signal,
+            }}
+          />
+        </Arrival>
       ) : null}
       {placeKept(summary) ? (
         <ThemedText size="caption" color="textMuted">
           {percentText(summary)}
         </ThemedText>
       ) : null}
-      {isRead(summary) ? <Icon name="checkmark" label="Lu" /> : null}
-      {summary.is_pinned ? <Icon name="pin.fill" color="accent" label="Épinglé" /> : null}
-      {summary.is_private ? <Icon name="lock.fill" label="Privé" /> : null}
+      {isRead(summary) ? (
+        <Arrival {...arrivals}>
+          <Icon name="checkmark" label="Lu" />
+        </Arrival>
+      ) : null}
+      {summary.is_pinned ? (
+        <Arrival {...arrivals}>
+          <Icon name="pin.fill" color="accent" label="Épinglé" />
+        </Arrival>
+      ) : null}
+      {summary.is_private ? (
+        <Arrival {...arrivals}>
+          <Icon name="lock.fill" label="Privé" />
+        </Arrival>
+      ) : null}
     </>
   );
 }

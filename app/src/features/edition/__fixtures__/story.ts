@@ -37,17 +37,19 @@ export const placeShown = () => topBarItems('today')[0]?.title ?? null;
 export const way = (name: 'Suivante' | 'Précédente' | 'Fin') =>
   top().queryByRole('button', { name });
 
+/** What a button of the bar says: the word it had, which fades, is hidden (`Turned`). */
+const wordOf = (button: ReturnType<typeof control>) =>
+  within(button).getAllByText(/./).map(textOf).join('');
+
 /** What the bar at the bottom says of the event in front, in order: « Gardée », « Suivre »… */
 export const barWords = () =>
-  within(top().getByTestId('action-bar'))
-    .getAllByRole('button')
-    .map((one) => textOf(one));
+  within(top().getByTestId('action-bar')).getAllByRole('button').map(wordOf);
 /** Those that are done, as VoiceOver is told. */
 export const barDone = () =>
   within(top().getByTestId('action-bar'))
     .getAllByRole('button')
     .filter((one) => one.props.accessibilityState?.selected === true)
-    .map((one) => textOf(one));
+    .map(wordOf);
 
 /** Whether the event in front is one made unread: « Non lue », as its bar says it. */
 export const madeUnread = () => control('Non lue').props.accessibilityState?.selected === true;

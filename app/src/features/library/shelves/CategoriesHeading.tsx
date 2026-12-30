@@ -50,7 +50,7 @@ export function CategoriesHeading({
       </Title>
       <View style={[styles.buttons, { columnGap: theme.spacing.md }]}>
         {onArrange === undefined ? null : (
-          <LineButton label="Organiser" disabled={arrangeDisabled} onPress={onArrange} />
+          <LineButton label="Organiser" opens disabled={arrangeDisabled} onPress={onArrange} />
         )}
         <PlusButton label="Nouvelle catégorie" onPress={onNew} />
       </View>

@@ -21,3 +21,24 @@ export function shownRows(
       unfolded: row.category.subcategories.length > 0 && unfolded.has(categoryKey(row.category.id)),
     }));
 }
+
+/** A category shown, and the branches it unfolds: none while it is folded, null when it holds none. */
+export type Branch = { row: ShownCategory; under: Branch[] | null };
+
+/** The rows of `shownRows`, each category with those it holds under it. Pure. */
+export function branchesOf(rows: readonly ShownCategory[]): Branch[] {
+  const roots: Branch[] = [];
+  const open: Branch[] = [];
+  for (const row of rows) {
+    // The closest one above that holds it: what stands before it at its depth, or deeper, is over.
+    while (open.length > 0 && !row.parents.some(({ id }) => id === open.at(-1)!.row.category.id)) {
+      open.pop();
+    }
+    const branch: Branch = { row, under: row.category.subcategories.length > 0 ? [] : null };
+    (open.at(-1)?.under ?? roots).push(branch);
+    if (branch.under !== null) {
+      open.push(branch);
+    }
+  }
+  return roots;
+}

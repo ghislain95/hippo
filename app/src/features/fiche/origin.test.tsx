@@ -337,6 +337,9 @@ describe('The fiche says in words where each thing comes from', () => {
         }),
       ]);
 
+      await fireEvent(scroll().getByTestId('item-image'), 'load', {
+        nativeEvent: { source: { uri: '', width: 100, height: 100 } },
+      });
       expect(scroll().getByTestId('item-image')).toBeVisible();
       expect(line()).toBe("Écrit par l'IA d'après l'adresse de la publication Reddit");
       await tearDown();

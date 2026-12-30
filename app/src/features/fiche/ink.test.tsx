@@ -104,6 +104,10 @@ const layoutOf = (y: number, height: number) => ({
   nativeEvent: { layout: { x: 0, y, width: 370, height } },
 });
 
+/** One of the two views between a `FoldedPart` and what it holds. */
+const isInFold = (view: Host) =>
+  [view.parent, view.parent?.parent].some((one) => one?.props.testID === 'fold-part');
+
 /**
  * The views between a paragraph and the part it is in that tell nobody where they are: its place would be
  * wrong, and its ink would come too early.
@@ -114,7 +118,8 @@ const lostAround = (paragraph: Host) => {
     if (/^fiche-(anchor-.*|template)$/.test(String(view.props.testID))) {
       return lost;
     }
-    if (view.props.onLayout === undefined) {
+    // What a `Fold` holds is always at its top: the fold alone tells where it is.
+    if (view.props.onLayout === undefined && !isInFold(view)) {
       lost.push(String(view.props.testID ?? view.type));
     }
   }
@@ -138,6 +143,16 @@ async function layOutParagraphs(part: Host): Promise<void> {
 const anchors = (root: Host) => root.queryAll((view) => /^fiche-anchor-/.test(view.props.testID));
 const keyOf = (part: Host) => String(part.props.testID).replace('fiche-anchor-', '');
 
+/** The `FoldedPart` a block is in, null without one: it is then what is in the column. */
+const foldAround = (block: Host): Host | null => {
+  for (let view = block.parent; view !== null; view = view.parent) {
+    if (view.props.testID === 'fold-part') {
+      return view;
+    }
+  }
+  return null;
+};
+
 /** A part of the template every 600 points, then what is under it. How far the fiche is at its end. */
 async function layOutAll(): Promise<number> {
   const inside = anchors(template());
@@ -156,7 +171,12 @@ async function layOutAll(): Promise<number> {
     { contentHeight },
   );
   for (const [index, block] of under.entries()) {
-    await fireEvent(block, 'layout', layoutOf(bottom + index * APART, 400));
+    const fold = foldAround(block);
+    const place = layoutOf(bottom + index * APART, 400);
+    await fireEvent(fold ?? block, 'layout', place);
+    if (fold !== null) {
+      await fireEvent(block, 'layout', layoutOf(0, 400));
+    }
   }
   for (const part of [...inside, ...under]) {
     await layOutParagraphs(part);

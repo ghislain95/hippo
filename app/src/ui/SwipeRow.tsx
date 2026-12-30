@@ -20,7 +20,11 @@ export type SwipeAction = {
   icon: IconName;
   /** The background of the swipe. */
   colour: 'accent' | 'warning' | 'success' | 'textMuted';
-  /** The action takes the row out of its list: it slides out first, and comes back if not done. */
+  /**
+   * The action takes the row out of its list: it slides out first, and comes back if not done. The room it
+   * leaves is closed by its list alone (`FoldRows`, or a `Fold` around the only one), never here: it would
+   * close twice.
+   */
   leaves: boolean;
 };
 

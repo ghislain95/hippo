@@ -7,6 +7,7 @@ import { useTheme } from '@/ui/theme/useTheme';
 
 import { Anchor, useAnchorTitle } from './Anchor';
 import { EditLink } from './EditLink';
+import { FoldedPart } from './FoldedPart';
 import { isShown, noteTexts } from './texts';
 
 type Item = components['schemas']['Item'];
@@ -22,11 +23,24 @@ type Props = {
  * does.
  */
 export function ItemText({ item, onEdit }: Props) {
+  const { spacing } = useTheme();
+  const text = isShown(item.user_note) ? item.user_note : null;
+  return (
+    <FoldedPart open={text !== null} gap={spacing.lg}>
+      {text === null ? null : <Note text={text} isNote={item.kind === 'note'} onEdit={onEdit} />}
+    </FoldedPart>
+  );
+}
+
+type NoteProps = {
+  text: string;
+  /** The text of a note item, and not what was said of another as it was captured. */
+  isNote: boolean;
+  onEdit: () => void;
+};
+
+function Note({ text, isNote, onEdit }: NoteProps) {
   const theme = useTheme();
-  if (!isShown(item.user_note)) {
-    return null;
-  }
-  const isNote = item.kind === 'note';
   return (
     <Anchor
       id="note"
@@ -43,7 +57,7 @@ export function ItemText({ item, onEdit }: Props) {
         <EditLink label={isNote ? noteTexts.editNote : noteTexts.editCapture} onPress={onEdit} />
       </View>
       <Inked>
-        <ThemedText selectable>{item.user_note}</ThemedText>
+        <ThemedText selectable>{text}</ThemedText>
       </Inked>
     </Anchor>
   );

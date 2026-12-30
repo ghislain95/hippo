@@ -3,6 +3,7 @@ import { Linking, Pressable, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
 import { isOpenable } from '@/ui/links';
+import { Fold } from '@/ui/motion/Fold';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -44,15 +45,19 @@ export function FicheLink({ link }: { link: Link }) {
         accessibilityRole="link"
         accessibilityLabel={link.label}
         onPress={open}
-        style={{ gap: theme.spacing.xxs, minHeight: theme.sizes.target }}
+        style={({ pressed }) => ({
+          gap: theme.spacing.xxs,
+          minHeight: theme.sizes.target,
+          opacity: pressed ? 0.6 : 1,
+        })}
       >
         {text}
       </Pressable>
-      {failed ? (
+      <Fold open={failed} gap={theme.spacing.xxs}>
         <ThemedText size="caption" color="danger" accessibilityRole="alert">
           {templateTexts.linkFailed}
         </ThemedText>
-      ) : null}
+      </Fold>
     </View>
   );
 }

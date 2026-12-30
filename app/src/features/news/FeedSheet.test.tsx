@@ -344,6 +344,8 @@ describe('A source is added from the address of its site', () => {
     await settle(39_000);
     expect(screen.getByText(/jusqu'à 30 secondes/)).toBeVisible();
     await settle(1_000);
+    // The time its answer takes to unfold.
+    await settle();
     expect(screen.getByText('Le NAS ne répond pas')).toBeVisible();
     expect(app.news.requests.filter(({ path }) => path === LOOKUP).map((r) => r.aborted)).toEqual([
       true,

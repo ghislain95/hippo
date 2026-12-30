@@ -348,6 +348,18 @@ describe('Nothing to read is said without filling', () => {
     expect(today().getByText(EMPTY)).toBeVisible();
     expect(today().getByText(CAPTURE)).toBeVisible();
   });
+
+  test('it is still there while the copy is read again, then leaves for what comes', async () => {
+    const app = await renderApp({ content: {} });
+    const message = today().getByText(EMPTY);
+
+    await app.syncs({ items: [anItem({ read_status: 'read' })] });
+    // The same one: it neither left nor came back.
+    expect(today().getByText(EMPTY)).toBe(message);
+
+    await app.syncs({ items: [inProgress()] }, 'T10');
+    expect(today().queryByText(EMPTY)).toBeNull();
+  });
 });
 
 describe("Aujourd'hui works offline", () => {

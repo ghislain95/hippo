@@ -16,6 +16,7 @@ import { act, fireEvent, screen, within } from 'expo-router/testing-library';
 import { IPHONE } from '@/features/fiche/__fixtures__/ending';
 import { ANALYZED_AT, recipeExample, tipExample } from '@/features/fiche/__fixtures__/fiche';
 import {
+  addAfter,
   fieldOf,
   focusedFields,
   forgetFocusedFields,
@@ -451,6 +452,58 @@ describe('A passage removed', () => {
     expect(givenAnimation(entered!)).toMatchObject({
       animationName: { from: { opacity: 0 } },
       animationDuration: movements.enter.duration,
+    });
+  });
+
+  describe('leaves its room to what is under it', () => {
+    /** Each line is 80 points high, 88 after the one before. */
+    const placeLines = () =>
+      jest
+        .spyOn(
+          (View as unknown as { prototype: { getBoundingClientRect: () => Box } }).prototype,
+          'getBoundingClientRect',
+        )
+        .mockImplementation(function (this: { props?: Record<string, unknown> }) {
+          const all = template().queryAllByTestId('passage-line', hidden);
+          const rank = all.findIndex(({ props }) => props.children === this.props?.children);
+          return { ...PLACE, y: 100 + 88 * Math.max(rank, 0), height: 80 };
+        });
+    const freed = () => template().queryByTestId('passage-freed', hidden);
+
+    test('that folds, whole at its first image', async () => {
+      await open(tipExample());
+      await touch(STEPS[0]!);
+      placeLines();
+      await press(button('Retirer'));
+      expect(removedLines()).toHaveLength(1);
+      expect(freed()).not.toBeNull();
+      expect(freed()!.props.accessibilityElementsHidden).toBe(true);
+      await settle(movements.unfold.duration + 100);
+      expect(freed()).toBeNull();
+      expect(removedLines()).toHaveLength(1);
+    });
+
+    test('a line that the user added too, under the one before it', async () => {
+      await open(tipExample());
+      await addAfter(STEPS[0]!, 'Rincer.');
+      await settleLayer();
+      await touch('Rincer.');
+      placeLines();
+      await press(button('Retirer'));
+      expect(template().queryByText('Rincer.', hidden)).toBeNull();
+      expect(freed()).not.toBeNull();
+      await settle(movements.fold.duration + 100);
+      expect(freed()).toBeNull();
+    });
+
+    test('at once with reduced motion', async () => {
+      await open(tipExample());
+      await act(async () => tellSetting('reduceMotionChanged', true));
+      await touch(STEPS[0]!);
+      placeLines();
+      await press(button('Retirer'));
+      expect(removedLines()).toHaveLength(1);
+      expect(freed()).toBeNull();
     });
   });
 

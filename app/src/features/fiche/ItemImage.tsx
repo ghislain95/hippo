@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { StyleSheet, View, type ImageLoadEvent, type ViewInstance } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import type { components } from '@/api/schema.gen';
+import { useImageArrival } from '@/features/covers/useImageArrival';
 import { useFailedImage } from '@/features/offline/useFailedImage';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/motion/Pressable';
@@ -10,12 +12,14 @@ import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { assetSource } from './imageSource';
+import type { Frame } from './editing/place';
+import { drawnIn } from './imageStand';
 import { ImageViewer } from './ImageViewer';
 import { imageTexts } from './texts';
 
 type Asset = components['schemas']['Asset'];
 
-/** Without its size (HEIC, WebP), an image is shown in this ratio, whole. */
+/** Without its size (HEIC, WebP), an image has a place of this ratio on the page, and is whole in it. */
 const DEFAULT_RATIO = 4 / 3;
 
 /** Of the place kept for an image that is not loaded: a square, as the share preview of a post. */
@@ -26,15 +30,33 @@ const TALLEST_PLACE = 1;
  * of a post of Reddit (RG-154). Loaded on demand with the token; not loaded, it says so, and is
  * asked again after the next sync that succeeds; pressed, it is shown full screen (RG-45).
  */
-export function ItemImage({ asset, label }: { asset: Asset; label: string }) {
+export function ItemImage(props: { asset: Asset; label: string }) {
+  return <OneImage key={props.asset.id} {...props} />;
+}
+
+function OneImage({ asset, label }: { asset: Asset; label: string }) {
   const theme = useTheme();
   const [failed, onError] = useFailedImage();
-  const [full, setFull] = useState(false);
+  const { onLoad, style: arriving } = useImageArrival(asset.id);
+  /** Where it was in the window as it was pressed; null while it is not full screen. */
+  const [full, setFull] = useState<{ from: Frame | null } | null>(null);
+  /** The viewer has it: its place on the page is empty meanwhile. */
+  const [taken, setTaken] = useState(false);
+  const place = useRef<ViewInstance>(null);
   const source = useMemo(() => assetSource(asset.id), [asset.id]);
-  const ratio =
-    asset.width !== null && asset.height !== null && asset.width > 0 && asset.height > 0
-      ? asset.width / asset.height
-      : DEFAULT_RATIO;
+  /** Told by the image itself once loaded. Its place on the page keeps its own: the text does not move. */
+  const [loaded, setLoaded] = useState<number | null>(null);
+  const learn = ({ nativeEvent }: ImageLoadEvent) => {
+    const told = ratioOf(nativeEvent.source);
+    setLoaded((now) => now ?? told);
+  };
+  const known = ratioOf(asset);
+  const ratio = known ?? DEFAULT_RATIO;
+  const shape = known ?? loaded;
+  const placeOf = useCallback(() => {
+    const frame = frameOf(place.current);
+    return frame === null || shape === null ? null : drawnIn(frame, shape);
+  }, [shape]);
 
   if (failed) {
     return (
@@ -69,32 +91,75 @@ export function ItemImage({ asset, label }: { asset: Asset; label: string }) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={imageTexts.enlarge}
-        onPress={() => setFull(true)}
+        onPress={() => {
+          setTaken(false);
+          setFull({ from: placeOf() });
+        }}
         drop={ON_PICTURE}
         // Round as the image: its drop is cut like it.
         style={({ pressed }) => ({ borderRadius: theme.radius.card, opacity: pressed ? 0.6 : 1 })}
       >
-        <Image
-          testID="item-image"
-          source={source}
-          resizeMode="contain"
-          onError={onError}
-          style={[
-            styles.image,
-            {
-              aspectRatio: ratio,
-              borderRadius: theme.radius.card,
-              backgroundColor: theme.colors.surface,
-            },
-          ]}
-        />
+        <View
+          ref={place}
+          collapsable={false}
+          style={{ borderRadius: theme.radius.card, backgroundColor: theme.colors.surface }}
+        >
+          <Animated.Image
+            testID="item-image"
+            source={source}
+            resizeMode="contain"
+            onLoad={(event) => {
+              learn(event);
+              onLoad();
+            }}
+            onError={onError}
+            style={[
+              styles.image,
+              { aspectRatio: ratio, borderRadius: theme.radius.card },
+              arriving,
+              // Its file may arrive once it is closed: the page has its image again whatever comes.
+              taken && full !== null ? styles.taken : null,
+            ]}
+          />
+        </View>
       </Pressable>
-      <ImageViewer source={source} label={label} visible={full} onClose={() => setFull(false)} />
+      <ImageViewer
+        source={source}
+        label={label}
+        ratio={shape}
+        visible={full !== null}
+        from={full?.from ?? null}
+        placeOf={placeOf}
+        onLoad={(event) => {
+          learn(event);
+          setTaken(true);
+        }}
+        onClose={() => {
+          setTaken(false);
+          setFull(null);
+        }}
+      />
     </>
   );
 }
 
+/** Null when its size is not known. */
+function ratioOf({ width, height }: Pick<Asset, 'width' | 'height'>): number | null {
+  return width !== null && height !== null && width > 0 && height > 0 ? width / height : null;
+}
+
+/** Where it is in the window; null when that is not known. */
+function frameOf(view: ViewInstance | null): Frame | null {
+  const frame = view?.getBoundingClientRect();
+  return frame === undefined || frame.width === 0 || frame.height === 0
+    ? null
+    : { x: frame.x, y: frame.y, width: frame.width, height: frame.height };
+}
+
 const styles = StyleSheet.create({
+  taken: {
+    opacity: 0,
+  },
   image: {
     width: '100%',
   },

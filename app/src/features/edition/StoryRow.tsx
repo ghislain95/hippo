@@ -1,7 +1,9 @@
 import { useRouter } from 'expo-router';
 import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type ViewInstance } from 'react-native';
+import Animated from 'react-native-reanimated';
 
+import { useArrivals } from '@/features/classification/useArrivals';
 import { FOLLOW_ICON } from '@/features/follow/icon';
 import { followMark } from '@/features/follow/view';
 import type { StoryState } from '@/features/offline/useEditions';
@@ -11,6 +13,8 @@ import type { KeptPages } from '@/features/offline/useKept';
 import { ContextMenu, type MenuAction } from '@/ui/ContextMenu';
 import { Icon } from '@/ui/Icon';
 import { menuAccessibility } from '@/ui/menuAccessibility';
+import { Arrival } from '@/ui/motion/Arrival';
+import { transitionOf } from '@/ui/motion/movements';
 import { Pressable } from '@/ui/motion/Pressable';
 import { Settling } from '@/ui/motion/Settling';
 import { SwipeRow } from '@/ui/SwipeRow';
@@ -20,18 +24,22 @@ import { Title } from '@/ui/Title';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { lineGrew, lineTouched, useOpenCards } from './cardInFront';
-import { isKeptHere, keptOf, lineText } from './keep';
+import { isKeptHere, keptOf, lineText, type Kept } from './keep';
 import { LeadBand } from './LeadBand';
 import type { Lines } from './lines';
 import { MediaInitials } from './MediaInitials';
 import { storyKey } from './navigation';
 import { mediaOf, type Edition, type EditionStory } from './stories';
 import { actionFor, actionTexts, type StoryAction } from './storyActions';
+import { useRaise } from './StoryRows';
 import { labelOf, lineHint, mediaText, overlineOf } from './texts';
 import { useStoryActions } from './useStoryActions';
 
 /** The most lines of a title at a standard text size, which may be the 300 characters of an article's. */
 const TITLE_LINES = 3;
+
+/** The dot of an event that is read, or no longer. */
+const TURNS = transitionOf('turn', 'opacity');
 
 type Props = {
   story: EditionStory;
@@ -112,11 +120,11 @@ export const StoryRow = memo(function StoryRow({
     },
     [ref],
   );
-  const [raised, setRaised] = useState(false);
+  const raise = useRaise();
   const [settles, setSettles] = useState(false);
   useLayoutEffect(
-    () => lines.hold(key, { place, button, raise: setRaised, settle: setSettles }),
-    [key, lines],
+    () => lines.hold(key, { place, button, raise, settle: setSettles }),
+    [key, lines, raise],
   );
   const aims = useOpenCards(
     edition.made_at,
@@ -142,7 +150,7 @@ export const StoryRow = memo(function StoryRow({
   const accessibility = menuAccessibility(menu.slice(1));
 
   return (
-    <Settling count={settles ? 1 : 0} style={raised ? styles.over : null}>
+    <Settling count={settles ? 1 : 0}>
       <SwipeRow
         ref={place}
         shape={{ kind: 'line', first }}
@@ -177,17 +185,19 @@ export const StoryRow = memo(function StoryRow({
               <View
                 style={[styles.dotPlace, { width: theme.sizes.dot, paddingTop: theme.spacing.sm }]}
               >
-                {unread ? (
-                  <View
-                    testID="unread-dot"
-                    style={{
+                <Animated.View
+                  testID={unread ? 'unread-dot' : undefined}
+                  style={[
+                    {
                       width: theme.sizes.dot,
                       height: theme.sizes.dot,
                       borderRadius: theme.radius.pill,
                       backgroundColor: theme.colors.signal,
-                    }}
-                  />
-                ) : null}
+                      opacity: unread ? 1 : 0,
+                    },
+                    reducedMotion ? null : TURNS,
+                  ]}
+                />
               </View>
               <View style={[styles.texts, { gap: theme.spacing.xxs }]}>
                 {overline.length === 0 ? null : (
@@ -223,35 +233,12 @@ export const StoryRow = memo(function StoryRow({
                       {mediaText(story)}
                     </ThemedText>
                   </View>
-                  {keptMark === null || kept === null ? null : (
-                    <View style={[styles.mark, { gap: theme.spacing.xxs }]}>
-                      <Icon
-                        name={isKeptHere(kept) ? 'bookmark.fill' : 'checkmark'}
-                        color={isKeptHere(kept) ? 'success' : 'textMuted'}
-                      />
-                      <ThemedText
-                        size="caption"
-                        weight="semibold"
-                        color={isKeptHere(kept) ? 'success' : 'textMuted'}
-                        style={styles.markText}
-                      >
-                        {keptMark}
-                      </ThemedText>
-                    </View>
-                  )}
-                  {followed === null ? null : (
-                    <View style={[styles.mark, { gap: theme.spacing.xxs }]}>
-                      <Icon name={FOLLOW_ICON} color="accent" />
-                      <ThemedText
-                        size="caption"
-                        weight="semibold"
-                        color="accent"
-                        style={styles.markText}
-                      >
-                        {followed}
-                      </ThemedText>
-                    </View>
-                  )}
+                  {/* Anew once they are read: what they say then is simply there. */}
+                  <Marks
+                    key={pages === null || follows === undefined ? 'reading' : 'read'}
+                    kept={kept}
+                    followed={followed}
+                  />
                 </View>
               </View>
               <Icon name="chevron.right" />
@@ -262,6 +249,44 @@ export const StoryRow = memo(function StoryRow({
     </Settling>
   );
 });
+
+type MarksProps = { kept: Kept | null; followed: string | null };
+
+/** Whether the event is kept, then followed: a mark that comes while its line is there grows into it. */
+function Marks({ kept, followed }: MarksProps) {
+  const theme = useTheme();
+  const arrivals = useArrivals();
+  const keptMark = kept === null ? null : lineText(kept);
+  const mark = [styles.mark, { gap: theme.spacing.xxs }];
+  return (
+    <>
+      {keptMark === null || kept === null ? null : (
+        <Arrival {...arrivals} style={mark}>
+          <Icon
+            name={isKeptHere(kept) ? 'bookmark.fill' : 'checkmark'}
+            color={isKeptHere(kept) ? 'success' : 'textMuted'}
+          />
+          <ThemedText
+            size="caption"
+            weight="semibold"
+            color={isKeptHere(kept) ? 'success' : 'textMuted'}
+            style={styles.markText}
+          >
+            {keptMark}
+          </ThemedText>
+        </Arrival>
+      )}
+      {followed === null ? null : (
+        <Arrival {...arrivals} style={mark}>
+          <Icon name={FOLLOW_ICON} color="accent" />
+          <ThemedText size="caption" weight="semibold" color="accent" style={styles.markText}>
+            {followed}
+          </ThemedText>
+        </Arrival>
+      )}
+    </>
+  );
+}
 
 /** An action in the menu, and among those of VoiceOver: it does what its swipe does. */
 function toMenu(action: StoryAction, run: (action: StoryAction) => Promise<boolean>): MenuAction {
@@ -274,10 +299,6 @@ function toMenu(action: StoryAction, run: (action: StoryAction) => Promise<boole
 }
 
 const styles = StyleSheet.create({
-  // The lines beside it are opaque, and would hide the outline that leaves it.
-  over: {
-    zIndex: 1,
-  },
   line: {
     justifyContent: 'center',
   },

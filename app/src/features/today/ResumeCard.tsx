@@ -170,6 +170,7 @@ export function ResumeCard({ entry, reducedMotion, onLeft, ref }: Props) {
                     percent={percent}
                     colour={categoryColour(category?.color, theme.scheme, theme.colors.accent)}
                     height="bar"
+                    moves
                   />
                 </View>
                 <ThemedText size="caption" color="textMuted">

@@ -40,6 +40,7 @@ import { PageFade } from '@/ui/glass/PageFade';
 import { isOpenable } from '@/ui/links';
 import { ClosingWatch } from '@/ui/motion/ClosingWatch';
 import { EntranceScope } from '@/ui/motion/EntranceScope';
+import { Fold } from '@/ui/motion/Fold';
 import { InkScope } from '@/ui/motion/Inked';
 import { Reveal, RevealScope, useReveals } from '@/ui/motion/Reveal';
 import { useFollowedScroll, type ScrollDistance } from '@/ui/motion/scroll';
@@ -84,7 +85,6 @@ import { ReadingBar } from './ReadingBar';
 import { ReadingProgress } from './ReadingProgress';
 import { RelatedFiches } from './RelatedFiches';
 import { RequestBlocks } from './RequestBlocks';
-import { ResumeOffer } from './ResumeOffer';
 import { NextBlock, type EndActions } from './NextBlock';
 import { machineTextsOf, reelSourcesOf, sourcesText, waitingHint } from './sources';
 import { FicheTemplate } from './templates/FicheTemplate';
@@ -95,6 +95,7 @@ import {
   contentsTexts,
   endTexts,
   GONE,
+  isShown,
   menuTexts,
   NOTED_BY_YOU,
   originalTexts,
@@ -491,13 +492,13 @@ export function FicheScreen({ id, bar: Bar, zoomed = false }: Props) {
       <FicheFooter
         over={covered}
         offer={
-          position.offer === null ? null : (
-            <ResumeOffer
-              percent={position.offer}
-              onResume={position.acceptOffer}
-              onDismiss={position.dismissOffer}
-            />
-          )
+          position.offer === null
+            ? null
+            : {
+                percent: position.offer,
+                onResume: position.acceptOffer,
+                onDismiss: position.dismissOffer,
+              }
         }
         button={inCorner}
       />
@@ -598,6 +599,10 @@ const FicheContent = memo(function FicheContent({
   const reelSources = reelSourcesOf(item);
   const machineTexts = machineTextsOf(reelSources);
   const opensOriginal = item.url !== null && isOpenable(item.url);
+  const notices = noticesOf(item);
+  const gap = theme.spacing.lg;
+  /** What stands around a fiche folds as long as it is this one: another brings its own, simply there (RG-62). */
+  const on = item.analyzed_at;
   return (
     <>
       {image !== null ? (
@@ -621,27 +626,35 @@ const FicheContent = memo(function FicheContent({
         onLayout={onHeaderLayout}
       />
       <OriginLine item={item} />
-      {withFiche ? <NoteAdded text={item.note_added} /> : null}
-      <WritePending
-        pending={actions.pending !== null}
-        text={analyzing ? actionTexts.analyzing : undefined}
-        hint={analyzing ? waitingHint(item) : null}
-      />
-      <FicheNotices notices={noticesOf(item)} />
-      {analysis === null ? null : (
-        <AnalysisState
-          state={analysis}
-          onAction={(key) => {
-            if (key === 'retry') {
-              actions.retry();
-            } else if (withFiche) {
-              actions.analyze(countPassages(shownFiche(item)).down);
-            } else {
-              actions.analyzeFirst();
-            }
-          }}
+      <Fold key={`added ${on}`} open={withFiche && isShown(item.note_added)} gap={gap}>
+        <NoteAdded text={item.note_added} />
+      </Fold>
+      <Fold open={actions.pending !== null} gap={gap}>
+        <WritePending
+          pending={actions.pending !== null}
+          text={analyzing ? actionTexts.analyzing : undefined}
+          hint={analyzing ? waitingHint(item) : null}
         />
-      )}
+      </Fold>
+      <Fold key={`notices ${on}`} open={notices.length > 0} gap={gap}>
+        <FicheNotices notices={notices} />
+      </Fold>
+      <Fold key={`state ${on}`} open={analysis !== null} gap={gap}>
+        {analysis === null ? null : (
+          <AnalysisState
+            state={analysis}
+            onAction={(key) => {
+              if (key === 'retry') {
+                actions.retry();
+              } else if (withFiche) {
+                actions.analyze(countPassages(shownFiche(item)).down);
+              } else {
+                actions.analyzeFirst();
+              }
+            }}
+          />
+        )}
+      </Fold>
       {withFiche ? (
         <FicheTemplate
           shown={shownFiche(item)}
@@ -652,7 +665,9 @@ const FicheContent = memo(function FicheContent({
       ) : null}
       {/* Not in the template: its layout gives the end of the reading (RG-75, RG-76). */}
       {withFiche ? <NoteLeftOut item={item} /> : null}
-      {item.read_status === 'read' ? <ReadMark /> : null}
+      <Fold key={`read ${on}`} open={item.read_status === 'read'} gap={gap}>
+        <ReadMark />
+      </Fold>
       <RequestBlocks entry={entry} offline={offline} />
       <WebSupplement entry={entry} offline={offline} />
       <RelatedFiches entry={entry} offline={offline} />

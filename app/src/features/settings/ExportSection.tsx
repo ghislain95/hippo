@@ -2,6 +2,7 @@ import { View } from 'react-native';
 
 import { menuTexts } from '@/features/fiche/texts';
 import { useSyncSelector } from '@/features/offline/useSyncState';
+import { Fold } from '@/ui/motion/Fold';
 import { RowGroup } from '@/ui/RowGroup';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -30,7 +31,7 @@ export function ExportSection() {
           hint={offline && !running ? menuTexts.needsNetwork : undefined}
           onPress={start}
         />
-        {offline && !running ? (
+        <Fold testID="export-note" open={offline && !running}>
           <ThemedText
             size="caption"
             color="textMuted"
@@ -38,7 +39,7 @@ export function ExportSection() {
           >
             {menuTexts.needsNetwork}
           </ThemedText>
-        ) : null}
+        </Fold>
       </View>
     </RowGroup>
   );

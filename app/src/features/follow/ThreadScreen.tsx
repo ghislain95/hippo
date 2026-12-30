@@ -17,6 +17,8 @@ import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useFollowActions, useFollows } from '@/features/offline/useFollows';
 import { Button } from '@/ui/Button';
 import { formatDateAlone } from '@/ui/dates';
+import { Fold } from '@/ui/motion/Fold';
+import { Turned } from '@/ui/motion/Turned';
 import { Screen } from '@/ui/Screen';
 import { stateIcons } from '@/ui/stateIcons';
 import { StateMessage } from '@/ui/StateMessage';
@@ -62,9 +64,11 @@ export function ThreadScreen({ id }: { id: string }) {
             <Title size={large ? 'subheading' : 'heading'} accessibilityRole="header">
               {follow.title}
             </Title>
-            <ThemedText size="callout" color="textMuted">
-              {threadStatus(follow)}
-            </ThemedText>
+            <Turned face={follow.stoppedAt !== null}>
+              <ThemedText size="callout" color="textMuted">
+                {threadStatus(follow)}
+              </ThemedText>
+            </Turned>
           </View>
           {follow.thread.length === 0 ? null : (
             <View
@@ -90,11 +94,11 @@ export function ThreadScreen({ id }: { id: string }) {
               ))}
             </View>
           )}
-          {failed ? (
+          <Fold open={failed} gap={theme.spacing.lg}>
             <ThemedText size="caption" color="danger" accessibilityRole="alert">
               {listTexts.linkFailed}
             </ThemedText>
-          ) : null}
+          </Fold>
           {follow.thread.some(({ sentences }) => sentences.length > 0) ? (
             <ThemedText size="caption" color="textMuted">
               {listTexts.byAi}
@@ -226,9 +230,11 @@ function Gesture({ follow, full }: { follow: ShownFollow; full: boolean }) {
         accessibilityLabel={`${stopped ? listTexts.resume : listTexts.stop}, ${follow.title}`}
         onPress={() => void press()}
       />
-      <ThemedText size="caption" color={limited ? 'text' : 'textMuted'} style={styles.centred}>
-        {limited ? followTexts.limit : stopped ? listTexts.resumable : listTexts.stopsAlone}
-      </ThemedText>
+      <Turned face={`${limited} ${stopped}`}>
+        <ThemedText size="caption" color={limited ? 'text' : 'textMuted'} style={styles.centred}>
+          {limited ? followTexts.limit : stopped ? listTexts.resumable : listTexts.stopsAlone}
+        </ThemedText>
+      </Turned>
     </View>
   );
 }

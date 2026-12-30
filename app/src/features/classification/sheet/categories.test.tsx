@@ -499,6 +499,22 @@ describe('The categories of the draft are told in chips', () => {
     expect(chips()).toEqual(['IA principale']);
   });
 
+  test('one that comes grows into the line, those that were there do not move', async () => {
+    const comes = (host: ReturnType<typeof chip> | null): boolean =>
+      host !== null &&
+      (styleOf(host).animationName !== undefined ||
+        (host.props.testID !== 'filing-sheet' && comes(host.parent)));
+    await showSheet(anItemIn(IA));
+    // The line itself comes with its kind.
+    const before = comes(chip('IA'));
+
+    await check('Infra');
+
+    expect(before).toBe(false);
+    expect(comes(chip('Infra'))).toBe(true);
+    expect(comes(chip('IA'))).toBe(false);
+  });
+
   test('they are those of « Catégorie » alone', async () => {
     await showSheet(anItemIn(null));
     expect(screen.getByText(UNSORTED)).toBeVisible();
@@ -527,7 +543,10 @@ describe('The categories of the draft are told in chips', () => {
       expect(Number(cross.width)).toBeGreaterThanOrEqual(tokens.sizes.target);
       expect(Number(cross.height)).toBeGreaterThanOrEqual(tokens.sizes.target);
     }
-    expect(styleOf(main.parent!)).toMatchObject({ flexWrap: 'wrap' });
+    // The line of chips, above what makes one arrive and turn.
+    const above = (host: typeof main | null): boolean =>
+      host !== null && (styleOf(host).flexWrap === 'wrap' || above(host.parent));
+    expect(above(main)).toBe(true);
   });
 });
 

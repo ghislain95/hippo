@@ -525,6 +525,8 @@ describe('A list is cut in bands by date', () => {
     expect(shownBands()).toEqual([{ title: 'Cette semaine', count: 1, items: ['Dimanche'] }]);
 
     await settle(90_000);
+    // The title before folds.
+    await settle();
 
     expect(shownBands()).toEqual([
       { title: 'Plus tôt en décembre', count: 1, items: ['Dimanche'] },
@@ -1121,7 +1123,7 @@ describe('What is active is written above the list and removed from there', () =
   test('the lines of the filters do not touch at the accessibility sizes', async () => {
     await showList({ content: { items: [anItem({ title: 'Tarte', is_pinned: true })] } });
     await toggle('Épinglés');
-    const between = () => styleOf(list().getByTestId('active-filter').parent!).rowGap;
+    const between = () => styleOf(list().getByTestId('active-filter').parent!.parent!).rowGap;
 
     // The target of a chip is higher than its pill: the room is already there.
     await setFontScale(1);

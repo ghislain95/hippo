@@ -7,6 +7,8 @@ import { drawnStyle } from '@/testing/motion';
 import { useLeap } from './useLeap';
 
 jest.unmock('react-native-reanimated');
+// What the UI thread asks of JavaScript waits for its turn, as in the app: an error in it stops it alone.
+jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
 
 /** A page that leaps down once touched. */
 function Page({ land }: { land: () => void }) {

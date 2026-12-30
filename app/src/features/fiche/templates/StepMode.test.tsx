@@ -105,9 +105,9 @@ const tutorial = (steps: number) =>
     troubleshooting: [],
   });
 
-const title = () => screen.getByRole('header').props.children as string;
+const title = () => screen.getByRole('header').props.accessibilityLabel as string;
 /** The same in a tutorial, where a step has its own title under the one of its page. */
-const tutorialTitle = () => screen.getAllByRole('header')[0]!.props.children as string;
+const tutorialTitle = () => screen.getAllByRole('header')[0]!.props.accessibilityLabel as string;
 const button = (name: string) => screen.getByRole('button', { name });
 
 async function next(times: number): Promise<void> {
@@ -791,7 +791,9 @@ describe('Pas à pas is usable with large texts, VoiceOver and reduced motion', 
 
     expect(title()).toBe('Étape 2 sur 3');
     expect(focus.mock.calls).toEqual([[expect.anything(), 'focus']]);
-    expect(focus.mock.calls[0]?.[0]).toMatchObject({ props: { children: 'Étape 2 sur 3' } });
+    expect(focus.mock.calls[0]?.[0]).toMatchObject({
+      props: { accessibilityLabel: 'Étape 2 sur 3' },
+    });
     const hidden = screen
       .getAllByTestId('step-page', { includeHiddenElements: true })
       .map(({ props }) => props.accessibilityElementsHidden as boolean);
@@ -851,13 +853,16 @@ describe('The name of a step is underlined each time its page is shown', () => {
   const hidden = { includeHiddenElements: true };
   /** How far each stroke is behind its edge, of the pages drawn: '0%' once it is whole. */
   const strokes = () =>
-    screen.getAllByTestId('unrolled', hidden).map((stroke) => {
-      expect(within(stroke).getByTestId('stroke-image', hidden)).toBeTruthy();
-      const { transform } = StyleSheet.flatten(stroke.props.style) as {
-        transform: [{ translateX: string }];
-      };
-      return transform[0].translateX;
-    });
+    // The check of an ingredient is unrolled too.
+    screen
+      .getAllByTestId('unrolled', hidden)
+      .filter((one) => within(one).queryByTestId('stroke-image', hidden) !== null)
+      .map((stroke) => {
+        const { transform } = StyleSheet.flatten(stroke.props.style) as {
+          transform: [{ translateX: string }];
+        };
+        return transform[0].translateX;
+      });
   /** The size of the dot of each, at its end. */
   const dots = () =>
     screen.getAllByTestId('stroke-dot', hidden).map((dot) => {

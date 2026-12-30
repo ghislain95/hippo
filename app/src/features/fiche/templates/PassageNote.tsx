@@ -5,6 +5,7 @@ import Animated from 'react-native-reanimated';
 import { SelfDrawnStroke } from '@/ui/art/InkStroke';
 import { notedGround } from '@/ui/colour';
 import { menuAccessibility } from '@/ui/menuAccessibility';
+import { Fold } from '@/ui/motion/Fold';
 import { entranceOf, movements } from '@/ui/motion/movements';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -21,7 +22,16 @@ import { leftToIos, useIsAway, useTarget } from './PassageText';
  * What the user noted on a passage, unfolded under it, on the ochre of what they add to a fiche (RG-164,
  * fiche-passages design D11): a small wave of ink, « Noté par toi », then the text. A touch lifts it.
  */
-export function PassageNote({ passages, row }: { passages: Passages; row: LiftableRow }) {
+export function PassageNote({ passages, row }: { passages: Passages; row: LiftableRow | null }) {
+  // It comes at its height at once: the layer goes to where its text is. It leaves by folding.
+  return (
+    <Fold testID="passage-note-fold" open={row !== null} still={row !== null}>
+      {row === null ? null : <Note passages={passages} row={row} />}
+    </Fold>
+  );
+}
+
+function Note({ passages, row }: { passages: Passages; row: LiftableRow }) {
   const { colors, radius, spacing } = useTheme();
   const { id, text } = row;
   const away = useIsAway(passages, id);

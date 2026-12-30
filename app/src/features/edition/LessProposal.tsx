@@ -5,6 +5,8 @@ import { useNewsWrites } from '@/features/news/useNewsWrites';
 import { useDropProposal, useLessProposals } from '@/features/offline/useProposals';
 import { gestureTexts } from '@/features/settings/texts';
 import { Button } from '@/ui/Button';
+import { Fold } from '@/ui/motion/Fold';
+import { FoldRows } from '@/ui/motion/FoldRows';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -14,15 +16,20 @@ import { declineDone, lessDone, lessQuestion, lessReason, lessTexts } from './te
  * Under the tech watch of the edition of Aujourd'hui (RG-141, dismiss-learns design D8): the first
  * proposal of less room the copy holds, « Moins » and « Non merci ». Each is a change of « Ta
  * veille »: sent at once, online only, one at a time, never queued. Answered, the proposal leaves
- * the copy and the next one shows; not answered, the line stays and says so.
+ * the copy and the next one shows; not answered, the line stays and says so. In the column of the end of
+ * the edition, whose gap it takes.
  */
 export function LessProposal() {
-  const proposal = useLessProposals().value?.[0] ?? null;
-  if (proposal === null) {
-    return null;
-  }
-  // A new line for each topic: what the former one said does not stay.
-  return <ProposalLine key={proposal.topic_id} {...proposal} />;
+  const theme = useTheme();
+  const proposals = useLessProposals().value;
+  const proposal = proposals?.[0] ?? null;
+  return (
+    // Anew once they are read: the first is then simply there.
+    <FoldRows key={proposals === undefined ? 'reading' : 'read'} gap={theme.spacing.xl}>
+      {/* A new line for each topic: what the former one said does not stay. */}
+      {proposal === null ? null : <ProposalLine key={proposal.topic_id} {...proposal} />}
+    </FoldRows>
+  );
 }
 
 type LineProps = { topic_id: number; name: string; dismissed: number };
@@ -82,11 +89,11 @@ function ProposalLine({ topic_id: topicId, name, dismissed }: LineProps) {
           {reason}
         </ThemedText>
       </View>
-      {unsaved ? (
+      <Fold open={unsaved} gap={theme.spacing.md}>
         <ThemedText size="callout" color="danger">
           {gestureTexts.unsaved}
         </ThemedText>
-      ) : null}
+      </Fold>
       <View style={[styles.buttons, { gap: theme.spacing.sm }]}>
         <Button
           label={lessTexts.less}

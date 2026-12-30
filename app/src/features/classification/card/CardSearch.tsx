@@ -4,6 +4,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { Icon } from '@/ui/Icon';
 import { useTheme } from '@/ui/theme/useTheme';
 
+import { ChosenLayer } from '../ChosenLayer';
 import { cardTexts } from './cardTexts';
 
 type Props = {
@@ -35,11 +36,16 @@ export function CardSearch({ value, onChange, onFocus, onFocused, editable }: Pr
           gap: spacing.sm,
           paddingHorizontal: spacing.lg,
           borderRadius: radius.pill,
-          borderColor: focused ? colors.text : colors.surface,
+          borderColor: colors.surface,
           backgroundColor: colors.surface,
         },
       ]}
     >
+      <ChosenLayer
+        chosen={focused}
+        edge={EDGE}
+        style={[styles.edge, { borderRadius: radius.pill, borderColor: colors.text }]}
+      />
       <Icon name="magnifyingglass" size="body" />
       <TextInput
         accessibilityLabel={cardTexts.search}
@@ -71,11 +77,16 @@ export function CardSearch({ value, onChange, onFocus, onFocused, editable }: Pr
   );
 }
 
+const EDGE = 1.5;
+
 const styles = StyleSheet.create({
   field: {
     alignItems: 'center',
-    borderWidth: 1.5,
+    borderWidth: EDGE,
     flexDirection: 'row',
+  },
+  edge: {
+    borderWidth: EDGE,
   },
   input: {
     flex: 1,

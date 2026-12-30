@@ -62,7 +62,7 @@ export function useChoices(item: Item, { field, show, toTop, onTyped }: Options)
   const tags = useCopyQuery(['filing', 'tags'], listTags).value ?? [];
   const { kind, setKind, typed, setTyped } = field;
   const [turned, setTurned] = useState(false);
-  const { unfolded, toggle: fold, unfold } = useUnfolded();
+  const { unfolded, still, toggle: fold, unfold } = useUnfolded();
   /** When a creation was last answered: the list came back under the finger. */
   const createdAt = useRef(0);
   // Decided once, when the item comes: the branches that hold one of its categories.
@@ -174,6 +174,7 @@ export function useChoices(item: Item, { field, show, toTop, onTyped }: Options)
     onFocus,
     search,
     unfolded,
+    still,
     fold,
     move: choice(move),
     check: choice((id: number) => {

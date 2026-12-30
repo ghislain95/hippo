@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/ui/Button';
 import { Icon, type IconName } from '@/ui/Icon';
+import { FoldRows } from '@/ui/motion/FoldRows';
 import { stateIcons } from '@/ui/stateIcons';
 import { StateMessage } from '@/ui/StateMessage';
 import { ThemedText } from '@/ui/ThemedText';
@@ -44,6 +45,7 @@ const PROBLEMS: Record<ReadProblem, { icon: IconName; title: string; text: strin
  * « Réessayer ».
  */
 export function NewsGate({ children, always = null }: Props) {
+  const theme = useTheme();
   const { choices, answeredAt, problem, readAgain } = useNewsChoices();
   /** Why it failed, kept while « Réessayer » waits: the query forgets it then. */
   const [trying, setTrying] = useState<ReadProblem | null>(null);
@@ -90,17 +92,19 @@ export function NewsGate({ children, always = null }: Props) {
   }
   return (
     <>
-      {shown === null ? (
-        <View ref={line} accessible accessibilityRole="text">
-          <ThemedText size="callout" color="textMuted">
-            {newsTexts.nextEdition}
-          </ThemedText>
-        </View>
-      ) : (
-        <StaleNotice problem={shown} answeredAt={answeredAt}>
-          {retry}
-        </StaleNotice>
-      )}
+      <FoldRows gap={theme.spacing.lg}>
+        {shown === null ? (
+          <View key="fresh" ref={line} accessible accessibilityRole="text">
+            <ThemedText size="callout" color="textMuted">
+              {newsTexts.nextEdition}
+            </ThemedText>
+          </View>
+        ) : (
+          <StaleNotice key="stale" problem={shown} answeredAt={answeredAt}>
+            {retry}
+          </StaleNotice>
+        )}
+      </FoldRows>
       {always}
       {children(choices, shown === null)}
     </>

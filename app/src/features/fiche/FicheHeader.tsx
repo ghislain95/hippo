@@ -1,5 +1,5 @@
 import type { Href } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { alsoIn, alsoInLabel, filingHref } from '@/features/classification';
@@ -8,7 +8,9 @@ import type { FicheEntry } from '@/features/offline/queries';
 import { Badge } from '@/ui/Badge';
 import { CategoryIcon } from '@/ui/CategoryIcon';
 import { Icon } from '@/ui/Icon';
+import { Arrival } from '@/ui/motion/Arrival';
 import { Entrance } from '@/ui/motion/Entrance';
+import { Fold } from '@/ui/motion/Fold';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -44,6 +46,11 @@ export function FicheHeader({ entry, showPending, percent, onOpenSheet, onLayout
   const meta = metaParts(item, entry.contentTypeName).join(' · ');
   const typeless = item.content_type === null;
   const typeLabel = [headerTexts.type, typeless ? `${meta} · ${headerTexts.chooseType}` : meta];
+  /** What is pinned from then on is seen to come. */
+  const drawn = useRef(false);
+  useEffect(() => {
+    drawn.current = true;
+  }, []);
   const chooseType = () => onOpenSheet(filingHref(item.id, 'type'));
   const typeText = (
     <ThemedText size="callout" color="textMuted">
@@ -102,15 +109,20 @@ export function FicheHeader({ entry, showPending, percent, onOpenSheet, onLayout
           {typeText}
         </ReadLine>
       )}
-      {showPending ? (
+      <Fold open={showPending} gap={theme.spacing.sm}>
         <ThemedText size="caption" color="warning" weight="semibold">
           {pendingLine(entry.pendingCount)}
         </ThemedText>
-      ) : null}
-      {item.is_pinned || item.is_private || entry.tags.length > 0 ? (
+      </Fold>
+      <Fold
+        open={item.is_pinned || item.is_private || entry.tags.length > 0}
+        gap={theme.spacing.sm}
+      >
         <View style={[styles.row, styles.wrap, { gap: theme.spacing.sm }]}>
           {item.is_pinned ? (
-            <Badge label={headerTexts.pinned} color="accent" icon="pin.fill" />
+            <Arrival plays={() => drawn.current} lands={() => false}>
+              <Badge label={headerTexts.pinned} color="accent" icon="pin.fill" />
+            </Arrival>
           ) : null}
           {item.is_private ? (
             <Badge label={headerTexts.private} color="textMuted" icon="lock.fill" />
@@ -119,7 +131,7 @@ export function FicheHeader({ entry, showPending, percent, onOpenSheet, onLayout
             <Badge key={tag.name} label={tag.name} color="textMuted" dashed={tag.id === null} />
           ))}
         </View>
-      ) : null}
+      </Fold>
     </Entrance>
   );
 }

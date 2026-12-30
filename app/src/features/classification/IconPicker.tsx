@@ -7,6 +7,7 @@ import { useTheme } from '@/ui/theme/useTheme';
 
 import { ChoiceGrid, useCellWidth } from './card/ChoiceGrid';
 import { cardTexts } from './card/cardTexts';
+import { ChosenLayer } from './ChosenLayer';
 
 type Props = {
   /** The category's own icon; null for the icon of the one above, or none. */
@@ -35,7 +36,7 @@ export const IconPicker = memo(function IconPicker({
   parentName,
   disabled,
 }: Props) {
-  const { colors, onAction, radius, sizes, spacing } = useTheme();
+  const { colors, onAction, radius, sizes } = useTheme();
   const width = useCellWidth(COLUMNS);
   return (
     <ChoiceGrid
@@ -56,18 +57,20 @@ export const IconPicker = memo(function IconPicker({
             accessibilityState={{ selected, disabled }}
             disabled={disabled}
             onPress={() => onChange(key)}
-            style={[
+            style={({ pressed }) => [
               styles.target,
               {
                 width,
                 height: sizes.subshelf,
                 borderRadius: radius.control,
-                borderWidth: selected ? spacing.xxs : 0,
-                borderColor: colors.action,
-                backgroundColor: selected ? colors.action : colors.surface,
+                backgroundColor: pressed && !selected ? colors.border : colors.surface,
               },
             ]}
           >
+            <ChosenLayer
+              chosen={selected}
+              style={{ borderRadius: radius.control, backgroundColor: colors.action }}
+            />
             <Icon
               name={symbol}
               size="subheading"

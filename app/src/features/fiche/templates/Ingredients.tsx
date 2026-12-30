@@ -5,8 +5,10 @@ import { equivalentLabel, metricText, scaleQuantity } from '@/features/recipe/qu
 import { holdsMetric, holdsNumber } from '@/features/recipe/reading';
 import { CheckCircle } from '@/ui/CheckCircle';
 import { menuAccessibility } from '@/ui/menuAccessibility';
+import { Fold } from '@/ui/motion/Fold';
 import { Inked, InkedColumn } from '@/ui/motion/Inked';
 import { useAccessibilityTextSize } from '@/ui/textScale';
+import { Turned } from '@/ui/motion/Turned';
 import { ThemedText } from '@/ui/ThemedText';
 import type { TextSize } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -216,42 +218,59 @@ function spokenIngredient(ingredient: Ingredient, factor: number): string {
   ].join(', ');
 }
 
-/** An ingredient as it is read, with what its portions make it say. */
-function IngredientWords({ ingredient, factor, checked, selectable }: WordsProps) {
+/**
+ * An ingredient as it is read, with what its portions make it say. A tick and a quantity that is
+ * recalculated are seen to change it.
+ */
+function IngredientWords(words: WordsProps) {
   const theme = useTheme();
+  const { ingredient, factor, checked } = words;
+  const captions = captionsOf(ingredient, factor);
+  const amounts = [amountOf(ingredient, factor).text, metricOf(ingredient, factor)];
+  return (
+    <View>
+      <Turned face={JSON.stringify([checked, ...amounts])}>
+        <Words {...words} />
+      </Turned>
+      <Fold open={captions.length > 0}>
+        <View style={{ gap: theme.spacing.xxs, paddingTop: theme.spacing.xxs }}>
+          {captions.map((caption) => (
+            <ThemedText key={caption} size="caption" color="textMuted">
+              {caption}
+            </ThemedText>
+          ))}
+        </View>
+      </Fold>
+    </View>
+  );
+}
+
+function Words({ ingredient, factor, checked, selectable }: WordsProps) {
   const { name, note } = ingredient;
   const { text: amount, scaled } = amountOf(ingredient, factor);
-  const captions = captionsOf(ingredient, factor);
   const struck = checked ? styles.struck : null;
   return (
-    <View style={{ gap: theme.spacing.xxs }}>
-      <WithMetric ingredient={ingredient} factor={factor} struck={checked}>
-        <ThemedText selectable={selectable} color={checked ? 'textMuted' : 'text'} style={struck}>
-          {amount === '' ? null : (
-            <ThemedText
-              weight="semibold"
-              color={checked ? 'textMuted' : scaled ? 'accent' : 'text'}
-              style={struck}
-            >
-              {amount}
-            </ThemedText>
-          )}
-          {amount === '' ? null : ' '}
-          {name}
-          {isShown(note) ? ' ' : null}
-          {isShown(note) ? (
-            <ThemedText color="textMuted" style={struck}>
-              ({note})
-            </ThemedText>
-          ) : null}
-        </ThemedText>
-      </WithMetric>
-      {captions.map((caption) => (
-        <ThemedText key={caption} size="caption" color="textMuted">
-          {caption}
-        </ThemedText>
-      ))}
-    </View>
+    <WithMetric ingredient={ingredient} factor={factor} struck={checked}>
+      <ThemedText selectable={selectable} color={checked ? 'textMuted' : 'text'} style={struck}>
+        {amount === '' ? null : (
+          <ThemedText
+            weight="semibold"
+            color={checked ? 'textMuted' : scaled ? 'accent' : 'text'}
+            style={struck}
+          >
+            {amount}
+          </ThemedText>
+        )}
+        {amount === '' ? null : ' '}
+        {name}
+        {isShown(note) ? ' ' : null}
+        {isShown(note) ? (
+          <ThemedText color="textMuted" style={struck}>
+            ({note})
+          </ThemedText>
+        ) : null}
+      </ThemedText>
+    </WithMetric>
   );
 }
 
@@ -268,12 +287,13 @@ function IngredientRow({ row, writtenFor, onPress, ...drawn }: RowProps) {
       accessibilityRole="checkbox"
       accessibilityState={{ checked: drawn.checked }}
       onPress={onPress}
-      style={[
+      style={({ pressed }) => [
         styles.row,
         {
           gap: theme.spacing.md,
           minHeight: theme.sizes.target,
           paddingVertical: theme.spacing.md,
+          opacity: pressed ? 0.6 : 1,
         },
       ]}
     >
@@ -317,6 +337,8 @@ function TouchedRow({ passages, row, writtenFor, onPress, ...drawn }: TouchedRow
     hippoFor: isShown(row.hippo?.quantity) ? writtenFor : null,
   });
   const raise = () => passages.raise(id);
+  /** Something of the user is under it: there at once, where the layer lands, and folded once it is taken away. */
+  const isOwn = row.changed !== null || row.mine !== null || row.annotation !== null;
   return (
     <>
       <Pressable
@@ -326,7 +348,14 @@ function TouchedRow({ passages, row, writtenFor, onPress, ...drawn }: TouchedRow
         {...menuAccessibility(passages.actionsOf(row))}
         onPress={onPress}
         hitSlop={{ left: theme.spacing.lg }}
-        style={[styles.row, { gap: theme.spacing.md, minHeight: theme.sizes.target }]}
+        style={({ pressed }) => [
+          styles.row,
+          {
+            gap: theme.spacing.md,
+            minHeight: theme.sizes.target,
+            opacity: pressed ? 0.6 : 1,
+          },
+        ]}
       >
         <CheckCircle checked={drawn.checked} />
         <Pressable
@@ -345,8 +374,8 @@ function TouchedRow({ passages, row, writtenFor, onPress, ...drawn }: TouchedRow
           </View>
         </Pressable>
       </Pressable>
-      {row.changed === null && row.mine === null && row.annotation === null ? null : (
-        // Under the words, whose own room at their bottom is above it.
+      <Fold open={isOwn} still={isOwn}>
+        {/* Under the words, whose own room at their bottom is above it. */}
         <View
           style={{
             marginTop: -theme.spacing.sm,
@@ -362,11 +391,9 @@ function TouchedRow({ passages, row, writtenFor, onPress, ...drawn }: TouchedRow
               onPress={raise}
             />
           )}
-          {row.annotation === null ? null : (
-            <PassageNote passages={passages} row={row.annotation} />
-          )}
+          <PassageNote passages={passages} row={row.annotation} />
         </View>
-      )}
+      </Fold>
     </>
   );
 }

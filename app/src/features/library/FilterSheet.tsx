@@ -7,6 +7,8 @@ import { CopyGate } from '@/features/offline/CopyGate';
 import { CategoryIcon } from '@/ui/CategoryIcon';
 import { ChoiceRow } from '@/ui/ChoiceRow';
 import { HeaderButton } from '@/ui/HeaderButton';
+import { Entrance } from '@/ui/motion/Entrance';
+import { EntranceScope } from '@/ui/motion/EntranceScope';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { ValueRow } from '@/ui/ValueRow';
@@ -95,6 +97,12 @@ export function FilterSheet({ of }: Props) {
   const { page } = useListPage();
   const offered = offeredBy(of === 'page' ? page.scope : ALL_ITEMS);
   const [step, setStep] = useState<FilterKind | null>(null);
+  /** The rows of another step are about to be drawn: they enter, those a scroll draws later do not. */
+  const [turned, setTurned] = useState(false);
+  const goTo = (next: FilterKind | null) => {
+    setStep(next);
+    setTurned(true);
+  };
   const choices = useFilterChoices(step);
   const list = useRef<FlatList<SheetRow>>(null);
   const offset = useRef<number | null>(null);
@@ -108,7 +116,7 @@ export function FilterSheet({ of }: Props) {
           .filter((choice) => step !== 'tags' || choice.key !== `tag-${offered.exceptTag}`)
           .map((choice) => ({ key: choice.key, choice }));
 
-  const renderRow = ({ item: row }: { item: SheetRow }) => {
+  const renderRow = (row: SheetRow) => {
     if ('toggle' in row) {
       const { label, selected, next } = row.toggle;
       return <ChoiceRow label={label} selected={selected} onPress={() => change(next)} />;
@@ -136,7 +144,7 @@ export function FilterSheet({ of }: Props) {
         label={titles[row.key]}
         value={row.value}
         first={row.first}
-        onPress={() => setStep(row.key)}
+        onPress={() => goTo(row.key)}
       />
     );
   };
@@ -153,7 +161,7 @@ export function FilterSheet({ of }: Props) {
                 onPress={() => change({ ...NO_FILTER, q: filters.q })}
               />
             ) : (
-              <HeaderButton label={TITLE} back onPress={() => setStep(null)} />
+              <HeaderButton label={TITLE} back onPress={() => goTo(null)} />
             ),
           headerRight: () => <HeaderButton label="OK" bold onPress={() => router.back()} />,
         }}
@@ -172,7 +180,13 @@ export function FilterSheet({ of }: Props) {
         }}
         data={rows}
         keyExtractor={(row) => row.key}
-        renderItem={renderRow}
+        renderItem={({ item, index }) => (
+          // One for each row: the list itself stays the same.
+          <EntranceScope plays={turned}>
+            <Entrance order={index}>{renderRow(item)}</Entrance>
+          </EntranceScope>
+        )}
+        onContentSizeChange={rows.length === 0 ? undefined : () => setTurned(false)}
         ListEmptyComponent={
           step === null ? undefined : choices.unavailable ? (
             <CopyGate gate="unavailable" />

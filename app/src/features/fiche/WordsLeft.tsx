@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 
 import type { ShownFiche } from '@/features/offline/passages';
 import { menuAccessibility } from '@/ui/menuAccessibility';
+import { useFoldedRows } from '@/ui/motion/foldedRows';
 import { Reveal } from '@/ui/motion/Reveal';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -11,6 +12,7 @@ import { useTitleOf } from './Anchor';
 import { leftLookOf } from './editing/looks';
 import { leftRowsOf, quotedOf, type LiftableRow } from './editing/passageRows';
 import { PassagesContext, spokenKeyOf, type Passages } from './editing/passagesContext';
+import { FoldedPart } from './FoldedPart';
 import { Arrival } from './templates/PassageEntry';
 import { leftToIos, useIsAway, useTarget } from './templates/PassageText';
 import { passageTexts, plainSpaces, quoteOf } from './texts';
@@ -23,20 +25,32 @@ const MOST_LINES = 3;
  * « Noté par toi »: a card each, with what Hippo had written there, then the words of the user.
  */
 export function WordsLeft({ shown }: { shown: ShownFiche }) {
+  const { spacing } = useTheme();
   const passages = useContext(PassagesContext);
   const rows = useMemo(() => leftRowsOf(shown), [shown]);
+  const { rows: drawn, settled } = useFoldedRows(rows, keyOf);
   return passages === null ? null : (
     <>
-      {rows.map((row) => (
-        <Reveal key={row.key}>
-          <Arrival passages={passages} id={row.id} done="restored">
-            <Card passages={passages} row={row} />
-          </Arrival>
-        </Reveal>
+      {drawn.map(({ key, item: row, open, appears }) => (
+        // One that comes is simply there: `Arrival` brings back what is put back.
+        <FoldedPart
+          key={key}
+          open={open}
+          gap={spacing.lg}
+          onSettled={open && !appears ? undefined : (isOpen) => settled(key, isOpen)}
+        >
+          <Reveal>
+            <Arrival passages={passages} id={row.id} done="restored">
+              <Card passages={passages} row={row} />
+            </Arrival>
+          </Reveal>
+        </FoldedPart>
       ))}
     </>
   );
 }
+
+const keyOf = ({ key }: LiftableRow) => key;
 
 function Card({ passages, row }: { passages: Passages; row: LiftableRow }) {
   const { colors, radius, spacing } = useTheme();

@@ -8,6 +8,7 @@ import { DECORATION } from '@/ui/art/decoration';
 import { INK_LINE, InkLine } from '@/ui/art/InkLine';
 import { InkPattern } from '@/ui/art/InkPattern';
 import { Icon } from '@/ui/Icon';
+import { Fold } from '@/ui/motion/Fold';
 import type { SpokenAction } from '@/ui/menuAccessibility';
 import { useParallax, type ScrollDistance } from '@/ui/motion/scroll';
 import { useCardGlide } from '@/ui/motion/useCardPlace';
@@ -84,7 +85,7 @@ export function StoryHeader({ story, edition, dismissed, away, position, actions
           paddingTop: large ? spacing.lg : 0,
         }}
       >
-        {overline.length === 0 ? null : (
+        <Fold open={overline.length > 0} gap={spacing.xs}>
           <View style={[styles.overline, { gap: spacing.xs }]}>
             {dismissed ? <Icon name="eye.slash" size="caption" tintColor={ON_HEAD} /> : null}
             <ThemedText
@@ -96,7 +97,7 @@ export function StoryHeader({ story, edition, dismissed, away, position, actions
               {overline.join(' · ')}
             </ThemedText>
           </View>
-        )}
+        </Fold>
         <CardTitle
           ref={ref}
           text={story.title}

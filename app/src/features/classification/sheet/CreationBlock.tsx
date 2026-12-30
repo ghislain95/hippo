@@ -2,6 +2,7 @@ import { View } from 'react-native';
 
 import { CreationRow } from '@/ui/CreationRow';
 import { FormSection } from '@/ui/FormSection';
+import { Fold } from '@/ui/motion/Fold';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -40,8 +41,12 @@ export function CreationBlock({ creation, onNewCategory, disabled }: Props) {
         <CreationRow label={createLabel(name)} first disabled={!canCreate} onPress={create} />
       </FormSection>
       <View style={{ marginHorizontal: theme.spacing.lg }}>
-        {offline ? <ThemedText size="callout">{filingTexts.offline}</ThemedText> : null}
-        <WritePending pending={waits} />
+        <Fold open={offline}>
+          <ThemedText size="callout">{filingTexts.offline}</ThemedText>
+        </Fold>
+        <Fold open={waits}>
+          <WritePending pending={waits} />
+        </Fold>
       </View>
     </View>
   );

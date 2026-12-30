@@ -657,8 +657,10 @@ describe('The whole review can be seen as a list', () => {
     // In the list, a proposal is as high as its text.
     expect(styleOf(inReview().getByTestId('proposal:category:12'))).not.toHaveProperty('flexGrow');
     // A list draws its first rows, then the others as it scrolls: all of them are its data.
-    const { data } = screen.getByTestId('review-screen').props as { data: { summary: Item }[] };
-    expect(data.map(({ summary }) => summary.title)).toEqual(titles);
+    const { data } = screen.getByTestId('review-screen').props as {
+      data: { item: { summary: Item } }[];
+    };
+    expect(data.map(({ item }) => item.summary.title)).toEqual(titles);
     expect(rowTitles()).toEqual(titles.slice(0, rowTitles().length));
 
     await showCards();

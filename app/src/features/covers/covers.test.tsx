@@ -310,6 +310,9 @@ describe('The app shows the cover, or the pattern of the item, in one place', ()
 
       const [shown, ...others] = within(fiche()).getAllByTestId('item-image');
       expect(others).toEqual([]);
+      await fireEvent(shown!, 'load', {
+        nativeEvent: { source: { uri: '', width: 100, height: 100 } },
+      });
       expect(shown).toBeVisible();
       expect(shown!.props.source).toMatchObject({ uri: `${TEST_SERVER_URL}/api/assets/A1` });
       for (const testID of ['cover', 'cover-image', 'ink-pattern', 'ink-line']) {
@@ -586,7 +589,9 @@ describe('A cover never moves what is read (RG-76)', () => {
       expect.objectContaining({ y: expect.closeTo(0.4 * (3_000 - seen), 5) }),
     ]);
 
-    await fireEvent(drawn(imageIn(fiche())), 'load', { nativeEvent: {} });
+    await fireEvent(drawn(imageIn(fiche())), 'load', {
+      nativeEvent: { source: { uri: '', width: 100, height: 100 } },
+    });
     expect(styleOf(drawn(frameIn(fiche())))).toEqual(frame);
     expect(scrollCommands()).toEqual([]);
     expect(ficheProgress()).toBe(40);

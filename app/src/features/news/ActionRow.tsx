@@ -1,7 +1,8 @@
 import type { Ref } from 'react';
-import { ActivityIndicator, StyleSheet, type ViewInstance } from 'react-native';
+import { ActivityIndicator, StyleSheet, View, type ViewInstance } from 'react-native';
 
 import { Icon, type IconName } from '@/ui/Icon';
+import { FoldRows } from '@/ui/motion/FoldRows';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -42,7 +43,6 @@ export function ActionRow({
       style={({ pressed }) => [
         styles.row,
         {
-          gap: theme.spacing.md,
           minHeight: theme.sizes.target,
           paddingHorizontal: theme.spacing.lg,
           paddingVertical: theme.spacing.md,
@@ -50,17 +50,25 @@ export function ActionRow({
         },
       ]}
     >
-      {waiting ? <ActivityIndicator color={theme.colors.textMuted} /> : null}
-      {icon === undefined || waiting ? null : <Icon name={icon} size="body" color={colour} />}
-      <ThemedText color={colour} style={styles.label}>
-        {label}
-      </ThemedText>
+      {/* What it says while it waits takes the place of its name, then gives it back. */}
+      <FoldRows>
+        <View key={waiting ? 'waits' : 'rests'} style={[styles.line, { gap: theme.spacing.md }]}>
+          {waiting ? <ActivityIndicator color={theme.colors.textMuted} /> : null}
+          {icon === undefined || waiting ? null : <Icon name={icon} size="body" color={colour} />}
+          <ThemedText color={colour} style={styles.label}>
+            {label}
+          </ThemedText>
+        </View>
+      </FoldRows>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   row: {
+    justifyContent: 'center',
+  },
+  line: {
     alignItems: 'center',
     flexDirection: 'row',
   },

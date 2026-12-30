@@ -914,6 +914,8 @@ describe('A code block is verbatim and copyable', () => {
     expect(clipboardTexts()).toEqual([code]);
     expect(block.getByText('Copié')).toBeVisible();
     await settle(2_000);
+    // Then the time of its fade.
+    await settle();
     expect(block.getByText('Copier')).toBeVisible();
     expect(block.queryByText('Copié')).toBeNull();
   });

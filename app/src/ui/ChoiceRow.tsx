@@ -5,6 +5,8 @@ import { Badge } from './Badge';
 import { Icon } from './Icon';
 import { useIndentation } from './indentation';
 import { itemCount } from './itemCount';
+import { Unrolled } from './motion/Unrolled';
+import { useTurned } from './motion/useTurned';
 import { ThemedText } from './ThemedText';
 import { useTheme } from './theme/useTheme';
 
@@ -26,7 +28,7 @@ type Props = {
   disabled?: boolean;
 };
 
-/** One choice of a sheet, with its number of items. */
+/** One choice of a sheet, with its number of items. Its check is drawn, and taken back. */
 export function ChoiceRow({
   label,
   count,
@@ -40,6 +42,7 @@ export function ChoiceRow({
 }: Props) {
   const theme = useTheme();
   const paddingLeft = useIndentation(depth);
+  const { moves } = useTurned(selected, 'trace');
   return (
     <Pressable
       accessibilityRole="button"
@@ -77,7 +80,9 @@ export function ChoiceRow({
         </ThemedText>
       )}
       <View style={{ minWidth: theme.spacing.xl }}>
-        {selected ? <Icon name="checkmark" size="body" color="accent" /> : null}
+        <Unrolled there={selected}>
+          {selected || moves ? <Icon name="checkmark" size="body" color="accent" /> : null}
+        </Unrolled>
       </View>
     </Pressable>
   );

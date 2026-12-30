@@ -5,6 +5,7 @@ import { scopeTitle } from '@/features/library/scope';
 import { Icon, type IconName } from '@/ui/Icon';
 import { itemCount } from '@/ui/itemCount';
 import { Pressable } from '@/ui/motion/Pressable';
+import { RollingNumber } from '@/ui/motion/RollingNumber';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -69,7 +70,7 @@ export function Shortcuts({ counts, onOpen }: Props) {
           >
             <View style={[styles.number, { gap: theme.spacing.xs }]}>
               <Icon name={icon} size="body" color="accent" />
-              <ThemedText weight="bold">{String(counts[kind])}</ThemedText>
+              <RollingNumber weight="bold" value={counts[kind]} />
             </View>
             <ThemedText size="caption">{name}</ThemedText>
           </Pressable>

@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
+import { RollingNumber } from '@/ui/motion/RollingNumber';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -8,10 +9,12 @@ import { PENDING_LABEL, PENDING_VALUE } from './texts';
 type Props = {
   label: string;
   value: string;
+  /** The number `value` starts with, when it is one: it rolls to the next. */
+  count?: number;
 };
 
 /** One line of a section of Réglages, read as a whole; a value not known yet is read « en attente ». */
-export function SettingsRow({ label, value }: Props) {
+export function SettingsRow({ label, value, count }: Props) {
   const theme = useTheme();
   return (
     <View
@@ -28,7 +31,11 @@ export function SettingsRow({ label, value }: Props) {
       ]}
     >
       <ThemedText>{label}</ThemedText>
-      <ThemedText color="textMuted">{value}</ThemedText>
+      {count === undefined ? (
+        <ThemedText color="textMuted">{value}</ThemedText>
+      ) : (
+        <RollingNumber color="textMuted" value={count} after={value.slice(String(count).length)} />
+      )}
     </View>
   );
 }

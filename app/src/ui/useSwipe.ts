@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Animated,
+  Easing,
   type GestureResponderEvent,
   type LayoutChangeEvent,
   type ViewProps,
 } from 'react-native';
 
 import { tick } from '@/ui/haptics';
+import { movements } from '@/ui/motion/movements';
 import { useScrollLock } from '@/ui/scrollLock';
 
 /** How far the finger goes sideways before the row takes the touch, in points. */
@@ -15,8 +17,12 @@ const SLOP = 10;
 const SIDEWAYS = 2;
 /** The share of the row's width beyond which a release does the action (RG-134). */
 const THRESHOLD = 1 / 3;
-/** How long a row that leaves the list takes to slide out. */
-const LEAVE_MS = 200;
+/** How a row that leaves the list slides out. */
+const OUT = {
+  duration: movements.swipeOut.duration,
+  easing: Easing.bezier(...movements.swipeOut.curve),
+  useNativeDriver: true,
+};
 
 /** `right`: the finger goes to the right, and shows what is under the left of the row. */
 export type SwipeSide = 'right' | 'left';
@@ -106,7 +112,7 @@ export function useSwipe(options: Options): Swipe {
       const animation =
         to === 0
           ? Animated.spring(offset, { toValue: 0, useNativeDriver: true, bounciness: 0 })
-          : Animated.timing(offset, { toValue: to, duration: LEAVE_MS, useNativeDriver: true });
+          : Animated.timing(offset, { ...OUT, toValue: to });
       // Whether it finished says nothing: a row taken off the screen stops it too, and still does its action.
       animation.start(() => (way.current === own ? then?.() : undefined));
     },

@@ -21,7 +21,8 @@ const SOFT: Curve = [0.25, 0.46, 0.45, 0.94];
 
 /**
  * The movements of the app: one curve and one duration (ms) for each use (motion-foundation design
- * D2). Only `transform` and `opacity` are ever animated.
+ * D2). Only `transform` and `opacity` are ever animated, but for the height of a `Fold`, whose place in
+ * the page is what it says (fluid-changes design D1).
  */
 export const movements = {
   /** A control that gives way under the finger. */
@@ -74,6 +75,12 @@ export const movements = {
   turn: { duration: 200, curve: OUT },
   /** A large surface. */
   sheet: { duration: 420, curve: [0.32, 0.72, 0, 1] },
+  /** A row swiped away: what it does waits for it. */
+  swipeOut: { duration: 200, curve: OUT },
+  /** What unfolds in place, and pushes what is below (`Fold`): it leaves at once and lands softly. */
+  unfold: { duration: 340, curve: [0.32, 0.72, 0, 1] },
+  /** The same that folds again: one knows what leaves, so it is shorter. */
+  fold: { duration: 260, curve: [0.32, 0.72, 0, 1] },
   /** The rows that make room for the one that goes past them (`MakesWay`): with it, and there before it. */
   makeWay: { duration: 300, curve: [0.32, 0.72, 0, 1] },
   /** The header of the card of a new category, which goes to its place and fades there (`landingOf`). */

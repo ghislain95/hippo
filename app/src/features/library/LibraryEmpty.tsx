@@ -1,6 +1,8 @@
 import { useRouter } from 'expo-router';
 
 import { Button } from '@/ui/Button';
+import { Entrance } from '@/ui/motion/Entrance';
+import { EntranceScope } from '@/ui/motion/EntranceScope';
 import { StateMessage } from '@/ui/StateMessage';
 
 type Props = {
@@ -21,8 +23,18 @@ function reasonOf(searching: boolean, filtering: boolean): string {
     : 'Aucun élément ne correspond à ces filtres.';
 }
 
-/** Why a list is empty, when the copy has been read (RG-01, RG-96). */
-export function LibraryEmpty({ searching, filtering, emptyCopy, onClear }: Props) {
+/** Why a list is empty, when the copy has been read (RG-01, RG-96): it enters where the rows were. */
+export function LibraryEmpty(props: Props) {
+  return (
+    <EntranceScope>
+      <Entrance>
+        <Reason {...props} />
+      </Entrance>
+    </EntranceScope>
+  );
+}
+
+function Reason({ searching, filtering, emptyCopy, onClear }: Props) {
   const router = useRouter();
 
   if (searching || filtering) {

@@ -15,26 +15,30 @@ type Props = {
   reducedMotion: boolean;
   /** Whether a row of the same surface is above them: the first one then has its line. */
   under?: boolean;
+  /** They then fold and unfold at once (`useUnfolded`). */
+  still?: boolean;
 };
 
 /**
  * The categories of the shelves in rows, each unfolded one followed by « Tout <nom> »: the whole tree
  * at the accessibility text sizes, what a tile unfolds at the others (library-tiles design D2).
  */
-export function CategoryRows({ rows, gestures, reducedMotion, under = false }: Props) {
+export function CategoryRows({ rows, gestures, reducedMotion, under = false, still }: Props) {
   return (
-    <CategoryTree rows={rows} reducedMotion={reducedMotion}>
+    <CategoryTree
+      rows={rows}
+      reducedMotion={reducedMotion}
+      still={still}
+      whole={(category, depth) => (
+        <WholeCategory category={category} depth={depth} onOpen={gestures.open} />
+      )}
+    >
       {(row, category, place) => (
-        <>
-          <ShelfRow
-            {...row}
-            {...categoryControl(row, category, place, gestures)}
-            first={row.first && !under}
-          />
-          {row.expanded ? (
-            <WholeCategory category={category} depth={row.depth + 1} onOpen={gestures.open} />
-          ) : null}
-        </>
+        <ShelfRow
+          {...row}
+          {...categoryControl(row, category, place, gestures)}
+          first={row.first && !under}
+        />
       )}
     </CategoryTree>
   );

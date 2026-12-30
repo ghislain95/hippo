@@ -17,6 +17,7 @@ import { categoryPattern } from '@/ui/art/patternOf';
 import { symbolOf } from '@/ui/categoryIcons';
 import { categoryFill, seeThrough } from '@/ui/colour';
 import { Icon } from '@/ui/Icon';
+import { Turned } from '@/ui/motion/Turned';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -93,12 +94,12 @@ export function CardHeader({
         paddingBottom: (INK_LINE.height * width) / INK_LINE.width,
       }}
     >
-      <View
-        {...DECORATION}
-        testID="card-fill"
-        // Above it too: a pull uncovers it where it scrolls with the list.
-        style={[styles.behind, { top: -height, backgroundColor: fill }]}
-      />
+      {/* Above it too: a pull uncovers it where it scrolls with the list. */}
+      <View {...DECORATION} style={[styles.behind, { top: -height }]}>
+        <Turned face={fill} solid fills style={StyleSheet.absoluteFill}>
+          <View testID="card-fill" style={[styles.fill, { backgroundColor: fill }]} />
+        </Turned>
+      </View>
       {/* As on the page of a category: at these sizes the texts have no limit of height. */}
       {large ? null : (
         <View {...DECORATION} style={[styles.behind, styles.curves]}>
@@ -151,7 +152,9 @@ export function CardHeader({
             },
           ]}
         >
-          <Icon name={symbolOf(icon)} size="heading" tintColor={on} fixed />
+          <Turned face={symbolOf(icon)} style={styles.icon}>
+            <Icon name={symbolOf(icon)} size="heading" tintColor={on} fixed />
+          </Turned>
           <View
             style={[
               styles.icon,
@@ -202,7 +205,10 @@ export function CardHeader({
   );
 }
 
-/** Why a field cannot be sent, under it: by its icon and its words, not by the red of errors. */
+/**
+ * Why a field cannot be sent, under it: by its icon and its words, not by the red of errors. At once: the
+ * tabs and the list are where the header ends, which is measured (`StillHeader`).
+ */
 function Refusal({ text, colour }: { text: string | null; colour: string }) {
   const { spacing } = useTheme();
   return text === null ? null : (
@@ -221,6 +227,9 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
+  },
+  fill: {
+    flex: 1,
   },
   curves: {
     top: 0,

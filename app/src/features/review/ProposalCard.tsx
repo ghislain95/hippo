@@ -5,6 +5,8 @@ import { oneLine } from '@/features/classification/names';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { menuAccessibility, type SpokenAction } from '@/ui/menuAccessibility';
+import { Fold } from '@/ui/motion/Fold';
+import { Turned } from '@/ui/motion/Turned';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
@@ -64,7 +66,8 @@ const NO_ACTION: readonly SpokenAction[] = [];
 /**
  * A proposal of the AI (mockup R2, review design D6): its kind, name, place and count, reason, the items
  * it is about (news-screens design D5), and one gesture per button. On a card, its covers are in a fan and
- * its name is changed there.
+ * its name is changed there. Once treated, what it no longer says folds in the list; on a card, which the
+ * deck measures, it is gone at once.
  */
 export function ProposalCard({
   proposal,
@@ -142,41 +145,52 @@ export function ProposalCard({
         accessibilityValue={place === undefined ? undefined : { text: place }}
         style={{ gap: theme.spacing.xxs }}
       >
-        <ThemedText
-          size="caption"
-          weight="bold"
-          color={treated === null ? 'warning' : 'success'}
-          style={styles.kicker}
-        >
-          {treated === null ? proposalKicker(ref.kind) : treated.kicker}
-        </ThemedText>
-        {isNamed ? null : onCard && treated === null && !large ? (
-          // For the finger: VoiceOver has « Renommer ».
-          <Pressable
-            testID="proposal-title"
-            accessible={false}
-            disabled={disabled}
-            onPress={onRename}
-            style={[styles.name, { gap: theme.spacing.sm, minHeight: theme.sizes.target }]}
-          >
-            <Title size="subheading" style={styles.title}>
-              {title}
-            </Title>
-            <Icon name="pencil" size="callout" />
-          </Pressable>
-        ) : onCard ? (
-          <Title size="subheading">{title}</Title>
-        ) : (
-          <ThemedText weight="semibold">{title}</ThemedText>
-        )}
-        <ThemedText size="callout" color="textMuted">
-          {treated === null ? line : treated.line}
-        </ThemedText>
-        {treated !== null || reason === null ? null : (
+        <Turned face={treated === null}>
+          <View style={{ gap: theme.spacing.xxs }}>
+            <ThemedText
+              size="caption"
+              weight="bold"
+              color={treated === null ? 'warning' : 'success'}
+              style={styles.kicker}
+            >
+              {treated === null ? proposalKicker(ref.kind) : treated.kicker}
+            </ThemedText>
+            {isNamed ? null : onCard && treated === null && !large ? (
+              // For the finger: VoiceOver has « Renommer ».
+              <Pressable
+                testID="proposal-title"
+                accessible={false}
+                disabled={disabled}
+                onPress={onRename}
+                style={({ pressed }) => [
+                  styles.name,
+                  {
+                    gap: theme.spacing.sm,
+                    minHeight: theme.sizes.target,
+                    opacity: pressed ? 0.6 : 1,
+                  },
+                ]}
+              >
+                <Title size="subheading" style={styles.title}>
+                  {title}
+                </Title>
+                <Icon name="pencil" size="callout" />
+              </Pressable>
+            ) : onCard ? (
+              <Title size="subheading">{title}</Title>
+            ) : (
+              <ThemedText weight="semibold">{title}</ThemedText>
+            )}
+            <ThemedText size="callout" color="textMuted">
+              {treated === null ? line : treated.line}
+            </ThemedText>
+          </View>
+        </Turned>
+        <Fold open={treated === null && reason !== null} still={onCard} gap={theme.spacing.xxs}>
           <ThemedText size="callout" color="textMuted">
             {reason}
           </ThemedText>
-        )}
+        </Fold>
       </View>
       {isNamed ? (
         <ProposalName proposal={ref} disabled={disabled} onLaidOut={onNameLaidOut} {...naming} />
@@ -204,7 +218,7 @@ export function ProposalCard({
           </View>
         </View>
       )}
-      {treated !== null || isNamed ? null : (
+      <Fold open={treated === null && !isNamed} still={onCard} gap={theme.spacing.sm}>
         <View testID="proposal-gestures" style={[styles.buttons, { columnGap: theme.spacing.sm }]}>
           {gestures.map(([verb, run, kind]) => (
             <Button
@@ -219,7 +233,7 @@ export function ProposalCard({
             />
           ))}
         </View>
-      )}
+      </Fold>
     </View>
   );
 }

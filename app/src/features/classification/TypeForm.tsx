@@ -8,6 +8,7 @@ import { listContentTypes } from '@/features/offline/queries';
 import { useCopyQuery } from '@/features/offline/useCopyQuery';
 import { FormSection } from '@/ui/FormSection';
 import { HeaderButton } from '@/ui/HeaderButton';
+import { Fold } from '@/ui/motion/Fold';
 import { SheetScroll } from '@/ui/SheetScroll';
 import { TextArea } from '@/ui/TextArea';
 import { ThemedText } from '@/ui/ThemedText';
@@ -154,7 +155,9 @@ function TypeFormBody({ type }: { type: ContentType | null }) {
         }}
       />
       <SheetScroll testID="type-form" refusals={write.refusals}>
-        <WritePending pending={writes.pending} />
+        <Fold open={writes.pending} gap={theme.spacing.lg}>
+          <WritePending pending={writes.pending} />
+        </Fold>
         {type?.status === 'proposed' ? (
           <ProposalBanner text={PROPOSAL} reason={type.proposal_reason} />
         ) : null}

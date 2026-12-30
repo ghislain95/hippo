@@ -492,9 +492,12 @@ describe('The colour of a category is chosen among nine swatches', () => {
       width: tokens.sizes.swatchCheck,
       height: tokens.sizes.swatchCheck,
     });
-    expect(styleOf(button('Vert')).borderColor).toBe(tokens.colors.light.text);
+    expect(styleOf(within(button('Vert')).getByTestId('chosen'))).toMatchObject({
+      borderColor: tokens.colors.light.text,
+      opacity: 1,
+    });
     expect(within(button('Bleu')).queryByTestId('swatch-check')).toBeNull();
-    expect(styleOf(button('Bleu')).borderColor).toBe(tokens.colors.light.background);
+    expect(within(button('Bleu')).queryByTestId('chosen')).toBeNull();
   });
 });
 
@@ -549,9 +552,8 @@ describe('An icon is chosen in a grid', () => {
     expect(chosenIcons()).toEqual(['Couverts']);
     await press(button('Carotte'));
     expect(chosenIcons()).toEqual(['Carotte']);
-    // The frame tells it, not the colour alone.
-    expect(styleOf(button('Carotte')).borderWidth).toBe(tokens.spacing.xxs);
-    expect(styleOf(button('Couverts')).borderWidth).toBe(0);
+    expect(within(button('Carotte')).getByTestId('chosen')).toBeTruthy();
+    expect(within(button('Couverts')).queryByTestId('chosen')).toBeNull();
     await pressAction();
 
     expect(sent(app)).toEqual([['PATCH', '/api/categories/2', { icon: 'carrot' }]]);

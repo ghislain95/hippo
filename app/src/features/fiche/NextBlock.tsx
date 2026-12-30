@@ -11,6 +11,7 @@ import { Icon, type IconName } from '@/ui/Icon';
 import { Pressable } from '@/ui/motion/Pressable';
 import { Reveal } from '@/ui/motion/Reveal';
 import { useAccessibilityTextSize } from '@/ui/textScale';
+import { Turned } from '@/ui/motion/Turned';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -95,19 +96,37 @@ export function NextBlock({ item, actions }: Props) {
   );
 }
 
-/** One of the three, its icon over its word: done, on the accent, its icon filled. */
+/** One of the three, its icon over its word: done, on the accent, its icon filled. It turns to that look. */
 function ChoiceButton({ word, icon, done = false, onPress }: Choice) {
-  const { colors, radius, spacing } = useTheme();
-  const colour = done ? colors.background : colors.text;
+  const { colors, radius } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={word}
       accessibilityState={{ selected: done }}
       onPress={onPress}
-      drop={colour}
+      drop={done ? colors.background : colors.text}
       style={[
         styles.choice,
+        { borderRadius: radius.card, backgroundColor: done ? colors.accent : colors.soft },
+      ]}
+    >
+      <Turned face={done} solid>
+        <Face word={word} icon={icon} done={done} />
+      </Turned>
+    </Pressable>
+  );
+}
+
+/** On a ground of its own: the look that leaves hides the one that comes, and fades over it. */
+function Face({ word, icon, done }: Pick<Choice, 'word' | 'icon'> & { done: boolean }) {
+  const { colors, radius, spacing } = useTheme();
+  const colour = done ? colors.background : colors.text;
+  return (
+    <View
+      testID="choice-face"
+      style={[
+        styles.face,
         {
           gap: spacing.xs,
           paddingHorizontal: spacing.xs,
@@ -121,7 +140,7 @@ function ChoiceButton({ word, icon, done = false, onPress }: Choice) {
       <ThemedText size="callout" weight="semibold" style={[styles.word, { color: colour }]}>
         {word}
       </ThemedText>
-    </Pressable>
+    </View>
   );
 }
 
@@ -178,11 +197,13 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
   },
+  // From the top: the icons are on one line, whatever the lines of their words.
   choice: {
-    alignItems: 'center',
     flex: 1,
-    // From the top: the icons are on one line, whatever the lines of their words.
     justifyContent: 'flex-start',
+  },
+  face: {
+    alignItems: 'center',
   },
   word: {
     textAlign: 'center',

@@ -17,22 +17,30 @@ export type ShoppingRow = {
   detail: string;
   /** The same with the titles whole, for VoiceOver. */
   detailLabel: string;
-  /** Whether its lines are in the basket: a row never holds both kinds. */
+  /** Whether its lines are ticked: a row never holds both kinds. */
   ticked: boolean;
+  /** Whether it is drawn in the basket: one just ticked is still where it was (`useTicks`). */
+  inBasket: boolean;
   recipes: { id: string; title: string }[];
 };
+
+/** Whether a line is drawn in the basket, by its id, where that is not what its tick says. */
+export type Places = ReadonlyMap<string, boolean>;
 
 /**
  * The rows left to buy, then those of the basket, each in the order of their first line (design D4).
  * An ingredient another recipe asks for again has one of each: what is bought is not bought twice.
  */
-export function shoppingRows(lines: readonly ShoppingLine[]): ShoppingRow[] {
-  return [false, true].flatMap((ticked) =>
-    rowsAmong(lines.filter((line) => line.ticked === ticked)),
+export function shoppingRows(lines: readonly ShoppingLine[], places?: Places): ShoppingRow[] {
+  return [false, true].flatMap((inBasket) =>
+    rowsAmong(
+      lines.filter((line) => (places?.get(line.id) ?? line.ticked) === inBasket),
+      inBasket,
+    ),
   );
 }
 
-function rowsAmong(lines: readonly ShoppingLine[]): ShoppingRow[] {
+function rowsAmong(lines: readonly ShoppingLine[], inBasket: boolean): ShoppingRow[] {
   const keyOf = ({ name, quantity }: ShoppingLine) =>
     quantity === null ? nameKey(name) : `${nameKey(name)} | ${quantityKind(quantity, name)}`;
   /** The first row of each name: a line without quantity joins it. */
@@ -47,11 +55,10 @@ function rowsAmong(lines: readonly ShoppingLine[]): ShoppingRow[] {
     const key = keyOf(line);
     return line.quantity === null ? (firstRows.get(key) ?? key) : key;
   });
-  return [...rows].map(([key, own]) => rowOf(key, own));
+  return [...rows].map(([key, own]) => rowOf(key, own, inBasket));
 }
 
-function rowOf(key: string, lines: readonly ShoppingLine[]): ShoppingRow {
-  const ticked = lines.every((line) => line.ticked);
+function rowOf(key: string, lines: readonly ShoppingLine[], inBasket: boolean): ShoppingRow {
   const amount = totalText(sharesOf(lines), { toBuy: true });
   const sources = [...groupBy(lines, ({ item_id: id }) => id)];
   const detailWith = (titleOf: (title: string) => string) =>
@@ -70,13 +77,14 @@ function rowOf(key: string, lines: readonly ShoppingLine[]): ShoppingRow {
       })
       .join(' · ');
   return {
-    key: `${key} | ${ticked ? 'basket' : 'left'}`,
+    key: `${key} | ${inBasket ? 'basket' : 'left'}`,
     name: capitalised(lines[0]?.name ?? ''),
     ids: lines.map(({ id }) => id),
     amount,
     detail: detailWith(shortTitle),
     detailLabel: detailWith((title) => title),
-    ticked,
+    ticked: lines.every((line) => line.ticked),
+    inBasket,
     recipes: sources.flatMap(([id, own]) =>
       id === null ? [] : [{ id, title: own[0]?.recipe_title ?? '' }],
     ),

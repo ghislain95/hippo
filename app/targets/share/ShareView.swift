@@ -6,10 +6,13 @@ import SwiftUI
 /// follow Dynamic Type. The screen texts come from `Core` (`ShareState.screen`).
 struct ShareView: View {
   @Bindable var model: ShareModel
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     NavigationStack {
-      content
+      // One over the other while a screen gives its place to the next. The model waits for none of it.
+      ZStack { content }
+        .animation(.change(reduceMotion: reduceMotion), value: model.state)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color("background"))
         .navigationTitle("Hippo")
@@ -24,13 +27,17 @@ struct ShareView: View {
     switch model.state {
     case .loading:
       ProgressView()
+        .transition(.opacity)
     case .form, .sending:
       if let form = model.form {
         ShareFormView(model: model, form: form)
+          .transition(.opacity)
       }
     default:
       if let text = model.state.screen {
         StatusView(model: model, text: text)
+          .transition(
+            .asymmetric(insertion: .opacity.combined(with: .offset(y: 8)), removal: .opacity))
       }
     }
   }
@@ -58,10 +65,18 @@ struct ShareView: View {
   }
 }
 
+extension Animation {
+  /// The movement `enter` of the app (`ui/motion/movements.ts`); at once with reduced motion.
+  static func change(reduceMotion: Bool) -> Animation? {
+    reduceMotion ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 0.24)
+  }
+}
+
 /// The form of a link, a text or an image, frozen from the first send.
 private struct ShareFormView: View {
   @Bindable var model: ShareModel
   let form: CaptureForm
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @FocusState private var noteHasFocus: Bool
   @State private var noteSelection: TextSelection?
 
@@ -118,6 +133,8 @@ private struct ShareFormView: View {
       }
       .listRowBackground(Color("surface"))
     }
+    // The starters leave with « Privé », and at the first send.
+    .animation(.change(reduceMotion: reduceMotion), value: model.starters)
     .scrollContentBackground(.hidden)
     .disabled(!model.isEditable)
   }

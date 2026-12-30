@@ -1,4 +1,5 @@
 import { createContext, type ReactNode } from 'react';
+import type { ViewInstance } from 'react-native';
 
 import type { Live } from '@/features/fiche/live';
 import type { SpokenAction } from '@/ui/menuAccessibility';
@@ -35,6 +36,9 @@ export type PassageTarget = {
 /** What was last done to a passage here: what comes of it arrives, and what was there is not drawn again. */
 export type PassageMove = { id: string; done: 'kept' | 'removed' | 'restored'; run: number };
 
+/** What a line that was taken away leaves empty, in points, for the line `host` to fold: itself when it stays. */
+export type FreedRoom = { of: string; host: string; space: number };
+
 /** What a fiche does with its passages (RG-164); the same object as long as it is open. */
 export type Passages = {
   /** The passage that the layer draws in place of the fiche (`useLift`). */
@@ -44,6 +48,9 @@ export type Passages = {
   ways: Live<ReadonlyMap<string, WayMade>>;
   /** What was put back is laid out, and not shown yet. */
   laidOut: (id: string) => void;
+  room: Live<FreedRoom | null>;
+  /** The whole lines on the page, by their `id`, with their mark and what is under their text. */
+  boxes: Map<string, ViewInstance>;
   /** Those on the page, by their `id`. */
   targets: Map<string, PassageTarget>;
   /** Where VoiceOver goes for one that is gone (`PassageRow.near`), by its `id`. */

@@ -11,7 +11,7 @@ import {
   type NativeSyntheticEvent,
   type NativeTouchEvent,
   type ScrollViewInstance,
-  type TextInstance,
+  type ViewInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -22,6 +22,7 @@ import { Pressable } from '@/ui/motion/Pressable';
 import { ProgressBar } from '@/ui/ProgressBar';
 import { ModalStatusBar } from '@/ui/statusBar';
 import { useAccessibilityTextSize } from '@/ui/textScale';
+import { Turned } from '@/ui/motion/Turned';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { focusLater } from '@/ui/useFocusWhen';
@@ -124,7 +125,7 @@ function Pages({ visible, pages, at, onPage, onClose, onDone }: Props) {
   const reducedMotion = useReducedMotion();
   const large = useAccessibilityTextSize();
   const pager = useRef<ScrollViewInstance>(null);
-  const title = useRef<TextInstance>(null);
+  const title = useRef<ViewInstance>(null);
   const last = pages.length - 1;
   /** The page shown: what it is, and the rank it had when it was last drawn. */
   const [chosen, setChosen] = useState(() => ({ place: placeAt(pages, at), rank: at }));
@@ -286,9 +287,19 @@ function Pages({ visible, pages, at, onPage, onClose, onDone }: Props) {
             <ThemedText color="accent">{stepModeTexts.close}</ThemedText>
           </Pressable>
         </View>
-        <ThemedText ref={title} weight="semibold" accessibilityRole="header" style={styles.title}>
-          {shown?.title}
-        </ThemedText>
+        <View
+          ref={title}
+          accessible
+          accessibilityRole="header"
+          accessibilityLabel={shown?.title}
+          style={styles.title}
+        >
+          <Turned face={shown?.title ?? ''} style={styles.titleTurned}>
+            <ThemedText weight="semibold" style={styles.titleText}>
+              {shown?.title}
+            </ThemedText>
+          </Turned>
+        </View>
         {large ? null : <View style={styles.side} />}
       </View>
       <View
@@ -421,6 +432,11 @@ const styles = StyleSheet.create({
   },
   title: {
     flexShrink: 1,
+  },
+  titleTurned: {
+    alignItems: 'center',
+  },
+  titleText: {
     textAlign: 'center',
   },
   pages: {

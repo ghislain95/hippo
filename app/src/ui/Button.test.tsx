@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 
 import { symbolsOf } from './__fixtures__/state';
@@ -39,3 +39,23 @@ test.each(['grow', 'equal'] as const)(
     expect([minWidth, minHeight]).toEqual([sizes.target, sizes.target]);
   },
 );
+
+test('busy, a wait takes the place of its text, which keeps its room and its name', async () => {
+  const onPress = jest.fn();
+  const button = (busy: boolean) => <Button label="Enregistrer" busy={busy} onPress={onPress} />;
+  await render(button(false));
+  await screen.rerender(button(true));
+
+  const shown = screen.getByRole('button', { name: 'Enregistrer' });
+  expect(shown).toBeBusy();
+  expect(shown).toBeDisabled();
+  expect(screen.getByText('Enregistrer')).not.toBeVisible();
+  expect(shown.queryAll(({ type }) => type === 'ActivityIndicator')).toHaveLength(1);
+  await fireEvent.press(shown);
+  expect(onPress).not.toHaveBeenCalled();
+
+  await screen.rerender(button(false));
+  expect(screen.getByText('Enregistrer')).toBeVisible();
+  await fireEvent.press(screen.getByRole('button', { name: 'Enregistrer' }));
+  expect(onPress).toHaveBeenCalledTimes(1);
+});

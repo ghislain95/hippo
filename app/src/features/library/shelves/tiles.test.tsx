@@ -206,6 +206,20 @@ describe('The roots are tiles in their colour', () => {
     expect(lines()).toEqual([['Cuisine', 'Tech']]);
   });
 
+  test('a category that comes grows into its place, those that were there do not move', async () => {
+    const app = await showShelves({ content: { categories: [TECH, CUISINE] } });
+    const coming = () =>
+      shelves()
+        .getAllByTestId('tile-arrival')
+        .filter((tile) => styleOf(tile).animationName !== undefined)
+        .map((tile) => nameOf(within(tile).getByTestId('category')));
+    expect(coming()).toEqual([]);
+
+    await app.syncs({ categories: [MAISON] });
+
+    expect(coming()).toEqual(['Maison']);
+  });
+
   test('A tile alone on its line takes the whole width', async () => {
     const alone = (name: string) => {
       const line = shelves().getAllByTestId('tile-line').at(-1)!;

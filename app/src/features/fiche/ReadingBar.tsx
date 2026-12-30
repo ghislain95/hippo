@@ -83,9 +83,13 @@ export function ReadingBar({ contents, here, percent, colour, compact, onPress }
           )}
         </Relay>
         {/* Told apart by its size and its weight: `textMuted` is under 4.5:1 on dark glass. */}
-        <ThemedText size="caption" numberOfLines={1} style={styles.place}>
-          {place}
-        </ThemedText>
+        <Relay rank={rank} text={place}>
+          {(text) => (
+            <ThemedText size="caption" numberOfLines={1} style={styles.place}>
+              {text}
+            </ThemedText>
+          )}
+        </Relay>
       </View>
     </BarControl>
   );

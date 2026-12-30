@@ -8,6 +8,7 @@ import { useCopyQuery } from '@/features/offline/useCopyQuery';
 import { useRequestSync, useSyncSelector } from '@/features/offline/useSyncState';
 import { ChoiceSegment, type SegmentOption } from '@/ui/ChoiceSegment';
 import { formatAgo } from '@/ui/dates';
+import { Fold } from '@/ui/motion/Fold';
 import { RowGroup } from '@/ui/RowGroup';
 import { Screen } from '@/ui/Screen';
 import { useThemeChoice, type ThemeChoice } from '@/ui/theme/themeChoice';
@@ -43,7 +44,9 @@ export function SettingsScreen() {
   return (
     <Screen testID="settings-screen">
       <View style={{ gap: theme.spacing.xl }}>
-        {stats.stats?.budget_reached ? <BudgetAlert /> : null}
+        <Fold open={stats.stats?.budget_reached === true} gap={theme.spacing.xl}>
+          <BudgetAlert />
+        </Fold>
         <ServerSection />
         <AnalysisSection view={stats} />
         <NewsSection />
@@ -92,7 +95,11 @@ function ServerSection() {
         label="Dernière synchro"
         value={lastSuccessMs === null ? 'Jamais' : formatAgo(lastSuccessMs, now)}
       />
-      <SettingsRow label="Éléments sur l'iPhone" value={String(items.value ?? PENDING_VALUE)} />
+      <SettingsRow
+        label="Éléments sur l'iPhone"
+        value={String(items.value ?? PENDING_VALUE)}
+        count={items.value}
+      />
       <SettingsAction
         icon="arrow.triangle.2.circlepath"
         label="Synchroniser maintenant"

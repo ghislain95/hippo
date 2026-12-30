@@ -5,6 +5,7 @@ import { DECORATION } from './art/decoration';
 import { Mascot } from './art/Mascot';
 import type { Pose } from './art/mascotPoses';
 import { Icon, type IconName } from './Icon';
+import { Turned } from './motion/Turned';
 import { useAccessibilityTextSize } from './textScale';
 import { ThemedText } from './ThemedText';
 import { Title } from './Title';
@@ -39,7 +40,8 @@ type Props = {
 /**
  * What a whole screen says when it has nothing to show, or cannot show it: an empty list, a first
  * sync, a server that does not answer (capture-and-states design D6). A part of a screen that shows
- * something else has `Notice`. Its drawing, whichever it is, is hidden from VoiceOver.
+ * something else has `Notice`. Its drawing, whichever it is, is hidden from VoiceOver. Drawn again with
+ * another message, as a wait that ends in an error, it turns to it in its place.
  */
 export function StateMessage({ icon, mascot, title, text, children }: Props) {
   const theme = useTheme();
@@ -72,22 +74,28 @@ export function StateMessage({ icon, mascot, title, text, children }: Props) {
             },
           ]}
         >
-          {icon === undefined ? (
-            <ActivityIndicator color={theme.colors.textMuted} />
-          ) : (
-            <Icon name={icon} size="heading" color="text" />
-          )}
+          <Turned face={icon ?? 'waits'} style={styles.icon}>
+            {icon === undefined ? (
+              <ActivityIndicator color={theme.colors.textMuted} />
+            ) : (
+              <Icon name={icon} size="heading" color="text" />
+            )}
+          </Turned>
         </View>
       ) : (
         <StateMascot pose={mascot} />
       )}
-      <Title size={large ? 'body' : 'subheading'} accessibilityRole="header" style={styles.text}>
-        {title}
-      </Title>
+      <Turned face={title} style={styles.words}>
+        <Title size={large ? 'body' : 'subheading'} accessibilityRole="header" style={styles.text}>
+          {title}
+        </Title>
+      </Turned>
       {text === undefined ? null : (
-        <ThemedText size="callout" color="textMuted" style={styles.text}>
-          {text}
-        </ThemedText>
+        <Turned face={text} style={styles.words}>
+          <ThemedText size="callout" color="textMuted" style={styles.text}>
+            {text}
+          </ThemedText>
+        </Turned>
       )}
       {children}
     </View>
@@ -106,6 +114,9 @@ const styles = StyleSheet.create({
   icon: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  words: {
+    alignItems: 'center',
   },
   text: {
     textAlign: 'center',

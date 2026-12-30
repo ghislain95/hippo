@@ -17,6 +17,7 @@ import { useReducedMotion } from '@/ui/useReducedMotion';
 import { useOpenCards } from './cardInFront';
 import { EditionView } from './EditionView';
 import { EmptyEdition } from './EmptyEdition';
+import { PartFold } from './PartFold';
 import { eventsOf } from './stories';
 import { morningTexts } from './texts';
 import { useListIsBack } from './useListIsBack';
@@ -112,7 +113,8 @@ export function MorningEdition({
           <FoldArrow expanded={reopened} reducedMotion={reducedMotion} />
         </ReadLine>
       </ElasticReveal>
-      {reopened ? (
+      {/* Its end goes to the edges of the screen, and so its shadows. */}
+      <PartFold open={reopened} gap={theme.spacing.lg} bleed={theme.spacing.lg}>
         <EditionView
           edition={edition}
           states={states}
@@ -122,7 +124,7 @@ export function MorningEdition({
           proposes
           bring={bring}
         />
-      ) : null}
+      </PartFold>
     </RevealColumn>
   );
 }

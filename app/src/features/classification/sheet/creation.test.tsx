@@ -731,6 +731,8 @@ describe('Creating needs the server, and the sheet says it', () => {
     expect(field().props.editable).toBe(false);
     expect(kind('Catégorie')).toBeDisabled();
     await settle();
+    // It unfolds.
+    await settle();
     expect(list().getByText(SENDING)).toBeVisible();
     expect(creates('Podcast')).toBeDisabled();
     expect(button('Ranger dans Travaux')).toBeDisabled();

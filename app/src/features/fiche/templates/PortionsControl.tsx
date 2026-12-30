@@ -10,6 +10,9 @@ import {
 import { nextPortions, originalPortions } from '@/features/recipe/servings';
 import { tint } from '@/ui/colour';
 import { Icon } from '@/ui/Icon';
+import { Fold } from '@/ui/motion/Fold';
+import { RollingNumber } from '@/ui/motion/RollingNumber';
+import { Turned } from '@/ui/motion/Turned';
 import { ThemedText } from '@/ui/ThemedText';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -56,6 +59,7 @@ export function PortionsControl({ portions, onChange }: Props) {
     onChange(actionName === 'increment' ? more : less);
   };
   const origin = originText(portions);
+  const written = portionsValue(portions);
   return (
     <View>
       <View
@@ -86,7 +90,17 @@ export function PortionsControl({ portions, onChange }: Props) {
           <ThemedText size="caption" weight="semibold" color="textMuted">
             {portionsCaption(portions)}
           </ThemedText>
-          <ThemedText weight="semibold">{portionsValue(portions)}</ThemedText>
+          {written.startsWith(String(chosen)) ? (
+            <RollingNumber
+              weight="semibold"
+              value={chosen}
+              after={written.slice(String(chosen).length)}
+            />
+          ) : (
+            <Turned face={written}>
+              <ThemedText weight="semibold">{written}</ThemedText>
+            </Turned>
+          )}
         </View>
         <View style={[styles.row, { gap: theme.spacing.sm }]}>
           <StepButton
@@ -103,7 +117,7 @@ export function PortionsControl({ portions, onChange }: Props) {
           />
         </View>
       </View>
-      {chosen === original ? null : (
+      <Fold open={chosen !== original}>
         <View style={[styles.row, styles.back, { columnGap: theme.spacing.sm }]}>
           {origin === null ? null : (
             <ThemedText size="caption" color="textMuted">
@@ -126,7 +140,7 @@ export function PortionsControl({ portions, onChange }: Props) {
             </ThemedText>
           </Pressable>
         </View>
-      )}
+      </Fold>
     </View>
   );
 }

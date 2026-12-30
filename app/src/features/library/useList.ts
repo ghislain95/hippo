@@ -14,7 +14,7 @@ import {
 import { useCopyQuery } from '@/features/offline/useCopyQuery';
 import { useNow } from '@/ui/useNow';
 
-import { bandKeyOf, bandsOf, type Band } from './bands';
+import { bandKeyOf, bandsOf, PINNED_BAND, type Band } from './bands';
 import { hasFilter, hasSearch } from './filters';
 import type { ListPage } from './LibraryFilters';
 import { itemFiltersOf } from './scope';
@@ -29,6 +29,8 @@ export type ListRow =
 
 /** What the copy answered for a list. */
 type Answer = {
+  /** What was asked for, how many items included: with the same, a row that is missing has left. */
+  asked: string;
   entries: LibraryEntry[];
   /** The date of every item of the list; null during a search, which has no bands. */
   dates: ListDate[] | null;
@@ -62,6 +64,7 @@ export type ShownList = Omit<Answer, 'entries' | 'dates' | 'pinnedFirst'> & {
 };
 
 const NOTHING: Answer = {
+  asked: '',
   entries: [],
   dates: [],
   pinnedFirst: true,
@@ -104,6 +107,7 @@ export function useList(
       const entries = await listItems(db, { ...asked, limit });
       const dates = hasSearch(page) ? null : await listDates(db, asked);
       return {
+        asked: JSON.stringify([asked, limit]),
         entries,
         dates,
         pinnedFirst: putsPinnedFirst(asked),
@@ -194,7 +198,9 @@ function rowsOf(
     const first = index === 0 || keys[index - 1] !== key;
     // The last one read is the last of its surface only when nothing more comes.
     const last = index === entries.length - 1 ? entries.length >= count : keys[index + 1] !== key;
-    const row = { key: entry.summary.id, band: null, entry, first, last };
+    // One just pinned leaves its place and comes in another: it is not the same row.
+    const { id } = entry.summary;
+    const row = { key: key === PINNED_BAND ? `pinned-${id}` : id, band: null, entry, first, last };
     return first && band !== undefined ? [{ key: `band-${key}`, band }, row] : [row];
   });
 }

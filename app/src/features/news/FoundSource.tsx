@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { useCloseSheet } from '@/features/classification/useCloseSheet';
 import { Button } from '@/ui/Button';
 import { ChoiceSegment, type SegmentOption } from '@/ui/ChoiceSegment';
+import { Fold } from '@/ui/motion/Fold';
 import { RowGroup } from '@/ui/RowGroup';
 import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
@@ -205,7 +206,11 @@ function NewSource({ mode, choices, editable, found, sending, onSending, onLost 
       {mode.kind === 'any' && !isOpen ? (
         <ThemedText size="callout">{sheetTexts.toGeneral}</ThemedText>
       ) : null}
-      {mode.kind === 'address' || section === 'general' || isRefused ? null : (
+      <Fold
+        testID="for-topics"
+        open={mode.kind !== 'address' && section === 'tech' && !isRefused}
+        gap={theme.spacing.lg}
+      >
         <RowGroup title={sheetTexts.forTopics}>
           {choices.topics.map(({ id, key, name }) => (
             <TickRow
@@ -223,7 +228,7 @@ function NewSource({ mode, choices, editable, found, sending, onSending, onLost 
             />
           ))}
         </RowGroup>
-      )}
+      </Fold>
       {isRefused ? null : (
         <Button
           label={label}

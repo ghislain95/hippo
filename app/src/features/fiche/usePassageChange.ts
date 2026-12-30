@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, useWindowDimensions, type ViewInstance } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
 import type { ItemWrites } from '@/features/offline/itemWrites';
@@ -14,6 +14,7 @@ import { UNDO_AFTER_MS, useToast } from '@/ui/Toast';
 import { addedLookOf, noteLook } from './editing/looks';
 import {
   countPassages,
+  lineAbove,
   linesUnder,
   mineRow,
   NO_PASSAGE,
@@ -24,7 +25,7 @@ import {
   type PassageCount,
   type PassageValues,
 } from './editing/passageRows';
-import type { PassageMove, Passages, PassageTarget } from './editing/passagesContext';
+import type { FreedRoom, PassageMove, Passages, PassageTarget } from './editing/passagesContext';
 import { besideOthers, draftOf, passageWriteOf, removalOf } from './editing/passageWrites';
 import { firstOnScreen, underOf, type Frame } from './editing/place';
 import type { Lift } from './editing/useLift';
@@ -77,6 +78,10 @@ export function usePassageChange(
   const show = useToast();
   const [moved] = useState(() => createLive<PassageMove | null>(null));
   const [ways] = useState(() => createLive(NO_WAY));
+  const [room] = useState(() => createLive<FreedRoom | null>(null));
+  const [boxes] = useState(() => new Map<string, ViewInstance>());
+  /** What a line of the user is about to leave empty: told once the fiche is drawn without it. */
+  const [freed] = useState(() => createLive<FreedRoom | null>(null));
   const [targets] = useState(() => new Map<string, PassageTarget>());
   const [near] = useState(() => new Map<string, string>());
   /** The one that is about to be written, by its `id`: one at a time. */
@@ -109,6 +114,7 @@ export function usePassageChange(
         await done;
       } catch {
         moved.set(null);
+        freed.set(null);
         notKept();
         return false;
       }
@@ -117,8 +123,39 @@ export function usePassageChange(
       }
       return true;
     },
-    [moved],
+    [freed, moved],
   );
+
+  const beforeGone = useCallback(
+    ({ id, mine }: Row) => {
+      freed.set(null);
+      const own = boxes.get(id)?.getBoundingClientRect();
+      if (own === undefined) {
+        return;
+      }
+      if (mine === null) {
+        // « Passage retiré » comes in its place, and folds it.
+        room.set({ of: id, host: id, space: own.height });
+        return;
+      }
+      const host = now.current && lineAbove(rowsOf(shownFiche(now.current)), id);
+      const above = host === null ? undefined : boxes.get(host)?.getBoundingClientRect();
+      if (host !== null && above !== undefined) {
+        // From the end of one to the end of the other: the gap of their list goes too.
+        const space = own.y + own.height - above.y - above.height;
+        freed.set({ of: id, host, space });
+      }
+    },
+    [boxes, freed, room],
+  );
+  // Before iOS shows the fiche without the line: what is under it is first seen where it was.
+  useLayoutEffect(() => {
+    const gone = freed.get();
+    if (gone !== null && item !== null && rowIn(shownFiche(item), gone.of) === null) {
+      freed.set(null);
+      room.set(gone);
+    }
+  }, [freed, item, room]);
 
   /** Where the lines are that something is about to push as it comes back. */
   const pushed = useRef<{ id: string; tops: Map<string, number> } | null>(null);
@@ -229,6 +266,7 @@ export function usePassageChange(
       did(
         edit(row, async (itemId, { hippo, mine, ...here }) => {
           if (mine !== null) {
+            beforeGone(row);
             await writes.removePassage(itemId, mine.id);
             tell(row.id, 'removed');
             const offerBack = () =>
@@ -247,6 +285,7 @@ export function usePassageChange(
             offerBack();
           } else if (hippo !== null) {
             // Before it is written: the line that comes in its place is drawn with it.
+            beforeGone(row);
             tell(row.id, 'removed');
             await writes.setPassage(itemId, removalOf(hippo, newUlid()));
           }
@@ -254,7 +293,7 @@ export function usePassageChange(
         // The message of the app is read by itself.
         row.mine === null ? passageTexts.removed : null,
       ),
-    [beforeBack, did, edit, moved, show, tell, writes],
+    [beforeBack, beforeGone, did, edit, moved, show, tell, writes],
   );
   const restore = useCallback(
     (row: Row) =>
@@ -319,8 +358,8 @@ export function usePassageChange(
   );
 
   const inFiche = useMemo<Passages>(
-    () => ({ hidden, moved, ways, laidOut, targets, near, raise, restore, actionsOf }),
-    [actionsOf, hidden, laidOut, moved, near, raise, restore, targets, ways],
+    () => ({ hidden, moved, ways, room, boxes, laidOut, targets, near, raise, restore, actionsOf }),
+    [actionsOf, boxes, hidden, laidOut, moved, near, raise, restore, room, targets, ways],
   );
   const raiseFirst = useCallback(
     ({ top, covered }: { top: number; covered: number }) => {

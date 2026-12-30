@@ -1,15 +1,24 @@
 import { Pressable, StyleSheet } from 'react-native';
 
+import { Pressable as OpeningPressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
-type Props = { label: string; disabled?: boolean; onPress: () => void };
+type Props = {
+  label: string;
+  disabled?: boolean;
+  /** It opens a screen: it gives way under the finger. */
+  opens?: boolean;
+  onPress: () => void;
+};
 
 /** A button written on the page itself, beside or under the categories: « Organiser », « Tout replier ». */
-export function LineButton({ label, disabled = false, onPress }: Props) {
+export function LineButton({ label, disabled = false, opens = false, onPress }: Props) {
   const theme = useTheme();
+  const Control = opens ? OpeningPressable : Pressable;
   return (
-    <Pressable
+    <Control
+      {...(opens ? { drop: null } : null)}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
@@ -23,7 +32,7 @@ export function LineButton({ label, disabled = false, onPress }: Props) {
       <ThemedText size="callout" color={disabled ? 'textMuted' : 'accent'}>
         {label}
       </ThemedText>
-    </Pressable>
+    </Control>
   );
 }
 

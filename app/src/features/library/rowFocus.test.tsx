@@ -266,7 +266,10 @@ describe('A row changed by its menu leaves the reader where he is', () => {
       const drawn = await drawnBy('Élément 31', 'Épingler', undefined, items);
 
       expect(listedTitles().slice(0, 3)).toEqual(['Élément 1', 'Élément 31', 'Élément 2']);
-      expect(new Set(drawn)).toEqual(new Set([labelOf('Élément 1'), labelOf('Élément 31')]));
+      // The row that folds counts for one until it is gone: the last one drawn goes out of what is, and back.
+      expect(new Set(drawn)).toEqual(
+        new Set(['Élément 1', 'Élément 31', 'Élément 50'].map(labelOf)),
+      );
     });
   });
 });

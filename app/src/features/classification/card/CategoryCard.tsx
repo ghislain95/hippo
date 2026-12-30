@@ -28,6 +28,7 @@ import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useAnnounced } from '@/ui/useAnnounced';
 import { useKeyboardHeight } from '@/ui/useKeyboardHeight';
+import { TurnedGround } from '@/ui/motion/Turned';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { useAwaitedCategories } from '../awaitedCategories';
@@ -299,11 +300,12 @@ function CardBody({ opened, tree, tab, itemId }: BodyProps) {
               styles.strip,
               {
                 height: headerHeight,
-                backgroundColor: colours.fill,
                 opacity: headerLeft ? 0 : 1,
               },
             ]}
-          />
+          >
+            <TurnedGround face={colours.fill} colour={colours.fill} radius={0} />
+          </View>
         </>
       ) : (
         <>

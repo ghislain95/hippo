@@ -1,10 +1,13 @@
 import { memo } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet } from 'react-native';
+import Reanimated from 'react-native-reanimated';
 
 import { CategoryIcon } from '@/ui/CategoryIcon';
+import { comingFrom } from '@/ui/motion/movements';
 import { useShadow } from '@/ui/relief';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import { useReducedMotion } from '@/ui/useReducedMotion';
 
 type Props = {
   /** Where it ends, from the top of the view around the list. */
@@ -13,15 +16,18 @@ type Props = {
   name: string | null;
   icon: string;
   colour: string;
+  /** How far under it the row it is taken from is, in points: it rises from there. */
+  from: number;
 };
 
 /**
  * The copy of the row dragged, above the finger, so that the name it is dropped on stays readable
  * (category-order design D10). Drawn once a drag: only its native value changes.
  */
-export const DragCopy = memo(function DragCopy({ bottom, name, icon, colour }: Props) {
+export const DragCopy = memo(function DragCopy({ bottom, name, icon, colour, from }: Props) {
   const theme = useTheme();
   const shadow = useShadow('held');
+  const reducedMotion = useReducedMotion();
   return (
     <Animated.View
       pointerEvents="none"
@@ -33,7 +39,7 @@ export const DragCopy = memo(function DragCopy({ bottom, name, icon, colour }: P
       ]}
     >
       {name === null ? null : (
-        <View
+        <Reanimated.View
           testID="arrange-copy"
           style={[
             styles.copy,
@@ -48,11 +54,12 @@ export const DragCopy = memo(function DragCopy({ bottom, name, icon, colour }: P
               borderColor: theme.colors.border,
             },
             shadow,
+            reducedMotion ? null : comingFrom('enter', from),
           ]}
         >
           <CategoryIcon icon={icon} colour={colour} depth={0} />
           <ThemedText style={styles.name}>{name}</ThemedText>
-        </View>
+        </Reanimated.View>
       )}
     </Animated.View>
   );

@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -7,11 +8,19 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewInstance,
+  type ViewStyle,
+} from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { MarginStroke } from '@/ui/art/MarginStroke';
 import { menuAccessibility } from '@/ui/menuAccessibility';
+import { Fold } from '@/ui/motion/Fold';
 import { MakesWay } from '@/ui/motion/MakesWay';
 import { entranceOf } from '@/ui/motion/movements';
 import { ThemedText } from '@/ui/ThemedText';
@@ -24,6 +33,7 @@ import type { LiftableRow, PassageRow } from '../editing/passageRows';
 import {
   PassagesContext,
   spokenKeyOf,
+  type FreedRoom,
   type PassageMove,
   type Passages,
 } from '../editing/passagesContext';
@@ -83,7 +93,9 @@ export function PassageEntry({ row, children, aside, style }: Props) {
   return (
     <Pushed {...passage} style={style}>
       {row.entry === null ? (
-        <RemovedLine {...passage} />
+        <Replacing {...passage}>
+          <RemovedLine {...passage} />
+        </Replacing>
       ) : (
         <Line {...passage} aside={aside}>
           {children}
@@ -96,12 +108,49 @@ export function PassageEntry({ row, children, aside, style }: Props) {
 type PushedProps = Pick<LineProps, 'passages' | 'row' | 'children'> & Pick<Props, 'style'>;
 
 /** What comes back above it pushes it: it goes to its new place, where it is laid out already. */
-function Pushed({ passages: { ways }, row, style, children }: PushedProps) {
+function Pushed({ passages, row, style, children }: PushedProps) {
+  const { ways, boxes, room } = passages;
+  const { id } = row;
+  const box = useCallback(
+    (view: ViewInstance | null) => {
+      if (view === null) {
+        boxes.delete(id);
+      } else {
+        boxes.set(id, view);
+      }
+    },
+    [boxes, id],
+  );
+  const freed = useSyncExternalStore(room.subscribe, () => {
+    const now = room.get();
+    return now?.host === id ? now : null;
+  });
   const way = useSyncExternalStore(ways.subscribe, () => ways.get().get(row.id) ?? null);
   return (
-    <MakesWay testID="passage-line" way={way} pace="makeWay" style={style}>
+    <MakesWay ref={box} testID="passage-line" way={way} pace="makeWay" style={style}>
       {children}
+      {/* Its own is told before it leaves: its words still take it. */}
+      {freed === null || (freed.of === id && row.entry !== null) ? null : (
+        <Freed key={freed.of} freed={freed} onGone={() => room.set(null)} />
+      )}
     </MakesWay>
+  );
+}
+
+/** What a line that is gone took, that folds: what is under it, in its list and after, comes up with it. */
+function Freed({ freed, onGone }: { freed: FreedRoom; onGone: () => void }) {
+  const [open, setOpen] = useState(true);
+  // Drawn as high as the line once, then folded.
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- the second drawing is the point
+  useLayoutEffect(() => setOpen(false), []);
+  return (
+    <Fold
+      testID="passage-freed"
+      open={open}
+      onSettled={(isOpen) => (isOpen ? undefined : onGone())}
+    >
+      <View style={{ height: freed.space }} />
+    </Fold>
   );
 }
 
@@ -156,6 +205,16 @@ function Arriving({ passages, id, children }: Omit<ArrivalProps, 'done'>) {
 
 /** The hairline that stands for the words taken away, in points. */
 const HAIRLINE = 28;
+
+/** « Passage retiré » unfolds as the words it stands for fold: a line of text is less high than it. */
+function Replacing({ passages, row, children }: Pick<LineProps, 'passages' | 'row' | 'children'>) {
+  const [comes] = useState(() => isOf(passages.moved.get(), row.id, 'removed'));
+  return (
+    <Fold testID="passage-removed" open appears={comes}>
+      {children}
+    </Fold>
+  );
+}
 
 /** « Passage retiré », as high as a target, and « Remettre »: one view for VoiceOver, with its action. */
 function RemovedLine({ passages, row }: { passages: Passages; row: LiftableRow }) {

@@ -1,9 +1,12 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { Icon } from '@/ui/Icon';
+import { transitionOf } from '@/ui/motion/movements';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
+import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { RowTexts, type RowContent } from './RowTexts';
 
@@ -49,12 +52,36 @@ export function TickRow({
     >
       {leading}
       <RowTexts {...texts} disabled={disabled} />
-      <Icon
-        name={ticked ? 'checkmark.circle.fill' : 'circle'}
-        size="subheading"
-        color={ticked && !disabled ? 'accent' : 'textMuted'}
-      />
+      <Tick ticked={ticked} disabled={disabled} />
     </Pressable>
+  );
+}
+
+const transition = transitionOf('turn', ['transform', 'opacity']);
+
+/** The disc with its check, which grows over the empty circle. */
+function Tick({ ticked, disabled }: { ticked: boolean; disabled: boolean }) {
+  const pace = useReducedMotion() ? null : transition;
+  return (
+    <View>
+      <Animated.View style={[{ opacity: ticked ? 0 : 1 }, pace]}>
+        <Icon name="circle" size="subheading" color="textMuted" />
+      </Animated.View>
+      <Animated.View
+        testID="tick"
+        style={[
+          StyleSheet.absoluteFill,
+          { opacity: ticked ? 1 : 0, transform: [{ scale: ticked ? 1 : 0.5 }] },
+          pace,
+        ]}
+      >
+        <Icon
+          name="checkmark.circle.fill"
+          size="subheading"
+          color={disabled ? 'textMuted' : 'accent'}
+        />
+      </Animated.View>
+    </View>
   );
 }
 

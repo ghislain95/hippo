@@ -44,6 +44,7 @@ export function NotificationSection() {
           accessibilityRole="switch"
           accessibilityLabel={texts.switchLabel}
           value={on}
+          trackColor={{ true: theme.colors.accent }}
           disabled={refused || choice === null || permission === null}
           onValueChange={(next) => void turn(next)}
         />

@@ -5,6 +5,7 @@ import { closeOf } from '@/features/offline/editions';
 import { stateOf, type StoryStates } from '@/features/offline/useEditions';
 import type { EditionGestures } from '@/features/offline/useGestures';
 import type { KeptPages } from '@/features/offline/useKept';
+import { Fold } from '@/ui/motion/Fold';
 import { ThemedText } from '@/ui/ThemedText';
 import { Title } from '@/ui/Title';
 import { useLineFocus } from '@/ui/useLineFocus';
@@ -17,6 +18,7 @@ import type { Lines } from './lines';
 import { storyKey } from './navigation';
 import { lineKey, surplusOf, type Edition, type EditionStory } from './stories';
 import { StoryRow } from './StoryRow';
+import { StoryRows } from './StoryRows';
 import { editionTexts, seeOthers } from './texts';
 
 /** How many events a section shows before « Voir les N autres » (RG-122). */
@@ -69,6 +71,8 @@ export function EditionSection({
     // Set while drawing, as React advises: its line is there when the list is brought to it.
     setWhole('card');
   }
+  /** Its cards are over it, and it is brought to their lines: nothing moves under them. */
+  const covered = useOpenCards(edition.made_at, (cards) => cards !== null);
   const closes = closeOf(edition, of);
   const titlesOnly = stories.length > 0 && stories.every(({ sentences }) => sentences.length === 0);
   // VoiceOver stays on the card.
@@ -94,26 +98,28 @@ export function EditionSection({
       </View>
       {stories.length === 0 && closes.length === 0 ? null : (
         <View>
-          {shown.map((story, index) => (
-            <StoryRow
-              // An event is named by its id; an older server gives none, and its edition never
-              // changes once made.
-              key={lineKey(story, index)}
-              ref={lines[index]}
-              story={story}
-              edition={edition}
-              state={stateOf(states, story)}
-              tech={of === 'tech'}
-              first={index === 0}
-              lead={of === 'general' && index === 0}
-              pages={pages}
-              gestures={gestures}
-              reducedMotion={reducedMotion}
-              lines={drawn}
-              onDismissed={leftAt[index]}
-            />
-          ))}
-          {surplus === 0 ? null : (
+          <StoryRows still={covered}>
+            {shown.map((story, index) => (
+              <StoryRow
+                // An event is named by its id; an older server gives none, and its edition never
+                // changes once made.
+                key={lineKey(story, index)}
+                ref={lines[index]}
+                story={story}
+                edition={edition}
+                state={stateOf(states, story)}
+                tech={of === 'tech'}
+                first={index === 0}
+                lead={of === 'general' && index === 0}
+                pages={pages}
+                gestures={gestures}
+                reducedMotion={reducedMotion}
+                lines={drawn}
+                onDismissed={leftAt[index]}
+              />
+            ))}
+          </StoryRows>
+          <Fold open={surplus > 0} still={covered}>
             <Pressable
               accessibilityRole="button"
               onPress={() => setWhole('button')}
@@ -133,8 +139,8 @@ export function EditionSection({
                 {seeOthers(surplus)}
               </ThemedText>
             </Pressable>
-          )}
-          {dismissed.length === 0 ? null : (
+          </Fold>
+          <Fold open={dismissed.length > 0} still={covered}>
             <DismissedLine
               ref={endLine}
               stories={dismissed}
@@ -142,7 +148,7 @@ export function EditionSection({
               first={shown.length === 0}
               reducedMotion={reducedMotion}
             />
-          )}
+          </Fold>
           {closes.length === 0 ? null : (
             <CloseLine
               closes={closes}

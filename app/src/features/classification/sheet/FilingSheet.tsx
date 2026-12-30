@@ -235,6 +235,7 @@ export function FilingSheet({ itemId, opensOn, title }: Props) {
                     filing={draft.filing}
                     found={search.categories}
                     unfolded={choices.unfolded}
+                    still={choices.still}
                     onMove={choices.move}
                     onCheck={choices.check}
                     onMakeMain={choices.makeMain}
@@ -248,6 +249,7 @@ export function FilingSheet({ itemId, opensOn, title }: Props) {
                     chosen={draft.tags}
                     existing={search.tags}
                     created={search.tagCreated}
+                    searches={typed.trim() !== ''}
                     missing={search.hasNoTag}
                     onAdd={choices.addTag}
                     onTakeOut={choices.takeOutTag}

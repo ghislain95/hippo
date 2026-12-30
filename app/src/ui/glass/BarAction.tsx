@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Pressable } from '@/ui/motion/Pressable';
 import { Swell } from '@/ui/motion/Swell';
+import { Turned } from '@/ui/motion/Turned';
 import { ThemedText } from '@/ui/ThemedText';
 import type { TextColorName } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -78,19 +79,23 @@ export function BarAction({
           ]}
         >
           <Swell testID="bar-action-icon" count={count} wait={0}>
-            <Icon name={icon} size="subheading" color={colour} />
+            <Turned face={`${icon} ${colour}`} style={styles.middle}>
+              <Icon name={icon} size="subheading" color={colour} />
+            </Turned>
           </Swell>
-          <ThemedText
-            size="caption"
-            weight="semibold"
-            color={colour}
-            {...(oneLine
-              ? { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.7 }
-              : null)}
-            style={styles.word}
-          >
-            {word}
-          </ThemedText>
+          <Turned face={`${word} ${colour}`} style={styles.middle}>
+            <ThemedText
+              size="caption"
+              weight="semibold"
+              color={colour}
+              {...(oneLine
+                ? { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.7 }
+                : null)}
+              style={styles.word}
+            >
+              {word}
+            </ThemedText>
+          </Turned>
         </View>
       )}
     </Pressable>
@@ -110,6 +115,10 @@ const styles = StyleSheet.create({
     flexBasis: 'auto',
   },
   content: {
+    alignItems: 'center',
+  },
+  // One that gives its place, of another width, goes from the same middle.
+  middle: {
     alignItems: 'center',
   },
   word: {

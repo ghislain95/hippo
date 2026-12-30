@@ -1,9 +1,12 @@
 import { useState } from 'react';
+import { View } from 'react-native';
 
 import { SettingsRow } from '@/features/settings/SettingsRow';
+import { FoldRows } from '@/ui/motion/FoldRows';
 import { RowGroup } from '@/ui/RowGroup';
 import { stateIcons } from '@/ui/stateIcons';
 import { StateMessage } from '@/ui/StateMessage';
+import { useTheme } from '@/ui/theme/useTheme';
 import { useFocusWhen } from '@/ui/useFocusWhen';
 import { useNow } from '@/ui/useNow';
 
@@ -36,6 +39,7 @@ export function FeedScreen({ feedId }: { feedId: number }) {
 type Props = { choices: NewsChoices; feed: NewsFeed; editable: boolean };
 
 function FeedPage({ choices, feed, editable }: Props) {
+  const theme = useTheme();
   const now = useNow();
   const writes = useNewsWrites();
   const isTroubled = feed.status === 'failing' || feed.status === 'silent';
@@ -57,30 +61,35 @@ function FeedPage({ choices, feed, editable }: Props) {
   return (
     <>
       <PageTitle name={feed.name} language={feed.language} />
-      {isTroubled ? (
-        <FeedTrouble
-          ref={trouble}
-          feed={feed}
-          now={now}
-          editable={editable}
-          onCut={() => setActive(false)}
-          onRetried={() => setSettled(true)}
-        />
-      ) : (
-        <RowGroup>
-          <SwitchRow
-            ref={readSwitch}
-            name={newsTexts.read}
-            // Whatever its state: what is below would move under the finger.
-            caption={describeFound(feed)}
-            label={newsTexts.read}
-            switchLabel={newsTexts.read}
-            on={feed.status !== 'cut'}
-            disabled={!editable}
-            onChange={setActive}
-          />
-        </RowGroup>
-      )}
+      {/* What is wrong gives its place to the switch, and the other way round. */}
+      <FoldRows gap={theme.spacing.lg}>
+        {isTroubled ? (
+          <View key="trouble" style={{ gap: theme.spacing.lg }}>
+            <FeedTrouble
+              ref={trouble}
+              feed={feed}
+              now={now}
+              editable={editable}
+              onCut={() => setActive(false)}
+              onRetried={() => setSettled(true)}
+            />
+          </View>
+        ) : (
+          <RowGroup key="read">
+            <SwitchRow
+              ref={readSwitch}
+              name={newsTexts.read}
+              // Whatever its state: what is below would move under the finger.
+              caption={describeFound(feed)}
+              label={newsTexts.read}
+              switchLabel={newsTexts.read}
+              on={feed.status !== 'cut'}
+              disabled={!editable}
+              onChange={setActive}
+            />
+          </RowGroup>
+        )}
+      </FoldRows>
       {feed.section === 'general' ? null : (
         <Topics choices={choices} feed={feed} editable={editable} now={now} />
       )}

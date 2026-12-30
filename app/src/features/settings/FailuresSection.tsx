@@ -21,6 +21,8 @@ export function FailuresSection() {
   const entries = failed.value ?? [];
   return (
     <RowGroup
+      // Anew once the copy is read: what failed then is simply there, and only then do its rows fold.
+      key={failed.value === undefined ? 'reading' : 'read'}
       title={failuresTitle(entries.length)}
       footnote={entries.length === 0 ? null : failureTexts.footnote}
     >

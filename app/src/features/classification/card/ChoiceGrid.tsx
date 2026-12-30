@@ -6,6 +6,7 @@ import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { usePillRadius } from '@/ui/usePillRadius';
 
+import { ChosenLayer } from '../ChosenLayer';
 import { likeParent } from './cardTexts';
 
 type Props = {
@@ -50,11 +51,16 @@ export function ChoiceGrid({ title, parentName, follows, onFollow, disabled, chi
                 paddingHorizontal: spacing.lg,
                 paddingVertical: spacing.sm,
                 borderRadius,
-                borderColor: follows ? colors.action : colors.border,
-                backgroundColor: follows ? colors.action : pressed ? colors.border : colors.surface,
+                borderColor: colors.border,
+                backgroundColor: pressed && !follows ? colors.border : colors.surface,
               },
             ]}
           >
+            <ChosenLayer
+              chosen={follows}
+              edge={StyleSheet.hairlineWidth}
+              style={{ borderRadius, backgroundColor: colors.action }}
+            />
             <ThemedText
               size="callout"
               weight="semibold"
