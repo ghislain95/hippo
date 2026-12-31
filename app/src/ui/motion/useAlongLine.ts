@@ -11,9 +11,6 @@ import type { ScrollDistance } from './scroll';
 import { KEEPS } from './useCrossed';
 import { useFollowed } from './useFollowed';
 
-/** Points a millisecond: beyond, the eye no longer follows what the scroll carries. */
-const FASTEST = 1.5;
-
 /**
  * What swims down a line drawn on a page (dive design D7), at one height of the screen, by the scroll
  * alone: it stops when the finger does. `line` counts from the top of the page, `height` is how far
@@ -43,7 +40,7 @@ export function useAlongLine(distance: ScrollDistance, line: readonly Knot[], he
     transform: [{ scaleX: withTiming(side.get(), turn) }],
   }));
 
-  const followed = useFollowed(distance, FASTEST);
+  const followed = useFollowed(distance);
 
   return { along, turned, followed };
 }

@@ -151,6 +151,30 @@ describe('The mascot swims at the tip of the thread', () => {
     expect(isSeen(roomOf(roomHosts()[1]!))).toBe(true);
   });
 
+  test('As a finger scrolls, the mascot is on the thread', async () => {
+    await showWhole();
+    const hosts = roomHosts();
+    // An ordinary swipe takes the page at 740 points a second, a quick one at 1 300.
+    for (const speed of [0.74, 1.3]) {
+      for (const index of [2, 3, 4]) {
+        const top = page.rooms[index]!;
+        // Twice: a jump right after another place was told is only measured at the next one.
+        await comeTo(tipIn(top, -301));
+        await comeTo(tipIn(top, -300));
+        const read = () => roomOf(hosts[index]!);
+        const seen = await roll(tipIn(top, -300), tipIn(top, height + 60), speed, read);
+        const inRoom = seen.filter(({ drawn }) => drawn > 0 && drawn < 1);
+        expect(inRoom.length).toBeGreaterThan(2);
+        expect(inRoom.map(({ mascot }) => mascot!.opacity)).toEqual(inRoom.map(() => 1));
+        expect(inRoom.every(isSeen)).toBe(true);
+        // On the line, at the end of what is drawn.
+        expect(inRoom.map(({ mascot }) => mascot!.translateY)).toEqual(
+          inRoom.map(({ drawn }) => expect.closeTo(drawn * height, 5)),
+        );
+      }
+    }
+  });
+
   test('Thrown, the page has no mascot on its thread', async () => {
     await showWhole();
     const [before, room] = [page.rooms[3]!, page.rooms[4]!];
@@ -158,8 +182,8 @@ describe('The mascot swims at the tip of the thread', () => {
     const opacities = (seen: ReturnType<typeof roomsNow>[]) =>
       new Set(seen.map((now) => now.room.mascot!.opacity));
     const reading = 0.4;
-    /** A room goes by in 90 ms: less than a tenth of a second, and slower than « Plonger » allows. */
-    const thrown = height / 90;
+    /** 1,600 points a second. */
+    const thrown = height / 45;
 
     // As one reads, it is there from one end of the room to the other.
     await comeTo(tipIn(room, -40));
@@ -167,10 +191,11 @@ describe('The mascot swims at the tip of the thread', () => {
     expect(opacities(read)).toEqual(new Set([1]));
 
     // Thrown through the room above, then slower.
-    await comeTo(tipIn(before, -400));
-    const fast = await roll(tipIn(before, -400), tipIn(room, -140), thrown, roomsNow);
+    await comeTo(tipIn(before, -700));
+    const fast = await roll(tipIn(before, -700), tipIn(room, -140), thrown, roomsNow);
     const inBefore = fast.map((now) => now.before).filter((now) => now.drawn > 0 && now.drawn < 1);
-    expect(inBefore.length).toBeGreaterThan(3);
+    // So fast, two or three images are all that a room has.
+    expect(inBefore.length).toBeGreaterThan(1);
     expect(inBefore.filter(isSeen)).toEqual([]);
     // The thread is drawn as before, at the tip.
     expect(inBefore.map((now) => now.drawn * height)).toEqual(
@@ -182,8 +207,8 @@ describe('The mascot swims at the tip of the thread', () => {
     expect(isSeen(roomsNow().room)).toBe(true);
 
     // Thrown, then stopped in the middle of the room: it comes back there, by itself.
-    await comeTo(tipIn(room, -400));
-    await roll(tipIn(room, -400), tipIn(room, height / 2), thrown, roomsNow);
+    await comeTo(tipIn(room, -700));
+    await roll(tipIn(room, -700), tipIn(room, height / 2), thrown, roomsNow);
     expect(roomsNow().room.drawn).toBeCloseTo(0.5, 5);
     expect(isSeen(roomsNow().room)).toBe(false);
     await stopAt(tipIn(room, height / 2));

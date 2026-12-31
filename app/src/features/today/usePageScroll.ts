@@ -5,19 +5,13 @@ import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import type { Thread } from '@/ui/art/InkThread';
 import { useReveals } from '@/ui/motion/Reveal';
 import type { ScrollDistance } from '@/ui/motion/scroll';
-import { THREAD, tipOf } from '@/ui/motion/thread';
+import { tipOf } from '@/ui/motion/thread';
 import { useBetweenBars, type BetweenBars } from '@/ui/motion/useBetweenBars';
 import { AT_TOP } from '@/ui/motion/useDive';
 import { useFollowed } from '@/ui/motion/useFollowed';
 import { usePageEnd, type ScrolledPage } from '@/ui/motion/usePageEnd';
 
 import { useSceneScroll } from './scene/useSceneScroll';
-
-/**
- * Points a millisecond, when a room goes by in a tenth of a second: beyond, the mascot, which goes from
- * one side to the other of each, would jump.
- */
-const FASTEST = THREAD.height / 100;
 
 /**
  * What follows the scroll of Aujourd'hui (today-scene design D3, D5): its scene, the blocks that enter
@@ -84,7 +78,7 @@ function useThread(distance: ScrollDistance, passage: ScrollDistance, visible: S
   const { end, still, tell } = usePageEnd(distance, visible);
   const tip = useDerivedValue(() => tipOf(distance.get(), visible.get(), end.get()));
   const mascotFrom = useDerivedValue(() => tipOf(passage.get(), visible.get(), end.get()));
-  const slow = useFollowed(distance, FASTEST);
+  const slow = useFollowed(distance);
   /** As the page grows, the tip goes back faster than a mascot can be followed too. */
   const followed = useDerivedValue(() => slow.get() && still.get());
   // Reanimated's own never change; its mock gives others at each drawing.
