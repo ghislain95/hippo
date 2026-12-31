@@ -59,7 +59,7 @@ The thread SHALL be drawn as the page is scrolled, its tip at one height of the 
 - **THEN** at each image no room goes over the block above it nor the one under it, and nothing of the first room is drawn above its place
 
 ### Requirement: The mascot swims at the tip of the thread
-In a room, the mascot SHALL dive at the tip of the thread, turned to where it goes, its body undulating with the way it has made: it stops when the finger does, and leaves while the page is thrown faster than the eye follows. Behind a block it is not seen. It SHALL be there only once the mascot of the scene has gone under the bar, and touching it does nothing (ADR-0051).
+In a room, the mascot SHALL dive at the tip of the thread, turned to where it goes, its body undulating with the way it has made: it stops when the finger does, stays as long as a finger scrolls the page, and leaves while the page is thrown faster than the eye follows. Behind a block it is not seen. It SHALL be there only once the mascot of the scene has gone under the bar, and touching it does nothing (ADR-0051).
 
 #### Scenario: The mascot is on the thread
 - **GIVEN** Aujourd'hui scrolled past its scene
@@ -71,9 +71,14 @@ In a room, the mascot SHALL dive at the tip of the thread, turned to where it go
 - **WHEN** the tip goes through the first room while the mascot of the scene is still seen
 - **THEN** the thread is drawn there without a mascot
 
+#### Scenario: As a finger scrolls, the mascot is on the thread
+- **GIVEN** Aujourd'hui scrolled past its scene
+- **WHEN** the page is scrolled through a room at 740 points a second, then at 1,300
+- **THEN** the mascot is on the line, whole, at every image where the tip is in the room
+
 #### Scenario: Thrown, the page has no mascot on its thread
 - **GIVEN** Aujourd'hui scrolled past its scene
-- **WHEN** the page is thrown so fast that a room goes by in less than a tenth of a second, then slows down
+- **WHEN** the page is thrown faster than 1,500 points a second, then slows down
 - **THEN** the mascot leaves the thread, which is drawn as before, and is back once the page is slower
 
 #### Scenario: The mascot of the thread rests with the page
