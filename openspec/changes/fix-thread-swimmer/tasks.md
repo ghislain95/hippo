@@ -11,5 +11,5 @@ Before starting: read proposal.md, design.md (D1) and the spec `today-thread`.
 ## 2. Integration
 
 - [x] 2.1 Simulator iPhone 18 Pro, with an edition: four swipes at 740 and 1,300 points a second, then the page thrown. Done, 31 December 2026: the mascot is in the three rooms crossed by the finger, and not in the two crossed by the throw.
-- [ ] 2.2 `make check`, `code-reviewer` on the uncommitted diff, `/opsx:verify`.
-- [ ] 2.3 `/dod-check` passes.
+- [x] 2.2 `make check`, `code-reviewer` on the uncommitted diff, `/opsx:verify`. Done, 31 December 2026: 9,118 app tests green, backend and Swift too; two findings of the review on the docs and on the numbers of D1, corrected.
+- [x] 2.3 `/dod-check` passes.
