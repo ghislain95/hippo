@@ -5,9 +5,15 @@ import { StyleSheet, View, type ViewInstance } from 'react-native';
 import { useArrivals } from '@/features/classification/useArrivals';
 import { CoverImage } from '@/features/covers/CoverImage';
 import { coverOf } from '@/features/covers/coverOf';
-import { cardMenu, itemActions, type ItemAction } from '@/features/item-actions/itemActions';
+import {
+  cardMenu,
+  deleteAction,
+  itemActions,
+  type ItemAction,
+} from '@/features/item-actions/itemActions';
 import type { LibraryEntry } from '@/features/offline/queries';
 import { isRead, placeKept } from '@/features/offline/reading';
+import { useSyncSelector } from '@/features/offline/useSyncState';
 import { CategoryIcon } from '@/ui/CategoryIcon';
 import { ContextMenu } from '@/ui/ContextMenu';
 import { Icon } from '@/ui/Icon';
@@ -25,6 +31,8 @@ import { StandingBadges } from './StandingBadges';
 /** What the rows of a list are given: the same object for all of them, that never changes. */
 export type RowGestures = {
   run: (id: string, action: ItemAction) => Promise<void>;
+  /** Asks, then deletes the item (RG-79). */
+  remove: (id: string) => Promise<void>;
   /** Told the view of each row drawn, for the focus of VoiceOver; what it gives is called once it is not. */
   seen: (id: string, view: ViewInstance) => () => void;
 };
@@ -57,7 +65,8 @@ export const ItemRow = memo(function ItemRow({
   const large = useAccessibilityTextSize();
   const { summary, category } = entry;
   const { id } = summary;
-  const { run, seen } = gestures;
+  const { run, remove, seen } = gestures;
+  const offline = useSyncSelector((state) => state.kind === 'offline');
   // A plain style for the menu's link (`ContextMenu`): the pressed look by hand.
   const [pressed, setPressed] = useState(false);
   const setView = useCallback(
@@ -69,8 +78,11 @@ export const ItemRow = memo(function ItemRow({
     [id, router],
   );
   const menu = useMemo(
-    () => cardMenu(itemActions(summary), { open, run: (action) => void run(id, action) }),
-    [summary, id, open, run],
+    () => [
+      ...cardMenu(itemActions(summary), { open, run: (action) => void run(id, action) }),
+      ...deleteAction(summary, { offline, onPress: () => void remove(id) }),
+    ],
+    [summary, id, offline, open, remove, run],
   );
   const standing = standingOf(summary);
   const badged = standing.pending || standing.failed || standing.unsorted;

@@ -1,7 +1,8 @@
 // What can be done to an item from its card of Aujourd'hui (reading-gestures design D7, D9; fiche-read
 // design D7) or its row of the library (signs-and-gestures design D4, RG-137): one list, which the
 // swipes, the long-press menu and VoiceOver all read. Its titles and icons are those of the fiche's menu
-// (`ficheActions`), in its order; never a deletion, a reanalysis nor a retry (RG-79, RG-102). Pure.
+// (`ficheActions`), in its order; never a reanalysis nor a retry (RG-102). A deletion is apart
+// (`deleteAction`): it is never a swipe (RG-79). Pure.
 import type { components } from '@/api/schema.gen';
 import { ficheActions, type FicheAction } from '@/features/fiche/menu';
 import { menuTexts } from '@/features/fiche/texts';
@@ -158,6 +159,27 @@ export function cardMenu(
       onPress: () => run(action),
     })),
   ];
+}
+
+/**
+ * « Supprimer », the last line of the menu of a row of the library (RG-137, delete-from-list design D1):
+ * the fiche's, grey offline with its reason. Out of `itemActions`, which the swipes read.
+ */
+export function deleteAction(
+  item: ActionItem,
+  { offline, onPress }: { offline: boolean; onPress: () => void },
+): MenuAction[] {
+  return ficheActions({ item, offline })
+    .filter(({ key }) => key === 'delete')
+    .map(({ key, title, subtitle, icon, destructive, disabled }) => ({
+      key,
+      title,
+      subtitle: subtitle ?? undefined,
+      icon,
+      destructive,
+      disabled,
+      onPress,
+    }));
 }
 
 function from(action: FicheAction, own: Omit<ItemAction, 'title' | 'icon'>): ItemAction {

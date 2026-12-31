@@ -87,8 +87,8 @@ function createRowFocus() {
       rows = now;
       isShown = shown;
     },
-    /** An action starts on an item. « Annoter » takes none out of its place. */
-    acts: (id: string, action: ItemActionKey) => {
+    /** An action starts on an item; for a deletion, it is about to leave. « Annoter » takes none out. */
+    acts: (id: string, action: ItemActionKey | 'delete') => {
       acted = action === 'annotate' ? null : { id, rows };
       inSheet = action === 'correct';
       returning = null;

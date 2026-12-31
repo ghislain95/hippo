@@ -1,4 +1,5 @@
 // The texts of the morning edition (news-today design D6, D7). Pure.
+import { actionTexts } from '@/features/fiche/texts';
 import { NO_BREAK_SPACE } from '@/features/library/itemText';
 import { formatDateAlone } from '@/ui/dates';
 
@@ -86,7 +87,7 @@ export const keepTexts = {
   worked: 'Tu as déjà travaillé sur cet élément : supprime-le depuis sa fiche.',
   /** Session text: the AI has begun since the last sync, the user has done nothing. */
   analysed: "L'analyse de cet élément a commencé : supprime-le depuis sa fiche.",
-  busy: 'Une autre action est en cours. Réessaie dans un instant.',
+  busy: actionTexts.busy,
   unreached: 'Annulation impossible : serveur injoignable. Réessaie avec le réseau.',
   /** Session texts: the queue could not be written. */
   notUndone: 'Annulation impossible',

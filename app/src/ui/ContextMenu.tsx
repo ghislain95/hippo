@@ -8,6 +8,8 @@ import { ZoomLink } from './ZoomLink';
 export type MenuAction = {
   key: string;
   title: string;
+  /** Under the title, small: why it is disabled. */
+  subtitle?: string;
   icon: IconName;
   destructive?: boolean;
   disabled?: boolean;
@@ -78,6 +80,7 @@ function menuOf(actions: MenuAction[], title: string | undefined) {
         <Link.MenuAction
           key={action.key}
           icon={action.icon}
+          subtitle={action.subtitle}
           destructive={action.destructive}
           disabled={action.disabled}
           onPress={action.onPress}

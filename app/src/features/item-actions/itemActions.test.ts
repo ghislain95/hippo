@@ -4,7 +4,7 @@ import { ficheActions } from '@/features/fiche/menu';
 import { itemDoneTexts } from '@/features/fiche/texts';
 import { anItem, type Item } from '@/features/offline/__fixtures__/builders';
 
-import { actionFor, itemActions, itemActionTexts } from './itemActions';
+import { actionFor, deleteAction, itemActions, itemActionTexts } from './itemActions';
 
 const item = (overrides: Partial<Item> = {}) => anItem({ title: 'Le Phare du Nord', ...overrides });
 
@@ -146,6 +146,31 @@ describe('The actions of an item', () => {
   });
 });
 
+describe('The line that deletes', () => {
+  test('is the one of the fiche menu, in red, whatever the item', () => {
+    const onPress = jest.fn();
+    for (const overrides of [{}, { status: 'failed' as const }, { is_private: true }, LEFT]) {
+      expect(deleteAction(item(overrides), { offline: false, onPress })).toEqual([
+        {
+          key: 'delete',
+          title: 'Supprimer',
+          subtitle: undefined,
+          icon: 'trash',
+          destructive: true,
+          disabled: false,
+          onPress,
+        },
+      ]);
+    }
+  });
+
+  test('is grey offline, with its reason', () => {
+    expect(deleteAction(item(), { offline: true, onPress: jest.fn() })).toEqual([
+      expect.objectContaining({ disabled: true, subtitle: 'Disponible avec le réseau' }),
+    ]);
+  });
+});
+
 describe('The action of a side', () => {
   test('is the action of its setting, as the item is', () => {
     const actions = itemActions(item({ is_pinned: true }));
@@ -170,6 +195,7 @@ describe('The texts of the actions', () => {
       pinned: 'Épinglé.',
       unpinned: 'Plus épinglé.',
       stopped: 'Plus à reprendre.',
+      deleted: 'Supprimé.',
     });
   });
 

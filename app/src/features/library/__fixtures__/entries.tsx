@@ -14,7 +14,11 @@ import type { RowGestures } from '../ItemRow';
 type Content = Parameters<typeof syncLast>[1];
 
 /** For a row drawn alone, whose menu is not what is tested. */
-export const NO_GESTURES: RowGestures = { run: async () => undefined, seen: () => () => undefined };
+export const NO_GESTURES: RowGestures = {
+  run: async () => undefined,
+  remove: async () => undefined,
+  seen: () => () => undefined,
+};
 
 /** Fills a new copy with `content` and draws each of its items. */
 export async function showEntries(
