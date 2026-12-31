@@ -16,5 +16,5 @@ Before starting: read proposal.md, design.md (D1 to D4) and the delta of `librar
 
 - [x] 3.1 Docs: `docs/spec-v1.md` (long press on a row), `docs/dev/conventions-app.md`, `docs/backlog.md` (E10-28).
 - [x] 3.2 Simulator iPhone 18 Pro: the menu of a row, online and offline, the question, the row that folds. Done, 31 December 2026, with 2,319 fictional items: the line is last and red, grey with its reason offline; the row folds about half a second after « Supprimé. ». The results of a search are the same rows, held by a test.
-- [ ] 3.3 `make check`, `code-reviewer` on the uncommitted diff, `/opsx:verify`.
-- [ ] 3.4 `/dod-check` passes.
+- [x] 3.3 `make check`, `code-reviewer` on the uncommitted diff, `/opsx:verify`. Done, 31 December 2026: 9,130 app tests green, the other targets too; six findings of the review, none blocking, all corrected, the focus of VoiceOver first (D3).
+- [x] 3.4 `/dod-check` passes.

@@ -436,6 +436,7 @@ export const itemDoneTexts = {
   pinned: 'Épinglé.',
   unpinned: 'Plus épinglé.',
   stopped: 'Plus à reprendre.',
+  deleted: 'Supprimé.',
 } as const;
 
 /** « Reprendre à N % » (E3): the drawn text, its percent sign never alone on a line. */
@@ -528,6 +529,8 @@ export const actionTexts = {
   analysisNoAnswer: 'Pas de réponse du serveur',
   analysisNoAnswerHint:
     "L'analyse a peut-être eu lieu : la fiche se mettra à jour à la prochaine synchronisation.",
+  /** Another network action waits, that the screen does not show. */
+  busy: 'Une autre action est en cours. Réessaie dans un instant.',
   deleteNoAnswer: 'Suppression impossible : serveur injoignable. Réessaie avec le réseau.',
 } as const;
 

@@ -87,6 +87,7 @@ describe('A long press on a row gives the actions of its item', () => {
       'Annoter',
       'Marquer comme lu',
       'Corriger…',
+      'Supprimer',
     ]);
     expect(menuOf('Fini')).toEqual([
       'Ouvrir',
@@ -94,6 +95,7 @@ describe('A long press on a row gives the actions of its item', () => {
       'Annoter',
       'Marquer comme non lu',
       'Corriger…',
+      'Supprimer',
     ]);
     expect(menuOf('Entamé')).toEqual([
       'Ouvrir',
@@ -102,12 +104,19 @@ describe('A long press on a row gives the actions of its item', () => {
       'Marquer comme non lu',
       'Ne plus reprendre',
       'Corriger…',
+      'Supprimer',
     ]);
-    expect(['Neuf', 'Fini', 'Entamé'].flatMap(greyedIn)).toEqual([]);
+    // Alone to need the server, which does not answer.
+    for (const title of ['Neuf', 'Fini', 'Entamé']) {
+      expect(greyedIn(title)).toEqual(['Supprimer']);
+    }
   });
 
   test('VoiceOver has the actions of a row', async () => {
-    await showList({ content: { items: [anItem({ title: 'Neuf' })] }, ...unanswered });
+    await showList({
+      content: { items: [anItem({ title: 'Neuf' })] },
+      writes: unanswered.writes,
+    });
 
     expect(rowOf('Neuf').props.role).toBe('button');
     expect(within(rowOf('Neuf')).queryAllByRole('button')).toEqual([]);
@@ -117,6 +126,7 @@ describe('A long press on a row gives the actions of its item', () => {
       'Annoter',
       'Marquer comme lu',
       'Corriger…',
+      'Supprimer',
     ]);
     await activate('Neuf', 'Épingler');
 
@@ -245,6 +255,7 @@ describe('A long press on a row gives the actions of its item', () => {
         'Annoter',
         'Marquer comme lu',
         'Corriger…',
+        'Supprimer',
       ]);
       expect(actionsOf(rowOf(title))).toEqual(menuOf(title)!.slice(1));
     }

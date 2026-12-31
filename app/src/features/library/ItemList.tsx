@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { useItemDeletion } from '@/features/item-actions/useItemDeletion';
 import { useItemRunner } from '@/features/item-actions/useItemRunner';
 import { CopyGate } from '@/features/offline/CopyGate';
 import type { CopyGateState } from '@/features/offline/useCopyGate';
@@ -86,6 +87,7 @@ export function ItemList({ list, gate, header, empty, of, over, wheel }: Props) 
   // Those that left are drawn until they have folded: what is counted or said reads `list.rows`.
   const { rows, onSettled } = useShownRows(list);
   const runItem = useItemRunner();
+  const deleteItem = useItemDeletion();
   const focus = useRowFocus(list.rows, of);
   // One for every row, that never changes: only the rows that changed are drawn again.
   const gestures = useMemo<RowGestures>(
@@ -97,8 +99,10 @@ export function ItemList({ list, gate, header, empty, of, over, wheel }: Props) 
           focus.failed(id);
         }
       },
+      // Followed once it leaves: its question and its answer may take long, and something else come.
+      remove: (id) => deleteItem(id, () => focus.acts(id, 'delete')),
     }),
-    [focus, runItem],
+    [focus, runItem, deleteItem],
   );
 
   const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {

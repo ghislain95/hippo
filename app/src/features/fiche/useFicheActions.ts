@@ -13,6 +13,7 @@ import {
   type Send,
 } from '@/features/classification/useClassificationWrites';
 import { useCloseSheet } from '@/features/classification/useCloseSheet';
+import type { ItemWrites } from '@/features/offline/itemWrites';
 import { useItemWrites } from '@/features/offline/useItemWrites';
 import { useRequestSync } from '@/features/offline/useSyncState';
 
@@ -43,6 +44,18 @@ export const ANALYZE_TIMEOUT_MS = 450_000;
 /** Deletes an item of the server: also what « Annuler » of a kept news item sends (RG-125). */
 export const deleteItem: Send<string, unknown> = (client, itemId, signal) =>
   client.DELETE('/api/items/{item_id}', { params: { path: { item_id: itemId } }, signal });
+
+/**
+ * What follows a deletion the server has answered, before the sync: the screens under are told, then the
+ * item leaves the copy with its pending writes. Never rejects: the sync brings its tombstone anyway.
+ */
+export async function leaveCopy(
+  writes: Pick<ItemWrites, 'forgetItem'>,
+  itemId: string,
+): Promise<void> {
+  announceItem({ itemId, kind: 'deleted' });
+  await writes.forgetItem(itemId).catch(() => undefined);
+}
 
 const senders: Record<NetworkAction, Send<string, unknown>> = {
   retry: (client, itemId, signal) =>
@@ -125,8 +138,7 @@ export function useFicheActions(itemId: string, onDeleted: () => void): FicheAct
         await writes.dropPositions(itemId).catch(() => undefined);
       } else if (itemGone(action, outcome)) {
         onDeleted();
-        announceItem({ itemId, kind: 'deleted' });
-        await writes.forgetItem(itemId).catch(() => undefined);
+        await leaveCopy(writes, itemId);
       }
       return outcome;
     },
